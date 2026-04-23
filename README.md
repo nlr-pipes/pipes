@@ -5,29 +5,75 @@ data/metadata management, and workflow management among integrated modeling team
 
 ---
 
-## 1. Development Environment Setup
+## 1. Dev Environment Setup
 
 
 PIPES is a Python application built on top of Django, Wagtail, and PostgreSQL.
 
+### Docker Compose
 
-### 1.1 Web
+Prerequisites
+ - Docker
+ - Docker Compose
 
-Please follow the [Guide](./DEVELOPMENT.md) to setup environment for local development.
+Add `.env` file into the root directory of this repo,
+
+```bash
+POSTGRES_DB=postgres
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=
+POSTGRES_HOST=postgres
+POSTGRES_PORT=5432
+
+DJANGO_SECRET_KEY=abcefghijklmnopqrstvuwxyz123
+```
+
+Build docker image,
+
+```bash
+$ docker compose build
+```
+
+Run docker compose,
+
+```bash
+$ docker compose up
+```
+
+Then visit [`http://127.0.0.1:8000`](http://127.0.0.1:8000)
+
+### Create Superuser
+
+Enter into `app` container and create a superuser,
+
+```bash
+$ docker compose exec app bash
+
+$ python manage.py createsuperuser
+```
+
+### Django Admin
+
+Visit http://127.0.0.1:8000/admin/
 
 
-### 1.2 API
+### Wagtail Admin for Docs
 
-API docs, please refer to this link [http://localhost:8000/api/docs/](http://localhost:8000/api/docs/)
+Visit http://127.0.0.1:8000/docsadmin/
 
 
-### 1.3 CLI
+### REST API
+
+Vist http://localhost:8000/api/docs/
+
+
+### CLI Commands
 
 CLI usage, please refer to [cli/README](./cli/README.md)
 
 ---
 
-## 2. AI Coding Setup
+## 2. AI Setup
 
 This section provides guidance to setup AI coding agent and framework to assist the development of PIPES project.
 
@@ -98,6 +144,7 @@ Then navigate to the project root directory and initialize:
 $ openspec init
 ```
 
+---
 
 ## 3. Coding Workflow
 
@@ -211,3 +258,7 @@ This moves the change to `openspec/changes/archive/` with a date prefix and upda
 | Debug a failing test systematically | Superpowers | `/systematic-debugging` |
 | Sign off on a completed task | Superpowers | `/verification-before-completion` |
 | Archive a completed change | OpenSpec | `/opsx:archive` |
+
+---
+
+Happy Coding!
