@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}
+  {{ page.title }} | PIPES
+{% endblock title %}
+
+{% block left_sidebar %}
+  {% include "docs-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+  <div class="container-fluid">
+    <div class="row">
+      <h1>
+        {{ page.title }}
+      </h1>
+
+      <!-- List of available schemas -->
+      <div class="schema-grid">
+        {% for schema in schema_info_list %}
+          <div class="schema-card">
+            <h3>
+              {{ schema.name }}
+            </h3>
+            <p>
+              {{ schema.description }}
+            </p>
+            <a href="{{ schema.url }}" class="btn-primary">View Schema</a>
+          </div>
+        {% endfor %}
+      </div>
+
+    </div>
+  </div>
+{% endblock content %}

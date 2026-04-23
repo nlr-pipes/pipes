@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}
+  Home | PIPES
+{% endblock title %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/home.css' %}" />
+{% endblock extra_styles %}
+
+{% block content %}
+  <div class="container">
+    <div class="row">
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert alert-{{ message.tags }} alert-dismissible fade show mt-3" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">
+            </button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    </div>
+    <div class="row">
+      <div class="col">
+        <h4 class="display-6 my-3">
+          Pipeline for Integrated Projects in Energy Systems (PIPES) is a project management, data management, and a workflow management layer developed by NLR for integrated modeling teams.
+        </h4>
+      </div>
+    </div>
+    <div class="mt-4 text-start row">
+      <div class="text-center col-lg-7">
+        <img src="{% static 'images/PIPES-v2.png' %}" alt="PIPES" class="rounded img-fluid" style="width: 75%" />
+      </div>
+      <div class="col-lg-5">
+        <h3 class="my-5">
+          Key Features
+        </h3>
+        <ul style="font-size: 18px; font-weight: 400;">
+          <li class="my-3">
+            User interface for pipeline visibility and project coordination / management
+          </li>
+          <li class="my-3">
+            Robust, multi-level, and multi-dimensional metadata management
+          </li>
+          <li class="my-3">
+            Model, tool, and storage agnostic
+          </li>
+          <li class="my-3">
+            Task management, automated validation, and quality control checkpoints
+          </li>
+          <li class="my-3">
+            Required transforms for dataset handoffs
+          </li>
+          <li class="my-3">
+            Event triggers and notifications
+          </li>
+          <li class="my-3">
+            API for model integration, Command-Line Interface for modelers, and Software Development Kit for developers
+          </li>
+        </ul>
+      </div>
+    </div>
+    <div class="mt-5 row">
+      <div class="text-start col">
+        <p style="font-size: 18px; font-weight: 400;">
+          PIPES facilitates the management of data requirements, tasks, and progress tracking, serving as a higher-level integration layer that works across various data and modeling software. This tool integrates models, data, and tools to perform large-scale, integrated analysis work at scale. PIPES is designed to streamline integrated modeling projects, enhance collaboration, and ensure the quality and efficiency of data management and workflow processes.
+        </p>
+      </div>
+    </div>
+    <div class="my-5 text-start row">
+      <div class="my-3 col-md-4">
+        <div class="pipes-card mt-1 card">
+          <div class="pipes-card-header card-header">
+            <h3>
+              <a href="/docs/" target="_blank" rel="noreferrer">Documentation &gt;</a>
+            </h3>
+          </div>
+          <div class="card-body">
+            <p class="mt-3 card-text" style="font-size: 16px;">
+              Checkout our
+              <a href="/docs/" target="_blank" rel="noreferrer">documentation</a>
+              on Github built out for PIPES system (MVP version).
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="my-3 col-md-4">
+        <div class="pipes-card mt-1 card">
+          <div class="pipes-card-header card-header">
+            <h3>
+              <a href="https://nrel-pipes.github.io/pipes-core/troubleshooting__faq.html" target="_blank" rel="noreferrer">Support &gt;</a>
+            </h3>
+          </div>
+          <div class="card-body">
+            <p class="mt-3 card-text" style="font-size: 16px;">
+              Feel free to reach out to the PIPES team with any questions.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="my-3 col-md-4">
+        <div class="pipes-card mt-1 card">
+          <div class="pipes-card-header card-header">
+            <h3>
+              <a href="https://nrel-pipes.github.io/pipes-core/troubleshooting__faq.html" target="_blank" rel="noreferrer">Contact &gt;</a>
+            </h3>
+          </div>
+          <div class="card-body">
+            <p class="mt-2 card-text" style="font-size: 16px;">
+              <span style="font-size: 1.1em;">PIPES Team</span>
+              <br />
+              <a href="mailto:pipes@nrel.gov" style="text-decoration: none;"><i class="fas fa-envelope"></i> pipes@nrel.gov</a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock content %}
+
+{% block extra_scripts %}
+  <script>
+    // Automatically fade out alerts after 2 seconds
+    document.addEventListener('DOMContentLoaded', function() {
+      const alerts = document.querySelectorAll('.alert')
+      alerts.forEach((alert) => {
+        setTimeout(() => {
+          alert.classList.remove('show')
+          alert.classList.add('fade')
+          setTimeout(() => alert.remove(), 200)
+        }, 2000)
+      })
+    })
+  </script>
+{% endblock extra_scripts %}

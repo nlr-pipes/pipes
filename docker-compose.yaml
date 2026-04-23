@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    restart: always
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ""
+    volumes:
+      - .pgdata:/var/lib/postgresql/data
+    ports:
+      - 5432:5432
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  django:
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+    image: pipes-one
+    container_name: django
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    command: ["/app/entrypoint.sh"]
+
+  webpack:
+    image: node:25-alpine
+    container_name: webpack
+    restart: on-failure
+    working_dir: /app/reactflow
+    volumes:
+      - ./reactflow:/app/reactflow
+      - ./static/bundles:/app/reactflow/dist
+      - webpack_node_modules:/app/reactflow/node_modules
+    command: sh -c "npm install && npm run watch"
+
+volumes:
+    webpack_node_modules:

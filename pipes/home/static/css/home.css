@@ -1,0 +1,17 @@
+.pipes-card {
+  border-color: #0079c2;
+  height: 100%;
+}
+
+.pipes-card .pipes-card-header,
+.pipes-card-header {
+  background-color: #0079c2;
+  border-radius: 0;
+  color: #fff;
+  text-align: start;
+}
+
+.pipes-card-header a {
+  text-decoration: none;
+  color: inherit;
+}

@@ -1,0 +1,59 @@
+<div class="p-2 small">
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    My Work
+  </h5>
+  <ul class="nav nav-pills flex-column">
+    {% comment %} <li class="nav-item mb-1">
+      <a href="{% url 'catalog_project_list' %}" class="nav-link {% if request.resolver_match.url_name == 'catalog_project_list' %}active{% endif %}">
+        <i class="fa-solid fa-diagram-project me-2"></i>Projects
+      </a>
+    </li> {% endcomment %}
+    <li class="nav-item mb-1">
+      <a href="{% url 'catalog_model_list' %}" class="nav-link {% if request.resolver_match.url_name == 'catalog_model_list' %}active{% endif %}">
+        <i class="fa-solid fa-cubes me-2"></i>Models
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'catalog_dataset_list' %}" class="nav-link {% if request.resolver_match.url_name == 'catalog_dataset_list' %}active{% endif %}">
+        <i class="fa-solid fa-table-list me-2"></i>Datasets
+      </a>
+    </li>
+  </ul>
+
+  <hr class="my-4">
+
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    New Item
+  </h5>
+  <ul class="nav nav-pills flex-column">
+    {% comment %} <li class="nav-item mb-1">
+      <a href="{% url 'catalog_project_create' %}" class="nav-link {% if request.resolver_match.url_name == 'catalog_project_list' %}active{% endif %}">
+        <i class="fa-solid fa-folder-plus me-2"></i>Project
+      </a>
+    </li> {% endcomment %}
+    <li class="nav-item mb-1">
+      <a href="{% url 'catalog_model_create' %}" class="nav-link {% if request.resolver_match.url_name == 'catalog_model_create' %}active{% endif %}">
+        <i class="fa-solid fa-cube me-2"></i>Model
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'catalog_dataset_create' %}" class="nav-link {% if request.resolver_match.url_name == 'catalog_dataset_create' %}active{% endif %}">
+        <i class="fa-solid fa-table me-2"></i>Dataset
+      </a>
+    </li>
+  </ul>
+
+  <hr class="my-4">
+
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    Settings
+  </h5>
+  <ul class="nav nav-pills flex-column">
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_access_role_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_access_role_list' %}active{% endif %}">
+        <i class="fa-solid fa-user-shield me-2"></i>Permissions
+      </a>
+    </li>
+  </ul>
+
+</div>

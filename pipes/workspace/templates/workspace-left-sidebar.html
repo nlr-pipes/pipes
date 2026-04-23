@@ -1,0 +1,49 @@
+<div class="p-2 small">
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    My Work
+  </h5>
+  <ul class="nav nav-pills flex-column">
+    <li class="nav-item mb-1">
+      <a href="{% url 'milestone_list' %}" class="nav-link {% if request.resolver_match.url_name == 'milestone_list' %}active{% endif %}">
+        <i class="fa-regular fa-flag me-2"></i>Milestones
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_list' %}active{% endif %}">
+        <i class="fa-solid fa-diagram-project me-2"></i>Projects
+      </a>
+    </li>
+  </ul>
+
+  <hr class="my-4">
+
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    New Project
+  </h5>
+  <ul class="nav nav-pills flex-column">
+    <li class="nav-item mb-1">
+      <a href="{% url 'configfile_create' %}" class="nav-link {% if request.resolver_match.url_name == 'configfile_create' %}active{% endif %}">
+        <i class="fa-regular fa-file-code me-2"></i>Config
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'diagram_create' %}" class="nav-link {% if request.resolver_match.url_name == 'diagram_create' %}active{% endif %}">
+        <i class="fa-solid fa-sitemap me-2"></i>Diagram
+      </a>
+    </li>
+  </ul>
+
+  <hr class="my-4">
+
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    Settings
+  </h5>
+  <ul class="nav nav-pills flex-column">
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_access_role_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_access_role_list' %}active{% endif %}">
+        <i class="fa-solid fa-user-shield me-2"></i>Permissions
+      </a>
+    </li>
+  </ul>
+
+</div>

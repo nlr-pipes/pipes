@@ -1,0 +1,39 @@
+[project]
+name = "nlr-pipes"
+version = "0.2.0"
+description = "Command-line interface for NLR PIPES"
+readme = "cli/README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "click>=8.1.0",
+    "requests>=2.31.0",
+]
+
+[project.scripts]
+pipes = "cli.main:cli"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["cli"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "cli/",
+    "LICENSE",
+    "pyproject.toml",
+]
+exclude = [
+    "deployment/",
+    "Dockerfile",
+    "docker-compose.yaml",
+    "entrypoint.sh",
+    "manage.py",
+    "pipes/",
+    "react/",
+    "requirements.txt",
+    "requirements-dev.txt",
+    "static/",
+]

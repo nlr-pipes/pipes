@@ -1,0 +1,90 @@
+<div class="p-2 small">
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    Overview
+  </h5>
+  <ul class="nav nav-pills flex-column">
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_pipeline' %}" class="nav-link {% if request.resolver_match.url_name == 'project_pipeline' %}active{% endif %}">
+        <i class="fa-solid fa-sitemap me-2"></i>Pipeline
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_phase_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_phase_list' %}active{% endif %}">
+        <i class="fa-solid fa-bars-staggered me-2"></i>Phases
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_timeline' %}" class="nav-link {% if request.resolver_match.url_name == 'project_timeline' %}active{% endif %}">
+        <i class="fa-regular fa-calendar-days me-2"></i>Timeline
+      </a>
+    </li>
+  </ul>
+
+  <hr class="my-4">
+
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    Modeling
+  </h5>
+  <ul class="nav nav-pills flex-column">
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_cosimulation_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_cosimulation_list' %}active{% endif %}">
+        <i class="fa-solid fa-network-wired me-2"></i>CoSimulations
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_cosimulationrun_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_cosimulationrun_list' %}active{% endif %}">
+        <i class="fa-solid fa-gears me-2"></i>CoSimulation Runs
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_model_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_model_list' %}active{% endif %}">
+        <i class="fa-solid fa-cubes me-2"></i>Models
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_modelrun_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_modelrun_list' %}active{% endif %}">
+        <i class="fa-solid fa-gear me-2"></i>Model Runs
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_handoff_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_handoff_list' %}active{% endif %}">
+        <i class="fa-solid fa-handshake me-2"></i>Handoffs
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_team_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_team_list' %}active{% endif %}">
+        <i class="fa-solid fa-user-group me-2"></i>Teams
+      </a>
+    </li>
+  </ul>
+
+  <hr class="my-4">
+
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    Data
+  </h5>
+  <ul class="nav nav-pills flex-column">
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_dataset_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_dataset_list' %}active{% endif %}">
+        <i class="fa-solid fa-table-list me-2"></i>Datasets
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_task_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_task_list' %}active{% endif %}">
+        <i class="fa-solid fa-list-ul me-2"></i>Tasks
+      </a>
+    </li>
+  </ul>
+  <hr class="my-4">
+
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    Settings
+  </h5>
+  <ul class="nav nav-pills flex-column">
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_access_role_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_access_role_list' %}active{% endif %}">
+        <i class="fa-solid fa-user-shield me-2"></i>Permissions
+      </a>
+    </li>
+  </ul>
+</div>

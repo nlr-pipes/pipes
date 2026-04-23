@@ -1,0 +1,98 @@
+# Django project
+*.sqlite3
+*.log
+
+# Python and others
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.DS_Store
+*.swp
+*.swo
+*~
+/venv/
+/tmp/
+/.vagrant/
+/Vagrantfile.local
+node_modules/
+/npm-debug.log
+/.idea/
+.vscode
+coverage
+.python-version
+
+# Distribution / packaging
+.Python
+.venv
+.venv/
+**/.venv/
+.env
+.env/
+.env.local
+.env.*.local
+env/
+ENV/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Testing
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+*.cover
+.hypothesis/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb
+
+# Documentation
+docs/_build/
+site/
+
+# Docker & CI/CD
+.dockerignore
+Dockerfile
+Dockerfile.*
+docker-compose*.yaml
+docker-compose*.yml
+.github/
+.gitlab-ci.yml
+.travis.yml
+
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Custom
+.pgdata
+.pgdata/
+.scripts
+.scripts/
+
+# Misc
+README.md
+LICENSE
+*.md
+!requirements.md

@@ -1,0 +1,14 @@
+<div class="p-2">
+  {% if doc_page %}
+    <h5 class="mb-3">
+      {{ doc_page.title }}
+    </h5>
+    <div class="small">
+      {{ doc_page.content }}
+    </div>
+  {% else %}
+    <div class="small text-muted">
+      This page has no docs.
+    </div>
+  {% endif %}
+</div>
