@@ -4,6 +4,8 @@ from django.contrib.auth.models import User
 from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 
 from pipes.account.forms import RegistrationForm
 from pipes.account.tokens import account_activation_token
@@ -160,3 +162,45 @@ class RegisterViewTest(TestCase):
             "email",
             "An account with this email address already exists.",
         )
+
+
+class ActivateViewTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="activate@example.com",
+            email="activate@example.com",
+            password="testpass123!",
+            is_active=False,
+        )
+        self.uid = urlsafe_base64_encode(force_bytes(self.user.pk))
+        self.token = account_activation_token.make_token(self.user)
+
+    def test_valid_link_activates_user_and_redirects_to_login(self):
+        response = self.client.get(
+            reverse("account_activate", kwargs={"uidb64": self.uid, "token": self.token})
+        )
+        self.assertRedirects(response, reverse("account_login"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.is_active)
+
+    def test_invalid_token_shows_error_page(self):
+        response = self.client.get(
+            reverse("account_activate", kwargs={"uidb64": self.uid, "token": "bad-token"})
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "invalid")
+
+    def test_invalid_uid_shows_error_page(self):
+        response = self.client.get(
+            reverse("account_activate", kwargs={"uidb64": "invalidu==", "token": self.token})
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "invalid")
+
+    def test_already_active_user_redirects_to_login(self):
+        self.user.is_active = True
+        self.user.save()
+        response = self.client.get(
+            reverse("account_activate", kwargs={"uidb64": self.uid, "token": self.token})
+        )
+        self.assertRedirects(response, reverse("account_login"))
