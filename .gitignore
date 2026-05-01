@@ -184,5 +184,8 @@ node_modules/
 # Claude
 .claude/
 
+# Git worktrees
+.worktrees/
+
 # MacOS
 .DS_Store
