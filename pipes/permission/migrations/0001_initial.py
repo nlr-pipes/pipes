@@ -60,8 +60,8 @@ class Migration(migrations.Migration):
                 ('created_at', models.DateTimeField(auto_now_add=True, verbose_name='Created At')),
                 ('updated_at', models.DateTimeField(auto_now=True, verbose_name='Updated At')),
                 ('created_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL, verbose_name='Created By')),
-                ('group', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='permissions.accessgroup', verbose_name='Access Group')),
-                ('role', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='permissions.accessrole', verbose_name='Access Role')),
+                ('group', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='permission.accessgroup', verbose_name='Access Group')),
+                ('role', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='permission.accessrole', verbose_name='Access Role')),
                 ('updated_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL, verbose_name='Updated By')),
                 ('user', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to=settings.AUTH_USER_MODEL, verbose_name='User')),
             ],
@@ -76,7 +76,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='accessgroup',
             name='users',
-            field=models.ManyToManyField(blank=True, related_name='access_groups', through='permissions.GroupMembership', through_fields=('group', 'user'), to=settings.AUTH_USER_MODEL),
+            field=models.ManyToManyField(blank=True, related_name='access_groups', through='permission.GroupMembership', through_fields=('group', 'user'), to=settings.AUTH_USER_MODEL),
         ),
         migrations.CreateModel(
             name='GroupBinding',
@@ -87,7 +87,7 @@ class Migration(migrations.Migration):
                 ('created_at', models.DateTimeField(auto_now_add=True, verbose_name='Created At')),
                 ('updated_at', models.DateTimeField(auto_now=True, verbose_name='Updated At')),
                 ('content_type', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='+', to='contenttypes.contenttype', verbose_name='Content Type')),
-                ('group', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='permissions.accessgroup', verbose_name='Access Group')),
+                ('group', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='permission.accessgroup', verbose_name='Access Group')),
             ],
             options={
                 'verbose_name': 'Group Binding',

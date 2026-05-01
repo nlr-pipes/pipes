@@ -246,3 +246,15 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
+
+# Email — AWS SES v2
+EMAIL_BACKEND = "django_ses.SESv2EmailBackend"
+AWS_SES_REGION_NAME = os.environ.get("AWS_SES_REGION_NAME", "us-east-1")
+AWS_SES_REGION_ENDPOINT = f"email.{AWS_SES_REGION_NAME}.amazonaws.com"
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL")
+
+# Authentication backends — email-based login
+AUTHENTICATION_BACKENDS = [
+    "pipes.account.backends.EmailBackend",
+    "django.contrib.auth.backends.ModelBackend",
+]
