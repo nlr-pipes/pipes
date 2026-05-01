@@ -3,6 +3,8 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.test import TestCase
 
+from pipes.account.tokens import account_activation_token
+
 
 class EmailSettingsTest(TestCase):
     def test_ses_backend_importable(self):
@@ -44,3 +46,27 @@ class EmailBackendTest(TestCase):
         self.user.save()
         user = authenticate(username="test@example.com", password="testpass123!")
         self.assertIsNone(user)
+
+
+class TokenGeneratorTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="token@example.com",
+            email="token@example.com",
+            password="testpass123!",
+            is_active=False,
+        )
+
+    def test_token_is_valid_for_inactive_user(self):
+        token = account_activation_token.make_token(self.user)
+        self.assertTrue(account_activation_token.check_token(self.user, token))
+
+    def test_token_is_invalid_after_activation(self):
+        token = account_activation_token.make_token(self.user)
+        self.user.is_active = True
+        self.user.save()
+        self.assertFalse(account_activation_token.check_token(self.user, token))
+
+    def test_tampered_token_is_invalid(self):
+        token = account_activation_token.make_token(self.user)
+        self.assertFalse(account_activation_token.check_token(self.user, token + "x"))
