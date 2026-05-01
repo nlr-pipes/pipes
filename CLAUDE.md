@@ -25,7 +25,104 @@ enhance collaboration, and ensure the quality and efficiency of data management 
 
 ---
 
-## 2. The Architecture
+## 2. Project Structure
+
+The project directory structure/layout is shown below:
+
+```
+nlr-pipes/
+├── manage.py                   # Django entry point
+├── pyproject.toml              # CLI package definition (hatchling)
+├── requirements.txt            # Web app runtime dependencies
+├── requirements-dev.txt        # Dev-only dependencies (debug-toolbar, djlint)
+├── docker-compose.yaml         # Services: postgres, django, webpack
+├── Dockerfile / Dockerfile.prod
+├── entrypoint.sh               # Runs manage.py runserver with local settings
+│
+├── pipes/                      # Django project apps
+│   ├── settings/
+│   │   ├── base.py             # Shared settings
+│   │   ├── local.py            # Development overrides (DEBUG=True, debug-toolbar)
+│   │   └── prod.py             # Production overrides
+│   ├── urls.py                 # Root URL configuration
+│   ├── base/                   # Shared abstract BaseModel, utils, validators
+│   ├── account/                # Auth: login, logout, token, password change
+│   ├── workspace/              # User workspace dashboard
+│   ├── home/                   # Landing/home page
+│   │
+│   ├── project/                # Core: Project model, list/overview/timeline/pipeline views
+│   ├── phase/                  # Project phase (schema defined; model stub)
+│   ├── model/                  # Simulation model (schema defined; model stub)
+│   ├── modelrun/               # Model run tracking
+│   ├── cosimulation/           # Co-simulation definition
+│   ├── cosimulationrun/        # Co-simulation run tracking
+│   ├── handoff/                # Dataset handoff between models (schema defined; model stub)
+│   ├── dataset/                # Dataset management
+│   ├── task/                   # Task management
+│   ├── team/                   # Team membership
+│   ├── person/                 # Person/contact schema
+│   ├── permission/             # Access roles, groups; `seedroles` management command
+│   ├── source/                 # Source binding records
+│   │
+│   ├── configfile/             # Config file intake (TOML/JSON/YAML → project objects)
+│   │   ├── apis/               # REST: ConfigFileCreateAPI, ConfigFileValidateAPI
+│   │   ├── views/              # Web: ConfigFileCreateView
+│   │   └── tests/              # APITestCase + fixture data (test-project.toml)
+│   ├── diagram/                # DiagramSource model + ReactFlow editor view
+│   │
+│   ├── catalog/                # Catalog index view
+│   ├── catalogproject/         # Catalog project entries
+│   ├── catalogmodel/           # Catalog model entries
+│   ├── catalogdataset/         # Catalog dataset entries
+│   │
+│   └── docs/                   # Wagtail CMS documentation pages (served at /docs/)
+│
+├── reactflow/                  # React/Webpack frontend (diagram editor)
+│   ├── src/
+│   │   ├── editor.js           # ReactFlow diagram editor entry point
+│   │   └── index.js            # Secondary entry point
+│   ├── webpack.config.js
+│   └── package.json            # @xyflow/react, React 19, Webpack 5
+│
+├── cli/                        # Standalone CLI tool
+│   ├── main.py                 # Click commands: login, logout, get, status
+│   ├── auth.py                 # Token-based auth helpers
+│   └── settings.py             # Local credential storage
+│
+├── static/                     # Project-level static files
+│   ├── bundles/                # Webpack output (gitignored)
+│   ├── images/                 # Logos and branding
+│   └── vendor/                 # Vendored libraries (e.g. Font Awesome)
+│
+├── scripts/                    # Utility scripts (e.g. cleanup_migrations.py)
+└── deployment/                 # Production deployment docs and config
+```
+
+All custom Django apps live under `pipes/` and are registered in `INSTALLED_APPS` as `pipes.<appname>`. Each app follows the standard layout: `models.py`, `views/`, `urls.py`, `templates/`, `migrations/`, and often `schemas/` (Pydantic) and `validator.py`.
+
+**Settings hierarchy:** `pipes/settings/base.py` → `pipes/settings/local.py` (dev) / `pipes/settings/prod.py` (prod). The entrypoint uses `local` settings; always pass `--settings pipes.settings.local` when running management commands manually.
+
+**BaseModel (`pipes/base/models.py`):** All domain models extend this abstract class. It auto-generates a short `public_id` (e.g., `P-abc123`) using a two-letter prefix defined by `BUILT_IN_PREFIX` in `pipes/base/utils.py`. The prefix scheme is how objects are typed at a glance.
+
+**Metadata pattern:** Several models (e.g., `Project`) store structured data as a `JSONField` named `metadata`, validated on save against a Pydantic schema (`pipes/<app>/schemas/`). This keeps the DB schema flexible while enforcing structure in Python.
+
+**Validators (`pipes/<app>/validator.py`):** Multi-step validators that compose sub-validators per domain object (project, phase, model, team). `ConfigValidator` in `configfile` orchestrates them all for TOML/JSON/YAML config file intake.
+
+**Key domain apps:**
+- `project` — top-level `Project` with Pydantic-validated metadata
+- `phase`, `model`, `handoff`, `task` — sub-resources of a project (models currently commented-out/stub; schemas are defined)
+- `cosimulation` / `cosimulationrun` — co-simulation orchestration
+- `configfile` — intake of TOML/JSON/YAML config files that create/update project objects via REST API (`/api/config/create/`, `/api/config/validate/`)
+- `diagram` — stores `DiagramSource` (JSON blob) for the ReactFlow editor
+- `catalog` / `catalogmodel` / `catalogdataset` / `catalogproject` — read-only reference catalog entries
+- `workspace` — user workspace/home views
+- `permission`, `team`, `person`, `account` — access control and user management
+- `docs` — Wagtail CMS pages (served at `/docs/`)
+
+---
+
+
+## 3. The Architecture
 
 This application is built with Django and PostgreSQL, and provides API, WEB, and CLI interfaces to
 client users for interacting with PIPES. The PIPES documentation for user reference is developed on top of
@@ -42,6 +139,8 @@ Here's an overview of the high-level technology stack used in PIPES:
 
 ### 2.1 Authentication
 
+This Django app `pipes/account` contains authentication and authorization codebase.
+
 There are multiple auth backends integrated in this application, including
 
 * Django's default auth backend - `DJANGO`
@@ -51,6 +150,8 @@ There is an environment variable `PIPES_AUTH_BACKEND` value to set the auth back
 
 
 ### 2.2 Authorization
+
+This Django app `pipes/account` contains authentication and authorization codebase.
 
 PIPES applies RBAC (Role-Based Access Control) on web pages and APIs.
 
@@ -158,6 +259,68 @@ reactflow/src/editor.js   →   Webpack   →   static/bundles/reactflow.js
 
 The Webpack `watch` mode runs automatically via the `webpack` Docker service during development. Bundles are output to `reactflow/dist/`, which is volume-mounted to `static/bundles/`.
 
+#### Theme Standards
+
+One of the design characteristics is the use of high-contrast, bright colors paired with dark colors.
+The text showing each color's hexadecimal number is in the color (black or white)
+that passes the WebAIM 508 color contrast checker (WCAG AA level).
+
+**Color Series**
+Blue
+#0079C2
+
+Bright blue
+#00A3E4
+
+Green
+#7DA544
+
+Bright green
+#9ECE42
+
+Yellow
+#FFC423
+
+Orange
+#EE9521
+
+Light gray
+#D1D5D8
+
+Dark gray
+#626D72
+
+**Buttons**
+
+Buttons are used when you want a user to take an action (submit, cancel, delete, add to cart) that will affect the front end or back end of the website. Buttons should not be used as links to direct users to other pages.
+
+Avoid using multiple buttons on a page. Less popular or less important actions should be visually styled as links. On forms, best practices for user interface design advise that secondary actions, such as CANCEL or RESET, also be styled as links.
+
+For an effective call-to-action, use one to three words rather than a long descriptive phrase.
+
+The green button is commonly used for calls to action. It is required for form submissions.
+The blue button is used for actions that are not form submissions.
+The white button is used for optional tasks such as the Share/Email links at the bottom of each page.
+The gray button is used for actions that are not form submissions.
+
+**Tables**
+
+Table with Basic Rows
+
+```html
+<table class="table k-table"><caption>Table Caption</caption>
+
+ <thead><tr><th scope="col">#</th><th scope="col" data-role="resizable">First Name</th><th scope="col">Last Name</th><th scope="col">Username</th></tr></thead><tbody><tr><th scope="row">1</th><td>Mark</td><td>Otto</td><td>@mdo</td></tr><tr style=""><th scope="row">2</th><td>Jacob</td><td>Thornton</td><td>@jthorn</td></tr><tr><td class="subhead" colspan="4">Table Sub-Header</td></tr><tr style=""><th scope="row">3</th><td>Larry</td><td>the Bird</td><td>@lbird</td></tr><tr><th scope="row">4</th><td>Karen</td><td>Jones</td><td>@kjones</td></tr></tbody></table>
+
+```
+
+Table with Striped Rows
+```html
+<h2 class="padtop mb-4">Striped Rows</h2><div class="table-responsive padtop"><table class="table table-striped k-table"><caption>Table Caption</caption>
+
+ <thead><tr><th scope="col">#</th><th scope="col" data-role="resizable" style="">First Name</th><th scope="col">Last Name</th><th scope="col">Username</th></tr></thead><tbody><tr style=""><th scope="row">1</th><td style="">Mark</td><td>Otto</td><td>@mdo</td></tr><tr style=""><th scope="row">2</th><td>Jacob</td><td>Thornton</td><td>@jthorn</td></tr><tr style=""><th scope="row">3</th><td>Larry</td><td style="">the Bird</td><td>@lbird</td></tr><tr><th scope="row">4</th><td>Karen</td><td style="">Jones</td><td>@kjones</td></tr></tbody></table>
+```
+
 
 ### 2.6 Command-line Interface (CLI)
 
@@ -176,103 +339,4 @@ $ pipes project list
 ```
 
 Please see @cli/README.md for more examples.
-
-
----
-
-
-## 3. Project Structure
-
-The project directory structure/layout is shown below:
-
-```
-nlr-pipes/
-├── manage.py                   # Django entry point
-├── pyproject.toml              # CLI package definition (hatchling)
-├── requirements.txt            # Web app runtime dependencies
-├── requirements-dev.txt        # Dev-only dependencies (debug-toolbar, djlint)
-├── docker-compose.yaml         # Services: postgres, django, webpack
-├── Dockerfile / Dockerfile.prod
-├── entrypoint.sh               # Runs manage.py runserver with local settings
-│
-├── pipes/                      # Django project apps
-│   ├── settings/
-│   │   ├── base.py             # Shared settings
-│   │   ├── local.py            # Development overrides (DEBUG=True, debug-toolbar)
-│   │   └── prod.py             # Production overrides
-│   ├── urls.py                 # Root URL configuration
-│   ├── base/                   # Shared abstract BaseModel, utils, validators
-│   ├── account/                # Auth: login, logout, token, password change
-│   ├── workspace/              # User workspace dashboard
-│   ├── home/                   # Landing/home page
-│   │
-│   ├── project/                # Core: Project model, list/overview/timeline/pipeline views
-│   ├── phase/                  # Project phase (schema defined; model stub)
-│   ├── model/                  # Simulation model (schema defined; model stub)
-│   ├── modelrun/               # Model run tracking
-│   ├── cosimulation/           # Co-simulation definition
-│   ├── cosimulationrun/        # Co-simulation run tracking
-│   ├── handoff/                # Dataset handoff between models (schema defined; model stub)
-│   ├── dataset/                # Dataset management
-│   ├── task/                   # Task management
-│   ├── team/                   # Team membership
-│   ├── person/                 # Person/contact schema
-│   ├── permission/             # Access roles, groups; `seedroles` management command
-│   ├── source/                 # Source binding records
-│   │
-│   ├── configfile/             # Config file intake (TOML/JSON/YAML → project objects)
-│   │   ├── apis/               # REST: ConfigFileCreateAPI, ConfigFileValidateAPI
-│   │   ├── views/              # Web: ConfigFileCreateView
-│   │   └── tests/              # APITestCase + fixture data (test-project.toml)
-│   ├── diagram/                # DiagramSource model + ReactFlow editor view
-│   │
-│   ├── catalog/                # Catalog index view
-│   ├── catalogproject/         # Catalog project entries
-│   ├── catalogmodel/           # Catalog model entries
-│   ├── catalogdataset/         # Catalog dataset entries
-│   │
-│   └── docs/                   # Wagtail CMS documentation pages (served at /docs/)
-│
-├── reactflow/                  # React/Webpack frontend (diagram editor)
-│   ├── src/
-│   │   ├── editor.js           # ReactFlow diagram editor entry point
-│   │   └── index.js            # Secondary entry point
-│   ├── webpack.config.js
-│   └── package.json            # @xyflow/react, React 19, Webpack 5
-│
-├── cli/                        # Standalone CLI tool
-│   ├── main.py                 # Click commands: login, logout, get, status
-│   ├── auth.py                 # Token-based auth helpers
-│   └── settings.py             # Local credential storage
-│
-├── static/                     # Project-level static files
-│   ├── bundles/                # Webpack output (gitignored)
-│   ├── images/                 # Logos and branding
-│   └── vendor/                 # Vendored libraries (e.g. Font Awesome)
-│
-├── scripts/                    # Utility scripts (e.g. cleanup_migrations.py)
-└── deployment/                 # Production deployment docs and config
-```
-
-All custom Django apps live under `pipes/` and are registered in `INSTALLED_APPS` as `pipes.<appname>`. Each app follows the standard layout: `models.py`, `views/`, `urls.py`, `templates/`, `migrations/`, and often `schemas/` (Pydantic) and `validator.py`.
-
-**Settings hierarchy:** `pipes/settings/base.py` → `pipes/settings/local.py` (dev) / `pipes/settings/prod.py` (prod). The entrypoint uses `local` settings; always pass `--settings pipes.settings.local` when running management commands manually.
-
-**BaseModel (`pipes/base/models.py`):** All domain models extend this abstract class. It auto-generates a short `public_id` (e.g., `P-abc123`) using a two-letter prefix defined by `BUILT_IN_PREFIX` in `pipes/base/utils.py`. The prefix scheme is how objects are typed at a glance.
-
-**Metadata pattern:** Several models (e.g., `Project`) store structured data as a `JSONField` named `metadata`, validated on save against a Pydantic schema (`pipes/<app>/schemas/`). This keeps the DB schema flexible while enforcing structure in Python.
-
-**Validators (`pipes/<app>/validator.py`):** Multi-step validators that compose sub-validators per domain object (project, phase, model, team). `ConfigValidator` in `configfile` orchestrates them all for TOML/JSON/YAML config file intake.
-
-**Key domain apps:**
-- `project` — top-level `Project` with Pydantic-validated metadata
-- `phase`, `model`, `handoff`, `task` — sub-resources of a project (models currently commented-out/stub; schemas are defined)
-- `cosimulation` / `cosimulationrun` — co-simulation orchestration
-- `configfile` — intake of TOML/JSON/YAML config files that create/update project objects via REST API (`/api/config/create/`, `/api/config/validate/`)
-- `diagram` — stores `DiagramSource` (JSON blob) for the ReactFlow editor
-- `catalog` / `catalogmodel` / `catalogdataset` / `catalogproject` — read-only reference catalog entries
-- `workspace` — user workspace/home views
-- `permission`, `team`, `person`, `account` — access control and user management
-- `docs` — Wagtail CMS pages (served at `/docs/`)
-
 ---
