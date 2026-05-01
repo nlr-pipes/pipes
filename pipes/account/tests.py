@@ -3,6 +3,7 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.test import TestCase
 
+from pipes.account.forms import RegistrationForm
 from pipes.account.tokens import account_activation_token
 
 
@@ -70,3 +71,46 @@ class TokenGeneratorTest(TestCase):
     def test_tampered_token_is_invalid(self):
         token = account_activation_token.make_token(self.user)
         self.assertFalse(account_activation_token.check_token(self.user, token + "x"))
+
+
+class RegistrationFormTest(TestCase):
+    def _valid_data(self, email="new@example.com"):
+        return {"email": email, "password1": "StrongPass1!", "password2": "StrongPass1!"}
+
+    def test_valid_form_saves_inactive_user(self):
+        form = RegistrationForm(data=self._valid_data())
+        self.assertTrue(form.is_valid(), form.errors)
+        user = form.save()
+        self.assertFalse(user.is_active)
+        self.assertEqual(user.email, "new@example.com")
+        self.assertEqual(user.username, "new@example.com")
+
+    def test_password_mismatch_is_invalid(self):
+        data = self._valid_data()
+        data["password2"] = "DifferentPass1!"
+        form = RegistrationForm(data=data)
+        self.assertFalse(form.is_valid())
+        self.assertIn("password2", form.errors)
+
+    def test_duplicate_email_is_invalid(self):
+        User.objects.create_user(
+            username="existing@example.com",
+            email="existing@example.com",
+            password="pass",
+        )
+        form = RegistrationForm(data=self._valid_data(email="existing@example.com"))
+        self.assertFalse(form.is_valid())
+        self.assertIn("email", form.errors)
+
+    def test_invalid_email_format_is_invalid(self):
+        form = RegistrationForm(data=self._valid_data(email="not-an-email"))
+        self.assertFalse(form.is_valid())
+        self.assertIn("email", form.errors)
+
+    def test_weak_password_fails_django_validators(self):
+        data = self._valid_data()
+        data["password1"] = "password"
+        data["password2"] = "password"
+        form = RegistrationForm(data=data)
+        self.assertFalse(form.is_valid())
+        self.assertIn("password1", form.errors)
