@@ -1,7 +1,9 @@
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
+from django.core import mail
 from django.test import TestCase
+from django.urls import reverse
 
 from pipes.account.forms import RegistrationForm
 from pipes.account.tokens import account_activation_token
@@ -123,3 +125,35 @@ class RegistrationFormTest(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("password1", form.errors)
         self.assertNotIn("password2", form.errors)
+
+
+class RegisterViewTest(TestCase):
+    def test_get_registration_page_returns_200(self):
+        response = self.client.get(reverse("account_register"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Register")
+
+    def test_post_valid_data_creates_inactive_user_and_sends_email(self):
+        response = self.client.post(
+            reverse("account_register"),
+            {"email": "newuser@example.com", "password1": "StrongPass1!", "password2": "StrongPass1!"},
+        )
+        self.assertRedirects(response, reverse("account_register_confirm"))
+        user = User.objects.get(email="newuser@example.com")
+        self.assertFalse(user.is_active)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("newuser@example.com", mail.outbox[0].to)
+        self.assertIn("/account/activate/", mail.outbox[0].body)
+
+    def test_post_duplicate_email_shows_form_error(self):
+        User.objects.create_user(username="dup@example.com", email="dup@example.com", password="pass")
+        response = self.client.post(
+            reverse("account_register"),
+            {"email": "dup@example.com", "password1": "StrongPass1!", "password2": "StrongPass1!"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(
+            response.context["form"],
+            "email",
+            "An account with this email address already exists.",
+        )
