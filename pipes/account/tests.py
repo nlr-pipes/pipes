@@ -128,6 +128,9 @@ class RegistrationFormTest(TestCase):
 
 
 class RegisterViewTest(TestCase):
+    def setUp(self):
+        mail.outbox = []
+
     def test_get_registration_page_returns_200(self):
         response = self.client.get(reverse("account_register"))
         self.assertEqual(response.status_code, 200)
