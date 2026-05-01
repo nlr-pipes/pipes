@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
 from django.urls import reverse_lazy
@@ -29,7 +30,7 @@ class RegisterView(FormView):
             "token": token,
             "protocol": protocol,
             "domain": domain,
-            "expiry_days": 3,
+            "expiry_days": settings.PASSWORD_RESET_TIMEOUT // 86400,
         }
         subject = render_to_string("activation-email-subject.txt", context).strip()
         body = render_to_string("activation-email-body.txt", context)

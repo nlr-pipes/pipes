@@ -10,8 +10,8 @@ class RegistrationForm(forms.Form):
     password2 = forms.CharField(widget=forms.PasswordInput, label="Confirm password")
 
     def clean_email(self):
-        email = self.cleaned_data["email"]
-        if User.objects.filter(email=email).exists():
+        email = self.cleaned_data["email"].lower()
+        if User.objects.filter(email__iexact=email).exists():
             raise ValidationError("An account with this email address already exists.")
         return email
 

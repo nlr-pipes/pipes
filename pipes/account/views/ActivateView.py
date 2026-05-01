@@ -12,14 +12,14 @@ class ActivateView(View):
     def get(self, request, uidb64, token):
         user = self._get_user(uidb64)
         if user is None:
-            return render(request, "activation-invalid.html", {"reason": "invalid"})
+            return render(request, "activation-invalid.html")
 
         if user.is_active:
             messages.info(request, "Your account is already active. Please log in.")
             return redirect("account_login")
 
         if not account_activation_token.check_token(user, token):
-            return render(request, "activation-invalid.html", {"reason": "invalid"})
+            return render(request, "activation-invalid.html")
 
         user.is_active = True
         user.save()
