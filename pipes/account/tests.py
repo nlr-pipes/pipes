@@ -204,3 +204,5 @@ class ActivateViewTest(TestCase):
             reverse("account_activate", kwargs={"uidb64": self.uid, "token": self.token})
         )
         self.assertRedirects(response, reverse("account_login"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.is_active)
