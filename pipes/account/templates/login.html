@@ -28,9 +28,9 @@
               {% csrf_token %}
               <div class="mb-3">
                 <label for="username" class="form-label">
-                  Username
+                  Email
                 </label>
-                <input type="text" class="form-control" id="username" name="username" required />
+                <input type="email" class="form-control" id="username" name="username" required />
               </div>
               <div class="mb-3">
                 <label for="password" class="form-label">
@@ -41,6 +41,9 @@
               <button type="submit" class="btn w-100" style="background-color: #0079c2; color: white;">
                 Login
               </button>
+              <div class="text-center mt-3">
+                <small>Don't have an account? <a href="{% url 'account_register' %}">Register</a></small>
+              </div>
             </form>
           </div>
         </div>

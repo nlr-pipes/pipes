@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Register | PIPES{% endblock title %}
 
@@ -8,14 +9,48 @@
     <div class="col-md-6 col-lg-5">
       <div class="card mt-5 border-0">
         <div class="card-header bg-transparent border-0 text-center">
-          <h3 class="mb-0">Register</h3>
+          <h3 class="mb-0">Create an Account</h3>
         </div>
         <div class="card-body">
+          {% if messages %}
+            {% for message in messages %}
+              <div class="alert alert-{{ message.tags }}" role="alert">{{ message }}</div>
+            {% endfor %}
+          {% endif %}
           <form method="post">
             {% csrf_token %}
-            {{ form.as_p }}
-            <button type="submit" class="btn btn-success w-100">Register</button>
+            <div class="mb-3">
+              <label for="id_email" class="form-label">Email</label>
+              <input type="email" class="form-control{% if form.email.errors %} is-invalid{% endif %}"
+                     id="id_email" name="email"
+                     value="{{ form.email.value|default_if_none:'' }}" required maxlength="150" />
+              {% if form.email.errors %}
+                <div class="invalid-feedback">{{ form.email.errors|join:" " }}</div>
+              {% endif %}
+            </div>
+            <div class="mb-3">
+              <label for="id_password1" class="form-label">Password</label>
+              <input type="password" class="form-control{% if form.password1.errors %} is-invalid{% endif %}"
+                     id="id_password1" name="password1" required />
+              {% if form.password1.errors %}
+                <div class="invalid-feedback">{{ form.password1.errors|join:" " }}</div>
+              {% endif %}
+            </div>
+            <div class="mb-3">
+              <label for="id_password2" class="form-label">Confirm Password</label>
+              <input type="password" class="form-control{% if form.password2.errors %} is-invalid{% endif %}"
+                     id="id_password2" name="password2" required />
+              {% if form.password2.errors %}
+                <div class="invalid-feedback">{{ form.password2.errors|join:" " }}</div>
+              {% endif %}
+            </div>
+            <button type="submit" class="btn w-100" style="background-color: #7DA544; color: white;">
+              Register
+            </button>
           </form>
+          <div class="text-center mt-3">
+            <small>Already have an account? <a href="{% url 'account_login' %}">Log in</a></small>
+          </div>
         </div>
       </div>
     </div>

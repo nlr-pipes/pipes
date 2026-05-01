@@ -206,3 +206,31 @@ class ActivateViewTest(TestCase):
         self.assertRedirects(response, reverse("account_login"))
         self.user.refresh_from_db()
         self.assertTrue(self.user.is_active)
+
+
+class RegisterTemplateTest(TestCase):
+    def test_register_page_has_email_input(self):
+        response = self.client.get(reverse("account_register"))
+        self.assertContains(response, 'name="email"')
+        self.assertContains(response, 'type="email"')
+
+    def test_login_page_shows_email_label_not_username(self):
+        response = self.client.get(reverse("account_login"))
+        self.assertContains(response, "Email")
+        self.assertNotContains(response, ">Username<")
+
+
+class LoginViewTest(TestCase):
+    def test_inactive_user_login_is_rejected(self):
+        User.objects.create_user(
+            username="inactive@example.com",
+            email="inactive@example.com",
+            password="StrongPass1!",
+            is_active=False,
+        )
+        response = self.client.post(
+            reverse("account_login"),
+            {"username": "inactive@example.com", "password": "StrongPass1!"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.wsgi_request.user.is_authenticated)

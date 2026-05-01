@@ -1,4 +1,26 @@
 {% extends "base.html" %}
+
+{% block title %}Activation Link Invalid | PIPES{% endblock title %}
+
 {% block content %}
-<p>This activation link is invalid or has expired.</p>
+<div class="container content">
+  <div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+      <div class="card mt-5 border-0">
+        <div class="card-header bg-transparent border-0 text-center">
+          <h3 class="mb-0">Activation Link Invalid</h3>
+        </div>
+        <div class="card-body text-center">
+          <p class="mb-4">
+            This activation link is invalid or has expired.<br />
+            Please register again to receive a new activation email.
+          </p>
+          <a href="{% url 'account_register' %}" class="btn" style="background-color: #7DA544; color: white;">
+            Register Again
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock content %}
