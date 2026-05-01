@@ -1,4 +1,6 @@
 from django.conf import settings
+from django.contrib.auth import authenticate
+from django.contrib.auth.models import User
 from django.test import TestCase
 
 
@@ -13,10 +15,6 @@ class AuthBackendsSettingsTest(TestCase):
             "pipes.account.backends.EmailBackend",
             settings.AUTHENTICATION_BACKENDS,
         )
-
-
-from django.contrib.auth import authenticate
-from django.contrib.auth.models import User
 
 
 class EmailBackendTest(TestCase):
