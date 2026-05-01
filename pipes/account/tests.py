@@ -114,3 +114,12 @@ class RegistrationFormTest(TestCase):
         form = RegistrationForm(data=data)
         self.assertFalse(form.is_valid())
         self.assertIn("password1", form.errors)
+
+    def test_weak_password1_does_not_cause_password2_error(self):
+        data = self._valid_data()
+        data["password1"] = "password"   # fails Django validators
+        data["password2"] = "password"   # matches password1
+        form = RegistrationForm(data=data)
+        self.assertFalse(form.is_valid())
+        self.assertIn("password1", form.errors)
+        self.assertNotIn("password2", form.errors)

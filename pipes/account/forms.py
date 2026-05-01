@@ -17,8 +17,7 @@ class RegistrationForm(forms.Form):
 
     def clean_password1(self):
         password = self.cleaned_data.get("password1")
-        if password:
-            validate_password(password)
+        validate_password(password)
         return password
 
     def clean_password2(self):
