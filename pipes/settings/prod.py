@@ -10,7 +10,7 @@ STORAGES["staticfiles"]["BACKEND"] = "django.contrib.staticfiles.storage.Manifes
 
 # Base URL to use when referring to full URLs within the Wagtail admin backend -
 # e.g. in notification emails. Don't include '/admin' or a trailing slash
-WAGTAILADMIN_BASE_URL = "https://pipes.nrel.gov"
+WAGTAILADMIN_BASE_URL = "https://pipes.nlr.gov"
 
 # Set a secure Cross-Origin-Opener-Policy for production
 # See https://docs.djangoproject.com/en/stable/ref/settings/#secure-cross-origin-opener-policy

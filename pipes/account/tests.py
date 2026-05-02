@@ -234,3 +234,37 @@ class LoginViewTest(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.wsgi_request.user.is_authenticated)
+
+    def test_wrong_password_shows_text_danger_not_alert_danger(self):
+        User.objects.create_user(
+            username="user@example.com",
+            email="user@example.com",
+            password="StrongPass1!",
+            is_active=True,
+        )
+        response = self.client.post(
+            reverse("account_login"),
+            {"username": "user@example.com", "password": "wrongpassword"},
+        )
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertIn("text-danger", content)
+        self.assertNotIn("alert-danger", content)
+
+    def test_unknown_email_shows_text_danger_not_alert_danger(self):
+        response = self.client.post(
+            reverse("account_login"),
+            {"username": "nobody@example.com", "password": "irrelevant"},
+        )
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertIn("text-danger", content)
+        self.assertNotIn("alert-danger", content)
+
+
+class NavRegisterLinkTest(TestCase):
+    def test_register_nav_link_points_to_register_url(self):
+        response = self.client.get(reverse("home"))
+        content = response.content.decode()
+        register_url = reverse("account_register")
+        self.assertIn(f'href="{register_url}"', content)
