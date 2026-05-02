@@ -225,10 +225,10 @@ Key rules the skill enforces:
 - **REFACTOR**: Improve clarity while keeping all tests green.
 - Any production code written before a failing test exists must be deleted entirely.
 
-Run `tox` after each task to confirm nothing is broken.
+Run `python manage.py test` after each task to confirm nothing is broken.
 
 **Step 5 — Verify (Superpowers)**
-
+1
 Before marking work done, run:
 
 ```
