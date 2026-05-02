@@ -340,3 +340,23 @@ $ pipes project list
 
 Please see @cli/README.md for more examples.
 ---
+
+
+## 4. AI Coding Workflow
+
+PIPES adopts a hybrid spec-driven, test-driven development workflow using two complementary tools:
+
+- **[OpenSpec](https://github.com/fission-ai/openspec)** — the planning layer. Structures feature proposals, spec deltas, design decisions, and task breakdowns before any code is written.
+- **[Superpowers](https://github.com/obra/superpowers)** — the execution layer. A composable skill library for Claude Code that enforces TDD (RED-GREEN-REFACTOR), systematic debugging, and structured code review.
+
+IMPORTANT!!
+
+- For OpenSpec, it proposes changes in `./openspec/changes` directory. After feature development, the specs will be archived in
+`openspec/changes/archive` directory.
+
+- For Superpowers, please save plans into `./superpowers/plans` directory, and read plans from it. All `/superpowers:<command>` should know this path for read and write.
+
+- When run `/superpowers:<some-command>` in Claude code, please read the active changes for the planning. If you need the history specs in `./openspec/changes/archive`, please ask.
+
+- When using `/superpowers:` commands run and complete `openspec` tasks, please review and mark the tasks done.
+
