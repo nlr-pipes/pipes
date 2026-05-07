@@ -381,3 +381,73 @@ A typical feature flows through all three layers in order:
 - When running `/to-issues` or `/triage`, follow the conventions in `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`.
 - When running architecture or domain skills (`/improve-codebase-architecture`, `/grill-with-docs`, `/diagnose`), follow `docs/agents/domain.md`.
 - Superpowers plans live in `./superpowers/plans/` — all `/superpowers:` commands read and write there.
+
+
+## Domain Design
+
+> **Note:** "PIPES project" (lowercase) refers to the full set of entities together created in PIPES system, not just the `Project` entity.
+
+### Concepts & Entities
+
+| Entity | Description | Catalog Counterpart |
+|--------|-------------|-------------------|
+| `Source` | Project config file (JSON, TOML, or YAML) — one of two ingestion paths | — |
+| `Diagram` | ReactFlow diagram drawn by user — second ingestion path via drag-and-drop | — |
+| `Project` | Top organizing entity of a PIPES project | `CatalogProject` |
+| `Phase` | Subdivision of a Project; one default Phase is created with each Project | — |
+| `Model` | Simulation model configured under a Phase | `CatalogModel` |
+| `Cosimulation` | Multi-model scenario grouping Models with execution dependencies | — |
+| `ModelRun` | Execution record of a given Model | — |
+| `CosimulationRun` | Execution record of a given Cosimulation | — |
+| `Dataset` | Output produced by a ModelRun | `CatalogDataset` |
+| `Task` | Operation defined on one or more Datasets (transform, visualize, QA) | — |
+| `Person` | Person info sourced from a config file; may not be a registered User | — |
+| `Team` | Team info sourced from a config file | — |
+| `User` | Django user registered via the web interface | — |
+| `Organization` | Group of Users under an org unit | — |
+| `AccessRole` | Permission level a User holds within an AccessGroup | — |
+| `AccessGroup` | Group bound to resources; controls access via roles | — |
+
+Catalog entities (`CatalogProject`, `CatalogModel`, `CatalogDataset`) are predefined, read-only reference records that can be imported into their live counterparts.
+
+### Topology & Relationships
+
+| From | Cardinality | To | Notes |
+|------|-------------|-----|-------|
+| `User` | 1 → 1+ | `Project` | User owns one or more Projects |
+| `User` | ingest via | `Source` or `Diagram` | Two paths to create a Project |
+| `User` | many ↔ many | `Organization` | |
+| `User` | many ↔ many | `Team` | |
+| `User` | holds role in | `AccessGroup` | Role determines permissions (see Authorization) |
+| `AccessGroup` | 1 → 1+ | `Project` | One AccessGroup may be bound to multiple Projects |
+| `Project` | 1 → 1+ | `Phase` | One default Phase created on Project creation |
+| `Phase` | 1 → 1+ | `Model` | |
+| `Cosimulation` | 1 → 1+ | `Model` | Groups Models with execution dependencies |
+| `Cosimulation` | 1 → 1+ | `CosimulationRun` | |
+| `Model` | 1 → 1+ | `ModelRun` | |
+| `ModelRun` | 1 → 0+ | `Dataset` | May also produce a set of parameters |
+| `Task` | operates on | `Dataset` | Task types: transform, visualize, QA |
+| `CatalogProject` | importable into | `Project` | |
+| `CatalogModel` | importable into | `Model` | |
+| `CatalogDataset` | importable into | `Dataset` | |
+
+### Domain Layers
+
+**User Interaction** — Web (Django templates), REST API, CLI
+- Config file ingestion (JSON, TOML, or YAML)
+- ReactFlow diagram editing (drag-and-drop project creation)
+- Web UI via Django templates and REST API
+- CLI via REST API
+
+**Application Backend** — Django
+- Authentication and authorization
+- Input validation via Pydantic v2 schemas
+- ReactFlow JSON serialization and validation before save
+- Business logic validation (e.g. ModelRun dates must fall within the parent Model's date range)
+- EventBus for event-driven features *(planned)*
+
+**Data Storage** — PostgreSQL
+- Validated domain data persisted in Django `JSONField`
+- Each record carries a `schema_version` field used to route to the correct Pydantic schema class during validation and migration
+
+PIPES does not execute models or interact with external tools. Modelers run their models in their own environments and report results (ModelRuns, Datasets) back to PIPES as metadata records.
