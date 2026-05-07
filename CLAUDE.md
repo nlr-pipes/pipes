@@ -342,21 +342,42 @@ Please see @cli/README.md for more examples.
 ---
 
 
-## 4. AI Coding Workflow
+## 4. Agent skills
 
-PIPES adopts a hybrid spec-driven, test-driven development workflow using two complementary tools:
+PIPES uses three complementary agent skill layers. Each has a distinct role; together they cover the full
+feature lifecycle from idea to merged code.
 
-- **[OpenSpec](https://github.com/fission-ai/openspec)** — the planning layer. Structures feature proposals, spec deltas, design decisions, and task breakdowns before any code is written.
-- **[Superpowers](https://github.com/obra/superpowers)** — the execution layer. A composable skill library for Claude Code that enforces TDD (RED-GREEN-REFACTOR), systematic debugging, and structured code review.
+| Layer | Tool | Role |
+|-------|------|------|
+| Planning | [OpenSpec](https://github.com/fission-ai/openspec) | Structures feature proposals, spec deltas, design decisions, and task breakdowns before any code is written |
+| Execution | [Superpowers](https://github.com/obra/superpowers) | Enforces TDD (RED-GREEN-REFACTOR), systematic debugging, and structured code review during implementation |
+| Engineering | [mattpocock/skills](https://github.com/mattpocock/skills) | Issue triage, PRD authoring, architecture review, domain documentation, and QA |
 
-IMPORTANT!!
+### Workflow
 
-- For OpenSpec, it proposes changes in `./openspec/changes` directory. After feature development, the specs will be archived in
-`openspec/changes/archive` directory.
+A typical feature flows through all three layers in order:
 
-- For Superpowers, please save plans into `./superpowers/plans` directory, and read plans from it. All `/superpowers:<command>` should know this path for read and write.
+1. **Spec** (`/openspec`) — Draft the feature proposal. Agree on scope and acceptance criteria before writing code.
+2. **Triage/PRD** (`/to-prd`, `/to-issues`) — Decompose the spec into a PRD and implementation issues in `.scratch/<feature>/`.
+3. **Implement** (`/superpowers:tdd`) — Work through issues RED-GREEN-REFACTOR. Read the active OpenSpec change for context.
+4. **Review** (`/zoom-out`, `/improve-codebase-architecture`) — Spot drift and architectural concerns after implementation.
+5. **Archive** — Move the completed OpenSpec change to `openspec/changes/archive/` and mark its tasks done.
 
-- When run `/superpowers:<some-command>` in Claude code, please read the active changes for the planning. If you need the history specs in `./openspec/changes/archive`, please ask.
+### File locations
 
-- When using `/superpowers:` commands run and complete `openspec` tasks, please review and mark the tasks done.
+| Artifact | Path |
+|----------|------|
+| Active OpenSpec changes | `./openspec/changes/` |
+| Archived OpenSpec changes | `./openspec/changes/archive/` |
+| Superpowers plans | `./superpowers/plans/` |
+| Issues and PRDs | `.scratch/<feature-slug>/` |
+| Domain glossary | `CONTEXT.md` (repo root) |
+| Architecture decisions | `docs/adr/` |
 
+### Rules
+
+- When running any `/superpowers:` command, read the active OpenSpec changes for context first.
+- When a `/superpowers:` command completes an OpenSpec task, mark that task done in the spec file.
+- When running `/to-issues` or `/triage`, follow the conventions in `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`.
+- When running architecture or domain skills (`/improve-codebase-architecture`, `/grill-with-docs`, `/diagnose`), follow `docs/agents/domain.md`.
+- Superpowers plans live in `./superpowers/plans/` — all `/superpowers:` commands read and write there.
