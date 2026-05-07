@@ -1,7 +1,7 @@
-wagtail==7.2.1
-psycopg[binary]==3.3.1
-pydantic[email]==2.12.5
-djangorestframework==3.16.1
+wagtail==7.4
+psycopg[binary]==3.3.4
+pydantic[email]==2.13.4
+djangorestframework==3.17.1
 python-dateutil==2.9.0
 drf-spectacular==0.29.0
 django-ses>=4.7.2
