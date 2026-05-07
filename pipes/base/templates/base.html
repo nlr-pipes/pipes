@@ -42,13 +42,13 @@
         <div class="container-fluid">
           <div class="navbar-nav me-auto flex-row">
             <a href="{% url 'home' %}" class="nav-link px-2 small"><i class="fa-solid fa-house me-1"></i>Home</a>
-            <a href="/docs/" class="nav-link px-2 small"><i class="fa-solid fa-book me-1"></i>Docs</a>
+            <a href="/docs/" class="nav-link px-2 small"><i class="fa-solid fa-book me-1"></i>Documentation</a>
             <span class="px-2 mt-1">|</span>
             <a href="{% url 'catalog' %}" class="nav-link px-2 small"><i class="fa-solid fa-layer-group me-1"></i>Catalog</a>
             <a href="{% url 'workspace' %}" class="nav-link px-2 small"><i class="fa-solid fa-laptop-file me-1"></i>Workspace</a>
           </div>
           <div class="navbar-nav ms-auto flex-row">
-            <a href="{% url 'account_detail' %}" class="nav-link px-2 small"><i class="fa-solid fa-user me-1"></i> {{ request.user.get_full_name }}</a>
+            <a href="{% url 'account_detail' %}" class="nav-link px-2 small"><i class="fa-solid fa-user me-1"></i> {{ request.user.get_full_name|default:request.user.email }}</a>
             <a href="{% url 'account_logout' %}" class="nav-link px-2 small"><i class="fa-solid fa-right-from-bracket me-1"></i> Logout</a>
           </div>
         </div>
