@@ -84,7 +84,7 @@ class RegistrationFormTest(TestCase):
             "first_name": "Alice",
             "last_name": "Smith",
             "email": email,
-            "organization": "NREL",
+            "organization": "NLR",
             "password1": "StrongPass1!",
             "password2": "StrongPass1!",
         }
@@ -134,16 +134,16 @@ class RegistrationFormTest(TestCase):
         self.assertEqual(user.first_name, "Alice")
         self.assertEqual(user.last_name, "Smith")
         profile = UserProfile.objects.get(user=user)
-        self.assertEqual(profile.organization.name, "NREL")
+        self.assertEqual(profile.organization.name, "NLR")
 
     def test_valid_form_matches_existing_organization_case_insensitive(self):
-        org = Organization.objects.create(name="NREL")
+        org = Organization.objects.create(name="NLR")
         form = RegistrationForm(data=self._valid_data())
         self.assertTrue(form.is_valid(), form.errors)
         user = form.save()
         profile = UserProfile.objects.get(user=user)
         self.assertEqual(profile.organization.pk, org.pk)
-        self.assertEqual(Organization.objects.filter(name__iexact="nrel").count(), 1)
+        self.assertEqual(Organization.objects.filter(name__iexact="nlr").count(), 1)
 
     def test_first_name_required(self):
         data = self._valid_data()
@@ -192,7 +192,7 @@ class RegisterViewTest(TestCase):
                 "first_name": "Alice",
                 "last_name": "Smith",
                 "email": "newuser@example.com",
-                "organization": "NREL",
+                "organization": "NLR",
                 "password1": "StrongPass1!",
                 "password2": "StrongPass1!",
             },
@@ -212,7 +212,7 @@ class RegisterViewTest(TestCase):
                 "first_name": "Alice",
                 "last_name": "Smith",
                 "email": "dup@example.com",
-                "organization": "NREL",
+                "organization": "NLR",
                 "password1": "StrongPass1!",
                 "password2": "StrongPass1!",
             },
@@ -280,6 +280,26 @@ class RegisterTemplateTest(TestCase):
         self.assertContains(response, 'name="first_name"')
         self.assertContains(response, 'name="last_name"')
         self.assertContains(response, 'name="organization"')
+
+    def test_register_page_email_field_appears_before_first_name(self):
+        response = self.client.get(reverse("account_register"))
+        content = response.content.decode()
+        self.assertLess(content.index('name="email"'), content.index('name="first_name"'))
+
+    def test_register_page_all_labels_have_required_indicator(self):
+        response = self.client.get(reverse("account_register"))
+        content = response.content.decode()
+        # Every label for a form field should have a * marker
+        for field in ["first_name", "last_name", "email", "organization", "password1", "password2"]:
+            label_pos = content.index(f'id="id_{field}"')
+            # The * span should appear somewhere before the input
+            snippet = content[:label_pos]
+            self.assertIn('*', snippet, f"No required indicator found for {field}")
+
+    def test_register_page_organization_placeholder_says_nlr(self):
+        response = self.client.get(reverse("account_register"))
+        self.assertContains(response, 'placeholder="e.g. NLR"')
+        self.assertNotContains(response, 'placeholder="e.g. NREL"')
 
     def test_login_page_shows_email_label_not_username(self):
         response = self.client.get(reverse("account_login"))

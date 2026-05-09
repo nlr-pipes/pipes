@@ -53,7 +53,7 @@ The existing `clean_email`, `clean_password1`, and `clean_password2` methods are
 `register.html` is updated with:
 
 - First Name and Last Name rendered side-by-side in a two-column Bootstrap row (`col-6` each)
-- Organization as a full-width text input with placeholder `"e.g. NREL"`
+- Organization as a full-width text input with placeholder `"e.g. NLR"`
 - All new fields follow the existing error-display pattern (`is-invalid` + `invalid-feedback`)
 
 Field order in the rendered form: First Name / Last Name (row), Email, Organization, Password, Confirm Password.
