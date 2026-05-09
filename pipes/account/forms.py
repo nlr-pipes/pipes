@@ -2,12 +2,21 @@ from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.db import transaction
+
+from pipes.account.models import Organization, UserProfile
 
 
 class RegistrationForm(forms.Form):
+    first_name = forms.CharField(max_length=150, label="First Name")
+    last_name = forms.CharField(max_length=150, label="Last Name")
     email = forms.EmailField(max_length=150, label="Email")
+    organization = forms.CharField(max_length=256, label="Organization")
     password1 = forms.CharField(widget=forms.PasswordInput, label="Password")
     password2 = forms.CharField(widget=forms.PasswordInput, label="Confirm password")
+
+    def clean_organization(self):
+        return self.cleaned_data["organization"].strip()
 
     def clean_email(self):
         email = self.cleaned_data["email"].lower()
@@ -27,12 +36,22 @@ class RegistrationForm(forms.Form):
             raise ValidationError("The two passwords do not match.")
         return p2
 
+    @transaction.atomic
     def save(self):
         email = self.cleaned_data["email"]
         password = self.cleaned_data["password1"]
-        return User.objects.create_user(
+        org_name = self.cleaned_data["organization"]
+        user = User.objects.create_user(
             username=email,
             email=email,
             password=password,
+            first_name=self.cleaned_data["first_name"],
+            last_name=self.cleaned_data["last_name"],
             is_active=False,
         )
+        org, _ = Organization.objects.get_or_create(
+            name__iexact=org_name,
+            defaults={"name": org_name},
+        )
+        UserProfile.objects.create(user=user, organization=org)
+        return user

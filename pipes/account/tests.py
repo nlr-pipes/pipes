@@ -9,6 +9,7 @@ from django.utils.http import urlsafe_base64_encode
 
 from pipes.account.forms import RegistrationForm
 from pipes.account.tokens import account_activation_token
+from pipes.account.models import Organization, UserProfile
 
 
 class EmailSettingsTest(TestCase):
@@ -79,7 +80,14 @@ class TokenGeneratorTest(TestCase):
 
 class RegistrationFormTest(TestCase):
     def _valid_data(self, email="new@example.com"):
-        return {"email": email, "password1": "StrongPass1!", "password2": "StrongPass1!"}
+        return {
+            "first_name": "Alice",
+            "last_name": "Smith",
+            "email": email,
+            "organization": "NREL",
+            "password1": "StrongPass1!",
+            "password2": "StrongPass1!",
+        }
 
     def test_valid_form_saves_inactive_user(self):
         form = RegistrationForm(data=self._valid_data())
@@ -119,6 +127,45 @@ class RegistrationFormTest(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("password1", form.errors)
 
+    def test_valid_form_saves_user_with_name_and_profile(self):
+        form = RegistrationForm(data=self._valid_data())
+        self.assertTrue(form.is_valid(), form.errors)
+        user = form.save()
+        self.assertEqual(user.first_name, "Alice")
+        self.assertEqual(user.last_name, "Smith")
+        profile = UserProfile.objects.get(user=user)
+        self.assertEqual(profile.organization.name, "NREL")
+
+    def test_valid_form_matches_existing_organization_case_insensitive(self):
+        org = Organization.objects.create(name="NREL")
+        form = RegistrationForm(data=self._valid_data())
+        self.assertTrue(form.is_valid(), form.errors)
+        user = form.save()
+        profile = UserProfile.objects.get(user=user)
+        self.assertEqual(profile.organization.pk, org.pk)
+        self.assertEqual(Organization.objects.filter(name__iexact="nrel").count(), 1)
+
+    def test_first_name_required(self):
+        data = self._valid_data()
+        data["first_name"] = ""
+        form = RegistrationForm(data=data)
+        self.assertFalse(form.is_valid())
+        self.assertIn("first_name", form.errors)
+
+    def test_last_name_required(self):
+        data = self._valid_data()
+        data["last_name"] = ""
+        form = RegistrationForm(data=data)
+        self.assertFalse(form.is_valid())
+        self.assertIn("last_name", form.errors)
+
+    def test_organization_required(self):
+        data = self._valid_data()
+        data["organization"] = ""
+        form = RegistrationForm(data=data)
+        self.assertFalse(form.is_valid())
+        self.assertIn("organization", form.errors)
+
     def test_weak_password1_does_not_cause_password2_error(self):
         data = self._valid_data()
         data["password1"] = "password"   # fails Django validators
@@ -141,7 +188,14 @@ class RegisterViewTest(TestCase):
     def test_post_valid_data_creates_inactive_user_and_sends_email(self):
         response = self.client.post(
             reverse("account_register"),
-            {"email": "newuser@example.com", "password1": "StrongPass1!", "password2": "StrongPass1!"},
+            {
+                "first_name": "Alice",
+                "last_name": "Smith",
+                "email": "newuser@example.com",
+                "organization": "NREL",
+                "password1": "StrongPass1!",
+                "password2": "StrongPass1!",
+            },
         )
         self.assertRedirects(response, reverse("account_register_confirm"))
         user = User.objects.get(email="newuser@example.com")
@@ -154,7 +208,14 @@ class RegisterViewTest(TestCase):
         User.objects.create_user(username="dup@example.com", email="dup@example.com", password="pass")
         response = self.client.post(
             reverse("account_register"),
-            {"email": "dup@example.com", "password1": "StrongPass1!", "password2": "StrongPass1!"},
+            {
+                "first_name": "Alice",
+                "last_name": "Smith",
+                "email": "dup@example.com",
+                "organization": "NREL",
+                "password1": "StrongPass1!",
+                "password2": "StrongPass1!",
+            },
         )
         self.assertEqual(response.status_code, 200)
         self.assertFormError(
@@ -213,6 +274,12 @@ class RegisterTemplateTest(TestCase):
         response = self.client.get(reverse("account_register"))
         self.assertContains(response, 'name="email"')
         self.assertContains(response, 'type="email"')
+
+    def test_register_page_has_first_name_last_name_organization_inputs(self):
+        response = self.client.get(reverse("account_register"))
+        self.assertContains(response, 'name="first_name"')
+        self.assertContains(response, 'name="last_name"')
+        self.assertContains(response, 'name="organization"')
 
     def test_login_page_shows_email_label_not_username(self):
         response = self.client.get(reverse("account_login"))
