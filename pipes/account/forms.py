@@ -8,9 +8,9 @@ from pipes.account.models import Organization, UserProfile
 
 
 class RegistrationForm(forms.Form):
-    email = forms.EmailField(max_length=150, label="Email")
     first_name = forms.CharField(max_length=150, label="First Name")
     last_name = forms.CharField(max_length=150, label="Last Name")
+    email = forms.EmailField(max_length=150, label="Email")
     organization = forms.CharField(max_length=256, label="Organization")
     password1 = forms.CharField(widget=forms.PasswordInput, label="Password")
     password2 = forms.CharField(widget=forms.PasswordInput, label="Confirm password")
