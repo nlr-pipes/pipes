@@ -289,9 +289,9 @@ class RegisterTemplateTest(TestCase):
     def test_register_page_has_password_section_heading(self):
         response = self.client.get(reverse("account_register"))
         content = response.content.decode()
-        password_heading_pos = content.index("Password")
+        security_heading_pos = content.index("Account Security")
         password_input_pos = content.index('id="id_password1"')
-        self.assertLess(password_heading_pos, password_input_pos)
+        self.assertLess(security_heading_pos, password_input_pos)
 
     def test_register_page_all_labels_have_required_indicator(self):
         response = self.client.get(reverse("account_register"))
