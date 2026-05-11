@@ -19,6 +19,24 @@
           <form method="post">
             {% csrf_token %}
             <div class="mb-3">
+              <label for="id_first_name" class="form-label">First Name <span class="text-danger">*</span></label>
+              <input type="text" class="form-control{% if form.first_name.errors %} is-invalid{% endif %}"
+                     id="id_first_name" name="first_name"
+                     value="{{ form.first_name.value|default_if_none:'' }}" required maxlength="150" />
+              {% if form.first_name.errors %}
+                <div class="invalid-feedback">{{ form.first_name.errors|join:" " }}</div>
+              {% endif %}
+            </div>
+            <div class="mb-3">
+              <label for="id_last_name" class="form-label">Last Name <span class="text-danger">*</span></label>
+              <input type="text" class="form-control{% if form.last_name.errors %} is-invalid{% endif %}"
+                     id="id_last_name" name="last_name"
+                     value="{{ form.last_name.value|default_if_none:'' }}" required maxlength="150" />
+              {% if form.last_name.errors %}
+                <div class="invalid-feedback">{{ form.last_name.errors|join:" " }}</div>
+              {% endif %}
+            </div>
+            <div class="mb-3">
               <label for="id_email" class="form-label">Email <span class="text-danger">*</span></label>
               <input type="email" class="form-control{% if form.email.errors %} is-invalid{% endif %}"
                      id="id_email" name="email"
@@ -26,26 +44,6 @@
               {% if form.email.errors %}
                 <div class="invalid-feedback">{{ form.email.errors|join:" " }}</div>
               {% endif %}
-            </div>
-            <div class="row mb-3">
-              <div class="col-6">
-                <label for="id_first_name" class="form-label">First Name <span class="text-danger">*</span></label>
-                <input type="text" class="form-control{% if form.first_name.errors %} is-invalid{% endif %}"
-                       id="id_first_name" name="first_name"
-                       value="{{ form.first_name.value|default_if_none:'' }}" required maxlength="150" />
-                {% if form.first_name.errors %}
-                  <div class="invalid-feedback">{{ form.first_name.errors|join:" " }}</div>
-                {% endif %}
-              </div>
-              <div class="col-6">
-                <label for="id_last_name" class="form-label">Last Name <span class="text-danger">*</span></label>
-                <input type="text" class="form-control{% if form.last_name.errors %} is-invalid{% endif %}"
-                       id="id_last_name" name="last_name"
-                       value="{{ form.last_name.value|default_if_none:'' }}" required maxlength="150" />
-                {% if form.last_name.errors %}
-                  <div class="invalid-feedback">{{ form.last_name.errors|join:" " }}</div>
-                {% endif %}
-              </div>
             </div>
             <div class="mb-3">
               <label for="id_organization" class="form-label">Organization <span class="text-danger">*</span></label>
@@ -57,6 +55,8 @@
                 <div class="invalid-feedback">{{ form.organization.errors|join:" " }}</div>
               {% endif %}
             </div>
+            <h6 class="text-muted mt-4 mb-2">Password</h6>
+            <hr class="mt-0 mb-3">
             <div class="mb-3">
               <label for="id_password1" class="form-label">Password <span class="text-danger">*</span></label>
               <input type="password" class="form-control{% if form.password1.errors %} is-invalid{% endif %}"
