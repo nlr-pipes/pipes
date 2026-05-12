@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}Profile | PIPES{% endblock title %}
+
+{% block left_sidebar %}
+  {% include "account-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container">
+  <div class="d-flex align-items-center mb-4">
+    <div class="rounded-circle d-flex align-items-center justify-content-center me-3"
+         style="width:56px;height:56px;background-color:#0079C2;flex-shrink:0;">
+      <span class="fw-bold text-white fs-4">
+        {{ user.first_name|first|upper }}{{ user.last_name|first|upper }}
+      </span>
+    </div>
+    <div>
+      <h2 class="mb-0">{{ user.get_full_name }}</h2>
+      <small class="text-muted">{{ user.email }}</small>
+    </div>
+  </div>
+
+  <div class="row g-4">
+
+    <div class="col-12 col-lg-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-transparent border-bottom">
+          <h6 class="mb-0 fw-semibold">
+            <i class="fa-solid fa-user me-2" style="color:#0079C2;"></i>Personal Information
+          </h6>
+        </div>
+        <div class="card-body">
+          <dl class="mb-0">
+            <dt class="text-muted small mb-1">First Name</dt>
+            <dd class="mb-3">{{ user.first_name|default:"—" }}</dd>
+
+            <dt class="text-muted small mb-1">Last Name</dt>
+            <dd class="mb-3">{{ user.last_name|default:"—" }}</dd>
+
+            <dt class="text-muted small mb-1">Email</dt>
+            <dd class="mb-3">{{ user.email }}</dd>
+
+            <dt class="text-muted small mb-1">Organization</dt>
+            <dd class="mb-0">
+              {% if organization %}
+                {{ organization.name }}
+              {% else %}
+                <span class="text-muted">—</span>
+              {% endif %}
+            </dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-transparent border-bottom">
+          <h6 class="mb-0 fw-semibold">
+            <i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Account Details
+          </h6>
+        </div>
+        <div class="card-body">
+          <dl class="mb-0">
+            <dt class="text-muted small mb-1">Username</dt>
+            <dd class="mb-3">{{ user.username }}</dd>
+
+            <dt class="text-muted small mb-1">Member Since</dt>
+            <dd class="mb-3">{{ user.date_joined|date:"F j, Y" }}</dd>
+
+            <dt class="text-muted small mb-1">Status</dt>
+            <dd class="mb-0">
+              {% if user.is_active %}
+                <span class="badge" style="background-color:#7DA544;">Active</span>
+              {% else %}
+                <span class="badge bg-secondary">Inactive</span>
+              {% endif %}
+            </dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock content %}
