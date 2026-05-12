@@ -51,7 +51,7 @@ class Project(models.Model):
         '''Validate and normalize metadata before saving'''
         try:
             validated_data = ProjectSchema(**self.metadata)
-            self.metadata = validated_data.model_dump()
+            self.metadata = validated_data.model_dump(mode='json')
         except PydanticValidationError as e:
             raise ValidationError({'metadata': str(e)})
 
