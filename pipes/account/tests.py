@@ -355,3 +355,52 @@ class NavRegisterLinkTest(TestCase):
         content = response.content.decode()
         register_url = reverse("account_register")
         self.assertIn(f'href="{register_url}"', content)
+
+
+class AccountViewTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="profile@example.com",
+            email="profile@example.com",
+            password="StrongPass1!",
+            first_name="Alice",
+            last_name="Smith",
+            is_active=True,
+        )
+        org = Organization.objects.create(name="NLR Energy")
+        UserProfile.objects.create(user=self.user, organization=org)
+        self.client.login(username="profile@example.com", password="StrongPass1!")
+
+    def test_profile_page_returns_200(self):
+        response = self.client.get(reverse("account_detail"))
+        self.assertEqual(response.status_code, 200)
+
+    def test_profile_page_shows_full_name(self):
+        response = self.client.get(reverse("account_detail"))
+        self.assertContains(response, "Alice Smith")
+
+    def test_profile_page_shows_email(self):
+        response = self.client.get(reverse("account_detail"))
+        self.assertContains(response, "profile@example.com")
+
+    def test_profile_page_shows_organization_name(self):
+        response = self.client.get(reverse("account_detail"))
+        self.assertContains(response, "NLR Energy")
+
+    def test_profile_page_shows_username(self):
+        response = self.client.get(reverse("account_detail"))
+        self.assertContains(response, "profile@example.com")
+
+    def test_profile_page_context_has_profile(self):
+        response = self.client.get(reverse("account_detail"))
+        self.assertIn("profile", response.context)
+
+    def test_profile_page_context_has_organization(self):
+        response = self.client.get(reverse("account_detail"))
+        self.assertIn("organization", response.context)
+        self.assertEqual(response.context["organization"].name, "NLR Energy")
+
+    def test_profile_page_redirects_unauthenticated_user(self):
+        self.client.logout()
+        response = self.client.get(reverse("account_detail"))
+        self.assertEqual(response.status_code, 302)
