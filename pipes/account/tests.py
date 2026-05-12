@@ -506,7 +506,7 @@ class PasswordChangeViewTest(TestCase):
             },
         )
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.context["form"].errors)
+        self.assertIn("new_password2", response.context["form"].errors)
 
     def test_success_message_appears_after_change(self):
         response = self.client.post(
