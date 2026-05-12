@@ -414,6 +414,8 @@ class PasswordChangeViewTest(TestCase):
             password="OldPass1!",
             is_active=True,
         )
+        org = Organization.objects.create(name="Test Org")
+        UserProfile.objects.create(user=self.user, organization=org)
         self.client.login(username="changer@example.com", password="OldPass1!")
 
     def test_password_change_page_returns_200(self):
@@ -425,7 +427,7 @@ class PasswordChangeViewTest(TestCase):
         response = self.client.get(reverse("account_password_change"))
         self.assertEqual(response.status_code, 302)
 
-    def test_valid_password_change_stays_on_page(self):
+    def test_valid_password_change_redirects_back_to_page(self):
         response = self.client.post(
             reverse("account_password_change"),
             {
@@ -456,10 +458,11 @@ class PasswordChangeViewTest(TestCase):
                 "new_password1": "NewPass2@",
                 "new_password2": "NewPass2@",
             },
+            follow=True,
         )
-        follow_response = self.client.get(reverse("account_password_change"))
-        self.assertEqual(follow_response.status_code, 200)
-        self.assertTrue(follow_response.wsgi_request.user.is_authenticated)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.wsgi_request.user.is_authenticated)
+        self.assertEqual(response.wsgi_request.user.pk, self.user.pk)
 
     def test_wrong_old_password_shows_form_error(self):
         response = self.client.post(
@@ -492,6 +495,18 @@ class PasswordChangeViewTest(TestCase):
             "new_password2",
             "The two password fields didn't match.",
         )
+
+    def test_weak_new_password_is_rejected(self):
+        response = self.client.post(
+            reverse("account_password_change"),
+            {
+                "old_password": "OldPass1!",
+                "new_password1": "password",
+                "new_password2": "password",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors)
 
     def test_success_message_appears_after_change(self):
         response = self.client.post(
