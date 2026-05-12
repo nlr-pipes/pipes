@@ -404,3 +404,113 @@ class AccountViewTest(TestCase):
         self.client.logout()
         response = self.client.get(reverse("account_detail"))
         self.assertEqual(response.status_code, 302)
+
+
+class PasswordChangeViewTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="changer@example.com",
+            email="changer@example.com",
+            password="OldPass1!",
+            is_active=True,
+        )
+        self.client.login(username="changer@example.com", password="OldPass1!")
+
+    def test_password_change_page_returns_200(self):
+        response = self.client.get(reverse("account_password_change"))
+        self.assertEqual(response.status_code, 200)
+
+    def test_unauthenticated_user_is_redirected(self):
+        self.client.logout()
+        response = self.client.get(reverse("account_password_change"))
+        self.assertEqual(response.status_code, 302)
+
+    def test_valid_password_change_stays_on_page(self):
+        response = self.client.post(
+            reverse("account_password_change"),
+            {
+                "old_password": "OldPass1!",
+                "new_password1": "NewPass2@",
+                "new_password2": "NewPass2@",
+            },
+        )
+        self.assertRedirects(response, reverse("account_password_change"))
+
+    def test_valid_password_change_updates_password(self):
+        self.client.post(
+            reverse("account_password_change"),
+            {
+                "old_password": "OldPass1!",
+                "new_password1": "NewPass2@",
+                "new_password2": "NewPass2@",
+            },
+        )
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("NewPass2@"))
+
+    def test_valid_password_change_keeps_user_logged_in(self):
+        response = self.client.post(
+            reverse("account_password_change"),
+            {
+                "old_password": "OldPass1!",
+                "new_password1": "NewPass2@",
+                "new_password2": "NewPass2@",
+            },
+        )
+        follow_response = self.client.get(reverse("account_password_change"))
+        self.assertEqual(follow_response.status_code, 200)
+        self.assertTrue(follow_response.wsgi_request.user.is_authenticated)
+
+    def test_wrong_old_password_shows_form_error(self):
+        response = self.client.post(
+            reverse("account_password_change"),
+            {
+                "old_password": "WrongOldPass!",
+                "new_password1": "NewPass2@",
+                "new_password2": "NewPass2@",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(
+            response.context["form"],
+            "old_password",
+            "Your old password was entered incorrectly. Please enter it again.",
+        )
+
+    def test_mismatched_new_passwords_show_form_error(self):
+        response = self.client.post(
+            reverse("account_password_change"),
+            {
+                "old_password": "OldPass1!",
+                "new_password1": "NewPass2@",
+                "new_password2": "DifferentPass3#",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(
+            response.context["form"],
+            "new_password2",
+            "The two password fields didn't match.",
+        )
+
+    def test_success_message_appears_after_change(self):
+        response = self.client.post(
+            reverse("account_password_change"),
+            {
+                "old_password": "OldPass1!",
+                "new_password1": "NewPass2@",
+                "new_password2": "NewPass2@",
+            },
+            follow=True,
+        )
+        messages = list(response.context["messages"])
+        self.assertTrue(any("success" in str(m.tags) for m in messages))
+
+    def test_password_change_page_has_old_password_field(self):
+        response = self.client.get(reverse("account_password_change"))
+        self.assertContains(response, 'name="old_password"')
+
+    def test_password_change_page_has_new_password_fields(self):
+        response = self.client.get(reverse("account_password_change"))
+        self.assertContains(response, 'name="new_password1"')
+        self.assertContains(response, 'name="new_password2"')
