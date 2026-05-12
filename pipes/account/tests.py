@@ -493,7 +493,7 @@ class PasswordChangeViewTest(TestCase):
         self.assertFormError(
             response.context["form"],
             "new_password2",
-            "The two password fields didn't match.",
+            "The two password fields didn’t match.",
         )
 
     def test_weak_new_password_is_rejected(self):
