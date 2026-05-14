@@ -1,6 +1,10 @@
 from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
+from django.utils import timezone
 from pydantic import ValidationError as PydanticValidationError
 
 from pipes.project.schemas import ProjectSchema
@@ -54,3 +58,22 @@ class Project(models.Model):
             raise ValidationError({'metadata': str(e)})
 
         super().save(*args, **kwargs)
+
+
+@receiver(pre_delete, sender=Project)
+def write_deletion_note_on_source_records(sender, instance, **kwargs):
+    from pipes.intake.models import IntakeRecord
+
+    ct_project = ContentType.objects.get_for_model(Project)
+    intake_records = IntakeRecord.objects.filter(
+        target_content_type=ct_project,
+        target_object_id=instance.pk,
+    ).select_related('source_content_type')
+
+    project_name = instance.metadata.get('name', f'project:{instance.pk}')
+    note = f"Ingested project '{project_name}' deleted on {timezone.now().date()}"
+
+    for intake in intake_records:
+        source_model = intake.source_content_type.model_class()
+        if source_model and hasattr(source_model, 'note'):
+            source_model.objects.filter(pk=intake.source_object_id).update(note=note)
