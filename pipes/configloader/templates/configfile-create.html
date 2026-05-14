@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}
+  Config File | Project
+{% endblock title %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'vendor/codemirror/css/6.65.7/codemirror.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/configloader.css' %}">
+{% endblock extra_styles %}
+
+{% block left_sidebar %}
+  {% include "workspace-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+  <div class="container my-5">
+    <div class="row justify-content-center">
+      <div class="col-lg-10">
+        <!-- Page Header -->
+        <div class="mb-4">
+          <h1 class="display-5 fw-bold text-primary">
+            <i class="fa-solid fa-file-import me-2"></i>Create Project from File
+          </h1>
+          <p class="lead text-muted">
+            Submit your project configuration using TOML format. Fill out the required information below to get started.
+          </p>
+        </div>
+
+        <!-- Main Form -->
+        <form method="post" id="config-form">
+          {% csrf_token %}
+
+          <!-- TOML Configuration Editor -->
+          <div class="mb-4">
+            <label class="form-label fw-semibold">
+              Configuration (TOML) <span class="text-danger">*</span>
+            </label>
+            <div id="editor">
+            </div>
+            <textarea id="config-data" name="configuration" style="display: none;"></textarea>
+            <div class="form-text mt-2">
+              <i class="fa-solid fa-circle-info me-1"></i>
+              Enter your project configuration in TOML format.
+            </div>
+          </div>
+
+          <!-- Validation Messages -->
+          <div id="validation-messages" class="mb-4">
+          </div>
+
+          <!-- Form Actions -->
+          <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+            <button type="button" class="btn btn-outline-secondary">
+              <i class="fa-solid fa-xmark me-1"></i>Cancel
+            </button>
+            <div>
+              <button type="button" class="btn btn-outline-primary me-2" id="validate-btn" hx-post="{% url 'configfile_validate_api' %}" hx-trigger="click" hx-target="#validation-messages" hx-swap="innerHTML" hx-ext="json-enc" hx-indicator="#validate-spinner">
+                <i class="fa-solid fa-check-circle me-1"></i>Save
+                <span id="validate-spinner" class="spinner-border spinner-border-sm ms-1 d-none" role="status"></span>
+              </button>
+              <button type="submit" class="btn btn-primary" id="submit-btn" disabled>
+                <i class="fa-solid fa-paper-plane me-1"></i>Submit
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Help Section -->
+        <div class="alert alert-info mt-4" role="alert">
+          <h6 class="alert-heading">
+            <i class="fa-solid fa-lightbulb me-2"></i>Need Help?
+          </h6>
+          <p class="mb-0 small">
+            Check out our documentation for examples and guidelines on project configuration by clicking the top right button. A right sidebar will expand with documentation.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock content %}
+
+{% block extra_scripts %}
+  <script src="{% static 'vendor/codemirror/6.65.7/js/codemirror.min.js' %}"></script>
+  <script src="{% static 'vendor/codemirror/6.65.7/js/mode.toml.min.js' %}"></script>
+{% endblock extra_scripts %}
