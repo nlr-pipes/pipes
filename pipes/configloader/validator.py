@@ -1,46 +1,58 @@
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from pipes.project.validator import ProjectValidator
 
 
-class ConfigValidator(object):
-    """Validator based on many sub-validators."""
+VALID_TYPES = ('project', 'catalog')
+
+
+class ConfigValidator:
 
     def __init__(self, data: Dict[str, Any]):
         self.data = data
-        self.errors: List[Dict[str, Any]] = []
+        self.errors: List[str] = []
 
-        # For convenience, we can store validated objects here
         self.project = None
-        self.phases = None
-        self.models = None
-        self.teams = None
+        self.project_id: Optional[str] = None
+        self.is_append_mode: bool = False
+        self.is_catalog: bool = False
 
     def validate(self) -> bool:
         self.errors.clear()
-        self._check_project()
-        self._check_phases()
-        self._check_models()
-        self._check_teams()
-        return len(self.errors) == 0
+        config_type = self.data.get('type')
 
-    def _check_project(self):
-        """Validate project section."""
-        validator = ProjectValidator(self.data)
+        if not config_type:
+            self.errors.append("'type' key is required. Must be one of: project, catalog.")
+            return False
+
+        if config_type not in VALID_TYPES:
+            self.errors.append(f"Invalid type '{config_type}'. Must be one of: {', '.join(VALID_TYPES)}.")
+            return False
+
+        if config_type == 'project':
+            return self._validate_project()
+        else:
+            return self._validate_catalog()
+
+    def _validate_project(self) -> bool:
+        project_data = self.data.get('project')
+        if not project_data:
+            self.errors.append("'project' section is required for type 'project'.")
+            return False
+
+        project_id = self.data.get('project_id')
+        if project_id:
+            self.project_id = project_id
+            self.is_append_mode = True
+
+        validator = ProjectValidator(project_data)
         if not validator.validate():
             self.errors.extend(validator.errors)
             return False
+
         self.project = validator.object
         return True
 
-    def _check_phases(self):
-        """Validate project phases section."""
-        pass
-
-    def _check_models(self):
-        """Validate models section."""
-        pass
-
-    def _check_teams(self):
-        """Validate teams section."""
-        pass
+    def _validate_catalog(self) -> bool:
+        self.is_catalog = True
+        return True
