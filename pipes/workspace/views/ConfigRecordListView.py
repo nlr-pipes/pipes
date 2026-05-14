@@ -30,18 +30,32 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
 
     def _inferred_config_ids(self, user):
         ct_config = ContentType.objects.get_for_model(ConfigRecord)
-        accessible_targets = list(
-            UserResourceBinding.objects.filter(user=user).values_list('content_type_id', 'object_id')
-        )
 
-        if not accessible_targets:
+        # Get all content type IDs the user has bindings on
+        user_ct_ids = UserResourceBinding.objects.filter(
+            user=user,
+        ).values_list('content_type_id', flat=True).distinct()
+
+        if not user_ct_ids.exists():
             return []
 
-        conditions = Q()
-        for ct_id, obj_id in accessible_targets:
-            conditions |= Q(target_content_type_id=ct_id, target_object_id=obj_id)
+        # For each content type, find matching object IDs the user can access,
+        # then find IntakeRecords where target matches.
+        # One query per distinct content type (typically just a handful) rather
+        # than one OR clause per binding row.
+        result_ids = []
+        for ct_id in user_ct_ids:
+            obj_ids = UserResourceBinding.objects.filter(
+                user=user,
+                content_type_id=ct_id,
+            ).values_list('object_id', flat=True)
 
-        return IntakeRecord.objects.filter(
-            conditions,
-            source_content_type=ct_config,
-        ).values_list('source_object_id', flat=True)
+            matching = IntakeRecord.objects.filter(
+                source_content_type=ct_config,
+                target_content_type_id=ct_id,
+                target_object_id__in=obj_ids,
+            ).values_list('source_object_id', flat=True)
+
+            result_ids.extend(list(matching))
+
+        return result_ids
