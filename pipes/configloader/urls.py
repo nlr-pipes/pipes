@@ -5,7 +5,7 @@ from .views import ConfigFileCreateView
 
 
 apipatterns = [
-    path('api/config/create', ConfigFileCreateAPI.as_view(), name='configfile_create_api'),
+    path('api/config/create/', ConfigFileCreateAPI.as_view(), name='configfile_create_api'),
     path('api/config/validate/', ConfigFileValidateAPI.as_view(), name='configfile_validate_api'),
 ]
 

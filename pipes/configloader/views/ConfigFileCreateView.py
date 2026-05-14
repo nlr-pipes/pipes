@@ -19,8 +19,6 @@ class ConfigFileCreateView(View):
         # Handle POST request
         data = request.POST.get('data', '')
 
-        print("----Received configuration data:", data)
-
         if not data:
             messages.error(request, 'Configuration content is required.')
             context = {
@@ -47,8 +45,7 @@ class ConfigFileCreateView(View):
             # create_project_structure(project, parsed_config)
 
             messages.success(request, 'Project created successfully!')
-            url = f"{reverse('project_overview')}?k=P-dafdalw"
-            return redirect(url)
+            return redirect(reverse('project_overview'))
 
         except Exception as e:
             # TODO: Handle specific exceptions (TOML parse errors, validation errors, etc.)

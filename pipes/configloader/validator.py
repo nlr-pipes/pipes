@@ -33,7 +33,7 @@ class ConfigValidator(object):
         self.project = validator.object
         return True
 
-    def _check_project_phases(self):
+    def _check_phases(self):
         """Validate project phases section."""
         pass
 

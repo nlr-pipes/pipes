@@ -27,7 +27,7 @@ class ConfigFileCreateAPI(APIView):
             # For example, save it to the database or perform some action
             return Response(
                 {"message": "Configuration processed successfully."},
-                status=status.HTTP_200_OK,
+                status=status.HTTP_201_CREATED,
             )
         except Exception as e:
             return Response(
