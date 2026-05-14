@@ -1,12 +1,12 @@
 from django.urls import path
 
-from .apis import ConfigFileCreateAPI, ConfigFileValidateAPI
+from .apis import ConfigFileCreateAPI, ConfigFileValidateAPI, ConfigSubmitAPI, ConfigValidateAPI
 from .views import ConfigFileCreateView
-
 
 apipatterns = [
     path('api/config/create/', ConfigFileCreateAPI.as_view(), name='configfile_create_api'),
-    path('api/config/validate/', ConfigFileValidateAPI.as_view(), name='configfile_validate_api'),
+    path('api/config/validate/', ConfigValidateAPI.as_view(), name='config_validate_api'),
+    path('api/config/submit/', ConfigSubmitAPI.as_view(), name='config_submit_api'),
 ]
 
 urlpatterns = [

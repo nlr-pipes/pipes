@@ -1,2 +1,4 @@
 from .ConfigFileCreateAPI import ConfigFileCreateAPI
 from .ConfigFileValidateAPI import ConfigFileValidateAPI
+from .ConfigSubmitAPI import ConfigSubmitAPI
+from .ConfigValidateAPI import ConfigValidateAPI
