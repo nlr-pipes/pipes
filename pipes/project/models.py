@@ -75,5 +75,20 @@ def write_deletion_note_on_source_records(sender, instance, **kwargs):
 
     for intake in intake_records:
         source_model = intake.source_content_type.model_class()
-        if source_model and hasattr(source_model, 'note'):
-            source_model.objects.filter(pk=intake.source_object_id).update(note=note)
+        if not source_model or not hasattr(source_model, 'note'):
+            continue
+
+        ct_source = intake.source_content_type
+        # Check if any OTHER IntakeRecord for this source still points to a live resource
+        other_live_targets = IntakeRecord.objects.filter(
+            source_content_type=ct_source,
+            source_object_id=intake.source_object_id,
+        ).exclude(
+            target_content_type=ct_project,
+            target_object_id=instance.pk,
+        ).exists()
+
+        if other_live_targets:
+            continue  # This source has other live targets; don't write note yet
+
+        source_model.objects.filter(pk=intake.source_object_id).update(note=note)

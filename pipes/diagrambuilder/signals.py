@@ -1,5 +1,5 @@
 from django.contrib.contenttypes.models import ContentType
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
 
 from pipes.access.models import AccessRole, UserResourceBinding
@@ -20,3 +20,20 @@ def auto_create_admin_binding(sender, instance, created, **kwargs):
         object_id=instance.pk,
         defaults={'role': admin_role},
     )
+
+
+@receiver(pre_delete, sender=DiagramRecord)
+def block_deletion_of_submitted_diagram(sender, instance, **kwargs):
+    if instance.status != DiagramRecord.Status.SUBMITTED:
+        return
+    if instance.note is not None:
+        return
+    from django.contrib.contenttypes.models import ContentType as CT
+    from pipes.intake.models import IntakeRecord
+    ct = CT.objects.get_for_model(DiagramRecord)
+    if IntakeRecord.objects.filter(source_content_type=ct, source_object_id=instance.pk).exists():
+        from django.db.models.deletion import ProtectedError
+        raise ProtectedError(
+            f"Cannot delete DiagramRecord '{instance.name}': it is SUBMITTED and has associated resources.",
+            {instance}
+        )

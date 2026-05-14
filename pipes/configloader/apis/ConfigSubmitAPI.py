@@ -37,6 +37,12 @@ class ConfigSubmitAPI(APIView):
         if not validator.validate():
             return Response({'errors': validator.errors}, status=status.HTTP_400_BAD_REQUEST)
 
+        if validator.is_append_mode:
+            return Response(
+                {'errors': ['Append mode (project_id) is not yet implemented.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         try:
             with transaction.atomic():
                 config_record = ConfigRecord.objects.create(
@@ -49,7 +55,10 @@ class ConfigSubmitAPI(APIView):
                 )
 
                 if validator.is_catalog:
-                    return Response({'id': config_record.pk}, status=status.HTTP_201_CREATED)
+                    return Response(
+                        {'errors': ['Catalog intake is not yet implemented.']},
+                        status=status.HTTP_501_NOT_IMPLEMENTED,
+                    )
 
                 project = Project.objects.create(
                     metadata=validator.project.model_dump(mode='json'),
