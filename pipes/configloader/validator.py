@@ -47,7 +47,10 @@ class ConfigValidator:
 
         validator = ProjectValidator(project_data)
         if not validator.validate():
-            self.errors.extend(validator.errors)
+            self.errors.extend(
+                str(e) if not isinstance(e, str) else e
+                for e in validator.errors
+            )
             return False
 
         self.project = validator.object

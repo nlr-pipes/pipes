@@ -62,3 +62,21 @@ class ConfigValidatorTypeDiscriminatorTest(TestCase):
         v = ConfigValidator(data)
         self.assertFalse(v.validate())
         self.assertTrue(any('project' in str(e) for e in v.errors))
+
+    def test_invalid_project_section_surfaces_errors(self):
+        data = {
+            'type': 'project',
+            'project': {
+                'name': '',  # invalid — empty name
+                'owner': {'first_name': 'A', 'last_name': 'B', 'email': 'a@b.com', 'username': 'ab'},
+                'scheduled_start': '2024-01-01',
+                'scheduled_end': '2024-12-31',
+            }
+        }
+        v = ConfigValidator(data)
+        result = v.validate()
+        self.assertFalse(result)
+        self.assertTrue(len(v.errors) > 0)
+        # All errors must be strings, not dicts
+        for error in v.errors:
+            self.assertIsInstance(error, str)
