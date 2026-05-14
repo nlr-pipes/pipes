@@ -23,7 +23,7 @@ class IntakeRecord(models.Model):
     target_object_id = models.PositiveIntegerField(verbose_name='Target Object ID')
     target = GenericForeignKey('target_content_type', 'target_object_id')
 
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(verbose_name='Created At', auto_now_add=True)
     created_by = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,

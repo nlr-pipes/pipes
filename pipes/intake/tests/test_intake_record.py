@@ -1,5 +1,6 @@
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
+from django.db import IntegrityError
 from django.test import TestCase
 
 from pipes.intake.models import IntakeRecord
@@ -51,7 +52,7 @@ class IntakeRecordTest(TestCase):
             created_by=self.user,
         )
         config2 = ConfigRecord.objects.create(name='cfg2', format='JSON', created_by=self.user)
-        with self.assertRaises(Exception):
+        with self.assertRaises(IntegrityError):
             IntakeRecord.objects.create(
                 source_content_type=ct_config,
                 source_object_id=config2.pk,
