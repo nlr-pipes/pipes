@@ -13,8 +13,8 @@ class ConfigValidateAPI(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        content = request.data.get('content', '').strip()
-        fmt = request.data.get('format', '').strip().upper()
+        content = (request.data.get('content') or '').strip()
+        fmt = (request.data.get('format') or '').strip().upper()
 
         if not content:
             return Response({'errors': ["'content' is required."]}, status=status.HTTP_400_BAD_REQUEST)

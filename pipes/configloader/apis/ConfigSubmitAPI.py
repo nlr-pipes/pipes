@@ -18,9 +18,9 @@ class ConfigSubmitAPI(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        content = request.data.get('content', '').strip()
-        fmt = request.data.get('format', '').strip().upper()
-        name = request.data.get('name', '').strip()
+        content = (request.data.get('content') or '').strip()
+        fmt = (request.data.get('format') or '').strip().upper()
+        name = (request.data.get('name') or '').strip()
 
         if not content:
             return Response({'errors': ["'content' is required."]}, status=status.HTTP_400_BAD_REQUEST)
@@ -67,10 +67,10 @@ class ConfigSubmitAPI(APIView):
                     created_by=request.user,
                 )
 
-        except Exception as e:
+                return Response({'id': config_record.pk, 'project_id': project.pk}, status=status.HTTP_201_CREATED)
+
+        except Exception:
             return Response(
-                {'errors': [f'Resource creation failed: {e}']},
+                {'errors': ['An unexpected error occurred. Please try again.']},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        return Response({'id': config_record.pk, 'project_id': project.pk}, status=status.HTTP_201_CREATED)

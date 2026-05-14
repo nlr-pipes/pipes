@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .apis import ConfigFileCreateAPI, ConfigFileValidateAPI, ConfigSubmitAPI, ConfigValidateAPI
+from .apis import ConfigFileCreateAPI, ConfigSubmitAPI, ConfigValidateAPI
 from .views import ConfigFileCreateView
 
 apipatterns = [
