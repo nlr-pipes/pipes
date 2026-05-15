@@ -39,7 +39,7 @@
   <hr class="my-4">
 
   <h6 class="fw-semibold mb-2">Add Member</h6>
-  <div x-data="{ userId: '' }">
+  <div x-data="{ userId: '' }" @user-selected.window="userId = $event.detail.id">
     <div class="d-flex gap-2 align-items-start">
       <div class="position-relative">
         <input type="text" class="form-control form-control-sm" style="width:280px;"
@@ -65,8 +65,7 @@
   <script>
     function selectUser(id, name) {
       document.getElementById('selected-user-id').value = id;
-      const el = document.querySelector('[x-data]');
-      if (el && el._x_dataStack) { el._x_dataStack[0].userId = id; }
+      document.dispatchEvent(new CustomEvent('user-selected', { detail: { id: id, name: name } }));
       document.getElementById('user-search-results').innerHTML = '<small class="text-success ms-1">Selected: ' + name + '</small>';
     }
   </script>

@@ -1,3 +1,6 @@
+{% if error %}
+<div class="alert alert-danger py-1 px-2 small mb-2">{{ error }}</div>
+{% endif %}
 {% if members %}
 <table class="table table-sm k-table">
   <thead>

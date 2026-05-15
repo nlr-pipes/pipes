@@ -28,22 +28,23 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
         if error:
             return error
         user_id = request.POST.get('user_id')
+        add_error = None
         if user_id:
             from django.contrib.auth.models import User
             try:
                 user = User.objects.get(pk=user_id)
                 group.users.add(user)
             except User.DoesNotExist:
-                pass
-        if request.headers.get('HX-Request'):
-            return render(request, 'access-group-members-partial.html', {
-                'group': group,
-                'members': group.users.all().order_by('username'),
-            })
-        return render(request, 'access-group-detail.html', {
+                add_error = 'User not found.'
+        ctx = {
             'group': group,
             'members': group.users.all().order_by('username'),
-        })
+        }
+        if add_error:
+            ctx['error'] = add_error
+        if request.headers.get('HX-Request'):
+            return render(request, 'access-group-members-partial.html', ctx)
+        return render(request, 'access-group-detail.html', ctx)
 
     def post_remove_member(self, request, pk, uid):
         group, error = self._get_group_or_403(request, pk)

@@ -162,3 +162,7 @@ class AccessGroupDeleteViewTest(TestCase):
         self.client.force_login(self.other)
         response = self.client.post(reverse('access_group_delete', args=[self.group.pk]))
         self.assertEqual(response.status_code, 403)
+
+    def test_unauthenticated_redirects(self):
+        response = self.client.post(reverse('access_group_delete', args=[self.group.pk]))
+        self.assertEqual(response.status_code, 302)
