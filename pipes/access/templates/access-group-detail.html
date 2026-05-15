@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}{{ group.name }} | PIPES{% endblock %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'access_group_list' %}">My Groups</a></li>
+      <li class="breadcrumb-item active">{{ group.name }}</li>
+    </ol>
+  </nav>
+{% endblock %}
+
+{% block content %}
+<div class="container my-4" style="max-width:720px;">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-semibold mb-0">{{ group.name }}</h4>
+    <form method="post" action="{% url 'access_group_delete' group.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-danger btn-sm"
+              onclick="return confirm('Delete this group?')">
+        <i class="fa-solid fa-trash me-1"></i>Delete Group
+      </button>
+    </form>
+  </div>
+
+  {% if group.description %}
+  <p class="text-muted small mb-4">{{ group.description }}</p>
+  {% endif %}
+
+  <h6 class="fw-semibold mb-2">Members</h6>
+
+  <div id="members-list">
+    {% include "access-group-members-partial.html" %}
+  </div>
+
+  <hr class="my-4">
+
+  <h6 class="fw-semibold mb-2">Add Member</h6>
+  <div x-data="{ userId: '' }">
+    <div class="d-flex gap-2 align-items-start">
+      <div class="position-relative">
+        <input type="text" class="form-control form-control-sm" style="width:280px;"
+               placeholder="Search by username or email…"
+               name="q"
+               hx-get="{% url 'access_user_search' %}"
+               hx-trigger="input changed delay:300ms"
+               hx-target="#user-search-results"
+               hx-include="[name='q']">
+        <div id="user-search-results"></div>
+      </div>
+      <form hx-post="{% url 'access_group_member_add' group.pk %}"
+            hx-target="#members-list"
+            hx-swap="innerHTML">
+        {% csrf_token %}
+        <input type="hidden" name="user_id" id="selected-user-id" x-bind:value="userId">
+        <button type="submit" class="btn btn-sm" style="background-color:#0079C2;color:#fff;"
+                x-bind:disabled="!userId">Add</button>
+      </form>
+    </div>
+    <small class="text-muted">Click a result to select, then click Add.</small>
+  </div>
+  <script>
+    function selectUser(id, name) {
+      document.getElementById('selected-user-id').value = id;
+      const el = document.querySelector('[x-data]');
+      if (el && el._x_dataStack) { el._x_dataStack[0].userId = id; }
+      document.getElementById('user-search-results').innerHTML = '<small class="text-success ms-1">Selected: ' + name + '</small>';
+    }
+  </script>
+
+</div>
+{% endblock %}
+
+{% block right_sidebar %}{% endblock %}

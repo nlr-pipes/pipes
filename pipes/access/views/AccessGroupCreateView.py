@@ -1,0 +1,28 @@
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from django.views import View
+
+from pipes.access.models import AccessGroup
+
+
+class AccessGroupCreateView(LoginRequiredMixin, View):
+
+    def get(self, request, *args, **kwargs):
+        return render(request, 'access-group-create.html', {})
+
+    def post(self, request, *args, **kwargs):
+        name = request.POST.get('name', '').strip()
+        description = request.POST.get('description', '').strip()
+        if not name:
+            return render(request, 'access-group-create.html', {
+                'errors': ['Name is required.'],
+                'name': name,
+                'description': description,
+            })
+        group = AccessGroup.objects.create(
+            name=name,
+            description=description or None,
+            created_by=request.user,
+        )
+        return redirect(reverse('access_group_detail', args=[group.pk]))

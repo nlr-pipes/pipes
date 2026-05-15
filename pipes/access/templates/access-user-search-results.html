@@ -1,0 +1,19 @@
+{% if users %}
+<div class="border rounded bg-white shadow-sm" style="min-width:200px;">
+  {% for u in users %}
+  <div class="px-3 py-2 small border-bottom"
+       style="cursor:pointer;"
+       data-user-id="{{ u.pk }}"
+       data-user-name="{{ u.username }}"
+       onclick="
+         var cb = this.closest('[data-user-select-callback]');
+         if (cb) { window[cb.dataset.userSelectCallback]({{ u.pk }}, '{{ u.username|escapejs }}'); }
+         else if (window.selectUser) { selectUser({{ u.pk }}, '{{ u.username|escapejs }}'); }
+         else if (window.selectCollabUser) { selectCollabUser({{ u.pk }}, '{{ u.username|escapejs }}'); }
+       ">
+    <strong>{{ u.username }}</strong>
+    {% if u.email %}<span class="text-muted ms-2">{{ u.email }}</span>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

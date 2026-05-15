@@ -1,0 +1,27 @@
+{% if members %}
+<table class="table table-sm k-table">
+  <thead>
+    <tr><th scope="col">Username</th><th scope="col">Email</th><th scope="col"></th></tr>
+  </thead>
+  <tbody>
+    {% for member in members %}
+    <tr>
+      <td>{{ member.username }}</td>
+      <td class="text-muted small">{{ member.email }}</td>
+      <td class="text-end">
+        <form hx-post="{% url 'access_group_member_remove' group.pk member.pk %}"
+              hx-target="#members-list"
+              hx-swap="innerHTML">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="text-muted small">No members yet.</p>
+{% endif %}

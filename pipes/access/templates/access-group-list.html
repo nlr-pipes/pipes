@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}My Groups | PIPES{% endblock %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item active">My Groups</li>
+    </ol>
+  </nav>
+{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-semibold mb-0">My Access Groups</h4>
+    <a href="{% url 'access_group_create' %}" class="btn btn-sm" style="background-color:#7DA544;color:#fff;">
+      <i class="fa-solid fa-plus me-1"></i>New Group
+    </a>
+  </div>
+
+  {% if access_groups %}
+  <table class="table k-table">
+    <caption>Access Groups</caption>
+    <thead>
+      <tr>
+        <th scope="col">Name</th>
+        <th scope="col">Description</th>
+        <th scope="col">Members</th>
+        <th scope="col">Created</th>
+        <th scope="col"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for group in access_groups %}
+      <tr>
+        <td><a href="{% url 'access_group_detail' group.pk %}">{{ group.name }}</a></td>
+        <td class="text-muted small">{{ group.description|default:"—" }}</td>
+        <td>{{ group.users.count }}</td>
+        <td class="small text-muted">{{ group.created_at|date:"Y-m-d" }}</td>
+        <td class="text-end">
+          <a href="{% url 'access_group_detail' group.pk %}" class="btn btn-outline-secondary btn-sm">Manage</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="text-muted">You haven't created any access groups yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

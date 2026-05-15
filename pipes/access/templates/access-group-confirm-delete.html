@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Delete Group | PIPES{% endblock %}
+
+{% block content %}
+<div class="container my-4" style="max-width:560px;">
+  <h4 class="fw-semibold mb-3">Cannot Delete "{{ group.name }}"</h4>
+  <div class="alert alert-danger small">{{ error }}</div>
+  <a href="{% url 'access_group_detail' group.pk %}" class="btn btn-outline-secondary btn-sm">Back to Group</a>
+</div>
+{% endblock %}
