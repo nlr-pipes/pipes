@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.views import View
@@ -15,7 +16,27 @@ from django.db import transaction, IntegrityError
 VALID_FORMATS = ('TOML', 'JSON', 'YAML')
 
 
-class ConfigRecordCreateView(View):
+def _collaborators_context(request, record):
+    from pipes.access.models import AccessGroup, AccessRole, GroupResourceBinding, UserResourceBinding
+    from pipes.access.utils import user_has_role_on_object
+    ct = ContentType.objects.get_for_model(ConfigRecord)
+    group_bindings = GroupResourceBinding.objects.filter(
+        content_type=ct, object_id=record.pk
+    ).select_related('group', 'role')
+    user_bindings = UserResourceBinding.objects.filter(
+        content_type=ct, object_id=record.pk
+    ).select_related('user', 'role')
+    return {
+        'group_bindings': group_bindings,
+        'user_bindings': user_bindings,
+        'roles': AccessRole.objects.all().order_by('level'),
+        'user_groups': AccessGroup.objects.filter(created_by=request.user),
+        'is_admin': user_has_role_on_object(request.user, record, min_level=4),
+        'creator': record.created_by,
+    }
+
+
+class ConfigRecordCreateView(LoginRequiredMixin, View):
 
     def get(self, request, *args, **kwargs):
         ctx = {'right_sidebar_expanded': True}
@@ -29,6 +50,7 @@ class ConfigRecordCreateView(View):
                     'fmt': record.format,
                     'content': record.data or '',
                 })
+                ctx.update(_collaborators_context(request, record))
             except ConfigRecord.DoesNotExist:
                 pass
         return render(request, 'config-record-create.html', ctx)

@@ -6,10 +6,8 @@
        data-user-id="{{ u.pk }}"
        data-user-name="{{ u.username }}"
        onclick="
-         var cb = this.closest('[data-user-select-callback]');
-         if (cb) { window[cb.dataset.userSelectCallback]({{ u.pk }}, '{{ u.username|escapejs }}'); }
+         if (window.selectCollabUser) { selectCollabUser({{ u.pk }}, '{{ u.username|escapejs }}'); }
          else if (window.selectUser) { selectUser({{ u.pk }}, '{{ u.username|escapejs }}'); }
-         else if (window.selectCollabUser) { selectCollabUser({{ u.pk }}, '{{ u.username|escapejs }}'); }
        ">
     <strong>{{ u.username }}</strong>
     {% if u.email %}<span class="text-muted ms-2">{{ u.email }}</span>{% endif %}

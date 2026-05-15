@@ -1,3 +1,131 @@
-{% if error %}<div class="error">{{ error }}</div>{% endif %}
-{% for b in group_bindings %}{{ b.group.name }}{% endfor %}
-{% for b in user_bindings %}{{ b.user.username }}{% endfor %}
+{# pipes/configloader/templates/partials/config-record-collaborators.html #}
+<div id="collaborators-panel-body">
+
+  {% if error %}
+  <div class="alert alert-danger py-2 px-3 small mb-3">{{ error }}</div>
+  {% endif %}
+
+  <h6 class="small fw-semibold text-uppercase text-muted mb-2">Groups</h6>
+  {% if group_bindings %}
+  <ul class="list-unstyled mb-3">
+    {% for binding in group_bindings %}
+    <li class="d-flex justify-content-between align-items-center mb-1 small">
+      <span>{{ binding.group.name }}</span>
+      <span class="d-flex align-items-center gap-2">
+        <span class="badge" style="background-color:#626D72;font-size:0.65rem;">{{ binding.role.name }}</span>
+        {% if is_admin %}
+        <form hx-post="{% url 'config_record_access_group_revoke' record.pk binding.group.pk %}"
+              hx-target="#collaborators-panel-body"
+              hx-swap="outerHTML">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-link btn-sm text-danger p-0" title="Revoke access">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </form>
+        {% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-muted small mb-3">No groups.</p>
+  {% endif %}
+
+  <h6 class="small fw-semibold text-uppercase text-muted mb-2">Users</h6>
+  {% if user_bindings %}
+  <ul class="list-unstyled mb-3">
+    {% for binding in user_bindings %}
+    <li class="d-flex justify-content-between align-items-center mb-1 small">
+      <span>{{ binding.user.username }}</span>
+      <span class="d-flex align-items-center gap-2">
+        <span class="badge" style="background-color:#626D72;font-size:0.65rem;">{{ binding.role.name }}</span>
+        {% if is_admin and binding.user != creator %}
+        <form hx-post="{% url 'config_record_access_user_revoke' record.pk binding.user.pk %}"
+              hx-target="#collaborators-panel-body"
+              hx-swap="outerHTML">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-link btn-sm text-danger p-0" title="Revoke access">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </form>
+        {% elif binding.user == creator %}
+        <span class="text-muted" style="font-size:0.65rem;">creator</span>
+        {% endif %}
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-muted small mb-3">No individual users.</p>
+  {% endif %}
+
+  {% if is_admin %}
+  <hr class="my-2">
+
+  <h6 class="small fw-semibold text-uppercase text-muted mb-2">Add a Group</h6>
+  <form hx-post="{% url 'config_record_access_group_add' record.pk %}"
+        hx-target="#collaborators-panel-body"
+        hx-swap="outerHTML"
+        class="mb-3">
+    {% csrf_token %}
+    <select name="group_id" class="form-select form-select-sm mb-2">
+      <option value="">— Select group —</option>
+      {% for group in user_groups %}
+      <option value="{{ group.pk }}">{{ group.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="role_id" class="form-select form-select-sm mb-2">
+      {% for role in roles %}
+      <option value="{{ role.pk }}">{{ role.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-sm w-100" style="background-color:#0079C2;color:#fff;">
+      Grant Group Access
+    </button>
+  </form>
+
+  <h6 class="small fw-semibold text-uppercase text-muted mb-2">Add a User</h6>
+  <div x-data="{ userId: '' }" @user-selected.window="userId = $event.detail.id" class="mb-3">
+    <div class="position-relative mb-2">
+      <input type="text" class="form-control form-control-sm"
+             placeholder="Search username or email…"
+             name="q"
+             hx-get="{% url 'access_user_search' %}"
+             hx-trigger="input changed delay:300ms"
+             hx-target="#collab-user-search-results"
+             hx-include="[name='q']">
+      <div id="collab-user-search-results" class="position-absolute w-100" style="z-index:200;top:100%;"></div>
+    </div>
+    <form hx-post="{% url 'config_record_access_user_add' record.pk %}"
+          hx-target="#collaborators-panel-body"
+          hx-swap="outerHTML">
+      {% csrf_token %}
+      <input type="hidden" name="user_id" id="collab-selected-user-id" x-bind:value="userId">
+      <select name="role_id" class="form-select form-select-sm mb-2">
+        {% for role in roles %}
+        <option value="{{ role.pk }}">{{ role.name }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-sm w-100" style="background-color:#0079C2;color:#fff;"
+              x-bind:disabled="!userId">
+        Grant User Access
+      </button>
+    </form>
+  </div>
+
+  <script>
+    function selectCollabUser(id, name) {
+      document.getElementById('collab-selected-user-id').value = id;
+      document.dispatchEvent(new CustomEvent('user-selected', { detail: { id: id, name: name } }));
+      document.getElementById('collab-user-search-results').innerHTML =
+        '<small class="text-success px-1">Selected: ' + name + '</small>';
+    }
+  </script>
+  {% endif %}
+
+  <hr class="my-2">
+  <a href="{% url 'access_group_list' %}" class="small text-muted">
+    <i class="fa-solid fa-arrow-right me-1"></i>Manage your groups
+  </a>
+
+</div>
