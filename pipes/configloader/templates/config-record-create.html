@@ -160,6 +160,12 @@
           </div>
         </div>
 
+        {% if record %}
+        <hr class="mt-4">
+        <h6 class="fw-semibold mb-3"><i class="fa-solid fa-users me-2"></i>Collaborators</h6>
+        {% include "partials/config-record-collaborators.html" %}
+        {% endif %}
+
       </div>
 
       <!-- Right column: editor -->
@@ -172,16 +178,6 @@
 
     </div>
   </form>
-
-  {% if record %}
-  <div class="row g-4 mt-2">
-    <div class="col-lg-4">
-      <hr class="mt-0">
-      <h6 class="fw-semibold mb-3"><i class="fa-solid fa-users me-2"></i>Collaborators</h6>
-      {% include "partials/config-record-collaborators.html" %}
-    </div>
-  </div>
-  {% endif %}
 
 </div>
 {% endblock content %}
