@@ -419,13 +419,19 @@
           updateResizeHandleVisibility();
         }
 
-        // Restore right sidebar state from localStorage
-        if (rightSidebar && localStorage.getItem('rightSidebarCollapsed') === '1') {
-          rightSidebar.classList.add('collapsed');
-          updateRightCloseIcon(true);
-          updateResizeHandleVisibility();
-        } else if (rightSidebar) {
-          updateRightCloseIcon(false);
+        // Responsive breakpoints
+        const NARROW_BREAKPOINT = 992;   // below: collapse both sidebars
+        const WIDE_BREAKPOINT   = 1400;  // above: auto-expand right sidebar
+
+        // Restore right sidebar state from localStorage, but override on wide screens
+        if (rightSidebar) {
+          if (window.innerWidth >= WIDE_BREAKPOINT) {
+            // Wide screen — always expand regardless of saved preference
+            rightSidebar.classList.remove('collapsed');
+          } else if (localStorage.getItem('rightSidebarCollapsed') === '1') {
+            rightSidebar.classList.add('collapsed');
+          }
+          updateRightCloseIcon(rightSidebar.classList.contains('collapsed'));
           updateResizeHandleVisibility();
         }
 
@@ -456,14 +462,15 @@
         // Initial height update
         updateRightSidebarHeight();
 
-        // Auto-collapse sidebars on narrow screens
-        const NARROW_BREAKPOINT = 992;
         let wasNarrow = window.innerWidth < NARROW_BREAKPOINT;
+        let wasWide   = window.innerWidth >= WIDE_BREAKPOINT;
 
         function applyResponsiveCollapse() {
           const narrow = window.innerWidth < NARROW_BREAKPOINT;
+          const wide   = window.innerWidth >= WIDE_BREAKPOINT;
+
           if (narrow && !wasNarrow) {
-            // Collapsing — save current manual state so we can restore it
+            // Screen narrowed below 992 — collapse both sidebars
             if (leftSidebar && !leftSidebar.classList.contains('collapsed')) {
               leftSidebar.dataset.autoCollapsed = '1';
               setLeftSidebarCollapsed(true);
@@ -473,7 +480,7 @@
               setRightSidebarCollapsed(true);
             }
           } else if (!narrow && wasNarrow) {
-            // Widening — restore only if we auto-collapsed
+            // Screen widened above 992 — restore auto-collapsed sidebars
             if (leftSidebar && leftSidebar.dataset.autoCollapsed === '1') {
               delete leftSidebar.dataset.autoCollapsed;
               setLeftSidebarCollapsed(false);
@@ -483,7 +490,23 @@
               setRightSidebarCollapsed(false);
             }
           }
+
+          if (wide && !wasWide) {
+            // Screen widened above 1400 — auto-expand right sidebar
+            if (rightSidebar && rightSidebar.classList.contains('collapsed')) {
+              rightSidebar.dataset.autoExpandedWide = '1';
+              setRightSidebarCollapsed(false);
+            }
+          } else if (!wide && wasWide) {
+            // Screen narrowed below 1400 — collapse right sidebar only if we auto-expanded it
+            if (rightSidebar && rightSidebar.dataset.autoExpandedWide === '1') {
+              delete rightSidebar.dataset.autoExpandedWide;
+              setRightSidebarCollapsed(true);
+            }
+          }
+
           wasNarrow = narrow;
+          wasWide   = wide;
         }
 
         // Apply on load
