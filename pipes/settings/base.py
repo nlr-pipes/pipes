@@ -230,7 +230,7 @@ WAGTAILDOCS_EXTENSIONS = [
 
 # Authentication settings
 LOGIN_URL = "/account/login/"
-LOGIN_REDIRECT_URL = "/"
+LOGIN_REDIRECT_URL = "/workspace/"
 LOGOUT_REDIRECT_URL = "/"
 
 

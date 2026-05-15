@@ -99,57 +99,56 @@
       <!-- Left column: form fields -->
       <div class="col-lg-4">
 
-        <div class="mb-3">
+        <div class="mb-4">
           <label for="id_name" class="form-label fw-medium small">Name <span class="text-danger">*</span></label>
-          <input type="text" class="form-control form-control-sm" id="id_name" name="name"
+          <input type="text" class="form-control" id="id_name" name="name"
                  value="{{ name|default:'' }}" placeholder="e.g. Solar Integration Study" required>
         </div>
 
-        <div class="mb-3">
+        <div class="mb-4">
           <label class="form-label fw-medium small">Format <span class="text-danger">*</span></label>
           <div class="d-flex gap-2">
             <input type="radio" class="fmt-radio" name="format" id="fmt_toml" value="TOML" {% if fmt == 'TOML' or not fmt %}checked{% endif %} autocomplete="off">
             <label class="fmt-tile" for="fmt_toml">
               <i class="fa-solid fa-check fmt-check"></i>
-              {% if record and record.format == 'TOML' %}<span class="fmt-origin-dot" title="Original format"></span>{% endif %}
-              <span>TOML</span>
+              <span {% if record and record.format == 'TOML' %}class="fmt-origin-text" title="Original format"{% endif %}>TOML</span>
             </label>
 
             <input type="radio" class="fmt-radio" name="format" id="fmt_json" value="JSON" {% if fmt == 'JSON' %}checked{% endif %} autocomplete="off">
             <label class="fmt-tile" for="fmt_json">
               <i class="fa-solid fa-check fmt-check"></i>
-              {% if record and record.format == 'JSON' %}<span class="fmt-origin-dot" title="Original format"></span>{% endif %}
-              <span>JSON</span>
+              <span {% if record and record.format == 'JSON' %}class="fmt-origin-text" title="Original format"{% endif %}>JSON</span>
             </label>
 
             <input type="radio" class="fmt-radio" name="format" id="fmt_yaml" value="YAML" {% if fmt == 'YAML' %}checked{% endif %} autocomplete="off">
             <label class="fmt-tile" for="fmt_yaml">
               <i class="fa-solid fa-check fmt-check"></i>
-              {% if record and record.format == 'YAML' %}<span class="fmt-origin-dot" title="Original format"></span>{% endif %}
-              <span>YAML</span>
+              <span {% if record and record.format == 'YAML' %}class="fmt-origin-text" title="Original format"{% endif %}>YAML</span>
             </label>
           </div>
         </div>
 
         <div class="mb-4">
-          <label for="id_config_file" class="form-label fw-medium small">Upload File</label>
-          <input type="file" class="form-control form-control-sm" id="id_config_file" name="config_file"
+          <label class="form-label fw-medium small">Upload File</label>
+          <input type="file" class="d-none" id="id_config_file" name="config_file"
                  accept=".toml,.json,.yaml,.yml">
-          <div class="form-text">Upload a file to auto-fill the editor.</div>
+          <div class="file-upload-btn" id="file-upload-btn" onclick="document.getElementById('id_config_file').click()">
+            <i class="fa-solid fa-arrow-up-from-bracket me-2"></i>
+            <span id="file-upload-label">Choose a file&hellip;</span>
+          </div>
+          <div class="form-text">TOML, JSON, or YAML — auto-fills the editor.</div>
         </div>
 
-        <hr class="my-3">
-
-        <div class="row g-2 text-center">
+        <div class="row g-2 text-center mt-5">
           <div class="col-6">
             <button type="submit" name="action" value="save" class="action-tile w-100">
               <i class="fa-solid fa-floppy-disk action-tile-icon"></i>
               <span class="action-tile-label">Save &amp; Validate Config</span>
             </button>
-            <div class="action-tile-help">Save and validate this config in editor</div>
+            <div class="action-tile-help">Save and validate project configuration data</div>
           </div>
           <div class="col-6">
-            {% if record and record.status != 'VALIDATED' %}
+            {% if not record or record.status != 'VALIDATED' %}
             <button type="submit" name="action" value="submit" class="action-tile action-tile-submit w-100" disabled title="Save and validate the config first before submitting">
             {% else %}
             <button type="submit" name="action" value="submit" class="action-tile action-tile-submit w-100">
@@ -247,8 +246,17 @@
       textarea.value = editor.getValue();
     });
 
-    // File upload: read and populate editor
+    // File upload: update label and populate editor
     document.getElementById('id_config_file').addEventListener('change', function () {
+      const label = document.getElementById('file-upload-label');
+      const btn = document.getElementById('file-upload-btn');
+      if (this.files[0]) {
+        label.textContent = this.files[0].name;
+        btn.classList.add('file-upload-btn-selected');
+      } else {
+        label.innerHTML = 'Choose a file&hellip;';
+        btn.classList.remove('file-upload-btn-selected');
+      }
       const file = this.files[0];
       if (!file) return;
 

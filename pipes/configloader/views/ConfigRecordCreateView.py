@@ -88,11 +88,13 @@ class ConfigRecordCreateView(View):
                     if validator.validate():
                         new_status = ConfigRecord.Status.VALIDATED
 
-            # Collect validation errors to show inline after save
+            # Collect validation errors — if parse failed, don't save
             validation_errors = []
             if content:
                 if parse_errors:
                     validation_errors = [f'[{fmt}] {e}' for e in parse_errors]
+                    ctx['errors'] = validation_errors
+                    return render(request, 'config-record-create.html', ctx)
                 elif validator and validator.errors:
                     validation_errors = [f'[{fmt}] {e}' for e in validator.errors]
 
@@ -123,7 +125,8 @@ class ConfigRecordCreateView(View):
                 else:
                     if validation_errors:
                         ctx['errors'] = validation_errors
-                    messages.warning(request, f'"{name}" saved as draft — validation did not pass.')
+                    else:
+                        messages.warning(request, f'"{name}" saved as draft — validation did not pass.')
                     return render(request, 'config-record-create.html', ctx)
             except IntegrityError:
                 ctx['errors'] = [f'A config record named "{name}" already exists. Please choose a different name.']

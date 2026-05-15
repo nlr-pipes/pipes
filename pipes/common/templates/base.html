@@ -118,6 +118,7 @@
     <div class="{% if request.user.is_authenticated %}content-fluid{% else %}content{% endif %}">
       <div class="row flex-nowrap w-100">
         <!-- left sidebar -->
+        {% if not left_sidebar_hidden %}
         <div id="left-sidebar" class="{% if left_sidebar_collapsed %}collapsed{% endif %}" style="min-height: calc(100vh - 470px);">
           <div id="left-sidebar-header">
             <button id="left-sidebar-close" aria-label="Toggle sidebar">
@@ -127,15 +128,16 @@
           {% block left_sidebar %}
           {% endblock left_sidebar %}
         </div>
+        {% endif %}
 
         <!-- main content -->
         <div class="col" id="main-content">
           {% if messages %}
-          <div class="px-4 pt-3">
+          <div class="px-3 pt-3">
             {% for message in messages %}
-            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show small py-2" role="alert">
-              <i class="fa-solid fa-circle-check me-1"></i>{{ message }}
-              <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="alert" aria-label="Close"></button>
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show small d-flex align-items-center py-3" role="alert">
+              <i class="fa-solid fa-circle-check me-2"></i>{{ message }}
+              <button type="button" class="btn-close btn-close-sm ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             {% endfor %}
           </div>
@@ -145,6 +147,7 @@
         </div>
 
         <!-- right sidebar -->
+        {% if not right_sidebar_hidden %}
         <div id="resize-handle" class="resize-handle">
         </div>
         <div id="right-sidebar" class="{% if not right_sidebar_expanded %}collapsed{% endif %}">
@@ -156,6 +159,7 @@
           {% block right_sidebar %}
           {% endblock right_sidebar %}
         </div>
+        {% endif %}
 
       </div>
     </div>

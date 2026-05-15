@@ -28,20 +28,6 @@
 {% endblock right_sidebar %}
 
 {% block content %}
-  <div class="p-4">
-    {% if messages %}
-      <div class="row">
-        {% for message in messages %}
-          <div class="alert alert-{{ message.tags }} alert-dismissible fade show mt-3" role="alert">
-            {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">
-            </button>
-          </div>
-        {% endfor %}
-      </div>
-    {% endif %}
-  </div>
-
   <!-- Hero Header -->
   <div class="workspace-hero m-3">
     <div class="hero-content">
