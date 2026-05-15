@@ -11,3 +11,8 @@ class AccessGroupListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         return AccessGroup.objects.filter(created_by=self.request.user).prefetch_related('users')
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['right_sidebar_expanded'] = True
+        return ctx

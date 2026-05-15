@@ -16,6 +16,7 @@ class AccessGroupDeleteView(LoginRequiredMixin, View):
         binding_count = GroupResourceBinding.objects.filter(group=group).count()
         if binding_count > 0:
             return render(request, 'access-group-confirm-delete.html', {
+                'right_sidebar_expanded': True,
                 'group': group,
                 'binding_count': binding_count,
                 'error': f'This group is bound to {binding_count} record(s). Remove all bindings first.',

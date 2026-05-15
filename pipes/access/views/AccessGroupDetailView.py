@@ -14,14 +14,14 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
             return None, HttpResponseForbidden('You do not have permission to manage this group.')
         return group, None
 
+    def _base_ctx(self, group):
+        return {'right_sidebar_expanded': True, 'group': group, 'members': group.users.all().order_by('username')}
+
     def get(self, request, pk, *args, **kwargs):
         group, error = self._get_group_or_403(request, pk)
         if error:
             return error
-        return render(request, 'access-group-detail.html', {
-            'group': group,
-            'members': group.users.all().order_by('username'),
-        })
+        return render(request, 'access-group-detail.html', self._base_ctx(group))
 
     def post_add_member(self, request, pk):
         group, error = self._get_group_or_403(request, pk)
@@ -36,10 +36,7 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
                 group.users.add(user)
             except User.DoesNotExist:
                 add_error = 'User not found.'
-        ctx = {
-            'group': group,
-            'members': group.users.all().order_by('username'),
-        }
+        ctx = self._base_ctx(group)
         if add_error:
             ctx['error'] = add_error
         if request.headers.get('HX-Request'):
@@ -56,12 +53,7 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
             group.users.remove(user)
         except User.DoesNotExist:
             pass
+        ctx = self._base_ctx(group)
         if request.headers.get('HX-Request'):
-            return render(request, 'access-group-members-partial.html', {
-                'group': group,
-                'members': group.users.all().order_by('username'),
-            })
-        return render(request, 'access-group-detail.html', {
-            'group': group,
-            'members': group.users.all().order_by('username'),
-        })
+            return render(request, 'access-group-members-partial.html', ctx)
+        return render(request, 'access-group-detail.html', ctx)

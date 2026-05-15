@@ -9,13 +9,14 @@ from pipes.access.models import AccessGroup
 class AccessGroupCreateView(LoginRequiredMixin, View):
 
     def get(self, request, *args, **kwargs):
-        return render(request, 'access-group-create.html', {})
+        return render(request, 'access-group-create.html', {'right_sidebar_expanded': True})
 
     def post(self, request, *args, **kwargs):
         name = request.POST.get('name', '').strip()
         description = request.POST.get('description', '').strip()
         if not name:
             return render(request, 'access-group-create.html', {
+                'right_sidebar_expanded': True,
                 'errors': ['Name is required.'],
                 'name': name,
                 'description': description,
