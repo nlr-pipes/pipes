@@ -13,6 +13,11 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
     template_name = 'config-record-list.html'
     context_object_name = 'config_records'
 
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx['right_sidebar_expanded'] = True
+        return ctx
+
     def get_queryset(self):
         user = self.request.user
         ct_config = ContentType.objects.get_for_model(ConfigRecord)
