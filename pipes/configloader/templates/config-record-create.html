@@ -162,8 +162,35 @@
 
         {% if record %}
         <hr class="mt-4">
-        <h6 class="fw-semibold mb-3"><i class="fa-solid fa-users me-2"></i>Collaborators</h6>
-        {% include "partials/config-record-collaborators.html" %}
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-semibold mb-0"><i class="fa-solid fa-users me-2"></i>Collaborators</h6>
+          {% if is_admin %}
+          <button type="button" class="btn btn-sm btn-outline-secondary"
+                  data-bs-toggle="modal" data-bs-target="#collaboratorsModal">
+            <i class="fa-solid fa-pen-to-square me-1"></i>Manage
+          </button>
+          {% endif %}
+        </div>
+        <ul class="list-unstyled small mb-0">
+          {% for binding in user_bindings %}
+          <li class="d-flex justify-content-between py-1 border-bottom">
+            <span>{{ binding.user.username }}{% if binding.user == creator %} <span class="text-muted">(creator)</span>{% endif %}</span>
+            <span class="badge" style="background-color:#626D72;font-size:0.65rem;">{{ binding.role.name }}</span>
+          </li>
+          {% endfor %}
+          {% for binding in group_bindings %}
+          <li class="d-flex justify-content-between py-1 border-bottom">
+            <span><i class="fa-solid fa-users-gear me-1 text-muted"></i>{{ binding.group.name }}</span>
+            <span class="badge" style="background-color:#626D72;font-size:0.65rem;">{{ binding.role.name }}</span>
+          </li>
+          {% endfor %}
+          {% if not user_bindings and not group_bindings %}
+          <li class="text-muted">No collaborators yet.</li>
+          {% endif %}
+        </ul>
+        {% if not is_admin %}
+        <p class="text-muted small mt-2 mb-0">Only Admins can manage collaborators.</p>
+        {% endif %}
         {% endif %}
 
       </div>
@@ -178,6 +205,34 @@
 
     </div>
   </form>
+
+  {% if record and is_admin %}
+  <div class="modal fade" id="collaboratorsModal" tabindex="-1" aria-labelledby="collaboratorsModalLabel" aria-hidden="true"
+       x-data="{ changed: false }"
+       @htmx:after-request.window="changed = true">
+    <div class="modal-dialog modal-dialog-scrollable" style="max-width:520px;">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-semibold" id="collaboratorsModalLabel">
+            <i class="fa-solid fa-users me-2"></i>Collaborators
+          </h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          {% include "partials/config-record-collaborators.html" %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    document.getElementById('collaboratorsModal').addEventListener('hidden.bs.modal', function () {
+      const el = this;
+      if (el._x_dataStack && el._x_dataStack[0].changed) {
+        window.location.reload();
+      }
+    });
+  </script>
+  {% endif %}
 
 </div>
 {% endblock content %}
