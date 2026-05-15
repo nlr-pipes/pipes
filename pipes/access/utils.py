@@ -5,7 +5,9 @@ from pipes.access.models import AccessRole, GroupResourceBinding, UserResourceBi
 
 def get_user_role_on_object(user, obj):
     """Return the highest AccessRole the user has on obj, or None."""
-    ct = ContentType.objects.get_for_model(obj.__class__)
+    if not getattr(user, 'pk', None):
+        return None
+    ct = ContentType.objects.get_for_model(obj)
 
     direct = UserResourceBinding.objects.filter(
         user=user, content_type=ct, object_id=obj.pk

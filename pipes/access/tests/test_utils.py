@@ -56,3 +56,13 @@ class GetUserRoleTest(TestCase):
 
     def test_user_has_role_on_object_false_for_unbound(self):
         self.assertFalse(user_has_role_on_object(self.other, self.record, min_level=1))
+
+    def test_returns_group_role_when_no_direct_binding(self):
+        group = AccessGroup.objects.create(name='grp', created_by=self.user)
+        group.users.add(self.other)
+        GroupResourceBinding.objects.create(
+            group=group, content_type=self.ct,
+            object_id=self.record.pk, role=self.editor_role
+        )
+        result = get_user_role_on_object(self.other, self.record)
+        self.assertEqual(result.name, 'Editor')
