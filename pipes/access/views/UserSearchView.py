@@ -16,7 +16,8 @@ class UserSearchView(LoginRequiredMixin, View):
             return JsonResponse([], safe=False)
         users = (
             User.objects.filter(
-                Q(username__istartswith=q) | Q(email__istartswith=q)
+                Q(username__istartswith=q) | Q(email__istartswith=q),
+                is_active=True,
             )
             .order_by('username')[:20]
         )

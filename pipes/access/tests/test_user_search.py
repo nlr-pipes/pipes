@@ -60,4 +60,12 @@ class UserSearchViewTest(TestCase):
             User.objects.create_user(username=f'testuser{i}', password='pass')
         response = self.client.get(self._url('testuser'))
         data = json.loads(response.content)
-        self.assertLessEqual(len(data), 20)
+        self.assertEqual(len(data), 20)
+
+    def test_inactive_user_is_excluded(self):
+        User.objects.create_user(username='pending', email='pending@example.com',
+                                 password='pass', is_active=False)
+        self.client.force_login(self.searcher)
+        response = self.client.get(self._url('pending'))
+        data = json.loads(response.content)
+        self.assertEqual(data, [])
