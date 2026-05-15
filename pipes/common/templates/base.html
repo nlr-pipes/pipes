@@ -423,10 +423,9 @@
         const NARROW_BREAKPOINT = 992;   // below: collapse both sidebars
         const WIDE_BREAKPOINT   = 1400;  // above: auto-expand right sidebar
 
-        // Restore right sidebar state from localStorage, but override on wide screens
+        // Restore right sidebar: wide screens always expand, otherwise respect localStorage
         if (rightSidebar) {
           if (window.innerWidth >= WIDE_BREAKPOINT) {
-            // Wide screen — always expand regardless of saved preference
             rightSidebar.classList.remove('collapsed');
           } else if (localStorage.getItem('rightSidebarCollapsed') === '1') {
             rightSidebar.classList.add('collapsed');
@@ -469,8 +468,9 @@
           const narrow = window.innerWidth < NARROW_BREAKPOINT;
           const wide   = window.innerWidth >= WIDE_BREAKPOINT;
 
+          // --- Narrow threshold (992px): collapse/restore both sidebars ---
           if (narrow && !wasNarrow) {
-            // Screen narrowed below 992 — collapse both sidebars
+            // Just crossed below 992 — collapse both sidebars
             if (leftSidebar && !leftSidebar.classList.contains('collapsed')) {
               leftSidebar.dataset.autoCollapsed = '1';
               setLeftSidebarCollapsed(true);
@@ -480,36 +480,32 @@
               setRightSidebarCollapsed(true);
             }
           } else if (!narrow && wasNarrow) {
-            // Screen widened above 992 — restore auto-collapsed sidebars
+            // Just crossed above 992 — restore sidebars we auto-collapsed
             if (leftSidebar && leftSidebar.dataset.autoCollapsed === '1') {
               delete leftSidebar.dataset.autoCollapsed;
               setLeftSidebarCollapsed(false);
             }
             if (rightSidebar && rightSidebar.dataset.autoCollapsed === '1') {
               delete rightSidebar.dataset.autoCollapsed;
+              // Will be overridden by wide logic below if now also ≥1400
               setRightSidebarCollapsed(false);
             }
           }
 
+          // --- Wide threshold (1400px): expand/collapse right sidebar ---
           if (wide && !wasWide) {
-            // Screen widened above 1400 — auto-expand right sidebar
-            if (rightSidebar && rightSidebar.classList.contains('collapsed')) {
-              rightSidebar.dataset.autoExpandedWide = '1';
-              setRightSidebarCollapsed(false);
-            }
+            // Just crossed above 1400 — always expand right sidebar
+            if (rightSidebar) setRightSidebarCollapsed(false);
           } else if (!wide && wasWide) {
-            // Screen narrowed below 1400 — collapse right sidebar only if we auto-expanded it
-            if (rightSidebar && rightSidebar.dataset.autoExpandedWide === '1') {
-              delete rightSidebar.dataset.autoExpandedWide;
-              setRightSidebarCollapsed(true);
-            }
+            // Just crossed below 1400 — always collapse right sidebar
+            if (rightSidebar) setRightSidebarCollapsed(true);
           }
 
           wasNarrow = narrow;
           wasWide   = wide;
         }
 
-        // Apply on load
+        // Apply on load: collapse both if narrow; right sidebar already handled above
         if (window.innerWidth < NARROW_BREAKPOINT) {
           if (leftSidebar) setLeftSidebarCollapsed(true);
           if (rightSidebar) setRightSidebarCollapsed(true);
