@@ -114,6 +114,22 @@ class AccessGroupDetailViewTest(TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_unauthenticated_cannot_add_member(self):
+        response = self.client.post(
+            reverse('access_group_member_add', args=[self.group.pk]),
+            {'user_id': self.member.pk},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/account/login/', response['Location'])
+
+    def test_unauthenticated_cannot_remove_member(self):
+        self.group.users.add(self.member)
+        response = self.client.post(
+            reverse('access_group_member_remove', args=[self.group.pk, self.member.pk]),
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/account/login/', response['Location'])
+
 
 class AccessGroupDeleteViewTest(TestCase):
 

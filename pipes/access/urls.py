@@ -1,3 +1,4 @@
+from django.contrib.auth.decorators import login_required
 from django.urls import path
 
 from .views import (
@@ -11,10 +12,12 @@ from .views import (
 from .views.AccessGroupDetailView import AccessGroupDetailView as _AGDetail
 
 
+@login_required
 def _add_member(request, pk):
     return _AGDetail().post_add_member(request, pk)
 
 
+@login_required
 def _remove_member(request, pk, uid):
     return _AGDetail().post_remove_member(request, pk, uid)
 
