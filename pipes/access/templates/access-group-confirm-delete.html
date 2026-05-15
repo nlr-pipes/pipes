@@ -2,6 +2,10 @@
 
 {% block title %}Delete Group | PIPES{% endblock %}
 
+{% block left_sidebar %}
+  {% include "workspace-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
 {% block content %}
 <div class="container my-4" style="max-width:560px;">
   <h4 class="fw-semibold mb-3">Cannot Delete "{{ group.name }}"</h4>
