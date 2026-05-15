@@ -164,6 +164,8 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
 
         if not content:
             ctx['errors'] = ['Configuration content is required.']
+            if existing_record:
+                ctx.update(_collaborators_context(request, existing_record))
             return render(request, 'config-record-create.html', ctx)
 
         # Parse and validate for submit

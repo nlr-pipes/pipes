@@ -41,7 +41,7 @@ class ConfigRecordAccessGroupAddView(LoginRequiredMixin, View):
 
         group_id = request.POST.get('group_id')
         role_id = request.POST.get('role_id')
-        group = get_object_or_404(AccessGroup, pk=group_id)
+        group = get_object_or_404(AccessGroup, pk=group_id, created_by=request.user)
         role = get_object_or_404(AccessRole, pk=role_id)
 
         ct = ContentType.objects.get_for_model(ConfigRecord)
