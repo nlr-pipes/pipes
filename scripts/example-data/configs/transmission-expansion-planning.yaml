@@ -1,0 +1,72 @@
+project:
+  name: transmission_expansion_planning
+  title: Western Interconnection Transmission Expansion Study
+  description: >
+    Evaluation of least-cost transmission expansion scenarios to support 70% renewable
+    generation in the Western Interconnection by 2035, including HVDC long-haul corridors,
+    AC network reinforcement, and grid-enhancing technology deployment.
+  scheduled_start: "2025-04-01"
+  scheduled_end: "2027-03-31"
+
+  owner:
+    first_name: David
+    last_name: Nakamura
+    email: david.nakamura@nrel.gov
+    organization: NREL
+
+  milestones:
+    - name: Network Model Baseline
+      description: Validated AC power flow model of Western Interconnection established
+      date: "2025-07-31"
+    - name: Scenario Definition Approved
+      description: Stakeholder review and sign-off on scenario assumptions
+      date: "2025-09-30"
+    - name: Production Cost Modeling Complete
+      description: All production cost model runs finished for candidate expansion portfolios
+      date: "2026-06-30"
+    - name: Benefit-Cost Analysis
+      description: Quantified congestion relief and production cost savings by scenario
+      date: "2026-12-31"
+    - name: Final Transmission Plan
+      description: Recommended expansion portfolio with phased implementation roadmap
+      date: "2027-02-28"
+
+  scenarios:
+    - name: status_quo
+      description: No new transmission built beyond projects already under construction.
+    - name: targeted_ac_reinforcement
+      description: Strategic AC line upgrades and series compensation at identified bottlenecks.
+    - name: hvdc_long_haul
+      description: Two major HVDC corridors connecting Rocky Mountain wind to Pacific Coast load centers.
+    - name: get_deployment
+      description: Grid-enhancing technologies (dynamic line rating, advanced power flow control) deployed system-wide.
+    - name: combined_hvdc_get
+      description: HVDC corridors combined with GET deployment for maximum flexibility.
+
+  assumptions:
+    - name: Load growth
+      description: 1.5% annual load growth with electrification adding 15% additional demand by 2035.
+    - name: Generator retirements
+      description: Coal retirements follow announced schedules; no early gas retirements assumed.
+    - name: Renewable siting
+      description: New renewable capacity sited at highest-quality resource zones within each state.
+    - name: HVDC converter cost
+      description: Bipole HVDC converter station cost at $250/kW per terminal (2024 dollars).
+
+  requirements:
+    - name: model_years
+      value: [2028, 2030, 2033, 2035]
+    - name: weather_years
+      value: [2012, 2016, 2020]
+    - name: geographic_extent
+      value: Western Interconnection (WECC)
+    - name: planning_reserve_margin
+      value: "15%"
+
+  sensitivities:
+    - name: Natural gas price
+      description: Test $3, $5, and $8/MMBtu natural gas price trajectories.
+    - name: Renewable build rate
+      description: Vary annual renewable addition cap between 10 GW and 30 GW per year.
+    - name: HVDC cost
+      description: Test 20% cost reduction scenario reflecting technology learning curves.

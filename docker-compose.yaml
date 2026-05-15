@@ -18,12 +18,12 @@ services:
       timeout: 5s
       retries: 5
 
-  django:
+  app:
     build:
       context: .
       dockerfile: ./Dockerfile
     image: pipes-one
-    container_name: django
+    container_name: app
     restart: on-failure
     depends_on:
       postgres:

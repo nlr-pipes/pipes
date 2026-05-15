@@ -1,1 +1,0 @@
-from .DiagramCreateView import DiagramCreateView

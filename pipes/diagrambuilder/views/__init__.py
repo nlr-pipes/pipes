@@ -1,1 +1,2 @@
-from .DiagramCreateView import DiagramCreateView
+from .DiagramRecordCreateView import DiagramRecordCreateView
+from .DiagramRecordListView import DiagramRecordListView

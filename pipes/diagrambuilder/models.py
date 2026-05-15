@@ -9,7 +9,7 @@ class DiagramRecord(models.Model):
         SUBMITTED = 'SUBMITTED', 'Submitted'
 
     name = models.CharField(verbose_name='Name', max_length=255)
-    raw_data = models.JSONField(verbose_name='Raw Data', default=dict)
+    data = models.JSONField(verbose_name='Data', default=dict)
     status = models.CharField(
         verbose_name='Status',
         max_length=10,

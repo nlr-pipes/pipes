@@ -1,13 +1,9 @@
 from django.db import models
 
-from pipes.base.models import BaseModel
-from pipes.base.utils import BUILT_IN_PREFIX
-
 from .schemas import HandoffSchema
 
 
-# class Handoff(BaseModel):
-#     PUBLIC_ID_PREFIX = BUILT_IN_PREFIX.HANDOFF
+# class Handoff(models.Model):
 #     SCHEMA_CLASS = HandoffSchema
 
 #     # Fields

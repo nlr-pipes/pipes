@@ -4,6 +4,14 @@
   Catalog | PIPES
 {% endblock title %}
 
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'catalog' %}">Catalog</a></li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
 {% block left_sidebar %}
   {% include "catalogs-left-sidebar.html" %}
 {% endblock left_sidebar %}

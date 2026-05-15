@@ -1,21 +1,214 @@
 {% extends "base.html" %}
 
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'project_overview' %}">{% if project %}{{ project.metadata.name }}{% else %}Project{% endif %}</a></li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
 {% block left_sidebar %}
   {% include "project-left-sidebar.html" %}
 {% endblock left_sidebar %}
 
 {% block content %}
-  <div class="container my-5">
-    <div class="row justify-content-center">
-      <div class="col-lg-10">
-        <h1 class="display-5 fw-bold text-primary">
-          Project Detail
-        </h1>
-        <p class="lead text-muted">
-          Detailed information about the project will be displayed here.
-        </p>
+<div class="container my-4">
+
+  {% if project %}
+
+  <div class="d-flex align-items-center mb-4 gap-3">
+    <div>
+      <h2 class="mb-0">{{ project.metadata.name }}</h2>
+      {% if project.metadata.title %}
+        <p class="text-muted mb-0">{{ project.metadata.title }}</p>
+      {% endif %}
+    </div>
+    <span class="ms-auto badge {% if project.is_active %}text-bg-success{% else %}text-bg-secondary{% endif %}">
+      {% if project.is_active %}Active{% else %}Inactive{% endif %}
+    </span>
+  </div>
+
+  <div class="row g-4">
+
+    <div class="col-lg-8">
+
+      <!-- Description -->
+      {% if project.metadata.description %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-bottom">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-align-left me-2" style="color:#0079C2;"></i>Description</h6>
+        </div>
+        <div class="card-body">
+          <p class="mb-0">{{ project.metadata.description }}</p>
+        </div>
       </div>
+      {% endif %}
+
+      <!-- Schedule -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-bottom">
+          <h6 class="mb-0 fw-semibold"><i class="fa-regular fa-calendar-days me-2" style="color:#0079C2;"></i>Schedule</h6>
+        </div>
+        <div class="card-body">
+          <div class="row">
+            <div class="col-sm-6">
+              <dt class="text-muted small mb-1">Start Date</dt>
+              <dd class="mb-0">{{ project.metadata.scheduled_start|date:"F j, Y" }}</dd>
+            </div>
+            <div class="col-sm-6">
+              <dt class="text-muted small mb-1">End Date</dt>
+              <dd class="mb-0">{{ project.metadata.scheduled_end|date:"F j, Y" }}</dd>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Milestones -->
+      {% if project.metadata.milestones %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-bottom">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-flag me-2" style="color:#0079C2;"></i>Milestones</h6>
+        </div>
+        <div class="card-body p-0">
+          <table class="table table-sm mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Name</th>
+                <th>Date</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for m in project.metadata.milestones %}
+              <tr>
+                <td>{{ m.name }}</td>
+                <td>{{ m.date|date:"Y-m-d" }}</td>
+                <td class="text-muted small">{{ m.description|default:"—" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Assumptions -->
+      {% if project.metadata.assumptions %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-bottom">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-lightbulb me-2" style="color:#0079C2;"></i>Assumptions</h6>
+        </div>
+        <div class="card-body p-0">
+          <table class="table table-sm mb-0">
+            <thead class="table-light"><tr><th>Name</th><th>Description</th></tr></thead>
+            <tbody>
+              {% for a in project.metadata.assumptions %}
+              <tr><td>{{ a.name }}</td><td class="text-muted small">{{ a.description|default:"—" }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Requirements -->
+      {% if project.metadata.requirements %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-bottom">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-list-check me-2" style="color:#0079C2;"></i>Requirements</h6>
+        </div>
+        <div class="card-body p-0">
+          <table class="table table-sm mb-0">
+            <thead class="table-light"><tr><th>Name</th><th>Value</th></tr></thead>
+            <tbody>
+              {% for r in project.metadata.requirements %}
+              <tr><td>{{ r.name }}</td><td class="text-muted small">{{ r.value }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+
+    </div>
+
+    <div class="col-lg-4">
+
+      <!-- Owner -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-bottom">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-user me-2" style="color:#0079C2;"></i>Owner</h6>
+        </div>
+        <div class="card-body">
+          <dl class="mb-0">
+            <dt class="text-muted small mb-1">Name</dt>
+            <dd class="mb-2">{{ project.metadata.owner.name|default:"—" }}</dd>
+            <dt class="text-muted small mb-1">Email</dt>
+            <dd class="mb-0">{{ project.metadata.owner.email|default:"—" }}</dd>
+          </dl>
+        </div>
+      </div>
+
+      <!-- Scenarios -->
+      {% if project.metadata.scenarios %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-bottom">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-diagram-project me-2" style="color:#0079C2;"></i>Scenarios</h6>
+        </div>
+        <ul class="list-group list-group-flush">
+          {% for s in project.metadata.scenarios %}
+          <li class="list-group-item">
+            <div class="fw-medium">{{ s.name }}</div>
+            {% if s.description %}<div class="text-muted small">{{ s.description }}</div>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      <!-- Sensitivities -->
+      {% if project.metadata.sensitivities %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-bottom">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-sliders me-2" style="color:#0079C2;"></i>Sensitivities</h6>
+        </div>
+        <ul class="list-group list-group-flush">
+          {% for s in project.metadata.sensitivities %}
+          <li class="list-group-item">
+            <div class="fw-medium">{{ s.name }}</div>
+            {% if s.description %}<div class="text-muted small">{{ s.description }}</div>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      <!-- Audit -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-bottom">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Details</h6>
+        </div>
+        <div class="card-body">
+          <dl class="mb-0">
+            <dt class="text-muted small mb-1">Created</dt>
+            <dd class="mb-2">{{ project.created_at|date:"Y-m-d" }}</dd>
+            <dt class="text-muted small mb-1">Created By</dt>
+            <dd class="mb-2">{{ project.created_by|default:"—" }}</dd>
+            <dt class="text-muted small mb-1">Last Updated</dt>
+            <dd class="mb-0">{{ project.updated_at|date:"Y-m-d" }}</dd>
+          </dl>
+        </div>
+      </div>
+
     </div>
   </div>
 
+  {% else %}
+  <div class="alert alert-warning">Project not found.</div>
+  {% endif %}
+
+</div>
 {% endblock content %}

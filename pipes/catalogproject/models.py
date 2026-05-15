@@ -1,14 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import User
 
-from pipes.base.models import BaseModel
-from pipes.base.utils import BUILT_IN_PREFIX
-
-
-# class CatalogProject(BaseModel):
-
-#     PUBLIC_ID_PREFIX = BUILT_IN_PREFIX.CATALOG_PROJECT
-
+# class CatalogProject(models.Model):
 #     is_active = models.BooleanField(default=True)
 #     metadata = models.JSONField(default=dict)
 

@@ -6,10 +6,11 @@ class ConfigRecord(models.Model):
 
     class Status(models.TextChoices):
         DRAFT = 'DRAFT', 'Draft'
+        VALIDATED = 'VALIDATED', 'Validated'
         SUBMITTED = 'SUBMITTED', 'Submitted'
 
-    name = models.CharField(verbose_name='Name', max_length=255)
-    raw_data = models.TextField(verbose_name='Raw Data', null=True, blank=True)
+    name = models.CharField(verbose_name='Name', max_length=255, unique=True)
+    data = models.TextField(verbose_name='Data', null=True, blank=True)
     format = models.CharField(
         verbose_name='Format',
         max_length=10,

@@ -1,21 +1,16 @@
-<div class="p-2">
-  <h5 class="ps-3">
+<div class="p-2 small">
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
     Account
   </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
-      <a href="{% url 'account_detail' %}" class="nav-link {% if request.resolver_match.url_name == 'account_detail' %}active{% endif %}">
-        <i class="fa-solid fa-user me-2"></i>Profile
+      <a href="{% url 'account_detail' %}" class="nav-link {% if request.resolver_match.url_name == 'account_detail' %}active{% endif %}" title="Profile" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-user"></i><span class="nav-label">Profile</span>
       </a>
     </li>
     <li class="nav-item mb-1">
-      <a href="{% url 'account_token' %}" class="nav-link {% if request.resolver_match.url_name == 'account_token' %}active{% endif %}">
-        <i class="fa-solid fa-key me-2"></i>Token
-      </a>
-    </li>
-    <li class="nav-item mb-1">
-      <a href="{% url 'account_password_change' %}" class="nav-link {% if request.resolver_match.url_name == 'account_password_change' %}active{% endif %}">
-        <i class="fa-solid fa-lock me-2"></i>Password
+      <a href="{% url 'account_password_change' %}" class="nav-link {% if request.resolver_match.url_name == 'account_password_change' %}active{% endif %}" title="Password" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-lock"></i><span class="nav-label">Password</span>
       </a>
     </li>
   </ul>

@@ -1,13 +1,9 @@
 from django.db import models
 
-from pipes.base.models import BaseModel
-from pipes.base.utils import BUILT_IN_PREFIX
-
 from .schemas import PhaseSchema
 
 
-# class Phase(BaseModel):
-#     PUBLIC_ID_PREFIX = BUILT_IN_PREFIX.PHASE
+# class Phase(models.Model):
 #     SCHEMA_CLASS = PhaseSchema
 
 #     # Fields

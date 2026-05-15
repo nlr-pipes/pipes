@@ -1,12 +1,7 @@
 from django.db import models
 
-from pipes.base.models import BaseModel
-from pipes.base.utils import BUILT_IN_PREFIX
 
-
-# class Task(BaseModel):
-#     PUBLIC_ID_PREFIX = BUILT_IN_PREFIX.TASK
-
+# class Task(models.Model):
 #     metadata = models.JSONField(default=dict)
 
 #     class Meta:

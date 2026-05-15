@@ -11,6 +11,14 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
 {% endblock extra_styles %}
 
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'workspace' %}">Workspace</a></li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
 {% block left_sidebar %}
   {% include "workspace-left-sidebar.html" %}
 {% endblock left_sidebar %}
@@ -38,7 +46,7 @@
   <div class="workspace-hero m-3">
     <div class="hero-content">
       <h1 class="hero-title">
-        Welcome back!
+        Welcome to PIPES!
       </h1>
       <p class="hero-subtitle">
         Here's what's happening with your projects
@@ -220,7 +228,7 @@
     <div class="row g-4">
       <!-- Create from TOML -->
       <div class="col-lg-6">
-        <a href="{% url 'configfile_create' %}" class="create-option card h-100 shadow-sm text-decoration-none border-2">
+        <a href="{% url 'config_record_create' %}" class="create-option card h-100 shadow-sm text-decoration-none border-2">
           <div class="card-body p-4">
             <div class="option-icon mb-4">
               <i class="bi bi-file-earmark-code"></i>
@@ -254,7 +262,7 @@
 
       <!-- Create from Diagram -->
       <div class="col-lg-6">
-        <a href="{% url 'diagram_create' %}" class="create-option card h-100 shadow-sm text-decoration-none border-2">
+        <a href="{% url 'diagram_record_create' %}" class="create-option card h-100 shadow-sm text-decoration-none border-2">
           <div class="card-body p-4">
             <div class="option-icon mb-4">
               <i class="bi bi-diagram-3"></i>

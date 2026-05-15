@@ -1,1 +1,3 @@
-from .ConfigFileCreateView import ConfigFileCreateView
+from .ConfigRecordCreateView import ConfigRecordCreateView
+from .ConfigRecordDeleteView import ConfigRecordDeleteView
+from .ConfigRecordListView import ConfigRecordListView

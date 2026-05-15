@@ -1,5 +1,16 @@
 {% extends "base.html" %}
 
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' %}{% if project %}?k={{ project.pk }}{% endif %}">{% if project %}{{ project.metadata.name }}{% else %}Project{% endif %}</a></li>
+      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'project_handoff_list' %}{% if project %}?k={{ project.pk }}{% endif %}">Handoffs</a></li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
 {% block left_sidebar %}
   {% include "project-left-sidebar.html" %}
 {% endblock left_sidebar %}

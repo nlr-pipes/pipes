@@ -1,5 +1,5 @@
 from django.views.generic import TemplateView
-from pipes.docs.models import SideDoc
+from pipes.documentation.models import SideDoc
 
 
 class WorkspaceView(TemplateView):

@@ -1,5 +1,7 @@
 from django.views.generic import TemplateView
 
+from .ProjectContextMixin import ProjectContextMixin
 
-class ProjectPipelineView(TemplateView):
+
+class ProjectPipelineView(ProjectContextMixin, TemplateView):
     template_name = "project-pipeline.html"

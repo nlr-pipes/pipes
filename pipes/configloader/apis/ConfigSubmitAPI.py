@@ -47,7 +47,7 @@ class ConfigSubmitAPI(APIView):
             with transaction.atomic():
                 config_record = ConfigRecord.objects.create(
                     name=name,
-                    raw_data=content,
+                    data=content,
                     format=fmt,
                     status=ConfigRecord.Status.SUBMITTED,
                     created_by=request.user,

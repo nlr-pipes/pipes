@@ -1,10 +1,10 @@
 from datetime import datetime
-from typing import Dict, List, Any
+from typing import List, Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from pipes.base.utils import parse_datetime
-from pipes.person.schemas import PersonSchema
+from pipes.common.schemas import PersonSchema
+from pipes.common.utils import parse_datetime
 
 __all__ = ["Project"]
 

@@ -1,0 +1,32 @@
+<div class="p-2 small">
+  <ul class="nav nav-pills flex-column">
+
+    {% for name, link in menuitems.items %}
+      <li class="nav-item mb-1">
+        <a href="{{ link.url }}" class="nav-link {% if page.slug == link.slug %}active{% endif %}">
+          <i class="fa-regular fa-file-lines me-2"></i>{{ name }}
+        </a>
+      </li>
+    {% endfor %}
+
+  </ul>
+
+  <hr class="my-4">
+
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    Schemas
+  </h5>
+  <ul class="nav nav-pills flex-column">
+    <li class="nav-item mb-1">
+      <a href="/documentation/schemas/project/" class="nav-link {% if request.path == '/documentation/schemas/project/' %}active{% endif %}">
+        <i class="fa-regular fa-rectangle-list me-2"></i>Project
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="/documentation/schemas/phase/" class="nav-link {% if request.path == '/documentation/schemas/phase/' %}active{% endif %}">
+        <i class="fa-regular fa-rectangle-list me-2"></i>Phase
+      </a>
+    </li>
+  </ul>
+
+</div>

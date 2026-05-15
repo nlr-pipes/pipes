@@ -10,7 +10,7 @@ class Settings:
     """Manage CLI configuration and credentials."""
 
     def __init__(self):
-        self.config_dir = Path.home() / ".nlr-pipes"
+        self.config_dir = Path.home() / ".pipes"
         self.config_file = self.config_dir / "config.json"
         self.config_dir.mkdir(exist_ok=True)
 

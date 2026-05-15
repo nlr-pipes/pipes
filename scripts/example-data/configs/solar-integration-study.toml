@@ -1,0 +1,83 @@
+# Solar Integration Study
+# Example config for a renewable energy integration project
+
+[project]
+name = "solar_integration_study"
+title = "Western Grid Solar Integration Study"
+description = "A multi-year study evaluating the impact of high solar penetration on western grid stability, storage requirements, and curtailment risk under various load scenarios."
+scheduled_start = "2024-01-01"
+scheduled_end = "2026-12-31"
+
+[project.owner]
+first_name = "Maria"
+last_name = "Chen"
+email = "maria.chen@nrel.gov"
+organization = "NREL"
+
+[[project.milestones]]
+name = "Baseline Model Calibration"
+description = "Calibrate baseline grid model against historical data"
+date = "2024-03-31"
+
+[[project.milestones]]
+name = "Phase 1 Scenario Results"
+description = "Complete low-solar-penetration scenario runs"
+date = "2024-09-30"
+
+[[project.milestones]]
+name = "Phase 2 Scenario Results"
+description = "Complete high-solar-penetration scenario runs"
+date = "2025-06-30"
+
+[[project.milestones]]
+name = "Final Report"
+description = "Deliver final study report and datasets"
+date = "2026-11-30"
+
+[[project.scenarios]]
+name = "low_solar_moderate_load"
+description = "20% solar penetration with moderate load electrification. Represents near-term baseline."
+
+[[project.scenarios]]
+name = "high_solar_moderate_load"
+description = "60% solar penetration with moderate load electrification. Evaluates mid-term integration challenges."
+
+[[project.scenarios]]
+name = "high_solar_high_load"
+description = "60% solar penetration with high load electrification including EVs and building heat pumps."
+
+[[project.scenarios]]
+name = "high_solar_storage"
+description = "60% solar penetration with aggressive battery storage deployment to assess curtailment reduction."
+
+[[project.assumptions]]
+name = "Transmission unchanged"
+description = "No new major transmission lines are built beyond currently approved projects."
+
+[[project.assumptions]]
+name = "Storage costs"
+description = "Battery storage costs follow NREL ATB 2024 moderate cost trajectory."
+
+[[project.assumptions]]
+name = "Demand flexibility"
+description = "10% of residential load is flexible and dispatchable by the grid operator."
+
+[[project.requirements]]
+name = "weather_years"
+value = [2012, 2018, 2020]
+
+[[project.requirements]]
+name = "model_years"
+value = [2025, 2030, 2035, 2040]
+
+[[project.requirements]]
+name = "geographic_extent"
+value = "WECC"
+
+[[project.sensitivities]]
+name = "Storage cost"
+description = "Vary storage cost assumptions between optimistic and conservative ATB trajectories."
+
+[[project.sensitivities]]
+name = "Demand response participation"
+description = "Vary demand flexibility from 5% to 20% of residential load."

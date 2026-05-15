@@ -1,5 +1,5 @@
 
-from pipes.base.validator import BaseValidator
+from pipes.common.validator import BaseValidator
 
 from .schemas import TeamSchema
 

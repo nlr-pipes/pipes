@@ -1,13 +1,9 @@
 from django.db import models
 
-from pipes.base.models import BaseModel
-from pipes.base.utils import BUILT_IN_PREFIX
-
 from .schemas import DatasetSchema
 
 
-# class Dataset(BaseModel):
-#     PUBLIC_ID_PREFIX = BUILT_IN_PREFIX.DATASET
+# class Dataset(models.Model):
 #     SCHEMA_CLASS = DatasetSchema
 
 #     # Fields

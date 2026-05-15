@@ -1,16 +1,16 @@
 <div class="p-2 small">
   <h5 class="ps-3 mb-3 left-sidebar-section-title">
-    My Work
+    My Projects
   </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
-      <a href="{% url 'milestone_list' %}" class="nav-link {% if request.resolver_match.url_name == 'milestone_list' %}active{% endif %}">
-        <i class="fa-regular fa-flag me-2"></i>Milestones
+      <a href="{% url 'project_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_list' %}active{% endif %}" title="Projects" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-diagram-project"></i><span class="nav-label">Projects</span>
       </a>
     </li>
     <li class="nav-item mb-1">
-      <a href="{% url 'project_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_list' %}active{% endif %}">
-        <i class="fa-solid fa-diagram-project me-2"></i>Projects
+      <a href="{% url 'milestone_list' %}" class="nav-link {% if request.resolver_match.url_name == 'milestone_list' %}active{% endif %}" title="Milestones" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-regular fa-flag"></i><span class="nav-label">Milestones</span>
       </a>
     </li>
   </ul>
@@ -18,17 +18,17 @@
   <hr class="my-4">
 
   <h5 class="ps-3 mb-3 left-sidebar-section-title">
-    New Project
+    My Sources
   </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
-      <a href="{% url 'configfile_create' %}" class="nav-link {% if request.resolver_match.url_name == 'configfile_create' %}active{% endif %}">
-        <i class="fa-regular fa-file-code me-2"></i>Config
+      <a href="{% url 'config_record_list' %}" class="nav-link {% if request.resolver_match.url_name == 'config_record_list' %}active{% endif %}" title="Configs" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-regular fa-file-code"></i><span class="nav-label">File Configs</span>
       </a>
     </li>
     <li class="nav-item mb-1">
-      <a href="{% url 'diagram_create' %}" class="nav-link {% if request.resolver_match.url_name == 'diagram_create' %}active{% endif %}">
-        <i class="fa-solid fa-sitemap me-2"></i>Diagram
+      <a href="{% url 'diagram_record_list' %}" class="nav-link {% if request.resolver_match.url_name == 'diagram_record_list' %}active{% endif %}" title="Diagrams" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-sitemap"></i><span class="nav-label">Visual Diagrams</span>
       </a>
     </li>
   </ul>
@@ -40,8 +40,8 @@
   </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
-      <a href="{% url 'project_access_role_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_access_role_list' %}active{% endif %}">
-        <i class="fa-solid fa-user-shield me-2"></i>Permissions
+      <a href="{% url 'access_role_list' %}" class="nav-link {% if request.resolver_match.url_name == 'access_role_list' %}active{% endif %}" title="Permissions" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-user-shield"></i><span class="nav-label">Access Controls</span>
       </a>
     </li>
   </ul>

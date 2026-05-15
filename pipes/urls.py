@@ -9,38 +9,41 @@ from wagtail import urls as wagtail_urls
 from wagtail.documents import urls as wagtaildocs_urls
 
 apipatterns = [
-    path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
-    path('api/docs/', SpectacularRedocView.as_view(url_name='schema'), name='api_docs'),
+    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("api/docs/", SpectacularRedocView.as_view(url_name="schema"), name="api_docs"),
 ]
 
 urlpatterns = [
     # Built-in paths
-    path('admin/docs/', include(wagtailadmin_urls)),
-    path('admin/', admin.site.urls),
-    path('documents/', include(wagtaildocs_urls)),
-
+    path("wagtailadmin/", include(wagtailadmin_urls)),
+    path("djangoadmin/", admin.site.urls),
+    path("documents/", include(wagtaildocs_urls)),
     # Custom paths
-    path('', include('pipes.account.urls')),
-    path('', include('pipes.catalog.urls')),
-    path('', include('pipes.catalogdataset.urls')),
-    path('', include('pipes.catalogmodel.urls')),
-    path('', include('pipes.catalogproject.urls')),
-    path('', include('pipes.configfile.urls')),
-    path('', include('pipes.cosimulation.urls')),
-    path('', include('pipes.cosimulationrun.urls')),
-    path('', include('pipes.dataset.urls')),
-    path('', include('pipes.diagram.urls')),
-    path('', include('pipes.handoff.urls')),
-    path('', include('pipes.home.urls')),
-    path('', include('pipes.model.urls')),
-    path('', include('pipes.modelrun.urls')),
-    path('', include('pipes.permission.urls')),
-    path('', include('pipes.phase.urls')),
-    path('', include('pipes.project.urls')),
-    path('', include('pipes.source.urls')),
-    path('', include('pipes.task.urls')),
-    path('', include('pipes.team.urls')),
-    path('', include('pipes.workspace.urls'))
+    ##
+    path("", include("pipes.home.urls")),
+    path("", include("pipes.workspace.urls")),
+    path("", include("pipes.access.urls")),
+    path("", include("pipes.account.urls")),
+    ##
+    path("", include("pipes.catalog.urls")),
+    path("", include("pipes.catalogdataset.urls")),
+    path("", include("pipes.catalogmodel.urls")),
+    path("", include("pipes.catalogproject.urls")),
+    ##
+    path("", include("pipes.configloader.urls")),
+    path("", include("pipes.diagrambuilder.urls")),
+    ##
+    path("", include("pipes.cosimulation.urls")),
+    path("", include("pipes.cosimulationrun.urls")),
+    ##
+    path("", include("pipes.project.urls")),
+    path("", include("pipes.phase.urls")),
+    path("", include("pipes.model.urls")),
+    path("", include("pipes.modelrun.urls")),
+    path("", include("pipes.handoff.urls")),
+    path("", include("pipes.dataset.urls")),
+    path("", include("pipes.task.urls")),
+    path("", include("pipes.team.urls")),
 ] + apipatterns
 
 
@@ -61,7 +64,7 @@ urlpatterns = urlpatterns + [
     # For anything not caught by a more specific rule above, hand over to
     # Wagtail's page serving mechanism. This should be the last pattern in
     # the list:
-    path('docs/', include(wagtail_urls)),
+    path("documentation/", include(wagtail_urls)),
     # Alternatively, if you want Wagtail pages to be served from a subpath
     # of your site, rather than the site root:
     #    path('pages/', include(wagtail_urls)),

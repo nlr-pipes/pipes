@@ -1,13 +1,9 @@
 from django.db import models
 
-from pipes.base.models import BaseModel
-from pipes.base.utils import BUILT_IN_PREFIX
-
 from .schemas import ModelRunSchema
 
 
-# class ModelRun(BaseModel):
-#     PUBLIC_ID_PREFIX = BUILT_IN_PREFIX.MODEL_RUN
+# class ModelRun(models.Model):
 #     SCHEMA_CLASS = ModelRunSchema
 
 #     # Fields
