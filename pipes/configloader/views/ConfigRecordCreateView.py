@@ -149,12 +149,17 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                         ctx['errors'] = validation_errors
                     else:
                         messages.warning(request, f'"{name}" saved as draft — validation did not pass.')
+                    ctx.update(_collaborators_context(request, config_record))
                     return render(request, 'config-record-create.html', ctx)
             except IntegrityError:
                 ctx['errors'] = [f'A config record named "{name}" already exists. Please choose a different name.']
+                if existing_record:
+                    ctx.update(_collaborators_context(request, existing_record))
                 return render(request, 'config-record-create.html', ctx)
             except Exception as e:
                 ctx['errors'] = [f'Unexpected error: {str(e)}']
+                if existing_record:
+                    ctx.update(_collaborators_context(request, existing_record))
                 return render(request, 'config-record-create.html', ctx)
 
         if not content:
@@ -173,12 +178,15 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
         validator = ConfigValidator(data)
         if not validator.validate():
             ctx['errors'] = [f'[{fmt}] {e}' for e in validator.errors]
+            if existing_record:
+                ctx.update(_collaborators_context(request, existing_record))
             return render(request, 'config-record-create.html', ctx)
 
         if action == 'submit' and existing_record and existing_record.status not in (
             ConfigRecord.Status.VALIDATED, ConfigRecord.Status.SUBMITTED
         ):
             ctx['errors'] = ['Please save and validate the config before submitting.']
+            ctx.update(_collaborators_context(request, existing_record))
             return render(request, 'config-record-create.html', ctx)
 
         # Submit
@@ -215,7 +223,11 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
 
         except IntegrityError:
             ctx['errors'] = [f'A config record named "{name}" already exists. Please choose a different name.']
+            if existing_record:
+                ctx.update(_collaborators_context(request, existing_record))
             return render(request, 'config-record-create.html', ctx)
         except Exception as e:
             ctx['errors'] = [f'Unexpected error: {str(e)}']
+            if existing_record:
+                ctx.update(_collaborators_context(request, existing_record))
             return render(request, 'config-record-create.html', ctx)
