@@ -27,13 +27,18 @@ class AccessRole(models.Model):
 class AccessGroup(models.Model):
     name = models.CharField(verbose_name='Group Name', max_length=256)
     description = models.CharField(max_length=256, null=True, blank=True)
-    users = models.ManyToManyField(User, related_name='access_groups', blank=True)
+    users = models.ManyToManyField(
+        User,
+        through='GroupMembership',
+        related_name='access_groups',
+        blank=True,
+    )
     created_by = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='created_access_groups'
+        related_name='created_access_groups',
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -48,12 +53,27 @@ class AccessGroup(models.Model):
         return self.name
 
 
+class GroupMembership(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='group_memberships')
+    group = models.ForeignKey(AccessGroup, on_delete=models.CASCADE, related_name='memberships')
+    role = models.ForeignKey(AccessRole, on_delete=models.CASCADE, related_name='group_memberships')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Group Membership'
+        verbose_name_plural = 'Group Memberships'
+        db_table = 'pipes_group_memberships'
+        unique_together = ('user', 'group')
+
+    def __str__(self):
+        return f"{self.user.email} → {self.group.name} ({self.role.name})"
+
+
 class GroupResourceBinding(models.Model):
     group = models.ForeignKey(AccessGroup, on_delete=models.CASCADE, related_name='resource_bindings')
     content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, related_name='+')
     object_id = models.PositiveIntegerField()
     target = GenericForeignKey('content_type', 'object_id')
-    role = models.ForeignKey(AccessRole, on_delete=models.CASCADE, related_name='group_bindings')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -65,7 +85,7 @@ class GroupResourceBinding(models.Model):
         ordering = ['group__name']
 
     def __str__(self):
-        return f"{self.group.name} → {self.content_type.model}:{self.object_id} ({self.role.name})"
+        return f"{self.group.name} → {self.content_type.model}:{self.object_id}"
 
 
 class UserResourceBinding(models.Model):

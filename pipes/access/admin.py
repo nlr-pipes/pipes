@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AccessRole, AccessGroup, GroupResourceBinding, UserResourceBinding
+from .models import AccessRole, AccessGroup, GroupMembership, GroupResourceBinding, UserResourceBinding
 
 
 @admin.register(AccessRole)
@@ -10,17 +10,22 @@ class AccessRoleAdmin(admin.ModelAdmin):
     readonly_fields = ('created_at', 'updated_at')
 
 
+class GroupMembershipInline(admin.TabularInline):
+    model = GroupMembership
+    extra = 1
+
+
 @admin.register(AccessGroup)
 class AccessGroupAdmin(admin.ModelAdmin):
     list_display = ('name', 'description', 'created_by')
     search_fields = ('name',)
-    filter_horizontal = ('users',)
+    inlines = [GroupMembershipInline]
     readonly_fields = ('created_at', 'updated_at')
 
 
 @admin.register(GroupResourceBinding)
 class GroupResourceBindingAdmin(admin.ModelAdmin):
-    list_display = ('group', 'content_type', 'object_id', 'role')
+    list_display = ('group', 'content_type', 'object_id')
     search_fields = ('group__name',)
     readonly_fields = ('created_at', 'updated_at')
 
