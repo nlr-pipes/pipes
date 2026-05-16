@@ -181,7 +181,7 @@
           {% for binding in group_bindings %}
           <li class="d-flex justify-content-between py-1 border-bottom">
             <span><i class="fa-solid fa-users-gear me-1 text-muted"></i>{{ binding.group.name }}</span>
-            <span class="badge" style="background-color:#626D72;font-size:0.65rem;">{{ binding.role.name }}</span>
+            <span class="badge rounded-pill text-bg-secondary" style="font-size:0.65rem;">{{ binding.group.memberships.count }} member{{ binding.group.memberships.count|pluralize }}</span>
           </li>
           {% endfor %}
           {% if not user_bindings and not group_bindings %}

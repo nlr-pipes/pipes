@@ -22,7 +22,7 @@ def _collaborators_context(request, record):
     ct = ContentType.objects.get_for_model(ConfigRecord)
     group_bindings = GroupResourceBinding.objects.filter(
         content_type=ct, object_id=record.pk
-    ).select_related('group', 'role')
+    ).select_related('group')
     user_bindings = UserResourceBinding.objects.filter(
         content_type=ct, object_id=record.pk
     ).select_related('user', 'role')
