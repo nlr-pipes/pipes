@@ -8,12 +8,12 @@ def _migrate_members_to_group_membership(apps, schema_editor):
     AccessRole = apps.get_model('access', 'AccessRole')
     GroupMembership = apps.get_model('access', 'GroupMembership')
 
-    try:
-        viewer_role = AccessRole.objects.get(name='Viewer')
-    except AccessRole.DoesNotExist:
-        viewer_role = AccessRole.objects.create(name='Viewer', level=1)
-
     db_alias = schema_editor.connection.alias
+
+    try:
+        viewer_role = AccessRole.objects.using(db_alias).get(name='Viewer')
+    except AccessRole.DoesNotExist:
+        viewer_role = AccessRole.objects.using(db_alias).create(name='Viewer', level=1)
     for group in AccessGroup.objects.using(db_alias).all():
         for user in group.users.using(db_alias).all():
             GroupMembership.objects.using(db_alias).get_or_create(
