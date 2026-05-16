@@ -154,10 +154,11 @@ PIPES applies RBAC (Role-Based Access Control) on web pages and APIs.
 
 `AccessGroup` is used for user management, here are what we want:
 
-* `AccessGroup` is a group with multiple users.
-* The groups are bound to specific objects (e.g. a Project) via `GroupBinding` for regarding resources.
-* The users in access group could access the bound resources based on their role (see Access Role definition below) in group.
-* It is `ManyToMany` relationship between `AccessGroup` and `User`.
+* `AccessGroup` is a named, reusable group with multiple users.
+* Each user is a member of a group via `GroupMembership`, which assigns them a role within that group.
+* The groups are bound to specific objects (e.g. a Project, ConfigRecord) via `GroupResourceBinding`.
+* A member's role in the group applies to every resource the group is bound to.
+* `GroupResourceBinding` carries no role — role is determined by `GroupMembership.role`.
 * One user could create one or multiple groups.
 
 #### Access Role
@@ -258,7 +259,9 @@ The Webpack `watch` mode runs automatically via the `webpack` Docker service dur
 
 Before the user login, please bootstrap v5 `.container` attribute for content.
 
-After the user login, the page layout is with `.container-fluid`. However, within the `.main-content`, please use `.container` as well. Otherwise, the main-content area is too wide.
+After the user login, the page layout is with `.container-fluid`. However, within the `.main-content`, please use `.container-fluid` as well. Otherwise,  the white space if left and right areas within main-content are too wide.
+
+If on large screen, please keep right sidebar expanded.
 
 #### Theme Standards
 
@@ -355,7 +358,7 @@ After ADR file created or name updated, please update the table below.
 |-----|------|-------------|
 | 0001 | `docs/ADRs/0001-domain-models.md` | Core entity vocabulary, relationships, domain layers |
 | 0002 | `docs/ADRs/0002-user-authentication.md` | Email-based login, self-service registration with email activation, AWS SES v2 email backend |
-| 0003 | `docs/ADRs/0003-user-authorization.md` | RBAC design — role at the resource binding level, `AccessGroup`, `GroupResourceBinding`, `UserResourceBinding`, effective role resolution |
+| 0003 | `docs/ADRs/0003-user-authorization.md` | RBAC design — role at the membership level, `AccessGroup`, `GroupMembership`, `GroupResourceBinding`, `UserResourceBinding`, effective role resolution |
 | 0004 | `docs/ADRs/0004-config-intake.md` | Config intake via `configloader` — `ConfigRecord` state machine, save/submit contract, `IntakeRecord` provenance in `pipes/intake`, RBAC on `ConfigRecord`, UI/API design |
 
 

@@ -1,16 +1,20 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
+**Updated:** 2026-05-15 (role moved from GroupResourceBinding to GroupMembership)
 **Status:** Accepted
 
 ---
 
 ## Context
 
-PIPES needs fine-grained access control over resources (Projects, Catalog entries) with
-support for both group-based and individual user permissions. The previous design conflated
-group membership with role — a user's role was attached to their group membership, meaning
-a user had the same role in every resource the group was bound to.
+PIPES needs fine-grained access control over resources (Projects, Catalog entries, ConfigRecords,
+DiagramRecords) with support for both group-based and individual user permissions.
+
+The original design assigned role at the `GroupResourceBinding` level — meaning all users in a
+group shared one role on a given resource. This was revised to support different roles per
+group member, so that Alice can be Editor and Bob Viewer within the same group, with those
+roles applying consistently across every resource the group is bound to.
 
 ---
 
@@ -21,7 +25,7 @@ a user had the same role in every resource the group was bound to.
 Two distinct concerns are handled independently:
 
 - **Identity** — who a user is and what organization they belong to (`UserProfile`, `Organization`)
-- **Access Control** — which resources a user can access at what permission level (`AccessGroup`, `GroupResourceBinding`, `UserResourceBinding`, `AccessRole`)
+- **Access Control** — which resources a user can access at what permission level (`AccessGroup`, `GroupMembership`, `GroupResourceBinding`, `UserResourceBinding`, `AccessRole`)
 
 ### Identity models
 
@@ -30,16 +34,19 @@ Two distinct concerns are handled independently:
 **`Organization`** — employer or institutional affiliation. Pure metadata, no access control
 logic. A user belongs to one Organization.
 
-### Access control: role at the binding level
+### Access control: role at the membership level
 
-Role is assigned at the **resource binding**, not at the group membership level. This matches
-the pattern used by GitHub and Jira.
+Role is assigned at the **group membership**, not at the resource binding or the group itself.
 
-- A user belongs to many groups with no inherent role
-- Role is determined when a group (or user) is bound to a resource
-- Multiple groups can be bound to the same resource, each with their own role
-- Individual users can be bound directly for fine-grained access or role override
-- If a user has both group and direct bindings on the same resource, **highest role wins**
+- A user joins a group with a specific role (`GroupMembership.role`)
+- That role applies to every resource the group is bound to via `GroupResourceBinding`
+- `GroupResourceBinding` is a pure group → resource link — it carries no role of its own
+- Individual users can still be bound directly to a resource via `UserResourceBinding` for
+  fine-grained access or role override
+- If a user has both group memberships and a direct binding on the same resource, **highest role wins**
+
+This matches the mental model: "I added Alice to my group as an Editor — she can edit
+everything I share with that group."
 
 ### AccessRole
 
@@ -65,13 +72,29 @@ AccessGroup
   name        CharField
   description CharField (nullable)
   created_by  FK → User
-  users       ManyToMany → User   (no role — role is on the binding)
+  users       ManyToManyField → User (through GroupMembership)
 ```
+
+### GroupMembership
+
+The through model for `AccessGroup.users`. Assigns a role to each user within a group.
+
+```
+GroupMembership
+  user        FK → User
+  group       FK → AccessGroup
+  role        FK → AccessRole
+  created_at  DateTimeField (auto_now_add)
+  unique_together: (user, group)
+  db_table: pipes_group_memberships
+```
+
+A user's membership role is the role they hold on every resource the group is bound to.
 
 ### GroupResourceBinding
 
-Binds an `AccessGroup` to a resource with a role. Uses Django's `ContentType` framework so the
-same pattern works for any resource type without code changes.
+Binds an `AccessGroup` to a resource. Uses Django's `ContentType` framework so the same pattern
+works for any resource type. Carries no role — role is on `GroupMembership`.
 
 ```
 GroupResourceBinding
@@ -79,8 +102,10 @@ GroupResourceBinding
   content_type FK → ContentType
   object_id    PositiveIntegerField
   target       GenericForeignKey
-  role         FK → AccessRole
+  created_at   DateTimeField (auto_now_add)
+  updated_at   DateTimeField (auto_now)
   unique_together: (content_type, object_id, group)
+  db_table: pipes_group_resource_bindings
 ```
 
 ### UserResourceBinding
@@ -94,43 +119,70 @@ UserResourceBinding
   object_id    PositiveIntegerField
   target       GenericForeignKey
   role         FK → AccessRole
+  created_at   DateTimeField (auto_now_add)
+  updated_at   DateTimeField (auto_now)
   unique_together: (user, content_type, object_id)
+  db_table: pipes_user_resource_bindings
 ```
 
 ### Effective role resolution
 
-1. Collect role from `UserResourceBinding` if it exists
-2. Collect roles from all `GroupResourceBinding` records where the user is a group member
+```
+User's effective role on Resource R
+  = max(
+      UserResourceBinding.role            (direct binding, if any),
+      GroupMembership.role                (for each group bound to R the user is a member of)
+    )
+```
+
+1. Check `UserResourceBinding` for a direct user → resource binding
+2. Find all `GroupResourceBinding` records for R, then collect `GroupMembership.role` for the
+   user across those groups
 3. Effective role = highest level among all collected roles
 
 **Admin constraint:** At least one user must have Admin access on a resource at all times.
-Before removing or downgrading the last Admin binding, the system blocks the operation.
+Before removing or downgrading the last Admin binding (direct or via group), the system blocks
+the operation. A group binding contributes Admin access only if at least one `GroupMembership`
+for that group has `role__level >= 4`.
 
 ### Resource creation
 
-On `Project` (and Catalog entries) creation, a `UserResourceBinding` is auto-created giving
-`created_by` the `Admin` role.
+On `Project`, `ConfigRecord`, `DiagramRecord`, and Catalog entry creation, a `UserResourceBinding`
+is auto-created giving `created_by` the `Admin` role.
 
 ### Key queries
 
 ```python
-# "What resources do I have access to?" (Workspace view)
-UserResourceBinding.filter(user=request.user)            # direct
-AccessGroup.filter(users=request.user)                   # → GroupResourceBinding → resources
+# "What resources does this user have access to?"
+UserResourceBinding.filter(user=u)           # direct
+GroupMembership.filter(user=u).values('group')  # → GroupResourceBinding → resources
 
-# "Does this user have at least Contributor access?"
-UserResourceBinding.filter(user=u, content_type=ct, object_id=oid, role__level__gte=2).exists()
-# OR
-GroupResourceBinding.filter(content_type=ct, object_id=oid, role__level__gte=2, group__users=u).exists()
+# "What is this user's effective role on obj?"
+# (see pipes/access/utils.py: get_user_role_on_object)
+
+# "Does this user have at least Editor access on obj?"
+user_has_role_on_object(user, obj, min_level=3)
+
+# "Who has Admin on this ConfigRecord?"
+UserResourceBinding.filter(content_type=ct, object_id=pk, role__level__gte=4)
+# + users with Admin GroupMembership in any group bound to this record:
+GroupMembership.filter(
+    role__level__gte=4,
+    group__resource_bindings__content_type=ct,
+    group__resource_bindings__object_id=pk,
+)
 ```
 
 ---
 
 ## Alternatives Considered
 
-- **Role on group membership** (previous design) — rejected because a user's role would be
-  the same on every resource the group was bound to, making fine-grained per-resource control
-  impossible without creating a separate group per resource.
+- **Role on GroupResourceBinding** (original design) — all members of a group share one role
+  per resource. Rejected because it's impossible to give different members different access
+  without creating a separate group per member.
+- **Role on group membership + per-binding cap** — binding can override/cap the membership role
+  per resource. Rejected as unnecessarily complex; the simpler A1 model (role travels with the
+  person) meets current requirements.
 - **django-guardian** (object-level permissions) — rejected; adds a dependency for a pattern
   we can implement directly with two binding models and ContentType.
 
@@ -138,7 +190,14 @@ GroupResourceBinding.filter(content_type=ct, object_id=oid, role__level__gte=2, 
 
 ## Consequences
 
-- `pipes/access` app holds `AccessRole`, `AccessGroup`, `GroupResourceBinding`, `UserResourceBinding`.
-- `Person` and `Team` Django apps removed — data stored in `Project.metadata` JSON.
-- `GroupMembership` model replaced by plain M2M on `AccessGroup.users`.
-- Auto-created AccessGroup per resource removed — groups are now standalone and reusable.
+- `GroupMembership` replaces the plain `AccessGroup.users` M2M. A migration data-migrates
+  existing members to `GroupMembership` with `role=Viewer`.
+- `GroupResourceBinding.role` field is removed. Existing bindings lose their role field; role
+  now comes from `GroupMembership`.
+- `pipes/access/utils.py:get_user_role_on_object` is updated to query via `GroupMembership`
+  instead of `GroupResourceBinding`.
+- Group detail UI gains a Role column in the member table and a role selector in the Add Member
+  form.
+- Collaborator panel (ConfigRecord) drops the role selector from the Add Group form; shows
+  member count instead of role badge per group binding.
+- ADR 0001 entity table updated: `AccessRole` description revised, `GroupMembership` added.

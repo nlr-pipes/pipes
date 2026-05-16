@@ -33,8 +33,9 @@ that is human-readable across the API, web UI, and CLI.
 | `Task` | Operation defined on one or more Datasets (transform, visualize, QA) | — |
 | `User` | Django user registered via the web interface | — |
 | `Organization` | Group of Users under an org unit | — |
-| `AccessRole` | Permission level a User holds within an AccessGroup | — |
-| `AccessGroup` | Group bound to resources; controls access via roles | — |
+| `AccessRole` | Permission level (Viewer/Contributor/Editor/Admin) assigned per group membership or direct binding | — |
+| `AccessGroup` | Named, reusable group of users bound to resources | — |
+| `GroupMembership` | Through model for `AccessGroup.users`; assigns a role to each member within the group | — |
 
 Catalog entities (`CatalogProject`, `CatalogModel`, `CatalogDataset`) are user-submitted, flat
 reference records — they carry a subset of their live counterpart's attributes and have no
@@ -50,8 +51,8 @@ the two records are independent after that.
 | `User` | 1 → 1+ | `Project` | User owns one or more Projects |
 | `User` | ingest via | `ConfigRecord` or `DiagramRecord` | Two paths to create a Project |
 | `User` | many ↔ many | `Organization` | |
-| `User` | holds role in | `AccessGroup` | Role determines permissions |
-| `AccessGroup` | 1 → 1+ | `Project` | One AccessGroup may be bound to multiple Projects |
+| `User` | member of (with role) | `AccessGroup` | via `GroupMembership`; role applies to all resources the group is bound to |
+| `AccessGroup` | 1 → 1+ | any resource | via `GroupResourceBinding`; one group may be bound to multiple resources |
 | `Project` | 1 → 1+ | `Phase` | One default Phase created on Project creation |
 | `Phase` | 1 → 1+ | `Model` | |
 | `Cosimulation` | 1 → 1+ | `Model` | Groups Models with execution dependencies |
@@ -105,7 +106,8 @@ All domain models use a human-readable abbreviation.
 | `U` | User |
 | `AG` | Access Group |
 | `AR` | Access Role |
-| `GB` | Group Binding |
+| `GM` | Group Membership |
+| `GB` | Group Resource Binding |
 
 ---
 

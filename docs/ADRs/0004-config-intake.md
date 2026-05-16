@@ -1,7 +1,7 @@
 # ADR 0004 — Config Intake via ConfigLoader
 
 **Date:** 2026-05-12
-**Updated:** 2026-05-14 (revised state machine, save/submit contract, deletion rules, UI transport)
+**Updated:** 2026-05-14 (revised state machine, save/submit contract, deletion rules, UI transport); 2026-05-15 (access control updated to reflect GroupMembership role model per ADR 0003)
 **Status:** Accepted
 
 ---
@@ -211,7 +211,9 @@ repeated at every downstream entity.
 - Other users or groups can be granted access via `UserResourceBinding` / `GroupResourceBinding`
   to support collaborative authoring before submission.
 
-Effective role resolution follows ADR 0003 (highest role wins across direct + group bindings).
+Effective role resolution follows ADR 0003 (highest role wins across direct `UserResourceBinding`
+and `GroupMembership` roles for groups bound to the record via `GroupResourceBinding`).
+`GroupResourceBinding` carries no role — role is determined by each member's `GroupMembership.role`.
 
 #### Two-phase access model
 
