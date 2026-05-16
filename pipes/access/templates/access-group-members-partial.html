@@ -2,22 +2,42 @@
 <div class="alert alert-danger py-1 px-2 small mb-2">{{ error }}</div>
 {% endif %}
 {% if members %}
-<table class="table table-sm k-table">
+<table class="table table-striped k-table">
   <thead>
-    <tr><th scope="col">Username</th><th scope="col">Email</th><th scope="col"></th></tr>
+    <tr>
+      <th scope="col">Email</th>
+      <th scope="col">Full Name</th>
+      <th scope="col">Role</th>
+      <th scope="col"></th>
+    </tr>
   </thead>
   <tbody>
-    {% for member in members %}
+    {% for membership in members %}
     <tr>
-      <td>{{ member.username }}</td>
-      <td class="text-muted small">{{ member.email }}</td>
+      <td>{{ membership.user.email|default:"—" }}</td>
+      <td>{{ membership.user.get_full_name|default:"—" }}</td>
+      <td>
+        <form hx-post="{% url 'access_group_member_role_update' group.pk membership.user.pk %}"
+              hx-target="#members-list"
+              hx-swap="innerHTML"
+              hx-trigger="change">
+          {% csrf_token %}
+          <select name="role_id" class="form-select form-select-sm" style="width:auto;">
+            {% for role in roles %}
+            <option value="{{ role.pk }}" {% if role.pk == membership.role.pk %}selected{% endif %}>
+              {{ role.name }}
+            </option>
+            {% endfor %}
+          </select>
+        </form>
+      </td>
       <td class="text-end">
-        <form hx-post="{% url 'access_group_member_remove' group.pk member.pk %}"
+        <form hx-post="{% url 'access_group_member_remove' group.pk membership.user.pk %}"
               hx-target="#members-list"
               hx-swap="innerHTML">
           {% csrf_token %}
-          <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2">
-            <i class="fa-solid fa-xmark"></i>
+          <button type="submit" class="btn btn-link text-danger p-0">
+            <i class="fa-solid fa-xmark fa-sm"></i>
           </button>
         </form>
       </td>
