@@ -72,9 +72,14 @@ GroupResourceBinding
   db_table: pipes_group_resource_bindings   ← unchanged
 ```
 
+### Scoped: `UserResourceBinding`
+
+Retained but restricted to creator auto-binding only. Written exclusively by application code
+(resource creation signals). Never exposed in the UI for general collaborator management.
+All shared access goes through `GroupMembership` + `GroupResourceBinding`.
+
 ### Unchanged
 
-- `UserResourceBinding` — no changes
 - `AccessRole` — no changes
 
 ---
@@ -151,6 +156,9 @@ Remove the role selector from the "Add Group" form. Show member count instead of
 **Add Group form** — remove the role dropdown. Just pick a group; the group's per-member roles apply automatically.
 
 **Group bindings list** — replace role badge with member count badge (e.g. "3 members").
+
+**Direct user add form** — removed. `UserResourceBinding` is no longer exposed in the UI. All
+collaborator access is managed through groups.
 
 ---
 

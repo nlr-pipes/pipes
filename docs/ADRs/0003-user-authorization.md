@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15 (role moved from GroupResourceBinding to GroupMembership)
+**Updated:** 2026-05-15 (role moved from GroupResourceBinding to GroupMembership; UserResourceBinding scoped to creator auto-binding only)
 **Status:** Accepted
 
 ---
@@ -110,7 +110,9 @@ GroupResourceBinding
 
 ### UserResourceBinding
 
-Binds an individual `User` directly to a resource with a role.
+Retained for a single purpose: auto-binding the resource creator as Admin on creation.
+It is **not exposed in the UI for general collaborator management** — all shared access
+goes through `GroupMembership` + `GroupResourceBinding`.
 
 ```
 UserResourceBinding
@@ -124,6 +126,10 @@ UserResourceBinding
   unique_together: (user, content_type, object_id)
   db_table: pipes_user_resource_bindings
 ```
+
+**Scope:** only ever written by application code (resource creation signal). Never written
+directly by a user through the UI or API. The creator's Admin binding ensures there is always
+at least one Admin on every resource without requiring a group to be created.
 
 ### Effective role resolution
 
@@ -181,8 +187,15 @@ GroupMembership.filter(
   per resource. Rejected because it's impossible to give different members different access
   without creating a separate group per member.
 - **Role on group membership + per-binding cap** — binding can override/cap the membership role
-  per resource. Rejected as unnecessarily complex; the simpler A1 model (role travels with the
+  per resource. Rejected as unnecessarily complex; the simpler model (role travels with the
   person) meets current requirements.
+- **Remove UserResourceBinding entirely** — replace with a personal group per user. Rejected
+  because it adds 3 records (group + membership + binding) and a semantically meaningless
+  group for every resource creation. Keeping `UserResourceBinding` for the creator auto-binding
+  is simpler and cleaner.
+- **Use UserResourceBinding for general collaborator management** — rejected because it creates
+  two parallel collaborator management flows in the UI. All shared access goes through groups
+  for a consistent model; `UserResourceBinding` is application-internal only.
 - **django-guardian** (object-level permissions) — rejected; adds a dependency for a pattern
   we can implement directly with two binding models and ContentType.
 
@@ -192,12 +205,13 @@ GroupMembership.filter(
 
 - `GroupMembership` replaces the plain `AccessGroup.users` M2M. A migration data-migrates
   existing members to `GroupMembership` with `role=Viewer`.
-- `GroupResourceBinding.role` field is removed. Existing bindings lose their role field; role
-  now comes from `GroupMembership`.
+- `GroupResourceBinding.role` field is removed. Role now comes from `GroupMembership`.
+- `UserResourceBinding` is retained but scoped to creator auto-binding only. The UI for adding
+  individual users as direct collaborators is removed; all shared access goes through groups.
 - `pipes/access/utils.py:get_user_role_on_object` is updated to query via `GroupMembership`
   instead of `GroupResourceBinding`.
 - Group detail UI gains a Role column in the member table and a role selector in the Add Member
   form.
-- Collaborator panel (ConfigRecord) drops the role selector from the Add Group form; shows
-  member count instead of role badge per group binding.
+- Collaborator panel (ConfigRecord) removes the direct-user add form. Shows only group bindings.
+  Group binding rows show member count instead of role badge.
 - ADR 0001 entity table updated: `AccessRole` description revised, `GroupMembership` added.

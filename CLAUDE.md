@@ -160,6 +160,7 @@ PIPES applies RBAC (Role-Based Access Control) on web pages and APIs.
 * A member's role in the group applies to every resource the group is bound to.
 * `GroupResourceBinding` carries no role — role is determined by `GroupMembership.role`.
 * One user could create one or multiple groups.
+* `UserResourceBinding` is retained but scoped to creator auto-binding only (written by application code on resource creation). It is not exposed in the UI — all shared access goes through groups.
 
 #### Access Role
 
