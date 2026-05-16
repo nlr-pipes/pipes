@@ -7,6 +7,7 @@ from .views import (
     AccessGroupCreateView,
     AccessGroupDetailView,
     AccessGroupDeleteView,
+    AccessGroupMemberRoleUpdateView,
     UserSearchView,
 )
 from .views.AccessGroupDetailView import AccessGroupDetailView as _AGDetail
@@ -29,6 +30,7 @@ urlpatterns = [
     path('access/groups/<int:pk>/', AccessGroupDetailView.as_view(), name='access_group_detail'),
     path('access/groups/<int:pk>/members/add/', _add_member, name='access_group_member_add'),
     path('access/groups/<int:pk>/members/<int:uid>/remove/', _remove_member, name='access_group_member_remove'),
+    path('access/groups/<int:pk>/members/<int:uid>/role/', AccessGroupMemberRoleUpdateView.as_view(), name='access_group_member_role_update'),
     path('access/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='access_group_delete'),
     path('access/users/search/', UserSearchView.as_view(), name='access_user_search'),
 ]

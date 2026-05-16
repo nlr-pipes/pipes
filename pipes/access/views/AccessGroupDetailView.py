@@ -1,9 +1,10 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.models import User
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, render
 from django.views import View
 
-from pipes.access.models import AccessGroup
+from pipes.access.models import AccessGroup, AccessRole, GroupMembership
 
 
 class AccessGroupDetailView(LoginRequiredMixin, View):
@@ -15,7 +16,14 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
         return group, None
 
     def _base_ctx(self, group):
-        return {'right_sidebar_expanded': True, 'group': group, 'members': group.users.all().order_by('username')}
+        members = group.memberships.select_related('user', 'role').order_by('user__email')
+        roles = AccessRole.objects.all().order_by('level')
+        return {
+            'right_sidebar_expanded': True,
+            'group': group,
+            'members': members,
+            'roles': roles,
+        }
 
     def get(self, request, pk, *args, **kwargs):
         group, error = self._get_group_or_403(request, pk)
@@ -28,14 +36,21 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
         if error:
             return error
         user_id = request.POST.get('user_id')
+        role_id = request.POST.get('role_id')
         add_error = None
-        if user_id:
-            from django.contrib.auth.models import User
+        if user_id and role_id:
             try:
                 user = User.objects.get(pk=user_id)
-                group.users.add(user)
-            except User.DoesNotExist:
-                add_error = 'User not found.'
+                role = AccessRole.objects.get(pk=role_id)
+                _, created = GroupMembership.objects.get_or_create(
+                    user=user, group=group, defaults={'role': role}
+                )
+                if not created:
+                    add_error = f'{user.email} is already a member of this group.'
+            except (User.DoesNotExist, AccessRole.DoesNotExist):
+                add_error = 'Invalid user or role.'
+        else:
+            add_error = 'A role must be selected.'
         ctx = self._base_ctx(group)
         if add_error:
             ctx['error'] = add_error
@@ -47,12 +62,7 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
         group, error = self._get_group_or_403(request, pk)
         if error:
             return error
-        from django.contrib.auth.models import User
-        try:
-            user = User.objects.get(pk=uid)
-            group.users.remove(user)
-        except User.DoesNotExist:
-            pass
+        GroupMembership.objects.filter(user_id=uid, group=group).delete()
         ctx = self._base_ctx(group)
         if request.headers.get('HX-Request'):
             return render(request, 'access-group-members-partial.html', ctx)
