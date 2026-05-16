@@ -13,18 +13,16 @@ def _render_collaborators_partial(request, record, error=None):
     ct = ContentType.objects.get_for_model(ConfigRecord)
     group_bindings = GroupResourceBinding.objects.filter(
         content_type=ct, object_id=record.pk
-    ).select_related('group', 'role')
+    ).select_related('group')
     user_bindings = UserResourceBinding.objects.filter(
         content_type=ct, object_id=record.pk
     ).select_related('user', 'role')
-    roles = AccessRole.objects.all().order_by('level')
     user_groups = AccessGroup.objects.filter(created_by=request.user)
     is_admin = user_has_role_on_object(request.user, record, min_level=4)
     return render(request, 'partials/config-record-collaborators.html', {
         'record': record,
         'group_bindings': group_bindings,
         'user_bindings': user_bindings,
-        'roles': roles,
         'user_groups': user_groups,
         'is_admin': is_admin,
         'creator': record.created_by,
@@ -40,16 +38,13 @@ class ConfigRecordAccessGroupAddView(LoginRequiredMixin, View):
             return HttpResponseForbidden()
 
         group_id = request.POST.get('group_id')
-        role_id = request.POST.get('role_id')
         group = get_object_or_404(AccessGroup, pk=group_id, created_by=request.user)
-        role = get_object_or_404(AccessRole, pk=role_id)
 
         ct = ContentType.objects.get_for_model(ConfigRecord)
-        _binding, created = GroupResourceBinding.objects.get_or_create(
+        _, created = GroupResourceBinding.objects.get_or_create(
             group=group,
             content_type=ct,
             object_id=record.pk,
-            defaults={'role': role},
         )
         if not created:
             error = f'"{group.name}" already has access to this record.'
