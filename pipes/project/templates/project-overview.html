@@ -1,5 +1,15 @@
 {% extends "base.html" %}
 
+{% block extra_styles %}
+<style>
+  .proj-info-table td {
+    font-size: 0.875rem;
+    vertical-align: middle;
+    border-color: #dee2e6 !important;
+  }
+</style>
+{% endblock extra_styles %}
+
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
@@ -44,7 +54,7 @@
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Project Information</h6>
         </div>
         <div class="card-body p-0">
-          <table class="table table-bordered mb-0 small">
+          <table class="table table-bordered mb-0 proj-info-table">
             <colgroup>
               <col style="width:220px">
               <col>
@@ -99,7 +109,7 @@
             <tr>
               <td class="py-3">{{ m.name }}</td>
               <td class="py-3">
-                <div class="text-muted" style="font-size:0.8rem;">Due: {{ m.date|date:"Y-m-d" }}</div>
+                <div class="text-muted">Due: {{ m.date|date:"Y-m-d" }}</div>
                 <div>{{ m.description|default:"—" }}</div>
               </td>
             </tr>
