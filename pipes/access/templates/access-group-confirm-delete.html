@@ -2,6 +2,17 @@
 
 {% block title %}Delete Group | PIPES{% endblock %}
 
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'access_group_list' %}">Settings</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'access_group_list' %}">My Groups</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'access_group_detail' group.pk %}">Group({{ group.name }})</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Delete</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
 {% block left_sidebar %}
   {% include "access-left-sidebar.html" %}
 {% endblock left_sidebar %}

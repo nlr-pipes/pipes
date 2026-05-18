@@ -5,9 +5,9 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'access_group_list' %}">Settings</a></li>
       <li class="breadcrumb-item"><a href="{% url 'access_group_list' %}">My Groups</a></li>
-      <li class="breadcrumb-item active">{{ group.name }}</li>
+      <li class="breadcrumb-item active" aria-current="page">Group({{ group.name }})</li>
     </ol>
   </nav>
 {% endblock %}
