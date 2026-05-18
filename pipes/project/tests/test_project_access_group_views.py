@@ -107,3 +107,20 @@ class ProjectAccessGroupRevokeViewTest(TestCase):
         self.client.login(username='viewer', password='pass')
         response = self.client.post(self.url)
         self.assertEqual(response.status_code, 403)
+
+    def test_revoke_blocked_when_last_admin(self):
+        # Remove the direct URB so the group binding is the only source of admin access
+        from django.contrib.contenttypes.models import ContentType
+        from pipes.project.models import Project
+        ct = ContentType.objects.get_for_model(Project)
+        from pipes.access.models import UserResourceBinding
+        UserResourceBinding.objects.filter(
+            content_type=ct, object_id=self.project.pk
+        ).delete()
+        # Now the only admin coverage is via the group binding — revoking it must be blocked
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Cannot revoke')
+        self.assertTrue(
+            GroupResourceBinding.objects.filter(pk=self.binding.pk).exists()
+        )

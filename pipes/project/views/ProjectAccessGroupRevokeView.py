@@ -11,6 +11,7 @@ from pipes.project.views.ProjectAccessGroupAddView import _render_collaborators_
 
 
 def _last_admin_check(project, exclude_grb_pk=None):
+    """Return True if at least one Admin binding (level >= 4) would remain after exclusion."""
     ct = ContentType.objects.get_for_model(Project)
 
     if UserResourceBinding.objects.filter(

@@ -4,7 +4,7 @@ from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, render
 from django.views import View
 
-from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding, UserResourceBinding
+from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding
 from pipes.access.utils import user_has_role_on_object
 from pipes.project.models import Project
 
