@@ -89,14 +89,17 @@ class ConfigSubmitAPI(APIView):
                     content_type=ct_config,
                     object_id=config_record.pk,
                 )
-                GroupResourceBinding.objects.bulk_create([
-                    GroupResourceBinding(
-                        group=b.group,
-                        content_type=ct_project,
-                        object_id=project.pk,
-                    )
-                    for b in config_group_bindings
-                ])
+                GroupResourceBinding.objects.bulk_create(
+                    [
+                        GroupResourceBinding(
+                            group=b.group,
+                            content_type=ct_project,
+                            object_id=project.pk,
+                        )
+                        for b in config_group_bindings
+                    ],
+                    ignore_conflicts=True,
+                )
 
                 return Response({'id': config_record.pk, 'project_id': project.pk}, status=status.HTTP_201_CREATED)
 
