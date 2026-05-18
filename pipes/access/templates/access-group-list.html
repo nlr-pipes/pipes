@@ -49,7 +49,7 @@
             <td class="small">{{ group.users.all|length }}</td>
             <td class="text-muted small">{{ group.created_at|date:"Y-m-d" }}</td>
             <td class="text-end pe-4">
-              <a href="{% url 'access_group_detail' group.pk %}" class="btn btn-outline-secondary btn-sm" title="Manage"><i class="fa-solid fa-pen-to-square"></i></a>
+              <a href="{% url 'access_group_detail' group.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;" title="Manage"><i class="fa-solid fa-pen-to-square"></i></a>
             </td>
           </tr>
           {% endfor %}
