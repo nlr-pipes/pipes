@@ -46,17 +46,13 @@ class ConfigSubmitAPI(APIView):
 
         try:
             with transaction.atomic():
-                config_record, _ = ConfigRecord.objects.update_or_create(
+                config_record = ConfigRecord.objects.create(
                     name=name,
-                    defaults={
-                        'data': content,
-                        'format': fmt,
-                        'status': ConfigRecord.Status.SUBMITTED,
-                        'updated_by': request.user,
-                    },
-                    create_defaults={
-                        'created_by': request.user,
-                    },
+                    data=content,
+                    format=fmt,
+                    status=ConfigRecord.Status.SUBMITTED,
+                    created_by=request.user,
+                    updated_by=request.user,
                 )
 
                 if validator.is_catalog:
