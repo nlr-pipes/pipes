@@ -46,7 +46,7 @@
           <tr>
             <td class="ps-4 fw-medium"><a href="{% url 'access_group_detail' group.pk %}">{{ group.name }}</a></td>
             <td class="text-muted small">{{ group.description|default:"—" }}</td>
-            <td class="small">{{ group.users.all|length }}</td>
+            <td><span class="badge rounded-pill" style="background-color:#7DA544;">{{ group.users.all|length }}</span></td>
             <td class="text-muted small">{{ group.created_at|date:"Y-m-d" }}</td>
             <td class="text-end pe-4">
               <a href="{% url 'access_group_detail' group.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;" title="Manage"><i class="fa-solid fa-pen-to-square"></i></a>
