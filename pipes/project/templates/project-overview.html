@@ -45,49 +45,53 @@
         </div>
         <div class="card-body p-0">
           <table class="table table-bordered mb-0 small">
+            <colgroup>
+              <col style="width:220px">
+              <col>
+            </colgroup>
 
             {% if project.metadata.description %}
             <tr>
-              <td colspan="2" class="table-light fw-semibold py-2">
+              <td colspan="2" class="table-light fw-semibold py-3">
                 <i class="fa-solid fa-align-left me-2" style="color:#0079C2;"></i>Description
               </td>
             </tr>
             <tr>
-              <td colspan="2">{{ project.metadata.description }}</td>
+              <td colspan="2" class="py-3">{{ project.metadata.description }}</td>
             </tr>
             {% endif %}
 
             <tr>
-              <td colspan="2" class="table-light fw-semibold py-2">
+              <td colspan="2" class="table-light fw-semibold py-3">
                 <i class="fa-solid fa-user me-2" style="color:#0079C2;"></i>Owner
               </td>
             </tr>
             <tr>
-              <td class="text-muted" style="width:25%">Name</td>
-              <td>{{ project.metadata.owner.first_name }} {{ project.metadata.owner.last_name }}</td>
+              <td class="text-muted py-3">Name</td>
+              <td class="py-3">{{ project.metadata.owner.first_name }} {{ project.metadata.owner.last_name }}</td>
             </tr>
             <tr>
-              <td class="text-muted">Email</td>
-              <td>{{ project.metadata.owner.email|default:"—" }}</td>
+              <td class="text-muted py-3">Email</td>
+              <td class="py-3">{{ project.metadata.owner.email|default:"—" }}</td>
             </tr>
 
             <tr>
-              <td colspan="2" class="table-light fw-semibold py-2">
+              <td colspan="2" class="table-light fw-semibold py-3">
                 <i class="fa-regular fa-calendar-days me-2" style="color:#0079C2;"></i>Schedule
               </td>
             </tr>
             <tr>
-              <td class="text-muted">Start Date</td>
-              <td>{{ project.metadata.scheduled_start|date:"F j, Y" }}</td>
+              <td class="text-muted py-3">Start Date</td>
+              <td class="py-3">{{ project.metadata.scheduled_start|date:"F j, Y" }}</td>
             </tr>
             <tr>
-              <td class="text-muted">End Date</td>
-              <td>{{ project.metadata.scheduled_end|date:"F j, Y" }}</td>
+              <td class="text-muted py-3">End Date</td>
+              <td class="py-3">{{ project.metadata.scheduled_end|date:"F j, Y" }}</td>
             </tr>
 
             {% if project.metadata.milestones %}
             <tr>
-              <td colspan="2" class="table-light fw-semibold py-2">
+              <td colspan="2" class="table-light fw-semibold py-3">
                 <i class="fa-solid fa-flag me-2" style="color:#0079C2;"></i>Milestones
               </td>
             </tr>
@@ -95,14 +99,14 @@
               <td colspan="2" class="p-0">
                 <table class="table table-sm mb-0">
                   <thead class="table-light">
-                    <tr><th>Name</th><th>Date</th><th>Description</th></tr>
+                    <tr><th class="py-3">Name</th><th class="py-3">Date</th><th class="py-3">Description</th></tr>
                   </thead>
                   <tbody>
                     {% for m in project.metadata.milestones %}
                     <tr>
-                      <td>{{ m.name }}</td>
-                      <td>{{ m.date|date:"Y-m-d" }}</td>
-                      <td class="text-muted">{{ m.description|default:"—" }}</td>
+                      <td class="py-3">{{ m.name }}</td>
+                      <td class="py-3">{{ m.date|date:"Y-m-d" }}</td>
+                      <td class="text-muted py-3">{{ m.description|default:"—" }}</td>
                     </tr>
                     {% endfor %}
                   </tbody>
@@ -113,7 +117,7 @@
 
             {% if project.metadata.assumptions %}
             <tr>
-              <td colspan="2" class="table-light fw-semibold py-2">
+              <td colspan="2" class="table-light fw-semibold py-3">
                 <i class="fa-solid fa-lightbulb me-2" style="color:#0079C2;"></i>Assumptions
               </td>
             </tr>
@@ -121,13 +125,13 @@
               <td colspan="2" class="p-0">
                 <table class="table table-sm mb-0">
                   <thead class="table-light">
-                    <tr><th>Name</th><th>Description</th></tr>
+                    <tr><th class="py-3">Name</th><th class="py-3">Description</th></tr>
                   </thead>
                   <tbody>
                     {% for a in project.metadata.assumptions %}
                     <tr>
-                      <td>{{ a.name }}</td>
-                      <td class="text-muted">{{ a.description|default:"—" }}</td>
+                      <td class="py-3">{{ a.name }}</td>
+                      <td class="text-muted py-3">{{ a.description|default:"—" }}</td>
                     </tr>
                     {% endfor %}
                   </tbody>
@@ -138,7 +142,7 @@
 
             {% if project.metadata.requirements %}
             <tr>
-              <td colspan="2" class="table-light fw-semibold py-2">
+              <td colspan="2" class="table-light fw-semibold py-3">
                 <i class="fa-solid fa-list-check me-2" style="color:#0079C2;"></i>Requirements
               </td>
             </tr>
@@ -146,13 +150,13 @@
               <td colspan="2" class="p-0">
                 <table class="table table-sm mb-0">
                   <thead class="table-light">
-                    <tr><th>Name</th><th>Value</th></tr>
+                    <tr><th class="py-3">Name</th><th class="py-3">Value</th></tr>
                   </thead>
                   <tbody>
                     {% for r in project.metadata.requirements %}
                     <tr>
-                      <td>{{ r.name }}</td>
-                      <td class="text-muted">{{ r.value }}</td>
+                      <td class="py-3">{{ r.name }}</td>
+                      <td class="text-muted py-3">{{ r.value }}</td>
                     </tr>
                     {% endfor %}
                   </tbody>
@@ -163,28 +167,28 @@
 
             {% if project.metadata.scenarios %}
             <tr>
-              <td colspan="2" class="table-light fw-semibold py-2">
+              <td colspan="2" class="table-light fw-semibold py-3">
                 <i class="fa-solid fa-code-branch me-2" style="color:#0079C2;"></i>Scenarios
               </td>
             </tr>
             {% for s in project.metadata.scenarios %}
             <tr>
-              <td class="fw-medium">{{ s.name }}</td>
-              <td class="text-muted">{{ s.description|default:"—" }}</td>
+              <td class="fw-medium py-3">{{ s.name }}</td>
+              <td class="text-muted py-3">{{ s.description|default:"—" }}</td>
             </tr>
             {% endfor %}
             {% endif %}
 
             {% if project.metadata.sensitivities %}
             <tr>
-              <td colspan="2" class="table-light fw-semibold py-2">
+              <td colspan="2" class="table-light fw-semibold py-3">
                 <i class="fa-solid fa-sliders me-2" style="color:#0079C2;"></i>Sensitivities
               </td>
             </tr>
             {% for s in project.metadata.sensitivities %}
             <tr>
-              <td class="fw-medium">{{ s.name }}</td>
-              <td class="text-muted">{{ s.description|default:"—" }}</td>
+              <td class="fw-medium py-3">{{ s.name }}</td>
+              <td class="text-muted py-3">{{ s.description|default:"—" }}</td>
             </tr>
             {% endfor %}
             {% endif %}
