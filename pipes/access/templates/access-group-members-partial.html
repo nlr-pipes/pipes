@@ -8,6 +8,7 @@
       <th scope="col">Email</th>
       <th scope="col">Full Name</th>
       <th scope="col">Role</th>
+      <th scope="col">Since</th>
       <th scope="col"></th>
     </tr>
   </thead>
@@ -37,6 +38,7 @@
         {% endwith %}
         {% endif %}
       </td>
+      <td class="text-muted small">{{ membership.created_at|date:"Y-m-d" }}</td>
       <td class="text-end">
         {% if can_manage %}
         <form hx-post="{% url 'access_group_member_remove' group.pk membership.user.pk %}"
