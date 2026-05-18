@@ -182,11 +182,9 @@
 
           <div class="d-flex justify-content-between align-items-center mb-1">
             <p class="text-muted fw-semibold text-uppercase mb-0" style="font-size:0.7rem;">Config</p>
-            {% if intake_config_record %}
-            <a href="{% url 'config_record_create' %}?id={{ intake_config_record.pk }}" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;">
-              <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>Manage
+            <a href="{% if intake_config_record %}{% url 'config_record_create' %}?id={{ intake_config_record.pk }}{% else %}#{% endif %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
+              <i class="fa-solid fa-pen-to-square me-1"></i>Manage
             </a>
-            {% endif %}
           </div>
           {% if intake_config_record %}
           <p class="mb-0">{{ intake_config_record.name }}</p>
@@ -199,11 +197,9 @@
 
           <div class="d-flex justify-content-between align-items-center mb-1">
             <p class="text-muted fw-semibold text-uppercase mb-0" style="font-size:0.7rem;">Diagram</p>
-            {% if intake_diagram_record %}
-            <a href="{% url 'diagram_record_create' %}" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;">
-              <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>Manage
+            <a href="{% if intake_diagram_record %}{% url 'diagram_record_create' %}{% else %}#{% endif %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
+              <i class="fa-solid fa-pen-to-square me-1"></i>Manage
             </a>
-            {% endif %}
           </div>
           <p class="text-muted mb-0">— <span style="font-size:0.8rem;">(coming soon)</span></p>
 
