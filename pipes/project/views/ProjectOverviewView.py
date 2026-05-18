@@ -1,15 +1,52 @@
-from django.shortcuts import render, get_object_or_404
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.contenttypes.models import ContentType
+from django.shortcuts import get_object_or_404, render
 from django.views import View
 
+from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding, UserResourceBinding
+from pipes.access.utils import user_has_role_on_object
 from pipes.project.models import Project
 
 
-class ProjectOverviewView(View):
+def _collaborators_context(request, project):
+    ct = ContentType.objects.get_for_model(Project)
+
+    group_bindings = GroupResourceBinding.objects.filter(
+        content_type=ct, object_id=project.pk
+    ).select_related('group')
+
+    collaborator_rows = []
+    seen = set()
+
+    for ub in UserResourceBinding.objects.filter(
+        content_type=ct, object_id=project.pk
+    ).select_related('user', 'role'):
+        key = (ub.user_id, None)
+        if key not in seen:
+            seen.add(key)
+            collaborator_rows.append({'user': ub.user, 'role': ub.role, 'group': None})
+
+    for gb in group_bindings:
+        for m in GroupMembership.objects.filter(group=gb.group).select_related('user', 'role'):
+            key = (m.user_id, gb.group_id)
+            if key not in seen:
+                seen.add(key)
+                collaborator_rows.append({'user': m.user, 'role': m.role, 'group': gb.group})
+
+    collaborator_rows.sort(key=lambda r: (r['user'].email, r['group'].name if r['group'] else ''))
+
+    return {
+        'group_bindings': group_bindings,
+        'collaborator_rows': collaborator_rows,
+        'user_groups': AccessGroup.objects.filter(memberships__user=request.user),
+        'is_admin': user_has_role_on_object(request.user, project, min_level=4),
+        'creator': project.created_by,
+    }
+
+
+class ProjectOverviewView(LoginRequiredMixin, View):
     def get(self, request, *args, **kwargs):
-        project_id = request.GET.get('k')
-
-        if not project_id:
-            return render(request, 'project-overview.html', {'project': None})
-
-        project = get_object_or_404(Project, pk=project_id)
-        return render(request, 'project-overview.html', {'project': project})
+        project = get_object_or_404(Project, pk=kwargs['pk'])
+        ctx = {'project': project}
+        ctx.update(_collaborators_context(request, project))
+        return render(request, 'project-overview.html', ctx)
