@@ -32,7 +32,9 @@
           </select>
         </form>
         {% else %}
-        <span class="badge text-bg-secondary">{{ membership.role.name }}</span>
+        {% with rn=membership.role.name %}
+        <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">{{ rn }}</span>
+        {% endwith %}
         {% endif %}
       </td>
       <td class="text-end">
