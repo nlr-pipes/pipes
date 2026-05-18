@@ -5,7 +5,7 @@
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
-      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'project_overview' %}">{% if project %}{{ project.metadata.name }}{% else %}Project{% endif %}</a></li>
+      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'project_overview' project.pk %}">Project({{ project.metadata.name }})</a></li>
     </ol>
   </nav>
 {% endblock sub_nav %}
@@ -15,39 +15,50 @@
 {% endblock left_sidebar %}
 
 {% block content %}
-<div class="container my-4">
+<div class="container-fluid px-4 my-4">
 
-  {% if project %}
-
-  <div class="d-flex align-items-center mb-4 gap-3">
+  <!-- Page header -->
+  <div class="d-flex justify-content-between align-items-start mb-4">
     <div>
-      <h2 class="mb-0">{{ project.metadata.name }}</h2>
+      <h4 class="mb-1 fw-semibold">{{ project.metadata.name }}</h4>
       {% if project.metadata.title %}
-        <p class="text-muted mb-0">{{ project.metadata.title }}</p>
+        <p class="text-muted small mb-0">{{ project.metadata.title }}</p>
       {% endif %}
     </div>
-    <span class="ms-auto badge {% if project.is_active %}text-bg-success{% else %}text-bg-secondary{% endif %}">
-      {% if project.is_active %}Active{% else %}Inactive{% endif %}
-    </span>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge {% if project.is_active %}text-bg-success{% else %}text-bg-secondary{% endif %}">
+        {% if project.is_active %}Active{% else %}Inactive{% endif %}
+      </span>
+      {% if project.is_public %}
+        <span class="badge" style="background-color:#7DA544;">Public</span>
+      {% else %}
+        <span class="badge" style="background-color:#626D72;">Private</span>
+      {% endif %}
+      {% if is_admin %}
+      <button type="button" class="btn btn-sm" style="background-color:#0079C2;color:#fff;"
+              data-bs-toggle="modal" data-bs-target="#accessGroupsModal">
+        <i class="fa-solid fa-users me-1"></i>Manage Access
+      </button>
+      {% endif %}
+    </div>
   </div>
 
   <div class="row g-4">
 
+    <!-- Left column: Project Information -->
     <div class="col-lg-8">
 
-      <!-- Description -->
       {% if project.metadata.description %}
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-transparent border-bottom">
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-align-left me-2" style="color:#0079C2;"></i>Description</h6>
         </div>
         <div class="card-body">
-          <p class="mb-0">{{ project.metadata.description }}</p>
+          <p class="mb-0 small">{{ project.metadata.description }}</p>
         </div>
       </div>
       {% endif %}
 
-      <!-- Schedule -->
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-transparent border-bottom">
           <h6 class="mb-0 fw-semibold"><i class="fa-regular fa-calendar-days me-2" style="color:#0079C2;"></i>Schedule</h6>
@@ -55,18 +66,17 @@
         <div class="card-body">
           <div class="row">
             <div class="col-sm-6">
-              <dt class="text-muted small mb-1">Start Date</dt>
-              <dd class="mb-0">{{ project.metadata.scheduled_start|date:"F j, Y" }}</dd>
+              <p class="text-muted small mb-1">Start Date</p>
+              <p class="mb-0">{{ project.metadata.scheduled_start|date:"F j, Y" }}</p>
             </div>
             <div class="col-sm-6">
-              <dt class="text-muted small mb-1">End Date</dt>
-              <dd class="mb-0">{{ project.metadata.scheduled_end|date:"F j, Y" }}</dd>
+              <p class="text-muted small mb-1">End Date</p>
+              <p class="mb-0">{{ project.metadata.scheduled_end|date:"F j, Y" }}</p>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Milestones -->
       {% if project.metadata.milestones %}
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-transparent border-bottom">
@@ -84,8 +94,8 @@
             <tbody>
               {% for m in project.metadata.milestones %}
               <tr>
-                <td>{{ m.name }}</td>
-                <td>{{ m.date|date:"Y-m-d" }}</td>
+                <td class="small">{{ m.name }}</td>
+                <td class="small">{{ m.date|date:"Y-m-d" }}</td>
                 <td class="text-muted small">{{ m.description|default:"—" }}</td>
               </tr>
               {% endfor %}
@@ -95,7 +105,6 @@
       </div>
       {% endif %}
 
-      <!-- Assumptions -->
       {% if project.metadata.assumptions %}
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-transparent border-bottom">
@@ -106,7 +115,10 @@
             <thead class="table-light"><tr><th>Name</th><th>Description</th></tr></thead>
             <tbody>
               {% for a in project.metadata.assumptions %}
-              <tr><td>{{ a.name }}</td><td class="text-muted small">{{ a.description|default:"—" }}</td></tr>
+              <tr>
+                <td class="small">{{ a.name }}</td>
+                <td class="text-muted small">{{ a.description|default:"—" }}</td>
+              </tr>
               {% endfor %}
             </tbody>
           </table>
@@ -114,7 +126,6 @@
       </div>
       {% endif %}
 
-      <!-- Requirements -->
       {% if project.metadata.requirements %}
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-transparent border-bottom">
@@ -125,7 +136,10 @@
             <thead class="table-light"><tr><th>Name</th><th>Value</th></tr></thead>
             <tbody>
               {% for r in project.metadata.requirements %}
-              <tr><td>{{ r.name }}</td><td class="text-muted small">{{ r.value }}</td></tr>
+              <tr>
+                <td class="small">{{ r.name }}</td>
+                <td class="text-muted small">{{ r.value }}</td>
+              </tr>
               {% endfor %}
             </tbody>
           </table>
@@ -135,24 +149,55 @@
 
     </div>
 
+    <!-- Right column: Creator & Access -->
     <div class="col-lg-4">
 
-      <!-- Owner -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-bottom">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Creator</h6>
+        </div>
+        <div class="card-body small">
+          <p class="text-muted mb-1">Created by</p>
+          <p class="mb-2">{{ project.created_by.get_full_name|default:project.created_by.email|default:"—" }}</p>
+          <p class="text-muted mb-1">Created</p>
+          <p class="mb-2">{{ project.created_at|date:"Y-m-d" }}</p>
+          <p class="text-muted mb-1">Last Updated</p>
+          <p class="mb-0">{{ project.updated_at|date:"Y-m-d" }}</p>
+        </div>
+      </div>
+
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-transparent border-bottom">
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-user me-2" style="color:#0079C2;"></i>Owner</h6>
         </div>
-        <div class="card-body">
-          <dl class="mb-0">
-            <dt class="text-muted small mb-1">Name</dt>
-            <dd class="mb-2">{{ project.metadata.owner.name|default:"—" }}</dd>
-            <dt class="text-muted small mb-1">Email</dt>
-            <dd class="mb-0">{{ project.metadata.owner.email|default:"—" }}</dd>
-          </dl>
+        <div class="card-body small">
+          <p class="text-muted mb-1">Name</p>
+          <p class="mb-2">{{ project.metadata.owner.first_name }} {{ project.metadata.owner.last_name }}</p>
+          <p class="text-muted mb-1">Email</p>
+          <p class="mb-0">{{ project.metadata.owner.email|default:"—" }}</p>
         </div>
       </div>
 
-      <!-- Scenarios -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-bottom d-flex justify-content-between align-items-center">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Access Groups</h6>
+        </div>
+        <div class="card-body small">
+          {% if group_bindings %}
+            <ul class="list-unstyled mb-0">
+              {% for binding in group_bindings %}
+              <li class="mb-1">
+                <a href="{% url 'access_group_detail' binding.group.pk %}">{{ binding.group.name }}</a>
+                <span class="text-muted ms-1">({{ binding.group.memberships.count }} member{{ binding.group.memberships.count|pluralize }})</span>
+              </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-muted mb-0">No access groups.</p>
+          {% endif %}
+        </div>
+      </div>
+
       {% if project.metadata.scenarios %}
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-transparent border-bottom">
@@ -160,16 +205,15 @@
         </div>
         <ul class="list-group list-group-flush">
           {% for s in project.metadata.scenarios %}
-          <li class="list-group-item">
+          <li class="list-group-item small">
             <div class="fw-medium">{{ s.name }}</div>
-            {% if s.description %}<div class="text-muted small">{{ s.description }}</div>{% endif %}
+            {% if s.description %}<div class="text-muted">{{ s.description }}</div>{% endif %}
           </li>
           {% endfor %}
         </ul>
       </div>
       {% endif %}
 
-      <!-- Sensitivities -->
       {% if project.metadata.sensitivities %}
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-transparent border-bottom">
@@ -177,37 +221,44 @@
         </div>
         <ul class="list-group list-group-flush">
           {% for s in project.metadata.sensitivities %}
-          <li class="list-group-item">
+          <li class="list-group-item small">
             <div class="fw-medium">{{ s.name }}</div>
-            {% if s.description %}<div class="text-muted small">{{ s.description }}</div>{% endif %}
+            {% if s.description %}<div class="text-muted">{{ s.description }}</div>{% endif %}
           </li>
           {% endfor %}
         </ul>
       </div>
       {% endif %}
 
-      <!-- Audit -->
-      <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header bg-transparent border-bottom">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Details</h6>
-        </div>
-        <div class="card-body">
-          <dl class="mb-0">
-            <dt class="text-muted small mb-1">Created</dt>
-            <dd class="mb-2">{{ project.created_at|date:"Y-m-d" }}</dd>
-            <dt class="text-muted small mb-1">Created By</dt>
-            <dd class="mb-2">{{ project.created_by|default:"—" }}</dd>
-            <dt class="text-muted small mb-1">Last Updated</dt>
-            <dd class="mb-0">{{ project.updated_at|date:"Y-m-d" }}</dd>
-          </dl>
-        </div>
-      </div>
-
     </div>
   </div>
 
-  {% else %}
-  <div class="alert alert-warning">Project not found.</div>
+  {% if is_admin %}
+  <div class="modal fade" id="accessGroupsModal" tabindex="-1" aria-labelledby="accessGroupsModalLabel" aria-hidden="true"
+       x-data="{ changed: false }"
+       @htmx:after-request.window="changed = true">
+    <div class="modal-dialog modal-dialog-scrollable" style="max-width:520px;">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-semibold" id="accessGroupsModalLabel">
+            <i class="fa-solid fa-users me-2"></i>Manage Access
+          </h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          {% include "partials/project-collaborators.html" %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    document.getElementById('accessGroupsModal').addEventListener('hidden.bs.modal', function () {
+      const el = this;
+      if (el._x_dataStack && el._x_dataStack[0].changed) {
+        window.location.reload();
+      }
+    });
+  </script>
   {% endif %}
 
 </div>
