@@ -6,6 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from pipes.access.models import AccessRole, GroupResourceBinding, UserResourceBinding
 from pipes.configloader.models import ConfigRecord
 from pipes.configloader.parser import parse_config_content
 from pipes.configloader.validator import ConfigValidator
@@ -74,6 +75,14 @@ class ConfigSubmitAPI(APIView):
                     target_content_type=ct_project,
                     target_object_id=project.pk,
                     created_by=request.user,
+                )
+
+                admin_role = AccessRole.objects.get(name='Admin')
+                UserResourceBinding.objects.create(
+                    user=request.user,
+                    content_type=ct_project,
+                    object_id=project.pk,
+                    role=admin_role,
                 )
 
                 return Response({'id': config_record.pk, 'project_id': project.pk}, status=status.HTTP_201_CREATED)
