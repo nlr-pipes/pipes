@@ -80,6 +80,19 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                     'content': record.data or '',
                 })
                 ctx.update(_collaborators_context(request, record))
+                if record.status == ConfigRecord.Status.SUBMITTED:
+                    from pipes.intake.models import IntakeRecord
+                    from pipes.project.models import Project
+                    ct = ContentType.objects.get_for_model(record)
+                    intake = IntakeRecord.objects.filter(
+                        source_content_type=ct,
+                        source_object_id=record.pk,
+                    ).select_related('target_content_type').first()
+                    if intake and intake.target_content_type.model_class() is Project:
+                        try:
+                            ctx['linked_project'] = Project.objects.get(pk=intake.target_object_id)
+                        except Project.DoesNotExist:
+                            pass
             except ConfigRecord.DoesNotExist:
                 pass
         return render(request, 'config-record-create.html', ctx)
@@ -233,6 +246,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                 )
 
                 if action == 'submit' and not validator.is_catalog:
+                    from pipes.access.models import AccessRole, GroupResourceBinding, UserResourceBinding
                     project = Project.objects.create(
                         metadata=validator.project.model_dump(mode='json'),
                         created_by=request.user,
@@ -247,10 +261,32 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                         target_object_id=project.pk,
                         created_by=request.user,
                     )
+                    admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+                    UserResourceBinding.objects.create(
+                        user=request.user,
+                        content_type=ct_project,
+                        object_id=project.pk,
+                        role=admin_role,
+                    )
+                    config_group_bindings = GroupResourceBinding.objects.filter(
+                        content_type=ct_config,
+                        object_id=config_record.pk,
+                    )
+                    GroupResourceBinding.objects.bulk_create(
+                        [
+                            GroupResourceBinding(
+                                group=b.group,
+                                content_type=ct_project,
+                                object_id=project.pk,
+                            )
+                            for b in config_group_bindings
+                        ],
+                        ignore_conflicts=True,
+                    )
                     config_record.status = ConfigRecord.Status.SUBMITTED
                     config_record.save(update_fields=['status'])
                     messages.success(request, f'Config submitted and project created successfully.')
-                    return redirect(f"{reverse('project_overview')}?k={project.pk}")
+                    return redirect(reverse('project_overview', kwargs={'pk': project.pk}))
 
         except IntegrityError:
             ctx['errors'] = [f'A config record named "{name}" already exists. Please choose a different name.']

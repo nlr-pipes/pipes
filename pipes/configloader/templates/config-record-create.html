@@ -31,7 +31,7 @@
         {% if record %}{{ record.name }}{% else %}New Config{% endif %}
         {% if record %}
           {% if record.status == 'SUBMITTED' %}
-            <span class="badge ms-2" style="background-color:#7DA544; font-size:0.65rem; vertical-align:middle;">Submitted</span>
+            <span class="badge ms-2" style="background-color:#0079C2; font-size:0.65rem; vertical-align:middle;">Submitted</span>
           {% elif record.status == 'VALIDATED' %}
             <span class="badge ms-2" style="background-color:#7DA544; font-size:0.65rem; vertical-align:middle;">Validated</span>
           {% else %}
@@ -42,13 +42,18 @@
       <p class="text-muted small mb-0">{% if record %}View or edit this configuration record.{% else %}Upload or paste a TOML, JSON, or YAML configuration file.{% endif %}</p>
     </div>
     <div class="d-flex gap-2">
+      {% if linked_project %}
+      <a href="{% url 'project_overview' linked_project.pk %}" class="btn" style="background-color:#0079C2;color:#fff;">
+        <i class="fa-solid fa-arrow-right me-1"></i>Go to Project
+      </a>
+      {% endif %}
       {% if record and record.status != 'SUBMITTED' %}
-      <button type="button" class="btn btn-outline-danger btn-sm"
+      <button type="button" class="btn btn-outline-danger"
               data-bs-toggle="modal" data-bs-target="#deleteModal">
         <i class="fa-solid fa-trash me-1"></i>Delete
       </button>
       {% endif %}
-      <a href="{% url 'config_record_list' %}" class="btn btn-outline-secondary btn-sm">
+      <a href="{% url 'config_record_list' %}" class="btn btn-outline-secondary">
         <i class="fa-solid fa-xmark me-1"></i>Cancel
       </a>
     </div>
@@ -102,7 +107,8 @@
         <div class="mb-4">
           <label for="id_name" class="form-label fw-medium small">Name <span class="text-danger">*</span></label>
           <input type="text" class="form-control" id="id_name" name="name"
-                 value="{{ name|default:'' }}" placeholder="e.g. Solar Integration Study" required>
+                 value="{{ name|default:'' }}" placeholder="e.g. Solar Integration Study" required
+                 {% if record and record.status == 'SUBMITTED' %}disabled{% endif %}>
         </div>
 
         <div class="mb-4">
@@ -141,14 +147,17 @@
 
         <div class="row g-2 text-center mt-5">
           <div class="col-6">
-            <button type="submit" name="action" value="save" class="action-tile w-100">
+            <button type="submit" name="action" value="save" class="action-tile w-100"
+                    {% if record and record.status == 'SUBMITTED' %}disabled{% endif %}>
               <i class="fa-solid fa-floppy-disk action-tile-icon"></i>
               <span class="action-tile-label">Save &amp; Validate Config</span>
             </button>
             <div class="action-tile-help">Save and validate project configuration data</div>
           </div>
           <div class="col-6">
-            {% if not record or record.status != 'VALIDATED' %}
+            {% if record and record.status == 'SUBMITTED' %}
+            <button type="submit" name="action" value="submit" class="action-tile action-tile-submit w-100" disabled title="This config has already been submitted">
+            {% elif not record or record.status != 'VALIDATED' %}
             <button type="submit" name="action" value="submit" class="action-tile action-tile-submit w-100" disabled title="Save and validate the config first before submitting">
             {% else %}
             <button type="submit" name="action" value="submit" class="action-tile action-tile-submit w-100">
@@ -289,6 +298,7 @@
       return contentMatchesFormat(content, fmt) ? (modeMap[fmt] || 'toml') : 'null';
     }
 
+    const isSubmitted = {% if record and record.status == 'SUBMITTED' %}true{% else %}false{% endif %};
     const editor = CodeMirror(document.getElementById('codemirror-editor'), {
       value: "{{ content|default:''|escapejs }}",
       mode: resolveMode(getSelectedFormat(), "{{ content|default:''|escapejs }}"),
@@ -297,6 +307,7 @@
       tabSize: 2,
       lineWrapping: true,
       theme: 'default',
+      readOnly: isSubmitted,
     });
 
     // Size CodeMirror to fill from its top to just above the footer
