@@ -73,7 +73,7 @@ class ProjectListRBACTest(TestCase):
         super_user = User.objects.create_superuser(username='admin', password='pass', email='a@a.com')
         self.client.force_login(super_user)
         response = self.client.get(self.url)
-        self.assertEqual(response.context['projects'].count(), 2)
+        self.assertEqual(len(list(response.context['projects'])), 2)
 
 
 class ProjectListCollaboratorCountTest(TestCase):
@@ -92,7 +92,7 @@ class ProjectListCollaboratorCountTest(TestCase):
 
     def test_collaborator_count_is_zero_when_no_groups_bound(self):
         response = self.client.get(self.url)
-        project = response.context['projects'].get(pk=self.project.pk)
+        project = next(p for p in response.context['projects'] if p.pk == self.project.pk)
         self.assertEqual(project.collaborator_count, 0)
 
     def test_collaborator_count_reflects_distinct_members_across_groups(self):
@@ -107,5 +107,5 @@ class ProjectListCollaboratorCountTest(TestCase):
         GroupResourceBinding.objects.create(group=g1, content_type=ct, object_id=self.project.pk)
         GroupResourceBinding.objects.create(group=g2, content_type=ct, object_id=self.project.pk)
         response = self.client.get(self.url)
-        project = response.context['projects'].get(pk=self.project.pk)
+        project = next(p for p in response.context['projects'] if p.pk == self.project.pk)
         self.assertEqual(project.collaborator_count, 2)
