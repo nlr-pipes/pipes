@@ -77,7 +77,7 @@ class ConfigSubmitAPI(APIView):
                     created_by=request.user,
                 )
 
-                admin_role = AccessRole.objects.get(name='Admin')
+                admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
                 UserResourceBinding.objects.create(
                     user=request.user,
                     content_type=ct_project,
