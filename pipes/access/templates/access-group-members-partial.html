@@ -17,6 +17,7 @@
       <td>{{ membership.user.email|default:"—" }}</td>
       <td>{{ membership.user.get_full_name|default:"—" }}</td>
       <td>
+        {% if can_edit_roles %}
         <form hx-post="{% url 'access_group_member_role_update' group.pk membership.user.pk %}"
               hx-target="#members-list"
               hx-swap="innerHTML"
@@ -30,8 +31,12 @@
             {% endfor %}
           </select>
         </form>
+        {% else %}
+        <span class="badge text-bg-secondary">{{ membership.role.name }}</span>
+        {% endif %}
       </td>
       <td class="text-end">
+        {% if can_manage %}
         <form hx-post="{% url 'access_group_member_remove' group.pk membership.user.pk %}"
               hx-target="#members-list"
               hx-swap="innerHTML">
@@ -40,6 +45,7 @@
             <i class="fa-solid fa-xmark fa-sm"></i>
           </button>
         </form>
+        {% endif %}
       </td>
     </tr>
     {% endfor %}

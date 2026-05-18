@@ -13,18 +13,24 @@ def make_role(name, level):
     return role
 
 
+def make_group(name, owner, role):
+    group = AccessGroup.objects.create(name=name)
+    GroupMembership.objects.create(user=owner, group=group, role=role)
+    return group
+
+
 class AccessGroupListViewTest(TestCase):
     def setUp(self):
-        make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 4)
         self.user = User.objects.create_user(username='owner', password='pass')
         self.other = User.objects.create_user(username='other', password='pass')
 
     def test_unauthenticated_redirects(self):
         self.assertEqual(self.client.get(reverse('access_group_list')).status_code, 302)
 
-    def test_only_shows_groups_created_by_user(self):
-        my_group = AccessGroup.objects.create(name='Mine', created_by=self.user)
-        AccessGroup.objects.create(name='Theirs', created_by=self.other)
+    def test_only_shows_groups_user_is_member_of(self):
+        my_group = make_group('Mine', self.user, self.admin_role)
+        make_group('Theirs', self.other, self.admin_role)
         self.client.force_login(self.user)
         groups = list(self.client.get(reverse('access_group_list')).context['access_groups'])
         self.assertIn(my_group, groups)
@@ -33,17 +39,21 @@ class AccessGroupListViewTest(TestCase):
 
 class AccessGroupCreateViewTest(TestCase):
     def setUp(self):
+        make_role('Admin', 4)
         self.user = User.objects.create_user(username='owner', password='pass')
 
     def test_get_renders_form(self):
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(reverse('access_group_create')).status_code, 200)
 
-    def test_post_creates_group_and_redirects(self):
+    def test_post_creates_group_and_adds_creator_as_admin(self):
         self.client.force_login(self.user)
         resp = self.client.post(reverse('access_group_create'), {'name': 'New Group', 'description': 'Desc'})
         self.assertEqual(resp.status_code, 302)
-        self.assertEqual(AccessGroup.objects.get(name='New Group').created_by, self.user)
+        group = AccessGroup.objects.get(name='New Group')
+        self.assertTrue(
+            GroupMembership.objects.filter(user=self.user, group=group, role__name='Admin').exists()
+        )
 
     def test_post_missing_name_rerenders_form(self):
         self.client.force_login(self.user)
@@ -56,11 +66,11 @@ class AccessGroupDetailViewTest(TestCase):
     def setUp(self):
         self.viewer_role = make_role('Viewer', 1)
         self.editor_role = make_role('Editor', 3)
-        make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 4)
         self.owner = User.objects.create_user(username='owner', password='pass')
         self.member = User.objects.create_user(username='member', password='pass')
         self.outsider = User.objects.create_user(username='outsider', password='pass')
-        self.group = AccessGroup.objects.create(name='GRP', created_by=self.owner)
+        self.group = make_group('GRP', self.owner, self.admin_role)
 
     def test_owner_can_view(self):
         self.client.force_login(self.owner)
@@ -136,10 +146,10 @@ class AccessGroupDetailViewTest(TestCase):
 
 class AccessGroupDeleteViewTest(TestCase):
     def setUp(self):
-        make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 4)
         self.owner = User.objects.create_user(username='owner2', password='pass')
         self.other = User.objects.create_user(username='other2', password='pass')
-        self.group = AccessGroup.objects.create(name='GRP2', created_by=self.owner)
+        self.group = make_group('GRP2', self.owner, self.admin_role)
 
     def test_owner_can_delete_unbound_group(self):
         self.client.force_login(self.owner)

@@ -23,4 +23,4 @@ class Command(BaseCommand):
                     role.level = level
                     role.save()
                     self.stdout.write(self.style.WARNING(f"Updated level for role {name} to {level}"))
-        self.stdout.write(self.style.SUCCESS("Roles seeding done."))
+        self.stdout.write(self.style.SUCCESS("Roles (Viewer, Contributor, Editor, Admin) initialized successfully."))

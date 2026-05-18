@@ -3,7 +3,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views import View
 
-from pipes.access.models import AccessGroup
+from pipes.access.models import AccessGroup, AccessRole, GroupMembership
 
 
 class AccessGroupCreateView(LoginRequiredMixin, View):
@@ -24,6 +24,7 @@ class AccessGroupCreateView(LoginRequiredMixin, View):
         group = AccessGroup.objects.create(
             name=name,
             description=description or None,
-            created_by=request.user,
         )
+        admin_role = AccessRole.objects.get(name='Admin')
+        GroupMembership.objects.create(user=request.user, group=group, role=admin_role)
         return redirect(reverse('access_group_detail', args=[group.pk]))

@@ -10,7 +10,10 @@ class AccessGroupListView(LoginRequiredMixin, ListView):
     context_object_name = 'access_groups'
 
     def get_queryset(self):
-        return AccessGroup.objects.filter(created_by=self.request.user).prefetch_related('users')
+        user = self.request.user
+        return AccessGroup.objects.filter(
+            memberships__user=user
+        ).distinct().order_by('name')
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)

@@ -5,13 +5,14 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.models import AccessGroup, GroupResourceBinding
+from pipes.access.utils import user_level_in_group
 
 
 class AccessGroupDeleteView(LoginRequiredMixin, View):
 
     def post(self, request, pk, *args, **kwargs):
         group = get_object_or_404(AccessGroup, pk=pk)
-        if group.created_by != request.user:
+        if user_level_in_group(request.user, group) < 4:
             return HttpResponseForbidden('You do not have permission to delete this group.')
         binding_count = GroupResourceBinding.objects.filter(group=group).count()
         if binding_count > 0:

@@ -28,7 +28,8 @@ class ConfigRecordAccessGroupAddViewTest(TestCase):
             user=self.viewer_user, content_type=ct, object_id=self.record.pk,
             defaults={'role': AccessRole.objects.get(name='Viewer')}
         )
-        self.group = AccessGroup.objects.create(name='Test Group', created_by=self.admin_user)
+        self.group = AccessGroup.objects.create(name='Test Group')
+        GroupMembership.objects.create(user=self.admin_user, group=self.group, role=self.admin_role)
         self.url = reverse('config_record_access_group_add', kwargs={'pk': self.record.pk})
 
     def test_non_admin_gets_403(self):
@@ -60,7 +61,8 @@ class ConfigRecordAccessGroupRevokeViewTest(TestCase):
         make_role('Editor', 3)
         self.admin_user = User.objects.create_user(username='admin_user2', password='pass')
         self.record = ConfigRecord.objects.create(name='cfg-group-revoke', format='TOML', created_by=self.admin_user)
-        self.group = AccessGroup.objects.create(name='Test Group 2', created_by=self.admin_user)
+        self.group = AccessGroup.objects.create(name='Test Group 2')
+        GroupMembership.objects.create(user=self.admin_user, group=self.group, role=self.admin_role)
         ct = ContentType.objects.get_for_model(ConfigRecord)
         self.grb = GroupResourceBinding.objects.create(
             group=self.group, content_type=ct, object_id=self.record.pk
@@ -77,10 +79,9 @@ class ConfigRecordAccessGroupRevokeViewTest(TestCase):
         ).exists())
 
     def test_cannot_revoke_last_admin_via_group(self):
-        # Remove admin_user's direct URB; give them Admin access only via group membership
+        # Remove admin_user's direct URB; Admin access comes only via group membership (created in setUp)
         ct = ContentType.objects.get_for_model(ConfigRecord)
         UserResourceBinding.objects.filter(user=self.admin_user, content_type=ct, object_id=self.record.pk).delete()
-        GroupMembership.objects.create(user=self.admin_user, group=self.group, role=self.admin_role)
         self.client.login(username='admin_user2', password='pass')
         resp = self.client.post(self.url)
         self.assertEqual(resp.status_code, 200)

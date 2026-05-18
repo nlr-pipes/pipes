@@ -33,7 +33,7 @@
           {% if record.status == 'SUBMITTED' %}
             <span class="badge ms-2" style="background-color:#7DA544; font-size:0.65rem; vertical-align:middle;">Submitted</span>
           {% elif record.status == 'VALIDATED' %}
-            <span class="badge ms-2" style="background-color:#0079C2; font-size:0.65rem; vertical-align:middle;">Validated</span>
+            <span class="badge ms-2" style="background-color:#7DA544; font-size:0.65rem; vertical-align:middle;">Validated</span>
           {% else %}
             <span class="badge bg-secondary ms-2" style="font-size:0.65rem; vertical-align:middle;">Draft</span>
           {% endif %}
@@ -161,33 +161,50 @@
         </div>
 
         {% if record %}
-        <hr class="mt-4">
-        <div class="d-flex justify-content-between align-items-center mb-2">
+        <hr class="my-5">
+        <div class="d-flex justify-content-between align-items-center mb-1">
           <h6 class="fw-semibold mb-0"><i class="fa-solid fa-users me-2"></i>Collaborators</h6>
           {% if is_admin %}
-          <button type="button" class="btn btn-sm btn-outline-secondary"
+          <button type="button" class="btn btn-sm"
+                  style="background-color:#0079C2;color:#fff;"
                   data-bs-toggle="modal" data-bs-target="#collaboratorsModal">
             <i class="fa-solid fa-pen-to-square me-1"></i>Manage
           </button>
           {% endif %}
         </div>
-        <ul class="list-unstyled small mb-0">
-          {% for binding in user_bindings %}
-          <li class="d-flex justify-content-between py-1 border-bottom">
-            <span>{{ binding.user.username }}{% if binding.user == creator %} <span class="text-muted">(creator)</span>{% endif %}</span>
-            <span class="badge" style="background-color:#626D72;font-size:0.65rem;">{{ binding.role.name }}</span>
-          </li>
-          {% endfor %}
-          {% for binding in group_bindings %}
-          <li class="d-flex justify-content-between py-1 border-bottom">
-            <span><i class="fa-solid fa-users-gear me-1 text-muted"></i>{{ binding.group.name }}</span>
-            <span class="badge rounded-pill text-bg-secondary" style="font-size:0.65rem;">{{ binding.group.memberships.count }} member{{ binding.group.memberships.count|pluralize }}</span>
-          </li>
-          {% endfor %}
-          {% if not user_bindings and not group_bindings %}
-          <li class="text-muted">No collaborators yet.</li>
-          {% endif %}
-        </ul>
+        <p class="text-muted small mb-3">People granted access to view or edit this configuration record.</p>
+        {% if collaborator_rows %}
+        <div class="table-responsive">
+          <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
+            <thead>
+              <tr>
+                <th scope="col">Email</th>
+                <th scope="col">Full Name</th>
+                <th scope="col">Group</th>
+                <th scope="col">Role</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in collaborator_rows %}
+              <tr>
+                <td>{{ row.user.email }}</td>
+                <td>{{ row.user.get_full_name|default:"—" }}</td>
+                <td>{{ row.group.name|default:"—" }}</td>
+                <td>
+                  {% with rn=row.role.name %}
+                  <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Owner' or rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">
+                    {{ rn }}
+                  </span>
+                  {% endwith %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0">No collaborators yet.</p>
+        {% endif %}
         {% if not is_admin %}
         <p class="text-muted small mt-2 mb-0">Only Admins can manage collaborators.</p>
         {% endif %}

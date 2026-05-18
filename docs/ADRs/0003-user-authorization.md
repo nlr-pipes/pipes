@@ -50,7 +50,7 @@ everything I share with that group."
 
 ### AccessRole
 
-Predefined roles seeded via `seedroles` management command. Level is an integer — higher means
+Predefined roles seeded via `initroles` management command. Level is an integer — higher means
 more privileges.
 
 | Role        | Level | Description                                      |
@@ -71,9 +71,13 @@ A standalone, reusable named group of Users. Not auto-created per resource.
 AccessGroup
   name        CharField
   description CharField (nullable)
-  created_by  FK → User
-  users       ManyToManyField → User (through GroupMembership)
+  created_at  DateTimeField (auto_now_add)
+  updated_at  DateTimeField (auto_now)
+  users       ManyToManyField → User (through GroupMembership, through_fields=(group, user))
 ```
+
+Ownership is established by the creator receiving an Admin `GroupMembership` on creation. There
+is no `created_by` field — any member with Admin role can manage the group.
 
 ### GroupMembership
 

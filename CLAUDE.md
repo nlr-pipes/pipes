@@ -47,7 +47,7 @@ pipes/
 │   ├── urls.py                 # Root URL configuration
 │   ├── common/                 # Shared utils, validators, base.html Django template
 │   ├── account/                # Auth: login, logout, token, password change
-│   ├── access/                 # Access roles, groups; `seedroles` management command
+│   ├── access/                 # Access roles, groups; `initroles` management command
 │   ├── workspace/              # User workspace dashboard
 │   ├── home/                   # Landing/home page
 │   │
@@ -307,6 +307,10 @@ The green button is commonly used for calls to action. It is required for form s
 The blue button is used for actions that are not form submissions.
 The white button is used for optional tasks such as the Share/Email links at the bottom of each page.
 The gray button is used for actions that are not form submissions.
+
+**Button size rule:** Never use `btn-sm` for primary, destructive, or navigation action buttons on page headers or forms. Use the default Bootstrap button size (`btn` without a size modifier) for all such buttons to ensure they are comfortably clickable. Reserve `btn-sm` only for compact in-table or inline icon-only controls where space is genuinely constrained.
+
+**Button color rule:** Primary actions (create, add, submit) use blue `#0079C2`. Destructive actions (delete) use `btn-outline-danger`. Navigation/secondary actions (cancel, back) use `btn-outline-secondary`. Do not use green `#7DA544` for navigation or secondary buttons.
 
 **Tables**
 

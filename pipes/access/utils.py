@@ -32,3 +32,13 @@ def get_user_role_on_object(user, obj):
 def user_has_role_on_object(user, obj, min_level):
     role = get_user_role_on_object(user, obj)
     return role is not None and role.level >= min_level
+
+
+def user_level_in_group(user, group):
+    """Return the user's role level in the group, or 0 if not a member."""
+    if not getattr(user, 'pk', None):
+        return 0
+    membership = GroupMembership.objects.filter(
+        user=user, group=group
+    ).select_related('role').first()
+    return membership.role.level if membership else 0

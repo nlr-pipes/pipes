@@ -21,7 +21,7 @@
       <h4 class="mb-1 fw-semibold">Config Records</h4>
       <p class="text-muted small mb-0">Manage configuration files submitted to the workspace.</p>
     </div>
-    <a href="{% url 'config_record_create' %}" class="btn btn-primary btn-sm">
+    <a href="{% url 'config_record_create' %}" class="btn" style="background-color:#0079C2;color:#fff;">
       <i class="fa-solid fa-plus me-1"></i>New Config
     </a>
   </div>
@@ -35,8 +35,9 @@
             <th scope="col" class="ps-4">Name</th>
             <th scope="col">Format</th>
             <th scope="col">Status</th>
-            <th scope="col">Creation Date</th>
+            <th scope="col">Created</th>
             <th scope="col">Created By</th>
+            <th scope="col">Collaborators</th>
           </tr>
         </thead>
         <tbody>
@@ -48,13 +49,20 @@
               {% if record.status == 'SUBMITTED' %}
                 <span class="badge" style="background-color:#7DA544;">Submitted</span>
               {% elif record.status == 'VALIDATED' %}
-                <span class="badge" style="background-color:#0079C2;">Validated</span>
+                <span class="badge" style="background-color:#7DA544;">Validated</span>
               {% else %}
                 <span class="badge bg-secondary">Draft</span>
               {% endif %}
             </td>
             <td class="text-muted small">{{ record.created_at|date:"Y-m-d" }}</td>
             <td class="text-muted small">{{ record.created_by|default:"—" }}</td>
+            <td class="small">
+              {% for group in record.collaborator_groups %}
+                <a href="{% url 'access_group_detail' group.pk %}" class="me-2">{{ group.name }}</a>
+              {% empty %}
+                <span class="text-muted">—</span>
+              {% endfor %}
+            </td>
           </tr>
           {% endfor %}
         </tbody>
@@ -64,7 +72,7 @@
     <div class="card-body text-center py-5">
       <i class="fa-regular fa-file-code fa-2x text-muted mb-3"></i>
       <p class="text-muted mb-3">No config records found.</p>
-      <a href="{% url 'config_record_create' %}" class="btn btn-primary btn-sm">
+      <a href="{% url 'config_record_create' %}" class="btn" style="background-color:#0079C2;color:#fff;">
         <i class="fa-solid fa-plus me-1"></i>Upload your first config
       </a>
     </div>

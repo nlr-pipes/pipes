@@ -11,8 +11,6 @@ class AccessRole(models.Model):
         help_text='Role level, higher means more privileges'
     )
     description = models.CharField(max_length=256, null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = 'Access Role'
@@ -33,13 +31,6 @@ class AccessGroup(models.Model):
         related_name='access_groups',
         blank=True,
     )
-    created_by = models.ForeignKey(
-        User,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='created_access_groups',
-    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -58,6 +49,7 @@ class GroupMembership(models.Model):
     group = models.ForeignKey(AccessGroup, on_delete=models.CASCADE, related_name='memberships')
     role = models.ForeignKey(AccessRole, on_delete=models.CASCADE, related_name='group_memberships')
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         verbose_name = 'Group Membership'

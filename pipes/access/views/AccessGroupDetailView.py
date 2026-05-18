@@ -5,17 +5,17 @@ from django.shortcuts import get_object_or_404, render
 from django.views import View
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership
+from pipes.access.utils import user_level_in_group
 
 
 class AccessGroupDetailView(LoginRequiredMixin, View):
 
-    def _get_group_or_403(self, request, pk):
+    def _get_group_and_level(self, request, pk):
         group = get_object_or_404(AccessGroup, pk=pk)
-        if group.created_by != request.user:
-            return None, HttpResponseForbidden('You do not have permission to manage this group.')
-        return group, None
+        level = user_level_in_group(request.user, group)
+        return group, level
 
-    def _base_ctx(self, group):
+    def _base_ctx(self, group, level):
         members = group.memberships.select_related('user', 'role').order_by('user__email')
         roles = AccessRole.objects.all().order_by('level')
         return {
@@ -23,18 +23,20 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
             'group': group,
             'members': members,
             'roles': roles,
+            'can_manage': level >= 4,   # Admin: add/remove members, delete group
+            'can_edit_roles': level >= 3,  # Editor+: change member roles
         }
 
     def get(self, request, pk, *args, **kwargs):
-        group, error = self._get_group_or_403(request, pk)
-        if error:
-            return error
-        return render(request, 'access-group-detail.html', self._base_ctx(group))
+        group, level = self._get_group_and_level(request, pk)
+        if level == 0:
+            return HttpResponseForbidden('You do not have permission to view this group.')
+        return render(request, 'access-group-detail.html', self._base_ctx(group, level))
 
     def post_add_member(self, request, pk):
-        group, error = self._get_group_or_403(request, pk)
-        if error:
-            return error
+        group, level = self._get_group_and_level(request, pk)
+        if level < 4:
+            return HttpResponseForbidden()
         user_id = request.POST.get('user_id')
         role_id = request.POST.get('role_id')
         add_error = None
@@ -51,7 +53,7 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
                 add_error = 'Invalid user or role.'
         else:
             add_error = 'A role must be selected.'
-        ctx = self._base_ctx(group)
+        ctx = self._base_ctx(group, level)
         if add_error:
             ctx['error'] = add_error
         if request.headers.get('HX-Request'):
@@ -59,11 +61,11 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
         return render(request, 'access-group-detail.html', ctx)
 
     def post_remove_member(self, request, pk, uid):
-        group, error = self._get_group_or_403(request, pk)
-        if error:
-            return error
+        group, level = self._get_group_and_level(request, pk)
+        if level < 4:
+            return HttpResponseForbidden()
         GroupMembership.objects.filter(user_id=uid, group=group).delete()
-        ctx = self._base_ctx(group)
+        ctx = self._base_ctx(group, level)
         if request.headers.get('HX-Request'):
             return render(request, 'access-group-members-partial.html', ctx)
         return render(request, 'access-group-detail.html', ctx)

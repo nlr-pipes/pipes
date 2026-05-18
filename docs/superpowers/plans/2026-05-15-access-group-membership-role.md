@@ -323,7 +323,7 @@ def _migrate_members_to_group_membership(apps, schema_editor):
     try:
         viewer_role = AccessRole.objects.get(name='Viewer')
     except AccessRole.DoesNotExist:
-        # seedroles hasn't run — create a temporary Viewer role
+        # initroles hasn't run — create a temporary Viewer role
         viewer_role = AccessRole.objects.create(name='Viewer', level=1)
 
     db_alias = schema_editor.connection.alias
@@ -1469,7 +1469,7 @@ Expected: all migrations applied, no errors.
 - [ ] **Step 3: Seed roles**
 
 ```bash
-docker compose exec app python manage.py seedroles --settings pipes.settings.local
+docker compose exec app python manage.py initroles --settings pipes.settings.local
 ```
 
 Expected: `Roles seeding done.`

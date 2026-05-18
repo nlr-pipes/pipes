@@ -17,20 +17,49 @@ VALID_FORMATS = ('TOML', 'JSON', 'YAML')
 
 
 def _collaborators_context(request, record):
-    from pipes.access.models import AccessGroup, AccessRole, GroupResourceBinding, UserResourceBinding
+    from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
     from pipes.access.utils import user_has_role_on_object
     ct = ContentType.objects.get_for_model(ConfigRecord)
+
     group_bindings = GroupResourceBinding.objects.filter(
         content_type=ct, object_id=record.pk
     ).select_related('group')
-    user_bindings = UserResourceBinding.objects.filter(
+
+    # Flat collaborator rows for the table: one row per (user, group) pair
+    collaborator_rows = []
+    seen = set()
+
+    # Direct user bindings (Group = —)
+    for ub in UserResourceBinding.objects.filter(
         content_type=ct, object_id=record.pk
-    ).select_related('user', 'role')
+    ).select_related('user', 'role'):
+        key = (ub.user_id, None)
+        if key not in seen:
+            seen.add(key)
+            collaborator_rows.append({
+                'user': ub.user,
+                'role': ub.role,
+                'group': None,
+            })
+
+    # Group members via active bindings
+    for gb in group_bindings:
+        for m in GroupMembership.objects.filter(group=gb.group).select_related('user', 'role'):
+            key = (m.user_id, gb.group_id)
+            if key not in seen:
+                seen.add(key)
+                collaborator_rows.append({
+                    'user': m.user,
+                    'role': m.role,
+                    'group': gb.group,
+                })
+
+    collaborator_rows.sort(key=lambda r: (r['user'].email, r['group'].name if r['group'] else ''))
+
     return {
         'group_bindings': group_bindings,
-        'user_bindings': user_bindings,
-        'roles': AccessRole.objects.all().order_by('level'),
-        'user_groups': AccessGroup.objects.filter(created_by=request.user),
+        'collaborator_rows': collaborator_rows,
+        'user_groups': AccessGroup.objects.filter(memberships__user=request.user),
         'is_admin': user_has_role_on_object(request.user, record, min_level=4),
         'creator': record.created_by,
     }

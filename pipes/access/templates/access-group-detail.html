@@ -26,13 +26,20 @@
       <p class="text-muted small mb-0">{{ group.description }}</p>
       {% endif %}
     </div>
-    <form method="post" action="{% url 'access_group_delete' group.pk %}">
-      {% csrf_token %}
-      <button type="submit" class="btn btn-outline-danger btn-sm"
-              onclick="return confirm('Delete this group?')">
-        <i class="fa-solid fa-trash me-1"></i>Delete Group
-      </button>
-    </form>
+    <div class="d-flex gap-2">
+      {% if can_manage %}
+      <form method="post" action="{% url 'access_group_delete' group.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-danger"
+                onclick="return confirm('Delete this group?')">
+          <i class="fa-solid fa-trash me-1"></i>Delete Group
+        </button>
+      </form>
+      {% endif %}
+      <a href="{% url 'access_group_list' %}" class="btn btn-outline-secondary">
+        <i class="fa-solid fa-arrow-left me-1"></i>My Groups
+      </a>
+    </div>
   </div>
 
   <div class="mb-4">
@@ -47,6 +54,7 @@
     </div>
   </div>
 
+  {% if can_manage %}
   <div class="mt-5" x-data="{ userId: '', selectedName: '' }" @user-selected.window="userId = $event.detail.id; selectedName = $event.detail.name">
     <h6 class="fw-semibold mb-3"><i class="fa-solid fa-user-plus me-2 text-secondary"></i>Add Member</h6>
     <div class="d-flex gap-2 align-items-start flex-wrap">
@@ -71,7 +79,7 @@
           <option value="{{ role.pk }}">{{ role.name }}</option>
           {% endfor %}
         </select>
-        <button type="submit" class="btn btn-sm"
+        <button type="submit" class="btn"
                 style="background-color:#0079C2;color:#fff;"
                 x-bind:disabled="!userId">
           <i class="fa-solid fa-plus me-1"></i>Add
@@ -85,6 +93,7 @@
       </small>
     </div>
   </div>
+  {% endif %}
 
 </div>
 

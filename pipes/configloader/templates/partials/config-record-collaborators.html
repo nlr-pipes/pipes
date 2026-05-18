@@ -5,48 +5,42 @@
   <div class="alert alert-danger py-2 px-3 small mb-3">{{ error }}</div>
   {% endif %}
 
-  <h6 class="small fw-semibold text-uppercase text-muted mb-2">Groups</h6>
-  {% if group_bindings %}
-  <ul class="list-unstyled mb-3">
-    {% for binding in group_bindings %}
-    <li class="d-flex justify-content-between align-items-center mb-1 small">
-      <span>{{ binding.group.name }}</span>
-      <span class="d-flex align-items-center gap-2">
-        <span class="badge rounded-pill text-bg-secondary" style="font-size:0.65rem;">
-          {{ binding.group.memberships.count }} member{{ binding.group.memberships.count|pluralize }}
-        </span>
-        {% if is_admin %}
-        <form hx-post="{% url 'config_record_access_group_revoke' record.pk binding.group.pk %}"
-              hx-target="#collaborators-panel-body"
-              hx-swap="outerHTML">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-link btn-sm text-danger p-0" title="Revoke access">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-        </form>
-        {% endif %}
-      </span>
-    </li>
-    {% endfor %}
-  </ul>
+  <h6 class="small fw-semibold text-uppercase text-muted mb-2">Collaborators</h6>
+  {% if collaborator_rows %}
+  <div class="table-responsive mb-3">
+    <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
+      <thead>
+        <tr>
+          <th scope="col">Email</th>
+          <th scope="col">Full Name</th>
+          <th scope="col">Group</th>
+          <th scope="col">Role</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in collaborator_rows %}
+        <tr>
+          <td>{{ row.user.email }}</td>
+          <td>{{ row.user.get_full_name|default:"—" }}</td>
+          <td>{{ row.group.name|default:"—" }}</td>
+          <td>
+            {% with rn=row.role.name %}
+            <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Owner' or rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">
+              {{ rn }}
+            </span>
+            {% endwith %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% else %}
-  <p class="text-muted small mb-3">No groups.</p>
+  <p class="text-muted small mb-3">No collaborators yet.</p>
   {% endif %}
 
-  <h6 class="small fw-semibold text-uppercase text-muted mb-2">Creator</h6>
-  <ul class="list-unstyled mb-3">
-    {% for binding in user_bindings %}
-    {% if binding.user == creator %}
-    <li class="small text-muted">
-      {{ binding.user.email }}
-      <span class="badge ms-1" style="background-color:#626D72;font-size:0.65rem;">{{ binding.role.name }}</span>
-    </li>
-    {% endif %}
-    {% endfor %}
-  </ul>
-
   {% if is_admin %}
-  <hr class="my-2">
+  <hr class="my-5">
 
   <h6 class="small fw-semibold text-uppercase text-muted mb-2">Add a Group</h6>
   <form hx-post="{% url 'config_record_access_group_add' record.pk %}"
@@ -60,13 +54,39 @@
       <option value="{{ group.pk }}">{{ group.name }}</option>
       {% endfor %}
     </select>
-    <button type="submit" class="btn btn-sm w-100" style="background-color:#0079C2;color:#fff;">
+    <button type="submit" class="btn w-100" style="background-color:#0079C2;color:#fff;">
       Grant Group Access
     </button>
   </form>
+
+  <h6 class="small fw-semibold text-uppercase text-muted mb-2">Groups with Access</h6>
+  {% if group_bindings %}
+  <ul class="list-unstyled mb-3">
+    {% for binding in group_bindings %}
+    <li class="d-flex justify-content-between align-items-center mb-1 small">
+      <span>{{ binding.group.name }}</span>
+      <span class="d-flex align-items-center gap-2">
+        <span class="badge rounded-pill text-bg-secondary" style="font-size:0.65rem;">
+          {{ binding.group.memberships.count }} member{{ binding.group.memberships.count|pluralize }}
+        </span>
+        <form hx-post="{% url 'config_record_access_group_revoke' record.pk binding.group.pk %}"
+              hx-target="#collaborators-panel-body"
+              hx-swap="outerHTML">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-link btn-sm text-danger p-0" title="Revoke access">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </form>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-muted small mb-3">No groups.</p>
+  {% endif %}
   {% endif %}
 
-  <hr class="my-2">
+  <hr class="my-5">
   <a href="{% url 'access_group_list' %}" class="small text-muted">
     <i class="fa-solid fa-arrow-right me-1"></i>Manage your groups
   </a>

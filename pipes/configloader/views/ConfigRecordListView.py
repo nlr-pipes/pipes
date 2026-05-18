@@ -3,7 +3,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 from django.views.generic import ListView
 
-from pipes.access.models import UserResourceBinding
+from pipes.access.models import GroupResourceBinding, UserResourceBinding
 from pipes.configloader.models import ConfigRecord
 from pipes.intake.models import IntakeRecord
 
@@ -16,6 +16,20 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx['right_sidebar_expanded'] = True
+
+        records = ctx['config_records']
+        record_pks = [r.pk for r in records]
+        ct_config = ContentType.objects.get_for_model(ConfigRecord)
+        bindings = GroupResourceBinding.objects.filter(
+            content_type=ct_config,
+            object_id__in=record_pks,
+        ).select_related('group')
+        groups_by_record = {}
+        for b in bindings:
+            groups_by_record.setdefault(b.object_id, []).append(b.group)
+        for record in records:
+            record.collaborator_groups = groups_by_record.get(record.pk, [])
+
         return ctx
 
     def get_queryset(self):

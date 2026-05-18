@@ -7,7 +7,6 @@ from .models import AccessRole, AccessGroup, GroupMembership, GroupResourceBindi
 class AccessRoleAdmin(admin.ModelAdmin):
     list_display = ('name', 'level', 'description')
     search_fields = ('name',)
-    readonly_fields = ('created_at', 'updated_at')
 
 
 class GroupMembershipInline(admin.TabularInline):
@@ -17,7 +16,7 @@ class GroupMembershipInline(admin.TabularInline):
 
 @admin.register(AccessGroup)
 class AccessGroupAdmin(admin.ModelAdmin):
-    list_display = ('name', 'description', 'created_by')
+    list_display = ('name', 'description', 'created_at')
     search_fields = ('name',)
     inlines = [GroupMembershipInline]
     readonly_fields = ('created_at', 'updated_at')
