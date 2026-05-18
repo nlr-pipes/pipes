@@ -421,13 +421,10 @@
 
         // Responsive breakpoints
         const NARROW_BREAKPOINT = 992;   // below: collapse both sidebars
-        const WIDE_BREAKPOINT   = 1400;  // above: auto-expand right sidebar
 
-        // Restore right sidebar: wide screens always expand, otherwise respect localStorage
+        // Restore right sidebar: always respect localStorage preference
         if (rightSidebar) {
-          if (window.innerWidth >= WIDE_BREAKPOINT) {
-            rightSidebar.classList.remove('collapsed');
-          } else if (localStorage.getItem('rightSidebarCollapsed') === '1') {
+          if (localStorage.getItem('rightSidebarCollapsed') === '1') {
             rightSidebar.classList.add('collapsed');
           }
           updateRightCloseIcon(rightSidebar.classList.contains('collapsed'));
@@ -462,11 +459,9 @@
         updateRightSidebarHeight();
 
         let wasNarrow = window.innerWidth < NARROW_BREAKPOINT;
-        let wasWide   = window.innerWidth >= WIDE_BREAKPOINT;
 
         function applyResponsiveCollapse() {
           const narrow = window.innerWidth < NARROW_BREAKPOINT;
-          const wide   = window.innerWidth >= WIDE_BREAKPOINT;
 
           // --- Narrow threshold (992px): collapse/restore both sidebars ---
           if (narrow && !wasNarrow) {
@@ -487,22 +482,11 @@
             }
             if (rightSidebar && rightSidebar.dataset.autoCollapsed === '1') {
               delete rightSidebar.dataset.autoCollapsed;
-              // Will be overridden by wide logic below if now also ≥1400
               setRightSidebarCollapsed(false);
             }
           }
 
-          // --- Wide threshold (1400px): expand/collapse right sidebar ---
-          if (wide && !wasWide) {
-            // Just crossed above 1400 — always expand right sidebar
-            if (rightSidebar) setRightSidebarCollapsed(false);
-          } else if (!wide && wasWide) {
-            // Just crossed below 1400 — always collapse right sidebar
-            if (rightSidebar) setRightSidebarCollapsed(true);
-          }
-
           wasNarrow = narrow;
-          wasWide   = wide;
         }
 
         // Apply on load: collapse both if narrow; right sidebar already handled above
