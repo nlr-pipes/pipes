@@ -1,5 +1,5 @@
 {# pipes/project/templates/partials/project-collaborators.html #}
-<div id="collaborators-panel-body">
+<div id="project-collaborators-panel-body">
 
   {% if error %}
   <div class="alert alert-danger py-2 px-3 small mb-3">{{ error }}</div>
@@ -44,7 +44,7 @@
 
   <h6 class="small fw-semibold text-uppercase text-muted mb-2">Add a Group</h6>
   <form hx-post="{% url 'project_access_group_add' project.pk %}"
-        hx-target="#collaborators-panel-body"
+        hx-target="#project-collaborators-panel-body"
         hx-swap="outerHTML"
         class="mb-3">
     {% csrf_token %}
@@ -70,7 +70,7 @@
           {{ binding.group.memberships.count }} member{{ binding.group.memberships.count|pluralize }}
         </span>
         <form hx-post="{% url 'project_access_group_revoke' project.pk binding.group.pk %}"
-              hx-target="#collaborators-panel-body"
+              hx-target="#project-collaborators-panel-body"
               hx-swap="outerHTML">
           {% csrf_token %}
           <button type="submit" class="btn btn-link btn-sm text-danger p-0" title="Revoke access">
