@@ -16,32 +16,27 @@ class ProjectListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         user = self.request.user
-        qs = self._accessible_projects(user)
+        ct_project = ContentType.objects.get_for_model(Project)
+        qs = self._accessible_projects(user, ct_project)
 
         q = self.request.GET.get('q', '').strip()
         if q:
             qs = qs.filter(metadata__name__icontains=q)
 
-        ct_project = ContentType.objects.get_for_model(Project)
-
-        # Count distinct members across all groups bound to this project.
-        # .values('group__resource_bindings__object_id') groups by project pk (the OuterRef),
-        # giving us one row per project, then Count('user_id', distinct=True) counts unique members.
-        collaborator_subquery = Subquery(
-            GroupMembership.objects
-            .filter(
-                group__resource_bindings__content_type=ct_project,
-                group__resource_bindings__object_id=OuterRef('pk'),
-            )
-            .values('group__resource_bindings__object_id')
-            .annotate(cnt=Count('user_id', distinct=True))
-            .values('cnt')[:1],
-            output_field=IntegerField(),
-        )
-
         return qs.annotate(
             collaborator_count=Coalesce(
-                collaborator_subquery,
+                Subquery(
+                    GroupMembership.objects
+                    .filter(
+                        group__resource_bindings__content_type=ct_project,
+                        group__resource_bindings__object_id=OuterRef('pk'),
+                    )
+                    .order_by()
+                    .values('group__resource_bindings__object_id')
+                    .annotate(cnt=Count('user_id', distinct=True))
+                    .values('cnt')[:1],
+                    output_field=IntegerField(),
+                ),
                 Value(0),
                 output_field=IntegerField(),
             )
@@ -52,11 +47,9 @@ class ProjectListView(LoginRequiredMixin, ListView):
         ctx['q'] = self.request.GET.get('q', '')
         return ctx
 
-    def _accessible_projects(self, user):
+    def _accessible_projects(self, user, ct_project):
         if user.is_superuser:
             return Project.objects.all()
-
-        ct_project = ContentType.objects.get_for_model(Project)
 
         direct_ids = UserResourceBinding.objects.filter(
             user=user,
