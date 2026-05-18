@@ -47,7 +47,7 @@ pipes/
 │   ├── urls.py                 # Root URL configuration
 │   ├── common/                 # Shared utils, validators, base.html Django template
 │   ├── account/                # Auth: login, logout, token, password change
-│   ├── access/                 # Access roles, groups; `initroles` management command
+│   ├── access/                 # Access roles, groups; `initroles` management command; access-left-sidebar.html
 │   ├── workspace/              # User workspace dashboard
 │   ├── home/                   # Landing/home page
 │   │
@@ -255,6 +255,24 @@ reactflow/src/editor.js   →   Webpack   →   static/bundles/reactflow.js
 
 The Webpack `watch` mode runs automatically via the `webpack` Docker service during development. Bundles are output to `reactflow/dist/`, which is volume-mounted to `static/bundles/`.
 
+#### Top Navigation (authenticated)
+
+The authenticated top nav bar (inside `base.html`) has two groups:
+
+| Side | Links |
+|------|-------|
+| Left | Workspace · Catalog · **Settings** · \| · Documentation |
+| Right | User name (account detail) · Logout |
+
+**Settings** (`fa-gear`) links to `access_group_list` and is the entry point to the access
+management section. Each section of the app has its own left sidebar template:
+
+| Section | Sidebar template |
+|---------|-----------------|
+| Workspace (projects, sources) | `workspace-left-sidebar.html` |
+| Project sub-pages | `project-left-sidebar.html` |
+| Settings (access groups, roles) | `access-left-sidebar.html` |
+
 #### Container Size
 
 Before the user login, please bootstrap v5 `.container` attribute for content.
@@ -362,7 +380,7 @@ After ADR file created or name updated, please update the table below.
 |-----|------|-------------|
 | 0001 | `docs/ADRs/0001-domain-models.md` | Core entity vocabulary, relationships, domain layers |
 | 0002 | `docs/ADRs/0002-user-authentication.md` | Email-based login, self-service registration with email activation, AWS SES v2 email backend |
-| 0003 | `docs/ADRs/0003-user-authorization.md` | RBAC design — role at the membership level, `AccessGroup`, `GroupMembership`, `GroupResourceBinding`, `UserResourceBinding`, effective role resolution |
+| 0003 | `docs/ADRs/0003-user-authorization.md` | RBAC design — role at the membership level, `AccessGroup`, `GroupMembership`, `GroupResourceBinding`, `UserResourceBinding`, effective role resolution; Settings nav, access-left-sidebar, My Groups listing (all member groups, Manage button gated on Admin role), breadcrumb conventions |
 | 0004 | `docs/ADRs/0004-config-intake.md` | Config intake via `configloader` — `ConfigRecord` state machine, save/submit contract, `IntakeRecord` provenance in `pipes/intake`, RBAC on `ConfigRecord`, UI/API design |
 | 0005 | `docs/ADRs/0005-project-app.md` | Project app — post-submission ingestion flow, project listing page (search, pagination, RBAC filter), project overview page (single info table, inline status badges, collaborators card, HTMX access modal) |
 

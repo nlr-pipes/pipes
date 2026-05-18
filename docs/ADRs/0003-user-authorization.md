@@ -60,8 +60,8 @@ more privileges.
 | Editor      | 3     | Full write including delete                      |
 | Admin       | 4     | Full write + user management + resource settings |
 
-`Owner` role is intentionally excluded. Domain ownership (e.g. the PI of a project) is stored
-as metadata on the resource, not as a PIPES access role.
+`Admin` is the highest role. Domain ownership (e.g. the PI of a project) is stored as metadata
+on the resource (`Project.metadata['owner']`), not as a PIPES access role.
 
 ### AccessGroup
 
@@ -76,8 +76,8 @@ AccessGroup
   users       ManyToManyField → User (through GroupMembership, through_fields=(group, user))
 ```
 
-Ownership is established by the creator receiving an Admin `GroupMembership` on creation. There
-is no `created_by` field — any member with Admin role can manage the group.
+The creator receives an Admin `GroupMembership` on creation. There is no `created_by` field —
+any member with Admin role can manage the group.
 
 ### GroupMembership
 
@@ -182,6 +182,43 @@ GroupMembership.filter(
     group__resource_bindings__object_id=pk,
 )
 ```
+
+### Access Groups UI
+
+#### Navigation
+
+The **Settings** link in the top navigation bar (between Catalog and Documentation, `fa-gear` icon)
+is the entry point to the access management section. It links to `access_group_list`.
+
+The `access-left-sidebar.html` sidebar is used by all access pages and provides two nav items:
+- **My Groups** (`access_group_list`) — active on list, detail, and create pages
+- **My Roles** (`access_role_list`)
+
+#### My Groups Listing (`/access/groups/`)
+
+The listing shows **all groups the requesting user is a member of** — not only groups they
+created. Groups where the user holds a role level ≥ 4 (Admin) display a **Manage** button
+linking to the group detail page. Groups where the user is a non-admin member display no
+action button (read-only row).
+
+This is implemented by passing `manageable_group_ids` (a `set` of PKs) from
+`AccessGroupListView.get_context_data` to the template.
+
+The Members column uses a green (`#7DA544`) rounded-pill badge for count. Role badges in
+the member table are color-coded: Admin=`#0079C2`, Editor=`#7DA544`,
+Contributor=`#00A3E4`, Viewer=`#626D72`.
+
+#### Breadcrumb convention
+
+All access pages use `Settings` as the root breadcrumb (links to `access_group_list`):
+
+| Page | Breadcrumb |
+|------|-----------|
+| My Groups list | `Settings / My Groups` |
+| Group detail | `Settings / My Groups / Group(<name>)` |
+| New Group | `Settings / My Groups / New Group` |
+| Delete Group | `Settings / My Groups / Group(<name>) / Delete` |
+| My Roles | `Settings / My Roles` |
 
 ---
 
