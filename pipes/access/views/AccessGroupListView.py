@@ -18,4 +18,11 @@ class AccessGroupListView(LoginRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx['right_sidebar_expanded'] = True
+        user = self.request.user
+        ctx['manageable_group_ids'] = set(
+            AccessGroup.objects.filter(
+                memberships__user=user,
+                memberships__role__level__gte=4,
+            ).values_list('pk', flat=True)
+        )
         return ctx
