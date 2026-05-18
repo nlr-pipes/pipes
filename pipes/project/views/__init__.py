@@ -1,4 +1,7 @@
 from .MilestoneListView import MilestoneListView
+from .ProjectAccessGroupAddView import ProjectAccessGroupAddView
+from .ProjectAccessGroupRevokeView import ProjectAccessGroupRevokeView
+from .ProjectContextMixin import ProjectContextMixin
 from .ProjectListView import ProjectListView
 from .ProjectOverviewView import ProjectOverviewView
 from .ProjectPipelineView import ProjectPipelineView
