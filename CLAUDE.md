@@ -51,7 +51,7 @@ pipes/
 │   ├── workspace/              # User workspace dashboard
 │   ├── home/                   # Landing/home page
 │   │
-│   ├── project/                # Core: Project model, SourceBinding model
+│   ├── project/                # Core: Project model, SourceBinding model; static/css/project.css
 │   ├── phase/                  # Project phase (schema defined; model stub)
 │   ├── model/                  # Simulation model (schema defined; model stub)
 │   ├── modelrun/               # Model run tracking
@@ -166,13 +166,12 @@ PIPES applies RBAC (Role-Based Access Control) on web pages and APIs.
 
 Each user is assigned a role within an `AccessGroup` for managing access to resources.
 
-| Role        | Level | Read Access                  | Write Access                              | User Management              | Ownership Transfer |
-|-------------|-------|------------------------------|-------------------------------------------|------------------------------|--------------------|
-| Viewer      | 1     | ✅ Read-only (project + downstream) | ❌ No write                          | ❌ No                        | ❌ No              |
-| Contributor | 2     | ✅ Like Viewer               | ⚠️ Limited (e.g. dataset check-in, no delete) | ❌ No                   | ❌ No              |
-| Editor      | 3     | ✅ Like Viewer               | ✅ Full write (including delete)          | ❌ No                        | ❌ No              |
-| Admin       | 4     | ✅ Like Editor               | ✅ Full write (including delete)          | ✅ Add/remove roles          | ❌ No              |
-| Owner       | 5     | ✅ Like Admin                | ✅ Full write (including delete)          | ✅ Add/remove roles          | ✅ Yes             |
+| Role        | Level | Read Access                  | Write Access                              | User Management              |
+|-------------|-------|------------------------------|-------------------------------------------|------------------------------|
+| Viewer      | 1     | ✅ Read-only (project + downstream) | ❌ No write                          | ❌ No                        |
+| Contributor | 2     | ✅ Like Viewer               | ⚠️ Limited (e.g. dataset check-in, no delete) | ❌ No                   |
+| Editor      | 3     | ✅ Like Viewer               | ✅ Full write (including delete)          | ❌ No                        |
+| Admin       | 4     | ✅ Like Editor               | ✅ Full write (including delete)          | ✅ Add/remove roles          |
 
 
 ### 2.3 Documentation (Docs)
@@ -365,6 +364,7 @@ After ADR file created or name updated, please update the table below.
 | 0002 | `docs/ADRs/0002-user-authentication.md` | Email-based login, self-service registration with email activation, AWS SES v2 email backend |
 | 0003 | `docs/ADRs/0003-user-authorization.md` | RBAC design — role at the membership level, `AccessGroup`, `GroupMembership`, `GroupResourceBinding`, `UserResourceBinding`, effective role resolution |
 | 0004 | `docs/ADRs/0004-config-intake.md` | Config intake via `configloader` — `ConfigRecord` state machine, save/submit contract, `IntakeRecord` provenance in `pipes/intake`, RBAC on `ConfigRecord`, UI/API design |
+| 0005 | `docs/ADRs/0005-project-app.md` | Project app — post-submission ingestion flow, project listing page (search, pagination, RBAC filter), project overview page (single info table, inline status badges, collaborators card, HTMX access modal) |
 
 
 ## 5. Agent Skills
