@@ -25,9 +25,9 @@ class ProjectAccessGroupAddView(LoginRequiredMixin, View):
             return HttpResponseForbidden()
 
         group_id = request.POST.get('group_id')
+        if not group_id:
+            return _render_collaborators_partial(request, project, error='Please select a group.')
         group = get_object_or_404(AccessGroup, pk=group_id)
-        if not GroupMembership.objects.filter(user=request.user, group=group, role__level__gte=4).exists():
-            return HttpResponseForbidden()
 
         ct = ContentType.objects.get_for_model(Project)
         _, created = GroupResourceBinding.objects.get_or_create(
