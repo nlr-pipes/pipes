@@ -5,14 +5,14 @@
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'project_overview' %}{% if project %}?k={{ project.pk }}{% endif %}">{% if project %}{{ project.metadata.name }}{% else %}Project{% endif %}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' project.pk %}">{% if project %}{{ project.metadata.name }}{% else %}Project{% endif %}</a></li>
       <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'access_role_list' %}{% if project %}?k={{ project.pk }}{% endif %}">Access Controls</a></li>
     </ol>
   </nav>
 {% endblock sub_nav %}
 
 {% block left_sidebar %}
-  {% include "project-left-sidebar.html" %}
+  {% include "access-left-sidebar.html" %}
 {% endblock left_sidebar %}
 
 {% block content %}
