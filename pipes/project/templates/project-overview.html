@@ -35,7 +35,7 @@
         <span class="badge" style="background-color:#626D72;">Private</span>
       {% endif %}
       {% if is_admin %}
-      <button type="button" class="btn btn-sm" style="background-color:#0079C2;color:#fff;"
+      <button type="button" class="btn" style="background-color:#0079C2;color:#fff;"
               data-bs-toggle="modal" data-bs-target="#accessGroupsModal">
         <i class="fa-solid fa-users me-1"></i>Manage Access
       </button>
@@ -234,9 +234,7 @@
   </div>
 
   {% if is_admin %}
-  <div class="modal fade" id="accessGroupsModal" tabindex="-1" aria-labelledby="accessGroupsModalLabel" aria-hidden="true"
-       x-data="{ changed: false }"
-       @htmx:after-request.window="changed = true">
+  <div class="modal fade" id="accessGroupsModal" tabindex="-1" aria-labelledby="accessGroupsModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-scrollable" style="max-width:520px;">
       <div class="modal-content">
         <div class="modal-header">
@@ -253,10 +251,12 @@
   </div>
   <script>
     document.getElementById('accessGroupsModal').addEventListener('hidden.bs.modal', function () {
-      const el = this;
-      if (el._x_dataStack && el._x_dataStack[0].changed) {
+      if (this.dataset.changed === 'true') {
         window.location.reload();
       }
+    });
+    document.getElementById('accessGroupsModal').addEventListener('htmx:afterRequest', function () {
+      this.dataset.changed = 'true';
     });
   </script>
   {% endif %}
