@@ -4,6 +4,11 @@
   </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
+      <a href="{% url 'project_overview' project.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_overview' %}active{% endif %}" title="Overview" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-house"></i><span class="nav-label">Overview</span>
+      </a>
+    </li>
+    <li class="nav-item mb-1">
       <a href="{% url 'project_pipeline' %}" class="nav-link {% if request.resolver_match.url_name == 'project_pipeline' %}active{% endif %}" title="Pipeline" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-sitemap"></i><span class="nav-label">Pipeline</span>
       </a>
