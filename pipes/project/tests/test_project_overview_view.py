@@ -64,9 +64,27 @@ class ProjectOverviewContextTest(TestCase):
             group=group, content_type=ct, object_id=self.project.pk
         )
         response = self.client.get(self.url)
-        self.assertEqual(list(response.context['group_bindings'].values_list('group__name', flat=True)), ['Alpha'])
+        names = [gb.group.name for gb in response.context['group_bindings']]
+        self.assertEqual(names, ['Alpha'])
 
     def test_unauthenticated_redirects(self):
         self.client.logout()
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 302)
+
+    def test_unauthorized_user_gets_403(self):
+        other = User.objects.create_user(username='other', password='pass')
+        self.client.login(username='other', password='pass')
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_collaborator_rows_include_group_members(self):
+        group = AccessGroup.objects.create(name='Beta')
+        viewer_role = make_role('Viewer', 1)
+        member = User.objects.create_user(username='member', password='pass')
+        GroupMembership.objects.create(user=member, group=group, role=viewer_role)
+        ct = ContentType.objects.get_for_model(Project)
+        GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=self.project.pk)
+        response = self.client.get(self.url)
+        emails = [row['user'].email for row in response.context['collaborator_rows']]
+        self.assertIn(member.email, emails)
