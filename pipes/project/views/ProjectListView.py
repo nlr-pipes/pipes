@@ -1,10 +1,9 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Count, IntegerField, OuterRef, Q, Subquery, Value
-from django.db.models.functions import Coalesce
+from django.db.models import Q
 from django.views.generic import ListView
 
-from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
+from pipes.access.models import GroupResourceBinding, UserResourceBinding
 from pipes.project.models import Project
 
 
@@ -21,30 +20,35 @@ class ProjectListView(LoginRequiredMixin, ListView):
 
         q = self.request.GET.get('q', '').strip()
         if q:
-            qs = qs.filter(metadata__name__icontains=q)
-
-        return qs.annotate(
-            collaborator_count=Coalesce(
-                Subquery(
-                    GroupMembership.objects
-                    .filter(
-                        group__resource_bindings__content_type=ct_project,
-                        group__resource_bindings__object_id=OuterRef('pk'),
-                    )
-                    .order_by()
-                    .values('group__resource_bindings__object_id')
-                    .annotate(cnt=Count('user_id', distinct=True))
-                    .values('cnt')[:1],
-                    output_field=IntegerField(),
-                ),
-                Value(0),
-                output_field=IntegerField(),
+            qs = qs.filter(
+                Q(metadata__name__icontains=q)
+                | Q(metadata__title__icontains=q)
+                | Q(metadata__owner__first_name__icontains=q)
+                | Q(metadata__owner__last_name__icontains=q)
             )
-        )
+
+        return qs
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx['q'] = self.request.GET.get('q', '')
+
+        projects = ctx['projects']
+        ct_project = ContentType.objects.get_for_model(Project)
+        project_pks = [p.pk for p in projects]
+
+        bindings = GroupResourceBinding.objects.filter(
+            content_type=ct_project,
+            object_id__in=project_pks,
+        ).select_related('group')
+
+        groups_by_project = {}
+        for b in bindings:
+            groups_by_project.setdefault(b.object_id, []).append(b.group)
+
+        for project in projects:
+            project.access_groups = groups_by_project.get(project.pk, [])
+
         return ctx
 
     def _accessible_projects(self, user, ct_project):

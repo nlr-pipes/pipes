@@ -5,7 +5,7 @@
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'project_overview' %}{% if project %}?k={{ project.pk }}{% endif %}">{% if project %}{{ project.metadata.name }}{% else %}Project{% endif %}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' project.pk %}">{% if project %}{{ project.metadata.name }}{% else %}Project{% endif %}</a></li>
       <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'project_cosimulationrun_list' %}{% if project %}?k={{ project.pk }}{% endif %}">CoSimulation Runs</a></li>
     </ol>
   </nav>
