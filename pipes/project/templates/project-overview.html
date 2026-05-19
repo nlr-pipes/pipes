@@ -84,11 +84,11 @@
             </tr>
             <tr>
               <td class="text-muted py-3">Start Date</td>
-              <td class="py-3">{{ project.metadata.scheduled_start|date:"F j, Y" }}</td>
+              <td class="py-3">{{ project.metadata.scheduled_start|slice:":10" }}</td>
             </tr>
             <tr>
               <td class="text-muted py-3">End Date</td>
-              <td class="py-3">{{ project.metadata.scheduled_end|date:"F j, Y" }}</td>
+              <td class="py-3">{{ project.metadata.scheduled_end|slice:":10" }}</td>
             </tr>
 
             {% if project.metadata.milestones %}
@@ -101,7 +101,7 @@
             <tr>
               <td class="py-3">{{ m.name }}</td>
               <td class="py-3">
-                <div class="text-muted">Due: {{ m.date|date:"Y-m-d" }}</div>
+                <div class="text-muted">Due Date: {{ m.date|slice:":10" }}</div>
                 <div>{{ m.description|default:"—" }}</div>
               </td>
             </tr>

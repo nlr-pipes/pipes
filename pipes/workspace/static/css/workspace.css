@@ -38,12 +38,6 @@
     align-items: center;
     gap: 1rem;
     min-width: 160px;
-    transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.stat-card:hover {
-    box-shadow: 0 4px 8px rgba(0, 121, 194, 0.1);
-    transform: translateY(-2px);
 }
 
 .stat-icon {
@@ -112,12 +106,11 @@
     padding: 1rem;
     border-radius: 8px;
     background: #f9fafb;
-    transition: all 0.2s;
+    cursor: pointer;
 }
 
 .project-item:hover {
-    background: #f3f4f6;
-    transform: translateX(4px);
+    background: #e9ecef;
 }
 
 .project-avatar {
@@ -156,12 +149,11 @@
     border-radius: 8px;
     border-left: 3px solid #0079c2;
     background: #f9fafb;
-    transition: all 0.2s;
+    cursor: pointer;
 }
 
 .milestone-item:hover {
-    background: #f3f4f6;
-    border-left-width: 4px;
+    background: #e9ecef;
 }
 
 .milestone-marker {
@@ -184,30 +176,7 @@
 .create-option {
     position: relative;
     overflow: hidden;
-    transition: all 0.3s;
     border-color: #dee2e6 !important;
-}
-
-.create-option::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 4px;
-    background: #0079c2;
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform 0.3s;
-}
-
-.create-option:hover {
-    border-color: #0079c2 !important;
-    box-shadow: 0 4px 12px rgba(0, 121, 194, 0.15) !important;
-}
-
-.create-option:hover::before {
-    transform: scaleX(1);
 }
 
 .option-icon {
@@ -220,19 +189,16 @@
     justify-content: center;
     color: white;
     font-size: 2rem;
-    transition: transform 0.3s;
 }
 
-.create-option:hover .option-icon {
-    transform: scale(1.05);
+.option-icon.option-icon-secondary {
+    background: #626D72;
 }
 
 .action-button {
-    transition: gap 0.2s;
-}
-
-.create-option:hover .action-button {
-    gap: 0.75rem !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
 }
 
 /* Responsive Design */

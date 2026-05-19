@@ -8,7 +8,6 @@
 
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/workspace.css' %}">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
 {% endblock extra_styles %}
 
 {% block sub_nav %}
@@ -41,7 +40,7 @@
     <div class="hero-stats">
       <div class="stat-card">
         <div class="stat-icon bg-primary">
-          <i class="bi bi-folder2-open"></i>
+          <i class="fa-solid fa-folder-open"></i>
         </div>
         <div class="stat-info">
           <div class="stat-value">
@@ -54,27 +53,27 @@
       </div>
       <div class="stat-card">
         <div class="stat-icon bg-success">
-          <i class="bi bi-flag-fill"></i>
+          <i class="fa-solid fa-flag"></i>
         </div>
         <div class="stat-info">
           <div class="stat-value">
             {{ upcoming_milestones_count|default:"0" }}
           </div>
           <div class="stat-label">
-            Upcoming
+            Upcoming Milestones
           </div>
         </div>
       </div>
       <div class="stat-card">
         <div class="stat-icon bg-warning">
-          <i class="bi bi-clock-history"></i>
+          <i class="fa-solid fa-clock-rotate-left"></i>
         </div>
         <div class="stat-info">
           <div class="stat-value">
             {{ recent_updates_count|default:"0" }}
           </div>
           <div class="stat-label">
-            Recent Updates
+            Updated This Week
           </div>
         </div>
       </div>
@@ -85,9 +84,12 @@
   <section class="my-5 m-3">
     <div class="mb-4">
       <h2 class="section-title">
-        <i class="bi bi-activity"></i>
+        <i class="fa-solid fa-chart-line"></i>
         <span>Recent Activities</span>
       </h2>
+      <p class="text-muted">
+        A snapshot of your most recently updated projects and the milestones coming up across your work.
+      </p>
     </div>
 
     <div class="row g-4">
@@ -97,11 +99,11 @@
           <div class="card-header bg-white border-bottom border-2">
             <div class="d-flex justify-content-between align-items-center">
               <h3 class="h5 mb-0">
-                <i class="bi bi-folder text-primary"></i>
+                <i class="fa-solid fa-folder text-primary"></i>
                 Recent Projects
               </h3>
-              <a href="#" class="btn btn-sm btn-outline-primary">
-                View all <i class="bi bi-arrow-right"></i>
+              <a href="{% url 'project_list' %}" class="btn btn-sm btn-outline-primary">
+                View all <i class="fa-solid fa-arrow-right"></i>
               </a>
             </div>
           </div>
@@ -109,31 +111,35 @@
             {% if recent_projects %}
               <div class="project-list">
                 {% for project in recent_projects %}
-                  <div class="project-item">
+                  <a href="{% url 'project_overview' project.pk %}" class="project-item text-decoration-none">
                     <div class="project-avatar">
-                      <i class="bi bi-folder-fill"></i>
+                      <i class="fa-solid fa-folder"></i>
                     </div>
                     <div class="project-details flex-grow-1">
-                      <a href="#" class="project-name text-decoration-none fw-semibold">{{ project.name }}</a>
+                      <span class="project-name fw-semibold">{{ project.metadata.name }}</span>
                       <div class="project-meta small text-muted d-flex align-items-center gap-2 mt-1">
                         <span class="d-flex align-items-center gap-1">
-                          <i class="bi bi-clock"></i>
+                          <i class="fa-regular fa-clock"></i>
                           Updated {{ project.updated_at|timesince }} ago
                         </span>
-                        <span class="badge bg-secondary">{{ project.status }}</span>
+                        {% if project.metadata.title %}
+                          <span class="text-truncate" style="max-width:160px;" title="{{ project.metadata.title }}">
+                            {{ project.metadata.title }}
+                          </span>
+                        {% endif %}
                       </div>
                     </div>
                     <div class="project-actions">
-                      <button class="btn btn-sm btn-light" title="Quick view">
-                        <i class="bi bi-eye"></i>
-                      </button>
+                      <span class="btn btn-sm btn-light">
+                        <i class="fa-regular fa-eye"></i>
+                      </span>
                     </div>
-                  </div>
+                  </a>
                 {% endfor %}
               </div>
             {% else %}
               <div class="text-center py-5">
-                <i class="bi bi-folder-x text-muted" style="font-size: 4rem;"></i>
+                <i class="fa-regular fa-folder-open text-muted" style="font-size: 4rem;"></i>
                 <p class="fw-semibold mt-3 mb-1">
                   No recent projects
                 </p>
@@ -152,44 +158,44 @@
           <div class="card-header bg-white border-bottom border-2">
             <div class="d-flex justify-content-between align-items-center">
               <h3 class="h5 mb-0">
-                <i class="bi bi-flag text-success"></i>
+                <i class="fa-regular fa-flag text-success"></i>
                 Upcoming Milestones
               </h3>
-              <a href="#" class="btn btn-sm btn-outline-success">
-                View all <i class="bi bi-arrow-right"></i>
+              <a href="{% url 'milestone_list' %}" class="btn btn-sm btn-outline-success">
+                View all <i class="fa-solid fa-arrow-right"></i>
               </a>
             </div>
           </div>
           <div class="card-body">
             {% if upcoming_milestones %}
               <div class="milestone-list">
-                {% for milestone in upcoming_milestones %}
-                  <div class="milestone-item">
-                    <div class="milestone-marker">
-                    </div>
+                {% for ms in upcoming_milestones %}
+                  <a href="{% url 'project_overview' ms.project_pk %}" class="milestone-item text-decoration-none">
+                    <div class="milestone-marker"></div>
                     <div class="milestone-content flex-grow-1">
-                      <a href="#" class="milestone-name text-decoration-none fw-semibold">{{ milestone.name }}</a>
+                      <span class="milestone-name fw-semibold text-dark">{{ ms.name }}</span>
                       <div class="milestone-meta small text-muted mt-1">
                         <span class="d-flex align-items-center gap-1">
-                          <i class="bi bi-folder"></i>
-                          {{ milestone.project.name }}
+                          <i class="fa-solid fa-folder"></i>
+                          {{ ms.project_name }}
                         </span>
                       </div>
                     </div>
-                    <div class="milestone-date">
-                      <span class="badge bg-warning text-dark">{{ milestone.due_date|date:"M d" }}</span>
+                    <div class="milestone-date text-end">
+                      <div class="small text-muted mb-1">Due Date</div>
+                      <span class="badge bg-warning text-dark">{{ ms.date|date:"M d, Y" }}</span>
                     </div>
-                  </div>
+                  </a>
                 {% endfor %}
               </div>
             {% else %}
               <div class="text-center py-5">
-                <i class="bi bi-flag text-muted" style="font-size: 4rem;"></i>
+                <i class="fa-regular fa-flag text-muted" style="font-size: 4rem;"></i>
                 <p class="fw-semibold mt-3 mb-1">
                   No upcoming milestones
                 </p>
                 <p class="text-muted mb-0">
-                  Set milestones to track your progress
+                  Set milestones in your projects to track progress
                 </p>
               </div>
             {% endif %}
@@ -203,81 +209,93 @@
   <section class="my-5 m-3">
     <div class="mb-4">
       <h2 class="section-title">
-        <i class="bi bi-plus-circle"></i>
-        <span>Start a New Project</span>
+        <i class="fa-solid fa-circle-plus"></i>
+        <span>Start New Project</span>
       </h2>
       <p class="text-muted">
-        Choose how you'd like to begin
+        Create a new project by uploading a structured config file or by designing your pipeline interactively with the visual diagram editor.
       </p>
     </div>
 
     <div class="row g-4">
-      <!-- Create from TOML -->
+      <!-- Create from Config -->
       <div class="col-lg-6">
-        <a href="{% url 'config_record_create' %}" class="create-option card h-100 shadow-sm text-decoration-none border-2">
+        <div class="create-option card h-100 shadow-sm border-2">
           <div class="card-body p-4">
-            <div class="option-icon mb-4">
-              <i class="bi bi-file-earmark-code"></i>
-            </div>
+            <a href="{% url 'config_record_create' %}" class="text-decoration-none">
+              <div class="option-icon mb-4">
+                <i class="fa-regular fa-file-code"></i>
+              </div>
+            </a>
             <h3 class="h4 mb-3">
-              From Config File
+              <a href="{% url 'config_record_create' %}" class="text-decoration-none text-dark">From Config File</a>
             </h3>
             <p class="text-muted mb-4">
-              Import your project setup from a TOML file. Perfect for predefined configurations and quick setups.
+              Define your project in a TOML, JSON, or YAML config file and upload it directly. Ideal for teams who manage project definitions in version control and want a repeatable, scriptable intake process.
             </p>
             <div class="d-flex gap-2 flex-wrap mb-4">
               <span class="badge bg-light text-dark border">
-                <i class="bi bi-lightning-charge text-primary"></i>
-                Fast setup
+                <i class="fa-solid fa-file-lines text-primary"></i>
+                Multi-format
               </span>
               <span class="badge bg-light text-dark border">
-                <i class="bi bi-code-square text-primary"></i>
-                Version control friendly
+                <i class="fa-solid fa-pen-to-square text-primary"></i>
+                Online editor
+              </span>
+              <span class="badge bg-light text-dark border">
+                <i class="fa-solid fa-people-group text-primary"></i>
+                Team collaboration
               </span>
             </div>
             <div class="pt-3 border-top">
-              <span class="action-button d-inline-flex align-items-center gap-2 text-primary fw-semibold">
-                <i class="bi bi-upload"></i>
-                Config TOML
-                <i class="bi bi-arrow-right-short"></i>
-              </span>
+              <a href="{% url 'config_record_create' %}" class="action-button text-primary fw-semibold text-decoration-none">
+                <i class="fa-solid fa-upload"></i>
+                Create Config
+                <i class="fa-solid fa-arrow-right"></i>
+              </a>
             </div>
           </div>
-        </a>
+        </div>
       </div>
 
       <!-- Create from Diagram -->
       <div class="col-lg-6">
-        <a href="{% url 'diagram_record_create' %}" class="create-option card h-100 shadow-sm text-decoration-none border-2">
+        <div class="create-option card h-100 shadow-sm border-2">
           <div class="card-body p-4">
-            <div class="option-icon mb-4">
-              <i class="bi bi-diagram-3"></i>
-            </div>
+            <a href="{% url 'diagram_record_create' %}" class="text-decoration-none">
+              <div class="option-icon option-icon-secondary mb-4">
+                <i class="fa-solid fa-diagram-project"></i>
+              </div>
+            </a>
             <h3 class="h4 mb-3">
-              From Visual Diagram
+              <a href="{% url 'diagram_record_create' %}" class="text-decoration-none text-dark">From Visual Diagram</a>
             </h3>
             <p class="text-muted mb-4">
-              Design your project workflow visually. Ideal for complex processes and collaborative planning.
+              Build your project pipeline graphically using the interactive diagram editor. Connect models, datasets, and handoffs on a canvas — great for exploring co-simulation workflows before committing to a config.
             </p>
             <div class="d-flex gap-2 flex-wrap mb-4">
               <span class="badge bg-light text-dark border">
-                <i class="bi bi-eye text-success"></i>
+                <i class="fa-regular fa-eye text-secondary"></i>
                 Visual design
               </span>
               <span class="badge bg-light text-dark border">
-                <i class="bi bi-people text-success"></i>
-                Team friendly
+                <i class="fa-solid fa-hand-pointer text-secondary"></i>
+                Drag-and-drop
+              </span>
+              <span class="badge bg-light text-dark border">
+                <i class="fa-solid fa-diagram-project text-secondary"></i>
+                ReactFlow
               </span>
             </div>
             <div class="pt-3 border-top">
-              <span class="action-button d-inline-flex align-items-center gap-2 text-success fw-semibold">
-                <i class="bi bi-pencil"></i>
+              <a href="{% url 'diagram_record_create' %}" class="action-button text-secondary fw-semibold text-decoration-none">
+                <i class="fa-solid fa-pencil"></i>
                 Create Diagram
-                <i class="bi bi-arrow-right-short"></i>
-              </span>
+                <i class="fa-solid fa-arrow-right"></i>
+              </a>
             </div>
           </div>
-        </a>
+        </div>
       </div>
     </div>
   </section>
