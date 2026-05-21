@@ -4,7 +4,7 @@
 
 **Goal:** Redesign the project overview page with a modern card layout, breadcrumb fix, sidebar Overview link, Public/Private badge, and an HTMX-driven access groups management modal.
 
-**Architecture:** `ProjectOverviewView` is extended to attach collaborator context (group bindings, admin flag) from the `Project` object via `ContentType`. Two new views — `ProjectAccessGroupAddView` and `ProjectAccessGroupRevokeView` — mirror the existing `configloader` equivalents and serve HTMX partial responses. The collaborators partial is a new template at `pipes/project/templates/partials/project-collaborators.html` that the modal renders.
+**Architecture:** `ProjectOverviewView` is extended to attach collaborator context (group bindings, admin flag) from the `Project` object via `ContentType`. Two new views — `ProjectAccessGroupAddView` and `ProjectAccessGroupRevokeView` — mirror the existing `configs` equivalents and serve HTMX partial responses. The collaborators partial is a new template at `pipes/project/templates/partials/project-collaborators.html` that the modal renders.
 
 **Tech Stack:** Django class-based views, Bootstrap 5 cards/modals, HTMX (`hx-post`, `hx-target`, `hx-swap`), Alpine.js (`x-data`, `@htmx:after-request`), Font Awesome icons.
 
@@ -33,7 +33,7 @@
 - Modify: `pipes/project/views/ProjectOverviewView.py`
 - Create: `pipes/project/tests/test_project_overview_view.py`
 
-Context: `ProjectOverviewView` currently just fetches the `Project` by `pk` from the URL path and renders it. We need to attach RBAC context (is the request user an Admin?) and the group bindings so the template can show the Access Groups card and conditionally show the Manage Access button. Mirror the `_collaborators_context` pattern from `pipes/configloader/views/ConfigRecordCreateView.py`.
+Context: `ProjectOverviewView` currently just fetches the `Project` by `pk` from the URL path and renders it. We need to attach RBAC context (is the request user an Admin?) and the group bindings so the template can show the Access Groups card and conditionally show the Manage Access button. Mirror the `_collaborators_context` pattern from `pipes/configs/views/ConfigRecordCreateView.py`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -207,7 +207,7 @@ git commit -m "feat(project): attach collaborator context to ProjectOverviewView
 - Modify: `pipes/project/urls.py`
 - Create: `pipes/project/tests/test_project_access_group_views.py`
 
-Context: These views mirror `ConfigRecordAccessGroupAddView` and `ConfigRecordAccessGroupRevokeView` in `pipes/configloader/views/`. They POST HTMX responses and re-render the `partials/project-collaborators.html` partial. The revoke view must also check that at least one Admin binding remains before deleting (same last-admin guard as the config equivalent).
+Context: These views mirror `ConfigRecordAccessGroupAddView` and `ConfigRecordAccessGroupRevokeView` in `pipes/configs/views/`. They POST HTMX responses and re-render the `partials/project-collaborators.html` partial. The revoke view must also check that at least one Admin binding remains before deleting (same last-admin guard as the config equivalent).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -501,7 +501,7 @@ git commit -m "feat(project): add access group add/revoke views for project"
 **Files:**
 - Create: `pipes/project/templates/partials/project-collaborators.html`
 
-Context: This partial is rendered by both `_render_collaborators_partial` in `ProjectAccessGroupAddView` and by the overview template's modal. It mirrors `pipes/configloader/templates/partials/config-record-collaborators.html` but references `project_access_group_add` and `project_access_group_revoke` URL names. The wrapping `div` must use `id="project-collaborators-panel-body"` as the HTMX swap target.
+Context: This partial is rendered by both `_render_collaborators_partial` in `ProjectAccessGroupAddView` and by the overview template's modal. It mirrors `pipes/configs/templates/partials/config-record-collaborators.html` but references `project_access_group_add` and `project_access_group_revoke` URL names. The wrapping `div` must use `id="project-collaborators-panel-body"` as the HTMX swap target.
 
 - [ ] **Step 1: Create the partial**
 
@@ -739,7 +739,7 @@ git commit -m "feat(project): add Overview link to project left sidebar"
 **Files:**
 - Modify: `pipes/project/templates/project-overview.html`
 
-Context: Replace the current layout with a modern card-based design. Key requirements from ADR 0005 Section 3:
+Context: Replace the current layout with a modern card-based design. Key requirements from ADR 0007 Section 3:
 - Breadcrumb: `Workspace / Projects / Project(<name>)` — already done in template, keep it.
 - Page header: project name (`h4 fw-semibold`), title as muted subtitle, Active/Inactive badge, Public/Private badge (`Project.is_public`), and Manage Access button (Admin only).
 - Left col (`col-lg-8`): Description, Schedule, Milestones, Assumptions, Requirements cards.
@@ -1032,7 +1032,7 @@ git commit -m "feat(project): redesign project overview page with cards, badges,
 
 **Spec coverage check:**
 
-| ADR 0005 §3 requirement | Covered by |
+| ADR 0007 §3 requirement | Covered by |
 |-------------------------|------------|
 | Breadcrumb: Workspace / Projects / Project(`<name>`) | Task 5 template |
 | Overview in left sidebar above Pipeline | Task 4 |

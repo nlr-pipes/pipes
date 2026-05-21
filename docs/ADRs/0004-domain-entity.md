@@ -1,0 +1,570 @@
+# ADR 0004 — Domain Entity Graph
+
+**Date:** 2026-05-20
+**Updated:** 2026-05-21 (Entity + EntityVersion + EntityRelationship as three core domain models;
+Entity.family + Entity.kind drive schema/validator lookup; EntityVersion.metadata is mutable,
+new rows created only on explicit publish; DiagramRecord stores layout + family + entities M2M;
+GroupResourceBinding binds to Entity with downstream inheritance; deletion PROTECT rules;
+OriginRecord.target_entity direct FK to Entity; ConfigRecord.family field added;
+lazy diagram write with prefixed temp IDs; OriginRecord links to root entity only)
+**Status:** Accepted
+
+---
+
+## Context
+
+PIPES currently defines domain concepts as separate Django apps — `project`, `phase`,
+`model`, `modelrun`, `dataset`, `task`, etc. Each app has its own Django model whose
+`metadata` JSONField holds the structured domain data validated by a Pydantic schema.
+Parent-child relationships are expressed as hard-coded FKs between those models.
+
+This design has three problems:
+
+1. **It is PIPES-specific.** A team using a different vocabulary (e.g. IFAC: "Use Case",
+   "Tool", "Dataset") cannot reuse the domain apps. They must either fork PIPES or map
+   their concepts to PIPES names — an artificial constraint.
+
+2. **Config and diagram are disconnected.** `ConfigRecord` stores raw text;
+   `DiagramRecord` stores a ReactFlow JSON blob. There is no shared representation —
+   a change made via config is not reflected in the diagram, and vice versa.
+
+3. **Catalog is fragmented.** `catalogproject`, `catalogmodel`, `catalogdataset` are
+   separate tables for one concept — a published reference entry. Any entity can be
+   published to the catalog as a versioned, immutable snapshot.
+
+This ADR redesigns the domain layer around a generic entity graph, making PIPES
+concept-agnostic at the storage layer. All domain concepts — whether PIPES default or
+contributed (IFAC, etc.) — become rows in `Entity`, `EntityVersion`, and
+`EntityRelationship`. Both `configs` and `diagrams` interact with these tables
+as their shared source of domain truth.
+
+---
+
+## Decision
+
+### 1. New `pipes/domain` App
+
+A new Django app `pipes/domain` owns all core domain models. It is a pure data layer —
+models, migrations, traversal queries, and serializers. No views, no templates.
+Both `configs` and `diagrams` depend on it; it depends on neither.
+
+```
+pipes/
+└── domain/
+    ├── models.py       # Entity, EntityVersion, EntityRelationship
+    ├── admin.py
+    ├── migrations/
+    ├── queries.py      # downstream(), upstream(), reachability_check()
+    └── serializers.py  # to/from ReactFlow JSON, to/from config dict
+```
+
+### 2. Core Domain Models
+
+```python
+class Entity(models.Model):
+    family  = CharField(max_length=100)
+    # Validator family that owns this entity's schema and validation logic.
+    # e.g. "default", "ifac"
+    # Must match a directory under pipes/registry/<family>/
+
+    kind    = CharField(max_length=100)
+    # Concept name within the family.
+    # e.g. "project", "phase", "model" (default family)
+    # e.g. "use_case", "tool", "dataset" (ifac family)
+
+    name    = CharField(max_length=255)
+    # Denormalised from EntityVersion.metadata["name"].
+    # Updated whenever metadata["name"] is changed (on save, not only on version publish).
+    # Used for listings and diagram node labels without requiring a JOIN to EntityVersion.
+
+    created_at  = DateTimeField(auto_now_add=True)
+    created_by  = ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name='+')
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['family', 'kind']),
+        ]
+
+    @property
+    def current_version(self):
+        return self.versions.filter(is_current=True).first()
+
+
+class EntityVersion(models.Model):
+    entity      = ForeignKey(Entity, on_delete=models.CASCADE, related_name='versions')
+    version     = PositiveIntegerField()
+    # Monotonically increasing per entity. v1 is the first version.
+
+    schema_version = CharField(max_length=20, default='v1')
+    # Version string shared by both the schema and validator used to create this snapshot.
+    # e.g. "v1", "v2"
+    # Combined with entity.family and entity.kind, gives the full lookup path:
+    #   Schema:    pipes.registry.{family}.schemas.{kind}.{schema_version}
+    #   Validator: pipes.registry.{family}.validators.{kind}.{schema_version}
+    # Schema and validator always share the same version string — they are not versioned
+    # independently. A new schema_version means both schema and validator changed together.
+
+    metadata    = JSONField()
+    # Validated against the schema at schema_version.
+    # Mutable — saved directly on diagram edit or config re-submission.
+    # A new EntityVersion row is created only on explicit user publish action.
+
+    is_current  = BooleanField(default=True)
+    # Exactly one EntityVersion per Entity has is_current=True at any time.
+    # Creating a new version sets is_current=True on the new row and
+    # False on all previous rows for that entity.
+
+    created_at  = DateTimeField(auto_now_add=True)
+    created_by  = ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name='+')
+    note        = TextField(blank=True)
+    # Describes what changed in this version.
+
+    class Meta:
+        unique_together = [('entity', 'version')]
+        indexes = [
+            models.Index(fields=['entity', 'is_current']),
+        ]
+
+
+class EntityRelationship(models.Model):
+    source  = ForeignKey(Entity, on_delete=models.PROTECT, related_name='outgoing_relationships')
+    target  = ForeignKey(Entity, on_delete=models.PROTECT, related_name='incoming_relationships')
+    label   = CharField(max_length=100, blank=True, default='')
+    # Optional free-form label describing the connection.
+    # e.g. "phase_of", "data_flows_to", "depends_on"
+    # Set by the user when drawing edges in the diagram editor.
+    # Config-created relationships carry no label — structure is implied by nesting.
+    # No controlled vocabulary — any string is valid.
+    # Relationships point to Entity, not EntityVersion — they are version-agnostic.
+    # An entity stays in the same graph position across all its versions.
+
+    created_at  = DateTimeField(auto_now_add=True)
+    created_by  = ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name='+')
+
+    class Meta:
+        unique_together = [('source', 'target')]
+        # One relationship per source→target pair. Label is a property of that edge, not a discriminator.
+        indexes = [
+            models.Index(fields=['source', 'label']),
+            models.Index(fields=['target', 'label']),
+        ]
+```
+
+### 3. EntityVersion Versioning
+
+Versioning on `EntityVersion` is **explicit and user-initiated**. A new `EntityVersion` is a
+deliberate user action — "publish v2" — not triggered automatically by saves.
+Graph structure (relationships) is version-agnostic — all versions of an entity share
+the same position in the graph.
+
+**Version lifecycle:**
+- Creating an entity creates `EntityVersion(version=1, is_current=True)`.
+- **Saving metadata** (via diagram edit or config submission) mutates `EntityVersion.metadata`
+  directly on the current version. No new row is created on save.
+- **Publishing a new version** (explicit user action on the entity detail page): sets
+  `is_current=False` on all existing `EntityVersion` rows for that entity, creates
+  `EntityVersion(version=N+1, is_current=True)` with a copy of the current metadata as a
+  starting point. The user may add a `note` describing what changed.
+- The diagram always renders `is_current=True` versions by default. Viewing a specific
+  historical version is a future feature.
+
+**What versioning is not:** versioning is not an audit log of every save. It is a
+deliberate publication of a named state — "v2 of this model, with updated date ranges."
+Automatic change history is out of scope for this ADR.
+
+### 4. Graph Is a DAG
+
+The entity graph is a **directed acyclic graph (DAG)**. Cycles are not expected and must
+not be introduced. The application enforces this at write time: before creating an
+`EntityRelationship`, a reachability check confirms that `target` cannot already reach
+`source` through any existing path. PostgreSQL recursive CTEs are used for this check
+and for all traversal queries.
+
+```sql
+-- Downstream traversal (find all descendants of a root entity)
+WITH RECURSIVE downstream AS (
+    SELECT target_id AS entity_id
+    FROM domain_entityrelationship
+    WHERE source_id = %(root)s
+    UNION ALL
+    SELECT er.target_id
+    FROM domain_entityrelationship er
+    JOIN downstream d ON er.source_id = d.entity_id
+)
+SELECT * FROM domain_entity WHERE id IN (SELECT entity_id FROM downstream);
+
+-- Upstream traversal (find all ancestors of a root entity)
+WITH RECURSIVE upstream AS (
+    SELECT source_id AS entity_id
+    FROM domain_entityrelationship
+    WHERE target_id = %(root)s
+    UNION ALL
+    SELECT er.source_id
+    FROM domain_entityrelationship er
+    JOIN upstream u ON er.target_id = u.entity_id
+)
+SELECT * FROM domain_entity WHERE id IN (SELECT entity_id FROM upstream);
+```
+
+These traversals underpin impact analysis during update validation (deferred to a future
+ADR) and diagram subgraph queries.
+
+**`queries.py` API:**
+
+```python
+def downstream(entity: Entity) -> QuerySet[Entity]:
+    # Returns all entities reachable from entity via outgoing relationships.
+    # Used by: diagrams (subgraph render), access control (inherited permissions).
+
+def upstream(entity: Entity) -> QuerySet[Entity]:
+    # Returns all entities that can reach entity via outgoing relationships.
+    # Used by: access control (resolve inherited permissions from ancestors).
+
+def reachability_check(source: Entity, target: Entity) -> bool:
+    # Returns True if target can already reach source through any existing path.
+    # Used by: configs and diagrams before creating a new EntityRelationship,
+    # to enforce the DAG invariant (reject if True — would introduce a cycle).
+
+def ancestors_with_bindings(entity: Entity, user: User) -> QuerySet[Entity]:
+    # Returns all ancestor entities (via upstream()) that have a GroupResourceBinding
+    # or UserResourceBinding for the given user.
+    # Used by: access control to resolve inherited permissions.
+```
+
+All functions use PostgreSQL recursive CTEs. Results are QuerySets — lazy and chainable by callers.
+
+### 5. Config and Diagram as Dual Interfaces
+
+`ConfigRecord` and `DiagramRecord` are both interfaces into the domain entity graph —
+neither owns domain data.
+
+```
+ConfigRecord (raw text)        DiagramRecord (layout JSON)
+      ↓ parse + validate               ↓ decompose
+      ↓                                ↓
+  Entity + EntityVersion                      ↓
+  + EntityRelationship  ←──── single source of truth
+      ↑                                ↑
+      ↑ generate skeleton              ↑ serialize nodes + edges
+ConfigRecord (read)            DiagramRecord (read)
+```
+
+**Write path — Config → Domain:**
+1. `ConfigRecord` stores raw TOML/JSON/YAML text (audit + re-validation).
+   `ConfigRecord.family` is selected by the user in the UI at creation time (e.g. `"default"`, `"ifac"`)
+   and stored on the record. It determines which family's schema and validator are used on submit.
+   This mirrors `DiagramRecord.family`.
+2. Submit is only allowed when `ConfigRecord.status` is not `submitted` — re-submission of an already-submitted config is rejected. Update via config is deferred to a future ADR.
+3. On submit, `configs` parses and validates via `registry/<family>`.
+4. `ValidationResult.resources` contains the validated entity tree.
+5. The submit path creates `Entity` + `EntityVersion(v1)` + `EntityRelationship` rows.
+6. `OriginRecord` links the `ConfigRecord` to the root `Entity` created (e.g. `Entity(kind="project")`).
+   Downstream entities (phases, models, datasets) are discoverable via `EntityRelationship`
+   traversal from the root — no separate `OriginRecord` per downstream entity.
+
+**Write path — Diagram → Domain:**
+1. User edits the ReactFlow diagram (add/remove nodes, draw edges, edit metadata).
+2. New nodes added to the canvas are not persisted immediately — they exist only in frontend
+   state until the user saves (lazy write).
+3. New nodes carry a prefixed temporary ID (e.g. `"new_<uuid>"`) generated by the frontend.
+   Existing entities carry their real `Entity` PK as the node ID.
+4. On save, the frontend posts the full ReactFlow JSON to the `diagrams` save endpoint.
+5. The backend reconciles the payload:
+   - Nodes with a real PK → existing entities: update layout, sync metadata if changed
+   - Nodes with `"new_"` prefix → create `Entity` + `EntityVersion(v1)`, assign real PK
+6. The backend response returns a mapping of temporary IDs → real PKs so the frontend
+   can replace temporary IDs in its local state.
+7. Nodes present in the previous save but absent from the new payload are permanently deleted —
+   the `Entity` and all its `EntityVersion` rows are removed from the domain. This is subject
+   to the PROTECT rules in §12: if the entity has downstream entities or a `CatalogEntry`,
+   deletion is blocked and the backend returns an error identifying which nodes could not be
+   removed. The diagram save is otherwise committed; only the blocked deletions are reported.
+8. Layout (positions, styles) is stored in `DiagramRecord.layout`. No domain data in `DiagramRecord`.
+9. `OriginRecord(source=DiagramRecord, target=Entity)` is created on the first save that
+   produces a root entity, linking the diagram to the entity it created. Navigation from
+   entity → diagram and diagram → entity goes through `OriginRecord`. No FK on `DiagramRecord`
+   itself — the association pattern is identical to the config path.
+
+**Read path — Domain → Diagram:**
+1. Query `Entity` + current `EntityVersion` (`is_current=True`) + `EntityRelationship`
+   for the subgraph in scope.
+2. Join with `DiagramRecord.layout` for visual props.
+3. Serialize to ReactFlow JSON: entities → nodes, relationships → edges.
+
+**Read path — Domain → Config skeleton:**
+`SkeletonView` (in `registry`) introspects Pydantic schemas to generate a config skeleton
+from a `ConfigTemplate`. See ADR 0006 §13.
+
+### 6. DiagramRecord Revised
+
+`DiagramRecord` stays in `pipes/diagrams` but is revised — it stores only the
+visual layout overlay. Domain data is read from `Entity`/`EntityVersion`/`EntityRelationship`.
+
+```python
+class DiagramRecord(models.Model):
+    name     = CharField(max_length=255)
+    family   = CharField(max_length=100)
+    # The validator family this diagram belongs to. e.g. "default", "ifac".
+    # All nodes on this canvas must be entities from this family.
+    # Determines which node kinds are available in the palette.
+
+    entities = ManyToManyField("domain.Entity", blank=True)
+    # Explicit set of entities on this canvas. Managed by the diagram save endpoint:
+    # added when a node is saved, removed when a node is deleted from the canvas.
+
+    layout  = JSONField(default=dict)
+    # Structure:
+    # {
+    #   "nodes": {"<entity_id>": {"x": 0, "y": 0, "width": 200, ...}},
+    #   "edges": {"<relationship_id>": {"animated": false, "style": {}, ...}}
+    # }
+    # Keys are entity/relationship PKs. Domain data is read from domain app tables.
+    # Diagram always renders is_current=True EntityVersion for each entity.
+
+    created_at  = DateTimeField(auto_now_add=True)
+    created_by  = ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name='+')
+    updated_at  = DateTimeField(auto_now=True)
+    updated_by  = ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name='+')
+```
+
+**Node palette:** The diagram editor dynamically loads the available node kinds for the diagram's `family` from the registry API at open time. The registry returns all `ValidatorEntry` rows for the family, giving the frontend the list of `kind` values to offer in the palette (e.g. `"project"`, `"phase"`, `"model"` for `family="default"`). No palette config is baked into the frontend.
+
+The ReactFlow serialization assembles the full diagram on read:
+
+```python
+# pipes/domain/serializers.py
+
+def serialize_diagram(diagram: DiagramRecord) -> dict:
+    # Always use current versions; entity scope derived from diagram.entities M2M
+    entity_ids = list(diagram.entities.values_list('id', flat=True))
+    versions = EntityVersion.objects.filter(
+        entity_id__in=entity_ids,
+        is_current=True,
+    ).select_related('entity')
+    relationships = EntityRelationship.objects.filter(
+        source_id__in=entity_ids,
+        target_id__in=entity_ids,
+    ).values()
+    layout = diagram.layout
+
+    nodes = [
+        {
+            "id": str(v.entity_id),
+            "type": v.entity.kind,
+            "position": {
+                "x": layout.get("nodes", {}).get(str(v.entity_id), {}).get("x", 0),
+                "y": layout.get("nodes", {}).get(str(v.entity_id), {}).get("y", 0),
+            },
+            "data": {**v.metadata, "_version": v.version},
+        }
+        for v in versions
+    ]
+    edges = [
+        {
+            "id": str(r["id"]),
+            "source": str(r["source_id"]),
+            "target": str(r["target_id"]),
+            "label": r["label"],
+            **layout.get("edges", {}).get(str(r["id"]), {}),
+        }
+        for r in relationships
+    ]
+    return {"nodes": nodes, "edges": edges}
+```
+
+### 7. Family + Kind + Schema Version → Schema + Validator Lookup
+
+The `(family, kind, schema_version)` tuple on `EntityVersion` is the full key used to
+look up the Pydantic schema and validator class in `registry/<family>/`. Schema and validator
+always share the same version string — they are not versioned independently.
+
+**Directory structure** (versioned by subdirectory):
+
+```
+pipes/registry/default/
+    schemas/
+        project/
+            v1.py    # ProjectSchemaV1
+            v2.py    # ProjectSchemaV2 — added when schema evolves
+        phase/
+            v1.py
+        model/
+            v1.py
+    validators/
+        project/
+            v1.py    # ProjectValidatorV1
+            v2.py    # ProjectValidatorV2
+        phase/
+            v1.py
+        model/
+            v1.py
+```
+
+**Lookup path:**
+```python
+# Schema:    pipes.registry.{family}.schemas.{kind}.{schema_version}
+# Validator: pipes.registry.{family}.validators.{kind}.{schema_version}
+
+# Examples:
+# entity.family="default", entity.kind="project", schema_version="v1"
+from pipes.registry.default.schemas.project.v1 import ProjectSchemaV1
+from pipes.registry.default.validators.project.v1 import ProjectValidatorV1
+
+# entity.family="ifac", entity.kind="use_case", schema_version="v1"
+from pipes.registry.ifac.schemas.use_case.v1 import UseCaseSchemaV1
+```
+
+An `EntityVersion` always records which `schema_version` was used, so historical records
+can be re-validated or re-interpreted against the exact schema they were created with —
+even after newer versions have been introduced.
+
+### 8. Concept Mapping (Default ↔ IFAC Example)
+
+Different families use different names for equivalent concepts. The mapping is
+documentation, not enforced by PIPES:
+
+| PIPES Default | IFAC | Role in graph |
+|---|---|---|
+| project | use_case | root entity |
+| phase | — | (no equivalent) |
+| model | tool | computational unit |
+| dataset | dataset | data artifact |
+| task | — | (no equivalent) |
+
+IFAC entities have `family="ifac"` and `kind="use_case"`, `"tool"`, etc.
+They coexist in the same tables as default entities with no conflict.
+
+### 9. Catalog — Versioned Snapshots of EntityVersion
+
+Catalog entries are versioned, immutable snapshots of a specific `EntityVersion` at the
+moment of publication. They live in `pipes/catalog`. The former `catalogproject`,
+`catalogmodel`, and `catalogdataset` apps have been removed.
+
+```python
+class CatalogEntry(models.Model):
+    entity_version = ForeignKey(
+        "domain.EntityVersion",
+        on_delete=models.PROTECT,
+        related_name="catalog_entries",
+    )
+    # The specific workspace version being published.
+    # e.g. publishing EntityVersion(entity=model_A, version=2) as catalog v1.
+
+    entity = ForeignKey(
+        "domain.Entity",
+        on_delete=models.CASCADE,
+        related_name="catalog_entries",
+    )
+    # Denormalised from entity_version.entity for use in unique_together and ordering.
+    # Must always equal entity_version.entity — enforced in save().
+
+    catalog_version = PositiveIntegerField()
+    # Monotonically increasing per entity. Independent of EntityVersion.version.
+    # e.g. entity workspace v3 published as catalog v2.
+
+    published_at = DateTimeField(auto_now_add=True)
+    published_by = ForeignKey(
+        User, null=True, on_delete=models.SET_NULL, related_name='+'
+    )
+    note         = TextField(blank=True)
+    # Release notes for this catalog publication.
+
+    class Meta:
+        unique_together = [('entity', 'catalog_version')]
+        ordering = ['entity', '-catalog_version']
+```
+
+**Publication rules:**
+- Publishing snapshots a specific `EntityVersion` — the `Entity` and `EntityVersion`
+  rows are never modified.
+- `CatalogEntry` rows are immutable after creation.
+- Deleting an `EntityVersion` is blocked (`PROTECT`) if a `CatalogEntry` references it.
+- Catalog listing filters by `entity_version__entity__family` and
+  `entity_version__entity__kind`. Latest catalog version per entity is the default view.
+
+### 10. `OriginRecord` Target Updated
+
+`OriginRecord` in `pipes/origins` currently links a `ConfigRecord` to a `Project`.
+The target becomes `Entity`:
+
+```python
+# Before: OriginRecord → target: Project (via ContentType)
+# After:  OriginRecord → target: Entity (direct FK)
+
+class OriginRecord(models.Model):
+    ...
+    target_entity = ForeignKey(
+        "domain.Entity",
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="origin_records",
+    )
+```
+
+### 11. Access Control on Domain Entities
+
+`GroupResourceBinding` (ContentType + GenericFK) supports three bindable resource types:
+
+| Resource | Semantics |
+|---|---|
+| `Entity` | Covers all `EntityVersion` rows for that entity; access automatically extends to all downstream entities (phases, models, datasets) via downstream CTE traversal |
+| `ConfigRecord` | Covers that specific config record |
+| `DiagramRecord` | Covers that specific diagram |
+
+**Per-entity access:** Access is bound to any `Entity` row regardless of `kind`. A group can be bound at the project level, phase level, or any other entity. Each entity gets its own explicit group bindings — there is no standing "access all entities of a kind" scope.
+
+**Auto-binding on submit:** When a `ConfigRecord` is submitted and creates a new root `Entity`, the submitter is automatically bound as Admin via `UserResourceBinding` on the new entity. The submitter then explicitly adds `GroupResourceBinding` rows to share with others.
+
+**Downstream inheritance:** Access bound to an `Entity` automatically covers all entities reachable via downstream CTE traversal from that entity. The access check for any entity is: "does the caller have a binding on this entity, or on any ancestor entity reachable upstream?"
+
+**Independent binding scopes:** `ConfigRecord` and `DiagramRecord` bindings are independent of `Entity` bindings. A user may have access to a config but not yet the entity it created (before submission), or access to an entity but not the diagram that rendered it.
+
+### 12. Entity Deletion Rules
+
+Deletion of an `Entity` is blocked in two cases:
+
+- **Related entities exist** — `EntityRelationship.source` and `EntityRelationship.target` are both `PROTECT`. Deletion is blocked if the entity appears as either a source or target in any relationship. All relationships involving the entity must be removed first.
+- **CatalogEntry exists** — if any `CatalogEntry` references an `EntityVersion` of this entity, deletion is blocked (`PROTECT`). Published catalog entries are immutable anchors.
+
+`OriginRecord.target_entity` uses `SET_NULL` — if an entity is deleted (after all blocks are cleared), the `OriginRecord` is left in place with `target_entity=None`. The config record remains as a historical record; any UI link to the entity will encounter a 404.
+
+### 13. Migration Strategy
+
+Existing domain apps are not deleted immediately. Migration happens in phases:
+
+**Phase 1 — Additive:** `pipes/domain` is added. Existing domain apps remain unchanged.
+New config submissions dual-write to both old tables and new `Entity`/`EntityVersion` rows.
+
+**Phase 2 — Cutover:** All reads switch to `Entity`/`EntityVersion`/`EntityRelationship`.
+Old domain app tables become read-only legacy.
+
+**Phase 3 — Cleanup:** Old domain app models and tables are removed. Domain apps
+(`project`, `phase`, `model`, etc.) become views/templates/URLs only, or are consolidated.
+
+---
+
+## Consequences
+
+- `pipes/domain` is a new Django app added to `INSTALLED_APPS` with no views or templates.
+- `Entity`, `EntityVersion`, `EntityRelationship` replace per-concept domain models.
+  All domain data lives in three tables instead of many.
+- `Entity.kind` names the concept — e.g. `"project"`, `"phase"`, `"use_case"`.
+- `EntityRelationship` uses `source`/`target`/`label` (not `parent`/`child`/`role`) —
+  neutral naming covers both hierarchical edges (`phase_of`) and lateral flow edges
+  (`data_flows_to`). Relationships are version-agnostic: all versions of an entity
+  share the same graph position.
+- `DiagramRecord` is revised to store layout only; domain data read from `domain` tables.
+  Diagram always renders `is_current=True` `EntityVersion` by default.
+- `configs` writes to `Entity`/`EntityVersion`/`EntityRelationship` on submit.
+- Both `configs` and `diagrams` import from `pipes.domain`.
+- Changes via config are immediately visible in the diagram and vice versa.
+- Traversal queries use PostgreSQL recursive CTEs. The graph is a DAG — cycles rejected
+  at write time.
+- New domain concepts require no Django model changes — only a new family directory under
+  `pipes/registry/`.
+- `OriginRecord` target changes from `Project` to `Entity`.
+- `pipes/catalog` holds `CatalogEntry` which links to a specific `EntityVersion`. The former
+  `catalogproject`, `catalogmodel`, and `catalogdataset` apps have been removed.
+- Existing domain app models are migrated in phases — see §13.
+- Update validation (DAG traversal for impact analysis, ReactFlow highlighting) is
+  deferred to a future ADR.

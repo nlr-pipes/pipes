@@ -1,10 +1,10 @@
-# Config Intake (ADR 0004) Implementation Plan
+# Config Intake (ADR 0005) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Implement the full config intake system per ADR 0004 — `IntakeRecord` provenance, `ConfigRecord`/`DiagramRecord` state machine + RBAC + `note` field, the submit/validate APIs, and workspace listing with two-phase access.
+**Goal:** Implement the full config origin system per ADR 0005 — `OriginRecord` provenance, `ConfigRecord`/`DiagramRecord` state machine + RBAC + `note` field, the submit/validate APIs, and workspace listing with two-phase access.
 
-**Architecture:** A new `pipes/intake` app owns the generic `IntakeRecord` model. `ConfigRecord` and `DiagramRecord` gain `status` + `note` fields and become full RBAC resources. The config submit API is a single atomic transaction: parse → validate → save `ConfigRecord` as `SUBMITTED` → create target resources → write `IntakeRecord`. The workspace listing unions explicit bindings with inferred access via `IntakeRecord`.
+**Architecture:** A new `pipes/origins` app owns the generic `OriginRecord` model. `ConfigRecord` and `DiagramRecord` gain `status` + `note` fields and become full RBAC resources. The config submit API is a single atomic transaction: parse → validate → save `ConfigRecord` as `SUBMITTED` → create target resources → write `OriginRecord`. The workspace listing unions explicit bindings with inferred access via `OriginRecord`.
 
 **Tech Stack:** Django 5, DRF, Pydantic v2, PostgreSQL, `django.contrib.contenttypes` (GenericForeignKey), `django.db.transaction`
 
@@ -14,7 +14,7 @@
 
 This plan covers six independent subsystems implemented in order:
 
-1. `pipes/intake` app — `IntakeRecord` model
+1. `pipes/origins` app — `OriginRecord` model
 2. `ConfigRecord` + `DiagramRecord` model changes
 3. `ConfigValidator` — `type` discriminator + project/catalog routing
 4. Submit + validate APIs
@@ -32,70 +32,68 @@ docker compose exec app python manage.py test pipes --settings pipes.settings.lo
 
 | File | Action | Purpose |
 |------|--------|---------|
-| `pipes/intake/__init__.py` | Create | App package |
-| `pipes/intake/apps.py` | Create | AppConfig |
-| `pipes/intake/models.py` | Create | `IntakeRecord` generic model |
-| `pipes/intake/admin.py` | Create | Django admin registration |
-| `pipes/intake/migrations/__init__.py` | Create | Migrations package |
-| `pipes/intake/tests/__init__.py` | Create | Tests package |
-| `pipes/intake/tests/test_intake_record.py` | Create | IntakeRecord model tests |
-| `pipes/project/models.py` | Modify | Remove `SourceBinding`; keep `Project` |
-| `pipes/project/migrations/000X_remove_sourcebinding.py` | Create | Drop SourceBinding table |
-| `pipes/intake/migrations/0001_initial.py` | Create | IntakeRecord table |
-| `pipes/configloader/models.py` | Modify | Add `status`, `note` to `ConfigRecord` |
-| `pipes/configloader/migrations/000X_configrecord_status_note.py` | Create | Add status+note fields |
-| `pipes/diagrambuilder/models.py` | Modify | Add `status`, `note` to `DiagramRecord` |
-| `pipes/diagrambuilder/migrations/000X_diagramrecord_status_note.py` | Create | Add status+note fields |
-| `pipes/configloader/tests/test_configrecord_model.py` | Create | ConfigRecord state machine tests |
-| `pipes/configloader/validator.py` | Modify | Add `type` discriminator, catalog routing |
-| `pipes/configloader/tests/test_validator.py` | Create | Validator routing tests |
-| `pipes/configloader/apis/ConfigSubmitAPI.py` | Create | Atomic submit endpoint |
-| `pipes/configloader/apis/ConfigValidateAPI.py` | Create | Validate-only endpoint |
-| `pipes/configloader/apis/__init__.py` | Modify | Export new API classes |
-| `pipes/configloader/urls.py` | Modify | Wire new URLs, remove old ones |
-| `pipes/configloader/tests/test_submit_api.py` | Create | Submit API integration tests |
-| `pipes/configloader/tests/test_validate_api.py` | Create | Validate API tests |
-| `pipes/configloader/signals.py` | Create | Auto `UserResourceBinding` on `ConfigRecord` save |
-| `pipes/configloader/apps.py` | Modify | Connect signals |
-| `pipes/diagrambuilder/signals.py` | Create | Auto `UserResourceBinding` on `DiagramRecord` save |
-| `pipes/diagrambuilder/apps.py` | Modify | Connect signals |
-| `pipes/configloader/tests/test_rbac.py` | Create | RBAC auto-binding tests |
+| `pipes/origins/__init__.py` | Create | App package |
+| `pipes/origins/apps.py` | Create | AppConfig |
+| `pipes/origins/models.py` | Create | `OriginRecord` generic model |
+| `pipes/origins/admin.py` | Create | Django admin registration |
+| `pipes/origins/migrations/__init__.py` | Create | Migrations package |
+| `pipes/origins/tests/__init__.py` | Create | Tests package |
+| `pipes/origins/tests/test_origin_record.py` | Create | OriginRecord model tests |
+| `pipes/origins/migrations/0001_initial.py` | Create | OriginRecord table |
+| `pipes/configs/models.py` | Modify | Add `status`, `note` to `ConfigRecord` |
+| `pipes/configs/migrations/000X_configrecord_status_note.py` | Create | Add status+note fields |
+| `pipes/diagrams/models.py` | Modify | Add `status`, `note` to `DiagramRecord` |
+| `pipes/diagrams/migrations/000X_diagramrecord_status_note.py` | Create | Add status+note fields |
+| `pipes/configs/tests/test_configrecord_model.py` | Create | ConfigRecord state machine tests |
+| `pipes/configs/validator.py` | Modify | Add `type` discriminator, catalog routing |
+| `pipes/configs/tests/test_validator.py` | Create | Validator routing tests |
+| `pipes/configs/apis/ConfigSubmitAPI.py` | Create | Atomic submit endpoint |
+| `pipes/configs/apis/ConfigValidateAPI.py` | Create | Validate-only endpoint |
+| `pipes/configs/apis/__init__.py` | Modify | Export new API classes |
+| `pipes/configs/urls.py` | Modify | Wire new URLs, remove old ones |
+| `pipes/configs/tests/test_submit_api.py` | Create | Submit API integration tests |
+| `pipes/configs/tests/test_validate_api.py` | Create | Validate API tests |
+| `pipes/configs/signals.py` | Create | Auto `UserResourceBinding` on `ConfigRecord` save |
+| `pipes/configs/apps.py` | Modify | Connect signals |
+| `pipes/diagrams/signals.py` | Create | Auto `UserResourceBinding` on `DiagramRecord` save |
+| `pipes/diagrams/apps.py` | Modify | Connect signals |
+| `pipes/configs/tests/test_rbac.py` | Create | RBAC auto-binding tests |
 | `pipes/workspace/views/ConfigRecordListView.py` | Create | Workspace config listing |
 | `pipes/workspace/templates/config-list.html` | Create | Config list template |
 | `pipes/workspace/urls.py` | Modify | Add `/workspace/config/` URL |
 | `pipes/workspace/tests/__init__.py` | Create | Tests package |
 | `pipes/workspace/tests/test_config_list.py` | Create | Two-phase access listing tests |
-| `pipes/settings/base.py` | Modify | Add `pipes.intake` to `INSTALLED_APPS` |
+| `pipes/settings/base.py` | Modify | Add `pipes.origins` to `INSTALLED_APPS` |
 
 ---
 
-## Task 1: Create `pipes/intake` app with `IntakeRecord` model
+## Task 1: Create `pipes/origins` app with `OriginRecord` model
 
 **Files:**
-- Create: `pipes/intake/__init__.py`
-- Create: `pipes/intake/apps.py`
-- Create: `pipes/intake/models.py`
-- Create: `pipes/intake/admin.py`
-- Create: `pipes/intake/migrations/__init__.py`
-- Create: `pipes/intake/tests/__init__.py`
-- Create: `pipes/intake/tests/test_intake_record.py`
+- Create: `pipes/origins/__init__.py`
+- Create: `pipes/origins/apps.py`
+- Create: `pipes/origins/models.py`
+- Create: `pipes/origins/admin.py`
+- Create: `pipes/origins/migrations/__init__.py`
+- Create: `pipes/origins/tests/__init__.py`
+- Create: `pipes/origins/tests/test_origin_record.py`
 - Modify: `pipes/settings/base.py`
 
-- [ ] **Step 1: Write failing tests for IntakeRecord**
+- [ ] **Step 1: Write failing tests for OriginRecord**
 
-Create `pipes/intake/tests/test_intake_record.py`:
+Create `pipes/origins/tests/test_origin_record.py`:
 
 ```python
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 
-from pipes.intake.models import IntakeRecord
+from pipes.origins.models import OriginRecord
 from pipes.project.models import Project
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
-class IntakeRecordTest(TestCase):
+class OriginRecordTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username='tester', password='pass')
@@ -115,10 +113,10 @@ class IntakeRecordTest(TestCase):
             created_by=self.user,
         )
 
-    def test_create_intake_record(self):
+    def test_create_origin_record(self):
         ct_config = ContentType.objects.get_for_model(ConfigRecord)
         ct_project = ContentType.objects.get_for_model(Project)
-        record = IntakeRecord.objects.create(
+        record = OriginRecord.objects.create(
             source_content_type=ct_config,
             source_object_id=self.config.pk,
             target_content_type=ct_project,
@@ -131,7 +129,7 @@ class IntakeRecordTest(TestCase):
     def test_target_uniqueness(self):
         ct_config = ContentType.objects.get_for_model(ConfigRecord)
         ct_project = ContentType.objects.get_for_model(Project)
-        IntakeRecord.objects.create(
+        OriginRecord.objects.create(
             source_content_type=ct_config,
             source_object_id=self.config.pk,
             target_content_type=ct_project,
@@ -140,7 +138,7 @@ class IntakeRecordTest(TestCase):
         )
         config2 = ConfigRecord.objects.create(name='cfg2', format='JSON', created_by=self.user)
         with self.assertRaises(Exception):
-            IntakeRecord.objects.create(
+            OriginRecord.objects.create(
                 source_content_type=ct_config,
                 source_object_id=config2.pk,
                 target_content_type=ct_project,
@@ -151,14 +149,14 @@ class IntakeRecordTest(TestCase):
     def test_query_what_created_project(self):
         ct_config = ContentType.objects.get_for_model(ConfigRecord)
         ct_project = ContentType.objects.get_for_model(Project)
-        IntakeRecord.objects.create(
+        OriginRecord.objects.create(
             source_content_type=ct_config,
             source_object_id=self.config.pk,
             target_content_type=ct_project,
             target_object_id=self.project.pk,
             created_by=self.user,
         )
-        record = IntakeRecord.objects.get(
+        record = OriginRecord.objects.get(
             target_content_type=ct_project,
             target_object_id=self.project.pk,
         )
@@ -167,14 +165,14 @@ class IntakeRecordTest(TestCase):
     def test_query_what_did_config_create(self):
         ct_config = ContentType.objects.get_for_model(ConfigRecord)
         ct_project = ContentType.objects.get_for_model(Project)
-        IntakeRecord.objects.create(
+        OriginRecord.objects.create(
             source_content_type=ct_config,
             source_object_id=self.config.pk,
             target_content_type=ct_project,
             target_object_id=self.project.pk,
             created_by=self.user,
         )
-        records = IntakeRecord.objects.filter(
+        records = OriginRecord.objects.filter(
             source_content_type=ct_config,
             source_object_id=self.config.pk,
         )
@@ -182,32 +180,32 @@ class IntakeRecordTest(TestCase):
         self.assertEqual(records.first().target, self.project)
 ```
 
-- [ ] **Step 2: Run tests — expect failure (IntakeRecord does not exist)**
+- [ ] **Step 2: Run tests — expect failure (OriginRecord does not exist)**
 
 ```bash
-docker compose exec app python manage.py test pipes.intake.tests.test_intake_record --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.origins.tests.test_origin_record --settings pipes.settings.local
 ```
 Expected: `ModuleNotFoundError` or `ImportError`
 
 - [ ] **Step 3: Create the app files**
 
-`pipes/intake/__init__.py` — empty file.
+`pipes/origins/__init__.py` — empty file.
 
-`pipes/intake/apps.py`:
+`pipes/origins/apps.py`:
 ```python
 from django.apps import AppConfig
 
 
-class IntakeConfig(AppConfig):
-    name = 'pipes.intake'
-    verbose_name = 'Intake'
+class OriginsConfig(AppConfig):
+    name = 'pipes.registry'
+    verbose_name = 'Origins'
 ```
 
-`pipes/intake/migrations/__init__.py` — empty file.
+`pipes/origins/migrations/__init__.py` — empty file.
 
-`pipes/intake/tests/__init__.py` — empty file.
+`pipes/origins/tests/__init__.py` — empty file.
 
-`pipes/intake/models.py`:
+`pipes/origins/models.py`:
 ```python
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.fields import GenericForeignKey
@@ -215,7 +213,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import models
 
 
-class IntakeRecord(models.Model):
+class OriginRecord(models.Model):
     source_content_type = models.ForeignKey(
         ContentType,
         on_delete=models.CASCADE,
@@ -245,9 +243,9 @@ class IntakeRecord(models.Model):
     )
 
     class Meta:
-        verbose_name = 'Intake Record'
-        verbose_name_plural = 'Intake Records'
-        db_table = 'pipes_intake_records'
+        verbose_name = 'Origin Record'
+        verbose_name_plural = 'Origin Records'
+        db_table = 'pipes_origin_records'
         unique_together = ('target_content_type', 'target_object_id')
         indexes = [
             models.Index(fields=['source_content_type', 'source_object_id']),
@@ -258,58 +256,44 @@ class IntakeRecord(models.Model):
         return f"{self.source_content_type.model}:{self.source_object_id} → {self.target_content_type.model}:{self.target_object_id}"
 ```
 
-`pipes/intake/admin.py`:
+`pipes/origins/admin.py`:
 ```python
 from django.contrib import admin
-from .models import IntakeRecord
+from .models import OriginRecord
 
 
-@admin.register(IntakeRecord)
-class IntakeRecordAdmin(admin.ModelAdmin):
+@admin.register(OriginRecord)
+class OriginRecordAdmin(admin.ModelAdmin):
     list_display = ('id', 'source_content_type', 'source_object_id', 'target_content_type', 'target_object_id', 'created_at', 'created_by')
     list_filter = ('source_content_type', 'target_content_type')
 ```
 
 - [ ] **Step 4: Register app and create migration**
 
-Add `'pipes.intake'` to `INSTALLED_APPS` in `pipes/settings/base.py` after `"pipes.home"`:
+Add `'pipes.origins'` to `INSTALLED_APPS` in `pipes/settings/base.py` after `"pipes.home"`:
 
 ```python
-    "pipes.intake",
+    "pipes.origins",
 ```
 
 Then generate the migration:
 ```bash
-docker compose exec app python manage.py makemigrations intake --settings pipes.settings.local
+docker compose exec app python manage.py makemigrations origins --settings pipes.settings.local
 docker compose exec app python manage.py migrate --settings pipes.settings.local
 ```
 
 - [ ] **Step 5: Run tests — expect pass**
 
 ```bash
-docker compose exec app python manage.py test pipes.intake.tests.test_intake_record --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.origins.tests.test_origin_record --settings pipes.settings.local
 ```
 Expected: 4 tests pass.
 
-- [ ] **Step 6: Remove `SourceBinding` from `pipes/project/models.py`**
-
-The existing `SourceBinding` model (lines 61–109 of `pipes/project/models.py`) is superseded by `IntakeRecord`. Remove it entirely and generate a migration:
-
-```python
-# pipes/project/models.py — remove the entire SourceBinding class
-# Keep only the Project class
-```
+- [ ] **Step 6: Commit**
 
 ```bash
-docker compose exec app python manage.py makemigrations project --settings pipes.settings.local
-docker compose exec app python manage.py migrate --settings pipes.settings.local
-```
-
-- [ ] **Step 7: Commit**
-
-```bash
-git add pipes/intake/ pipes/project/models.py pipes/project/migrations/ pipes/settings/base.py
-git commit -m "feat(intake): add IntakeRecord app; remove SourceBinding from project"
+git add pipes/origins/ pipes/settings/base.py
+git commit -m "feat(origins): add OriginRecord app"
 ```
 
 ---
@@ -317,19 +301,19 @@ git commit -m "feat(intake): add IntakeRecord app; remove SourceBinding from pro
 ## Task 2: Add `status` and `note` fields to `ConfigRecord` and `DiagramRecord`
 
 **Files:**
-- Modify: `pipes/configloader/models.py`
-- Modify: `pipes/diagrambuilder/models.py`
-- Create: `pipes/configloader/tests/test_configrecord_model.py`
+- Modify: `pipes/configs/models.py`
+- Modify: `pipes/diagrams/models.py`
+- Create: `pipes/configs/tests/test_configrecord_model.py`
 
 - [ ] **Step 1: Write failing tests**
 
-Create `pipes/configloader/tests/test_configrecord_model.py`:
+Create `pipes/configs/tests/test_configrecord_model.py`:
 
 ```python
 from django.contrib.auth.models import User
 from django.test import TestCase
 
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
 class ConfigRecordStatusTest(TestCase):
@@ -373,13 +357,13 @@ class ConfigRecordStatusTest(TestCase):
 - [ ] **Step 2: Run tests — expect failure**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_configrecord_model --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests.test_configrecord_model --settings pipes.settings.local
 ```
 Expected: `AttributeError: type object 'ConfigRecord' has no attribute 'Status'`
 
 - [ ] **Step 3: Update `ConfigRecord` model**
 
-Replace `pipes/configloader/models.py`:
+Replace `pipes/configs/models.py`:
 
 ```python
 from django.contrib.auth.models import User
@@ -438,7 +422,7 @@ class ConfigRecord(models.Model):
 
 - [ ] **Step 4: Update `DiagramRecord` model**
 
-Replace `pipes/diagrambuilder/models.py`:
+Replace `pipes/diagrams/models.py`:
 
 ```python
 from django.contrib.auth.models import User
@@ -493,22 +477,22 @@ class DiagramRecord(models.Model):
 - [ ] **Step 5: Generate and apply migrations**
 
 ```bash
-docker compose exec app python manage.py makemigrations configloader diagrambuilder --settings pipes.settings.local
+docker compose exec app python manage.py makemigrations configs diagrams --settings pipes.settings.local
 docker compose exec app python manage.py migrate --settings pipes.settings.local
 ```
 
 - [ ] **Step 6: Run tests — expect pass**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_configrecord_model --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests.test_configrecord_model --settings pipes.settings.local
 ```
 Expected: 5 tests pass.
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add pipes/configloader/ pipes/diagrambuilder/
-git commit -m "feat(configloader): add status and note fields to ConfigRecord and DiagramRecord"
+git add pipes/configs/ pipes/diagrams/
+git commit -m "feat(configs): add status and note fields to ConfigRecord and DiagramRecord"
 ```
 
 ---
@@ -516,17 +500,17 @@ git commit -m "feat(configloader): add status and note fields to ConfigRecord an
 ## Task 3: Update `ConfigValidator` — `type` discriminator and routing
 
 **Files:**
-- Modify: `pipes/configloader/validator.py`
-- Create: `pipes/configloader/tests/test_validator.py`
+- Modify: `pipes/configs/validator.py`
+- Create: `pipes/configs/tests/test_validator.py`
 
 - [ ] **Step 1: Write failing tests**
 
-Create `pipes/configloader/tests/test_validator.py`:
+Create `pipes/configs/tests/test_validator.py`:
 
 ```python
 from django.test import TestCase
 
-from pipes.configloader.validator import ConfigValidator
+from pipes.configs.validator import ConfigValidator
 
 
 class ConfigValidatorTypeDiscriminatorTest(TestCase):
@@ -593,13 +577,13 @@ class ConfigValidatorTypeDiscriminatorTest(TestCase):
 - [ ] **Step 2: Run tests — expect failure**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_validator --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests.test_validator --settings pipes.settings.local
 ```
 Expected: failures on type routing.
 
 - [ ] **Step 3: Rewrite `ConfigValidator`**
 
-Replace `pipes/configloader/validator.py`:
+Replace `pipes/configs/validator.py`:
 
 ```python
 from typing import Any, Dict, List, Optional
@@ -665,15 +649,15 @@ class ConfigValidator:
 - [ ] **Step 4: Run tests — expect pass**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_validator --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests.test_validator --settings pipes.settings.local
 ```
 Expected: 6 tests pass.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add pipes/configloader/validator.py pipes/configloader/tests/test_validator.py
-git commit -m "feat(configloader): add type discriminator and project/catalog routing to ConfigValidator"
+git add pipes/configs/validator.py pipes/configs/tests/test_validator.py
+git commit -m "feat(configs): add type discriminator and project/catalog routing to ConfigValidator"
 ```
 
 ---
@@ -681,16 +665,16 @@ git commit -m "feat(configloader): add type discriminator and project/catalog ro
 ## Task 4: Config Submit and Validate APIs
 
 **Files:**
-- Create: `pipes/configloader/apis/ConfigSubmitAPI.py`
-- Create: `pipes/configloader/apis/ConfigValidateAPI.py`
-- Modify: `pipes/configloader/apis/__init__.py`
-- Modify: `pipes/configloader/urls.py`
-- Create: `pipes/configloader/tests/test_submit_api.py`
-- Create: `pipes/configloader/tests/test_validate_api.py`
+- Create: `pipes/configs/apis/ConfigSubmitAPI.py`
+- Create: `pipes/configs/apis/ConfigValidateAPI.py`
+- Modify: `pipes/configs/apis/__init__.py`
+- Modify: `pipes/configs/urls.py`
+- Create: `pipes/configs/tests/test_submit_api.py`
+- Create: `pipes/configs/tests/test_validate_api.py`
 
 - [ ] **Step 1: Write failing tests for submit API**
 
-Create `pipes/configloader/tests/test_submit_api.py`:
+Create `pipes/configs/tests/test_submit_api.py`:
 
 ```python
 import tomllib
@@ -699,8 +683,8 @@ from django.contrib.auth.models import User
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from pipes.configloader.models import ConfigRecord
-from pipes.intake.models import IntakeRecord
+from pipes.configs.models import ConfigRecord
+from pipes.origins.models import OriginRecord
 from pipes.project.models import Project
 
 
@@ -736,9 +720,9 @@ class ConfigSubmitAPITest(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertTrue(ConfigRecord.objects.filter(status=ConfigRecord.Status.SUBMITTED).exists())
         self.assertTrue(Project.objects.filter(metadata__name='testproj').exists())
-        self.assertTrue(IntakeRecord.objects.exists())
+        self.assertTrue(OriginRecord.objects.exists())
 
-    def test_submit_creates_intake_record_linking_config_to_project(self):
+    def test_submit_creates_origin_record_linking_config_to_project(self):
         self.client.post(
             '/api/config/submit/',
             data={'content': VALID_TOML, 'format': 'TOML', 'name': 'My Config'},
@@ -750,7 +734,7 @@ class ConfigSubmitAPITest(APITestCase):
         ct_config = ContentType.objects.get_for_model(ConfigRecord)
         ct_project = ContentType.objects.get_for_model(Project)
         self.assertTrue(
-            IntakeRecord.objects.filter(
+            OriginRecord.objects.filter(
                 source_content_type=ct_config,
                 source_object_id=config.pk,
                 target_content_type=ct_project,
@@ -785,14 +769,14 @@ class ConfigSubmitAPITest(APITestCase):
 
 - [ ] **Step 2: Write failing tests for validate API**
 
-Create `pipes/configloader/tests/test_validate_api.py`:
+Create `pipes/configs/tests/test_validate_api.py`:
 
 ```python
 from django.contrib.auth.models import User
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
 VALID_TOML = """
@@ -865,13 +849,13 @@ class ConfigValidateAPITest(APITestCase):
 - [ ] **Step 3: Run tests — expect failure (URLs not found)**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_submit_api pipes.configloader.tests.test_validate_api --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests.test_submit_api pipes.configs.tests.test_validate_api --settings pipes.settings.local
 ```
 Expected: `404` responses or import errors.
 
 - [ ] **Step 4: Create a shared content parser**
 
-Create `pipes/configloader/parser.py`:
+Create `pipes/configs/parser.py`:
 
 ```python
 import json
@@ -914,7 +898,7 @@ def parse_config_content(content: str, fmt: str) -> tuple[dict, list[str]]:
 
 - [ ] **Step 5: Create `ConfigSubmitAPI`**
 
-Create `pipes/configloader/apis/ConfigSubmitAPI.py`:
+Create `pipes/configs/apis/ConfigSubmitAPI.py`:
 
 ```python
 from django.contrib.contenttypes.models import ContentType
@@ -925,10 +909,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from pipes.configloader.models import ConfigRecord
-from pipes.configloader.parser import parse_config_content
-from pipes.configloader.validator import ConfigValidator
-from pipes.intake.models import IntakeRecord
+from pipes.configs.models import ConfigRecord
+from pipes.configs.parser import parse_config_content
+from pipes.configs.validator import ConfigValidator
+from pipes.origins.models import OriginRecord
 from pipes.project.models import Project
 
 
@@ -978,7 +962,7 @@ class ConfigSubmitAPI(APIView):
 
                 ct_config = ContentType.objects.get_for_model(ConfigRecord)
                 ct_project = ContentType.objects.get_for_model(Project)
-                IntakeRecord.objects.create(
+                OriginRecord.objects.create(
                     source_content_type=ct_config,
                     source_object_id=config_record.pk,
                     target_content_type=ct_project,
@@ -997,7 +981,7 @@ class ConfigSubmitAPI(APIView):
 
 - [ ] **Step 6: Create `ConfigValidateAPI`**
 
-Create `pipes/configloader/apis/ConfigValidateAPI.py`:
+Create `pipes/configs/apis/ConfigValidateAPI.py`:
 
 ```python
 from rest_framework import status
@@ -1006,8 +990,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from pipes.configloader.parser import parse_config_content
-from pipes.configloader.validator import ConfigValidator
+from pipes.configs.parser import parse_config_content
+from pipes.configs.validator import ConfigValidator
 
 
 class ConfigValidateAPI(APIView):
@@ -1036,13 +1020,13 @@ class ConfigValidateAPI(APIView):
 
 - [ ] **Step 7: Update `__init__.py` and `urls.py`**
 
-`pipes/configloader/apis/__init__.py`:
+`pipes/configs/apis/__init__.py`:
 ```python
 from .ConfigSubmitAPI import ConfigSubmitAPI
 from .ConfigValidateAPI import ConfigValidateAPI
 ```
 
-`pipes/configloader/urls.py`:
+`pipes/configs/urls.py`:
 ```python
 from django.urls import path
 
@@ -1062,15 +1046,15 @@ urlpatterns = [
 - [ ] **Step 8: Run tests — expect pass**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_submit_api pipes.configloader.tests.test_validate_api --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests.test_submit_api pipes.configs.tests.test_validate_api --settings pipes.settings.local
 ```
 Expected: 10 tests pass.
 
 - [ ] **Step 9: Commit**
 
 ```bash
-git add pipes/configloader/
-git commit -m "feat(configloader): add ConfigSubmitAPI and ConfigValidateAPI with atomic transaction"
+git add pipes/configs/
+git commit -m "feat(configs): add ConfigSubmitAPI and ConfigValidateAPI with atomic transaction"
 ```
 
 ---
@@ -1078,23 +1062,23 @@ git commit -m "feat(configloader): add ConfigSubmitAPI and ConfigValidateAPI wit
 ## Task 5: Auto `UserResourceBinding` on `ConfigRecord` and `DiagramRecord` creation
 
 **Files:**
-- Create: `pipes/configloader/signals.py`
-- Modify: `pipes/configloader/apps.py`
-- Create: `pipes/diagrambuilder/signals.py`
-- Modify: `pipes/diagrambuilder/apps.py`
-- Create: `pipes/configloader/tests/test_rbac.py`
+- Create: `pipes/configs/signals.py`
+- Modify: `pipes/configs/apps.py`
+- Create: `pipes/diagrams/signals.py`
+- Modify: `pipes/diagrams/apps.py`
+- Create: `pipes/configs/tests/test_rbac.py`
 
 - [ ] **Step 1: Write failing tests**
 
-Create `pipes/configloader/tests/test_rbac.py`:
+Create `pipes/configs/tests/test_rbac.py`:
 
 ```python
 from django.contrib.auth.models import User
 from django.test import TestCase
 
 from pipes.access.models import AccessRole, UserResourceBinding
-from pipes.configloader.models import ConfigRecord
-from pipes.diagrambuilder.models import DiagramRecord
+from pipes.configs.models import ConfigRecord
+from pipes.diagrams.models import DiagramRecord
 
 
 class ConfigRecordRBACTest(TestCase):
@@ -1137,11 +1121,11 @@ class ConfigRecordRBACTest(TestCase):
 - [ ] **Step 2: Run tests — expect failure**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_rbac --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests.test_rbac --settings pipes.settings.local
 ```
 Expected: `AssertionError: None is not not None` — no binding created.
 
-- [ ] **Step 3: Create `pipes/configloader/signals.py`**
+- [ ] **Step 3: Create `pipes/configs/signals.py`**
 
 ```python
 from django.contrib.contenttypes.models import ContentType
@@ -1149,7 +1133,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from pipes.access.models import AccessRole, UserResourceBinding
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
 @receiver(post_save, sender=ConfigRecord)
@@ -1168,21 +1152,21 @@ def auto_create_admin_binding(sender, instance, created, **kwargs):
     )
 ```
 
-- [ ] **Step 4: Connect signal in `pipes/configloader/apps.py`**
+- [ ] **Step 4: Connect signal in `pipes/configs/apps.py`**
 
 ```python
 from django.apps import AppConfig
 
 
-class ConfigloaderConfig(AppConfig):
-    name = 'pipes.configloader'
-    verbose_name = 'Config Loader'
+class ConfigsConfig(AppConfig):
+    name = 'pipes.configs'
+    verbose_name = 'Configs'
 
     def ready(self):
-        import pipes.configloader.signals  # noqa: F401
+        import pipes.configs.signals  # noqa: F401
 ```
 
-- [ ] **Step 5: Create `pipes/diagrambuilder/signals.py`**
+- [ ] **Step 5: Create `pipes/diagrams/signals.py`**
 
 ```python
 from django.contrib.contenttypes.models import ContentType
@@ -1190,7 +1174,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from pipes.access.models import AccessRole, UserResourceBinding
-from pipes.diagrambuilder.models import DiagramRecord
+from pipes.diagrams.models import DiagramRecord
 
 
 @receiver(post_save, sender=DiagramRecord)
@@ -1209,31 +1193,31 @@ def auto_create_admin_binding(sender, instance, created, **kwargs):
     )
 ```
 
-- [ ] **Step 6: Connect signal in `pipes/diagrambuilder/apps.py`**
+- [ ] **Step 6: Connect signal in `pipes/diagrams/apps.py`**
 
 ```python
 from django.apps import AppConfig
 
 
-class DiagrambuilderConfig(AppConfig):
-    name = 'pipes.diagrambuilder'
-    verbose_name = 'Diagram Builder'
+class DiagramsConfig(AppConfig):
+    name = 'pipes.diagrams'
+    verbose_name = 'Diagrams'
 
     def ready(self):
-        import pipes.diagrambuilder.signals  # noqa: F401
+        import pipes.diagrams.signals  # noqa: F401
 ```
 
 - [ ] **Step 7: Run tests — expect pass**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_rbac --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests.test_rbac --settings pipes.settings.local
 ```
 Expected: 3 tests pass.
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add pipes/configloader/signals.py pipes/configloader/apps.py pipes/diagrambuilder/signals.py pipes/diagrambuilder/apps.py pipes/configloader/tests/test_rbac.py
+git add pipes/configs/signals.py pipes/configs/apps.py pipes/diagrams/signals.py pipes/diagrams/apps.py pipes/configs/tests/test_rbac.py
 git commit -m "feat(rbac): auto-create Admin UserResourceBinding on ConfigRecord and DiagramRecord creation"
 ```
 
@@ -1254,8 +1238,8 @@ from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 
-from pipes.configloader.models import ConfigRecord
-from pipes.intake.models import IntakeRecord
+from pipes.configs.models import ConfigRecord
+from pipes.origins.models import OriginRecord
 from pipes.project.models import Project
 
 
@@ -1279,7 +1263,7 @@ class ProjectDeletionNoteTest(TestCase):
         )
         ct_config = ContentType.objects.get_for_model(ConfigRecord)
         ct_project = ContentType.objects.get_for_model(Project)
-        IntakeRecord.objects.create(
+        OriginRecord.objects.create(
             source_content_type=ct_config,
             source_object_id=self.config.pk,
             target_content_type=ct_project,
@@ -1293,7 +1277,7 @@ class ProjectDeletionNoteTest(TestCase):
         self.assertIsNotNone(self.config.note)
         self.assertIn('proj1', self.config.note)
 
-    def test_config_record_without_intake_record_unaffected_by_other_project_deletion(self):
+    def test_config_record_without_origin_record_unaffected_by_other_project_deletion(self):
         config2 = ConfigRecord.objects.create(name='cfg2', format='JSON', created_by=self.user)
         project2 = Project.objects.create(
             metadata={
@@ -1329,10 +1313,10 @@ from django.dispatch import receiver
 
 @receiver(pre_delete, sender=Project)
 def write_deletion_note_on_source_records(sender, instance, **kwargs):
-    from pipes.intake.models import IntakeRecord
+    from pipes.origins.models import OriginRecord
 
     ct_project = ContentType.objects.get_for_model(Project)
-    intake_records = IntakeRecord.objects.filter(
+    origin_records = OriginRecord.objects.filter(
         target_content_type=ct_project,
         target_object_id=instance.pk,
     ).select_related('source_content_type')
@@ -1341,10 +1325,10 @@ def write_deletion_note_on_source_records(sender, instance, **kwargs):
     from django.utils import timezone
     note = f"Ingested project '{project_name}' deleted on {timezone.now().date()}"
 
-    for intake in intake_records:
-        source_model = intake.source_content_type.model_class()
+    for origin in origin_records:
+        source_model = origin.source_content_type.model_class()
         if source_model and hasattr(source_model, 'note'):
-            source_model.objects.filter(pk=intake.source_object_id).update(note=note)
+            source_model.objects.filter(pk=origin.source_object_id).update(note=note)
 ```
 
 - [ ] **Step 4: Run tests — expect pass**
@@ -1385,8 +1369,8 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import AccessRole, UserResourceBinding
-from pipes.configloader.models import ConfigRecord
-from pipes.intake.models import IntakeRecord
+from pipes.configs.models import ConfigRecord
+from pipes.origins.models import OriginRecord
 from pipes.project.models import Project
 
 
@@ -1424,7 +1408,7 @@ class ConfigRecordListViewTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotIn(config, response.context['config_records'])
 
-    def test_inferred_access_via_intake_record_surfaces_submitted_config(self):
+    def test_inferred_access_via_origin_record_surfaces_submitted_config(self):
         config = self._make_config(self.owner, status=ConfigRecord.Status.SUBMITTED)
         project = Project.objects.create(
             metadata={
@@ -1436,7 +1420,7 @@ class ConfigRecordListViewTest(TestCase):
         )
         ct_config = ContentType.objects.get_for_model(ConfigRecord)
         ct_project = ContentType.objects.get_for_model(Project)
-        IntakeRecord.objects.create(
+        OriginRecord.objects.create(
             source_content_type=ct_config, source_object_id=config.pk,
             target_content_type=ct_project, target_object_id=project.pk,
             created_by=self.owner,
@@ -1471,8 +1455,8 @@ from django.db.models import Q
 from django.views.generic import ListView
 
 from pipes.access.models import UserResourceBinding
-from pipes.configloader.models import ConfigRecord
-from pipes.intake.models import IntakeRecord
+from pipes.configs.models import ConfigRecord
+from pipes.origins.models import OriginRecord
 
 
 class ConfigRecordListView(LoginRequiredMixin, ListView):
@@ -1490,7 +1474,7 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
             content_type=ct_config,
         ).values_list('object_id', flat=True)
 
-        # IDs inferred via IntakeRecord → target resource the user can access
+        # IDs inferred via OriginRecord → target resource the user can access
         inferred_ids = self._inferred_config_ids(user)
 
         return ConfigRecord.objects.filter(
@@ -1512,7 +1496,7 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
         for ct_id, obj_id in accessible_targets:
             conditions |= Q(target_content_type_id=ct_id, target_object_id=obj_id)
 
-        return IntakeRecord.objects.filter(
+        return OriginRecord.objects.filter(
             conditions,
             source_content_type=ct_config,
         ).values_list('source_object_id', flat=True)
@@ -1605,7 +1589,7 @@ Expected: all tests pass.
 
 ```bash
 git add pipes/workspace/
-git commit -m "feat(workspace): add config list view with two-phase access (explicit binding + inferred via IntakeRecord)"
+git commit -m "feat(workspace): add config list view with two-phase access (explicit binding + inferred via OriginRecord)"
 ```
 
 ---
@@ -1619,7 +1603,7 @@ docker compose exec app python manage.py test pipes --settings pipes.settings.lo
 ```
 
 All tests should pass. The following capabilities are now live:
-- `IntakeRecord` in `pipes/intake` — generic provenance link
+- `OriginRecord` in `pipes/origins` — generic provenance link
 - `ConfigRecord` and `DiagramRecord` — `status` + `note` fields, DRAFT/SUBMITTED state machine
 - `ConfigSubmitAPI` at `POST /api/config/submit/` — fully atomic
 - `ConfigValidateAPI` at `POST /api/config/validate/` — no side effects

@@ -46,39 +46,27 @@ pipes/
 │   │   └── prod.py             # Production overrides
 │   ├── urls.py                 # Root URL configuration
 │   ├── common/                 # Shared utils, validators, base.html Django template
-│   ├── account/                # Auth: login, logout, token, password change
+│   ├── account/               # Auth: login, logout, token, password change
 │   ├── access/                 # Access roles, groups; `initroles` management command; access-left-sidebar.html
 │   ├── workspace/              # User workspace dashboard
 │   ├── home/                   # Landing/home page
 │   │
-│   ├── project/                # Core: Project model, SourceBinding model; static/css/project.css
-│   ├── phase/                  # Project phase (schema defined; model stub)
-│   ├── model/                  # Simulation model (schema defined; model stub)
-│   ├── modelrun/               # Model run tracking
-│   ├── cosimulation/           # Co-simulation definition
-│   ├── cosimulationrun/        # Co-simulation run tracking
-│   ├── handoff/                # Dataset handoff between models (schema defined; model stub)
-│   ├── dataset/                # Dataset management
-│   ├── task/                   # Task management
-│   ├── team/                   # Team membership
-│   ├── configloader/           # Config file intake (TOML/JSON/YAML → project objects)
+│   ├── project/                # Core: Project model; static/css/project.css
+│   ├── configs/                 # Config records (TOML/JSON/YAML → project objects)
 │   │   ├── apis/               # REST: ConfigSubmitAPI, ConfigValidateAPI
 │   │   ├── views/              # Web: ConfigFileCreateView
 │   │   └── tests/              # APITestCase + fixture data (test-project.toml)
-│   ├── diagrambuilder/         # DiagramRecord model + ReactFlow editor view
-│   ├── intake/                 # IntakeRecord provenance; ValidatorEntry + ConfigTemplate models
+│   ├── diagrams/         # DiagramRecord model + ReactFlow editor view
+│   ├── origins/                # OriginRecord — provenance linking source to created entity
+│   ├── registry/               # ValidatorEntry + ConfigTemplate models
 │   │   ├── management/commands/  # sync_validators, sync_templates
 │   │   ├── views/              # ValidatorListView, TemplateListView, SkeletonView
-│   │   └── contrib/            # plain Python package — validator families (not a Django app)
-│   │       ├── default/        # PIPES built-in: schemas/ + validators/ + DefaultValidator.py
-│   │       └── <name>/         # contrib families: same structure, own registry.json
+│   │   ├── default/            # PIPES built-in family: schemas/ + validators/ (with DefaultValidator.py)
+│   │   └── <name>/             # contrib families: same structure, own registry.json
 │   │
-│   ├── catalog/                # Catalog index view
-│   ├── catalogproject/         # Catalog project entries
-│   ├── catalogmodel/           # Catalog model entries
-│   ├── catalogdataset/         # Catalog dataset entries
+│   ├── catalog/                # Catalog index view (CatalogEntry model; versioned, immutable snapshots)
 │   │
-│   └── documentation/                   # Wagtail CMS documentation pages (served at /documentation/)
+│   └── docs/                            # Wagtail CMS documentation pages (served at /docs/)
 │
 ├── reactflow/                  # React/Webpack frontend (diagram editor)
 │   ├── src/
@@ -107,21 +95,19 @@ All custom Django apps live under `pipes/` and are registered in `INSTALLED_APPS
 
 **Metadata pattern:** Several models (e.g., `Project`) store structured data as a `JSONField` named `metadata`, validated on save against a Pydantic schema (`pipes/<app>/schemas/`). This keeps the DB schema flexible while enforcing structure in Python.
 
-**Validators (`pipes/intake/contrib/<family>/validators/`):** All Pydantic schemas and entity-level validators live in `pipes/intake/contrib/`, not in domain apps. Domain apps (`project`, `phase`, `model`, etc.) are thin — Django ORM model + migrations + views + templates only. `pipes/intake/contrib/default/` is the PIPES built-in family. Contrib families (e.g. `ifac`) are sibling directories with the same structure. `configloader` dispatches validation via `run_validation()` which loads the right top-level validator class from `intake.ValidatorEntry` at runtime.
+**Validators (`pipes/registry/<family>/validators/`):** All Pydantic schemas and entity-level validators live in `pipes/registry/`. `pipes/registry/default/` is the PIPES built-in family. Contrib families (e.g. `ifac`) are sibling directories with the same structure. `configs` dispatches validation via `run_validation()` which loads the right top-level validator class from `registry.ValidatorEntry` at runtime.
 
 **Key domain apps:**
 - `project` — top-level `Project` with Pydantic-validated metadata
-- `phase`, `model`, `handoff`, `task` — sub-resources of a project (models currently commented-out/stub; schemas are defined)
-- `cosimulation` / `cosimulationrun` — co-simulation orchestration
-- `configloader` — intake of TOML/JSON/YAML config files that create/update project objects via REST API (`/api/configloader/create/`, `/api/configloader/validate/`)
-- `intake` — `IntakeRecord` provenance; `ValidatorEntry` + `ConfigTemplate` DB models; `contrib/` package housing all Pydantic schemas and validators (see ADR 0006)
-- `domain` — `Entity`, `EntityVersion`, `EntityRelationship` models; pure data layer (no views, no templates); single source of truth for all domain data regardless of family; `Entity.family` + `Entity.kind` drive schema/validator lookup in `intake/contrib`; DAG traversal via PostgreSQL recursive CTEs; both `configloader` and `diagrambuilder` depend on it (see ADR 0007)
-- `catalog` — `CatalogEntry` model: versioned, immutable snapshots of a specific `EntityVersion` at publication time; replaces `catalogproject`, `catalogmodel`, `catalogdataset` apps (see ADR 0007)
-- `diagrambuilder` — stores `DiagramRecord` (JSON blob) for the ReactFlow editor
-- `catalog` / `catalogmodel` / `catalogdataset` / `catalogproject` — read-only reference catalog entries
+- `configs` — origin of TOML/JSON/YAML config files that create/update project objects via REST API (`/api/configs/create/`, `/api/configs/validate/`)
+- `origins` — `OriginRecord`: provenance link from a `ConfigRecord` or `DiagramRecord` to the `EntityVersion` it created (see ADR 0005)
+- `registry` — `ValidatorEntry` + `ConfigTemplate` DB models; family subdirectories (`registry/default/`, `registry/<name>/`) housing all Pydantic schemas and validators (see ADR 0006)
+- `domain` — `EntityVersion`, `EntityVersion`, `EntityRelationship` models; pure data layer (no views, no templates); single source of truth for all domain data regardless of family; `EntityVersion.family` + `EntityVersion.kind` drive schema/validator lookup in `registry/<family>/`; DAG traversal via PostgreSQL recursive CTEs; both `configs` and `diagrams` depend on it (see ADR 0004)
+- `catalog` — `CatalogEntry` model: versioned, immutable snapshots of a specific `EntityVersion` at publication time (see ADR 0007)
+- `diagrams` — stores `DiagramRecord` (JSON blob) for the ReactFlow editor
 - `workspace` — user workspace/home views
-- `access`, `team`, `account` — access control and user management
-- `documentation` — Wagtail CMS pages (served at `/documentation/`)
+- `access`, `accounts` — access control and user management
+- `docs` — Wagtail CMS pages (served at `/docs/`)
 
 ---
 
@@ -143,7 +129,7 @@ Here's an overview of the high-level technology stack used in PIPES:
 
 ### 2.1 Authentication
 
-This Django app `pipes/account` contains authentication and authorization codebase.
+This Django app `pipes/accounts` contains authentication and authorization codebase.
 
 There are multiple auth backends integrated in this application, including
 
@@ -155,7 +141,7 @@ There is an environment variable `PIPES_AUTH_BACKEND` value to set the auth back
 
 ### 2.2 Authorization
 
-This Django app `pipes/account` contains authentication and authorization codebase.
+This Django app `pipes/accounts` contains authentication and authorization codebase.
 
 PIPES applies RBAC (Role-Based Access Control) on web pages and APIs.
 
@@ -185,7 +171,7 @@ Each user is assigned a role within an `AccessGroup` for managing access to reso
 
 ### 2.3 Documentation (Docs)
 
-PIPES ships its own documentation system built on Wagtail CMS, served under `/documentation/`. Content is authored in the Wagtail admin at `/wagtialadmin/` and stored as `StreamField` rich text — no static site generator or separate deployment needed.
+PIPES ships its own documentation system built on Wagtail CMS, served under `/docs/`. Content is authored in the Wagtail admin at `/wagtialadmin/` and stored as `StreamField` rich text — no static site generator or separate deployment needed.
 
 There are four Wagtail page types, each with a distinct purpose:
 
@@ -198,17 +184,17 @@ There are four Wagtail page types, each with a distinct purpose:
 
 **Docs navigation** is managed via the `DocsMenu` snippet (editable in Wagtail admin). Each `DocsMenuItem` links to a `FullDoc` page and is rendered in the left sidebar of the documentation section.
 
-**Schema documentation** (`SchemaDoc`) is a special routable page that introspects registered Pydantic models and renders their fields, types, and defaults as a table. Schemas are registered in `pipes/documentation/registry.py`:
+**Schema documentation** (`SchemaDoc`) is a special routable page that introspects registered Pydantic models and renders their fields, types, and defaults as a table. Schemas are registered in `pipes/docs/registry.py`:
 
 ```python
-# pipes/documentation/registry.py
+# pipes/docs/registry.py
 SCHEMA_REGISTRY = {
     'project': {'pydantic_model': ProjectSchema, ...},
     'phase':   {'pydantic_model': PhaseSchema,   ...},
 }
 ```
 
-Adding an entry to `SCHEMA_REGISTRY` and adding a `@path(...)` route on `SchemaDoc` exposes a new schema reference page at `/documentation/<schema_name>/`.
+Adding an entry to `SCHEMA_REGISTRY` and adding a `@path(...)` route on `SchemaDoc` exposes a new schema reference page at `/docs/<schema_name>/`.
 
 
 ### 2.4 REST API
@@ -218,9 +204,9 @@ APIs are built with Django REST Framework (DRF) and documented via `drf-spectacu
 | URL                       | Description                              |
 |---------------------------|------------------------------------------|
 | `/api/schema/`            | OpenAPI schema (machine-readable)        |
-| `/api/documentation/`     | ReDoc interactive API documentation      |
-| `/api/configloader/create`  | Create project objects from a config file |
-| `/api/configloader/validate/` | Validate a config file (TOML/JSON/YAML) without persisting |
+| `/api/docs/`     | ReDoc interactive API documentation      |
+| `/api/configs/create`  | Create project objects from a config file |
+| `/api/configs/validate/` | Validate a config file (TOML/JSON/YAML) without persisting |
 
 **Conventions:**
 - API views are class-based (`APIView`) and live in `pipes/<app>/apis/`, separate from web views in `pipes/<app>/views/`.
@@ -252,14 +238,14 @@ The following libraries are vendored and loaded globally in `base.html`:
 
 #### ReactFlow (diagram editor)
 
-A standalone React app using `@xyflow/react` (v12), bundled with Webpack. Entry points are `editor.js` and `index.js`. The bundle is served as a Django static file consumed by templates in `pipes/diagrambuilder/`.
+A standalone React app using `@xyflow/react` (v12), bundled with Webpack. Entry points are `editor.js` and `index.js`. The bundle is served as a Django static file consumed by templates in `pipes/diagrams/`.
 
-The diagram editor (`pipes/diagrambuilder/`) uses React via the `@xyflow/react` library. This is the only part of the UI built as a compiled React app. The source lives in `reactflow/src/` and is bundled by Webpack into `static/bundles/reactflow.js`. Django templates load this bundle as a static file:
+The diagram editor (`pipes/diagrams/`) uses React via the `@xyflow/react` library. This is the only part of the UI built as a compiled React app. The source lives in `reactflow/src/` and is bundled by Webpack into `static/bundles/reactflow.js`. Django templates load this bundle as a static file:
 
 ```
 reactflow/src/editor.js   →   Webpack   →   static/bundles/reactflow.js
                                                ↓
-                               pipes/diagrambuilder/templates/diagram-create.html
+                               pipes/diagrams/templates/diagram-create.html
 ```
 
 The Webpack `watch` mode runs automatically via the `webpack` Docker service during development. Bundles are output to `reactflow/dist/`, which is volume-mounted to `static/bundles/`.
@@ -390,10 +376,10 @@ After ADR file created or name updated, please update the table below.
 | 0001 | `docs/ADRs/0001-domain-models.md` | Core entity vocabulary, relationships, domain layers |
 | 0002 | `docs/ADRs/0002-user-authentication.md` | Email-based login, self-service registration with email activation, AWS SES v2 email backend |
 | 0003 | `docs/ADRs/0003-user-authorization.md` | RBAC design — role at the membership level, `AccessGroup`, `GroupMembership`, `GroupResourceBinding`, `UserResourceBinding`, effective role resolution; Settings nav, access-left-sidebar, My Groups listing (all member groups, Manage button gated on Admin role), breadcrumb conventions |
-| 0004 | `docs/ADRs/0004-config-intake.md` | Config intake via `configloader` — `ConfigRecord` state machine, save/submit contract, `IntakeRecord` provenance in `pipes/intake`, RBAC on `ConfigRecord`, UI/API design |
-| 0005 | `docs/ADRs/0005-project-app.md` | Project app — post-submission ingestion flow, project listing page (search, pagination, RBAC filter), project overview page (single info table, inline status badges, collaborators card, HTMX access modal) |
-| 0006 | `docs/ADRs/0006-validator-registry.md` | Validator registry in `pipes/intake` — `ValidatorEntry` + `ConfigTemplate` models; `contrib/` namespace for schema and validator families; `sync_validators` + `sync_templates` commands; `pipes/registry` app removed |
-| 0007 | `docs/ADRs/0007-entity-graph.md` | Domain entity graph in `pipes/domain` — `Entity` + `EntityVersion` + `EntityRelationship`; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL CTEs; config and diagram as dual interfaces; `DiagramRecord` stores layout only; `CatalogEntry` links to `EntityVersion`; phased migration from per-concept domain apps |
+| 0004 | `docs/ADRs/0004-domain-entity.md` | Domain entity graph in `pipes/domain` — `Entity` + `EntityVersion` + `EntityRelationship`; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL CTEs; config and diagram as dual interfaces; `DiagramRecord` stores layout only; `CatalogEntry` links to `EntityVersion`; phased migration from per-concept domain apps |
+| 0005 | `docs/ADRs/0005-origin-config.md` | Config origin via `configs` — `ConfigRecord` state machine, save/submit contract, `OriginRecord` provenance in `pipes/origins`, RBAC on `ConfigRecord`, UI/API design |
+| 0006 | `docs/ADRs/0006-schema-validator-registry.md` | Validator registry in `pipes/registry` — `ValidatorEntry` + `ConfigTemplate` models; family subdirectories under `registry/` for schemas and validators; `sync_validators` + `sync_templates` commands |
+| 0007 | `docs/ADRs/0007-project-app.md` | Project app — post-submission ingestion flow, project listing page (search, pagination, RBAC filter), project overview page (single info table, inline status badges, collaborators card, HTMX access modal) |
 
 
 ## 5. Agent Skills

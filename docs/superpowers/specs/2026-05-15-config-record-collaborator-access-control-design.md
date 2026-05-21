@@ -27,7 +27,7 @@ It does **not** cover:
 
 ## Data Layer
 
-No new models or migrations are required beyond what ADR 0004 already plans.
+No new models or migrations are required beyond what ADR 0005 already plans.
 
 The existing models cover all cases:
 
@@ -35,7 +35,7 @@ The existing models cover all cases:
 - `GroupResourceBinding(group, content_type, object_id, role)` — bind a group to a `ConfigRecord` with a role
 - `UserResourceBinding(user, content_type, object_id, role)` — bind an individual user to a `ConfigRecord` with a role
 
-`ConfigRecord` is used as the `content_type` target on both binding models (`object_id = config_record.pk`). On record creation, `created_by` is auto-bound with `Admin` role via `UserResourceBinding` (already specified in ADR 0004).
+`ConfigRecord` is used as the `content_type` target on both binding models (`object_id = config_record.pk`). On record creation, `created_by` is auto-bound with `Admin` role via `UserResourceBinding` (already specified in ADR 0005).
 
 ---
 
@@ -121,7 +121,7 @@ Add a User (Admin only)
 → Manage your groups
 ```
 
-### New URLs on `configloader`
+### New URLs on `configs`
 
 | Method | URL | Action |
 |--------|-----|--------|
@@ -132,7 +132,7 @@ Add a User (Admin only)
 
 All four are HTMX endpoints. Each returns a refreshed partial of the full bindings list (groups + users sections). Non-Admin requests return `403`.
 
-### Views (`pipes/configloader/views/`)
+### Views (`pipes/configs/views/`)
 
 **`ConfigRecordAccessGroupAddView`**
 - Requires: `Admin` role on the `ConfigRecord`
