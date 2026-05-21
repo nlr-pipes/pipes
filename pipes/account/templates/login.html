@@ -16,6 +16,11 @@
             </h3>
           </div>
           <div class="card-body">
+            {% if login_error %}
+              <div class="alert alert-danger small py-2" role="alert">
+                <i class="fa-solid fa-circle-exclamation me-1"></i>{{ login_error }}
+              </div>
+            {% endif %}
             <form method="post">
               {% csrf_token %}
               <div class="mb-3">

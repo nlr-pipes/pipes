@@ -66,6 +66,12 @@ pipes/
 │   │   ├── views/              # Web: ConfigFileCreateView
 │   │   └── tests/              # APITestCase + fixture data (test-project.toml)
 │   ├── diagrambuilder/         # DiagramRecord model + ReactFlow editor view
+│   ├── intake/                 # IntakeRecord provenance; ValidatorEntry + ConfigTemplate models
+│   │   ├── management/commands/  # sync_validators, sync_templates
+│   │   ├── views/              # ValidatorListView, TemplateListView, SkeletonView
+│   │   └── contrib/            # plain Python package — validator families (not a Django app)
+│   │       ├── default/        # PIPES built-in: schemas/ + validators/ + DefaultValidator.py
+│   │       └── <name>/         # contrib families: same structure, own registry.json
 │   │
 │   ├── catalog/                # Catalog index view
 │   ├── catalogproject/         # Catalog project entries
@@ -101,13 +107,16 @@ All custom Django apps live under `pipes/` and are registered in `INSTALLED_APPS
 
 **Metadata pattern:** Several models (e.g., `Project`) store structured data as a `JSONField` named `metadata`, validated on save against a Pydantic schema (`pipes/<app>/schemas/`). This keeps the DB schema flexible while enforcing structure in Python.
 
-**Validators (`pipes/<app>/validator.py`):** Multi-step validators that compose sub-validators per domain object (project, phase, model, team). `ConfigValidator` in `configloader` orchestrates them all for TOML/JSON/YAML config file intake.
+**Validators (`pipes/intake/contrib/<family>/validators/`):** All Pydantic schemas and entity-level validators live in `pipes/intake/contrib/`, not in domain apps. Domain apps (`project`, `phase`, `model`, etc.) are thin — Django ORM model + migrations + views + templates only. `pipes/intake/contrib/default/` is the PIPES built-in family. Contrib families (e.g. `ifac`) are sibling directories with the same structure. `configloader` dispatches validation via `run_validation()` which loads the right top-level validator class from `intake.ValidatorEntry` at runtime.
 
 **Key domain apps:**
 - `project` — top-level `Project` with Pydantic-validated metadata
 - `phase`, `model`, `handoff`, `task` — sub-resources of a project (models currently commented-out/stub; schemas are defined)
 - `cosimulation` / `cosimulationrun` — co-simulation orchestration
 - `configloader` — intake of TOML/JSON/YAML config files that create/update project objects via REST API (`/api/configloader/create/`, `/api/configloader/validate/`)
+- `intake` — `IntakeRecord` provenance; `ValidatorEntry` + `ConfigTemplate` DB models; `contrib/` package housing all Pydantic schemas and validators (see ADR 0006)
+- `domain` — `Entity`, `EntityVersion`, `EntityRelationship` models; pure data layer (no views, no templates); single source of truth for all domain data regardless of family; `Entity.family` + `Entity.kind` drive schema/validator lookup in `intake/contrib`; DAG traversal via PostgreSQL recursive CTEs; both `configloader` and `diagrambuilder` depend on it (see ADR 0007)
+- `catalog` — `CatalogEntry` model: versioned, immutable snapshots of a specific `EntityVersion` at publication time; replaces `catalogproject`, `catalogmodel`, `catalogdataset` apps (see ADR 0007)
 - `diagrambuilder` — stores `DiagramRecord` (JSON blob) for the ReactFlow editor
 - `catalog` / `catalogmodel` / `catalogdataset` / `catalogproject` — read-only reference catalog entries
 - `workspace` — user workspace/home views
@@ -383,6 +392,8 @@ After ADR file created or name updated, please update the table below.
 | 0003 | `docs/ADRs/0003-user-authorization.md` | RBAC design — role at the membership level, `AccessGroup`, `GroupMembership`, `GroupResourceBinding`, `UserResourceBinding`, effective role resolution; Settings nav, access-left-sidebar, My Groups listing (all member groups, Manage button gated on Admin role), breadcrumb conventions |
 | 0004 | `docs/ADRs/0004-config-intake.md` | Config intake via `configloader` — `ConfigRecord` state machine, save/submit contract, `IntakeRecord` provenance in `pipes/intake`, RBAC on `ConfigRecord`, UI/API design |
 | 0005 | `docs/ADRs/0005-project-app.md` | Project app — post-submission ingestion flow, project listing page (search, pagination, RBAC filter), project overview page (single info table, inline status badges, collaborators card, HTMX access modal) |
+| 0006 | `docs/ADRs/0006-validator-registry.md` | Validator registry in `pipes/intake` — `ValidatorEntry` + `ConfigTemplate` models; `contrib/` namespace for schema and validator families; `sync_validators` + `sync_templates` commands; `pipes/registry` app removed |
+| 0007 | `docs/ADRs/0007-entity-graph.md` | Domain entity graph in `pipes/domain` — `Entity` + `EntityVersion` + `EntityRelationship`; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL CTEs; config and diagram as dual interfaces; `DiagramRecord` stores layout only; `CatalogEntry` links to `EntityVersion`; phased migration from per-concept domain apps |
 
 
 ## 5. Agent Skills

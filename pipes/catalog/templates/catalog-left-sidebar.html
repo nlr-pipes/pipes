@@ -18,17 +18,12 @@
   <hr class="my-4">
 
   <h5 class="ps-3 mb-3 left-sidebar-section-title">
-    New Item
+    Catalog Sources
   </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
-      <a href="{% url 'catalog_model_create' %}" class="nav-link {% if request.resolver_match.url_name == 'catalog_model_create' %}active{% endif %}" title="New Model" data-bs-toggle="tooltip" data-bs-placement="right">
-        <i class="fa-solid fa-cube"></i><span class="nav-label">Model</span>
-      </a>
-    </li>
-    <li class="nav-item mb-1">
-      <a href="{% url 'catalog_dataset_create' %}" class="nav-link {% if request.resolver_match.url_name == 'catalog_dataset_create' %}active{% endif %}" title="New Dataset" data-bs-toggle="tooltip" data-bs-placement="right">
-        <i class="fa-solid fa-table"></i><span class="nav-label">Dataset</span>
+      <a href="{% url 'config_record_list' %}?section=catalog" class="nav-link {% if request.resolver_match.url_name == 'config_record_list' or request.resolver_match.url_name == 'config_record_create' %}active{% endif %}" title="Configs" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-regular fa-file-code"></i><span class="nav-label">Configs</span>
       </a>
     </li>
   </ul>

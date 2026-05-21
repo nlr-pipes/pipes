@@ -1,1 +1,1 @@
-from .CatalogsView import CatalogsView
+from .CatalogView import CatalogView

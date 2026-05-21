@@ -25,7 +25,10 @@
       </span>
     </div>
     <div>
-      <h2 class="mb-0">{{ user.get_full_name }}</h2>
+      <h2 class="mb-0">
+        {{ user.get_full_name }}
+        {% if user.is_superuser %}<small class="text-muted fw-normal ms-1">(Admin)</small>{% endif %}
+      </h2>
       <small class="text-muted">{{ user.email }}</small>
     </div>
   </div>

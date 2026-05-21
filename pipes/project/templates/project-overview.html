@@ -183,7 +183,7 @@
           <div class="d-flex justify-content-between align-items-center mb-1">
             <p class="text-muted fw-semibold text-uppercase mb-0" style="font-size:0.7rem;">Config</p>
             <a href="{% if intake_config_record %}{% url 'config_record_create' %}?id={{ intake_config_record.pk }}{% else %}#{% endif %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
-              <i class="fa-solid fa-pen-to-square me-1"></i>Manage
+              <i class="fa-solid fa-arrow-right me-1"></i>Go to Config
             </a>
           </div>
           {% if intake_config_record %}
@@ -198,7 +198,7 @@
           <div class="d-flex justify-content-between align-items-center mb-1">
             <p class="text-muted fw-semibold text-uppercase mb-0" style="font-size:0.7rem;">Diagram</p>
             <a href="{% if intake_diagram_record %}{% url 'diagram_record_create' %}{% else %}#{% endif %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
-              <i class="fa-solid fa-pen-to-square me-1"></i>Manage
+              <i class="fa-solid fa-arrow-right me-1"></i>Go to Diagram
             </a>
           </div>
           <p class="text-muted mb-0">— <span style="font-size:0.8rem;">(coming soon)</span></p>

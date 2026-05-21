@@ -1,7 +1,7 @@
 from django.urls import path
 
-from .views import CatalogsView
+from .views import CatalogView
 
 urlpatterns = [
-    path('catalog/', CatalogsView.as_view(), name='catalog'),
+    path('catalog/', CatalogView.as_view(), name='catalog'),
 ]

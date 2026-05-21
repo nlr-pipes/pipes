@@ -1,8 +1,8 @@
 from django.views.generic import TemplateView
 
 
-class CatalogsView(TemplateView):
-    template_name = "catalogs.html"
+class CatalogView(TemplateView):
+    template_name = "catalog.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

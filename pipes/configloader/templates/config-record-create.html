@@ -6,8 +6,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'config_record_list' %}">Configs</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'config_record_list' %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}">Configs</a></li>
       <li class="breadcrumb-item active" aria-current="page">{% if record %}Config ({{ record.name }}){% else %}New Config{% endif %}</li>
     </ol>
   </nav>
@@ -19,7 +18,11 @@
 {% endblock extra_styles %}
 
 {% block left_sidebar %}
-  {% include "workspace-left-sidebar.html" %}
+  {% if request.GET.section == 'catalog' %}
+    {% include "catalog-left-sidebar.html" %}
+  {% else %}
+    {% include "workspace-left-sidebar.html" %}
+  {% endif %}
 {% endblock left_sidebar %}
 
 {% block content %}
@@ -53,7 +56,7 @@
         <i class="fa-solid fa-trash me-1"></i>Delete
       </button>
       {% endif %}
-      <a href="{% url 'config_record_list' %}" class="btn btn-outline-secondary">
+      <a href="{% url 'config_record_list' %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}" class="btn btn-outline-secondary">
         <i class="fa-solid fa-xmark me-1"></i>Cancel
       </a>
     </div>
