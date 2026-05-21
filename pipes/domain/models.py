@@ -105,7 +105,16 @@ class EntityRelationship(models.Model):
         verbose_name_plural = 'Entity Relationships'
         db_table = 'pipes_domain_entity_relationship'
         ordering = ['source', 'target']
+        # One directed edge per (source, target) pair. label is a property of
+        # the edge, not a discriminator — parallel edges between the same pair
+        # are not allowed. See ADR 0005 §2.
         unique_together = [('source', 'target')]
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(source=models.F('target')),
+                name='domain_er_no_self_loop',
+            ),
+        ]
         indexes = [
             models.Index(
                 fields=['source', 'label'],

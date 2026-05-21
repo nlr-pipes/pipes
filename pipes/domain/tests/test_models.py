@@ -130,3 +130,9 @@ class EntityRelationshipModelTest(TestCase):
             source=self.project, target=self.phase, label='has_phase'
         )
         self.assertIn('→', str(rel))
+
+    def test_self_loop_raises_integrity_error(self):
+        with self.assertRaises(Exception):  # CheckConstraint raises IntegrityError
+            EntityRelationship.objects.create(
+                source=self.project, target=self.project
+            )
