@@ -43,27 +43,16 @@ INSTALLED_APPS = [
     "drf_spectacular",
     # Custom apps
     "pipes.access",
-    "pipes.account",
+    "pipes.accounts",
     "pipes.common",
     "pipes.catalog",
-    "pipes.catalogdataset",
-    "pipes.catalogmodel",
-    "pipes.catalogproject",
-    "pipes.configloader",
-    "pipes.cosimulation",
-    "pipes.cosimulationrun",
-    "pipes.dataset",
-    "pipes.diagrambuilder",
-    "pipes.documentation",
-    "pipes.handoff",
+    "pipes.configs",
+    "pipes.diagrams",
+    "pipes.domain",
+    "pipes.docs",
     "pipes.home",
-    "pipes.intake",
-    "pipes.model",
-    "pipes.modelrun",
-    "pipes.phase",
+    "pipes.origins",
     "pipes.project",
-    "pipes.task",
-    "pipes.team",
     "pipes.workspace",
 ]
 
@@ -254,6 +243,6 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL")
 
 # Authentication backends — email-based login
 AUTHENTICATION_BACKENDS = [
-    "pipes.account.backends.EmailBackend",
+    "pipes.accounts.backends.EmailBackend",
     "django.contrib.auth.backends.ModelBackend",
 ]
