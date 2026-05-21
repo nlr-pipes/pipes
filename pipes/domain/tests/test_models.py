@@ -1,7 +1,9 @@
 from django.contrib.auth.models import User
+from django.db import IntegrityError
+from django.db.models.deletion import ProtectedError
 from django.test import TestCase
 
-from pipes.domain.models import Entity, EntityVersion
+from pipes.domain.models import Entity, EntityRelationship, EntityVersion
 
 
 def make_user(username):
@@ -66,7 +68,6 @@ class EntityVersionModelTest(TestCase):
         EntityVersion.objects.create(
             entity=self.entity, version=1, metadata={'name': 'v1'}, is_current=True
         )
-        from django.db import IntegrityError
         with self.assertRaises(IntegrityError):
             EntityVersion.objects.create(
                 entity=self.entity, version=1, metadata={'name': 'dup'}, is_current=False
@@ -77,3 +78,55 @@ class EntityVersionModelTest(TestCase):
             entity=self.entity, version=1, metadata={'name': 'Proj A'}, is_current=True
         )
         self.assertIn('v1', str(ev))
+
+
+class EntityRelationshipModelTest(TestCase):
+    def setUp(self):
+        self.project = Entity.objects.create(
+            family='default', kind='project', name='My Project'
+        )
+        self.phase = Entity.objects.create(
+            family='default', kind='phase', name='Phase 1'
+        )
+
+    def test_relationship_creation(self):
+        rel = EntityRelationship.objects.create(
+            source=self.project, target=self.phase, label='has_phase'
+        )
+        self.assertEqual(rel.source, self.project)
+        self.assertEqual(rel.target, self.phase)
+        self.assertEqual(rel.label, 'has_phase')
+
+    def test_label_is_optional(self):
+        rel = EntityRelationship.objects.create(
+            source=self.project, target=self.phase
+        )
+        self.assertEqual(rel.label, '')
+
+    def test_unique_together_source_target(self):
+        EntityRelationship.objects.create(source=self.project, target=self.phase)
+        with self.assertRaises(IntegrityError):
+            EntityRelationship.objects.create(
+                source=self.project, target=self.phase, label='different_label'
+            )
+
+    def test_delete_source_entity_raises_protected_error(self):
+        EntityRelationship.objects.create(source=self.project, target=self.phase)
+        with self.assertRaises(ProtectedError):
+            self.project.delete()
+
+    def test_delete_target_entity_raises_protected_error(self):
+        EntityRelationship.objects.create(source=self.project, target=self.phase)
+        with self.assertRaises(ProtectedError):
+            self.phase.delete()
+
+    def test_entity_without_relationship_can_be_deleted(self):
+        orphan = Entity.objects.create(family='default', kind='model', name='Orphan')
+        orphan.delete()
+        self.assertFalse(Entity.objects.filter(pk=orphan.pk).exists())
+
+    def test_relationship_str(self):
+        rel = EntityRelationship.objects.create(
+            source=self.project, target=self.phase, label='has_phase'
+        )
+        self.assertIn('→', str(rel))

@@ -72,3 +72,51 @@ class EntityVersion(models.Model):
 
     def __str__(self):
         return f"{self.entity} v{self.version}"
+
+
+class EntityRelationship(models.Model):
+    source = models.ForeignKey(
+        Entity,
+        on_delete=models.PROTECT,
+        related_name='outgoing_relationships',
+        verbose_name='Source',
+    )
+    target = models.ForeignKey(
+        Entity,
+        on_delete=models.PROTECT,
+        related_name='incoming_relationships',
+        verbose_name='Target',
+    )
+    label = models.CharField(
+        max_length=100, blank=True, default='', verbose_name='Label'
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Created At')
+    created_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name='Created By',
+    )
+
+    class Meta:
+        verbose_name = 'Entity Relationship'
+        verbose_name_plural = 'Entity Relationships'
+        db_table = 'pipes_domain_entity_relationship'
+        ordering = ['source', 'target']
+        unique_together = [('source', 'target')]
+        indexes = [
+            models.Index(
+                fields=['source', 'label'],
+                name='domain_er_source_label_idx',
+            ),
+            models.Index(
+                fields=['target', 'label'],
+                name='domain_er_target_label_idx',
+            ),
+        ]
+
+    def __str__(self):
+        label_str = f' [{self.label}]' if self.label else ''
+        return f"{self.source} → {self.target}{label_str}"
