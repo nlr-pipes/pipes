@@ -1,4 +1,8 @@
+import logging
+
 from .models import EntityRelationship, EntityVersion
+
+logger = logging.getLogger(__name__)
 
 
 def serialize_diagram(diagram) -> dict:
@@ -11,10 +15,18 @@ def serialize_diagram(diagram) -> dict:
         is_current=True,
     ).select_related('entity')
 
+    versioned_ids = {v.entity_id for v in versions}
+    missing = set(entity_ids) - versioned_ids
+    if missing:
+        logger.warning(
+            "serialize_diagram: %d entities have no is_current=True version: %s",
+            len(missing), missing,
+        )
+
     relationships = EntityRelationship.objects.filter(
         source_id__in=entity_ids,
         target_id__in=entity_ids,
-    ).values()
+    ).values('id', 'source_id', 'target_id', 'label')
 
     layout = diagram.layout
 
