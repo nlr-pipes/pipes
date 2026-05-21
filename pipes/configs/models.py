@@ -28,6 +28,12 @@ class ConfigRecord(models.Model):
         default=Status.DRAFT,
     )
     note = models.TextField(verbose_name='Note', null=True, blank=True)
+    entities = models.ManyToManyField(
+        'domain.Entity',
+        blank=True,
+        verbose_name='Entities',
+        related_name='config_records',
+    )
 
     created_at = models.DateTimeField(verbose_name='Created At', auto_now_add=True)
     created_by = models.ForeignKey(
