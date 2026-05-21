@@ -21,6 +21,7 @@ class DiagramRecord(models.Model):
         related_name='diagrams',
     )
     data = models.JSONField(verbose_name='Data', default=dict)
+    layout = models.JSONField(verbose_name='Layout', default=dict, blank=True)
     status = models.CharField(
         verbose_name='Status',
         max_length=10,
