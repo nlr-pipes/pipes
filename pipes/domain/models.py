@@ -27,10 +27,48 @@ class Entity(models.Model):
 
     @property
     def current_version(self):
-        versions_manager = getattr(self, 'versions', None)
-        if versions_manager is None:
-            return None
-        return versions_manager.filter(is_current=True).first()
+        return self.versions.filter(is_current=True).first()
 
     def __str__(self):
         return f"{self.family}/{self.kind}: {self.name}"
+
+
+class EntityVersion(models.Model):
+    entity = models.ForeignKey(
+        Entity,
+        on_delete=models.CASCADE,
+        related_name='versions',
+        verbose_name='Entity',
+    )
+    version = models.PositiveIntegerField(verbose_name='Version')
+    schema_version = models.CharField(
+        max_length=20, default='v1', verbose_name='Schema Version'
+    )
+    metadata = models.JSONField(verbose_name='Metadata')
+    is_current = models.BooleanField(default=True, verbose_name='Is Current')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Created At')
+    created_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name='Created By',
+    )
+    note = models.TextField(blank=True, verbose_name='Note')
+
+    class Meta:
+        verbose_name = 'Entity Version'
+        verbose_name_plural = 'Entity Versions'
+        db_table = 'pipes_domain_entity_version'
+        ordering = ['-version']
+        unique_together = [('entity', 'version')]
+        indexes = [
+            models.Index(
+                fields=['entity', 'is_current'],
+                name='domain_ev_entity_current_idx',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.entity} v{self.version}"

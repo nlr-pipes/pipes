@@ -1,7 +1,7 @@
 from django.contrib.auth.models import User
 from django.test import TestCase
 
-from pipes.domain.models import Entity
+from pipes.domain.models import Entity, EntityVersion
 
 
 def make_user(username):
@@ -32,3 +32,48 @@ class EntityModelTest(TestCase):
     def test_family_kind_index_exists(self):
         index_names = [i.name for i in Entity._meta.indexes]
         self.assertTrue(any('family' in n and 'kind' in n for n in index_names))
+
+
+class EntityVersionModelTest(TestCase):
+    def setUp(self):
+        self.entity = Entity.objects.create(
+            family='default', kind='project', name='Proj A'
+        )
+
+    def test_entity_version_creation(self):
+        ev = EntityVersion.objects.create(
+            entity=self.entity,
+            version=1,
+            schema_version='v1',
+            metadata={'name': 'Proj A', 'description': 'First version'},
+            is_current=True,
+        )
+        self.assertEqual(ev.entity, self.entity)
+        self.assertEqual(ev.version, 1)
+        self.assertTrue(ev.is_current)
+        self.assertEqual(ev.schema_version, 'v1')
+
+    def test_entity_current_version_property(self):
+        EntityVersion.objects.create(
+            entity=self.entity, version=1, metadata={'name': 'v1'}, is_current=False
+        )
+        current = EntityVersion.objects.create(
+            entity=self.entity, version=2, metadata={'name': 'v2'}, is_current=True
+        )
+        self.assertEqual(self.entity.current_version, current)
+
+    def test_entity_version_unique_together(self):
+        EntityVersion.objects.create(
+            entity=self.entity, version=1, metadata={'name': 'v1'}, is_current=True
+        )
+        from django.db import IntegrityError
+        with self.assertRaises(IntegrityError):
+            EntityVersion.objects.create(
+                entity=self.entity, version=1, metadata={'name': 'dup'}, is_current=False
+            )
+
+    def test_entity_version_str(self):
+        ev = EntityVersion.objects.create(
+            entity=self.entity, version=1, metadata={'name': 'Proj A'}, is_current=True
+        )
+        self.assertIn('v1', str(ev))
