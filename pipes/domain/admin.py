@@ -16,7 +16,7 @@ class EntityVersionAdmin(admin.ModelAdmin):
     list_display = ['id', 'entity', 'version', 'schema_version', 'is_current', 'created_at']
     list_filter = ['is_current', 'schema_version']
     search_fields = ['entity__name']
-    readonly_fields = ['created_at', 'created_by']
+    readonly_fields = ['created_at', 'created_by', 'is_current']
 
 
 @admin.register(EntityRelationship)
