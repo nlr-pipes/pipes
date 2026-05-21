@@ -5,8 +5,8 @@
 Entity.family + Entity.kind drive schema/validator lookup; EntityVersion.metadata is mutable,
 new rows created only on explicit publish; DiagramRecord stores layout + family + entities M2M;
 GroupResourceBinding binds to Entity with downstream inheritance; deletion PROTECT rules;
-OriginRecord.target_entity direct FK to Entity; ConfigRecord.family field added;
-lazy diagram write with prefixed temp IDs; OriginRecord links to root entity only)
+ConfigRecord.family field added; lazy diagram write with prefixed temp IDs;
+pipes/origins and OriginRecord removed — provenance via ConfigRecord.entities M2M instead)
 **Status:** Accepted
 
 ---
@@ -258,9 +258,9 @@ ConfigRecord (read)            DiagramRecord (read)
 3. On submit, `configs` parses and validates via `registry/<family>`.
 4. `ValidationResult.resources` contains the validated entity tree.
 5. The submit path creates `Entity` + `EntityVersion(v1)` + `EntityRelationship` rows.
-6. `OriginRecord` links the `ConfigRecord` to the root `Entity` created (e.g. `Entity(kind="project")`).
-   Downstream entities (phases, models, datasets) are discoverable via `EntityRelationship`
-   traversal from the root — no separate `OriginRecord` per downstream entity.
+6. Every `Entity` created by the submit is added to `ConfigRecord.entities` (M2M). This
+   covers all entities in the submitted tree — root and all downstream. Navigation from
+   config → entities and entity → configs goes through this M2M.
 
 **Write path — Diagram → Domain:**
 1. User edits the ReactFlow diagram (add/remove nodes, draw edges, edit metadata).
@@ -280,10 +280,9 @@ ConfigRecord (read)            DiagramRecord (read)
    deletion is blocked and the backend returns an error identifying which nodes could not be
    removed. The diagram save is otherwise committed; only the blocked deletions are reported.
 8. Layout (positions, styles) is stored in `DiagramRecord.layout`. No domain data in `DiagramRecord`.
-9. `OriginRecord(source=DiagramRecord, target=Entity)` is created on the first save that
-   produces a root entity, linking the diagram to the entity it created. Navigation from
-   entity → diagram and diagram → entity goes through `OriginRecord`. No FK on `DiagramRecord`
-   itself — the association pattern is identical to the config path.
+9. Every `Entity` on the canvas is tracked in `DiagramRecord.entities` (M2M). Navigation from
+   entity → diagrams and diagram → entities goes through this M2M. This is the same pattern
+   as `ConfigRecord.entities` — no separate provenance table is needed.
 
 **Read path — Domain → Diagram:**
 1. Query `Entity` + current `EntityVersion` (`is_current=True`) + `EntityRelationship`
@@ -482,24 +481,32 @@ class CatalogEntry(models.Model):
 - Catalog listing filters by `entity_version__entity__family` and
   `entity_version__entity__kind`. Latest catalog version per entity is the default view.
 
-### 10. `OriginRecord` Target Updated
+### 10. Provenance via M2M — `pipes/origins` Removed
 
-`OriginRecord` in `pipes/origins` currently links a `ConfigRecord` to a `Project`.
-The target becomes `Entity`:
+`OriginRecord` and the `pipes/origins` app are removed. Provenance is tracked directly
+on the source records:
 
 ```python
-# Before: OriginRecord → target: Project (via ContentType)
-# After:  OriginRecord → target: Entity (direct FK)
-
-class OriginRecord(models.Model):
+# ConfigRecord gains an entities M2M (all entities created by this config)
+class ConfigRecord(models.Model):
     ...
-    target_entity = ForeignKey(
-        "domain.Entity",
-        on_delete=models.SET_NULL,
-        null=True,
-        related_name="origin_records",
-    )
+    entities = ManyToManyField("domain.Entity", blank=True, related_name="config_records")
+
+# DiagramRecord already has entities M2M (all entities on this canvas) — unchanged
+class DiagramRecord(models.Model):
+    ...
+    entities = ManyToManyField("domain.Entity", blank=True, related_name="diagrams")
 ```
+
+Both M2M relationships use auto-created through tables (no extra fields needed on the
+association). The M2M covers all entities — root and all downstream — so no traversal
+from a root is required to discover what a config or diagram produced.
+
+When an `Entity` is deleted, Django auto-removes it from all M2M relationships. A
+`post_delete` signal on `Entity` checks each affected `ConfigRecord`/`DiagramRecord`:
+if `entities.count() == 0` after the deletion, it writes a deletion note to the record's
+`note` field (e.g. `"Last ingested entity deleted on 2026-05-21"`). This note gates
+deletion of `SUBMITTED` records — see ADR 0005 §10.
 
 ### 11. Access Control on Domain Entities
 
@@ -513,7 +520,7 @@ class OriginRecord(models.Model):
 
 **Per-entity access:** Access is bound to any `Entity` row regardless of `kind`. A group can be bound at the project level, phase level, or any other entity. Each entity gets its own explicit group bindings — there is no standing "access all entities of a kind" scope.
 
-**Auto-binding on submit:** When a `ConfigRecord` is submitted and creates a new root `Entity`, the submitter is automatically bound as Admin via `UserResourceBinding` on the new entity. The submitter then explicitly adds `GroupResourceBinding` rows to share with others.
+**Auto-binding on submit:** When a `ConfigRecord` is submitted and creates new `Entity` rows, the submitter is automatically bound as Admin via `UserResourceBinding` on each created entity. The submitter then explicitly adds `GroupResourceBinding` rows to share with others.
 
 **Downstream inheritance:** Access bound to an `Entity` automatically covers all entities reachable via downstream CTE traversal from that entity. The access check for any entity is: "does the caller have a binding on this entity, or on any ancestor entity reachable upstream?"
 
@@ -526,7 +533,10 @@ Deletion of an `Entity` is blocked in two cases:
 - **Related entities exist** — `EntityRelationship.source` and `EntityRelationship.target` are both `PROTECT`. Deletion is blocked if the entity appears as either a source or target in any relationship. All relationships involving the entity must be removed first.
 - **CatalogEntry exists** — if any `CatalogEntry` references an `EntityVersion` of this entity, deletion is blocked (`PROTECT`). Published catalog entries are immutable anchors.
 
-`OriginRecord.target_entity` uses `SET_NULL` — if an entity is deleted (after all blocks are cleared), the `OriginRecord` is left in place with `target_entity=None`. The config record remains as a historical record; any UI link to the entity will encounter a 404.
+When an `Entity` is deleted (after all blocks are cleared), Django auto-removes it from
+`ConfigRecord.entities` and `DiagramRecord.entities` M2M. A `post_delete` signal then
+checks each affected source record: if `entities.count() == 0`, the deletion note is
+written. The source record remains as a historical artifact.
 
 ### 13. Migration Strategy
 
@@ -562,7 +572,8 @@ Old domain app tables become read-only legacy.
   at write time.
 - New domain concepts require no Django model changes — only a new family directory under
   `pipes/registry/`.
-- `OriginRecord` target changes from `Project` to `Entity`.
+- `pipes/origins` and `OriginRecord` are removed. Provenance is tracked via
+  `ConfigRecord.entities` M2M and the existing `DiagramRecord.entities` M2M.
 - `pipes/catalog` holds `CatalogEntry` which links to a specific `EntityVersion`. The former
   `catalogproject`, `catalogmodel`, and `catalogdataset` apps have been removed.
 - Existing domain app models are migrated in phases — see §13.

@@ -99,10 +99,9 @@ All custom Django apps live under `pipes/` and are registered in `INSTALLED_APPS
 
 **Key domain apps:**
 - `project` — top-level `Project` with Pydantic-validated metadata
-- `configs` — origin of TOML/JSON/YAML config files that create/update project objects via REST API (`/api/configs/create/`, `/api/configs/validate/`)
-- `origins` — `OriginRecord`: provenance link from a `ConfigRecord` or `DiagramRecord` to the `EntityVersion` it created (see ADR 0005)
+- `configs` — `ConfigRecord` model; TOML/JSON/YAML intake; `ConfigRecord.entities` M2M tracks all entities created by submission; state machine (DRAFT → VALIDATED → SUBMITTED); `post_delete` signal writes deletion note when all entities removed (see ADR 0005)
 - `registry` — `ValidatorEntry` + `ConfigTemplate` DB models; family subdirectories (`registry/default/`, `registry/<name>/`) housing all Pydantic schemas and validators (see ADR 0006)
-- `domain` — `EntityVersion`, `EntityVersion`, `EntityRelationship` models; pure data layer (no views, no templates); single source of truth for all domain data regardless of family; `EntityVersion.family` + `EntityVersion.kind` drive schema/validator lookup in `registry/<family>/`; DAG traversal via PostgreSQL recursive CTEs; both `configs` and `diagrams` depend on it (see ADR 0004)
+- `domain` — `Entity`, `EntityVersion`, `EntityRelationship` models; pure data layer (no views, no templates); single source of truth for all domain data regardless of family; `Entity.family` + `Entity.kind` drive schema/validator lookup in `registry/<family>/`; DAG traversal via PostgreSQL recursive CTEs; both `configs` and `diagrams` depend on it (see ADR 0004)
 - `catalog` — `CatalogEntry` model: versioned, immutable snapshots of a specific `EntityVersion` at publication time (see ADR 0007)
 - `diagrams` — stores `DiagramRecord` (JSON blob) for the ReactFlow editor
 - `workspace` — user workspace/home views
@@ -377,7 +376,7 @@ After ADR file created or name updated, please update the table below.
 | 0002 | `docs/ADRs/0002-user-authentication.md` | Email-based login, self-service registration with email activation, AWS SES v2 email backend |
 | 0003 | `docs/ADRs/0003-user-authorization.md` | RBAC design — role at the membership level, `AccessGroup`, `GroupMembership`, `GroupResourceBinding`, `UserResourceBinding`, effective role resolution; Settings nav, access-left-sidebar, My Groups listing (all member groups, Manage button gated on Admin role), breadcrumb conventions |
 | 0004 | `docs/ADRs/0004-domain-entity.md` | Domain entity graph in `pipes/domain` — `Entity` + `EntityVersion` + `EntityRelationship`; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL CTEs; config and diagram as dual interfaces; `DiagramRecord` stores layout only; `CatalogEntry` links to `EntityVersion`; phased migration from per-concept domain apps |
-| 0005 | `docs/ADRs/0005-origin-config.md` | Config origin via `configs` — `ConfigRecord` state machine, save/submit contract, `OriginRecord` provenance in `pipes/origins`, RBAC on `ConfigRecord`, UI/API design |
+| 0005 | `docs/ADRs/0005-origin-config.md` | Config and diagram intake — `ConfigRecord` state machine, save/submit contract, `ConfigRecord.entities` M2M provenance (replaces `OriginRecord`), RBAC, deletion note via `post_delete` signal, UI/API design |
 | 0006 | `docs/ADRs/0006-family-registry.md` | Validator registry in `pipes/registry` — `ValidatorEntry` + `ConfigTemplate` models; family subdirectories under `registry/` for schemas and validators; `sync_validators` + `sync_templates` commands |
 | 0007 | `docs/ADRs/0007-project-app.md` | Project app — post-submission ingestion flow, project listing page (search, pagination, RBAC filter), project overview page (single info table, inline status badges, collaborators card, HTMX access modal) |
 
