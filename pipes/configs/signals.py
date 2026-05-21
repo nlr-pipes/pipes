@@ -1,4 +1,5 @@
 from django.contrib.contenttypes.models import ContentType
+from django.db.models.deletion import ProtectedError
 from django.db.models.signals import pre_delete, post_save
 from django.dispatch import receiver
 from django.utils import timezone
@@ -30,7 +31,6 @@ def block_deletion_of_submitted_config(sender, instance, **kwargs):
     if instance.note is not None:
         return
     if instance.entities.exists():
-        from django.db.models.deletion import ProtectedError
         raise ProtectedError(
             f"Cannot delete ConfigRecord '{instance.name}': it is SUBMITTED and has associated entities.",
             {instance},
@@ -41,7 +41,7 @@ def _write_deletion_note_on_configs(entity):
     note = f"All ingested entities deleted on {timezone.now().date()}"
     affected = entity.config_records.filter(status=ConfigRecord.Status.SUBMITTED, note__isnull=True)
     for config in affected:
-        if config.entities.count() == 1:  # this entity is the last one
+        if config.entities.count() == 1:  # pre_delete fires before M2M teardown; count of 1 means this is the last entity
             config.note = note
             config.save(update_fields=['note'])
 
@@ -52,4 +52,8 @@ def handle_entity_pre_delete_for_configs(sender, instance, **kwargs):
 
 def _connect_entity_signal():
     from pipes.domain.models import Entity
-    pre_delete.connect(handle_entity_pre_delete_for_configs, sender=Entity)
+    pre_delete.connect(
+        handle_entity_pre_delete_for_configs,
+        sender=Entity,
+        dispatch_uid='configs.handle_entity_pre_delete_for_configs',
+    )
