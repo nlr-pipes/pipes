@@ -1,3 +1,4 @@
+from django.db.models import QuerySet
 from django.test import TestCase
 
 from pipes.domain.models import Entity, EntityRelationship
@@ -39,7 +40,21 @@ class DownstreamQueryTest(TestCase):
 
     def test_downstream_returns_queryset(self):
         result = queries.downstream(self.project)
-        self.assertTrue(hasattr(result, 'filter'))
+        self.assertIsInstance(result, QuerySet)
+
+    def test_downstream_diamond_no_duplicates(self):
+        # A→B, A→C, B→D, C→D — D is reachable via two paths, should appear once
+        a = make_entity(name='DiamondA')
+        b = make_entity(name='DiamondB')
+        c = make_entity(name='DiamondC')
+        d = make_entity(name='DiamondD')
+        make_rel(a, b)
+        make_rel(a, c)
+        make_rel(b, d)
+        make_rel(c, d)
+        result = queries.downstream(a)
+        self.assertEqual(result.filter(pk=d.pk).count(), 1)  # D appears once, not twice
+        self.assertEqual(result.count(), 3)  # B, C, D
 
 
 class UpstreamQueryTest(TestCase):

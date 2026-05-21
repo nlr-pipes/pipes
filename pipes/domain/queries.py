@@ -47,10 +47,19 @@ def upstream(entity: Entity) -> QuerySet:
 
 
 def reachability_check(source: Entity, target: Entity) -> bool:
-    """Returns True if adding target→source would create a cycle.
-
-    Specifically, returns True if source can already reach target via existing
-    downstream paths — meaning adding target→source would close a cycle.
-    This is the guard to call before creating an edge from target to source.
+    """Returns True if source can already reach target — adding target→source would create a cycle."""
+    sql = """
+        WITH RECURSIVE downstream AS (
+            SELECT target_id AS entity_id
+            FROM pipes_domain_entity_relationship
+            WHERE source_id = %s
+            UNION ALL
+            SELECT er.target_id
+            FROM pipes_domain_entity_relationship er
+            JOIN downstream d ON er.source_id = d.entity_id
+        )
+        SELECT 1 FROM downstream WHERE entity_id = %s LIMIT 1
     """
-    return downstream(source).filter(pk=target.pk).exists()
+    with connection.cursor() as cursor:
+        cursor.execute(sql, [source.pk, target.pk])
+        return cursor.fetchone() is not None
