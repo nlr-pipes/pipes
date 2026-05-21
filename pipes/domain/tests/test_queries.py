@@ -108,3 +108,80 @@ class ReachabilityCheckTest(TestCase):
         # reachability_check checks if target can reach source via existing paths
         # no existing path from a to a (self-loops are blocked by CheckConstraint)
         self.assertFalse(queries.reachability_check(self.a, self.a))
+
+
+from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
+
+from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
+from pipes.domain.models import Entity
+from pipes.domain import queries
+
+
+def make_user(username):
+    return User.objects.create_user(
+        username=username, password='pass', email=f'{username}@example.com'
+    )
+
+
+def make_role(name, level):
+    role, _ = AccessRole.objects.get_or_create(name=name, defaults={'level': level})
+    return role
+
+
+class AncestorsWithBindingsTest(TestCase):
+    def setUp(self):
+        self.viewer_role = make_role('Viewer', 1)
+        self.user = make_user('bob')
+        self.project = make_entity(kind='project', name='Project')
+        self.phase = make_entity(kind='phase', name='Phase')
+        self.model = make_entity(kind='model', name='Model')
+        make_rel(self.project, self.phase)
+        make_rel(self.phase, self.model)
+        self.entity_ct = ContentType.objects.get_for_model(Entity)
+
+    def test_user_binding_on_ancestor_found(self):
+        UserResourceBinding.objects.create(
+            content_type=self.entity_ct,
+            object_id=self.project.pk,
+            user=self.user,
+            role=self.viewer_role,
+        )
+        result = queries.ancestors_with_bindings(self.model, self.user)
+        self.assertIn(self.project, result)
+
+    def test_group_binding_on_ancestor_found(self):
+        group = AccessGroup.objects.create(name='Team A')
+        GroupMembership.objects.create(user=self.user, group=group, role=self.viewer_role)
+        GroupResourceBinding.objects.create(
+            content_type=self.entity_ct,
+            object_id=self.project.pk,
+            group=group,
+        )
+        result = queries.ancestors_with_bindings(self.model, self.user)
+        self.assertIn(self.project, result)
+
+    def test_no_bindings_returns_empty(self):
+        result = queries.ancestors_with_bindings(self.model, self.user)
+        self.assertEqual(result.count(), 0)
+
+    def test_binding_on_unrelated_entity_not_returned(self):
+        other = make_entity(kind='project', name='Other Project')
+        UserResourceBinding.objects.create(
+            content_type=self.entity_ct,
+            object_id=other.pk,
+            user=self.user,
+            role=self.viewer_role,
+        )
+        result = queries.ancestors_with_bindings(self.model, self.user)
+        self.assertNotIn(other, result)
+
+    def test_binding_on_self_is_returned(self):
+        UserResourceBinding.objects.create(
+            content_type=self.entity_ct,
+            object_id=self.model.pk,
+            user=self.user,
+            role=self.viewer_role,
+        )
+        result = queries.ancestors_with_bindings(self.model, self.user)
+        self.assertIn(self.model, result)

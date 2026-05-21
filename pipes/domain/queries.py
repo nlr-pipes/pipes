@@ -46,6 +46,35 @@ def upstream(entity: Entity) -> QuerySet:
     return Entity.objects.filter(pk__in=ids)
 
 
+def ancestors_with_bindings(entity: Entity, user) -> QuerySet:
+    """Returns entity + all ancestor entities that have a binding for the given user."""
+    from django.contrib.contenttypes.models import ContentType
+    from pipes.access.models import GroupResourceBinding, UserResourceBinding
+
+    ancestor_ids = list(upstream(entity).values_list('pk', flat=True))
+    ancestor_ids.append(entity.pk)
+
+    entity_ct = ContentType.objects.get_for_model(Entity)
+
+    user_bound_ids = list(
+        UserResourceBinding.objects.filter(
+            content_type=entity_ct,
+            object_id__in=ancestor_ids,
+            user=user,
+        ).values_list('object_id', flat=True)
+    )
+    group_bound_ids = list(
+        GroupResourceBinding.objects.filter(
+            content_type=entity_ct,
+            object_id__in=ancestor_ids,
+            group__memberships__user=user,
+        ).values_list('object_id', flat=True)
+    )
+
+    bound_ids = set(user_bound_ids + group_bound_ids)
+    return Entity.objects.filter(pk__in=bound_ids)
+
+
 def reachability_check(source: Entity, target: Entity) -> bool:
     """Returns True if source can already reach target — adding target→source would create a cycle."""
     sql = """
