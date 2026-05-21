@@ -1,0 +1,95 @@
+from django.test import TestCase
+
+from pipes.domain.models import Entity, EntityRelationship
+from pipes.domain import queries
+
+
+def make_entity(family='default', kind='project', name='E'):
+    return Entity.objects.create(family=family, kind=kind, name=name)
+
+
+def make_rel(source, target, label=''):
+    return EntityRelationship.objects.create(source=source, target=target, label=label)
+
+
+class DownstreamQueryTest(TestCase):
+    def setUp(self):
+        # project → phase → model
+        self.project = make_entity(kind='project', name='Project')
+        self.phase = make_entity(kind='phase', name='Phase')
+        self.model = make_entity(kind='model', name='Model')
+        make_rel(self.project, self.phase)
+        make_rel(self.phase, self.model)
+
+    def test_downstream_direct_child(self):
+        result = queries.downstream(self.project)
+        self.assertIn(self.phase, result)
+
+    def test_downstream_transitive(self):
+        result = queries.downstream(self.project)
+        self.assertIn(self.model, result)
+
+    def test_downstream_does_not_include_self(self):
+        result = queries.downstream(self.project)
+        self.assertNotIn(self.project, result)
+
+    def test_downstream_leaf_is_empty(self):
+        result = queries.downstream(self.model)
+        self.assertEqual(result.count(), 0)
+
+    def test_downstream_returns_queryset(self):
+        result = queries.downstream(self.project)
+        self.assertTrue(hasattr(result, 'filter'))
+
+
+class UpstreamQueryTest(TestCase):
+    def setUp(self):
+        self.project = make_entity(kind='project', name='Project')
+        self.phase = make_entity(kind='phase', name='Phase')
+        self.model = make_entity(kind='model', name='Model')
+        make_rel(self.project, self.phase)
+        make_rel(self.phase, self.model)
+
+    def test_upstream_direct_parent(self):
+        result = queries.upstream(self.model)
+        self.assertIn(self.phase, result)
+
+    def test_upstream_transitive(self):
+        result = queries.upstream(self.model)
+        self.assertIn(self.project, result)
+
+    def test_upstream_does_not_include_self(self):
+        result = queries.upstream(self.model)
+        self.assertNotIn(self.model, result)
+
+    def test_upstream_root_is_empty(self):
+        result = queries.upstream(self.project)
+        self.assertEqual(result.count(), 0)
+
+
+class ReachabilityCheckTest(TestCase):
+    def setUp(self):
+        self.a = make_entity(name='A')
+        self.b = make_entity(name='B')
+        self.c = make_entity(name='C')
+        make_rel(self.a, self.b)
+        make_rel(self.b, self.c)
+
+    def test_no_cycle_returns_false(self):
+        # Adding d→a would not create a cycle
+        d = make_entity(name='D')
+        self.assertFalse(queries.reachability_check(d, self.a))
+
+    def test_direct_cycle_returns_true(self):
+        # Adding c→a would create a cycle (a→b→c→a)
+        self.assertTrue(queries.reachability_check(self.a, self.c))
+
+    def test_unrelated_entities_return_false(self):
+        x = make_entity(name='X')
+        y = make_entity(name='Y')
+        self.assertFalse(queries.reachability_check(x, y))
+
+    def test_self_reference_returns_false(self):
+        # reachability_check checks if target can reach source via existing paths
+        # no existing path from a to a (self-loops are blocked by CheckConstraint)
+        self.assertFalse(queries.reachability_check(self.a, self.a))
