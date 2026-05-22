@@ -1,4 +1,3 @@
-from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
 from rest_framework import status
 from rest_framework.authentication import SessionAuthentication, TokenAuthentication
@@ -6,11 +5,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from pipes.access.models import AccessRole, GroupResourceBinding, UserResourceBinding
 from pipes.configs.models import ConfigRecord
 from pipes.configs.parser import parse_config_content
+from pipes.domain.models import Entity, EntityVersion
 from pipes.registry.default.validators import DefaultValidator
-from pipes.project.models import Project
 
 
 class ConfigSubmitAPI(APIView):
@@ -43,6 +41,12 @@ class ConfigSubmitAPI(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        if validator.is_catalog:
+            return Response(
+                {'errors': ['Catalog origin is not yet implemented.']},
+                status=status.HTTP_501_NOT_IMPLEMENTED,
+            )
+
         try:
             with transaction.atomic():
                 config_record = ConfigRecord.objects.create(
@@ -53,49 +57,22 @@ class ConfigSubmitAPI(APIView):
                     created_by=request.user,
                     updated_by=request.user,
                 )
-                # TODO: populate config_record.entities M2M once domain.Entity creation is wired
-                # into the submit path (phased migration per ADR 0004/0005)
-
-                if validator.is_catalog:
-                    return Response(
-                        {'errors': ['Catalog origin is not yet implemented.']},
-                        status=status.HTTP_501_NOT_IMPLEMENTED,
-                    )
-
-                project = Project.objects.create(
-                    metadata=validator.project.model_dump(mode='json'),
+                entity = Entity.objects.create(
+                    family=config_record.family,
+                    kind='project',
+                    name=validator.project.name,
                     created_by=request.user,
-                    updated_by=request.user,
                 )
-
-                ct_config = ContentType.objects.get_for_model(ConfigRecord)
-                ct_project = ContentType.objects.get_for_model(Project)
-
-                admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
-                UserResourceBinding.objects.create(
-                    user=request.user,
-                    content_type=ct_project,
-                    object_id=project.pk,
-                    role=admin_role,
+                EntityVersion.objects.create(
+                    entity=entity,
+                    version=1,
+                    schema_version='v1',
+                    metadata=validator.project.model_dump(mode='json'),
+                    is_current=True,
+                    created_by=request.user,
                 )
-
-                config_group_bindings = GroupResourceBinding.objects.filter(
-                    content_type=ct_config,
-                    object_id=config_record.pk,
-                )
-                GroupResourceBinding.objects.bulk_create(
-                    [
-                        GroupResourceBinding(
-                            group=b.group,
-                            content_type=ct_project,
-                            object_id=project.pk,
-                        )
-                        for b in config_group_bindings
-                    ],
-                    ignore_conflicts=True,
-                )
-
-                return Response({'id': config_record.pk, 'project_id': project.pk}, status=status.HTTP_201_CREATED)
+                config_record.entities.add(entity)
+                return Response({'id': config_record.pk, 'entity_id': entity.pk}, status=status.HTTP_201_CREATED)
 
         except Exception:
             return Response(
