@@ -31,7 +31,6 @@ urlpatterns = [
     path("", include("pipes.diagrams.urls")),
     path("", include("pipes.domain.urls")),
     ##
-    path("", include("pipes.project.urls")),
 ] + apipatterns
 
 
