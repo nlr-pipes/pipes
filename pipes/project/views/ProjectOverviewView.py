@@ -6,7 +6,6 @@ from django.views import View
 
 from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
-from pipes.intake.models import IntakeRecord
 from pipes.project.models import Project
 
 
@@ -53,36 +52,6 @@ def _collaborators_context(request, project):
     }
 
 
-def _intake_context(project):
-    project_ct = ContentType.objects.get_for_model(Project)
-    try:
-        intake = IntakeRecord.objects.select_related('source_content_type').get(
-            target_content_type=project_ct,
-            target_object_id=project.pk,
-        )
-    except IntakeRecord.DoesNotExist:
-        return {'intake_config_record': None, 'intake_diagram_record': None}
-
-    from pipes.configloader.models import ConfigRecord
-    from pipes.diagrambuilder.models import DiagramRecord
-
-    config_record = None
-    diagram_record = None
-    source_model = intake.source_content_type.model_class()
-    if source_model is ConfigRecord:
-        try:
-            config_record = ConfigRecord.objects.get(pk=intake.source_object_id)
-        except ConfigRecord.DoesNotExist:
-            pass
-    elif source_model is DiagramRecord:
-        try:
-            diagram_record = DiagramRecord.objects.get(pk=intake.source_object_id)
-        except DiagramRecord.DoesNotExist:
-            pass
-
-    return {'intake_config_record': config_record, 'intake_diagram_record': diagram_record}
-
-
 class ProjectOverviewView(LoginRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         project = get_object_or_404(Project, pk=kwargs['pk'])
@@ -90,5 +59,4 @@ class ProjectOverviewView(LoginRequiredMixin, View):
             raise PermissionDenied
         ctx = {'project': project}
         ctx.update(_collaborators_context(request, project))
-        ctx.update(_intake_context(project))
         return render(request, 'project-overview.html', ctx)
