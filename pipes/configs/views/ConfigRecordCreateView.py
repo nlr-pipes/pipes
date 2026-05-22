@@ -6,8 +6,8 @@ from django.views import View
 
 from pipes.configs.models import ConfigRecord
 from pipes.configs.parser import parse_config_content
+from pipes.domain.models import Entity, EntityVersion
 from pipes.registry.default.validators import DefaultValidator
-from pipes.project.models import Project
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction, IntegrityError
 
@@ -230,44 +230,26 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                     created_by=request.user,
                     updated_by=request.user,
                 )
-                # TODO: populate config_record.entities M2M once domain.Entity creation is wired
-                # into the submit path (phased migration per ADR 0004/0005)
-
                 if action == 'submit' and not validator.is_catalog:
-                    from pipes.access.models import AccessRole, GroupResourceBinding, UserResourceBinding
-                    project = Project.objects.create(
-                        metadata=validator.project.model_dump(mode='json'),
+                    entity = Entity.objects.create(
+                        family=config_record.family,
+                        kind='project',
+                        name=validator.project.name,
                         created_by=request.user,
-                        updated_by=request.user,
                     )
-                    ct_config = ContentType.objects.get_for_model(ConfigRecord)
-                    ct_project = ContentType.objects.get_for_model(Project)
-                    admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
-                    UserResourceBinding.objects.create(
-                        user=request.user,
-                        content_type=ct_project,
-                        object_id=project.pk,
-                        role=admin_role,
+                    EntityVersion.objects.create(
+                        entity=entity,
+                        version=1,
+                        schema_version='v1',
+                        metadata=validator.project.model_dump(mode='json'),
+                        is_current=True,
+                        created_by=request.user,
                     )
-                    config_group_bindings = GroupResourceBinding.objects.filter(
-                        content_type=ct_config,
-                        object_id=config_record.pk,
-                    )
-                    GroupResourceBinding.objects.bulk_create(
-                        [
-                            GroupResourceBinding(
-                                group=b.group,
-                                content_type=ct_project,
-                                object_id=project.pk,
-                            )
-                            for b in config_group_bindings
-                        ],
-                        ignore_conflicts=True,
-                    )
+                    config_record.entities.add(entity)
                     config_record.status = ConfigRecord.Status.SUBMITTED
                     config_record.save(update_fields=['status'])
-                    messages.success(request, f'Config submitted and project created successfully.')
-                    return redirect(reverse('project_overview', kwargs={'pk': project.pk}))
+                    messages.success(request, 'Config submitted and entity created successfully.')
+                    return redirect(f"{reverse('config_record_create')}?id={config_record.pk}")
 
         except IntegrityError:
             ctx['errors'] = [f'A config record named "{name}" already exists. Please choose a different name.']
