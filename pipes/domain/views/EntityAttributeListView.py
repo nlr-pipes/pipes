@@ -4,6 +4,7 @@ from django.views.generic import TemplateView
 
 from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.domain.models import Entity
+from pipes.domain.views.EntityOverviewView import _nav_items_for_family
 from pipes.registry.models import ValidatorEntry
 
 
@@ -26,9 +27,9 @@ class EntityAttributeListView(LoginRequiredMixin, TemplateView):
                 item['entity_pk'] = entity.pk
                 item['entity_name'] = v.metadata.get('name', '')
                 items.append(item)
-        # Sort by 'date' key if present, else by entity_name
-        if items and 'date' in items[0]:
-            items.sort(key=lambda x: x.get('date', ''))
+        # Sort by 'date' key if any item has one, else by entity_name
+        if any('date' in i for i in items):
+            items.sort(key=lambda x: (x.get('date') or '', x.get('entity_name', '')))
         else:
             items.sort(key=lambda x: x.get('entity_name', ''))
         ctx['items'] = items
@@ -36,23 +37,7 @@ class EntityAttributeListView(LoginRequiredMixin, TemplateView):
         ctx['kind'] = kind
         ctx['attr'] = attr
         ctx['validator_entry'] = ValidatorEntry.objects.filter(family=family).first()
-
-        # Build nav_items for left sidebar
-        validator_entry = ctx['validator_entry']
-        nav_items = []
-        if validator_entry:
-            for e in validator_entry.entities:
-                nav_items.append({
-                    'family': family,
-                    'kind': e['kind'],
-                    'label': e['label'],
-                    'icon': e['icon'],
-                    'attrs': [
-                        {'attr': a['attr'], 'label': a['label'], 'icon': a['icon']}
-                        for a in e.get('attrs', [])
-                    ],
-                })
-        ctx['nav_items'] = nav_items
+        ctx['nav_items'] = _nav_items_for_family(family)
         # entity is None for this view (no single entity context)
         ctx['entity'] = None
 
@@ -60,6 +45,8 @@ class EntityAttributeListView(LoginRequiredMixin, TemplateView):
 
     def _accessible_entities(self, family, kind):
         user = self.request.user
+        if user.is_superuser:
+            return Entity.objects.filter(family=family, kind=kind)
         ct = ContentType.objects.get_for_model(Entity)
         urb_ids = UserResourceBinding.objects.filter(
             content_type=ct, user=user

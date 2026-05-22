@@ -53,13 +53,14 @@ def _collaborators_context(request, entity):
     }
 
 
-def _nav_items_context(entity):
-    validator_entry = ValidatorEntry.objects.filter(family=entity.family).first()
+def _nav_items_for_family(family):
+    """Build nav_items list from ValidatorEntry for the given family."""
+    validator_entry = ValidatorEntry.objects.filter(family=family).first()
     nav_items = []
     if validator_entry:
         for e in validator_entry.entities:
             nav_items.append({
-                'family': entity.family,
+                'family': family,
                 'kind': e['kind'],
                 'label': e['label'],
                 'icon': e['icon'],
@@ -68,7 +69,7 @@ def _nav_items_context(entity):
                     for a in e.get('attrs', [])
                 ],
             })
-    return {'nav_items': nav_items}
+    return nav_items
 
 
 class EntityOverviewView(LoginRequiredMixin, View):
@@ -78,5 +79,7 @@ class EntityOverviewView(LoginRequiredMixin, View):
             raise PermissionDenied
         ctx = {'entity': entity}
         ctx.update(_collaborators_context(request, entity))
-        ctx.update(_nav_items_context(entity))
+        ctx['nav_items'] = _nav_items_for_family(entity.family)
+        ctx['kind'] = entity.kind
+        ctx['family'] = entity.family
         return render(request, 'entity-overview.html', ctx)

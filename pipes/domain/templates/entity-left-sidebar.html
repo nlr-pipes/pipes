@@ -1,19 +1,21 @@
 {% load static %}
 {% if nav_items %}
 <div class="d-flex flex-column gap-1 py-2">
+  {% with active_kind=entity.kind|default:kind %}
   {% for item in nav_items %}
     <a href="{% url 'entity_list' item.family item.kind %}"
-       class="nav-link px-3 py-2 rounded {% if item.kind == entity.kind %}fw-semibold text-primary{% else %}text-body-secondary{% endif %}"
+       class="nav-link px-3 py-2 rounded {% if item.kind == active_kind and not attr %}fw-semibold text-primary{% else %}text-body-secondary{% endif %}"
        title="{{ item.label }}">
       <i class="fa-solid {{ item.icon }} me-2"></i>{{ item.label }}
     </a>
     {% for sub in item.attrs %}
     <a href="{% url 'entity_attribute_list' item.family item.kind sub.attr %}"
-       class="nav-link px-4 py-1 rounded text-body-secondary small"
+       class="nav-link px-4 py-1 rounded {% if item.kind == active_kind and sub.attr == attr %}fw-semibold text-primary{% else %}text-body-secondary{% endif %} small"
        title="{{ sub.label }}">
       <i class="fa-solid {{ sub.icon }} me-2"></i>{{ sub.label }}
     </a>
     {% endfor %}
   {% endfor %}
+  {% endwith %}
 </div>
 {% endif %}

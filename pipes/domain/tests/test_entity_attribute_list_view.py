@@ -3,7 +3,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 from django.urls import reverse
 
-from pipes.access.models import AccessRole, UserResourceBinding
+from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.domain.models import Entity, EntityVersion
 
 
@@ -124,3 +124,24 @@ class EntityAttributeListViewTest(TestCase):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['items'], [])
+
+    def test_group_binding_grants_access(self):
+        """User with group binding can see attribute items."""
+        entity = Entity.objects.create(family='default', kind='project', name='Group Project', created_by=self.other)
+        EntityVersion.objects.create(
+            entity=entity,
+            version=1,
+            is_current=True,
+            metadata={'name': 'Group Project', 'milestones': [{'name': 'GM1', 'date': '2026-03-01'}]},
+        )
+        group = AccessGroup.objects.create(name='Test Group')
+        GroupMembership.objects.create(group=group, user=self.user, role=self.admin_role)
+        ct = ContentType.objects.get_for_model(Entity)
+        GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=entity.pk)
+
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        items = response.context['items']
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]['name'], 'GM1')
