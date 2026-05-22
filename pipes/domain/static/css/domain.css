@@ -1,0 +1,11 @@
+.proj-info-table td {
+  font-size: 0.875rem;
+  vertical-align: middle;
+  border-color: #dee2e6 !important;
+}
+
+.proj-info-table td.section-header {
+  height: 6rem;
+  vertical-align: bottom;
+  padding-bottom: 0.5rem;
+}

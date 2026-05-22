@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/domain.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'entity_list' entity.family entity.kind %}">{{ entity.kind|capfirst }}s</a></li>
+      <li class="breadcrumb-item active"><a href="{% url 'entity_overview' entity.pk %}">{{ entity.current_version.metadata.name|default:entity.name }}</a></li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "entity-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid px-4 my-4">
+
+  <div class="mb-4">
+    <h4 class="mb-1 fw-semibold">
+      {{ entity.current_version.metadata.name|default:entity.name }}
+      <span class="badge ms-2" style="{% if entity.is_active %}background-color:#7DA544;{% else %}background-color:#626D72;{% endif %} font-size:0.65rem; vertical-align:middle;">
+        {% if entity.is_active %}Active{% else %}Inactive{% endif %}
+      </span>
+      {% if entity.is_public %}
+        <span class="badge ms-1" style="background-color:#0079C2; font-size:0.65rem; vertical-align:middle;">Public</span>
+      {% else %}
+        <span class="badge ms-1" style="background-color:#626D72; font-size:0.65rem; vertical-align:middle;">Private</span>
+      {% endif %}
+    </h4>
+    {% if entity.current_version.metadata.title %}
+      <p class="text-muted small mb-0">{{ entity.current_version.metadata.title }}</p>
+    {% endif %}
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-0">
+          <table class="table table-bordered mb-0 proj-info-table">
+            <colgroup>
+              <col style="width:220px">
+              <col>
+            </colgroup>
+
+            {% with meta=entity.current_version.metadata %}
+
+            {% if meta.description %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-align-left me-2" style="color:#0079C2;"></i>Description
+              </td>
+            </tr>
+            <tr>
+              <td colspan="2" class="py-3">{{ meta.description }}</td>
+            </tr>
+            {% endif %}
+
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-user me-2" style="color:#0079C2;"></i>Owner
+              </td>
+            </tr>
+            <tr>
+              <td class="text-muted py-3">Name</td>
+              <td class="py-3">{{ meta.owner.first_name }} {{ meta.owner.last_name }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted py-3">Email</td>
+              <td class="py-3">{{ meta.owner.email|default:"—" }}</td>
+            </tr>
+
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-regular fa-calendar-days me-2" style="color:#0079C2;"></i>Schedule
+              </td>
+            </tr>
+            <tr>
+              <td class="text-muted py-3">Start Date</td>
+              <td class="py-3">{{ meta.scheduled_start|slice:":10" }}</td>
+            </tr>
+            <tr>
+              <td class="text-muted py-3">End Date</td>
+              <td class="py-3">{{ meta.scheduled_end|slice:":10" }}</td>
+            </tr>
+
+            {% if meta.milestones %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-flag me-2" style="color:#0079C2;"></i>Milestones
+              </td>
+            </tr>
+            {% for m in meta.milestones %}
+            <tr>
+              <td class="py-3">{{ m.name }}</td>
+              <td class="py-3">
+                <div class="text-muted">Due Date: {{ m.date|slice:":10" }}</div>
+                <div>{{ m.description|default:"—" }}</div>
+              </td>
+            </tr>
+            {% endfor %}
+            {% endif %}
+
+            {% if meta.assumptions %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-lightbulb me-2" style="color:#0079C2;"></i>Assumptions
+              </td>
+            </tr>
+            {% for a in meta.assumptions %}
+            <tr>
+              <td class="py-3">{{ a.name }}</td>
+              <td class="text-muted py-3">{{ a.description|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+            {% endif %}
+
+            {% if meta.requirements %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-list-check me-2" style="color:#0079C2;"></i>Requirements
+              </td>
+            </tr>
+            {% for r in meta.requirements %}
+            <tr>
+              <td class="py-3">{{ r.name }}</td>
+              <td class="text-muted py-3">{{ r.value }}</td>
+            </tr>
+            {% endfor %}
+            {% endif %}
+
+            {% if meta.scenarios %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-code-branch me-2" style="color:#0079C2;"></i>Scenarios
+              </td>
+            </tr>
+            {% for s in meta.scenarios %}
+            <tr>
+              <td class="fw-medium py-3">{{ s.name }}</td>
+              <td class="text-muted py-3">{{ s.description|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+            {% endif %}
+
+            {% if meta.sensitivities %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-sliders me-2" style="color:#0079C2;"></i>Sensitivities
+              </td>
+            </tr>
+            {% for s in meta.sensitivities %}
+            <tr>
+              <td class="fw-medium py-3">{{ s.name }}</td>
+              <td class="text-muted py-3">{{ s.description|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+            {% endif %}
+
+            {% endwith %}
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-bottom d-flex justify-content-between align-items-start">
+          <div>
+            <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Collaborators</h6>
+            <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Users with access to this entity.</p>
+          </div>
+          {% if is_admin %}
+          <button type="button" class="btn btn-sm flex-shrink-0 ms-2" style="background-color:#0079C2;color:#fff;"
+                  data-bs-toggle="modal" data-bs-target="#accessGroupsModal">
+            <i class="fa-solid fa-pen-to-square me-1"></i>Manage
+          </button>
+          {% endif %}
+        </div>
+        {% if collaborator_rows %}
+        <div class="table-responsive ps-3">
+          <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
+            <thead>
+              <tr>
+                <th>Email</th><th>Full Name</th><th>Group</th><th>Role</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in collaborator_rows %}
+              <tr>
+                <td>{{ row.user.email }}</td>
+                <td>{{ row.user.get_full_name|default:"—" }}</td>
+                <td>{{ row.group.name|default:"—" }}</td>
+                <td>
+                  {% with rn=row.role.name %}
+                  <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">
+                    {{ rn }}
+                  </span>
+                  {% endwith %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="card-body small"><p class="text-muted mb-0">No collaborators yet.</p></div>
+        {% endif %}
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-bottom">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Creator</h6>
+        </div>
+        <div class="card-body small">
+          <p class="text-muted mb-1">Created by</p>
+          <p class="mb-2">{{ entity.created_by.get_full_name|default:entity.created_by.email|default:"—" }}</p>
+          <p class="text-muted mb-1">Created</p>
+          <p class="mb-0">{{ entity.created_at|date:"Y-m-d" }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if is_admin %}
+  <div class="modal fade" id="accessGroupsModal" tabindex="-1" aria-labelledby="accessGroupsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable" style="max-width:520px;">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-semibold" id="accessGroupsModalLabel">
+            <i class="fa-solid fa-users me-2"></i>Manage Access
+          </h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          {% include "partials/entity-collaborators.html" %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    document.getElementById('accessGroupsModal').addEventListener('hidden.bs.modal', function () {
+      if (this.dataset.changed === 'true') { window.location.reload(); }
+    });
+    document.getElementById('accessGroupsModal').addEventListener('htmx:afterRequest', function () {
+      this.dataset.changed = 'true';
+    });
+  </script>
+  {% endif %}
+
+</div>
+{% endblock content %}

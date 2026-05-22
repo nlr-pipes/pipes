@@ -1,0 +1,116 @@
+from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
+from django.test import TestCase
+from django.urls import reverse
+
+from pipes.access.models import (
+    AccessGroup, AccessRole, GroupMembership,
+    GroupResourceBinding, UserResourceBinding,
+)
+from pipes.domain.models import Entity, EntityVersion
+
+
+def make_entity(user=None):
+    e = Entity.objects.create(family='default', kind='project', name='Test', created_by=user)
+    EntityVersion.objects.create(
+        entity=e, version=1, is_current=True,
+        metadata={
+            'name': 'Test', 'title': '',
+            'owner': {'first_name': 'A', 'last_name': 'B', 'email': 'a@b.com'},
+            'scheduled_start': '2024-01-01', 'scheduled_end': '2024-12-31',
+        },
+    )
+    return e
+
+
+def make_role(name, level):
+    role, _ = AccessRole.objects.get_or_create(name=name, defaults={'level': level})
+    return role
+
+
+class EntityAccessGroupAddViewTest(TestCase):
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 4)
+        self.user = User.objects.create_user(username='u1', password='pass')
+        self.entity = make_entity(self.user)
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=self.user, content_type=ct, object_id=self.entity.pk, role=self.admin_role
+        )
+        self.group = AccessGroup.objects.create(name='Team A')
+        GroupMembership.objects.create(user=self.user, group=self.group, role=self.admin_role)
+        self.url = reverse('entity_access_group_add', kwargs={'pk': self.entity.pk})
+        self.client.force_login(self.user)
+
+    def test_add_group_creates_binding(self):
+        response = self.client.post(self.url, {'group_id': self.group.pk})
+        self.assertEqual(response.status_code, 200)
+        ct = ContentType.objects.get_for_model(Entity)
+        self.assertTrue(
+            GroupResourceBinding.objects.filter(
+                group=self.group, content_type=ct, object_id=self.entity.pk
+            ).exists()
+        )
+
+    def test_add_duplicate_returns_error(self):
+        ct = ContentType.objects.get_for_model(Entity)
+        GroupResourceBinding.objects.create(
+            group=self.group, content_type=ct, object_id=self.entity.pk
+        )
+        response = self.client.post(self.url, {'group_id': self.group.pk})
+        self.assertContains(response, 'already has access')
+
+    def test_non_admin_forbidden(self):
+        viewer = User.objects.create_user(username='viewer', password='pass')
+        viewer_role = make_role('Viewer', 1)
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=viewer, content_type=ct, object_id=self.entity.pk, role=viewer_role
+        )
+        self.client.force_login(viewer)
+        response = self.client.post(self.url, {'group_id': self.group.pk})
+        self.assertEqual(response.status_code, 403)
+
+
+class EntityAccessGroupRevokeViewTest(TestCase):
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 4)
+        self.user = User.objects.create_user(username='u1', password='pass')
+        self.entity = make_entity(self.user)
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=self.user, content_type=ct, object_id=self.entity.pk, role=self.admin_role
+        )
+        self.group = AccessGroup.objects.create(name='Team A')
+        GroupMembership.objects.create(user=self.user, group=self.group, role=self.admin_role)
+        self.binding = GroupResourceBinding.objects.create(
+            group=self.group, content_type=ct, object_id=self.entity.pk
+        )
+        self.url = reverse('entity_access_group_revoke', kwargs={'pk': self.entity.pk, 'gid': self.group.pk})
+        self.client.force_login(self.user)
+
+    def test_revoke_deletes_binding(self):
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(GroupResourceBinding.objects.filter(pk=self.binding.pk).exists())
+
+    def test_non_admin_forbidden(self):
+        viewer = User.objects.create_user(username='viewer', password='pass')
+        viewer_role = make_role('Viewer', 1)
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=viewer, content_type=ct, object_id=self.entity.pk, role=viewer_role
+        )
+        self.client.force_login(viewer)
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 403)
+
+    def test_revoke_blocked_when_last_admin(self):
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.filter(content_type=ct, object_id=self.entity.pk).delete()
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Cannot revoke')
+        self.assertTrue(GroupResourceBinding.objects.filter(pk=self.binding.pk).exists())
