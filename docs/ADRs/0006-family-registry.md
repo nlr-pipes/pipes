@@ -58,7 +58,6 @@ pipes/
 ├── configs/                      # ConfigRecord, views, APIs — unchanged structurally
 │   └── validator.py              # replaced by run_validation() dispatcher
 │
-├── origins/                     # OriginRecord — provenance
 └── registry/                    # ValidatorEntry, ConfigTemplate
     ├── models.py
     ├── admin.py

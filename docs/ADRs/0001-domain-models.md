@@ -18,12 +18,11 @@ that is human-readable across the API, web UI, and CLI.
 
 > **Note:** "PIPES project" (lowercase) refers to the full set of entities together created in PIPES, not just the `Project` entity.
 
-| Entity | Description | Catalog Counterpart |
+| EntityVersion | Description | Catalog Counterpart |
 |--------|-------------|-------------------|
 | `ConfigRecord` | Project config file (JSON, TOML, or YAML) — one of two ingestion paths | — |
 | `DiagramRecord` | ReactFlow diagram drawn by user — second ingestion path via drag-and-drop | — |
 | `Project` | Top organizing entity of a PIPES project; carries a full hierarchy | `CatalogProject` |
-| `IntakeRecord` | Links a `ConfigRecord` or `DiagramRecord` to a created PIPES resource for provenance tracking (lives in `pipes/intake`) | — |
 | `Phase` | Subdivision of a Project; one default Phase is created with each Project | — |
 | `Model` | Simulation model configured under a Phase | `CatalogModel` |
 | `Cosimulation` | Multi-model scenario grouping Models with execution dependencies | — |
@@ -83,11 +82,11 @@ the two records are independent after that.
 PIPES does not execute models or interact with external tools. Modelers run their models in their
 own environments and report results (ModelRuns, Datasets) back to PIPES as metadata records.
 
-### Entity Abbreviation
+### EntityVersion Abbreviation
 
 All domain models use a human-readable abbreviation.
 
-| Prefix | Entity |
+| Prefix | EntityVersion |
 |--------|--------|
 | `CS` | ConfigRecord (Config Source) |
 | `DS` | DiagramRecord (Diagram Source) |

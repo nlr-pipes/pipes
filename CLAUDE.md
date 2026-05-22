@@ -57,7 +57,6 @@ pipes/
 │   │   ├── views/              # Web: ConfigFileCreateView
 │   │   └── tests/              # APITestCase + fixture data (test-project.toml)
 │   ├── diagrams/         # DiagramRecord model + ReactFlow editor view
-│   ├── origins/                # OriginRecord — provenance linking source to created entity
 │   ├── registry/               # ValidatorEntry + ConfigTemplate models
 │   │   ├── management/commands/  # sync_validators, sync_templates
 │   │   ├── views/              # ValidatorListView, TemplateListView, SkeletonView

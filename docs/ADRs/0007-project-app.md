@@ -33,10 +33,9 @@ sequence executes inside a single database transaction (per ADR 0005, Section 3)
    a. Create the `Project` record (and any downstream resources — Phase, Model, Dataset, etc. —
       declared in the config).
    b. Save the `ConfigRecord` as `SUBMITTED`.
-   c. Create an `OriginRecord` linking `ConfigRecord → Project` (and any other target resources).
-   d. Auto-create a `UserResourceBinding` granting the submitting user the `Admin` role on the
+   c. Auto-create a `UserResourceBinding` granting the submitting user the `Admin` role on the
       new `Project`.
-   e. Propagate all `GroupResourceBinding`s from the `ConfigRecord` to the new `Project`. For
+   d. Propagate all `GroupResourceBinding`s from the `ConfigRecord` to the new `Project`. For
       every `GroupResourceBinding` on the `ConfigRecord`, create a corresponding
       `GroupResourceBinding` on the `Project` referencing the same `AccessGroup`. Members of
       those groups inherit access to the project immediately via their existing `GroupMembership`
@@ -45,8 +44,8 @@ sequence executes inside a single database transaction (per ADR 0005, Section 3)
 
 No partial state is left in the database on failure — the transaction rolls back entirely.
 
-`GroupResourceBinding` propagation (step 3e) applies to config intake only in this iteration.
-`DiagramRecord` submission creates the `Project` and `OriginRecord` (steps 3a–3d) but does not
+`GroupResourceBinding` propagation (step 3d) applies to config intake only in this iteration.
+`DiagramRecord` submission creates the `Project` (steps 3a–3c) but does not
 propagate group bindings — that is deferred to a future revision.
 
 
