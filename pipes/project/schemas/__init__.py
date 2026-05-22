@@ -1,6 +1,5 @@
-from .v1 import ProjectSchemaV1
+from pipes.registry.default.schemas import ProjectSchemaV1
 
-__all__ = ["ProjectSchema"]
-
+__all__ = ["ProjectSchema", "ProjectSchemaV1"]
 
 ProjectSchema = ProjectSchemaV1
