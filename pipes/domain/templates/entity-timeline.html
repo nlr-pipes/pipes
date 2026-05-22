@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      {% if entity %}
+      {% url 'entity_overview' entity.pk as entity_overview_url %}
+      <li class="breadcrumb-item">
+        {% if entity_overview_url %}<a href="{{ entity_overview_url }}">{{ entity.name }}</a>{% else %}{{ entity.name }}{% endif %}
+      </li>
+      {% endif %}
+      <li class="breadcrumb-item active">Timeline</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "entity-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+  <div class="container my-5">
+    <div class="row justify-content-center">
+      <div class="col-lg-10">
+        <h1 class="display-5 fw-bold text-primary">Pipeline Timeline</h1>
+        <p class="lead text-muted">Project Timeline and Milestones will be displayed here.</p>
+      </div>
+    </div>
+  </div>
+{% endblock content %}
