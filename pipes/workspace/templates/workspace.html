@@ -73,7 +73,7 @@
             {{ recent_updates_count|default:"0" }}
           </div>
           <div class="stat-label">
-            Updated This Week
+            Created This Week
           </div>
         </div>
       </div>
@@ -110,21 +110,21 @@
           <div class="card-body">
             {% if recent_projects %}
               <div class="project-list">
-                {% for project in recent_projects %}
-                  <a href="{% url 'entity_overview' project.pk %}" class="project-item text-decoration-none">
+                {% for entity in recent_projects %}
+                  <a href="{% url 'entity_overview' entity.pk %}" class="project-item text-decoration-none">
                     <div class="project-avatar">
                       <i class="fa-solid fa-folder"></i>
                     </div>
                     <div class="project-details flex-grow-1">
-                      <span class="project-name fw-semibold">{{ project.current_version.metadata.name }}</span>
+                      <span class="project-name fw-semibold">{{ entity.current_version.metadata.name }}</span>
                       <div class="project-meta small text-muted d-flex align-items-center gap-2 mt-1">
                         <span class="d-flex align-items-center gap-1">
                           <i class="fa-regular fa-clock"></i>
-                          Updated {{ project.created_at|timesince }} ago
+                          Created {{ entity.created_at|timesince }} ago
                         </span>
-                        {% if project.current_version.metadata.title %}
-                          <span class="text-truncate" style="max-width:160px;" title="{{ project.current_version.metadata.title }}">
-                            {{ project.current_version.metadata.title }}
+                        {% if entity.current_version.metadata.title %}
+                          <span class="text-truncate" style="max-width:160px;" title="{{ entity.current_version.metadata.title }}">
+                            {{ entity.current_version.metadata.title }}
                           </span>
                         {% endif %}
                       </div>

@@ -78,6 +78,8 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                     'fmt': record.format,
                     'content': record.data or '',
                 })
+                if record.status == ConfigRecord.Status.SUBMITTED:
+                    ctx['linked_entity'] = record.entities.first()
                 ctx.update(_collaborators_context(request, record))
             except ConfigRecord.DoesNotExist:
                 pass
