@@ -51,7 +51,6 @@ INSTALLED_APPS = [
     "pipes.domain",
     "pipes.docs",
     "pipes.home",
-    "pipes.origins",
     "pipes.project",
     "pipes.workspace",
 ]

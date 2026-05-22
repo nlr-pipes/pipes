@@ -9,14 +9,14 @@ def downstream(entity: Entity) -> QuerySet:
     sql = """
         WITH RECURSIVE downstream AS (
             SELECT target_id AS entity_id
-            FROM pipes_domain_entity_relationship
+            FROM pipes_domain_entity_relationships
             WHERE source_id = %s
             UNION ALL
             SELECT er.target_id
-            FROM pipes_domain_entity_relationship er
+            FROM pipes_domain_entity_relationships er
             JOIN downstream d ON er.source_id = d.entity_id
         )
-        SELECT id FROM pipes_domain_entity
+        SELECT id FROM pipes_domain_entities
         WHERE id IN (SELECT entity_id FROM downstream)
     """
     with connection.cursor() as cursor:
@@ -30,14 +30,14 @@ def upstream(entity: Entity) -> QuerySet:
     sql = """
         WITH RECURSIVE upstream AS (
             SELECT source_id AS entity_id
-            FROM pipes_domain_entity_relationship
+            FROM pipes_domain_entity_relationships
             WHERE target_id = %s
             UNION ALL
             SELECT er.source_id
-            FROM pipes_domain_entity_relationship er
+            FROM pipes_domain_entity_relationships er
             JOIN upstream u ON er.target_id = u.entity_id
         )
-        SELECT id FROM pipes_domain_entity
+        SELECT id FROM pipes_domain_entities
         WHERE id IN (SELECT entity_id FROM upstream)
     """
     with connection.cursor() as cursor:
@@ -80,11 +80,11 @@ def reachability_check(source: Entity, target: Entity) -> bool:
     sql = """
         WITH RECURSIVE downstream AS (
             SELECT target_id AS entity_id
-            FROM pipes_domain_entity_relationship
+            FROM pipes_domain_entity_relationships
             WHERE source_id = %s
             UNION ALL
             SELECT er.target_id
-            FROM pipes_domain_entity_relationship er
+            FROM pipes_domain_entity_relationships er
             JOIN downstream d ON er.source_id = d.entity_id
         )
         SELECT 1 FROM downstream WHERE entity_id = %s LIMIT 1
