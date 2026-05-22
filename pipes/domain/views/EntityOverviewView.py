@@ -7,6 +7,7 @@ from django.views import View
 from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
 from pipes.domain.models import Entity
+from pipes.registry.models import ValidatorEntry
 
 
 def _collaborators_context(request, entity):
@@ -52,6 +53,24 @@ def _collaborators_context(request, entity):
     }
 
 
+def _nav_items_context(entity):
+    validator_entry = ValidatorEntry.objects.filter(family=entity.family).first()
+    nav_items = []
+    if validator_entry:
+        for e in validator_entry.entities:
+            nav_items.append({
+                'family': entity.family,
+                'kind': e['kind'],
+                'label': e['label'],
+                'icon': e['icon'],
+                'attrs': [
+                    {'attr': a['attr'], 'label': a['label'], 'icon': a['icon']}
+                    for a in e.get('attrs', [])
+                ],
+            })
+    return {'nav_items': nav_items}
+
+
 class EntityOverviewView(LoginRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         entity = get_object_or_404(Entity, pk=kwargs['pk'])
@@ -59,4 +78,5 @@ class EntityOverviewView(LoginRequiredMixin, View):
             raise PermissionDenied
         ctx = {'entity': entity}
         ctx.update(_collaborators_context(request, entity))
+        ctx.update(_nav_items_context(entity))
         return render(request, 'entity-overview.html', ctx)

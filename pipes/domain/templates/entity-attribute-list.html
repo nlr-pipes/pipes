@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ attr|capfirst }} — PIPES{% endblock %}
+
+{% block left_sidebar %}
+{% include "entity-left-sidebar.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 my-4">
+  <div class="d-flex align-items-center mb-3">
+    <h4 class="mb-0">{{ attr|capfirst }}</h4>
+  </div>
+
+  {% if items %}
+  <div class="table-responsive">
+    <table class="table k-table">
+      <thead>
+        <tr>
+          <th scope="col">Entity</th>
+          {% for key, val in items.0.items %}
+            {% if key != 'entity_pk' and key != 'entity_name' %}
+            <th scope="col">{{ key|capfirst }}</th>
+            {% endif %}
+          {% endfor %}
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td>
+            <a href="{% url 'entity_overview' item.entity_pk %}">{{ item.entity_name }}</a>
+          </td>
+          {% for key, val in item.items %}
+            {% if key != 'entity_pk' and key != 'entity_name' %}
+            <td>{{ val }}</td>
+            {% endif %}
+          {% endfor %}
+          <td>
+            <a href="{% url 'entity_overview' item.entity_pk %}" class="btn btn-sm btn-outline-secondary">View</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted">No {{ attr }} found.</p>
+  {% endif %}
+</div>
+{% endblock %}

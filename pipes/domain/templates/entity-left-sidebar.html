@@ -1,1 +1,19 @@
-{# entity-left-sidebar placeholder — replaced in Task 6 #}
+{% load static %}
+{% if entity %}
+<div class="d-flex flex-column gap-1 py-2">
+  {% for item in nav_items %}
+    <a href="{% url 'entity_list' item.family item.kind %}"
+       class="nav-link px-3 py-2 rounded {% if item.kind == entity.kind %}fw-semibold text-primary{% else %}text-body-secondary{% endif %}"
+       title="{{ item.label }}">
+      <i class="fa-solid {{ item.icon }} me-2"></i>{{ item.label }}
+    </a>
+    {% for sub in item.attrs %}
+    <a href="{% url 'entity_attribute_list' item.family item.kind sub.attr %}"
+       class="nav-link px-4 py-1 rounded text-body-secondary small"
+       title="{{ sub.label }}">
+      <i class="fa-solid {{ sub.icon }} me-2"></i>{{ sub.label }}
+    </a>
+    {% endfor %}
+  {% endfor %}
+</div>
+{% endif %}
