@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 from pipes.access.models import AccessRole, GroupResourceBinding, UserResourceBinding
 from pipes.configs.models import ConfigRecord
 from pipes.configs.parser import parse_config_content
-from pipes.configs.validator import ConfigValidator
+from pipes.registry.default.validators import DefaultValidator
 from pipes.project.models import Project
 
 
@@ -33,7 +33,7 @@ class ConfigSubmitAPI(APIView):
         if parse_errors:
             return Response({'errors': parse_errors}, status=status.HTTP_400_BAD_REQUEST)
 
-        validator = ConfigValidator(data)
+        validator = DefaultValidator(data)
         if not validator.validate():
             return Response({'errors': validator.errors}, status=status.HTTP_400_BAD_REQUEST)
 

@@ -1,2 +1,0 @@
-from .CatalogModelCreateView import CatalogModelCreateView
-from .CatalogModelListView import CatalogModelListView

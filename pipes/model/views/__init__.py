@@ -1,2 +1,0 @@
-from .ProjectModelListView import ProjectModelListView
-

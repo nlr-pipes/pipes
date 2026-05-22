@@ -6,7 +6,7 @@
 
 **Architecture:** New accounts are created with `is_active=False` and activated via a tokenized link sent to the user's email address. Login credential is changed from username to email via a custom `EmailBackend`. All production email goes through `django-ses` (`SESv2EmailBackend`); local dev overrides to the console backend (already set in `settings/local.py`).
 
-**Tech Stack:** Django 5.x, `django-ses` ≥3.0 (`SESv2EmailBackend`), Django's built-in `PasswordResetTokenGenerator`, Bootstrap 5, `pipes/account` app.
+**Tech Stack:** Django 5.x, `django-ses` ≥3.0 (`SESv2EmailBackend`), Django's built-in `PasswordResetTokenGenerator`, Bootstrap 5, `pipes/accounts` app.
 
 ---
 
@@ -91,7 +91,7 @@ class EmailSettingsTest(TestCase):
 - [x] **Step 2.2: Run it to confirm it passes (package is installed)**
 
 ```bash
-docker compose exec django python manage.py test pipes.account.tests.EmailSettingsTest --settings pipes.settings.local -v 2
+docker compose exec django python manage.py test pipes.accounts.tests.EmailSettingsTest --settings pipes.settings.local -v 2
 ```
 
 Expected: `OK` (1 test).
@@ -109,7 +109,7 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL")
 
 # Authentication backends — email-based login
 AUTHENTICATION_BACKENDS = [
-    "pipes.account.backends.EmailBackend",
+    "pipes.accounts.backends.EmailBackend",
     "django.contrib.auth.backends.ModelBackend",
 ]
 ```
@@ -127,7 +127,7 @@ from django.conf import settings
 class AuthBackendsSettingsTest(TestCase):
     def test_email_backend_in_authentication_backends(self):
         self.assertIn(
-            "pipes.account.backends.EmailBackend",
+            "pipes.accounts.backends.EmailBackend",
             settings.AUTHENTICATION_BACKENDS,
         )
 ```
@@ -135,10 +135,10 @@ class AuthBackendsSettingsTest(TestCase):
 - [x] **Step 2.5: Run — expect FAIL (backend module doesn't exist yet)**
 
 ```bash
-docker compose exec django python manage.py test pipes.account.tests.AuthBackendsSettingsTest --settings pipes.settings.local -v 2
+docker compose exec django python manage.py test pipes.accounts.tests.AuthBackendsSettingsTest --settings pipes.settings.local -v 2
 ```
 
-Expected: `ImproperlyConfigured` or `ModuleNotFoundError` because `pipes.account.backends` doesn't exist.
+Expected: `ImproperlyConfigured` or `ModuleNotFoundError` because `pipes.accounts.backends` doesn't exist.
 
 - [x] **Step 2.6: Commit settings changes**
 
@@ -195,10 +195,10 @@ class EmailBackendTest(TestCase):
 - [x] **Step 3.2: Run tests — expect FAIL**
 
 ```bash
-docker compose exec django python manage.py test pipes.account.tests.EmailBackendTest --settings pipes.settings.local -v 2
+docker compose exec django python manage.py test pipes.accounts.tests.EmailBackendTest --settings pipes.settings.local -v 2
 ```
 
-Expected: `ModuleNotFoundError: No module named 'pipes.account.backends'`.
+Expected: `ModuleNotFoundError: No module named 'pipes.accounts.backends'`.
 
 - [x] **Step 3.3: Create `pipes/account/backends.py`**
 
@@ -226,7 +226,7 @@ class EmailBackend:
 - [x] **Step 3.4: Run tests — expect PASS**
 
 ```bash
-docker compose exec django python manage.py test pipes.account.tests.EmailBackendTest pipes.account.tests.AuthBackendsSettingsTest --settings pipes.settings.local -v 2
+docker compose exec django python manage.py test pipes.accounts.tests.EmailBackendTest pipes.accounts.tests.AuthBackendsSettingsTest --settings pipes.settings.local -v 2
 ```
 
 Expected: `OK` (5 tests).
@@ -250,7 +250,7 @@ git commit -m "feat: add EmailBackend for email-based authentication"
 Add to `pipes/account/tests.py`:
 
 ```python
-from pipes.account.tokens import account_activation_token
+from pipes.accounts.tokens import account_activation_token
 
 
 class TokenGeneratorTest(TestCase):
@@ -280,7 +280,7 @@ class TokenGeneratorTest(TestCase):
 - [x] **Step 4.2: Run — expect FAIL**
 
 ```bash
-docker compose exec django python manage.py test pipes.account.tests.TokenGeneratorTest --settings pipes.settings.local -v 2
+docker compose exec django python manage.py test pipes.accounts.tests.TokenGeneratorTest --settings pipes.settings.local -v 2
 ```
 
 Expected: `ImportError: cannot import name 'account_activation_token'`.
@@ -304,7 +304,7 @@ account_activation_token = AccountActivationTokenGenerator()
 - [x] **Step 4.4: Run tests — expect PASS**
 
 ```bash
-docker compose exec django python manage.py test pipes.account.tests.TokenGeneratorTest --settings pipes.settings.local -v 2
+docker compose exec django python manage.py test pipes.accounts.tests.TokenGeneratorTest --settings pipes.settings.local -v 2
 ```
 
 Expected: `OK` (3 tests).
@@ -328,7 +328,7 @@ git commit -m "feat: add AccountActivationTokenGenerator for email activation"
 Add to `pipes/account/tests.py`:
 
 ```python
-from pipes.account.forms import RegistrationForm
+from pipes.accounts.forms import RegistrationForm
 
 
 class RegistrationFormTest(TestCase):
@@ -377,7 +377,7 @@ class RegistrationFormTest(TestCase):
 - [x] **Step 5.2: Run — expect FAIL**
 
 ```bash
-docker compose exec django python manage.py test pipes.account.tests.RegistrationFormTest --settings pipes.settings.local -v 2
+docker compose exec django python manage.py test pipes.accounts.tests.RegistrationFormTest --settings pipes.settings.local -v 2
 ```
 
 Expected: `ImportError: cannot import name 'RegistrationForm'`.
@@ -429,7 +429,7 @@ class RegistrationForm(forms.Form):
 - [x] **Step 5.4: Run tests — expect PASS**
 
 ```bash
-docker compose exec django python manage.py test pipes.account.tests.RegistrationFormTest --settings pipes.settings.local -v 2
+docker compose exec django python manage.py test pipes.accounts.tests.RegistrationFormTest --settings pipes.settings.local -v 2
 ```
 
 Expected: `OK` (5 tests).
@@ -535,7 +535,7 @@ class RegisterViewTest(TestCase):
 - [x] **Step 7.2: Run — expect FAIL (URLs not wired yet)**
 
 ```bash
-docker compose exec django python manage.py test pipes.account.tests.RegisterViewTest --settings pipes.settings.local -v 2
+docker compose exec django python manage.py test pipes.accounts.tests.RegisterViewTest --settings pipes.settings.local -v 2
 ```
 
 Expected: `NoReverseMatch: Reverse for 'account_register' not found`.
@@ -550,8 +550,8 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django.views.generic.edit import FormView
 
-from pipes.account.forms import RegistrationForm
-from pipes.account.tokens import account_activation_token
+from pipes.accounts.forms import RegistrationForm
+from pipes.accounts.tokens import account_activation_token
 
 
 class RegisterView(FormView):
@@ -661,7 +661,7 @@ urlpatterns = [
 - [x] **Step 7.8: Run tests — expect PASS**
 
 ```bash
-docker compose exec django python manage.py test pipes.account.tests.RegisterViewTest --settings pipes.settings.local -v 2
+docker compose exec django python manage.py test pipes.accounts.tests.RegisterViewTest --settings pipes.settings.local -v 2
 ```
 
 Expected: `OK` (3 tests).
@@ -685,7 +685,7 @@ git commit -m "feat: add RegisterView, RegisterConfirmView, and wire registratio
 Add to `pipes/account/tests.py`:
 
 ```python
-from pipes.account.tokens import account_activation_token
+from pipes.accounts.tokens import account_activation_token
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
@@ -735,7 +735,7 @@ class ActivateViewTest(TestCase):
 - [x] **Step 8.2: Run — expect FAIL (stub returns 200 "stub", not redirects)**
 
 ```bash
-docker compose exec django python manage.py test pipes.account.tests.ActivateViewTest --settings pipes.settings.local -v 2
+docker compose exec django python manage.py test pipes.accounts.tests.ActivateViewTest --settings pipes.settings.local -v 2
 ```
 
 Expected: multiple failures (redirects not happening, "invalid" not in response body).
@@ -752,7 +752,7 @@ from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from django.views import View
 
-from pipes.account.tokens import account_activation_token
+from pipes.accounts.tokens import account_activation_token
 
 
 class ActivateView(View):
@@ -784,7 +784,7 @@ class ActivateView(View):
 - [x] **Step 8.4: Run tests — expect PASS**
 
 ```bash
-docker compose exec django python manage.py test pipes.account.tests.ActivateViewTest --settings pipes.settings.local -v 2
+docker compose exec django python manage.py test pipes.accounts.tests.ActivateViewTest --settings pipes.settings.local -v 2
 ```
 
 Expected: `OK` (4 tests).
@@ -842,7 +842,7 @@ class LoginViewTest(TestCase):
 - [x] **Step 9.2: Run — expect FAIL**
 
 ```bash
-docker compose exec django python manage.py test pipes.account.tests.RegisterTemplateTest pipes.account.tests.LoginViewTest --settings pipes.settings.local -v 2
+docker compose exec django python manage.py test pipes.accounts.tests.RegisterTemplateTest pipes.accounts.tests.LoginViewTest --settings pipes.settings.local -v 2
 ```
 
 Expected: `TemplateDoesNotExist: register.html` and label assertion failure.
@@ -1005,7 +1005,7 @@ After the closing `</button>` tag, add a register link:
 - [x] **Step 9.7: Run template tests — expect PASS**
 
 ```bash
-docker compose exec django python manage.py test pipes.account.tests.RegisterTemplateTest pipes.account.tests.LoginViewTest --settings pipes.settings.local -v 2
+docker compose exec django python manage.py test pipes.accounts.tests.RegisterTemplateTest pipes.accounts.tests.LoginViewTest --settings pipes.settings.local -v 2
 ```
 
 Expected: `OK` (3 tests).
@@ -1034,7 +1034,7 @@ Expected: `System check identified no issues (0 silenced).`
 - [x] **Step 10.2: Run full account test suite**
 
 ```bash
-docker compose exec django python manage.py test pipes.account --settings pipes.settings.local -v 2
+docker compose exec django python manage.py test pipes.accounts --settings pipes.settings.local -v 2
 ```
 
 Expected: `OK` — all tests pass (EmailSettingsTest, AuthBackendsSettingsTest, EmailBackendTest, TokenGeneratorTest, RegistrationFormTest, RegisterViewTest, ActivateViewTest, RegisterTemplateTest, LoginViewTest).

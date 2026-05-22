@@ -133,11 +133,11 @@ group_roles = GroupMembership.objects.filter(
 - `post_add_member`: accept `role_id` from POST, create `GroupMembership(user, group, role)` instead of `group.users.add(user)`
 - `post_remove_member`: delete `GroupMembership` row instead of `group.users.remove(user)`
 
-### `pipes/configloader/views/ConfigRecordAccessGroupAddView.py`
+### `pipes/configs/views/ConfigRecordAccessGroupAddView.py`
 
 Remove `role_id` from POST handling and from `GroupResourceBinding.objects.get_or_create()` — no role on the binding anymore.
 
-### `pipes/configloader/templates/partials/config-record-collaborators.html`
+### `pipes/configs/templates/partials/config-record-collaborators.html`
 
 Remove the role selector from the "Add Group" form. Show member count instead of role badge on each group binding row.
 

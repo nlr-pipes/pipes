@@ -6,7 +6,7 @@
 
 **Architecture:** Two file changes only: reorder field declarations in `forms.py` (controls tab order) and reorder + add a section heading in `register.html` (controls visual order). One existing test is renamed/flipped; one new test checks the heading is present.
 
-**Tech Stack:** Django 5.x, Bootstrap 5 template, `pipes/account` app.
+**Tech Stack:** Django 5.x, Bootstrap 5 template, `pipes/accounts` app.
 
 ---
 
@@ -84,7 +84,7 @@ def test_register_page_has_password_section_heading(self):
 - [ ] **Step 2.2: Run tests — expect FAIL**
 
 ```bash
-docker compose exec -T app bash -c "echo yes | python manage.py test pipes.account.tests.RegisterTemplateTest.test_register_page_first_name_appears_before_email pipes.account.tests.RegisterTemplateTest.test_register_page_has_password_section_heading --settings pipes.settings.local -v 2"
+docker compose exec -T app bash -c "echo yes | python manage.py test pipes.accounts.tests.RegisterTemplateTest.test_register_page_first_name_appears_before_email pipes.accounts.tests.RegisterTemplateTest.test_register_page_has_password_section_heading --settings pipes.settings.local -v 2"
 ```
 
 Expected: both fail — `first_name` still appears after `email` in the template, and no password heading exists yet.
@@ -187,7 +187,7 @@ Replace the entire file with:
 - [ ] **Step 2.4: Run full account test suite — expect PASS**
 
 ```bash
-docker compose exec -T app bash -c "echo yes | python manage.py test pipes.account --settings pipes.settings.local -v 2"
+docker compose exec -T app bash -c "echo yes | python manage.py test pipes.accounts --settings pipes.settings.local -v 2"
 ```
 
 Expected: `OK` — all tests pass.

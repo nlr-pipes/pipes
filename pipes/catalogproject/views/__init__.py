@@ -1,1 +1,0 @@
-from .CatalogProjectListView import CatalogProjectListView

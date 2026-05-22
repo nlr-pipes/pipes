@@ -4,7 +4,7 @@
 
 **Goal:** Build a collaborator access control UI that lets users manage `AccessGroup`s and grant/revoke scoped roles (Viewer, Contributor, Editor, Admin) on `ConfigRecord`s via a right-sidebar panel and a dedicated group management section.
 
-**Architecture:** No new models — the existing `AccessGroup`, `GroupResourceBinding`, and `UserResourceBinding` models cover all cases. New views in `pipes/access/` handle group CRUD and membership, new HTMX-endpoint views in `pipes/configloader/` handle per-record binding management, and the config editor template gains a right-sidebar Collaborators panel. A shared role-check utility lives in `pipes/access/` and is reused by all new views.
+**Architecture:** No new models — the existing `AccessGroup`, `GroupResourceBinding`, and `UserResourceBinding` models cover all cases. New views in `pipes/access/` handle group CRUD and membership, new HTMX-endpoint views in `pipes/configs/` handle per-record binding management, and the config editor template gains a right-sidebar Collaborators panel. A shared role-check utility lives in `pipes/access/` and is reused by all new views.
 
 **Tech Stack:** Django 4.x, Django TestCase, HTMX (already loaded in `base.html` at line 274), Alpine.js (line 273), Bootstrap 5, ContentType framework, existing `AccessRole` / `AccessGroup` / `UserResourceBinding` / `GroupResourceBinding` models.
 
@@ -31,20 +31,20 @@
 - `pipes/access/views/__init__.py` — export new views
 - `pipes/access/urls.py` — add new routes
 
-**New files — `pipes/configloader/`:**
-- `pipes/configloader/views/ConfigRecordAccessGroupAddView.py`
-- `pipes/configloader/views/ConfigRecordAccessGroupRevokeView.py`
-- `pipes/configloader/views/ConfigRecordAccessUserAddView.py`
-- `pipes/configloader/views/ConfigRecordAccessUserRevokeView.py`
-- `pipes/configloader/templates/partials/config-record-collaborators.html` — HTMX partial
-- `pipes/configloader/tests/test_config_record_access_views.py`
+**New files — `pipes/configs/`:**
+- `pipes/configs/views/ConfigRecordAccessGroupAddView.py`
+- `pipes/configs/views/ConfigRecordAccessGroupRevokeView.py`
+- `pipes/configs/views/ConfigRecordAccessUserAddView.py`
+- `pipes/configs/views/ConfigRecordAccessUserRevokeView.py`
+- `pipes/configs/templates/partials/config-record-collaborators.html` — HTMX partial
+- `pipes/configs/tests/test_config_record_access_views.py`
 
-**Modified files — `pipes/configloader/`:**
-- `pipes/configloader/views/__init__.py` — export new views
-- `pipes/configloader/urls.py` — add four access endpoints
-- `pipes/configloader/templates/config-record-create.html` — add right_sidebar block with collaborators panel
-- `pipes/configloader/views/ConfigRecordCreateView.py` — add `LoginRequiredMixin`; pass collaborator context on GET
-- `pipes/configloader/views/ConfigRecordDeleteView.py` — add `LoginRequiredMixin` + Admin role check
+**Modified files — `pipes/configs/`:**
+- `pipes/configs/views/__init__.py` — export new views
+- `pipes/configs/urls.py` — add four access endpoints
+- `pipes/configs/templates/config-record-create.html` — add right_sidebar block with collaborators panel
+- `pipes/configs/views/ConfigRecordCreateView.py` — add `LoginRequiredMixin`; pass collaborator context on GET
+- `pipes/configs/views/ConfigRecordDeleteView.py` — add `LoginRequiredMixin` + Admin role check
 
 ---
 
@@ -67,7 +67,7 @@ from django.test import TestCase
 
 from pipes.access.models import AccessGroup, AccessRole, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import get_user_role_on_object, user_has_role_on_object
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
 class GetUserRoleTest(TestCase):
@@ -374,7 +374,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import AccessGroup, AccessRole, GroupResourceBinding
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
 class AccessGroupListViewTest(TestCase):
@@ -1129,25 +1129,25 @@ git commit -m "feat(access): add AccessGroup CRUD views and templates"
 Build the four HTMX endpoint views for binding/revoking on a `ConfigRecord`.
 
 **Files:**
-- Create: `pipes/configloader/views/ConfigRecordAccessGroupAddView.py`
-- Create: `pipes/configloader/views/ConfigRecordAccessGroupRevokeView.py`
-- Create: `pipes/configloader/views/ConfigRecordAccessUserAddView.py`
-- Create: `pipes/configloader/views/ConfigRecordAccessUserRevokeView.py`
-- Create: `pipes/configloader/tests/test_config_record_access_views.py`
-- Modify: `pipes/configloader/views/__init__.py`
-- Modify: `pipes/configloader/urls.py`
+- Create: `pipes/configs/views/ConfigRecordAccessGroupAddView.py`
+- Create: `pipes/configs/views/ConfigRecordAccessGroupRevokeView.py`
+- Create: `pipes/configs/views/ConfigRecordAccessUserAddView.py`
+- Create: `pipes/configs/views/ConfigRecordAccessUserRevokeView.py`
+- Create: `pipes/configs/tests/test_config_record_access_views.py`
+- Modify: `pipes/configs/views/__init__.py`
+- Modify: `pipes/configs/urls.py`
 
 - [ ] **Step 1: Write the failing tests**
 
 ```python
-# pipes/configloader/tests/test_config_record_access_views.py
+# pipes/configs/tests/test_config_record_access_views.py
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import AccessGroup, AccessRole, GroupResourceBinding, UserResourceBinding
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
 def _make_roles():
@@ -1380,12 +1380,12 @@ class ConfigRecordAccessUserRevokeViewTest(TestCase):
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_config_record_access_views --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests.test_config_record_access_views --settings pipes.settings.local
 ```
 
 Expected: `NoReverseMatch` — URLs not yet registered.
 
-- [ ] **Step 3: Create `pipes/configloader/views/ConfigRecordAccessGroupAddView.py`**
+- [ ] **Step 3: Create `pipes/configs/views/ConfigRecordAccessGroupAddView.py`**
 
 ```python
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -1396,7 +1396,7 @@ from django.views import View
 
 from pipes.access.models import AccessGroup, AccessRole, GroupResourceBinding
 from pipes.access.utils import user_has_role_on_object
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
 def _render_collaborators_partial(request, record):
@@ -1465,7 +1465,7 @@ class ConfigRecordAccessGroupAddView(LoginRequiredMixin, View):
         return response
 ```
 
-- [ ] **Step 4: Create `pipes/configloader/views/ConfigRecordAccessGroupRevokeView.py`**
+- [ ] **Step 4: Create `pipes/configs/views/ConfigRecordAccessGroupRevokeView.py`**
 
 ```python
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -1476,8 +1476,8 @@ from django.views import View
 
 from pipes.access.models import AccessGroup, AccessRole, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
-from pipes.configloader.models import ConfigRecord
-from pipes.configloader.views.ConfigRecordAccessGroupAddView import _render_collaborators_partial
+from pipes.configs.models import ConfigRecord
+from pipes.configs.views.ConfigRecordAccessGroupAddView import _render_collaborators_partial
 
 
 def _last_admin_check(record, exclude_grb_pk=None, exclude_urb_pk=None):
@@ -1540,7 +1540,7 @@ def _render_collaborators_partial_with_error(request, record, error):
     })
 ```
 
-- [ ] **Step 5: Create `pipes/configloader/views/ConfigRecordAccessUserAddView.py`**
+- [ ] **Step 5: Create `pipes/configs/views/ConfigRecordAccessUserAddView.py`**
 
 ```python
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -1552,9 +1552,9 @@ from django.views import View
 
 from pipes.access.models import AccessRole, UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
-from pipes.configloader.models import ConfigRecord
-from pipes.configloader.views.ConfigRecordAccessGroupAddView import _render_collaborators_partial
-from pipes.configloader.views.ConfigRecordAccessGroupRevokeView import _render_collaborators_partial_with_error
+from pipes.configs.models import ConfigRecord
+from pipes.configs.views.ConfigRecordAccessGroupAddView import _render_collaborators_partial
+from pipes.configs.views.ConfigRecordAccessGroupRevokeView import _render_collaborators_partial_with_error
 
 
 class ConfigRecordAccessUserAddView(LoginRequiredMixin, View):
@@ -1578,7 +1578,7 @@ class ConfigRecordAccessUserAddView(LoginRequiredMixin, View):
         return _render_collaborators_partial(request, record)
 ```
 
-- [ ] **Step 6: Create `pipes/configloader/views/ConfigRecordAccessUserRevokeView.py`**
+- [ ] **Step 6: Create `pipes/configs/views/ConfigRecordAccessUserRevokeView.py`**
 
 ```python
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -1590,9 +1590,9 @@ from django.views import View
 
 from pipes.access.models import UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
-from pipes.configloader.models import ConfigRecord
-from pipes.configloader.views.ConfigRecordAccessGroupAddView import _render_collaborators_partial
-from pipes.configloader.views.ConfigRecordAccessGroupRevokeView import (
+from pipes.configs.models import ConfigRecord
+from pipes.configs.views.ConfigRecordAccessGroupAddView import _render_collaborators_partial
+from pipes.configs.views.ConfigRecordAccessGroupRevokeView import (
     _last_admin_check,
     _render_collaborators_partial_with_error,
 )
@@ -1620,7 +1620,7 @@ class ConfigRecordAccessUserRevokeView(LoginRequiredMixin, View):
         return _render_collaborators_partial(request, record)
 ```
 
-- [ ] **Step 7: Update `pipes/configloader/views/__init__.py`**
+- [ ] **Step 7: Update `pipes/configs/views/__init__.py`**
 
 ```python
 from .ConfigRecordAccessGroupAddView import ConfigRecordAccessGroupAddView
@@ -1642,7 +1642,7 @@ __all__ = [
 ]
 ```
 
-- [ ] **Step 8: Update `pipes/configloader/urls.py`**
+- [ ] **Step 8: Update `pipes/configs/urls.py`**
 
 ```python
 from django.urls import path
@@ -1676,7 +1676,7 @@ urlpatterns = [
 - [ ] **Step 9: Run tests to verify they pass**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_config_record_access_views --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests.test_config_record_access_views --settings pipes.settings.local
 ```
 
 Expected: all tests pass.
@@ -1684,14 +1684,14 @@ Expected: all tests pass.
 - [ ] **Step 10: Commit**
 
 ```bash
-git add pipes/configloader/views/ConfigRecordAccessGroupAddView.py \
-        pipes/configloader/views/ConfigRecordAccessGroupRevokeView.py \
-        pipes/configloader/views/ConfigRecordAccessUserAddView.py \
-        pipes/configloader/views/ConfigRecordAccessUserRevokeView.py \
-        pipes/configloader/views/__init__.py \
-        pipes/configloader/urls.py \
-        pipes/configloader/tests/test_config_record_access_views.py
-git commit -m "feat(configloader): add per-record access binding/revoke HTMX views"
+git add pipes/configs/views/ConfigRecordAccessGroupAddView.py \
+        pipes/configs/views/ConfigRecordAccessGroupRevokeView.py \
+        pipes/configs/views/ConfigRecordAccessUserAddView.py \
+        pipes/configs/views/ConfigRecordAccessUserRevokeView.py \
+        pipes/configs/views/__init__.py \
+        pipes/configs/urls.py \
+        pipes/configs/tests/test_config_record_access_views.py
+git commit -m "feat(configs): add per-record access binding/revoke HTMX views"
 ```
 
 ---
@@ -1701,17 +1701,17 @@ git commit -m "feat(configloader): add per-record access binding/revoke HTMX vie
 Build the HTML partial rendered by all four access views, and wire it into the config editor's right sidebar.
 
 **Files:**
-- Create: `pipes/configloader/templates/partials/` (directory)
-- Create: `pipes/configloader/templates/partials/config-record-collaborators.html`
-- Modify: `pipes/configloader/templates/config-record-create.html` — add `{% block right_sidebar %}`
-- Modify: `pipes/configloader/views/ConfigRecordCreateView.py` — add `LoginRequiredMixin`; pass collaborator context on GET
+- Create: `pipes/configs/templates/partials/` (directory)
+- Create: `pipes/configs/templates/partials/config-record-collaborators.html`
+- Modify: `pipes/configs/templates/config-record-create.html` — add `{% block right_sidebar %}`
+- Modify: `pipes/configs/views/ConfigRecordCreateView.py` — add `LoginRequiredMixin`; pass collaborator context on GET
 
-- [ ] **Step 1: Create `pipes/configloader/templates/partials/config-record-collaborators.html`**
+- [ ] **Step 1: Create `pipes/configs/templates/partials/config-record-collaborators.html`**
 
 This partial is both the initial render (embedded via `{% include %}`) and the HTMX swap target (`id="collaborators-panel-body"`).
 
 ```html
-{# pipes/configloader/templates/partials/config-record-collaborators.html #}
+{# pipes/configs/templates/partials/config-record-collaborators.html #}
 <div id="collaborators-panel-body">
 
   {% if error %}
@@ -1874,7 +1874,7 @@ Replace the `onclick` in `access-user-search-results.html` with a data-attribute
 {% endif %}
 ```
 
-- [ ] **Step 2: Update `pipes/configloader/views/ConfigRecordCreateView.py`**
+- [ ] **Step 2: Update `pipes/configs/views/ConfigRecordCreateView.py`**
 
 Add `LoginRequiredMixin` and pass collaborator context on GET for existing records:
 
@@ -1928,7 +1928,7 @@ def _collaborators_context(request, record):
     }
 ```
 
-- [ ] **Step 3: Update `pipes/configloader/views/ConfigRecordDeleteView.py`**
+- [ ] **Step 3: Update `pipes/configs/views/ConfigRecordDeleteView.py`**
 
 Add `LoginRequiredMixin` and Admin role check:
 
@@ -1941,7 +1941,7 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
 class ConfigRecordDeleteView(LoginRequiredMixin, View):
@@ -1981,7 +1981,7 @@ After the closing `{% endblock content %}` tag, add:
 - [ ] **Step 5: Run full test suite**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader pipes.access --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs pipes.access --settings pipes.settings.local
 ```
 
 Expected: all tests pass.
@@ -1989,11 +1989,11 @@ Expected: all tests pass.
 - [ ] **Step 6: Commit**
 
 ```bash
-git add pipes/configloader/templates/ \
-        pipes/configloader/views/ConfigRecordCreateView.py \
-        pipes/configloader/views/ConfigRecordDeleteView.py \
+git add pipes/configs/templates/ \
+        pipes/configs/views/ConfigRecordCreateView.py \
+        pipes/configs/views/ConfigRecordDeleteView.py \
         pipes/access/templates/access-user-search-results.html
-git commit -m "feat(configloader): add Collaborators right-sidebar panel to config editor"
+git commit -m "feat(configs): add Collaborators right-sidebar panel to config editor"
 ```
 
 ---

@@ -6,7 +6,7 @@
 
 **Architecture:** Single line removed from `register.html`. The existing heading test is deleted since there is no longer a heading to assert. All other tests are unchanged.
 
-**Tech Stack:** Django 5.x, Bootstrap 5 template, `pipes/account` app.
+**Tech Stack:** Django 5.x, Bootstrap 5 template, `pipes/accounts` app.
 
 ---
 
@@ -41,7 +41,7 @@ Remove these lines from `RegisterTemplateTest`:
 - [ ] **Step 1.2: Run tests — expect PASS (test is gone, not failing)**
 
 ```bash
-docker compose exec -T app bash -c "echo yes | python manage.py test pipes.account --settings pipes.settings.local -v 2"
+docker compose exec -T app bash -c "echo yes | python manage.py test pipes.accounts --settings pipes.settings.local -v 2"
 ```
 
 Expected: `OK` — 37 tests (one fewer than before).
@@ -82,7 +82,7 @@ The resulting card block should look like:
 - [ ] **Step 1.4: Run full account test suite — expect PASS**
 
 ```bash
-docker compose exec -T app bash -c "echo yes | python manage.py test pipes.account --settings pipes.settings.local -v 2"
+docker compose exec -T app bash -c "echo yes | python manage.py test pipes.accounts --settings pipes.settings.local -v 2"
 ```
 
 Expected: `OK` — 37 tests pass.

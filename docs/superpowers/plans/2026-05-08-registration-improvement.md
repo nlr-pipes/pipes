@@ -6,7 +6,7 @@
 
 **Architecture:** Add four new fields to `RegistrationForm`. The `save()` method creates `User` (with `first_name`/`last_name`), then does a case-insensitive `get_or_create` on `Organization`, then creates `UserProfile` — all inside `transaction.atomic()` so a partial failure never leaves an orphaned `User`. The template adds the new inputs; `RegisterView` needs no changes.
 
-**Tech Stack:** Django 5.x, `pipes/account` app, Bootstrap 5 template, `pipes/account/models.py` (`UserProfile`, `Organization`).
+**Tech Stack:** Django 5.x, `pipes/accounts` app, Bootstrap 5 template, `pipes/account/models.py` (`UserProfile`, `Organization`).
 
 ---
 
@@ -88,13 +88,13 @@ def test_organization_required(self):
 Also add to the import line at the top of `tests.py`:
 
 ```python
-from pipes.account.models import Organization, UserProfile
+from pipes.accounts.models import Organization, UserProfile
 ```
 
 - [x] **Step 1.2: Run tests — expect FAIL**
 
 ```bash
-docker compose exec app python manage.py test pipes.account.tests.RegistrationFormTest --settings pipes.settings.local -v 2
+docker compose exec app python manage.py test pipes.accounts.tests.RegistrationFormTest --settings pipes.settings.local -v 2
 ```
 
 Expected: failures on `test_valid_form_saves_user_with_name_and_profile`, `test_first_name_required`, `test_last_name_required`, `test_organization_required` (fields don't exist yet).
@@ -110,7 +110,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from pipes.account.models import Organization, UserProfile
+from pipes.accounts.models import Organization, UserProfile
 
 
 class RegistrationForm(forms.Form):
@@ -166,7 +166,7 @@ class RegistrationForm(forms.Form):
 - [x] **Step 1.4: Run tests — expect PASS**
 
 ```bash
-docker compose exec app python manage.py test pipes.account.tests.RegistrationFormTest --settings pipes.settings.local -v 2
+docker compose exec app python manage.py test pipes.accounts.tests.RegistrationFormTest --settings pipes.settings.local -v 2
 ```
 
 Expected: `OK` — all `RegistrationFormTest` tests pass.
@@ -201,7 +201,7 @@ def test_register_page_has_first_name_last_name_organization_inputs(self):
 - [x] **Step 2.2: Run test — expect FAIL**
 
 ```bash
-docker compose exec app python manage.py test pipes.account.tests.RegisterTemplateTest.test_register_page_has_first_name_last_name_organization_inputs --settings pipes.settings.local -v 2
+docker compose exec app python manage.py test pipes.accounts.tests.RegisterTemplateTest.test_register_page_has_first_name_last_name_organization_inputs --settings pipes.settings.local -v 2
 ```
 
 Expected: `AssertionError: Couldn't find 'name="first_name"'`.
@@ -336,7 +336,7 @@ response = self.client.post(
 - [x] **Step 2.5: Run full account test suite — expect PASS**
 
 ```bash
-docker compose exec app python manage.py test pipes.account --settings pipes.settings.local -v 2
+docker compose exec app python manage.py test pipes.accounts --settings pipes.settings.local -v 2
 ```
 
 Expected: `OK` — all tests pass.

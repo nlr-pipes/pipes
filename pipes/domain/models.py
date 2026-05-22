@@ -6,6 +6,8 @@ class Entity(models.Model):
     family = models.CharField(verbose_name='Family', max_length=100)
     kind = models.CharField(verbose_name='Kind', max_length=100)
     name = models.CharField(verbose_name='Name', max_length=255)
+
+    # Audit fields
     created_at = models.DateTimeField(verbose_name='Created At', auto_now_add=True)
     created_by = models.ForeignKey(
         User,
@@ -19,7 +21,7 @@ class Entity(models.Model):
     class Meta:
         verbose_name = 'Entity'
         verbose_name_plural = 'Entities'
-        db_table = 'pipes_domain_entity'
+        db_table = 'pipes_domain_entities'
         ordering = ['-created_at']
         indexes = [
             models.Index(fields=['family', 'kind'], name='domain_entity_family_kind_idx'),
@@ -44,8 +46,11 @@ class EntityVersion(models.Model):
     schema_version = models.CharField(
         max_length=20, default='v1', verbose_name='Schema Version'
     )
-    metadata = models.JSONField(verbose_name='Metadata')
+    metadata = models.JSONField(verbose_name='Metadata', default=dict)
     is_current = models.BooleanField(default=True, verbose_name='Is Current')
+    note = models.TextField(blank=True, verbose_name='Note')
+
+    # Audit fields
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='Created At')
     created_by = models.ForeignKey(
         User,
@@ -55,12 +60,11 @@ class EntityVersion(models.Model):
         related_name='+',
         verbose_name='Created By',
     )
-    note = models.TextField(blank=True, verbose_name='Note')
 
     class Meta:
         verbose_name = 'Entity Version'
         verbose_name_plural = 'Entity Versions'
-        db_table = 'pipes_domain_entity_version'
+        db_table = 'pipes_domain_entity_versions'
         ordering = ['-version']
         unique_together = [('entity', 'version')]
         indexes = [
@@ -90,6 +94,8 @@ class EntityRelationship(models.Model):
     label = models.CharField(
         max_length=100, blank=True, default='', verbose_name='Label'
     )
+
+    # Audit fields
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='Created At')
     created_by = models.ForeignKey(
         User,
@@ -103,7 +109,7 @@ class EntityRelationship(models.Model):
     class Meta:
         verbose_name = 'Entity Relationship'
         verbose_name_plural = 'Entity Relationships'
-        db_table = 'pipes_domain_entity_relationship'
+        db_table = 'pipes_domain_entity_relationships'
         ordering = ['source', 'target']
         # One directed edge per (source, target) pair. label is a property of
         # the edge, not a discriminator — parallel edges between the same pair

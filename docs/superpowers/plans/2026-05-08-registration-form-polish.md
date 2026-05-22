@@ -6,7 +6,7 @@
 
 **Architecture:** All changes are cosmetic or ordering-only. `forms.py` field declaration order controls HTML tab order; `register.html` controls visual order. Tests that reference `"NREL"` strings must be updated to `"NLR"` so they stay green. No model changes, no migrations.
 
-**Tech Stack:** Django 5.x, Bootstrap 5 template, `pipes/account` app.
+**Tech Stack:** Django 5.x, Bootstrap 5 template, `pipes/accounts` app.
 
 ---
 
@@ -44,7 +44,7 @@ def test_register_page_organization_placeholder_says_nlr(self):
 - [x] **Step 1.2: Run test — expect FAIL**
 
 ```bash
-docker compose exec -T app bash -c "echo yes | python manage.py test pipes.account.tests.RegisterTemplateTest.test_register_page_organization_placeholder_says_nlr --settings pipes.settings.local -v 2"
+docker compose exec -T app bash -c "echo yes | python manage.py test pipes.accounts.tests.RegisterTemplateTest.test_register_page_organization_placeholder_says_nlr --settings pipes.settings.local -v 2"
 ```
 
 Expected: `AssertionError: Response should not contain 'placeholder="e.g. NREL"'` (or contains NREL).
@@ -78,7 +78,7 @@ In `docs/superpowers/specs/2026-05-08-registration-improvement-design.md`, repla
 - [x] **Step 1.7: Run account tests — expect PASS**
 
 ```bash
-docker compose exec -T app bash -c "echo yes | python manage.py test pipes.account --settings pipes.settings.local -v 2"
+docker compose exec -T app bash -c "echo yes | python manage.py test pipes.accounts --settings pipes.settings.local -v 2"
 ```
 
 Expected: `OK`.
@@ -115,7 +115,7 @@ def test_register_page_all_labels_have_required_indicator(self):
 - [x] **Step 2.2: Run test — expect FAIL**
 
 ```bash
-docker compose exec -T app bash -c "echo yes | python manage.py test pipes.account.tests.RegisterTemplateTest.test_register_page_all_labels_have_required_indicator --settings pipes.settings.local -v 2"
+docker compose exec -T app bash -c "echo yes | python manage.py test pipes.accounts.tests.RegisterTemplateTest.test_register_page_all_labels_have_required_indicator --settings pipes.settings.local -v 2"
 ```
 
 Expected: `AssertionError: No required indicator found for email` (or whichever field is missing the `*`).
@@ -136,7 +136,7 @@ For each field label, add `<span class="text-danger">*</span>` after the label t
 - [x] **Step 2.4: Run test — expect PASS**
 
 ```bash
-docker compose exec -T app bash -c "echo yes | python manage.py test pipes.account.tests.RegisterTemplateTest.test_register_page_all_labels_have_required_indicator --settings pipes.settings.local -v 2"
+docker compose exec -T app bash -c "echo yes | python manage.py test pipes.accounts.tests.RegisterTemplateTest.test_register_page_all_labels_have_required_indicator --settings pipes.settings.local -v 2"
 ```
 
 Expected: `OK`.
@@ -171,7 +171,7 @@ def test_register_page_email_field_appears_before_first_name(self):
 - [x] **Step 3.2: Run test — expect FAIL**
 
 ```bash
-docker compose exec -T app bash -c "echo yes | python manage.py test pipes.account.tests.RegisterTemplateTest.test_register_page_email_field_appears_before_first_name --settings pipes.settings.local -v 2"
+docker compose exec -T app bash -c "echo yes | python manage.py test pipes.accounts.tests.RegisterTemplateTest.test_register_page_email_field_appears_before_first_name --settings pipes.settings.local -v 2"
 ```
 
 Expected: `AssertionError` because first_name appears before email in the current template.
@@ -295,7 +295,7 @@ Full updated template:
 - [x] **Step 3.5: Run full account test suite — expect PASS**
 
 ```bash
-docker compose exec -T app bash -c "echo yes | python manage.py test pipes.account --settings pipes.settings.local -v 2"
+docker compose exec -T app bash -c "echo yes | python manage.py test pipes.accounts --settings pipes.settings.local -v 2"
 ```
 
 Expected: `OK` — all tests pass.

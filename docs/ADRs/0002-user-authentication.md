@@ -27,7 +27,7 @@ continue to work.
 
 ```python
 AUTHENTICATION_BACKENDS = [
-    "pipes.account.backends.EmailBackend",
+    "pipes.accounts.backends.EmailBackend",
     "django.contrib.auth.backends.ModelBackend",
 ]
 ```
@@ -67,7 +67,7 @@ so activation emails print to stdout during development — no SES credentials r
 
 ### Django app
 
-All auth code lives in `pipes/account`. No separate app for registration.
+All auth code lives in `pipes/accounts`. No separate app for registration.
 
 ---
 

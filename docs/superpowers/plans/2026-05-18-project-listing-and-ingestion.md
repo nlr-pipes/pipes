@@ -14,11 +14,11 @@
 
 | Action | Path | Responsibility |
 |--------|------|----------------|
-| Modify | `pipes/configloader/apis/ConfigSubmitAPI.py` | Add Admin URB + group binding propagation after project creation |
+| Modify | `pipes/configs/apis/ConfigSubmitAPI.py` | Add Admin URB + group binding propagation after project creation |
 | Modify | `pipes/project/views/ProjectListView.py` | RBAC filter, collaborator annotation, search, pagination |
 | Modify | `pipes/project/templates/project-list.html` | Full listing UI |
 | Modify | `pipes/project/urls.py` | URL already registered at `workspace/projects/` — no change needed |
-| Create | `pipes/configloader/tests/test_submit_api_bindings.py` | Tests for Admin URB + group propagation |
+| Create | `pipes/configs/tests/test_submit_api_bindings.py` | Tests for Admin URB + group propagation |
 | Modify | `pipes/project/tests/test_project_list_view.py` | Tests for listing view (RBAC, search, pagination, collaborator count) |
 
 > Note: `pipes/project/urls.py` already registers `workspace/projects/` → `ProjectListView` with name `project_list`. No URL changes needed.
@@ -28,12 +28,12 @@
 ## Task 1: Extend `ConfigSubmitAPI` — grant Admin to submitter
 
 **Files:**
-- Modify: `pipes/configloader/apis/ConfigSubmitAPI.py`
-- Create: `pipes/configloader/tests/test_submit_api_bindings.py`
+- Modify: `pipes/configs/apis/ConfigSubmitAPI.py`
+- Create: `pipes/configs/tests/test_submit_api_bindings.py`
 
 - [ ] **Step 1: Write the failing test**
 
-Create `pipes/configloader/tests/test_submit_api_bindings.py`:
+Create `pipes/configs/tests/test_submit_api_bindings.py`:
 
 ```python
 from django.contrib.auth.models import User
@@ -90,20 +90,20 @@ class ConfigSubmitAdminBindingTest(APITestCase):
 - [ ] **Step 2: Run the test to verify it fails**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_submit_api_bindings.ConfigSubmitAdminBindingTest.test_submit_creates_admin_urb_for_submitter_on_project --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests.test_submit_api_bindings.ConfigSubmitAdminBindingTest.test_submit_creates_admin_urb_for_submitter_on_project --settings pipes.settings.local
 ```
 
 Expected: FAIL — `AssertionError: False is not true` (no URB created yet).
 
 - [ ] **Step 3: Implement Admin URB creation in `ConfigSubmitAPI`**
 
-Edit `pipes/configloader/apis/ConfigSubmitAPI.py`. Add imports at the top:
+Edit `pipes/configs/apis/ConfigSubmitAPI.py`. Add imports at the top:
 
 ```python
 from pipes.access.models import AccessRole, GroupResourceBinding, UserResourceBinding
 ```
 
-Inside the `with transaction.atomic():` block, after the `IntakeRecord.objects.create(...)` call and before `return Response(...)`, add:
+Inside the `with transaction.atomic():` block, after the `OriginRecord.objects.create(...)` call and before `return Response(...)`, add:
 
 ```python
                 admin_role = AccessRole.objects.get(name='Admin')
@@ -134,7 +134,7 @@ The final `with transaction.atomic():` block should look like:
 
                 if validator.is_catalog:
                     return Response(
-                        {'errors': ['Catalog intake is not yet implemented.']},
+                        {'errors': ['Catalog origin is not yet implemented.']},
                         status=status.HTTP_501_NOT_IMPLEMENTED,
                     )
 
@@ -146,7 +146,7 @@ The final `with transaction.atomic():` block should look like:
 
                 ct_config = ContentType.objects.get_for_model(ConfigRecord)
                 ct_project = ContentType.objects.get_for_model(Project)
-                IntakeRecord.objects.create(
+                OriginRecord.objects.create(
                     source_content_type=ct_config,
                     source_object_id=config_record.pk,
                     target_content_type=ct_project,
@@ -174,7 +174,7 @@ The final `with transaction.atomic():` block should look like:
 - [ ] **Step 4: Run the test to verify it passes**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_submit_api_bindings.ConfigSubmitAdminBindingTest.test_submit_creates_admin_urb_for_submitter_on_project --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests.test_submit_api_bindings.ConfigSubmitAdminBindingTest.test_submit_creates_admin_urb_for_submitter_on_project --settings pipes.settings.local
 ```
 
 Expected: PASS.
@@ -182,8 +182,8 @@ Expected: PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add pipes/configloader/apis/ConfigSubmitAPI.py pipes/configloader/tests/test_submit_api_bindings.py
-git commit -m "feat(configloader): grant submitter Admin URB on project after config submit"
+git add pipes/configs/apis/ConfigSubmitAPI.py pipes/configs/tests/test_submit_api_bindings.py
+git commit -m "feat(configs): grant submitter Admin URB on project after config submit"
 ```
 
 ---
@@ -191,16 +191,16 @@ git commit -m "feat(configloader): grant submitter Admin URB on project after co
 ## Task 2: Extend `ConfigSubmitAPI` — propagate group bindings to project
 
 **Files:**
-- Modify: `pipes/configloader/apis/ConfigSubmitAPI.py`
-- Modify: `pipes/configloader/tests/test_submit_api_bindings.py`
+- Modify: `pipes/configs/apis/ConfigSubmitAPI.py`
+- Modify: `pipes/configs/tests/test_submit_api_bindings.py`
 
 - [ ] **Step 1: Write the failing test**
 
-Add to `pipes/configloader/tests/test_submit_api_bindings.py`:
+Add to `pipes/configs/tests/test_submit_api_bindings.py`:
 
 ```python
 from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 from django.contrib.contenttypes.models import ContentType
 
 
@@ -264,14 +264,14 @@ class ConfigSubmitGroupPropagationTest(APITestCase):
 - [ ] **Step 2: Run the tests to verify they fail**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_submit_api_bindings.ConfigSubmitGroupPropagationTest --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests.test_submit_api_bindings.ConfigSubmitGroupPropagationTest --settings pipes.settings.local
 ```
 
 Expected: FAIL — `AssertionError: False is not true` (no group bindings propagated).
 
 - [ ] **Step 3: Implement group binding propagation in `ConfigSubmitAPI`**
 
-In `pipes/configloader/apis/ConfigSubmitAPI.py`, inside `transaction.atomic()`, after the `UserResourceBinding.objects.create(...)` call and before `return Response(...)`, add:
+In `pipes/configs/apis/ConfigSubmitAPI.py`, inside `transaction.atomic()`, after the `UserResourceBinding.objects.create(...)` call and before `return Response(...)`, add:
 
 ```python
                 config_group_bindings = GroupResourceBinding.objects.filter(
@@ -288,12 +288,12 @@ In `pipes/configloader/apis/ConfigSubmitAPI.py`, inside `transaction.atomic()`, 
                 ])
 ```
 
-> `ct_config` is already assigned earlier in the block from the `IntakeRecord` creation — reuse it directly.
+> `ct_config` is already assigned earlier in the block from the `OriginRecord` creation — reuse it directly.
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_submit_api_bindings --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests.test_submit_api_bindings --settings pipes.settings.local
 ```
 
 Expected: all tests PASS.
@@ -301,8 +301,8 @@ Expected: all tests PASS.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add pipes/configloader/apis/ConfigSubmitAPI.py pipes/configloader/tests/test_submit_api_bindings.py
-git commit -m "feat(configloader): propagate ConfigRecord group bindings to Project on submit"
+git add pipes/configs/apis/ConfigSubmitAPI.py pipes/configs/tests/test_submit_api_bindings.py
+git commit -m "feat(configs): propagate ConfigRecord group bindings to Project on submit"
 ```
 
 ---
@@ -711,7 +711,7 @@ git commit -m "feat(project): project listing page with search, pagination, and 
 - [ ] **Step 1: Run all affected tests together**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_submit_api_bindings pipes.project.tests.test_project_list_view pipes.configloader.tests.test_submit_api --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests.test_submit_api_bindings pipes.project.tests.test_project_list_view pipes.configs.tests.test_submit_api --settings pipes.settings.local
 ```
 
 Expected: all tests PASS with no errors or warnings.
@@ -719,7 +719,7 @@ Expected: all tests PASS with no errors or warnings.
 - [ ] **Step 2: Run the existing submit API tests to confirm no regressions**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.configs.tests --settings pipes.settings.local
 ```
 
 Expected: all tests PASS.

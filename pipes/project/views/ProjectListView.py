@@ -1,9 +1,9 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.views.generic import ListView
 
-from pipes.access.models import GroupResourceBinding, UserResourceBinding
+from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.project.models import Project
 
 
@@ -48,6 +48,18 @@ class ProjectListView(LoginRequiredMixin, ListView):
 
         for project in projects:
             project.access_groups = groups_by_project.get(project.pk, [])
+            groups = groups_by_project.get(project.pk, [])
+            if groups:
+                group_pks = [g.pk for g in groups]
+                project.collaborator_count = (
+                    GroupMembership.objects
+                    .filter(group__pk__in=group_pks)
+                    .values('user')
+                    .distinct()
+                    .count()
+                )
+            else:
+                project.collaborator_count = 0
 
         return ctx
 

@@ -8,7 +8,7 @@ from django.utils.timezone import make_aware
 from django.views.generic import TemplateView
 
 from pipes.access.models import GroupResourceBinding, UserResourceBinding
-from pipes.documentation.models import SideDoc
+from pipes.docs.models import SideDoc
 from pipes.project.models import Project
 
 

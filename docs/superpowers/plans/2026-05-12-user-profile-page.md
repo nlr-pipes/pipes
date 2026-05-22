@@ -6,7 +6,7 @@
 
 **Architecture:** The view (`AccountView`) passes the logged-in `user` and their `UserProfile` (with organization) to the template. The template renders two Bootstrap cards — one for personal info (read-only display) and one for account metadata — inside the existing three-column layout. No new models, no new URLs; only the template and view context change.
 
-**Tech Stack:** Django 4.x, Bootstrap 5, Font Awesome, Django templates, `pipes.account.models.UserProfile`
+**Tech Stack:** Django 4.x, Bootstrap 5, Font Awesome, Django templates, `pipes.accounts.models.UserProfile`
 
 ---
 
@@ -84,7 +84,7 @@ class AccountViewTest(TestCase):
 - [ ] **Step 2: Run the tests to confirm they fail**
 
 ```bash
-python manage.py test pipes.account.AccountViewTest --settings pipes.settings.local -v 2
+python manage.py test pipes.accounts.AccountViewTest --settings pipes.settings.local -v 2
 ```
 
 Expected: Several FAILs / ERRORs. `test_profile_page_context_has_profile` and `test_profile_page_context_has_organization` will fail because the view doesn't inject those context keys yet. `test_profile_page_shows_organization_name` will fail because the template doesn't render it.
@@ -123,12 +123,12 @@ class AccountView(LoginRequiredMixin, TemplateView):
         return context
 ```
 
-Note: `UserProfile` uses `related_name='account'` on its `user` FK, so `user.account` is the `UserProfile` instance. The `getattr` guard handles the edge case of a user without a profile (e.g., superusers created directly in Django admin).
+Note: `UserProfile` uses `related_name='account'` on its `user` FK, so `user.profile` is the `UserProfile` instance. The `getattr` guard handles the edge case of a user without a profile (e.g., superusers created directly in Django admin).
 
 - [ ] **Step 2: Run the context tests to confirm they now pass**
 
 ```bash
-python manage.py test pipes.account.AccountViewTest.test_profile_page_context_has_profile pipes.account.AccountViewTest.test_profile_page_context_has_organization pipes.account.AccountViewTest.test_profile_page_redirects_unauthenticated_user --settings pipes.settings.local -v 2
+python manage.py test pipes.accounts.AccountViewTest.test_profile_page_context_has_profile pipes.accounts.AccountViewTest.test_profile_page_context_has_organization pipes.accounts.AccountViewTest.test_profile_page_redirects_unauthenticated_user --settings pipes.settings.local -v 2
 ```
 
 Expected: PASS for all three.
@@ -244,7 +244,7 @@ Replace the stub with a two-card layout. Card 1: "Personal Information" (name, e
 - [ ] **Step 2: Run the full AccountViewTest suite**
 
 ```bash
-python manage.py test pipes.account.AccountViewTest --settings pipes.settings.local -v 2
+python manage.py test pipes.accounts.AccountViewTest --settings pipes.settings.local -v 2
 ```
 
 Expected: All 8 tests PASS.
@@ -252,7 +252,7 @@ Expected: All 8 tests PASS.
 - [ ] **Step 3: Run the full account test suite to check for regressions**
 
 ```bash
-python manage.py test pipes.account --settings pipes.settings.local -v 2
+python manage.py test pipes.accounts --settings pipes.settings.local -v 2
 ```
 
 Expected: All tests PASS.

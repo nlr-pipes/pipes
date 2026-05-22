@@ -146,7 +146,7 @@ class PasswordChangeViewTest(TestCase):
 - [ ] **Step 2: Run the tests to confirm they fail**
 
 ```bash
-python manage.py test pipes.account.tests.PasswordChangeViewTest --settings pipes.settings.local -v 2
+python manage.py test pipes.accounts.tests.PasswordChangeViewTest --settings pipes.settings.local -v 2
 ```
 
 Expected: most tests FAIL — the view is a `TemplateView` stub with no form handling.
@@ -187,7 +187,7 @@ class PasswordChangeView(LoginRequiredMixin, DjangoPasswordChangeView):
 - [ ] **Step 2: Run the view tests (excluding template tests)**
 
 ```bash
-python manage.py test pipes.account.tests.PasswordChangeViewTest --settings pipes.settings.local -v 2
+python manage.py test pipes.accounts.tests.PasswordChangeViewTest --settings pipes.settings.local -v 2
 ```
 
 Expected: all tests pass except `test_password_change_page_has_old_password_field` and `test_password_change_page_has_new_password_fields` (template not yet updated — those will pass after Task 3).
@@ -301,7 +301,7 @@ Replace the entire contents of `pipes/account/templates/password-change.html` wi
 - [ ] **Step 2: Run the full test suite for the account app**
 
 ```bash
-python manage.py test pipes.account --settings pipes.settings.local -v 2
+python manage.py test pipes.accounts --settings pipes.settings.local -v 2
 ```
 
 Expected: all tests pass, including the two template content tests.

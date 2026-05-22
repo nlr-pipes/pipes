@@ -6,7 +6,7 @@
 
 **Architecture:** Single template change only — wrap the two password fields in a Bootstrap card div and update the heading text. One existing test updated to assert `"Account Security"` instead of `"Password"`. No changes to `forms.py`, models, or views.
 
-**Tech Stack:** Django 5.x, Bootstrap 5 template, `pipes/account` app.
+**Tech Stack:** Django 5.x, Bootstrap 5 template, `pipes/accounts` app.
 
 ---
 
@@ -41,7 +41,7 @@ def test_register_page_has_password_section_heading(self):
 - [ ] **Step 1.2: Run the test — expect FAIL**
 
 ```bash
-docker compose exec -T app bash -c "echo yes | python manage.py test pipes.account.tests.RegisterTemplateTest.test_register_page_has_password_section_heading --settings pipes.settings.local -v 2"
+docker compose exec -T app bash -c "echo yes | python manage.py test pipes.accounts.tests.RegisterTemplateTest.test_register_page_has_password_section_heading --settings pipes.settings.local -v 2"
 ```
 
 Expected: `ValueError: substring not found` — `"Account Security"` does not exist in the template yet.
@@ -145,7 +145,7 @@ Replace the entire file with:
 - [ ] **Step 1.4: Run full account test suite — expect PASS**
 
 ```bash
-docker compose exec -T app bash -c "echo yes | python manage.py test pipes.account --settings pipes.settings.local -v 2"
+docker compose exec -T app bash -c "echo yes | python manage.py test pipes.accounts --settings pipes.settings.local -v 2"
 ```
 
 Expected: `OK` — all 38 tests pass.

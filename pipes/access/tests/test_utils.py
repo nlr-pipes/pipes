@@ -5,7 +5,7 @@ from django.test import TestCase
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import get_user_role_on_object, user_has_role_on_object
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
 def make_role(name, level):

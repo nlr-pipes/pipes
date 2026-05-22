@@ -62,7 +62,7 @@
             <a href="{% url 'catalog' %}" class="nav-link px-2 small"><i class="fa-solid fa-layer-group me-1"></i>Catalog</a>
             <a href="{% url 'access_group_list' %}" class="nav-link px-2 small"><i class="fa-solid fa-gear me-1"></i>Settings</a>
             <span class="px-2 mt-1">|</span>
-            <a href="/documentation/" class="nav-link px-2 small"><i class="fa-solid fa-book me-1"></i>Documentation</a>
+            <a href="/docs/" class="nav-link px-2 small"><i class="fa-solid fa-book me-1"></i>Documentation</a>
           </div>
           <div class="navbar-nav ms-auto flex-row">
             <a href="{% url 'account_detail' %}" class="nav-link px-2 small"><i class="fa-solid fa-user me-1"></i> {{ request.user.get_full_name|default:request.user.email }}{% if request.user.is_superuser %} <small class="text-muted">(Admin)</small>{% endif %}</a>
@@ -104,7 +104,7 @@
           <div class="collapse navbar-collapse" id="top-nav">
             <div class="navbar-nav me-auto">
               <a href="{% url 'home' %}" class="nav-link"><i class="fa-solid fa-house me-1"></i>Home</a>
-              <a href="/documentation/" class="nav-link"><i class="fa-solid fa-book me-1"></i>Documentation</a>
+              <a href="/docs/" class="nav-link"><i class="fa-solid fa-book me-1"></i>Documentation</a>
             </div>
             <div class="navbar-nav ms-auto">
               <a href="{% url 'account_login' %}" class="nav-link"><i class="fa-solid fa-right-to-bracket me-1"></i> Login</a>

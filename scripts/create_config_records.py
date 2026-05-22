@@ -3,7 +3,7 @@ Script to create ConfigRecord entries in the database.
 
 Usage (from the project root, inside the Docker container):
     docker compose exec app python scripts/create_config_records.py \
-        --file pipes/configloader/tests/data/test-project.toml \
+        --file pipes/configs/tests/data/test-project.toml \
         --name "My Config" \
         --username admin
 
@@ -36,7 +36,7 @@ import django
 django.setup()
 
 from django.contrib.auth.models import User
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
 FORMAT_MAP = {

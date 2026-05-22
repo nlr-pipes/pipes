@@ -6,7 +6,7 @@ from django.views import View
 
 from pipes.configs.models import ConfigRecord
 from pipes.configs.parser import parse_config_content
-from pipes.configs.validator import ConfigValidator
+from pipes.registry.default.validators import DefaultValidator
 from pipes.project.models import Project
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction, IntegrityError
@@ -134,7 +134,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                 if not parse_errors:
                     if 'type' not in data:
                         data['type'] = 'project'
-                    validator = ConfigValidator(data)
+                    validator = DefaultValidator(data)
                     if validator.validate():
                         new_status = ConfigRecord.Status.VALIDATED
 
@@ -205,7 +205,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
         if 'type' not in data:
             data['type'] = 'project'
 
-        validator = ConfigValidator(data)
+        validator = DefaultValidator(data)
         if not validator.validate():
             ctx['errors'] = [f'[{fmt}] {e}' for e in validator.errors]
             if existing_record:

@@ -23,17 +23,17 @@
 | `pipes/access/urls.py` | Add role-update URL; add `_update_member_role` wrapper |
 | `pipes/access/templates/access-group-members-partial.html` | Add Role column; inline role dropdown via HTMX |
 | `pipes/access/templates/access-group-detail.html` | Add role selector to Add Member form |
-| `pipes/configloader/views/ConfigRecordAccessGroupAddView.py` | Remove `role_id` from POST; remove `defaults={'role': role}` from `get_or_create` |
-| `pipes/configloader/views/ConfigRecordAccessGroupRevokeView.py` | Update `_last_admin_check` to query via `GroupMembership` |
-| `pipes/configloader/views/ConfigRecordAccessUserAddView.py` | Delete file |
-| `pipes/configloader/views/ConfigRecordAccessUserRevokeView.py` | Delete file |
-| `pipes/configloader/views/__init__.py` | Remove user add/revoke imports |
-| `pipes/configloader/urls.py` | Remove user add/revoke URL patterns |
-| `pipes/configloader/templates/partials/config-record-collaborators.html` | Remove role selector from add-group form; replace role badge with member count; remove entire "Add a User" section |
+| `pipes/configs/views/ConfigRecordAccessGroupAddView.py` | Remove `role_id` from POST; remove `defaults={'role': role}` from `get_or_create` |
+| `pipes/configs/views/ConfigRecordAccessGroupRevokeView.py` | Update `_last_admin_check` to query via `GroupMembership` |
+| `pipes/configs/views/ConfigRecordAccessUserAddView.py` | Delete file |
+| `pipes/configs/views/ConfigRecordAccessUserRevokeView.py` | Delete file |
+| `pipes/configs/views/__init__.py` | Remove user add/revoke imports |
+| `pipes/configs/urls.py` | Remove user add/revoke URL patterns |
+| `pipes/configs/templates/partials/config-record-collaborators.html` | Remove role selector from add-group form; replace role badge with member count; remove entire "Add a User" section |
 | `pipes/access/tests/test_models.py` | Rewrite to test `GroupMembership`; remove old M2M and `GroupResourceBinding.role` tests |
 | `pipes/access/tests/test_utils.py` | Rewrite `get_user_role_on_object` tests to use `GroupMembership` |
 | `pipes/access/tests/test_views.py` | Update add/remove member tests to pass `role_id`; add role-update test |
-| `pipes/configloader/tests/test_config_record_access_views.py` | Remove user add/revoke tests; update group add/revoke tests (no role_id on add) |
+| `pipes/configs/tests/test_config_record_access_views.py` | Remove user add/revoke tests; update group add/revoke tests (no role_id on add) |
 
 ---
 
@@ -52,7 +52,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
 def make_user(username):
@@ -397,7 +397,7 @@ from django.test import TestCase
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import get_user_role_on_object, user_has_role_on_object
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
 def make_role(name, level):
@@ -555,7 +555,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
 def make_role(name, level):
@@ -1031,25 +1031,25 @@ git commit -m "feat(access): update member table with Role column and role selec
 ### Task 5: Update collaborator panel — remove role from group binding, remove direct-user UI
 
 **Files:**
-- Modify: `pipes/configloader/views/ConfigRecordAccessGroupAddView.py`
-- Modify: `pipes/configloader/views/ConfigRecordAccessGroupRevokeView.py`
-- Delete: `pipes/configloader/views/ConfigRecordAccessUserAddView.py`
-- Delete: `pipes/configloader/views/ConfigRecordAccessUserRevokeView.py`
-- Modify: `pipes/configloader/views/__init__.py`
-- Modify: `pipes/configloader/urls.py`
-- Modify: `pipes/configloader/templates/partials/config-record-collaborators.html`
+- Modify: `pipes/configs/views/ConfigRecordAccessGroupAddView.py`
+- Modify: `pipes/configs/views/ConfigRecordAccessGroupRevokeView.py`
+- Delete: `pipes/configs/views/ConfigRecordAccessUserAddView.py`
+- Delete: `pipes/configs/views/ConfigRecordAccessUserRevokeView.py`
+- Modify: `pipes/configs/views/__init__.py`
+- Modify: `pipes/configs/urls.py`
+- Modify: `pipes/configs/templates/partials/config-record-collaborators.html`
 
 - [ ] **Step 1: Write failing tests**
 
 ```python
-# pipes/configloader/tests/test_config_record_access_views.py  (replace entire file)
+# pipes/configs/tests/test_config_record_access_views.py  (replace entire file)
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
 def make_role(name, level):
@@ -1147,12 +1147,12 @@ class UserCollaboratorURLsRemovedTest(TestCase):
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_config_record_access_views --settings pipes.settings.local 2>&1 | tail -30
+docker compose exec app python manage.py test pipes.configs.tests.test_config_record_access_views --settings pipes.settings.local 2>&1 | tail -30
 ```
 
 Expected: failures — `test_admin_can_add_group_binding_without_role` fails (view still expects `role_id`); URL removal tests fail.
 
-- [ ] **Step 3: Update `pipes/configloader/views/ConfigRecordAccessGroupAddView.py`**
+- [ ] **Step 3: Update `pipes/configs/views/ConfigRecordAccessGroupAddView.py`**
 
 ```python
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -1163,7 +1163,7 @@ from django.views import View
 
 from pipes.access.models import AccessGroup, AccessRole, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
-from pipes.configloader.models import ConfigRecord
+from pipes.configs.models import ConfigRecord
 
 
 def _render_collaborators_partial(request, record, error=None):
@@ -1218,7 +1218,7 @@ Note: `annotate_member_count()` does not exist yet — replace it with a simpler
     ).select_related('group')
 ```
 
-- [ ] **Step 4: Update `pipes/configloader/views/ConfigRecordAccessGroupRevokeView.py`**
+- [ ] **Step 4: Update `pipes/configs/views/ConfigRecordAccessGroupRevokeView.py`**
 
 ```python
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -1229,8 +1229,8 @@ from django.views import View
 
 from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
-from pipes.configloader.models import ConfigRecord
-from pipes.configloader.views.ConfigRecordAccessGroupAddView import _render_collaborators_partial
+from pipes.configs.models import ConfigRecord
+from pipes.configs.views.ConfigRecordAccessGroupAddView import _render_collaborators_partial
 
 
 def _last_admin_check(record, exclude_grb_pk=None):
@@ -1280,11 +1280,11 @@ class ConfigRecordAccessGroupRevokeView(LoginRequiredMixin, View):
 - [ ] **Step 5: Delete the direct-user views**
 
 ```bash
-rm pipes/configloader/views/ConfigRecordAccessUserAddView.py
-rm pipes/configloader/views/ConfigRecordAccessUserRevokeView.py
+rm pipes/configs/views/ConfigRecordAccessUserAddView.py
+rm pipes/configs/views/ConfigRecordAccessUserRevokeView.py
 ```
 
-- [ ] **Step 6: Update `pipes/configloader/views/__init__.py`**
+- [ ] **Step 6: Update `pipes/configs/views/__init__.py`**
 
 ```python
 from .ConfigRecordAccessGroupAddView import ConfigRecordAccessGroupAddView
@@ -1294,7 +1294,7 @@ from .ConfigRecordDeleteView import ConfigRecordDeleteView
 from .ConfigRecordListView import ConfigRecordListView
 ```
 
-- [ ] **Step 7: Update `pipes/configloader/urls.py`**
+- [ ] **Step 7: Update `pipes/configs/urls.py`**
 
 ```python
 from django.urls import path
@@ -1325,7 +1325,7 @@ urlpatterns = [
 - [ ] **Step 8: Run tests**
 
 ```bash
-docker compose exec app python manage.py test pipes.configloader.tests.test_config_record_access_views --settings pipes.settings.local 2>&1 | tail -30
+docker compose exec app python manage.py test pipes.configs.tests.test_config_record_access_views --settings pipes.settings.local 2>&1 | tail -30
 ```
 
 Expected: all pass.
@@ -1341,8 +1341,8 @@ Expected: all pass.
 - [ ] **Step 10: Commit**
 
 ```bash
-git add pipes/configloader/views/ConfigRecordAccessGroupAddView.py pipes/configloader/views/ConfigRecordAccessGroupRevokeView.py pipes/configloader/views/__init__.py pipes/configloader/urls.py pipes/configloader/tests/test_config_record_access_views.py
-git commit -m "feat(configloader): remove role from group binding; remove direct-user collaborator views"
+git add pipes/configs/views/ConfigRecordAccessGroupAddView.py pipes/configs/views/ConfigRecordAccessGroupRevokeView.py pipes/configs/views/__init__.py pipes/configs/urls.py pipes/configs/tests/test_config_record_access_views.py
+git commit -m "feat(configs): remove role from group binding; remove direct-user collaborator views"
 ```
 
 ---
@@ -1350,12 +1350,12 @@ git commit -m "feat(configloader): remove role from group binding; remove direct
 ### Task 6: Update collaborator panel template
 
 **Files:**
-- Modify: `pipes/configloader/templates/partials/config-record-collaborators.html`
+- Modify: `pipes/configs/templates/partials/config-record-collaborators.html`
 
-- [ ] **Step 1: Replace `pipes/configloader/templates/partials/config-record-collaborators.html`**
+- [ ] **Step 1: Replace `pipes/configs/templates/partials/config-record-collaborators.html`**
 
 ```html
-{# pipes/configloader/templates/partials/config-record-collaborators.html #}
+{# pipes/configs/templates/partials/config-record-collaborators.html #}
 <div id="collaborators-panel-body">
 
   {% if error %}
@@ -1442,8 +1442,8 @@ Expected: all pass.
 - [ ] **Step 3: Commit**
 
 ```bash
-git add pipes/configloader/templates/partials/config-record-collaborators.html
-git commit -m "feat(configloader): update collaborator panel — member count badge, remove direct-user add form"
+git add pipes/configs/templates/partials/config-record-collaborators.html
+git commit -m "feat(configs): update collaborator panel — member count badge, remove direct-user add form"
 ```
 
 ---
