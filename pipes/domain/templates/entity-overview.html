@@ -10,7 +10,7 @@
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
       <li class="breadcrumb-item"><a href="{% url 'entity_list' entity.family entity.kind %}">{{ entity.kind|capfirst }}s</a></li>
-      <li class="breadcrumb-item active"><a href="{% url 'entity_overview' entity.pk %}">{{ entity.current_version.metadata.name|default:entity.name }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'entity_overview' entity.pk %}">{{ entity.current_version.metadata.name|default:entity.name }}</a></li>
     </ol>
   </nav>
 {% endblock sub_nav %}
@@ -188,7 +188,7 @@
           <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
             <thead>
               <tr>
-                <th>Email</th><th>Full Name</th><th>Group</th><th>Role</th>
+                <th scope="col">Email</th><th scope="col">Full Name</th><th scope="col">Group</th><th scope="col">Role</th>
               </tr>
             </thead>
             <tbody>
@@ -223,6 +223,10 @@
           <p class="mb-2">{{ entity.created_by.get_full_name|default:entity.created_by.email|default:"—" }}</p>
           <p class="text-muted mb-1">Created</p>
           <p class="mb-0">{{ entity.created_at|date:"Y-m-d" }}</p>
+          {% if entity.current_version %}
+          <p class="text-muted mb-1">Last Version</p>
+          <p class="mb-0">{{ entity.current_version.created_at|date:"Y-m-d" }}</p>
+          {% endif %}
         </div>
       </div>
     </div>

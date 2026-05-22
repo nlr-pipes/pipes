@@ -114,3 +114,17 @@ class EntityAccessGroupRevokeViewTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Cannot revoke')
         self.assertTrue(GroupResourceBinding.objects.filter(pk=self.binding.pk).exists())
+
+    def test_revoke_succeeds_when_another_admin_group_exists(self):
+        # Create a second group with an admin member and bind it to the entity
+        admin_role = make_role('Admin', 4)
+        second_group = AccessGroup.objects.create(name='Team B')
+        second_user = User.objects.create_user(username='admin2', password='pass')
+        GroupMembership.objects.create(user=second_user, group=second_group, role=admin_role)
+        ct = ContentType.objects.get_for_model(Entity)
+        GroupResourceBinding.objects.create(group=second_group, content_type=ct, object_id=self.entity.pk)
+        # Now revoke self.group (Team A) — should succeed because Team B is still an admin
+        UserResourceBinding.objects.filter(content_type=ct, object_id=self.entity.pk).delete()
+        response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(GroupResourceBinding.objects.filter(pk=self.binding.pk).exists())
