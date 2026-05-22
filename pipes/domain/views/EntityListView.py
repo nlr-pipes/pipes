@@ -3,7 +3,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 from django.views.generic import ListView
 
-from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
+from pipes.access.models import GroupResourceBinding, UserResourceBinding
 from pipes.domain.models import Entity
 
 
@@ -48,18 +48,6 @@ class EntityListView(LoginRequiredMixin, ListView):
 
         for entity in entities:
             entity.access_groups = groups_by_entity.get(entity.pk, [])
-            groups = groups_by_entity.get(entity.pk, [])
-            if groups:
-                group_pks = [g.pk for g in groups]
-                entity.collaborator_count = (
-                    GroupMembership.objects
-                    .filter(group__pk__in=group_pks)
-                    .values('user')
-                    .distinct()
-                    .count()
-                )
-            else:
-                entity.collaborator_count = 0
 
         return ctx
 
