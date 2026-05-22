@@ -5,8 +5,8 @@ from .models import Entity, EntityRelationship, EntityVersion
 
 @admin.register(Entity)
 class EntityAdmin(admin.ModelAdmin):
-    list_display = ['id', 'family', 'kind', 'name', 'created_at', 'created_by']
-    list_filter = ['family', 'kind']
+    list_display = ['id', 'family', 'kind', 'name', 'is_active', 'is_public', 'created_at', 'created_by']
+    list_filter = ['family', 'kind', 'is_active', 'is_public']
     search_fields = ['name', 'family', 'kind']
     readonly_fields = ['created_at', 'created_by']
 

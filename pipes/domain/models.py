@@ -6,6 +6,8 @@ class Entity(models.Model):
     family = models.CharField(verbose_name='Family', max_length=100)
     kind = models.CharField(verbose_name='Kind', max_length=100)
     name = models.CharField(verbose_name='Name', max_length=255)
+    is_active = models.BooleanField(verbose_name='Is Active', default=True)
+    is_public = models.BooleanField(verbose_name='Is Public', default=False)
 
     # Audit fields
     created_at = models.DateTimeField(verbose_name='Created At', auto_now_add=True)
