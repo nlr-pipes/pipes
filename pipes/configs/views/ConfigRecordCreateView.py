@@ -230,6 +230,8 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                     created_by=request.user,
                     updated_by=request.user,
                 )
+                # TODO: populate config_record.entities M2M once domain.Entity creation is wired
+                # into the submit path (phased migration per ADR 0004/0005)
 
                 if action == 'submit' and not validator.is_catalog:
                     from pipes.access.models import AccessRole, GroupResourceBinding, UserResourceBinding
