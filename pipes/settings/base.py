@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "pipes.docs",
     "pipes.home",
     "pipes.project",
+    "pipes.registry",
     "pipes.workspace",
 ]
 
