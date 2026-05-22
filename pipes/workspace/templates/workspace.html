@@ -111,20 +111,20 @@
             {% if recent_projects %}
               <div class="project-list">
                 {% for project in recent_projects %}
-                  <a href="{% url 'project_overview' project.pk %}" class="project-item text-decoration-none">
+                  <a href="{% url 'entity_overview' project.pk %}" class="project-item text-decoration-none">
                     <div class="project-avatar">
                       <i class="fa-solid fa-folder"></i>
                     </div>
                     <div class="project-details flex-grow-1">
-                      <span class="project-name fw-semibold">{{ project.metadata.name }}</span>
+                      <span class="project-name fw-semibold">{{ project.current_version.metadata.name }}</span>
                       <div class="project-meta small text-muted d-flex align-items-center gap-2 mt-1">
                         <span class="d-flex align-items-center gap-1">
                           <i class="fa-regular fa-clock"></i>
-                          Updated {{ project.updated_at|timesince }} ago
+                          Updated {{ project.created_at|timesince }} ago
                         </span>
-                        {% if project.metadata.title %}
-                          <span class="text-truncate" style="max-width:160px;" title="{{ project.metadata.title }}">
-                            {{ project.metadata.title }}
+                        {% if project.current_version.metadata.title %}
+                          <span class="text-truncate" style="max-width:160px;" title="{{ project.current_version.metadata.title }}">
+                            {{ project.current_version.metadata.title }}
                           </span>
                         {% endif %}
                       </div>
@@ -170,7 +170,7 @@
             {% if upcoming_milestones %}
               <div class="milestone-list">
                 {% for ms in upcoming_milestones %}
-                  <a href="{% url 'project_overview' ms.project_pk %}" class="milestone-item text-decoration-none">
+                  <a href="{% url 'entity_overview' ms.project_pk %}" class="milestone-item text-decoration-none">
                     <div class="milestone-marker"></div>
                     <div class="milestone-content flex-grow-1">
                       <span class="milestone-name fw-semibold text-dark">{{ ms.name }}</span>

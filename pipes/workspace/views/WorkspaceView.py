@@ -9,7 +9,7 @@ from django.views.generic import TemplateView
 
 from pipes.access.models import GroupResourceBinding, UserResourceBinding
 from pipes.docs.models import SideDoc
-from pipes.project.models import Project
+from pipes.domain.models import Entity
 
 
 class WorkspaceView(LoginRequiredMixin, TemplateView):
@@ -21,40 +21,46 @@ class WorkspaceView(LoginRequiredMixin, TemplateView):
         context["doc_page"] = SideDoc.objects.live().filter(slug=self.doc_page_slug).first()
 
         user = self.request.user
-        projects = self._accessible_projects(user)
+        entities = self._accessible_entities(user)
 
-        context["total_projects"] = projects.count()
+        context["total_projects"] = entities.count()
 
         recent_cutoff = timezone.now() - timezone.timedelta(days=7)
-        context["recent_updates_count"] = projects.filter(updated_at__gte=recent_cutoff).count()
-        context["recent_projects"] = projects.order_by('-updated_at')[:5]
+        context["recent_updates_count"] = entities.filter(created_at__gte=recent_cutoff).count()
+        context["recent_projects"] = entities.order_by('-created_at')[:5]
 
-        context.update(self._milestones_context(projects))
+        context.update(self._milestones_context(entities))
         return context
 
-    def _accessible_projects(self, user):
-        ct_project = ContentType.objects.get_for_model(Project)
+    def _accessible_entities(self, user):
+        ct_entity = ContentType.objects.get_for_model(Entity)
         if user.is_superuser:
-            return Project.objects.all()
+            return Entity.objects.filter(family='default', kind='project')
 
         direct_ids = UserResourceBinding.objects.filter(
-            user=user, content_type=ct_project,
+            user=user, content_type=ct_entity,
         ).values_list('object_id', flat=True)
 
         group_ids = GroupResourceBinding.objects.filter(
-            content_type=ct_project,
+            content_type=ct_entity,
             group__memberships__user=user,
         ).values_list('object_id', flat=True)
 
-        return Project.objects.filter(
+        return Entity.objects.filter(
+            family='default', kind='project',
+        ).filter(
             Q(pk__in=direct_ids) | Q(pk__in=group_ids)
         ).distinct()
 
-    def _milestones_context(self, projects):
+    def _milestones_context(self, entities):
         now = timezone.now()
         upcoming = []
-        for project in projects:
-            for ms in project.metadata.get('milestones', []):
+        for entity in entities:
+            version = entity.current_version
+            if not version:
+                continue
+            metadata = version.metadata
+            for ms in metadata.get('milestones', []):
                 raw_date = ms.get('date')
                 if not raw_date:
                     continue
@@ -71,8 +77,8 @@ class WorkspaceView(LoginRequiredMixin, TemplateView):
                     upcoming.append({
                         'name': ms.get('name', ''),
                         'date': ms_date,
-                        'project_name': project.metadata.get('name', ''),
-                        'project_pk': project.pk,
+                        'project_name': metadata.get('name', ''),
+                        'project_pk': entity.pk,
                     })
 
         upcoming.sort(key=lambda m: m['date'])

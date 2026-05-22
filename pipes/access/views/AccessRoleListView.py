@@ -1,7 +1,7 @@
 from django.views.generic import TemplateView
 
-from pipes.project.views.ProjectContextMixin import ProjectContextMixin
+from pipes.domain.views.EntityContextMixin import EntityContextMixin
 
 
-class AccessRoleListView(ProjectContextMixin, TemplateView):
+class AccessRoleListView(EntityContextMixin, TemplateView):
     template_name = "access-role-list.html"
