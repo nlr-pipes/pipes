@@ -1,5 +1,5 @@
 {% load static %}
-{% if entity %}
+{% if nav_items %}
 <div class="d-flex flex-column gap-1 py-2">
   {% for item in nav_items %}
     <a href="{% url 'entity_list' item.family item.kind %}"
