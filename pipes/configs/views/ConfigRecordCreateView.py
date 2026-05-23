@@ -7,7 +7,7 @@ from django.views import View
 from pipes.configs.models import ConfigRecord
 from pipes.configs.parser import parse_config_content
 from pipes.domain.models import Entity, EntityVersion
-from pipes.registry.families.default.validators import DefaultValidator
+from pipes.registry.loader import get_validator_class
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction, IntegrityError
 
@@ -136,7 +136,9 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                 if not parse_errors:
                     if 'type' not in data:
                         data['type'] = 'project'
-                    validator = DefaultValidator(data)
+                    family = existing_record.family if existing_record else 'default'
+                    ValidatorClass = get_validator_class(family)
+                    validator = ValidatorClass(data)
                     if validator.validate():
                         new_status = ConfigRecord.Status.VALIDATED
 
@@ -207,7 +209,9 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
         if 'type' not in data:
             data['type'] = 'project'
 
-        validator = DefaultValidator(data)
+        family = existing_record.family if existing_record else 'default'
+        ValidatorClass = get_validator_class(family)
+        validator = ValidatorClass(data)
         if not validator.validate():
             ctx['errors'] = [f'[{fmt}] {e}' for e in validator.errors]
             if existing_record:

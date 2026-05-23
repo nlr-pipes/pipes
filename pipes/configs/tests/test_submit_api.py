@@ -4,6 +4,7 @@ from rest_framework.test import APITestCase
 
 from pipes.configs.models import ConfigRecord
 from pipes.domain.models import Entity
+from pipes.registry.models import ValidatorEntry
 
 
 VALID_TOML = """
@@ -28,6 +29,14 @@ class ConfigSubmitAPITest(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='tester', password='pass123!!')
         self.client.force_authenticate(user=self.user)
+        ValidatorEntry.objects.get_or_create(
+            family='default',
+            defaults={
+                'display_name': 'Default',
+                'python_path': 'pipes.registry.families.default.validators.DefaultValidator',
+                'is_builtin': True,
+            },
+        )
 
     def test_submit_valid_toml_creates_entity_and_config_record(self):
         response = self.client.post(

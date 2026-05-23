@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from pipes.configs.models import ConfigRecord
 from pipes.configs.parser import parse_config_content
 from pipes.domain.models import Entity, EntityVersion
-from pipes.registry.families.default.validators import DefaultValidator
+from pipes.registry.loader import get_validator_class
 
 
 class ConfigSubmitAPI(APIView):
@@ -31,7 +31,8 @@ class ConfigSubmitAPI(APIView):
         if parse_errors:
             return Response({'errors': parse_errors}, status=status.HTTP_400_BAD_REQUEST)
 
-        validator = DefaultValidator(data)
+        ValidatorClass = get_validator_class('default')
+        validator = ValidatorClass(data)
         if not validator.validate():
             return Response({'errors': validator.errors}, status=status.HTTP_400_BAD_REQUEST)
 

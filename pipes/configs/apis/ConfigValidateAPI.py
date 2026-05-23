@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from pipes.configs.parser import parse_config_content
-from pipes.registry.families.default.validators import DefaultValidator
+from pipes.registry.loader import get_validator_class
 
 
 class ConfigValidateAPI(APIView):
@@ -25,7 +25,9 @@ class ConfigValidateAPI(APIView):
         if parse_errors:
             return Response({'errors': parse_errors}, status=status.HTTP_400_BAD_REQUEST)
 
-        validator = DefaultValidator(data)
+        family = (request.data.get('family') or 'default').strip()
+        ValidatorClass = get_validator_class(family)
+        validator = ValidatorClass(data)
         if not validator.validate():
             return Response({'errors': validator.errors}, status=status.HTTP_400_BAD_REQUEST)
 
