@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from pipes.configs.models import ConfigRecord
 from pipes.configs.parser import parse_config_content
 from pipes.domain.models import Entity, EntityVersion
-from pipes.registry.loader import get_validator_class
+from pipes.registry.utils import get_validator_class
 
 
 class ConfigSubmitAPI(APIView):

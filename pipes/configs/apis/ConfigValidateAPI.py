@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from pipes.configs.parser import parse_config_content
-from pipes.registry.loader import get_validator_class
+from pipes.registry.utils import get_validator_class
 
 
 class ConfigValidateAPI(APIView):
