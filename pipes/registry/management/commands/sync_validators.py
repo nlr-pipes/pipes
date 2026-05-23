@@ -10,15 +10,18 @@ class Command(BaseCommand):
     help = 'Sync ValidatorEntry rows from registry.json files'
 
     def handle(self, *args, **options):
-        registry_dir = os.path.dirname(  # pipes/registry/
-            os.path.dirname(              # pipes/registry/management/
-                os.path.dirname(          # pipes/registry/management/commands/
-                    os.path.abspath(__file__)
+        families_dir = os.path.join(
+            os.path.dirname(              # pipes/registry/
+                os.path.dirname(          # pipes/registry/management/
+                    os.path.dirname(      # pipes/registry/management/commands/
+                        os.path.abspath(__file__)
+                    )
                 )
-            )
+            ),
+            'families',
         )
-        for entry_name in os.listdir(registry_dir):
-            entry_path = os.path.join(registry_dir, entry_name)
+        for entry_name in os.listdir(families_dir):
+            entry_path = os.path.join(families_dir, entry_name)
             json_path = os.path.join(entry_path, 'registry.json')
             if not os.path.isdir(entry_path) or not os.path.isfile(json_path):
                 continue

@@ -1,5 +1,5 @@
 
-from pipes.registry.default.schemas import ProjectSchemaV1
+from pipes.registry.families.default.schemas import ProjectSchemaV1
 
 
 SCHEMA_REGISTRY = {

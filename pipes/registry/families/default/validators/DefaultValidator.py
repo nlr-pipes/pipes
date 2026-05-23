@@ -2,7 +2,7 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import ValidationError
 
-from pipes.registry.default.schemas import ProjectSchemaV1
+from pipes.registry.families.default.schemas import ProjectSchemaV1
 
 
 VALID_TYPES = ('project', 'catalog')

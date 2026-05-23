@@ -1,7 +1,7 @@
 {
   "family": "default",
   "display_name": "Default",
-  "python_path": "pipes.registry.default.validators.DefaultValidator",
+  "python_path": "pipes.registry.families.default.validators.DefaultValidator",
   "is_builtin": true,
   "version": "1.0.0",
   "entities": [

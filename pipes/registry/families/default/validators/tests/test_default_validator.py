@@ -1,6 +1,6 @@
 from django.test import TestCase
 
-from pipes.registry.default.validators import DefaultValidator
+from pipes.registry.families.default.validators import DefaultValidator
 
 
 VALID_PROJECT_DATA = {

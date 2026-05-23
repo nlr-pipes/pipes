@@ -1,7 +1,7 @@
 {
   "family": "ifact",
   "display_name": "IFACT",
-  "python_path": "pipes.registry.ifact.validators.IfactValidator",
+  "python_path": "pipes.registry.families.ifact.validators.IfactValidator",
   "is_builtin": false,
   "version": "0.1.0",
   "entities": [
