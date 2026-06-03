@@ -31,13 +31,20 @@ The project directory structure/layout is shown below:
 
 ```
 pipes/
+├── Dockerfile / Dockerfile.prod
+├── docker-compose.yaml         # Services: postgres, django, webpack
+├── entrypoint.sh               # Runs manage.py runserver with local settings
 ├── manage.py                   # Django entry point
 ├── pyproject.toml              # CLI package definition (hatchling)
-├── requirements.txt            # Web app runtime dependencies
 ├── requirements-dev.txt        # Dev-only dependencies (debug-toolbar, djlint)
-├── docker-compose.yaml         # Services: postgres, django, webpack
-├── Dockerfile / Dockerfile.prod
-├── entrypoint.sh               # Runs manage.py runserver with local settings
+├── requirements.txt            # Web app runtime dependencies
+│
+├── cli/                        # Standalone CLI tool
+│   ├── auth.py                 # Token-based auth helpers
+│   ├── main.py                 # Click commands: login, logout, get, status
+│   └── settings.py             # Local credential storage
+│
+├── deployment/                 # Production deployment docs and config
 │
 ├── pipes/                      # Django project package
 │   ├── settings/
@@ -46,22 +53,21 @@ pipes/
 │   │   └── prod.py             # Production overrides
 │   ├── urls.py                 # Root URL configuration
 │   │
-│   ├── accounts/               # User model, login/logout/register views, email backend, Cognito backend
 │   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; `initroles` command; access-left-sidebar.html
-│   ├── home/                   # Landing/home page
-│   ├── workspace/              # User workspace dashboard
-│   │
-│   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + all domain views/templates
-│   │   ├── views/              # EntityListView, EntityOverviewView, EntityAttributeListView, EntityPipelineView, EntityTimelineView, EntityContextMixin
-│   │   ├── templates/          # entity-list.html, entity-overview.html, entity-left-sidebar.html, etc.
-│   │   └── static/css/         # domain.css
+│   ├── accounts/               # User model, login/logout/register views, email backend, Cognito backend
+│   ├── catalog/                # CatalogEntry model: versioned, immutable snapshots of EntityVersion
 │   ├── config/                 # ConfigRecord model; TOML/JSON/YAML intake; state machine (DRAFT→VALIDATED→SUBMITTED)
 │   │   ├── apis/               # REST: ConfigSubmitAPI, ConfigValidateAPI
-│   │   ├── views/              # Web: ConfigRecordCreateView, ConfigRecordListView, access group views
-│   │   └── tests/              # APITestCase + fixture data (test-project.toml)
+│   │   ├── tests/              # APITestCase + fixture data (test-project.toml)
+│   │   └── views/              # Web: ConfigRecordCreateView, ConfigRecordListView, access group views
 │   ├── diagram/                # DiagramRecord model + ReactFlow editor view
-│   │   ├── views/              # DiagramRecordCreateView
-│   │   └── templates/          # diagram-create.html
+│   │   ├── templates/          # diagram-create.html
+│   │   └── views/              # DiagramRecordCreateView
+│   ├── docs/                   # Wagtail CMS documentation pages (served at /docs/)
+│   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + all domain views/templates
+│   │   ├── static/css/         # domain.css
+│   │   ├── templates/          # entity-list.html, entity-overview.html, entity-left-sidebar.html, etc.
+│   │   └── views/              # EntityListView, EntityOverviewView, EntityAttributeListView, EntityPipelineView, EntityTimelineView, EntityContextMixin
 │   ├── family/                 # ValidatorEntry DB model; family contrib packages
 │   │   ├── common/             # Shared base schemas and validators
 │   │   ├── contrib/
@@ -70,29 +76,22 @@ pipes/
 │   │   ├── management/commands/  # sync_validators
 │   │   ├── tests/              # test_default_validator.py, test_sync_validators.py
 │   │   └── utils.py            # get_validator_class(family) — dynamic validator loading via ValidatorEntry.python_path
-│   │
-│   ├── catalog/                # CatalogEntry model: versioned, immutable snapshots of EntityVersion
-│   └── docs/                   # Wagtail CMS documentation pages (served at /docs/)
+│   ├── home/                   # Landing/home page
+│   └── workspace/              # User workspace dashboard
 │
 ├── reactflow/                  # React/Webpack frontend (diagram editor)
 │   ├── src/
 │   │   ├── editor.js           # ReactFlow diagram editor entry point
 │   │   └── index.js            # Secondary entry point
-│   ├── webpack.config.js
-│   └── package.json            # @xyflow/react, React 19, Webpack 5
-│
-├── cli/                        # Standalone CLI tool
-│   ├── main.py                 # Click commands: login, logout, get, status
-│   ├── auth.py                 # Token-based auth helpers
-│   └── settings.py             # Local credential storage
-│
-├── static/                     # Project-level static files
-│   ├── bundles/                # Webpack output (gitignored)
-│   ├── images/                 # Logos and branding
-│   └── vendor/                 # Vendored libraries (e.g. Font Awesome)
+│   ├── package.json            # @xyflow/react, React 19, Webpack 5
+│   └── webpack.config.js
 │
 ├── scripts/                    # Utility scripts (e.g. cleanup_migrations.py)
-└── deployment/                 # Production deployment docs and config
+│
+└── static/                     # Project-level static files
+    ├── bundles/                # Webpack output (gitignored)
+    ├── images/                 # Logos and branding
+    └── vendor/                 # Vendored libraries (e.g. Font Awesome)
 ```
 
 All custom Django apps live under `pipes/` and are registered in `INSTALLED_APPS` as `pipes.<appname>`. Each app follows the standard layout: `models.py`, `views/`, `urls.py`, `templates/`, `migrations/`, and often `schemas/` (Pydantic) and `validator.py`.
