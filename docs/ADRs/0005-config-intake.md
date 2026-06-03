@@ -9,7 +9,7 @@
 ## Context
 
 PIPES users need to create domain entities by pasting TOML/JSON/YAML config file content
-into the web UI or posting it via REST API. The `configs` app has a `ConfigRecord` model,
+into the web UI or posting it via REST API. The `config` app has a `ConfigRecord` model,
 a `ConfigValidator`, and stub API/view code. This ADR formalizes the full design for config
 intake: the data model, state machine, family/format selection, provenance tracking, access
 control, UI/API contract, and deletion rules.
@@ -126,7 +126,7 @@ all three formats (TOML, JSON, YAML).
 
 ### 5. Validation
 
-All validation logic lives in `pipes/configs/validator.py` (`ConfigValidator`). Both the
+All validation logic lives in `pipes/config/validator.py` (`ConfigValidator`). Both the
 UI and the REST API call the same validator. Validation errors are:
 
 - **UI**: displayed inline below the CodeMirror editor as a list
@@ -257,7 +257,7 @@ the record have been deleted.
 A `pre_delete` signal on `Entity` fires before Django clears the M2M relationships. For each
 `SUBMITTED` source record that has this entity as its last entry (`entities.count() == 1`),
 the signal writes a deletion note (e.g. `"All ingested entities deleted on 2026-05-22"`).
-Implementation lives in `pipes/configs/signals.py` (`handle_entity_pre_delete_for_configs`)
+Implementation lives in `pipes/config/signals.py` (`handle_entity_pre_delete_for_configs`)
 and `pipes/diagram/signals.py` (`handle_entity_pre_delete_for_diagrams`), registered in
 each app's `AppConfig.ready()`.
 
@@ -322,4 +322,4 @@ GET  /api/config/<id>/               → Retrieve ConfigRecord (authenticated)
 - The workspace config listing query unions explicit bindings with entity-based access via
   `ConfigRecord.entities`.
 - The `pre_delete` signal on `Entity` checks and writes deletion notes on affected source
-  records — implementation in `pipes/configs/signals.py` and `pipes/diagram/signals.py`.
+  records — implementation in `pipes/config/signals.py` and `pipes/diagram/signals.py`.

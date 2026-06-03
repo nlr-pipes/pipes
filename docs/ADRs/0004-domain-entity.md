@@ -35,7 +35,7 @@ This design has three problems:
 This ADR redesigns the domain layer around a generic entity graph, making PIPES
 concept-agnostic at the storage layer. All domain concepts — whether PIPES default or
 contributed (IFAC, etc.) — become rows in `Entity`, `EntityVersion`, and
-`EntityRelationship`. Both `configs` and `diagram` interact with these tables
+`EntityRelationship`. Both `config` and `diagram` interact with these tables
 as their shared source of domain truth.
 
 ---
@@ -46,7 +46,7 @@ as their shared source of domain truth.
 
 A new Django app `pipes/domain` owns all core domain models. It is a pure data layer —
 models, migrations, traversal queries, and serializers. No views, no templates.
-Both `configs` and `diagram` depend on it; it depends on neither.
+Both `config` and `diagram` depend on it; it depends on neither.
 
 ```
 pipes/
@@ -222,7 +222,7 @@ def upstream(entity: Entity) -> QuerySet[Entity]:
 
 def reachability_check(source: Entity, target: Entity) -> bool:
     # Returns True if target can already reach source through any existing path.
-    # Used by: configs and diagram before creating a new EntityRelationship,
+    # Used by: config and diagram before creating a new EntityRelationship,
     # to enforce the DAG invariant (reject if True — would introduce a cycle).
 
 def ancestors_with_bindings(entity: Entity, user: User) -> QuerySet[Entity]:
@@ -255,7 +255,7 @@ ConfigRecord (read)            DiagramRecord (read)
    and stored on the record. It determines which family's schema and validator are used on submit.
    This mirrors `DiagramRecord.family`.
 2. Submit is only allowed when `ConfigRecord.status` is not `submitted` — re-submission of an already-submitted config is rejected. Update via config is deferred to a future ADR.
-3. On submit, `configs` parses and validates via `registry/<family>`.
+3. On submit, `config` parses and validates via `registry/<family>`.
 4. `ValidationResult.resources` contains the validated entity tree.
 5. The submit path creates `Entity` + `EntityVersion(v1)` + `EntityRelationship` rows.
 6. Every `Entity` created by the submit is added to `ConfigRecord.entities` (M2M). This
@@ -565,8 +565,8 @@ Old domain app tables become read-only legacy.
   share the same graph position.
 - `DiagramRecord` is revised to store layout only; domain data read from `domain` tables.
   Diagram always renders `is_current=True` `EntityVersion` by default.
-- `configs` writes to `Entity`/`EntityVersion`/`EntityRelationship` on submit.
-- Both `configs` and `diagram` import from `pipes.domain`.
+- `config` writes to `Entity`/`EntityVersion`/`EntityRelationship` on submit.
+- Both `config` and `diagram` import from `pipes.domain`.
 - Changes via config are immediately visible in the diagram and vice versa.
 - Traversal queries use PostgreSQL recursive CTEs. The graph is a DAG — cycles rejected
   at write time.

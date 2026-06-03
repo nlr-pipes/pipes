@@ -45,7 +45,7 @@ INSTALLED_APPS = [
     "pipes.access",
     "pipes.accounts",
     "pipes.catalog",
-    "pipes.configs",
+    "pipes.config",
     "pipes.docs",
     "pipes.diagram",
     "pipes.domain",

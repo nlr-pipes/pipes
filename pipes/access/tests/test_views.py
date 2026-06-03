@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding
-from pipes.configs.models import ConfigRecord
+from pipes.config.models import ConfigRecord
 
 
 def make_role(name, level):

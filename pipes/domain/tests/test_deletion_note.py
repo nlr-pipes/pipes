@@ -3,7 +3,7 @@ from django.db.models.deletion import ProtectedError
 from django.test import TestCase
 
 from pipes.access.models import AccessRole
-from pipes.configs.models import ConfigRecord
+from pipes.config.models import ConfigRecord
 from pipes.domain.models import Entity
 
 

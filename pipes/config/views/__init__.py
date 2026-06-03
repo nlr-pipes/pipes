@@ -1,0 +1,5 @@
+from .ConfigRecordAccessGroupAddView import ConfigRecordAccessGroupAddView
+from .ConfigRecordAccessGroupRevokeView import ConfigRecordAccessGroupRevokeView
+from .ConfigRecordCreateView import ConfigRecordCreateView
+from .ConfigRecordDeleteView import ConfigRecordDeleteView
+from .ConfigRecordListView import ConfigRecordListView

@@ -1,0 +1,101 @@
+# pipes/configs/tests/test_config_record_access_views.py
+from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
+from django.test import TestCase
+from django.urls import reverse
+
+from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
+from pipes.config.models import ConfigRecord
+
+
+def make_role(name, level):
+    role, _ = AccessRole.objects.get_or_create(name=name, defaults={'level': level})
+    return role
+
+
+class ConfigRecordAccessGroupAddViewTest(TestCase):
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 4)
+        make_role('Viewer', 1)
+        make_role('Editor', 3)
+        self.admin_user = User.objects.create_user(username='admin_user', password='pass')
+        self.viewer_user = User.objects.create_user(username='viewer_user', password='pass')
+        # post_save signal auto-creates Admin URB for admin_user
+        self.record = ConfigRecord.objects.create(name='cfg-group-add', format='TOML', created_by=self.admin_user)
+        ct = ContentType.objects.get_for_model(ConfigRecord)
+        UserResourceBinding.objects.get_or_create(
+            user=self.viewer_user, content_type=ct, object_id=self.record.pk,
+            defaults={'role': AccessRole.objects.get(name='Viewer')}
+        )
+        self.group = AccessGroup.objects.create(name='Test Group')
+        GroupMembership.objects.create(user=self.admin_user, group=self.group, role=self.admin_role)
+        self.url = reverse('config_record_access_group_add', kwargs={'pk': self.record.pk})
+
+    def test_non_admin_gets_403(self):
+        self.client.login(username='viewer_user', password='pass')
+        resp = self.client.post(self.url, {'group_id': self.group.pk})
+        self.assertEqual(resp.status_code, 403)
+
+    def test_admin_can_add_group_binding_without_role(self):
+        self.client.login(username='admin_user', password='pass')
+        resp = self.client.post(self.url, {'group_id': self.group.pk})
+        self.assertEqual(resp.status_code, 200)
+        ct = ContentType.objects.get_for_model(ConfigRecord)
+        self.assertTrue(GroupResourceBinding.objects.filter(
+            group=self.group, content_type=ct, object_id=self.record.pk
+        ).exists())
+
+    def test_duplicate_group_binding_returns_error(self):
+        self.client.login(username='admin_user', password='pass')
+        self.client.post(self.url, {'group_id': self.group.pk})
+        resp = self.client.post(self.url, {'group_id': self.group.pk})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'already has access')
+
+
+class ConfigRecordAccessGroupRevokeViewTest(TestCase):
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 4)
+        make_role('Editor', 3)
+        self.admin_user = User.objects.create_user(username='admin_user2', password='pass')
+        self.record = ConfigRecord.objects.create(name='cfg-group-revoke', format='TOML', created_by=self.admin_user)
+        self.group = AccessGroup.objects.create(name='Test Group 2')
+        GroupMembership.objects.create(user=self.admin_user, group=self.group, role=self.admin_role)
+        ct = ContentType.objects.get_for_model(ConfigRecord)
+        self.grb = GroupResourceBinding.objects.create(
+            group=self.group, content_type=ct, object_id=self.record.pk
+        )
+        self.url = reverse('config_record_access_group_revoke', kwargs={'pk': self.record.pk, 'gid': self.group.pk})
+
+    def test_admin_can_revoke_group_binding(self):
+        self.client.login(username='admin_user2', password='pass')
+        resp = self.client.post(self.url)
+        self.assertEqual(resp.status_code, 200)
+        ct = ContentType.objects.get_for_model(ConfigRecord)
+        self.assertFalse(GroupResourceBinding.objects.filter(
+            group=self.group, content_type=ct, object_id=self.record.pk
+        ).exists())
+
+    def test_cannot_revoke_last_admin_via_group(self):
+        # Remove admin_user's direct URB; Admin access comes only via group membership (created in setUp)
+        ct = ContentType.objects.get_for_model(ConfigRecord)
+        UserResourceBinding.objects.filter(user=self.admin_user, content_type=ct, object_id=self.record.pk).delete()
+        self.client.login(username='admin_user2', password='pass')
+        resp = self.client.post(self.url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'at least one Admin')
+        self.assertTrue(GroupResourceBinding.objects.filter(pk=self.grb.pk).exists())
+
+
+class UserCollaboratorURLsRemovedTest(TestCase):
+    def test_config_record_access_user_add_url_does_not_exist(self):
+        from django.urls import NoReverseMatch
+        with self.assertRaises(NoReverseMatch):
+            reverse('config_record_access_user_add', kwargs={'pk': 1})
+
+    def test_config_record_access_user_revoke_url_does_not_exist(self):
+        from django.urls import NoReverseMatch
+        with self.assertRaises(NoReverseMatch):
+            reverse('config_record_access_user_revoke', kwargs={'pk': 1, 'uid': 1})

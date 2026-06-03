@@ -11,7 +11,7 @@ The `project` Django app is the core domain entity in PIPES. A `Project` is the 
 container for all modeling work: phases, models, model runs, datasets, handoffs, and
 co-simulations all live beneath it. Projects can be created three ways:
 
-1. **Config intake** — submitting a TOML/JSON/YAML config file via the `configs` app (ADR 0005)
+1. **Config intake** — submitting a TOML/JSON/YAML config file via the `config` app (ADR 0005)
 2. **Diagram intake** — submitting a ReactFlow diagram via the `diagram` app (ADR 0005)
 
 This ADR defines the ingestion flow that follows config/diagram submission, the project
@@ -245,7 +245,7 @@ The resulting `collaborator_rows` list contains dicts with keys `user`, `role`, 
 - `Project.is_active` and `Project.is_public` are model-level `BooleanField`s. The overview
   page renders both as inline badges in the `<h4>` heading. Toggling either via the UI is deferred.
 - The overview page's access management modal reuses the HTMX collaborators partial pattern
-  from `configs`. The modal entry point is a **Manage** button in the Collaborators card
+  from `config`. The modal entry point is a **Manage** button in the Collaborators card
   header (admin-only); there is no separate header-level Manage Access button.
 - The project overview left column uses a single `table-bordered` table (`.proj-info-table`)
   with section header rows instead of separate Bootstrap cards. Table styles live in
