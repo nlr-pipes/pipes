@@ -44,14 +44,13 @@ INSTALLED_APPS = [
     # Custom apps
     "pipes.access",
     "pipes.accounts",
-    "pipes.common",
     "pipes.catalog",
     "pipes.configs",
-    "pipes.diagrams",
-    "pipes.domain",
     "pipes.docs",
+    "pipes.diagram",
+    "pipes.domain",
+    "pipes.family",
     "pipes.home",
-    "pipes.registry",
     "pipes.workspace",
 ]
 

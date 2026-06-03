@@ -4,7 +4,7 @@ from django.db.models import Q
 from django.views.generic import ListView
 
 from pipes.access.models import UserResourceBinding
-from pipes.diagrams.models import DiagramRecord
+from pipes.diagram.models import DiagramRecord
 
 
 class DiagramRecordListView(LoginRequiredMixin, ListView):

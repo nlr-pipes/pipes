@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('diagrams', '0001_initial'),
+        ('diagram', '0001_initial'),
         ('domain', '0005_entityrelationship_domain_er_no_self_loop'),
     ]
 

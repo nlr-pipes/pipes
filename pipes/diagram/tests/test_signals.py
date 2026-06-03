@@ -3,7 +3,7 @@ from django.db.models.deletion import ProtectedError
 from django.test import TestCase
 
 from pipes.access.models import AccessRole
-from pipes.diagrams.models import DiagramRecord
+from pipes.diagram.models import DiagramRecord
 from pipes.domain.models import Entity
 
 

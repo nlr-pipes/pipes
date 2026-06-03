@@ -5,7 +5,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from pipes.access.models import AccessRole, UserResourceBinding
-from pipes.diagrams.models import DiagramRecord
+from pipes.diagram.models import DiagramRecord
 
 
 @receiver(post_save, sender=DiagramRecord)

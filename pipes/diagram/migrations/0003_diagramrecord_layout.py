@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('diagrams', '0002_diagramrecord_entities_diagramrecord_family'),
+        ('diagram', '0002_diagramrecord_entities_diagramrecord_family'),
     ]
 
     operations = [

@@ -1,6 +1,6 @@
 from django.test import TestCase
 
-from pipes.diagrams.models import DiagramRecord
+from pipes.diagram.models import DiagramRecord
 from pipes.domain.models import Entity
 
 
