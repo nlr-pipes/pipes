@@ -45,27 +45,32 @@ pipes/
 │   │   ├── local.py            # Development overrides (DEBUG=True, debug-toolbar)
 │   │   └── prod.py             # Production overrides
 │   ├── urls.py                 # Root URL configuration
-│   ├── common/                 # Shared utils, validators, base.html Django template
-│   ├── account/               # Auth: login, logout, token, password change
-│   ├── access/                 # Access roles, groups; `initroles` management command; access-left-sidebar.html
+│   ├── common/                 # Shared utils, base.html Django template
+│   ├── account/                # Auth: login, logout, token, password change
+│   ├── accounts/               # User model, email backend, Cognito backend
+│   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; `initroles` command; access-left-sidebar.html
 │   ├── workspace/              # User workspace dashboard
 │   ├── home/                   # Landing/home page
 │   │
-│   ├── project/                # Core: Project model; static/css/project.css
-│   ├── configs/                 # Config records (TOML/JSON/YAML → project objects)
+│   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + all domain views/templates
+│   │   ├── views/              # EntityListView, EntityOverviewView, EntityPipelineView, EntityTimelineView, etc.
+│   │   ├── templates/          # entity-list.html, entity-overview.html, entity-left-sidebar.html, etc.
+│   │   └── static/css/         # domain.css
+│   ├── config/                 # ConfigRecord model; TOML/JSON/YAML intake; state machine (DRAFT→VALIDATED→SUBMITTED)
 │   │   ├── apis/               # REST: ConfigSubmitAPI, ConfigValidateAPI
-│   │   ├── views/              # Web: ConfigFileCreateView
+│   │   ├── views/              # Web: ConfigRecordCreateView, ConfigRecordListView, access group views
 │   │   └── tests/              # APITestCase + fixture data (test-project.toml)
-│   ├── diagrams/         # DiagramRecord model + ReactFlow editor view
-│   ├── registry/               # ValidatorEntry + ConfigTemplate models
-│   │   ├── management/commands/  # sync_validators, sync_templates
-│   │   ├── views/              # ValidatorListView, TemplateListView, SkeletonView
-│   │   ├── default/            # PIPES built-in family: schemas/ + validators/ (with DefaultValidator.py)
-│   │   └── <name>/             # contrib families: same structure, own registry.json
+│   ├── diagram/                # DiagramRecord model + ReactFlow editor view
+│   ├── family/                 # ValidatorEntry DB model; family packages with schemas + validators
+│   │   ├── management/commands/  # sync_validators
+│   │   ├── common/             # Shared base schemas and validators
+│   │   ├── contrib/
+│   │   │   ├── default/        # PIPES built-in family: registry.json, schemas/, validators/
+│   │   │   └── ifact/          # IFACT contrib family: registry.json, schemas/, validators/
+│   │   └── utils.py            # get_validator_class(family) — dynamic validator loading
 │   │
-│   ├── catalog/                # Catalog index view (CatalogEntry model; versioned, immutable snapshots)
-│   │
-│   └── docs/                            # Wagtail CMS documentation pages (served at /docs/)
+│   ├── catalog/                # CatalogEntry model: versioned, immutable snapshots of EntityVersion
+│   └── docs/                   # Wagtail CMS documentation pages (served at /docs/)
 │
 ├── reactflow/                  # React/Webpack frontend (diagram editor)
 │   ├── src/
@@ -92,19 +97,18 @@ All custom Django apps live under `pipes/` and are registered in `INSTALLED_APPS
 
 **Settings hierarchy:** `pipes/settings/base.py` → `pipes/settings/local.py` (dev) / `pipes/settings/prod.py` (prod). The entrypoint uses `local` settings; always pass `--settings pipes.settings.local` when running management commands manually.
 
-**Metadata pattern:** Several models (e.g., `Project`) store structured data as a `JSONField` named `metadata`, validated on save against a Pydantic schema (`pipes/<app>/schemas/`). This keeps the DB schema flexible while enforcing structure in Python.
+**Metadata pattern:** `EntityVersion.metadata` is a `JSONField` storing structured data validated against a Pydantic schema in `pipes/family/contrib/<family>/schemas/`. This keeps the DB schema flexible while enforcing structure in Python.
 
-**Validators (`pipes/registry/<family>/validators/`):** All Pydantic schemas and entity-level validators live in `pipes/registry/`. `pipes/registry/default/` is the PIPES built-in family. Contrib families (e.g. `ifac`) are sibling directories with the same structure. `configs` dispatches validation via `run_validation()` which loads the right top-level validator class from `registry.ValidatorEntry` at runtime.
+**Validators (`pipes/family/contrib/<family>/validators/`):** All Pydantic schemas and entity-level validators live under `pipes/family/contrib/`. `pipes/family/contrib/default/` is the PIPES built-in family. Contrib families (e.g. `ifact`) are sibling directories with the same structure. `config` dispatches validation dynamically via `pipes/family/utils.py:get_validator_class(family)`, which loads the right validator class from `ValidatorEntry.python_path` at runtime — no hardcoded family imports in `config`.
 
 **Key domain apps:**
-- `project` — top-level `Project` with Pydantic-validated metadata
-- `configs` — `ConfigRecord` model; TOML/JSON/YAML intake; `ConfigRecord.entities` M2M tracks all entities created by submission; state machine (DRAFT → VALIDATED → SUBMITTED); `post_delete` signal writes deletion note when all entities removed (see ADR 0005)
-- `registry` — `ValidatorEntry` + `ConfigTemplate` DB models; family subdirectories (`registry/default/`, `registry/<name>/`) housing all Pydantic schemas and validators (see ADR 0006)
-- `domain` — `Entity`, `EntityVersion`, `EntityRelationship` models; pure data layer (no views, no templates); single source of truth for all domain data regardless of family; `Entity.family` + `Entity.kind` drive schema/validator lookup in `registry/<family>/`; DAG traversal via PostgreSQL recursive CTEs; both `configs` and `diagrams` depend on it (see ADR 0004)
+- `domain` — `Entity`, `EntityVersion`, `EntityRelationship` models + all entity UI views and templates; single source of truth for all domain data regardless of family; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL recursive CTEs (see ADR 0004)
+- `config` — `ConfigRecord` model; TOML/JSON/YAML intake; `ConfigRecord.entities` M2M tracks all entities created by submission; state machine (DRAFT → VALIDATED → SUBMITTED); `post_delete` signal writes deletion note when all entities removed (see ADR 0005)
+- `family` — `ValidatorEntry` DB model; `contrib/` subdirectories (`default/`, `ifact/`, ...) each housing `registry.json`, `schemas/`, `validators/`; `sync_validators` management command upserts `ValidatorEntry` rows from `registry.json`; `utils.get_validator_class(family)` loads validator dynamically (see ADR 0006)
+- `diagram` — `DiagramRecord` model (ReactFlow JSON blob) + editor view; `diagram.entities` M2M links to `Entity`
 - `catalog` — `CatalogEntry` model: versioned, immutable snapshots of a specific `EntityVersion` at publication time (see ADR 0007)
-- `diagrams` — stores `DiagramRecord` (JSON blob) for the ReactFlow editor
-- `workspace` — user workspace/home views
-- `access`, `accounts` — access control and user management
+- `workspace` — user workspace dashboard views
+- `access`, `accounts` — RBAC and user management
 - `docs` — Wagtail CMS pages (served at `/docs/`)
 
 ---
@@ -376,7 +380,7 @@ After ADR file created or name updated, please update the table below.
 | 0003 | `docs/ADRs/0003-user-authorization.md` | RBAC design — role at the membership level, `AccessGroup`, `GroupMembership`, `GroupResourceBinding`, `UserResourceBinding`, effective role resolution; Settings nav, access-left-sidebar, My Groups listing (all member groups, Manage button gated on Admin role), breadcrumb conventions |
 | 0004 | `docs/ADRs/0004-domain-entity.md` | Domain entity graph in `pipes/domain` — `Entity` + `EntityVersion` + `EntityRelationship`; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL CTEs; config and diagram as dual interfaces; `DiagramRecord` stores layout only; `CatalogEntry` links to `EntityVersion`; phased migration from per-concept domain apps |
 | 0005 | `docs/ADRs/0005-config-intake.md` | Config and diagram intake — `ConfigRecord` state machine, save/submit contract, `ConfigRecord.entities` M2M provenance, RBAC, deletion note via `pre_delete` signal on `Entity`, UI/API design |
-| 0006 | `docs/ADRs/0006-family-registry.md` | Validator registry in `pipes/registry` — `ValidatorEntry` + `ConfigTemplate` models; family subdirectories under `registry/` for schemas and validators; `sync_validators` + `sync_templates` commands |
+| 0006 | `docs/ADRs/0006-family-contrib.md` | Validator registry in `pipes/family` — `ValidatorEntry` + `ConfigTemplate` models; family subdirectories under `contrib/` for schemas and validators; `sync_validators` + `sync_templates` commands |
 | 0007 | `docs/ADRs/0007-project-app.md` | Project app — post-submission ingestion flow, project listing page (search, pagination, RBAC filter), project overview page (single info table, inline status badges, collaborators card, HTMX access modal) |
 
 
