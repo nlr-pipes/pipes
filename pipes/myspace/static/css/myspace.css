@@ -1,5 +1,5 @@
 /* Hero Section */
-.workspace-hero {
+.myspace-hero {
     background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
     border-radius: 12px;
     padding: 2.5rem 3rem;
@@ -11,6 +11,13 @@
     align-items: center;
 }
 
+.hero-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1rem;
+}
+
 .hero-content .hero-title {
     font-size: 2.5rem;
     font-weight: 700;
@@ -18,10 +25,11 @@
     color: #212529;
 }
 
-.hero-content .hero-subtitle {
-    font-size: 1.1rem;
+.hero-right .hero-subtitle {
+    font-size: 1rem;
     margin: 0;
     color: #6c757d;
+    text-align: right;
 }
 
 .hero-stats {
@@ -203,10 +211,19 @@
 
 /* Responsive Design */
 @media (max-width: 1024px) {
-    .workspace-hero {
+    .myspace-hero {
         flex-direction: column;
         align-items: flex-start;
         gap: 1.5rem;
+    }
+
+    .hero-right {
+        align-items: flex-start;
+        width: 100%;
+    }
+
+    .hero-right .hero-subtitle {
+        text-align: left;
     }
 
     .hero-stats {
@@ -216,7 +233,7 @@
 }
 
 @media (max-width: 768px) {
-    .workspace-hero {
+    .myspace-hero {
         padding: 1.5rem;
     }
 

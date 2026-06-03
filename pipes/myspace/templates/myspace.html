@@ -3,7 +3,7 @@
 {% load static %}
 
 {% block title %}
-  My Space | PIPES
+  MySpace | PIPES
 {% endblock title %}
 
 {% block extra_styles %}
@@ -13,7 +13,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'myspace' %}">My Space</a></li>
+      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'myspace' %}">MySpace</a></li>
     </ol>
   </nav>
 {% endblock sub_nav %}
@@ -33,47 +33,49 @@
       <h1 class="hero-title">
         Welcome to PIPES!
       </h1>
+    </div>
+    <div class="hero-right">
       <p class="hero-subtitle">
         Here's what's happening with your projects
       </p>
-    </div>
-    <div class="hero-stats">
-      <div class="stat-card">
-        <div class="stat-icon bg-primary">
-          <i class="fa-solid fa-folder-open"></i>
-        </div>
-        <div class="stat-info">
-          <div class="stat-value">
-            {{ total_projects|default:"0" }}
+      <div class="hero-stats">
+        <div class="stat-card">
+          <div class="stat-icon bg-primary">
+            <i class="fa-solid fa-folder-open"></i>
           </div>
-          <div class="stat-label">
-            Active Projects
-          </div>
-        </div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-icon bg-success">
-          <i class="fa-solid fa-flag"></i>
-        </div>
-        <div class="stat-info">
-          <div class="stat-value">
-            {{ upcoming_milestones_count|default:"0" }}
-          </div>
-          <div class="stat-label">
-            Upcoming Milestones
+          <div class="stat-info">
+            <div class="stat-value">
+              {{ total_projects|default:"0" }}
+            </div>
+            <div class="stat-label">
+              Active Projects
+            </div>
           </div>
         </div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-icon bg-warning">
-          <i class="fa-solid fa-clock-rotate-left"></i>
-        </div>
-        <div class="stat-info">
-          <div class="stat-value">
-            {{ recent_updates_count|default:"0" }}
+        <div class="stat-card">
+          <div class="stat-icon bg-success">
+            <i class="fa-solid fa-flag"></i>
           </div>
-          <div class="stat-label">
-            Created This Week
+          <div class="stat-info">
+            <div class="stat-value">
+              {{ upcoming_milestones_count|default:"0" }}
+            </div>
+            <div class="stat-label">
+              Upcoming Milestones
+            </div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon bg-warning">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+          </div>
+          <div class="stat-info">
+            <div class="stat-value">
+              {{ recent_updates_count|default:"0" }}
+            </div>
+            <div class="stat-label">
+              Created This Week
+            </div>
           </div>
         </div>
       </div>
