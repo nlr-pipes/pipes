@@ -25,11 +25,10 @@
     color: #212529;
 }
 
-.hero-right .hero-subtitle {
-    font-size: 1rem;
+.hero-content .hero-subtitle {
+    font-size: 1.1rem;
     margin: 0;
     color: #6c757d;
-    text-align: right;
 }
 
 .hero-stats {
@@ -220,10 +219,6 @@
     .hero-right {
         align-items: flex-start;
         width: 100%;
-    }
-
-    .hero-right .hero-subtitle {
-        text-align: left;
     }
 
     .hero-stats {
