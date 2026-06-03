@@ -3,11 +3,11 @@ import os
 
 from django.core.management.base import BaseCommand
 
-from pipes.family.models import ValidatorEntry
+from pipes.family.models import FamilyValidator
 
 
 class Command(BaseCommand):
-    help = 'Sync ValidatorEntry rows from registry.json files'
+    help = 'Sync FamilyValidator rows from registry.json files'
 
     def handle(self, *args, **options):
         family_contrib_dir = os.path.join(
@@ -33,7 +33,7 @@ class Command(BaseCommand):
                     continue
             if 'family' not in data:
                 continue
-            ValidatorEntry.objects.update_or_create(
+            FamilyValidator.objects.update_or_create(
                 family=data['family'],
                 defaults={
                     'display_name': data.get('display_name', data['family']),

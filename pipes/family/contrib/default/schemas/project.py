@@ -3,8 +3,8 @@ from typing import List, Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from pipes.family.contrib.shared.schemas import PersonSchema
-from pipes.family.contrib.utils import parse_datetime
+from pipes.family.common.schemas import PersonSchema
+from pipes.family.common.utils import parse_datetime
 
 __all__ = ["ProjectSchemaV1"]
 

@@ -68,14 +68,14 @@ pipes/
 │   │   ├── static/css/         # domain.css
 │   │   ├── templates/          # entity-list.html, entity-overview.html, entity-left-sidebar.html, etc.
 │   │   └── views/              # EntityListView, EntityOverviewView, EntityAttributeListView, EntityPipelineView, EntityTimelineView, EntityContextMixin
-│   ├── family/                 # ValidatorEntry DB model; family contrib packages
+│   ├── family/                 # FamilyValidator DB model; family contrib packages
 │   │   ├── common/             # Shared base schemas and validators
 │   │   ├── contrib/
 │   │   │   ├── default/        # PIPES built-in family: registry.json, schemas/, validators/
 │   │   │   └── ifact/          # IFACT contrib family: registry.json, schemas/, validators/, templates/, views/
 │   │   ├── management/commands/  # sync_validators
 │   │   ├── tests/              # test_default_validator.py, test_sync_validators.py
-│   │   └── utils.py            # get_validator_class(family) — dynamic validator loading via ValidatorEntry.python_path
+│   │   └── utils.py            # get_validator_class(family) — dynamic validator loading via FamilyValidator.python_path
 │   ├── home/                   # Landing/home page
 │   └── myspace/                # User personal dashboard (active work, projects, milestones)
 │
@@ -100,12 +100,12 @@ All custom Django apps live under `pipes/` and are registered in `INSTALLED_APPS
 
 **Metadata pattern:** `EntityVersion.metadata` is a `JSONField` storing structured data validated against a Pydantic schema in `pipes/family/contrib/<family>/schemas/`. This keeps the DB schema flexible while enforcing structure in Python.
 
-**Validators (`pipes/family/contrib/<family>/validators/`):** All Pydantic schemas and entity-level validators live under `pipes/family/contrib/`. `pipes/family/contrib/default/` is the PIPES built-in family. Contrib families (e.g. `ifact`) are sibling directories with the same structure. `config` dispatches validation dynamically via `pipes/family/utils.py:get_validator_class(family)`, which loads the right validator class from `ValidatorEntry.python_path` at runtime — no hardcoded family imports in `config`.
+**Validators (`pipes/family/contrib/<family>/validators/`):** All Pydantic schemas and entity-level validators live under `pipes/family/contrib/`. `pipes/family/contrib/default/` is the PIPES built-in family. Contrib families (e.g. `ifact`) are sibling directories with the same structure. `config` dispatches validation dynamically via `pipes/family/utils.py:get_validator_class(family)`, which loads the right validator class from `FamilyValidator.python_path` at runtime — no hardcoded family imports in `config`.
 
 **Key domain apps:**
 - `domain` — `Entity`, `EntityVersion`, `EntityRelationship` models + all entity UI views and templates; single source of truth for all domain data regardless of family; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL recursive CTEs (see ADR 0004)
 - `config` — `ConfigRecord` model; TOML/JSON/YAML intake; `ConfigRecord.entities` M2M tracks all entities created by submission; state machine (DRAFT → VALIDATED → SUBMITTED); `post_delete` signal writes deletion note when all entities removed (see ADR 0005)
-- `family` — `ValidatorEntry` DB model; `contrib/` subdirectories (`default/`, `ifact/`, ...) each housing `registry.json`, `schemas/`, `validators/`; `sync_validators` management command upserts `ValidatorEntry` rows from `registry.json`; `utils.get_validator_class(family)` loads validator dynamically (see ADR 0006)
+- `family` — `FamilyValidator` DB model; `contrib/` subdirectories (`default/`, `ifact/`, ...) each housing `registry.json`, `schemas/`, `validators/`; `sync_validators` management command upserts `FamilyValidator` rows from `registry.json`; `utils.get_validator_class(family)` loads validator dynamically (see ADR 0006)
 - `diagram` — `DiagramRecord` model (ReactFlow JSON blob) + editor view; `diagram.entities` M2M links to `Entity`
 - `catalog` — `CatalogEntry` model: versioned, immutable snapshots of a specific `EntityVersion` at publication time (see ADR 0007)
 - `myspace` — user personal dashboard views
@@ -267,7 +267,7 @@ management section. Each section of the app has its own left sidebar template:
 
 | Section | Sidebar template |
 |---------|-----------------|
-| My Space (projects, sources) | `myspace-left-sidebar.html` |
+| MySpace (projects, sources) | `myspace-left-sidebar.html` |
 | Project sub-pages | `project-left-sidebar.html` |
 | Settings (access groups, roles) | `access-left-sidebar.html` |
 
@@ -381,7 +381,7 @@ After ADR file created or name updated, please update the table below.
 | 0003 | `docs/ADRs/0003-user-authorization.md` | RBAC design — role at the membership level, `AccessGroup`, `GroupMembership`, `GroupResourceBinding`, `UserResourceBinding`, effective role resolution; Settings nav, access-left-sidebar, My Groups listing (all member groups, Manage button gated on Admin role), breadcrumb conventions |
 | 0004 | `docs/ADRs/0004-domain-entity.md` | Domain entity graph in `pipes/domain` — `Entity` + `EntityVersion` + `EntityRelationship`; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL CTEs; config and diagram as dual interfaces; `DiagramRecord` stores layout only; `CatalogEntry` links to `EntityVersion`; phased migration from per-concept domain apps |
 | 0005 | `docs/ADRs/0005-config-intake.md` | Config and diagram intake — `ConfigRecord` state machine, save/submit contract, `ConfigRecord.entities` M2M provenance, RBAC, deletion note via `pre_delete` signal on `Entity`, UI/API design |
-| 0006 | `docs/ADRs/0006-family-contrib.md` | Validator registry in `pipes/family` — `ValidatorEntry` + `ConfigTemplate` models; family subdirectories under `contrib/` for schemas and validators; `sync_validators` + `sync_templates` commands |
+| 0006 | `docs/ADRs/0006-family-contrib.md` | Validator registry in `pipes/family` — `FamilyValidator` + `ConfigTemplate` models; family subdirectories under `contrib/` for schemas and validators; `sync_validators` + `sync_templates` commands |
 | 0007 | `docs/ADRs/0007-project-app.md` | Project app — post-submission ingestion flow, project listing page (search, pagination, RBAC filter), project overview page (single info table, inline status badges, collaborators card, HTMX access modal) |
 
 

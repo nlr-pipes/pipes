@@ -1,7 +1,7 @@
 from django.db import models
 
 
-class ValidatorEntry(models.Model):
+class FamilyValidator(models.Model):
     family = models.CharField(max_length=100, unique=True, verbose_name='Family')
     display_name = models.CharField(max_length=200, verbose_name='Display Name')
     python_path = models.CharField(max_length=500, verbose_name='Python Path')

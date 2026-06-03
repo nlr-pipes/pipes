@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field, EmailStr
 
 
-class PersonSchemaV1(BaseModel):
+class PersonSchema(BaseModel):
     first_name: str = Field(
         title="first_name",
         description="person's first name",

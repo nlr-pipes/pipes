@@ -3,7 +3,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from pipes.config.models import ConfigRecord
-from pipes.family.models import ValidatorEntry
+from pipes.family.models import FamilyValidator
 
 
 VALID_TOML = """
@@ -28,7 +28,7 @@ class ConfigValidateAPITest(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='tester', password='pass123!!')
         self.client.force_authenticate(user=self.user)
-        ValidatorEntry.objects.get_or_create(
+        FamilyValidator.objects.get_or_create(
             family='default',
             defaults={
                 'display_name': 'Default',

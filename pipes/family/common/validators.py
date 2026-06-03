@@ -3,7 +3,7 @@ from typing import List, Dict, Any, Type
 
 from pydantic import BaseModel, ValidationError
 
-from pipes.family.contrib.common.schemas import PersonSchema
+from pipes.family.common.schemas import PersonSchema
 
 
 class BaseValidator(ABC):
