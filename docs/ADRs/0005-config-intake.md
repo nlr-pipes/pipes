@@ -258,7 +258,7 @@ A `pre_delete` signal on `Entity` fires before Django clears the M2M relationshi
 `SUBMITTED` source record that has this entity as its last entry (`entities.count() == 1`),
 the signal writes a deletion note (e.g. `"All ingested entities deleted on 2026-05-22"`).
 Implementation lives in `pipes/configs/signals.py` (`handle_entity_pre_delete_for_configs`)
-and `pipes/diagrams/signals.py` (`handle_entity_pre_delete_for_diagrams`), registered in
+and `pipes/diagram/signals.py` (`handle_entity_pre_delete_for_diagrams`), registered in
 each app's `AppConfig.ready()`.
 
 #### Deletion rules
@@ -322,4 +322,4 @@ GET  /api/config/<id>/               → Retrieve ConfigRecord (authenticated)
 - The workspace config listing query unions explicit bindings with entity-based access via
   `ConfigRecord.entities`.
 - The `pre_delete` signal on `Entity` checks and writes deletion notes on affected source
-  records — implementation in `pipes/configs/signals.py` and `pipes/diagrams/signals.py`.
+  records — implementation in `pipes/configs/signals.py` and `pipes/diagram/signals.py`.

@@ -12,7 +12,7 @@ container for all modeling work: phases, models, model runs, datasets, handoffs,
 co-simulations all live beneath it. Projects can be created three ways:
 
 1. **Config intake** — submitting a TOML/JSON/YAML config file via the `configs` app (ADR 0005)
-2. **Diagram intake** — submitting a ReactFlow diagram via the `diagrams` app (ADR 0005)
+2. **Diagram intake** — submitting a ReactFlow diagram via the `diagram` app (ADR 0005)
 
 This ADR defines the ingestion flow that follows config/diagram submission, the project
 listing page design, and the project overview page design. Manual creation, update, and delete
@@ -107,7 +107,7 @@ The search box is hidden when there are no projects and no active query.
 | Button | Style | Destination |
 |--------|-------|-------------|
 | Create via Config | Blue (`#0079C2`) | `/workspace/config/create/` |
-| Create via Diagram | Outline secondary | `/workspace/diagrams/create/` |
+| Create via Diagram | Outline secondary | `/workspace/diagram/create/` |
 
 Button sizing follows the CLAUDE.md rule: default Bootstrap `btn` size (no `btn-sm`) for all
 header action buttons.
