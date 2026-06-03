@@ -12,7 +12,7 @@ class FamilyValidator(models.Model):
     class Meta:
         verbose_name = 'Validator Entry'
         verbose_name_plural = 'Validator Entries'
-        db_table = 'pipes_registry_validators'
+        db_table = 'pipes_family_validators'
 
     def __str__(self):
         return f"{self.family} ({self.display_name})"
