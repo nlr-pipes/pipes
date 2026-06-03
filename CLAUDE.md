@@ -39,21 +39,20 @@ pipes/
 ├── Dockerfile / Dockerfile.prod
 ├── entrypoint.sh               # Runs manage.py runserver with local settings
 │
-├── pipes/                      # Django project apps
+├── pipes/                      # Django project package
 │   ├── settings/
 │   │   ├── base.py             # Shared settings
 │   │   ├── local.py            # Development overrides (DEBUG=True, debug-toolbar)
 │   │   └── prod.py             # Production overrides
 │   ├── urls.py                 # Root URL configuration
-│   ├── common/                 # Shared utils, base.html Django template
-│   ├── account/                # Auth: login, logout, token, password change
-│   ├── accounts/               # User model, email backend, Cognito backend
+│   │
+│   ├── accounts/               # User model, login/logout/register views, email backend, Cognito backend
 │   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; `initroles` command; access-left-sidebar.html
-│   ├── workspace/              # User workspace dashboard
 │   ├── home/                   # Landing/home page
+│   ├── workspace/              # User workspace dashboard
 │   │
 │   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + all domain views/templates
-│   │   ├── views/              # EntityListView, EntityOverviewView, EntityPipelineView, EntityTimelineView, etc.
+│   │   ├── views/              # EntityListView, EntityOverviewView, EntityAttributeListView, EntityPipelineView, EntityTimelineView, EntityContextMixin
 │   │   ├── templates/          # entity-list.html, entity-overview.html, entity-left-sidebar.html, etc.
 │   │   └── static/css/         # domain.css
 │   ├── config/                 # ConfigRecord model; TOML/JSON/YAML intake; state machine (DRAFT→VALIDATED→SUBMITTED)
@@ -61,13 +60,16 @@ pipes/
 │   │   ├── views/              # Web: ConfigRecordCreateView, ConfigRecordListView, access group views
 │   │   └── tests/              # APITestCase + fixture data (test-project.toml)
 │   ├── diagram/                # DiagramRecord model + ReactFlow editor view
-│   ├── family/                 # ValidatorEntry DB model; family packages with schemas + validators
-│   │   ├── management/commands/  # sync_validators
+│   │   ├── views/              # DiagramRecordCreateView
+│   │   └── templates/          # diagram-create.html
+│   ├── family/                 # ValidatorEntry DB model; family contrib packages
 │   │   ├── common/             # Shared base schemas and validators
 │   │   ├── contrib/
 │   │   │   ├── default/        # PIPES built-in family: registry.json, schemas/, validators/
-│   │   │   └── ifact/          # IFACT contrib family: registry.json, schemas/, validators/
-│   │   └── utils.py            # get_validator_class(family) — dynamic validator loading
+│   │   │   └── ifact/          # IFACT contrib family: registry.json, schemas/, validators/, templates/, views/
+│   │   ├── management/commands/  # sync_validators
+│   │   ├── tests/              # test_default_validator.py, test_sync_validators.py
+│   │   └── utils.py            # get_validator_class(family) — dynamic validator loading via ValidatorEntry.python_path
 │   │
 │   ├── catalog/                # CatalogEntry model: versioned, immutable snapshots of EntityVersion
 │   └── docs/                   # Wagtail CMS documentation pages (served at /docs/)
