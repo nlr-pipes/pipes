@@ -77,7 +77,7 @@ pipes/
 │   │   ├── tests/              # test_default_validator.py, test_sync_validators.py
 │   │   └── utils.py            # get_validator_class(family) — dynamic validator loading via ValidatorEntry.python_path
 │   ├── home/                   # Landing/home page
-│   └── workspace/              # User workspace dashboard
+│   └── myspace/                # User personal dashboard (active work, projects, milestones)
 │
 ├── reactflow/                  # React/Webpack frontend (diagram editor)
 │   ├── src/
@@ -108,7 +108,7 @@ All custom Django apps live under `pipes/` and are registered in `INSTALLED_APPS
 - `family` — `ValidatorEntry` DB model; `contrib/` subdirectories (`default/`, `ifact/`, ...) each housing `registry.json`, `schemas/`, `validators/`; `sync_validators` management command upserts `ValidatorEntry` rows from `registry.json`; `utils.get_validator_class(family)` loads validator dynamically (see ADR 0006)
 - `diagram` — `DiagramRecord` model (ReactFlow JSON blob) + editor view; `diagram.entities` M2M links to `Entity`
 - `catalog` — `CatalogEntry` model: versioned, immutable snapshots of a specific `EntityVersion` at publication time (see ADR 0007)
-- `workspace` — user workspace dashboard views
+- `myspace` — user personal dashboard views
 - `access`, `accounts` — RBAC and user management
 - `docs` — Wagtail CMS pages (served at `/docs/`)
 
@@ -267,7 +267,7 @@ management section. Each section of the app has its own left sidebar template:
 
 | Section | Sidebar template |
 |---------|-----------------|
-| Workspace (projects, sources) | `workspace-left-sidebar.html` |
+| My Space (projects, sources) | `myspace-left-sidebar.html` |
 | Project sub-pages | `project-left-sidebar.html` |
 | Settings (access groups, roles) | `access-left-sidebar.html` |
 

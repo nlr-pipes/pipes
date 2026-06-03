@@ -7,7 +7,7 @@ from django.views import View
 from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
 from pipes.domain.models import Entity
-from pipes.registry.models import ValidatorEntry
+from pipes.family.models import ValidatorEntry
 
 
 def _collaborators_context(request, entity):

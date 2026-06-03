@@ -3,14 +3,14 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">My Space</a></li>
       <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'diagram_record_list' %}">Diagrams</a></li>
     </ol>
   </nav>
 {% endblock sub_nav %}
 
 {% block left_sidebar %}
-  {% include "workspace-left-sidebar.html" %}
+  {% include "myspace-left-sidebar.html" %}
 {% endblock left_sidebar %}
 
 {% block content %}

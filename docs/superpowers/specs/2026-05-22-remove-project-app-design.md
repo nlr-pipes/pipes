@@ -46,7 +46,7 @@ entity kind the family produces, with an optional `attrs` list for metadata sub-
 {
   "family": "default",
   "display_name": "Default",
-  "python_path": "pipes.registry.default.validators.DefaultValidator",
+  "python_path": "pipes.family.contrib.default.validators.DefaultValidator",
   "is_builtin": true,
   "version": "1.0.0",
   "entities": [
@@ -320,7 +320,7 @@ The sidebar is driven entirely by context, with no family-specific branching:
 |------|--------|
 | `pipes/workspace/views/WorkspaceView.py` | Import `Entity` from `pipes.domain.models`; filter `Entity.objects.filter(family='default', kind='project')` |
 | `pipes/access/views/AccessRoleListView.py` | Import `EntityContextMixin` from `pipes.domain.views.EntityContextMixin` |
-| `pipes/docs/registry.py` | Import `ProjectSchemaV1` from `pipes.registry.default.schemas` (already the canonical location) |
+| `pipes/docs/registry.py` | Import `ProjectSchemaV1` from `pipes.family.contrib.default.schemas` (already the canonical location) |
 | `pipes/configs/templates/config-record-create.html` | Update `{% url 'project_overview' %}` → `{% url 'entity_overview' %}` |
 | `pipes/workspace/templates/workspace.html` | Update `{% url 'project_overview' %}` → `{% url 'entity_overview' %}` |
 
@@ -388,9 +388,9 @@ Once all callers are updated:
 | `pipes/domain/tests/test_deletion_note.py` | Move from `pipes/project/tests/` |
 | `pipes/workspace/views/WorkspaceView.py` | Modify — use Entity |
 | `pipes/access/views/AccessRoleListView.py` | Modify — use EntityContextMixin |
-| `pipes/docs/registry.py` | Modify — import from `pipes.registry.default.schemas` |
+| `pipes/docs/registry.py` | Modify — import from `pipes.family.contrib.default.schemas` |
 | `pipes/configs/templates/config-record-create.html` | Modify — `entity_overview` URL name |
 | `pipes/workspace/templates/workspace.html` | Modify — `entity_overview` URL name |
 | `pipes/settings/base.py` | Modify — remove `pipes.project` from INSTALLED_APPS |
 | `pipes/urls.py` | Modify — switch to `include("pipes.domain.urls")` |
-| `pipes/project/` | Delete entire directory — includes the `schemas/` shim; all callers already updated to import from `pipes.registry.default.schemas` |
+| `pipes/project/` | Delete entire directory — includes the `schemas/` shim; all callers already updated to import from `pipes.family.contrib.default.schemas` |

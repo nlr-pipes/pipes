@@ -3,7 +3,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">My Space</a></li>
       {% if entity %}
       {% url 'entity_overview' entity.pk as entity_overview_url %}
       <li class="breadcrumb-item">

@@ -5,7 +5,7 @@ from django.views.generic import TemplateView
 from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.domain.models import Entity
 from pipes.domain.views.EntityOverviewView import _nav_items_for_family
-from pipes.registry.models import ValidatorEntry
+from pipes.family.models import ValidatorEntry
 
 
 class EntityAttributeListView(LoginRequiredMixin, TemplateView):

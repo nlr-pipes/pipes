@@ -13,9 +13,9 @@ from pipes.domain.views import (
 
 
 urlpatterns = [
-    path("workspace/entities/<str:family>/<str:kind>/",
+    path("myspace/entities/<str:family>/<str:kind>/",
          EntityListView.as_view(), name="entity_list"),
-    path("workspace/entities/<str:family>/<str:kind>/<str:attr>/",
+    path("myspace/entities/<str:family>/<str:kind>/<str:attr>/",
          EntityAttributeListView.as_view(), name="entity_attribute_list"),
     path("entity/<int:pk>/overview/",
          EntityOverviewView.as_view(), name="entity_overview"),
@@ -27,13 +27,13 @@ urlpatterns = [
          EntityAccessGroupAddView.as_view(), name="entity_access_group_add"),
     path("entity/<int:pk>/access/group/<int:gid>/revoke/",
          EntityAccessGroupRevokeView.as_view(), name="entity_access_group_revoke"),
-    path("workspace/projects/",
+    path("myspace/projects/",
          RedirectView.as_view(
              url=reverse_lazy('entity_list', kwargs={'family': 'default', 'kind': 'project'}),
              permanent=False,
          ),
          name="project_list"),
-    path("workspace/milestones/",
+    path("myspace/milestones/",
          RedirectView.as_view(
              url=reverse_lazy('entity_attribute_list', kwargs={'family': 'default', 'kind': 'project', 'attr': 'milestones'}),
              permanent=False,

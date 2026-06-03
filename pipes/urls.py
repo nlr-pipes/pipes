@@ -21,7 +21,7 @@ urlpatterns = [
     # Custom paths
     ##
     path("", include("pipes.home.urls")),
-    path("", include("pipes.workspace.urls")),
+    path("", include("pipes.myspace.urls")),
     path("", include("pipes.access.urls")),
     path("", include("pipes.accounts.urls")),
     ##

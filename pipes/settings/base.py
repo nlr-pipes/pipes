@@ -51,7 +51,7 @@ INSTALLED_APPS = [
     "pipes.domain",
     "pipes.family",
     "pipes.home",
-    "pipes.workspace",
+    "pipes.myspace",
 ]
 
 
@@ -217,7 +217,7 @@ WAGTAILDOCS_EXTENSIONS = [
 
 # Authentication settings
 LOGIN_URL = "/account/login/"
-LOGIN_REDIRECT_URL = "/workspace/"
+LOGIN_REDIRECT_URL = "/myspace/"
 LOGOUT_REDIRECT_URL = "/"
 
 
