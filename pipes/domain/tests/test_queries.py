@@ -2,7 +2,7 @@ from django.db.models import QuerySet
 from django.test import TestCase
 
 from pipes.domain.models import Entity, EntityRelationship
-from pipes.domain import queries
+from pipes.domain import utils as queries
 
 
 def make_entity(family='default', kind='project', name='E'):
@@ -115,7 +115,7 @@ from django.contrib.contenttypes.models import ContentType
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.domain.models import Entity
-from pipes.domain import queries
+from pipes.domain import utils as queries
 
 
 def make_user(username):

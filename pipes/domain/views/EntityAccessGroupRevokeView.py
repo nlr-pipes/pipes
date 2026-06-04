@@ -6,7 +6,7 @@ from django.views import View
 
 from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
-from pipes.domain.queries import render_collaborators_partial
+from pipes.domain.utils import render_collaborators_partial
 from pipes.domain.models import Entity
 
 
