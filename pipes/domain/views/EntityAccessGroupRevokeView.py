@@ -7,7 +7,7 @@ from django.views import View
 from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
 from pipes.domain.models import Entity
-from pipes.family.views.EntityAccessGroupAddView import _render_collaborators_partial
+from pipes.domain.views.EntityAccessGroupAddView import _render_collaborators_partial
 
 
 def _last_admin_check(entity, exclude_grb_pk=None):
