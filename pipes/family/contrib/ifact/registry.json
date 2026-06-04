@@ -1,12 +1,11 @@
 {
-  "family": "ifact",
+  "name": "ifact",
   "display_name": "IFACT",
-  "python_path": "pipes.registry.contrib.ifact.validators.IfactValidator",
-  "is_builtin": false,
+  "validator": "pipes.family.contrib.ifact.validators.IfactValidator",
   "version": "0.1.0",
-  "entities": [
-    {"kind": "usecase", "label": "Use Cases", "icon": "fa-list"},
-    {"kind": "tool",    "label": "Tools",     "icon": "fa-wrench"},
-    {"kind": "dataset", "label": "Datasets",  "icon": "fa-database"}
+  "kinds": [
+    {"kind": "project",  "label": "Use Case", "label_plural": "Use Cases"},
+    {"kind": "model",    "label": "Tool",     "label_plural": "Tools"},
+    {"kind": "dataset",  "label": "Dataset",  "label_plural": "Datasets"}
   ]
 }
