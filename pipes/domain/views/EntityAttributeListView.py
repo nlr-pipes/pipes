@@ -5,7 +5,7 @@ from django.views.generic import TemplateView
 from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.domain.models import Entity
 from pipes.domain.views.EntityOverviewView import _nav_items_for_family
-from pipes.family.models import FamilyValidator
+from pipes.family.models import Family
 
 
 class EntityAttributeListView(LoginRequiredMixin, TemplateView):
@@ -36,7 +36,7 @@ class EntityAttributeListView(LoginRequiredMixin, TemplateView):
         ctx['family'] = family
         ctx['kind'] = kind
         ctx['attr'] = attr
-        ctx['validator_entry'] = FamilyValidator.objects.filter(family=family).first()
+        ctx['family_obj'] = Family.objects.filter(name=family).first()
         ctx['nav_items'] = _nav_items_for_family(family)
         # entity is None for this view (no single entity context)
         ctx['entity'] = None

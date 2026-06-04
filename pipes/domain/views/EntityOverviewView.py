@@ -7,7 +7,7 @@ from django.views import View
 from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
 from pipes.domain.models import Entity
-from pipes.family.models import FamilyValidator
+from pipes.family.models import FamilyKind
 
 
 def _collaborators_context(request, entity):
@@ -54,21 +54,16 @@ def _collaborators_context(request, entity):
 
 
 def _nav_items_for_family(family):
-    """Build nav_items list from FamilyValidator for the given family."""
-    validator_entry = FamilyValidator.objects.filter(family=family).first()
     nav_items = []
-    if validator_entry:
-        for e in validator_entry.entities:
-            nav_items.append({
-                'family': family,
-                'kind': e['kind'],
-                'label': e['label'],
-                'icon': e['icon'],
-                'attrs': [
-                    {'attr': a['attr'], 'label': a['label'], 'icon': a['icon']}
-                    for a in e.get('attrs', [])
-                ],
-            })
+    for fk in FamilyKind.objects.filter(family=family):
+        nav_items.append({
+            'family':       family,
+            'kind':         fk.kind,
+            'label':        fk.label or fk.kind,
+            'label_plural': fk.label_plural or fk.label or fk.kind,
+            'icon':         fk.icon or '',
+            'attrs':        [],
+        })
     return nav_items
 
 
