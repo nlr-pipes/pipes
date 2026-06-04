@@ -5,7 +5,7 @@ from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.domain.models import Entity
-from pipes.domain.views.EntityAccessGroupAddView import _collaborators_context
+from pipes.domain.access import collaborators_context
 from pipes.family.models import FamilyKind
 
 
@@ -29,7 +29,7 @@ class EntityOverviewView(LoginRequiredMixin, View):
         if not request.user.is_superuser and not user_has_role_on_object(request.user, entity, min_level=1):
             raise PermissionDenied
         ctx = {'entity': entity}
-        ctx.update(_collaborators_context(request, entity))
+        ctx.update(collaborators_context(request, entity))
         ctx['nav_items'] = _nav_items_for_family(entity.family)
         ctx['kind'] = entity.kind
         ctx['family'] = entity.family

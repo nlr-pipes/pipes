@@ -6,8 +6,8 @@ from django.views import View
 
 from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
+from pipes.domain.access import render_collaborators_partial
 from pipes.domain.models import Entity
-from pipes.domain.views.EntityAccessGroupAddView import _render_collaborators_partial
 
 
 def _last_admin_check(entity, exclude_grb_pk=None):
@@ -41,11 +41,11 @@ class EntityAccessGroupRevokeView(LoginRequiredMixin, View):
         ).first()
 
         if binding is None:
-            return _render_collaborators_partial(request, entity)
+            return render_collaborators_partial(request, entity)
 
         if not _last_admin_check(entity, exclude_grb_pk=binding.pk):
             error = 'Cannot revoke: at least one Admin must remain on this entity.'
-            return _render_collaborators_partial(request, entity, error=error)
+            return render_collaborators_partial(request, entity, error=error)
 
         binding.delete()
-        return _render_collaborators_partial(request, entity)
+        return render_collaborators_partial(request, entity)
