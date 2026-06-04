@@ -1,8 +1,12 @@
 from django.contrib import admin
-from .models import FamilyValidator
+from .models import Family, FamilyKind
 
 
-@admin.register(FamilyValidator)
-class FamilyValidatorAdmin(admin.ModelAdmin):
-    list_display = ['family', 'display_name', 'is_builtin', 'version']
-    list_filter = ['is_builtin']
+@admin.register(Family)
+class FamilyAdmin(admin.ModelAdmin):
+    list_display = ['name', 'display_name', 'validator', 'version']
+
+
+@admin.register(FamilyKind)
+class FamilyKindAdmin(admin.ModelAdmin):
+    list_display = ['family', 'kind', 'label', 'label_plural', 'icon']
