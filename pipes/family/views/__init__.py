@@ -1,5 +1,4 @@
 from .EntityAttributeListView import EntityAttributeListView
-from .EntityContextMixin import EntityContextMixin
 from .EntityListView import EntityListView
 from .EntityOverviewView import EntityOverviewView
 from .EntityPipelineView import EntityPipelineView
