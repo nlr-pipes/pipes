@@ -31,7 +31,3 @@ class FamilyKind(models.Model):
 
     def __str__(self):
         return f"{self.family_id} / {self.kind} ({self.label})"
-
-
-# Compatibility alias — removed in a follow-up task when all callers are updated.
-FamilyValidator = Family
