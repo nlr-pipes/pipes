@@ -5,7 +5,7 @@ from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.domain.models import Entity
-from pipes.domain.access import collaborators_context
+from pipes.domain.queries import collaborators_context
 from pipes.family.models import FamilyKind
 
 
