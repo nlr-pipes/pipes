@@ -4,7 +4,7 @@ from rest_framework.test import APITestCase
 
 from pipes.config.models import ConfigRecord
 from pipes.domain.models import Entity, EntityVersion
-from pipes.family.models import FamilyValidator
+from pipes.family.models import Family
 
 
 VALID_TOML = """
@@ -29,12 +29,11 @@ class ConfigSubmitEntityCreationTest(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='submitter', password='pass123!!')
         self.client.force_authenticate(user=self.user)
-        FamilyValidator.objects.get_or_create(
-            family='default',
+        Family.objects.get_or_create(
+            name='default',
             defaults={
                 'display_name': 'Default',
-                'python_path': 'pipes.family.contrib.default.validators.DefaultValidator',
-                'is_builtin': True,
+                'validator': 'pipes.family.contrib.default.validators.DefaultValidator',
             },
         )
 
