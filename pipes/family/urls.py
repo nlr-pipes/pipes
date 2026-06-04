@@ -1,8 +1,6 @@
 from django.urls import path, reverse_lazy
 from django.views.generic import RedirectView
 
-from pipes.domain.views.EntityAccessGroupAddView import EntityAccessGroupAddView
-from pipes.domain.views.EntityAccessGroupRevokeView import EntityAccessGroupRevokeView
 from pipes.family.views import (
     EntityAttributeListView,
     EntityListView,
@@ -23,10 +21,6 @@ urlpatterns = [
          EntityPipelineView.as_view(), name="entity_pipeline"),
     path("entity/<int:pk>/timeline/",
          EntityTimelineView.as_view(), name="entity_timeline"),
-    path("entity/<int:pk>/access/group/add/",
-         EntityAccessGroupAddView.as_view(), name="entity_access_group_add"),
-    path("entity/<int:pk>/access/group/<int:gid>/revoke/",
-         EntityAccessGroupRevokeView.as_view(), name="entity_access_group_revoke"),
     path("myspace/projects/",
          RedirectView.as_view(
              url=reverse_lazy('entity_list', kwargs={'family': 'default', 'kind': 'project'}),

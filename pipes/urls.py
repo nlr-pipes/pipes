@@ -27,6 +27,7 @@ urlpatterns = [
     ##
     path("", include("pipes.catalog.urls")),
     ##
+    path("", include("pipes.domain.urls")),
     path("", include("pipes.config.urls")),
     path("", include("pipes.diagram.urls")),
     path("", include("pipes.family.urls")),
