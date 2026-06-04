@@ -107,7 +107,7 @@ All custom Django apps live under `pipes/` and are registered in `INSTALLED_APPS
 - `config` — `ConfigRecord` model; TOML/JSON/YAML intake; `ConfigRecord.entities` M2M tracks all entities created by submission; state machine (DRAFT → VALIDATED → SUBMITTED); `post_delete` signal writes deletion note when all entities removed (see ADR 0005)
 - `family` — `Family` + `FamilyKind` DB models; `contrib/` subdirectories (`default/`, `ifact/`, ...) each housing `registry.json`, `schemas/`, `validators/`; `sync_families` management command upserts `Family` and `FamilyKind` rows from `registry.json`; `utils.get_validator_class(family)` loads validator via `Family.validator` dynamically; `utils.get_kind_label(family, kind)` resolves display labels via `FamilyKind` (see ADR 0006)
 - `diagram` — `DiagramRecord` model (ReactFlow JSON blob) + editor view; `diagram.entities` M2M links to `Entity`
-- `catalog` — `CatalogEntry` model: versioned, immutable snapshots of a specific `EntityVersion` at publication time (see ADR 0007)
+- `catalog` — `CatalogEntry` model: versioned, immutable snapshots of a specific `EntityVersion` at publication time
 - `myspace` — user personal dashboard views
 - `access`, `accounts` — RBAC and user management
 - `docs` — Wagtail CMS pages (served at `/docs/`)
@@ -382,7 +382,7 @@ After ADR file created or name updated, please update the table below.
 | 0004 | `docs/ADRs/0004-domain-entity.md` | Domain entity graph in `pipes/domain` — `Entity` + `EntityVersion` + `EntityRelationship`; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL CTEs; config and diagram as dual interfaces; `DiagramRecord` stores layout only; `CatalogEntry` links to `EntityVersion`; phased migration from per-concept domain apps |
 | 0005 | `docs/ADRs/0005-config-intake.md` | Config and diagram intake — `ConfigRecord` state machine, save/submit contract, `ConfigRecord.entities` M2M provenance, RBAC, deletion note via `pre_delete` signal on `Entity`, UI/API design |
 | 0006 | `docs/ADRs/0006-family-contrib.md` | Validator registry in `pipes/family` — `Family` + `FamilyKind` models; family subdirectories under `contrib/` for schemas and validators; `sync_families` command |
-| 0007 | `docs/ADRs/0007-project-app.md` | Project app — post-submission ingestion flow, project listing page (search, pagination, RBAC filter), project overview page (single info table, inline status badges, collaborators card, HTMX access modal) |
+| 0007 | `docs/ADRs/0007-default-family.md` | Default family — kind definitions, entity listing page (RBAC filter, search, pagination), entity overview page (info table, status badges, collaborators modal), family-driven left sidebar via FamilyKind, URL redirect shims |
 
 
 ## 5. Agent Skills
