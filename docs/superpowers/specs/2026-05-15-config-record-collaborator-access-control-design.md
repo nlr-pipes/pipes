@@ -125,10 +125,10 @@ Add a User (Admin only)
 
 | Method | URL | Action |
 |--------|-----|--------|
-| POST | `/workspace/configs/<id>/access/group/add/` | Bind a group to this record |
-| POST | `/workspace/configs/<id>/access/group/<gid>/revoke/` | Revoke a group binding |
-| POST | `/workspace/configs/<id>/access/user/add/` | Bind a user to this record |
-| POST | `/workspace/configs/<id>/access/user/<uid>/revoke/` | Revoke a user binding |
+| POST | `/myspace/configs/<id>/access/group/add/` | Bind a group to this record |
+| POST | `/myspace/configs/<id>/access/group/<gid>/revoke/` | Revoke a group binding |
+| POST | `/myspace/configs/<id>/access/user/add/` | Bind a user to this record |
+| POST | `/myspace/configs/<id>/access/user/<uid>/revoke/` | Revoke a user binding |
 
 All four are HTMX endpoints. Each returns a refreshed partial of the full bindings list (groups + users sections). Non-Admin requests return `403`.
 
@@ -196,7 +196,7 @@ This ensures at least one Admin binding remains on every `ConfigRecord` at all t
 
 - The "Manage your groups →" link in the Collaborators panel points to `/access/groups/`.
 - The `/access/groups/` list page links back to the records each group is bound to (via `GroupResourceBinding` reverse lookup) so users can see where a group is in use before deleting.
-- The access section is linked from the top nav or the workspace sidebar under "Access" (alongside the existing `access/roles/` placeholder).
+- The access section is linked from the top nav or the myspace sidebar under "Access" (alongside the existing `access/roles/` placeholder).
 
 ---
 

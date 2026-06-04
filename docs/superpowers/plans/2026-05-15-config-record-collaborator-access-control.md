@@ -742,7 +742,7 @@ Expected: all tests pass.
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
       <li class="breadcrumb-item active">My Groups</li>
     </ol>
   </nav>
@@ -799,7 +799,7 @@ Expected: all tests pass.
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
       <li class="breadcrumb-item"><a href="{% url 'access_group_list' %}">My Groups</a></li>
       <li class="breadcrumb-item active">New Group</li>
     </ol>
@@ -848,7 +848,7 @@ This template serves both the full page and the HTMX members-list partial (via `
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
       <li class="breadcrumb-item"><a href="{% url 'access_group_list' %}">My Groups</a></li>
       <li class="breadcrumb-item active">{{ group.name }}</li>
     </ol>
@@ -1663,13 +1663,13 @@ apipatterns = [
 ]
 
 urlpatterns = [
-    path('workspace/configs/', ConfigRecordListView.as_view(), name='config_record_list'),
-    path('workspace/configs/create/', ConfigRecordCreateView.as_view(), name='config_record_create'),
-    path('workspace/configs/<int:pk>/delete/', ConfigRecordDeleteView.as_view(), name='config_record_delete'),
-    path('workspace/configs/<int:pk>/access/group/add/', ConfigRecordAccessGroupAddView.as_view(), name='config_record_access_group_add'),
-    path('workspace/configs/<int:pk>/access/group/<int:gid>/revoke/', ConfigRecordAccessGroupRevokeView.as_view(), name='config_record_access_group_revoke'),
-    path('workspace/configs/<int:pk>/access/user/add/', ConfigRecordAccessUserAddView.as_view(), name='config_record_access_user_add'),
-    path('workspace/configs/<int:pk>/access/user/<int:uid>/revoke/', ConfigRecordAccessUserRevokeView.as_view(), name='config_record_access_user_revoke'),
+    pathconfigs/', ConfigRecordListView.as_view(), name='config_record_list'),
+    pathconfigs/create/', ConfigRecordCreateView.as_view(), name='config_record_create'),
+    pathconfigs/<int:pk>/delete/', ConfigRecordDeleteView.as_view(), name='config_record_delete'),
+    pathconfigs/<int:pk>/access/group/add/', ConfigRecordAccessGroupAddView.as_view(), name='config_record_access_group_add'),
+    pathconfigs/<int:pk>/access/group/<int:gid>/revoke/', ConfigRecordAccessGroupRevokeView.as_view(), name='config_record_access_group_revoke'),
+    pathconfigs/<int:pk>/access/user/add/', ConfigRecordAccessUserAddView.as_view(), name='config_record_access_user_add'),
+    pathconfigs/<int:pk>/access/user/<int:uid>/revoke/', ConfigRecordAccessUserRevokeView.as_view(), name='config_record_access_user_revoke'),
 ] + apipatterns
 ```
 
@@ -2000,22 +2000,22 @@ git commit -m "feat(configs): add Collaborators right-sidebar panel to config ed
 
 ## Task 6: Wire up navigation and run full test suite
 
-Add the "Groups" link to the workspace navigation and verify everything passes end-to-end.
+Add the "Groups" link to the myspace navigation and verify everything passes end-to-end.
 
 **Files:**
-- Modify: workspace left sidebar template (wherever the sidebar nav is defined)
+- Modify: myspace left sidebar template (wherever the sidebar nav is defined)
 
-- [ ] **Step 1: Find the workspace sidebar template**
+- [ ] **Step 1: Find the myspace sidebar template**
 
 ```bash
-find /path/to/pipes/pipes -name "workspace-left-sidebar.html"
+find /path/to/pipes/pipes -name "myspace-left-sidebar.html"
 ```
 
-Confirm its path — it is `{% include "workspace-left-sidebar.html" %}` in `config-record-create.html`.
+Confirm its path — it is `{% include "myspace-left-sidebar.html" %}` in `config-record-create.html`.
 
-- [ ] **Step 2: Add Access Groups link to workspace sidebar**
+- [ ] **Step 2: Add Access Groups link to myspace sidebar**
 
-Open `pipes/workspace/templates/workspace-left-sidebar.html` (or wherever it lives). Add a link:
+Open `pipes/myspace/templates/myspace-left-sidebar.html` (or wherever it lives). Add a link:
 
 ```html
 <a href="{% url 'access_group_list' %}" class="nav-link {% if request.resolver_match.url_name == 'access_group_list' or 'access_group' in request.resolver_match.url_name %}active{% endif %}">
@@ -2024,7 +2024,7 @@ Open `pipes/workspace/templates/workspace-left-sidebar.html` (or wherever it liv
 </a>
 ```
 
-Place it alongside the existing workspace nav items (Configs, Projects, etc.).
+Place it alongside the existing myspace nav items (Configs, Projects, etc.).
 
 - [ ] **Step 3: Run full test suite**
 
@@ -2037,8 +2037,8 @@ Expected: all tests pass. Note any pre-existing failures and confirm only new te
 - [ ] **Step 4: Commit**
 
 ```bash
-git add pipes/workspace/templates/workspace-left-sidebar.html
-git commit -m "feat(workspace): add My Groups link to workspace sidebar"
+git add pipes/myspace/templates/myspace-left-sidebar.html
+git commit -m "feat(workspace): add My Groups link to myspace sidebar"
 ```
 
 ---
@@ -2067,4 +2067,4 @@ git commit -m "feat(workspace): add My Groups link to workspace sidebar"
 | Group dropdown shows only user's own groups | Task 5 partial `user_groups` context |
 | Role dropdown shows all 4 roles | Task 5 partial `roles` context |
 | "Manage your groups" link in panel | Task 5 partial footer link |
-| Groups link in workspace nav | Task 6 |
+| Groups link in myspace nav | Task 6 |

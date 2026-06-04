@@ -1314,11 +1314,11 @@ apipatterns = [
 ]
 
 urlpatterns = [
-    path('workspace/configs/', ConfigRecordListView.as_view(), name='config_record_list'),
-    path('workspace/configs/create/', ConfigRecordCreateView.as_view(), name='config_record_create'),
-    path('workspace/configs/<int:pk>/delete/', ConfigRecordDeleteView.as_view(), name='config_record_delete'),
-    path('workspace/configs/<int:pk>/access/group/add/', ConfigRecordAccessGroupAddView.as_view(), name='config_record_access_group_add'),
-    path('workspace/configs/<int:pk>/access/group/<int:gid>/revoke/', ConfigRecordAccessGroupRevokeView.as_view(), name='config_record_access_group_revoke'),
+    pathconfigs/', ConfigRecordListView.as_view(), name='config_record_list'),
+    pathconfigs/create/', ConfigRecordCreateView.as_view(), name='config_record_create'),
+    pathconfigs/<int:pk>/delete/', ConfigRecordDeleteView.as_view(), name='config_record_delete'),
+    pathconfigs/<int:pk>/access/group/add/', ConfigRecordAccessGroupAddView.as_view(), name='config_record_access_group_add'),
+    pathconfigs/<int:pk>/access/group/<int:gid>/revoke/', ConfigRecordAccessGroupRevokeView.as_view(), name='config_record_access_group_revoke'),
 ] + apipatterns
 ```
 

@@ -220,7 +220,7 @@ Access to a source record follows two distinct phases:
    `ancestors_with_bindings` CTE traversal) automatically has implied `Viewer` access to
    the `ConfigRecord`. No additional explicit binding on the source record is required.
 
-The workspace listing at `/workspace/config/` surfaces both:
+The myspace listing at `/myspace/config/` surfaces both:
 - Records the user has an explicit binding on (draft collaboration)
 - Records where `entities` M2M contains an entity the user can access (post-submission
   discovery)
@@ -238,7 +238,7 @@ The minimum role required for each action:
 
 `ConfigRecord`s are surfaced in two places:
 
-1. **Global workspace list** at `/workspace/config/` — shows all `ConfigRecord`s where the
+1. **Global myspace list** at `/myspace/config/` — shows all `ConfigRecord`s where the
    requesting user has at least `Viewer` access, via either:
    - An explicit `UserResourceBinding` or `GroupResourceBinding` on the `ConfigRecord`
    - A `ConfigRecord.entities` M2M entry pointing to an entity the user can access
@@ -291,13 +291,13 @@ Unauthenticated requests return `401`.
 
 ```
 # Web UI
-GET  /workspace/config/              → ConfigRecord listing
-GET  /workspace/config/create/       → Create page (family selector + CodeMirror editor)
-POST /workspace/config/create/save   → Save & Validate (Django form POST)
-POST /workspace/config/create/submit → Submit (Django form POST)
-GET  /workspace/config/<id>/         → Detail / edit page
-POST /workspace/config/<id>/save     → Save & Validate existing record
-POST /workspace/config/<id>/submit   → Submit existing VALIDATED record
+GET  /myspace/config/              → ConfigRecord listing
+GET  /myspace/config/create/       → Create page (family selector + CodeMirror editor)
+POST /myspace/config/create/save   → Save & Validate (Django form POST)
+POST /myspace/config/create/submit → Submit (Django form POST)
+GET  /myspace/config/<id>/         → Detail / edit page
+POST /myspace/config/<id>/save     → Save & Validate existing record
+POST /myspace/config/<id>/submit   → Submit existing VALIDATED record
 
 # REST API
 POST /api/config/submit/             → Save + validate + create entities (atomic)
@@ -319,7 +319,7 @@ GET  /api/config/<id>/               → Retrieve ConfigRecord (authenticated)
   state — diagram saves write directly to the entity graph.
 - `ConfigRecord` and `DiagramRecord` are full RBAC resources: `UserResourceBinding`
   auto-created on save (creator gets Admin). Shared access via `GroupResourceBinding`.
-- The workspace config listing query unions explicit bindings with entity-based access via
+- The myspace config listing query unions explicit bindings with entity-based access via
   `ConfigRecord.entities`.
 - The `pre_delete` signal on `Entity` checks and writes deletion notes on affected source
   records — implementation in `pipes/config/signals.py` and `pipes/diagram/signals.py`.

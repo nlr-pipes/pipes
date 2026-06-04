@@ -89,7 +89,7 @@ Add `"pipes.domain"` after `"pipes.configs"` in the custom apps section:
     "pipes.home",
     "pipes.origins",
     "pipes.project",
-    "pipes.workspace",
+    "pipes.myspace",
 ```
 
 - [ ] **Step 4: Verify Django recognises the app**

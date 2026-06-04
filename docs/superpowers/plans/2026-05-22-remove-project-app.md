@@ -133,7 +133,7 @@ Expected: FAIL — `ModuleNotFoundError` or similar (model doesn't exist yet).
 
 - [ ] **Step 3: Register `pipes.registry` in INSTALLED_APPS**
 
-In `pipes/settings/base.py`, add `"pipes.registry"` to the Custom apps section (before `"pipes.workspace"`):
+In `pipes/settings/base.py`, add `"pipes.registry"` to the Custom apps section (before `"pipes.myspace"`):
 
 ```python
 # Custom apps
@@ -147,7 +147,7 @@ In `pipes/settings/base.py`, add `"pipes.registry"` to the Custom apps section (
 "pipes.home",
 "pipes.project",
 "pipes.registry",
-"pipes.workspace",
+"pipes.myspace",
 ```
 
 - [ ] **Step 4: Implement `ValidatorEntry` model**
@@ -480,7 +480,7 @@ Create `pipes/domain/templates/entity-pipeline.html`:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
       {% if entity %}
       <li class="breadcrumb-item"><a href="{% url 'entity_overview' entity.pk %}">{{ entity.name }}</a></li>
       {% endif %}
@@ -513,7 +513,7 @@ Create `pipes/domain/templates/entity-timeline.html`:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
       {% if entity %}
       <li class="breadcrumb-item"><a href="{% url 'entity_overview' entity.pk %}">{{ entity.name }}</a></li>
       {% endif %}
@@ -783,14 +783,14 @@ Create `pipes/domain/templates/entity-list.html`:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
       <li class="breadcrumb-item active" aria-current="page">{{ kind|capfirst }}s</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
 
 {% block left_sidebar %}
-  {% include "workspace-left-sidebar.html" %}
+  {% include "myspace-left-sidebar.html" %}
 {% endblock left_sidebar %}
 
 {% block content %}
@@ -931,7 +931,7 @@ from django.urls import path
 from pipes.domain.views import EntityListView, EntityPipelineView, EntityTimelineView
 
 urlpatterns = [
-    path("workspace/entities/<str:family>/<str:kind>/",
+    pathentities/<str:family>/<str:kind>/",
          EntityListView.as_view(), name="entity_list"),
     path("entity/<int:pk>/pipeline/",
          EntityPipelineView.as_view(), name="entity_pipeline"),
@@ -1381,7 +1381,7 @@ Create `pipes/domain/templates/entity-overview.html`:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
       <li class="breadcrumb-item"><a href="{% url 'entity_list' entity.family entity.kind %}">{{ entity.kind|capfirst }}s</a></li>
       <li class="breadcrumb-item active"><a href="{% url 'entity_overview' entity.pk %}">{{ entity.current_version.metadata.name|default:entity.name }}</a></li>
     </ol>
@@ -1774,7 +1774,7 @@ from pipes.domain.views import (
 )
 
 urlpatterns = [
-    path("workspace/entities/<str:family>/<str:kind>/",
+    pathentities/<str:family>/<str:kind>/",
          EntityListView.as_view(), name="entity_list"),
     path("entity/<int:pk>/overview/",
          EntityOverviewView.as_view(), name="entity_overview"),
@@ -1983,14 +1983,14 @@ Create `pipes/domain/templates/entity-attribute-list.html`:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'workspace' %}">Workspace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
       <li class="breadcrumb-item active" aria-current="page">{{ attr|capfirst }}</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
 
 {% block left_sidebar %}
-  {% include "workspace-left-sidebar.html" %}
+  {% include "myspace-left-sidebar.html" %}
 {% endblock left_sidebar %}
 
 {% block content %}
@@ -2110,9 +2110,9 @@ from pipes.domain.views import (
 )
 
 urlpatterns = [
-    path("workspace/entities/<str:family>/<str:kind>/",
+    pathentities/<str:family>/<str:kind>/",
          EntityListView.as_view(), name="entity_list"),
-    path("workspace/entities/<str:family>/<str:kind>/<str:attr>/",
+    pathentities/<str:family>/<str:kind>/<str:attr>/",
          EntityAttributeListView.as_view(), name="entity_attribute_list"),
     path("entity/<int:pk>/overview/",
          EntityOverviewView.as_view(), name="entity_overview"),
@@ -2125,11 +2125,11 @@ urlpatterns = [
     path("entity/<int:pk>/access/group/<int:gid>/revoke/",
          EntityAccessGroupRevokeView.as_view(), name="entity_access_group_revoke"),
     # Backwards-compat redirects — keep old URL names working
-    path("workspace/projects/",
+    pathprojects/",
          RedirectView.as_view(pattern_name='entity_list', permanent=False),
          kwargs={'family': 'default', 'kind': 'project'},
          name="project_list"),
-    path("workspace/milestones/",
+    pathmilestones/",
          RedirectView.as_view(pattern_name='entity_attribute_list', permanent=False),
          kwargs={'family': 'default', 'kind': 'project', 'attr': 'milestones'},
          name="milestone_list"),
@@ -2160,17 +2160,17 @@ git commit -m "feat(domain): add EntityAttributeListView, entity-left-sidebar, r
 ### Task 7: Update external callers + `AccessRoleListView`
 
 **Files:**
-- Modify: `pipes/workspace/views/WorkspaceView.py`
+- Modify: `pipes/myspace/views/MyspaceView.py`
 - Modify: `pipes/access/views/AccessRoleListView.py`
 - Modify: `pipes/docs/registry.py`
 - Modify: `pipes/configs/templates/config-record-create.html`
-- Modify: `pipes/workspace/templates/workspace.html`
+- Modify: `pipes/myspace/templates/myspace.html`
 
 The goal is to switch all references from `Project` / `ProjectContextMixin` to `Entity` / `EntityContextMixin` so the `project` app can be removed.
 
-- [ ] **Step 1: Update `WorkspaceView.py`**
+- [ ] **Step 1: Update `MyspaceView.py`**
 
-Replace the entire content of `pipes/workspace/views/WorkspaceView.py`:
+Replace the entire content of `pipes/myspace/views/MyspaceView.py`:
 
 ```python
 from datetime import datetime
@@ -2187,9 +2187,9 @@ from pipes.docs.models import SideDoc
 from pipes.domain.models import Entity, EntityVersion
 
 
-class WorkspaceView(LoginRequiredMixin, TemplateView):
-    template_name = "workspace.html"
-    doc_page_slug = "workspace"
+class MyspaceView(LoginRequiredMixin, TemplateView):
+    template_name = "myspace.html"
+    doc_page_slug = "myspace"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -2329,9 +2329,9 @@ if record and record.status == ConfigRecord.Status.SUBMITTED:
 
 **Note:** First read the current `ConfigRecordCreateView.py` to find the exact context-building location before making this edit.
 
-- [ ] **Step 6: Update `workspace.html` — replace `project_overview` with `entity_overview`**
+- [ ] **Step 6: Update `myspace.html` — replace `project_overview` with `entity_overview`**
 
-In `pipes/workspace/templates/workspace.html`:
+In `pipes/myspace/templates/myspace.html`:
 
 Line 114 — change:
 ```html
@@ -2356,7 +2356,7 @@ Also update the `recent_projects` loop: `project.metadata.name` → `project.cur
 - [ ] **Step 7: Run full test suite**
 
 ```bash
-docker compose exec app python manage.py test pipes.workspace pipes.access pipes.docs pipes.configs --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.myspace pipes.access pipes.docs pipes.configs --settings pipes.settings.local
 ```
 
 Expected: all pass.
@@ -2364,12 +2364,12 @@ Expected: all pass.
 - [ ] **Step 8: Commit**
 
 ```bash
-git add pipes/workspace/views/WorkspaceView.py \
+git add pipes/myspace/views/MyspaceView.py \
         pipes/access/views/AccessRoleListView.py \
         pipes/docs/registry.py \
         pipes/configs/templates/config-record-create.html \
         pipes/configs/views/ConfigRecordCreateView.py \
-        pipes/workspace/templates/workspace.html
+        pipes/myspace/templates/myspace.html
 git commit -m "feat(domain): update external callers to use Entity instead of Project"
 ```
 
@@ -2545,7 +2545,7 @@ git commit -m "test(domain): move test_deletion_note from project app to domain"
 - Part 3 (EntityListView, EntityOverviewView, EntityContextMixin, EntityAttributeListView, EntityPipelineView, EntityTimelineView, EntityAccessGroupAdd/Revoke): Tasks 3–6 ✅
 - Part 4 (URLs + redirect shims for project_list/milestone_list): Task 6 ✅
 - Part 5 (templates entity-list, entity-overview, entity-left-sidebar, entity-attribute-list, entity-pipeline, entity-timeline, partials/entity-collaborators, domain.css): Tasks 3–5 ✅
-- Part 6 (external callers: WorkspaceView, AccessRoleListView, docs/registry.py, config-record-create.html, workspace.html): Task 7 ✅
+- Part 6 (external callers: MyspaceView, AccessRoleListView, docs/registry.py, config-record-create.html, myspace.html): Task 7 ✅
 - Part 7 (Delete pipes.project): Task 8 ✅
 - Part 8 (tests moved/rewritten): Task 9 + tests in Tasks 4–6 ✅
 

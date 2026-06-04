@@ -259,7 +259,7 @@ The authenticated top nav bar (inside `base.html`) has two groups:
 
 | Side | Links |
 |------|-------|
-| Left | Workspace · Catalog · **Settings** · \| · Documentation |
+| Left | MySpace · Catalog · **Settings** · \| · Documentation |
 | Right | User name (account detail) · Logout |
 
 **Settings** (`fa-gear`) links to `access_group_list` and is the entry point to the access

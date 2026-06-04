@@ -160,7 +160,7 @@ ContentType — identical to the existing pattern on `Project`.
 
 ### `EntityAttributeListView` detail
 
-Handles milestones and any future metadata sub-list. URL: `/workspace/entities/<family>/<kind>/<attr>/`
+Handles milestones and any future metadata sub-list. URL: `/myspace/entities/<family>/<kind>/<attr>/`
 
 ```python
 class EntityAttributeListView(LoginRequiredMixin, TemplateView):
@@ -218,9 +218,9 @@ URL names are preserved exactly so no templates need URL tag changes.
 # pipes/domain/urls.py
 urlpatterns = [
     # Entity list — driven by family + kind
-    path("workspace/entities/<str:family>/<str:kind>/",
+    path("myspace/entities/<str:family>/<str:kind>/",
          EntityListView.as_view(), name="entity_list"),
-    path("workspace/entities/<str:family>/<str:kind>/<str:attr>/",
+    path("myspace/entities/<str:family>/<str:kind>/<str:attr>/",
          EntityAttributeListView.as_view(), name="entity_attribute_list"),
 
     # Per-entity pages
@@ -237,13 +237,13 @@ urlpatterns = [
     path("entity/<int:pk>/access/group/<int:gid>/revoke/",
          EntityAccessGroupRevokeView.as_view(), name="entity_access_group_revoke"),
 
-    # Workspace shortcuts (old project_list / milestone_list URL names kept as redirects)
-    path("workspace/projects/",
+    # Myspace shortcuts (old project_list / milestone_list URL names kept as redirects)
+    path("myspace/projects/",
          RedirectView.as_view(pattern_name='entity_list',
                               kwargs={'family': 'default', 'kind': 'project'},
                               permanent=False),
          name="project_list"),
-    path("workspace/milestones/",
+    path("myspace/milestones/",
          RedirectView.as_view(pattern_name='entity_attribute_list',
                               kwargs={'family': 'default', 'kind': 'project', 'attr': 'milestones'},
                               permanent=False),
@@ -255,7 +255,7 @@ urlpatterns = [
 `project_access_group_add`, `project_access_group_revoke`.
 
 **Old URL names kept as redirects:** `project_list` → `entity_list`, `milestone_list` →
-`entity_attribute_list`. These allow existing bookmarks and the workspace template links to
+`entity_attribute_list`. These allow existing bookmarks and the myspace template links to
 keep working without a template sweep.
 
 **Template updates required** (because they use the old per-entity URL names):
@@ -263,7 +263,7 @@ keep working without a template sweep.
 - `project-left-sidebar.html` → `entity_overview`, `entity_pipeline`, `entity_timeline`
 - `milestone-list.html` → `entity_overview`
 - `configs/templates/config-record-create.html` → `entity_overview`
-- `workspace/templates/workspace.html` → `entity_overview`
+- `myspace/templates/myspace.html` → `entity_overview`
 
 ---
 
@@ -318,11 +318,11 @@ The sidebar is driven entirely by context, with no family-specific branching:
 
 | File | Change |
 |------|--------|
-| `pipes/workspace/views/WorkspaceView.py` | Import `Entity` from `pipes.domain.models`; filter `Entity.objects.filter(family='default', kind='project')` |
+| `pipes/myspace/views/MyspaceView.py` | Import `Entity` from `pipes.domain.models`; filter `Entity.objects.filter(family='default', kind='project')` |
 | `pipes/access/views/AccessRoleListView.py` | Import `EntityContextMixin` from `pipes.domain.views.EntityContextMixin` |
 | `pipes/docs/registry.py` | Import `ProjectSchemaV1` from `pipes.family.contrib.default.schemas` (already the canonical location) |
 | `pipes/configs/templates/config-record-create.html` | Update `{% url 'project_overview' %}` → `{% url 'entity_overview' %}` |
-| `pipes/workspace/templates/workspace.html` | Update `{% url 'project_overview' %}` → `{% url 'entity_overview' %}` |
+| `pipes/myspace/templates/myspace.html` | Update `{% url 'project_overview' %}` → `{% url 'entity_overview' %}` |
 
 ---
 
@@ -386,11 +386,11 @@ Once all callers are updated:
 | `pipes/domain/tests/test_entity_attribute_list_view.py` | Create |
 | `pipes/domain/tests/test_entity_access_group_views.py` | Create |
 | `pipes/domain/tests/test_deletion_note.py` | Move from `pipes/project/tests/` |
-| `pipes/workspace/views/WorkspaceView.py` | Modify — use Entity |
+| `pipes/myspace/views/MyspaceView.py` | Modify — use Entity |
 | `pipes/access/views/AccessRoleListView.py` | Modify — use EntityContextMixin |
 | `pipes/docs/registry.py` | Modify — import from `pipes.family.contrib.default.schemas` |
 | `pipes/configs/templates/config-record-create.html` | Modify — `entity_overview` URL name |
-| `pipes/workspace/templates/workspace.html` | Modify — `entity_overview` URL name |
+| `pipes/myspace/templates/myspace.html` | Modify — `entity_overview` URL name |
 | `pipes/settings/base.py` | Modify — remove `pipes.project` from INSTALLED_APPS |
 | `pipes/urls.py` | Modify — switch to `include("pipes.domain.urls")` |
 | `pipes/project/` | Delete entire directory — includes the `schemas/` shim; all callers already updated to import from `pipes.family.contrib.default.schemas` |

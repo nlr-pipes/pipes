@@ -51,7 +51,7 @@ propagate group bindings — that is deferred to a future revision.
 
 ### 2. Project Listing Page
 
-**URL:** `GET /workspace/projects/`
+**URL:** `GET /projects/`
 
 #### Layout
 
@@ -106,8 +106,8 @@ The search box is hidden when there are no projects and no active query.
 
 | Button | Style | Destination |
 |--------|-------|-------------|
-| Create via Config | Blue (`#0079C2`) | `/workspace/config/create/` |
-| Create via Diagram | Outline secondary | `/workspace/diagram/create/` |
+| Create via Config | Blue (`#0079C2`) | `/configs/create/` |
+| Create via Diagram | Outline secondary | `/diagrams/create/` |
 
 Button sizing follows the CLAUDE.md rule: default Bootstrap `btn` size (no `btn-sm`) for all
 header action buttons.
@@ -119,7 +119,7 @@ header action buttons.
 #### Breadcrumb
 
 ```
-Workspace / Projects / Project(<project name>)
+MySpace / Projects / Project(<project name>)
 ```
 
 All three segments are links. The final segment renders as the literal text
@@ -228,7 +228,7 @@ The resulting `collaborator_rows` list contains dicts with keys `user`, `role`, 
 
 ## Consequences
 
-- The project listing view at `/workspace/projects/` must apply the RBAC filter described
+- The project listing view at `/projects/` must apply the RBAC filter described
   above — a plain `Project.objects.all()` query is not permitted.
 - The `Owner` column reads `Project.metadata['owner']` (a `PersonSchema` JSON blob with
   `first_name`, `last_name`, `email`, `organization`). No join is needed — the value is

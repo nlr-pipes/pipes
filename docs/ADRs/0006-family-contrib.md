@@ -263,12 +263,12 @@ order and passing the parent validator instance as context so child validators c
 bounds against the already-validated parent.
 
 ```python
-# pipes/registry/default/validators/DefaultValidator.py
+# pipes/family.contrib/default/validators/DefaultValidator.py
 
+from pipes.family.common.validator import ValidationContext, ValidationResult
 from pipes.family.contrib.default.validators.ProjectValidator import ProjectValidator
 from pipes.family.contrib.default.validators.PhaseValidator import PhaseValidator
 from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
-from pipes.family.common.validator import ValidationContext, ValidationResult
 
 
 class DefaultValidator:
