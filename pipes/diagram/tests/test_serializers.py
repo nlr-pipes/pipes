@@ -1,8 +1,8 @@
 from django.test import TestCase
 
 from pipes.diagram.models import DiagramRecord
+from pipes.diagram.utils import serialize_diagram
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
-from pipes.domain.serializers import serialize_diagram
 
 
 def make_entity(kind='project', name='E'):
@@ -78,7 +78,6 @@ class SerializeDiagramTest(TestCase):
         self.assertEqual(result['edges'], [])
 
     def test_only_current_version_used(self):
-        # Add an older non-current version
         EntityVersion.objects.filter(entity=self.project).update(is_current=False)
         EntityVersion.objects.create(
             entity=self.project, version=2,

@@ -45,7 +45,7 @@ as their shared source of domain truth.
 ### 1. New `pipes/domain` App
 
 A new Django app `pipes/domain` owns all core domain models. It is a pure data layer —
-models, migrations, traversal queries, and serializers. No views, no templates.
+models, migrations, and traversal queries. No views, no templates.
 Both `config` and `diagram` depend on it; it depends on neither.
 
 ```
@@ -54,9 +54,11 @@ pipes/
     ├── models.py       # Entity, EntityVersion, EntityRelationship
     ├── admin.py
     ├── migrations/
-    ├── queries.py      # downstream(), upstream(), reachability_check()
-    └── serializers.py  # to/from ReactFlow JSON, to/from config dict
+    └── queries.py      # downstream(), upstream(), reachability_check()
 ```
+
+ReactFlow serialization (`serialize_diagram`) lives in `pipes/diagram/utils.py` — it is
+diagram app logic that happens to read domain models, not domain logic itself.
 
 ### 2. Core Domain Models
 
@@ -331,7 +333,7 @@ class DiagramRecord(models.Model):
 The ReactFlow serialization assembles the full diagram on read:
 
 ```python
-# pipes/domain/serializers.py
+# pipes/diagram/utils.py
 
 def serialize_diagram(diagram: DiagramRecord) -> dict:
     # Always use current versions; entity scope derived from diagram.entities M2M

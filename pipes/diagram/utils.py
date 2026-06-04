@@ -1,6 +1,6 @@
 import logging
 
-from .models import EntityRelationship, EntityVersion
+from pipes.domain.models import EntityRelationship, EntityVersion
 
 logger = logging.getLogger(__name__)
 
