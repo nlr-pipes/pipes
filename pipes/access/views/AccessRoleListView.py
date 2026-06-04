@@ -1,6 +1,6 @@
 from django.views.generic import TemplateView
 
-from pipes.domain.views.EntityContextMixin import EntityContextMixin
+from pipes.family.views.EntityContextMixin import EntityContextMixin
 
 
 class AccessRoleListView(EntityContextMixin, TemplateView):

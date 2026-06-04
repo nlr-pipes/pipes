@@ -1,7 +1,7 @@
 from django.urls import path, reverse_lazy
 from django.views.generic import RedirectView
 
-from pipes.domain.views import (
+from pipes.family.views import (
     EntityAccessGroupAddView,
     EntityAccessGroupRevokeView,
     EntityAttributeListView,

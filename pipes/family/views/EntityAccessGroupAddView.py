@@ -10,7 +10,7 @@ from pipes.domain.models import Entity
 
 
 def _render_collaborators_partial(request, entity, error=None):
-    from pipes.domain.views.EntityOverviewView import _collaborators_context
+    from pipes.family.views.EntityOverviewView import _collaborators_context
     ctx = _collaborators_context(request, entity)
     ctx['entity'] = entity
     ctx['error'] = error
