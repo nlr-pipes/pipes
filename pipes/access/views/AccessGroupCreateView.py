@@ -27,4 +27,8 @@ class AccessGroupCreateView(LoginRequiredMixin, View):
         )
         admin_role = AccessRole.objects.get(name='Admin')
         GroupMembership.objects.create(user=request.user, group=group, role=admin_role)
-        return redirect(reverse('access_group_detail', args=[group.pk]))
+        section = request.POST.get('section', '')
+        url = reverse('access_group_detail', args=[group.pk])
+        if section:
+            url += f'?section={section}'
+        return redirect(url)

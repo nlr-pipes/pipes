@@ -23,4 +23,8 @@ class AccessGroupDeleteView(LoginRequiredMixin, View):
                 'error': f'This group is bound to {binding_count} record(s). Remove all bindings first.',
             })
         group.delete()
-        return redirect(reverse('access_group_list'))
+        section = request.GET.get('section', '')
+        url = reverse('access_group_list')
+        if section:
+            url += f'?section={section}'
+        return redirect(url)

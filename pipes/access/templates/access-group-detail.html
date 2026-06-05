@@ -5,9 +5,8 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'access_group_list' %}">Settings</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'access_group_list' %}">My Groups</a></li>
-      <li class="breadcrumb-item active" aria-current="page">Group({{ group.name }})</li>
+      <li class="breadcrumb-item"><a href="{% url 'access_group_list' %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}">My Groups</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ group.name }}</li>
     </ol>
   </nav>
 {% endblock %}
@@ -28,7 +27,7 @@
     </div>
     <div class="d-flex gap-2">
       {% if can_manage %}
-      <form method="post" action="{% url 'access_group_delete' group.pk %}">
+      <form method="post" action="{% url 'access_group_delete' group.pk %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}">
         {% csrf_token %}
         <button type="submit" class="btn btn-outline-danger"
                 onclick="return confirm('Delete this group?')">
@@ -36,7 +35,7 @@
         </button>
       </form>
       {% endif %}
-      <a href="{% url 'access_group_list' %}" class="btn btn-outline-secondary">
+      <a href="{% url 'access_group_list' %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}" class="btn btn-outline-secondary">
         <i class="fa-solid fa-arrow-left me-1"></i>My Groups
       </a>
     </div>
