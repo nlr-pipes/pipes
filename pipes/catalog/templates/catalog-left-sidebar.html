@@ -30,10 +30,18 @@
 
   <hr class="my-4">
 
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    Settings
+  </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
-      <a href="{% url 'access_group_list' %}" class="nav-link {% if 'access_group' in request.resolver_match.url_name %}active{% endif %}" title="Settings" data-bs-toggle="tooltip" data-bs-placement="right">
-        <i class="fa-solid fa-gear"></i><span class="nav-label">Settings</span>
+      <a href="{% url 'access_group_list' %}" class="nav-link {% if 'access_group' in request.resolver_match.url_name %}active{% endif %}" title="Access Groups" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-users"></i><span class="nav-label">Access Groups</span>
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'access_role_list' %}" class="nav-link {% if request.resolver_match.url_name == 'access_role_list' %}active{% endif %}" title="Access Roles" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-shield-halved"></i><span class="nav-label">Access Roles</span>
       </a>
     </li>
   </ul>
