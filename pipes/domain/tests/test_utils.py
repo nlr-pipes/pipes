@@ -30,7 +30,7 @@ def make_role(name, level):
 class DownstreamQueryTest(TestCase):
     def setUp(self):
         self.project = make_entity(kind='project', name='Project')
-        self.phase = make_entity(kind='phase', name='Phase')
+        self.phase = make_entity(kind='projectrun', name='Phase')
         self.model = make_entity(kind='model', name='Model')
         make_rel(self.project, self.phase)
         make_rel(self.phase, self.model)
@@ -72,7 +72,7 @@ class DownstreamQueryTest(TestCase):
 class UpstreamQueryTest(TestCase):
     def setUp(self):
         self.project = make_entity(kind='project', name='Project')
-        self.phase = make_entity(kind='phase', name='Phase')
+        self.phase = make_entity(kind='projectrun', name='Phase')
         self.model = make_entity(kind='model', name='Model')
         make_rel(self.project, self.phase)
         make_rel(self.phase, self.model)
@@ -123,7 +123,7 @@ class AncestorsWithBindingsTest(TestCase):
         self.viewer_role = make_role('Viewer', 1)
         self.user = make_user('bob')
         self.project = make_entity(kind='project', name='Project')
-        self.phase = make_entity(kind='phase', name='Phase')
+        self.phase = make_entity(kind='projectrun', name='Phase')
         self.model = make_entity(kind='model', name='Model')
         make_rel(self.project, self.phase)
         make_rel(self.phase, self.model)

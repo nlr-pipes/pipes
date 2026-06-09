@@ -65,7 +65,7 @@ class EntityDeletionNoteOnDiagramTest(TestCase):
             status=DiagramRecord.Status.SUBMITTED,
         )
         entity1 = Entity.objects.create(family='default', kind='project', name='P1')
-        entity2 = Entity.objects.create(family='default', kind='phase', name='P2')
+        entity2 = Entity.objects.create(family='default', kind='projectrun', name='P2')
         diagram.entities.add(entity1, entity2)
         entity1.delete()
         diagram.refresh_from_db()

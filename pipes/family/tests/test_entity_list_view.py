@@ -35,7 +35,7 @@ class EntityListRBACTest(TestCase):
         self.viewer_role = make_role('Viewer', 1)
         self.user = User.objects.create_user(username='u1', password='pass')
         self.other = User.objects.create_user(username='u2', password='pass')
-        self.url = reverse('entity_list', kwargs={'family': 'default', 'kind': 'project'})
+        self.url = reverse('project_list')
 
     def test_unauthenticated_redirects(self):
         response = self.client.get(self.url)
@@ -78,7 +78,7 @@ class EntityListRBACTest(TestCase):
 
     def test_filters_by_family_and_kind(self):
         e_proj = make_entity('default', 'project', 'proj', self.user)
-        e_phase = make_entity('default', 'phase', 'phase', self.user)
+        e_phase = make_entity('default', 'projectrun', 'phase', self.user)
         ct = ContentType.objects.get_for_model(Entity)
         UserResourceBinding.objects.create(
             user=self.user, content_type=ct, object_id=e_proj.pk, role=self.admin_role

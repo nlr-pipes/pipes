@@ -16,7 +16,7 @@ class SyncFamiliesTest(TestCase):
         call_command('sync_families')
         kinds = list(FamilyKind.objects.filter(family='default').values_list('kind', flat=True))
         self.assertIn('project', kinds)
-        self.assertIn('phase', kinds)
+        self.assertIn('projectrun', kinds)
         self.assertIn('model', kinds)
 
     def test_sync_creates_ifact_family(self):

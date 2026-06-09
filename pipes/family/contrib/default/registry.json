@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "kinds": [
     {"kind": "project",   "label": "Project",   "label_plural": "Projects"},
-    {"kind": "phase",     "label": "Project Run",     "label_plural": "Project Runs"},
+    {"kind": "projectrun", "label": "Project Run", "label_plural": "Project Runs"},
     {"kind": "model",     "label": "Model",     "label_plural": "Models"},
     {"kind": "modelrun", "label": "Model Run", "label_plural": "Model Runs"},
     {"kind": "dataset",   "label": "Dataset",   "label_plural": "Datasets"},
