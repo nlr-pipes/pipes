@@ -27,6 +27,10 @@ class ConfigRecord(models.Model):
         choices=Status.choices,
         default=Status.DRAFT,
     )
+    is_catalog = models.BooleanField(
+        verbose_name='Is Catalog',
+        default=False,
+    )
     note = models.TextField(verbose_name='Note', null=True, blank=True)
     entities = models.ManyToManyField(
         'domain.Entity',
