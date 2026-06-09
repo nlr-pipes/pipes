@@ -16,7 +16,7 @@ def _normalize_date(value):
 
 
 class ProjectMilestoneListView(LoginRequiredMixin, TemplateView):
-    template_name = 'milestone-list.html'
+    template_name = 'project-milestone-list.html'
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)

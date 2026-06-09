@@ -213,7 +213,7 @@ No `nav_items` context variable is passed from any view — the sidebar is self-
 `project-timeline.html`, URL name `entity_timeline`. Renders the project's milestone timeline.
 
 **Milestone List:** `GET /myspace/milestones/` — `ProjectMilestoneListView`, template
-`milestone-list.html`, URL name `project_milestone_list`. Lists all milestones across projects
+`project-milestone-list.html`, URL name `project_milestone_list`. Lists all milestones across projects
 the user has access to, split into upcoming and completed.
 
 ---
