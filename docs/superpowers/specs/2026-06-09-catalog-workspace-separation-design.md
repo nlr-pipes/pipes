@@ -1,4 +1,4 @@
-# Catalog / Workspace Separation Design
+# Catalog / MySpace Separation Design
 
 **Date:** 2026-06-09
 **Status:** Approved
@@ -8,15 +8,15 @@
 ## Problem
 
 `ConfigRecord` had a `scope = CharField(choices=['myspace','catalog'])` field encoding
-section-names as DB values. Renaming "myspace" to "workspace" would require a data migration.
+section-names as DB values. Renaming the section (e.g. "myspace" → "workspace") would require a data migration.
 More fundamentally, the design did not model how catalog entities are created or how
-workspace entities get published to the catalog.
+MySpace entities get published to the catalog.
 
 ---
 
 ## Core Concepts
 
-**Workspace** (`/myspace/` in the URL, but the DB never stores this string):
+**MySpace** (`/myspace/` in the URL, but the DB never stores this string):
 - Where users actively create and manage entities (projects, models, datasets, etc.)
 - Config submission creates `Entity + EntityVersion` rows
 - No `CatalogEntry` is created on submit
@@ -24,9 +24,9 @@ workspace entities get published to the catalog.
 **Catalog** (`/catalog/` in the URL, but the DB never stores this string):
 - The published, discoverable layer — only entities with at least one `CatalogEntry` appear here
 - Config submission creates `Entity + EntityVersion + CatalogEntry` in one atomic transaction
-- Users can also publish an existing workspace entity to catalog via a separate publish action
+- Users can also publish an existing MySpace entity to catalog via a separate publish action
 
-**Pull from catalog into workspace**:
+**Pull from catalog into MySpace**:
 - Creates a new `Entity + EntityVersion(v1)` seeded from `CatalogEntry.entity_version.metadata`
 - The copy is fully independent — no FK back to the catalog origin
 - Supports the same entity being pulled into multiple projects by multiple users
@@ -131,7 +131,7 @@ hardcoded lists in validators or views.
 
 ## Config Submit Paths
 
-### Workspace submit (`is_catalog=False`)
+### MySpace submit (`is_catalog=False`)
 
 Atomic transaction:
 1. Parse and validate config content against `(family, kind)` schema
@@ -147,7 +147,7 @@ Atomic transaction:
 A catalog config describes a **single entity** (e.g. one model or one dataset). It does not
 describe a project hierarchy — the config TOML has one top-level entity block.
 
-Same as workspace submit steps 1–4 for that single entity, plus:
+Same as MySpace submit steps 1–4 for that single entity, plus:
 
 5. Create `CatalogEntry(entity=entity, entity_version=v1, catalog_version=1, published_by=submitter)`
 
@@ -172,7 +172,7 @@ presence of a `CatalogEntry`.
 
 ---
 
-## Publish Workspace Entity to Catalog
+## Publish MySpace Entity to Catalog
 
 A separate publish action (UI deferred, design here for completeness):
 
@@ -193,7 +193,7 @@ with transaction.atomic():
 
 ---
 
-## Pull from Catalog into Workspace
+## Pull from Catalog into MySpace
 
 ```python
 with transaction.atomic():
@@ -224,7 +224,7 @@ with transaction.atomic():
     )
 ```
 
-The workspace copy is fully independent. No FK back to `CatalogEntry`. Users may pull the
+The MySpace copy is fully independent. No FK back to `CatalogEntry`. Users may pull the
 same catalog entity into multiple projects — each pull creates a new independent `Entity`.
 
 ---
@@ -253,7 +253,7 @@ def get_queryset(self):
 2. Remove `scope` field from `ConfigRecord` — new migration (drop column)
 3. Implement `CatalogEntry` model in `pipes/catalog/models.py` — new migration
 4. Strip `DefaultValidator` of `is_catalog` / `type` dispatch logic
-5. Update `ConfigRecordCreateView` submit paths — workspace vs catalog branch
+5. Update `ConfigRecordCreateView` submit paths — MySpace vs catalog branch
 6. Update `ConfigRecordListView.get_queryset` — filter by `is_catalog`
 7. Add `FamilyKind` validation helper `_validate_kind(family, kind)` in config views
 8. Update tests: `test_validator.py`, `test_default_validator.py`
