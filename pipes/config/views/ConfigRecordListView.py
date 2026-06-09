@@ -7,6 +7,15 @@ from pipes.access.models import GroupResourceBinding, UserResourceBinding
 from pipes.config.models import ConfigRecord
 
 
+def _section_from_request(request):
+    url_name = request.resolver_match.url_name if request.resolver_match else ''
+    if url_name.startswith('myspace_'):
+        return 'myspace'
+    if url_name.startswith('catalog_'):
+        return 'catalog'
+    return ''
+
+
 class ConfigRecordListView(LoginRequiredMixin, ListView):
     model = ConfigRecord
     template_name = 'config-record-list.html'
@@ -15,6 +24,7 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx['right_sidebar_expanded'] = True
+        ctx['section'] = _section_from_request(self.request)
 
         records = ctx['config_records']
         record_pks = [r.pk for r in records]
@@ -33,6 +43,8 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         user = self.request.user
+        section = _section_from_request(self.request)
+        is_catalog = (section == 'catalog')
         ct_config = ContentType.objects.get_for_model(ConfigRecord)
 
         explicit_ids = UserResourceBinding.objects.filter(
@@ -43,7 +55,8 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
         inferred_ids = self._inferred_config_ids(user)
 
         return ConfigRecord.objects.filter(
-            Q(pk__in=explicit_ids) | Q(pk__in=inferred_ids)
+            Q(pk__in=explicit_ids) | Q(pk__in=inferred_ids),
+            is_catalog=is_catalog,
         ).distinct().order_by('-created_at')
 
     def _inferred_config_ids(self, user):

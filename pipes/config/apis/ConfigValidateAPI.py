@@ -27,7 +27,7 @@ class ConfigValidateAPI(APIView):
 
         family = (request.data.get('family') or 'default').strip()
         ValidatorClass = get_validator_class(family)
-        validator = ValidatorClass(data)
+        validator = ValidatorClass(data, kind='project')
         if not validator.validate():
             return Response({'errors': validator.errors}, status=status.HTTP_400_BAD_REQUEST)
 

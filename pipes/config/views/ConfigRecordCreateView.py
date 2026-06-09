@@ -1,73 +1,39 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.contenttypes.models import ContentType
+from django.db import transaction, IntegrityError
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.views import View
 
+from pipes.access.models import AccessRole, UserResourceBinding
+from pipes.access.utils import collaborators_context
 from pipes.config.models import ConfigRecord
 from pipes.config.parser import parse_config_content
+from pipes.config.views.ConfigRecordListView import _section_from_request
 from pipes.domain.models import Entity, EntityVersion
 from pipes.family.utils import get_validator_class
-from django.contrib.contenttypes.models import ContentType
-from django.db import transaction, IntegrityError
 
 
 VALID_FORMATS = ('TOML', 'JSON', 'YAML')
 
 
-def _collaborators_context(request, record):
-    from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
-    from pipes.access.utils import user_has_role_on_object
-    ct = ContentType.objects.get_for_model(ConfigRecord)
+def _create_url(section, pk=None):
+    name = 'catalog_config_record_create' if section == 'catalog' else 'myspace_config_record_create'
+    url = reverse(name)
+    return f"{url}?id={pk}" if pk else url
 
-    group_bindings = GroupResourceBinding.objects.filter(
-        content_type=ct, object_id=record.pk
-    ).select_related('group')
 
-    # Flat collaborator rows for the table: one row per (user, group) pair
-    collaborator_rows = []
-    seen = set()
-
-    # Direct user bindings (Group = —)
-    for ub in UserResourceBinding.objects.filter(
-        content_type=ct, object_id=record.pk
-    ).select_related('user', 'role'):
-        key = (ub.user_id, None)
-        if key not in seen:
-            seen.add(key)
-            collaborator_rows.append({
-                'user': ub.user,
-                'role': ub.role,
-                'group': None,
-            })
-
-    # Group members via active bindings
-    for gb in group_bindings:
-        for m in GroupMembership.objects.filter(group=gb.group).select_related('user', 'role'):
-            key = (m.user_id, gb.group_id)
-            if key not in seen:
-                seen.add(key)
-                collaborator_rows.append({
-                    'user': m.user,
-                    'role': m.role,
-                    'group': gb.group,
-                })
-
-    collaborator_rows.sort(key=lambda r: (r['user'].email, r['group'].name if r['group'] else ''))
-
-    return {
-        'group_bindings': group_bindings,
-        'collaborator_rows': collaborator_rows,
-        'user_groups': AccessGroup.objects.filter(memberships__user=request.user),
-        'is_admin': user_has_role_on_object(request.user, record, min_level=4),
-        'creator': record.created_by,
-    }
+def _list_url(section):
+    name = 'catalog_config_record_list' if section == 'catalog' else 'myspace_config_record_list'
+    return reverse(name)
 
 
 class ConfigRecordCreateView(LoginRequiredMixin, View):
 
     def get(self, request, *args, **kwargs):
-        ctx = {'right_sidebar_expanded': True}
+        section = _section_from_request(request)
+        ctx = {'right_sidebar_expanded': True, 'section': section}
         record_id = request.GET.get('id')
         if record_id:
             try:
@@ -80,12 +46,16 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                 })
                 if record.status == ConfigRecord.Status.SUBMITTED:
                     ctx['linked_entity'] = record.entities.first()
-                ctx.update(_collaborators_context(request, record))
+                ctx.update(collaborators_context(request, record,
+                    add_url_name='config_record_access_group_add',
+                    revoke_url_name='config_record_access_group_revoke',
+                ))
             except ConfigRecord.DoesNotExist:
                 pass
         return render(request, 'config-record-create.html', ctx)
 
     def post(self, request, *args, **kwargs):
+        section = _section_from_request(request)
         name = request.POST.get('name', '').strip()
         fmt = request.POST.get('format', 'TOML').strip().upper()
         content = request.POST.get('content', '').strip()
@@ -111,6 +81,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
 
         ctx = {
             'right_sidebar_expanded': True,
+            'section': section,
             'name': name,
             'fmt': fmt,
             'content': content,
@@ -138,7 +109,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                         data['type'] = 'project'
                     family = existing_record.family if existing_record else 'default'
                     ValidatorClass = get_validator_class(family)
-                    validator = ValidatorClass(data)
+                    validator = ValidatorClass(data, kind='project')
                     if validator.validate():
                         new_status = ConfigRecord.Status.VALIDATED
 
@@ -168,6 +139,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                             data=content,
                             format=fmt,
                             status=new_status,
+                            is_catalog=(section == 'catalog'),
                             created_by=request.user,
                             updated_by=request.user,
                         )
@@ -175,29 +147,41 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                 ctx['record'] = config_record
                 if new_status == ConfigRecord.Status.VALIDATED:
                     messages.success(request, f'"{name}" ({fmt}) saved and validated successfully. Ready to submit.')
-                    return redirect(f"{reverse('config_record_create')}?id={config_record.pk}")
+                    return redirect(_create_url(section, config_record.pk))
                 else:
                     if validation_errors:
                         ctx['errors'] = validation_errors
                     else:
                         messages.warning(request, f'"{name}" saved as draft — validation did not pass.')
-                    ctx.update(_collaborators_context(request, config_record))
+                    ctx.update(collaborators_context(request, config_record,
+                        add_url_name='config_record_access_group_add',
+                        revoke_url_name='config_record_access_group_revoke',
+                    ))
                     return render(request, 'config-record-create.html', ctx)
             except IntegrityError:
                 ctx['errors'] = [f'A config record named "{name}" already exists. Please choose a different name.']
                 if existing_record:
-                    ctx.update(_collaborators_context(request, existing_record))
+                    ctx.update(collaborators_context(request, existing_record,
+                        add_url_name='config_record_access_group_add',
+                        revoke_url_name='config_record_access_group_revoke',
+                    ))
                 return render(request, 'config-record-create.html', ctx)
             except Exception as e:
                 ctx['errors'] = [f'Unexpected error: {str(e)}']
                 if existing_record:
-                    ctx.update(_collaborators_context(request, existing_record))
+                    ctx.update(collaborators_context(request, existing_record,
+                        add_url_name='config_record_access_group_add',
+                        revoke_url_name='config_record_access_group_revoke',
+                    ))
                 return render(request, 'config-record-create.html', ctx)
 
         if not content:
             ctx['errors'] = ['Configuration content is required.']
             if existing_record:
-                ctx.update(_collaborators_context(request, existing_record))
+                ctx.update(collaborators_context(request, existing_record,
+                        add_url_name='config_record_access_group_add',
+                        revoke_url_name='config_record_access_group_revoke',
+                    ))
             return render(request, 'config-record-create.html', ctx)
 
         # Parse and validate for submit
@@ -211,18 +195,24 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
 
         family = existing_record.family if existing_record else 'default'
         ValidatorClass = get_validator_class(family)
-        validator = ValidatorClass(data)
+        validator = ValidatorClass(data, kind='project')
         if not validator.validate():
             ctx['errors'] = [f'[{fmt}] {e}' for e in validator.errors]
             if existing_record:
-                ctx.update(_collaborators_context(request, existing_record))
+                ctx.update(collaborators_context(request, existing_record,
+                        add_url_name='config_record_access_group_add',
+                        revoke_url_name='config_record_access_group_revoke',
+                    ))
             return render(request, 'config-record-create.html', ctx)
 
         if action == 'submit' and existing_record and existing_record.status not in (
             ConfigRecord.Status.VALIDATED, ConfigRecord.Status.SUBMITTED
         ):
             ctx['errors'] = ['Please save and validate the config before submitting.']
-            ctx.update(_collaborators_context(request, existing_record))
+            ctx.update(collaborators_context(request, existing_record,
+                        add_url_name='config_record_access_group_add',
+                        revoke_url_name='config_record_access_group_revoke',
+                    ))
             return render(request, 'config-record-create.html', ctx)
 
         # Submit
@@ -233,10 +223,11 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                     data=content,
                     format=fmt,
                     status=ConfigRecord.Status.DRAFT,
+                    is_catalog=(section == 'catalog'),
                     created_by=request.user,
                     updated_by=request.user,
                 )
-                if action == 'submit' and not validator.is_catalog:
+                if action == 'submit':
                     entity = Entity.objects.create(
                         family=config_record.family,
                         kind='project',
@@ -252,18 +243,32 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                         created_by=request.user,
                     )
                     config_record.entities.add(entity)
+                    admin_role = AccessRole.objects.filter(name='Admin').first()
+                    if admin_role:
+                        UserResourceBinding.objects.get_or_create(
+                            user=request.user,
+                            content_type=ContentType.objects.get_for_model(Entity),
+                            object_id=entity.pk,
+                            defaults={'role': admin_role},
+                        )
                     config_record.status = ConfigRecord.Status.SUBMITTED
                     config_record.save(update_fields=['status'])
                     messages.success(request, 'Config submitted and entity created successfully.')
-                    return redirect(f"{reverse('config_record_create')}?id={config_record.pk}")
+                    return redirect(_create_url(section, config_record.pk))
 
         except IntegrityError:
             ctx['errors'] = [f'A config record named "{name}" already exists. Please choose a different name.']
             if existing_record:
-                ctx.update(_collaborators_context(request, existing_record))
+                ctx.update(collaborators_context(request, existing_record,
+                        add_url_name='config_record_access_group_add',
+                        revoke_url_name='config_record_access_group_revoke',
+                    ))
             return render(request, 'config-record-create.html', ctx)
         except Exception as e:
             ctx['errors'] = [f'Unexpected error: {str(e)}']
             if existing_record:
-                ctx.update(_collaborators_context(request, existing_record))
+                ctx.update(collaborators_context(request, existing_record,
+                        add_url_name='config_record_access_group_add',
+                        revoke_url_name='config_record_access_group_revoke',
+                    ))
             return render(request, 'config-record-create.html', ctx)

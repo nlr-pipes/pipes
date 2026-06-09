@@ -32,7 +32,7 @@ class ConfigSubmitAPI(APIView):
             return Response({'errors': parse_errors}, status=status.HTTP_400_BAD_REQUEST)
 
         ValidatorClass = get_validator_class('default')
-        validator = ValidatorClass(data)
+        validator = ValidatorClass(data, kind='project')
         if not validator.validate():
             return Response({'errors': validator.errors}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -40,12 +40,6 @@ class ConfigSubmitAPI(APIView):
             return Response(
                 {'errors': ['Append mode (project_id) is not yet implemented.']},
                 status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        if validator.is_catalog:
-            return Response(
-                {'errors': ['Catalog origin is not yet implemented.']},
-                status=status.HTTP_501_NOT_IMPLEMENTED,
             )
 
         try:
