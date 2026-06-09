@@ -89,7 +89,7 @@ All shared access goes through `GroupMembership` + `GroupResourceBinding`.
 A single Django migration handles all steps in order:
 
 1. Create `GroupMembership` table
-2. Data-migrate: for every row in the existing `AccessGroup.users` M2M table (`pipes_access_groups_users`), create a `GroupMembership` row with `role` = the Viewer role (looked up by `name='Viewer'`). Requires `initroles` to have run first — guard with a check that the Viewer role exists.
+2. Data-migrate: for every row in the existing `AccessGroup.users` M2M table (`pipes_access_groups_users`), create a `GroupMembership` row with `role` = the Viewer role (looked up by `name='Viewer'`). Requires `sync_roles` to have run first — guard with a check that the Viewer role exists.
 3. Swap `AccessGroup.users` to `through='GroupMembership'`
 4. Drop the old auto-created M2M table `pipes_access_groups_users` explicitly via `migrations.DeleteModel` or raw SQL (`RunSQL`)
 5. Remove `role` field from `GroupResourceBinding`
