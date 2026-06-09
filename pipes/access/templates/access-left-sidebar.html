@@ -1,6 +1,6 @@
-{% if request.GET.section == 'myspace' %}
+{% if section == 'myspace' %}
   {% include "myspace-left-sidebar.html" %}
-{% elif request.GET.section == 'catalog' %}
+{% elif section == 'catalog' %}
   {% include "catalog-left-sidebar.html" %}
 {% else %}
 <div class="p-2 small">

@@ -53,7 +53,7 @@ pipes/
 │   │   └── prod.py             # Production overrides
 │   ├── urls.py                 # Root URL configuration
 │   │
-│   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; `initroles` command; access-left-sidebar.html
+│   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; `sync_roles` command; access-left-sidebar.html
 │   ├── accounts/               # User model, login/logout/register views, email backend, Cognito backend
 │   ├── catalog/                # CatalogEntry model: versioned, immutable snapshots of EntityVersion
 │   ├── config/                 # ConfigRecord model; TOML/JSON/YAML intake; state machine (DRAFT→VALIDATED→SUBMITTED)
@@ -192,8 +192,8 @@ There are four Wagtail page types, each with a distinct purpose:
 ```python
 # pipes/docs/registry.py
 SCHEMA_REGISTRY = {
-    'project': {'pydantic_model': ProjectSchema, ...},
-    'phase':   {'pydantic_model': PhaseSchema,   ...},
+    'project':    {'pydantic_model': ProjectSchema,    ...},
+    'projectrun': {'pydantic_model': ProjectRunSchema, ...},
 }
 ```
 
@@ -379,8 +379,8 @@ After ADR file created or name updated, please update the table below.
 | 0001 | `docs/ADRs/0001-domain-models.md` | Core entity vocabulary, relationships, domain layers |
 | 0002 | `docs/ADRs/0002-user-authentication.md` | Email-based login, self-service registration with email activation, AWS SES v2 email backend |
 | 0003 | `docs/ADRs/0003-user-authorization.md` | RBAC design — role at the membership level, `AccessGroup`, `GroupMembership`, `GroupResourceBinding`, `UserResourceBinding`, effective role resolution; Settings nav, access-left-sidebar, My Groups listing (all member groups, Manage button gated on Admin role), breadcrumb conventions |
-| 0004 | `docs/ADRs/0004-domain-entity.md` | Domain entity graph in `pipes/domain` — `Entity` + `EntityVersion` + `EntityRelationship`; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL CTEs; config and diagram as dual interfaces; `DiagramRecord` stores layout only; `CatalogEntry` links to `EntityVersion`; phased migration from per-concept domain apps |
-| 0005 | `docs/ADRs/0005-config-intake.md` | Config and diagram intake — `ConfigRecord` state machine, save/submit contract, `ConfigRecord.entities` M2M provenance, RBAC, deletion note via `pre_delete` signal on `Entity`, UI/API design |
+| 0004 | `docs/ADRs/0004-domain-entity.md` | Domain entity graph in `pipes/domain` — `Entity` + `EntityVersion` + `EntityRelationship`; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL CTEs; config and diagram as dual interfaces; `DiagramRecord` stores layout only; `CatalogEntry` links to `EntityVersion` |
+| 0005 | `docs/ADRs/0005-config-intake.md` | Config and diagram intake — `ConfigRecord` state machine, `is_catalog` field, save/submit contract, `ConfigRecord.entities` M2M provenance, RBAC, deletion note via `pre_delete` signal on `Entity`, UI/API design |
 | 0006 | `docs/ADRs/0006-family-contrib.md` | Validator registry in `pipes/family` — `Family` + `FamilyKind` models; family subdirectories under `contrib/` for schemas and validators; `sync_families` command |
 | 0007 | `docs/ADRs/0007-default-family.md` | Default family — kind definitions, entity listing page (RBAC filter, search, pagination), entity overview page (info table, status badges, collaborators modal), family-driven left sidebar via FamilyKind, URL redirect shims |
 

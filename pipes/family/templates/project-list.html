@@ -22,7 +22,7 @@
       <p class="text-muted small mb-0">{{ kind|capfirst }}s you created or have access to through your groups.</p>
     </div>
     <div class="d-flex gap-2">
-      <a href="{% url 'config_record_create' %}" class="btn" style="background-color:#0079C2;color:#fff;">
+      <a href="{% url 'myspace_config_record_create' %}" class="btn" style="background-color:#0079C2;color:#fff;">
         <i class="fa-solid fa-file-code me-1"></i>Create via Config
       </a>
       <a href="{% url 'diagram_record_create' %}" class="btn btn-outline-secondary">
@@ -48,13 +48,22 @@
   <div class="card border-0">
     {% if entities %}
     <div class="table-responsive">
-      <table class="table table-hover mb-0">
+      <table class="table table-hover mb-0" style="table-layout:fixed;width:100%;">
+        <colgroup>
+          <col style="width:18%">
+          <col style="width:22%">
+          <col style="width:15%">
+          <col style="width:11%">
+          <col style="width:11%">
+          <col style="width:23%">
+        </colgroup>
         <thead class="table-light">
           <tr>
             <th scope="col" class="ps-4">Name</th>
             <th scope="col">Title</th>
             <th scope="col">Owner</th>
-            <th scope="col">Created</th>
+            <th scope="col">Scheduled Start</th>
+            <th scope="col">Scheduled End</th>
             <th scope="col">Access Groups</th>
           </tr>
         </thead>
@@ -62,15 +71,16 @@
           {% for entity in entities %}
           {% url 'entity_overview' entity.pk as overview_url %}
           <tr>
-            <td class="ps-4 fw-medium">
+            <td class="ps-4 fw-medium text-truncate">
               <a href="{% if overview_url %}{{ overview_url }}{% else %}#{% endif %}">{{ entity.current_version.metadata.name|default:entity.name }}</a>
             </td>
-            <td class="text-muted small">{{ entity.current_version.metadata.title|default:"—" }}</td>
-            <td class="text-muted small">
+            <td class="text-muted small text-truncate">{{ entity.current_version.metadata.title|default:"—" }}</td>
+            <td class="text-muted small text-truncate">
               {{ entity.current_version.metadata.owner.first_name }} {{ entity.current_version.metadata.owner.last_name }}
             </td>
-            <td class="text-muted small">{{ entity.created_at|date:"Y-m-d" }}</td>
-            <td class="small">
+            <td class="text-muted small">{{ entity.current_version.metadata.scheduled_start|default:"—"|slice:":10" }}</td>
+            <td class="text-muted small">{{ entity.current_version.metadata.scheduled_end|default:"—"|slice:":10" }}</td>
+            <td class="small text-truncate">
               {% if entity.access_groups %}
                 {% for group in entity.access_groups %}
                   <a href="{% url 'access_group_detail' group.pk %}" class="me-2">{{ group.name }}</a>

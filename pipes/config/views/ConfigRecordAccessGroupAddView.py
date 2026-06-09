@@ -1,20 +1,15 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.contenttypes.models import ContentType
 from django.http import HttpResponseForbidden
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404
 from django.views import View
 
-from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
-from pipes.access.utils import user_has_role_on_object
+from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding
+from pipes.access.utils import render_collaborators_partial, user_has_role_on_object
 from pipes.config.models import ConfigRecord
 
-
-def _render_collaborators_partial(request, record, error=None):
-    from pipes.config.views.ConfigRecordCreateView import _collaborators_context
-    ctx = _collaborators_context(request, record)
-    ctx['record'] = record
-    ctx['error'] = error
-    return render(request, 'partials/config-record-collaborators.html', ctx)
+_ADD_URL = 'config_record_access_group_add'
+_REVOKE_URL = 'config_record_access_group_revoke'
 
 
 class ConfigRecordAccessGroupAddView(LoginRequiredMixin, View):
@@ -37,6 +32,6 @@ class ConfigRecordAccessGroupAddView(LoginRequiredMixin, View):
         )
         if not created:
             error = f'"{group.name}" already has access to this record.'
-            return _render_collaborators_partial(request, record, error=error)
+            return render_collaborators_partial(request, record, _ADD_URL, _REVOKE_URL, error=error)
 
-        return _render_collaborators_partial(request, record)
+        return render_collaborators_partial(request, record, _ADD_URL, _REVOKE_URL)

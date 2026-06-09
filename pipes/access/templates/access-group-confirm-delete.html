@@ -5,8 +5,13 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'access_group_list' %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}">My Groups</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'access_group_detail' group.pk %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}">{{ group.name }}</a></li>
+      {% if section == 'myspace' %}
+        <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      {% elif section == 'catalog' %}
+        <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
+      {% endif %}
+      <li class="breadcrumb-item"><a href="{{ group_list_url }}">Access Groups</a></li>
+      <li class="breadcrumb-item"><a href="{{ group_detail_url }}">{{ group.name }}</a></li>
       <li class="breadcrumb-item active" aria-current="page">Delete</li>
     </ol>
   </nav>
@@ -20,6 +25,6 @@
 <div class="container-fluid px-4 my-4">
   <h4 class="fw-semibold mb-3">Cannot Delete "{{ group.name }}"</h4>
   <div class="alert alert-danger small">{{ error }}</div>
-  <a href="{% url 'access_group_detail' group.pk %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}" class="btn btn-outline-secondary btn-sm">Back to Group</a>
+  <a href="{{ group_detail_url }}" class="btn btn-outline-secondary btn-sm">Back to Group</a>
 </div>
 {% endblock %}

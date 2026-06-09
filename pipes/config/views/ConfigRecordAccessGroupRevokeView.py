@@ -4,31 +4,12 @@ from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404
 from django.views import View
 
-from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
-from pipes.access.utils import user_has_role_on_object
+from pipes.access.models import GroupResourceBinding
+from pipes.access.utils import last_admin_check, render_collaborators_partial, user_has_role_on_object
 from pipes.config.models import ConfigRecord
-from pipes.config.views.ConfigRecordAccessGroupAddView import _render_collaborators_partial
 
-
-def _last_admin_check(record, exclude_grb_pk=None):
-    """Return True if at least one Admin binding (level >= 4) would remain after exclusion."""
-    ct = ContentType.objects.get_for_model(ConfigRecord)
-
-    # Direct Admin bindings (creator auto-binding)
-    if UserResourceBinding.objects.filter(
-        content_type=ct, object_id=record.pk, role__level__gte=4
-    ).exists():
-        return True
-
-    # Admin via group membership on any bound group (excluding the one being revoked)
-    grb_qs = GroupResourceBinding.objects.filter(content_type=ct, object_id=record.pk)
-    if exclude_grb_pk:
-        grb_qs = grb_qs.exclude(pk=exclude_grb_pk)
-
-    return GroupMembership.objects.filter(
-        role__level__gte=4,
-        group__resource_bindings__in=grb_qs,
-    ).exists()
+_ADD_URL = 'config_record_access_group_add'
+_REVOKE_URL = 'config_record_access_group_revoke'
 
 
 class ConfigRecordAccessGroupRevokeView(LoginRequiredMixin, View):
@@ -44,11 +25,11 @@ class ConfigRecordAccessGroupRevokeView(LoginRequiredMixin, View):
         ).first()
 
         if binding is None:
-            return _render_collaborators_partial(request, record)
+            return render_collaborators_partial(request, record, _ADD_URL, _REVOKE_URL)
 
-        if not _last_admin_check(record, exclude_grb_pk=binding.pk):
+        if not last_admin_check(record, exclude_grb_pk=binding.pk):
             error = 'Cannot revoke: at least one Admin must remain on this record.'
-            return _render_collaborators_partial(request, record, error=error)
+            return render_collaborators_partial(request, record, _ADD_URL, _REVOKE_URL, error=error)
 
         binding.delete()
-        return _render_collaborators_partial(request, record)
+        return render_collaborators_partial(request, record, _ADD_URL, _REVOKE_URL)

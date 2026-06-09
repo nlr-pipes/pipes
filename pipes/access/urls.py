@@ -24,13 +24,30 @@ def _remove_member(request, pk, uid):
 
 
 urlpatterns = [
+    # Standalone Settings (top-nav entry point)
     path('settings/roles/', AccessRoleListView.as_view(), name='access_role_list'),
     path('settings/groups/', AccessGroupListView.as_view(), name='access_group_list'),
     path('settings/groups/create/', AccessGroupCreateView.as_view(), name='access_group_create'),
     path('settings/groups/<int:pk>/', AccessGroupDetailView.as_view(), name='access_group_detail'),
+    path('settings/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='access_group_delete'),
+
+    # MySpace-scoped Settings
+    path('myspace/roles/', AccessRoleListView.as_view(), name='myspace_access_role_list'),
+    path('myspace/groups/', AccessGroupListView.as_view(), name='myspace_access_group_list'),
+    path('myspace/groups/create/', AccessGroupCreateView.as_view(), name='myspace_access_group_create'),
+    path('myspace/groups/<int:pk>/', AccessGroupDetailView.as_view(), name='myspace_access_group_detail'),
+    path('myspace/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='myspace_access_group_delete'),
+
+    # Catalog-scoped Settings
+    path('catalog/roles/', AccessRoleListView.as_view(), name='catalog_access_role_list'),
+    path('catalog/groups/', AccessGroupListView.as_view(), name='catalog_access_group_list'),
+    path('catalog/groups/create/', AccessGroupCreateView.as_view(), name='catalog_access_group_create'),
+    path('catalog/groups/<int:pk>/', AccessGroupDetailView.as_view(), name='catalog_access_group_detail'),
+    path('catalog/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='catalog_access_group_delete'),
+
+    # Section-agnostic sub-routes (HTMX member management — no section context needed)
     path('settings/groups/<int:pk>/members/add/', _add_member, name='access_group_member_add'),
     path('settings/groups/<int:pk>/members/<int:uid>/remove/', _remove_member, name='access_group_member_remove'),
     path('settings/groups/<int:pk>/members/<int:uid>/role/', AccessGroupMemberRoleUpdateView.as_view(), name='access_group_member_role_update'),
-    path('settings/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='access_group_delete'),
     path('settings/users/search/', UserSearchView.as_view(), name='access_user_search'),
 ]

@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.contenttypes.models import ContentType
 from django.views.generic import TemplateView
@@ -6,6 +8,13 @@ from pipes.access.models import GroupMembership, GroupResourceBinding, UserResou
 from pipes.domain.models import Entity
 from pipes.family.views.EntityOverviewView import _nav_items_for_family
 from pipes.family.models import Family
+
+
+def _normalize_date(value):
+    """Truncate ISO datetime to yyyy-mm-dd string."""
+    if isinstance(value, str) and len(value) >= 10:
+        return value[:10]
+    return value
 
 
 class EntityAttributeListView(LoginRequiredMixin, TemplateView):
@@ -23,22 +32,29 @@ class EntityAttributeListView(LoginRequiredMixin, TemplateView):
             if not v:
                 continue
             for item in v.metadata.get(attr, []):
-                item = dict(item)  # copy so we don't mutate cached data
+                item = dict(item)
+                if 'date' in item:
+                    item['date'] = _normalize_date(item['date'])
                 item['entity_pk'] = entity.pk
                 item['entity_name'] = v.metadata.get('name', '')
                 items.append(item)
-        # Sort by 'date' key if any item has one, else by entity_name
-        if any('date' in i for i in items):
+
+        has_date = any('date' in i for i in items)
+        if has_date:
             items.sort(key=lambda x: (x.get('date') or '', x.get('entity_name', '')))
+            today = date.today().isoformat()
+            ctx['upcoming_items'] = [i for i in items if (i.get('date') or '') >= today]
+            ctx['completed_items'] = [i for i in items if (i.get('date') or '') < today]
         else:
             items.sort(key=lambda x: x.get('entity_name', ''))
+
         ctx['items'] = items
+        ctx['has_date_split'] = has_date
         ctx['family'] = family
         ctx['kind'] = kind
         ctx['attr'] = attr
         ctx['family_obj'] = Family.objects.filter(name=family).first()
         ctx['nav_items'] = _nav_items_for_family(family)
-        # entity is None for this view (no single entity context)
         ctx['entity'] = None
 
         return ctx

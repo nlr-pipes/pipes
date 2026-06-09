@@ -6,6 +6,9 @@ from django.views import View
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership
 from pipes.access.utils import user_level_in_group
+from pipes.access.views.AccessGroupListView import (
+    _section_from_request, _group_list_url, _group_delete_url,
+)
 
 
 class AccessGroupDetailView(LoginRequiredMixin, View):
@@ -15,23 +18,27 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
         level = user_level_in_group(request.user, group)
         return group, level
 
-    def _base_ctx(self, group, level):
+    def _base_ctx(self, request, group, level):
+        section = _section_from_request(request)
         members = group.memberships.select_related('user', 'role').order_by('user__email')
         roles = AccessRole.objects.all().order_by('level')
         return {
             'right_sidebar_expanded': True,
+            'section': section,
             'group': group,
             'members': members,
             'roles': roles,
-            'can_manage': level >= 4,   # Admin: add/remove members, delete group
-            'can_edit_roles': level >= 3,  # Editor+: change member roles
+            'can_manage': level >= 4,
+            'can_edit_roles': level >= 3,
+            'group_list_url': _group_list_url(section),
+            'group_delete_url': _group_delete_url(section, group.pk),
         }
 
     def get(self, request, pk, *args, **kwargs):
         group, level = self._get_group_and_level(request, pk)
         if level == 0:
             return HttpResponseForbidden('You do not have permission to view this group.')
-        return render(request, 'access-group-detail.html', self._base_ctx(group, level))
+        return render(request, 'access-group-detail.html', self._base_ctx(request, group, level))
 
     def post_add_member(self, request, pk):
         group, level = self._get_group_and_level(request, pk)
@@ -53,7 +60,7 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
                 add_error = 'Invalid user or role.'
         else:
             add_error = 'A role must be selected.'
-        ctx = self._base_ctx(group, level)
+        ctx = self._base_ctx(request, group, level)
         if add_error:
             ctx['error'] = add_error
         if request.headers.get('HX-Request'):
@@ -65,7 +72,7 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
         if level < 4:
             return HttpResponseForbidden()
         GroupMembership.objects.filter(user_id=uid, group=group).delete()
-        ctx = self._base_ctx(group, level)
+        ctx = self._base_ctx(request, group, level)
         if request.headers.get('HX-Request'):
             return render(request, 'access-group-members-partial.html', ctx)
         return render(request, 'access-group-detail.html', ctx)

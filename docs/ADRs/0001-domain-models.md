@@ -1,6 +1,7 @@
 # ADR 0001 — Domain Model
 
 **Date:** 2026-05-08
+**Updated:** 2026-06-09
 **Status:** Accepted
 
 ---
@@ -16,101 +17,93 @@ that is human-readable across the API, web UI, and CLI.
 
 ### Concepts & Entities
 
-> **Note:** "PIPES project" (lowercase) refers to the full set of entities together created in PIPES, not just the `Project` entity.
+> **Note:** "PIPES project" (lowercase) refers to the full set of entities together created in PIPES, not just the `project` entity kind.
 
-| EntityVersion | Description | Catalog Counterpart |
-|--------|-------------|-------------------|
-| `ConfigRecord` | Project config file (JSON, TOML, or YAML) — one of two ingestion paths | — |
-| `DiagramRecord` | ReactFlow diagram drawn by user — second ingestion path via drag-and-drop | — |
-| `Project` | Top organizing entity of a PIPES project; carries a full hierarchy | `CatalogProject` |
-| `Phase` | Subdivision of a Project; one default Phase is created with each Project | — |
-| `Model` | Simulation model configured under a Phase | `CatalogModel` |
-| `Cosimulation` | Multi-model scenario grouping Models with execution dependencies | — |
-| `ModelRun` | Execution record of a given Model | — |
-| `CosimulationRun` | Execution record of a given Cosimulation | — |
-| `Dataset` | Output produced by a ModelRun | `CatalogDataset` |
-| `Task` | Operation defined on one or more Datasets (transform, visualize, QA) | — |
-| `User` | Django user registered via the web interface | — |
-| `Organization` | Group of Users under an org unit | — |
-| `AccessRole` | Permission level (Viewer/Contributor/Editor/Admin) assigned per group membership or direct binding | — |
-| `AccessGroup` | Named, reusable group of users bound to resources | — |
-| `GroupMembership` | Through model for `AccessGroup.users`; assigns a role to each member within the group | — |
+All domain entities are stored as rows in `Entity` + `EntityVersion` in `pipes/domain`. The `kind`
+field on `Entity` identifies the concept; the `family` field identifies which contrib package
+defines its schema and validator (see ADR 0006).
 
-Catalog entities (`CatalogProject`, `CatalogModel`, `CatalogDataset`) are user-submitted, flat
-reference records — they carry a subset of their live counterpart's attributes and have no
-downstream hierarchy. They are kept as separate Django apps because their schema shape is
-fundamentally different from the live entities. Creators control visibility (public or private).
-Importing copies the catalog record's attributes into the live entity as a one-time snapshot;
-the two records are independent after that.
+**Default family entity kinds (`family="default"`):**
+
+| Kind | Description |
+|------|-------------|
+| `project` | Top organizing entity of a PIPES project |
+| `projectrun` | Subdivision of a project (a phase of work) |
+| `model` | Simulation model configured under a project run |
+| `dataset` | Output produced by a model |
+| `task` | Operation defined on one or more datasets |
+| `cosimulation` | Multi-model scenario grouping models with execution dependencies |
+
+**Ingestion records:**
+
+| Model | Description |
+|-------|-------------|
+| `ConfigRecord` | Config file (TOML, JSON, or YAML) — one of two ingestion paths into the entity graph |
+| `DiagramRecord` | ReactFlow diagram drawn by user — second ingestion path via drag-and-drop |
+
+**Catalog:**
+
+| Model | Description |
+|-------|-------------|
+| `CatalogEntry` | Versioned, immutable snapshot of a specific `EntityVersion` at publication time. Any entity kind can be published to the catalog. |
+
+**Access control:**
+
+| Model | Description |
+|-------|-------------|
+| `AccessRole` | Permission level — Viewer (1), Contributor (2), Editor (3), Admin (4) |
+| `AccessGroup` | Named, reusable group of users bound to resources |
+| `GroupMembership` | Through model for group membership; assigns a role to each member within the group |
+| `GroupResourceBinding` | Binds a group (and its members' roles) to a specific resource via GenericFK |
+| `UserResourceBinding` | Direct user-to-resource binding; used only for creator auto-binding on resource creation |
+
+**User:**
+
+| Model | Description |
+|-------|-------------|
+| `User` | Django user registered via the web interface |
 
 ### Topology & Relationships
 
 | From | Cardinality | To | Notes |
 |------|-------------|-----|-------|
-| `User` | 1 → 1+ | `Project` | User owns one or more Projects |
-| `User` | ingest via | `ConfigRecord` or `DiagramRecord` | Two paths to create a Project |
-| `User` | many ↔ many | `Organization` | |
+| `User` | creates | `ConfigRecord` or `DiagramRecord` | Two ingestion paths to create entities |
 | `User` | member of (with role) | `AccessGroup` | via `GroupMembership`; role applies to all resources the group is bound to |
-| `AccessGroup` | 1 → 1+ | any resource | via `GroupResourceBinding`; one group may be bound to multiple resources |
-| `Project` | 1 → 1+ | `Phase` | One default Phase created on Project creation |
-| `Phase` | 1 → 1+ | `Model` | |
-| `Cosimulation` | 1 → 1+ | `Model` | Groups Models with execution dependencies |
-| `Cosimulation` | 1 → 1+ | `CosimulationRun` | |
-| `Model` | 1 → 1+ | `ModelRun` | |
-| `ModelRun` | 1 → 0+ | `Dataset` | May also produce a set of parameters |
-| `Task` | operates on | `Dataset` | Task types: transform, visualize, QA |
-| `CatalogProject` | importable into | `Project` | |
-| `CatalogModel` | importable into | `Model` | |
-| `CatalogDataset` | importable into | `Dataset` | |
+| `AccessGroup` | bound to | any resource | via `GroupResourceBinding`; one group may be bound to multiple resources |
+| `ConfigRecord` | creates (M2M) | `Entity` | `ConfigRecord.entities` tracks all entities created on submit |
+| `DiagramRecord` | shows (M2M) | `Entity` | `DiagramRecord.entities` tracks all entities on the canvas |
+| `Entity` | 1 → 1+ | `EntityVersion` | All metadata stored in versioned snapshots |
+| `Entity` | source → target | `Entity` | via `EntityRelationship`; forms a DAG |
+| `EntityVersion` | 0 → 1+ | `CatalogEntry` | Specific version snapshots published to catalog |
+| `project` | 1 → 0+ | `projectrun` | via `EntityRelationship` |
+| `projectrun` | 1 → 0+ | `model` | via `EntityRelationship` |
+| `model` | 1 → 0+ | `dataset` | via `EntityRelationship` |
 
 ### Domain Layers
 
 **User Interaction** — Web (Django templates), REST API, CLI
-- Config file ingestion via `ConfigRecord` (JSON, TOML, or YAML)
-- ReactFlow diagram editing via `DiagramRecord` (drag-and-drop project creation)
+- Config file ingestion via `ConfigRecord` (TOML, JSON, or YAML)
+- ReactFlow diagram editing via `DiagramRecord` (drag-and-drop entity creation)
 
 **Application Backend** — Django
 - Authentication and authorization
-- Input validation via Pydantic v2 schemas
+- Input validation via Pydantic v2 schemas in `pipes/family/contrib/<family>/schemas/`
 - ReactFlow JSON serialization and validation before save
-- Business logic validation (e.g. ModelRun dates must fall within the parent Model's date range)
+- Business logic validation (e.g. entity date ranges)
 
 **Data Storage** — PostgreSQL
-- Validated domain data persisted in Django `JSONField`
-- Each record carries a `schema_version` field used to route to the correct Pydantic schema class
+- All domain entity data in `Entity`, `EntityVersion`, `EntityRelationship` tables
+- `EntityVersion.metadata` is a `JSONField` validated against Pydantic schemas
+- `schema_version` field routes to the correct Pydantic schema class for re-validation
 
 PIPES does not execute models or interact with external tools. Modelers run their models in their
-own environments and report results (ModelRuns, Datasets) back to PIPES as metadata records.
-
-### EntityVersion Abbreviation
-
-All domain models use a human-readable abbreviation.
-
-| Prefix | EntityVersion |
-|--------|--------|
-| `CS` | ConfigRecord (Config Source) |
-| `DS` | DiagramRecord (Diagram Source) |
-| `CP` | Catalog Project |
-| `CM` | Catalog Model |
-| `CD` | Catalog Dataset |
-| `P` | Project |
-| `p` | Phase |
-| `M` | Model |
-| `m` | ModelRun |
-| `C` | Cosimulation |
-| `c` | CosimulationRun |
-| `H` | Handoff |
-| `D` | Dataset |
-| `t` | Task |
-| `U` | User |
-| `AG` | Access Group |
-| `AR` | Access Role |
-| `GM` | Group Membership |
-| `GB` | Group Resource Binding |
+own environments and report results back to PIPES as metadata records.
 
 ---
 
 ## Consequences
 
-- `Person` and `Team` are descriptive metadata stored in `Project.metadata` JSON, not queryable Django apps.
-- Catalog apps remain separate from live entity apps due to fundamentally different schema shapes.
+- `Entity`, `EntityVersion`, `EntityRelationship` in `pipes/domain` are the core domain models. All domain data lives in these three tables.
+- `Entity.kind` (e.g. `"project"`, `"projectrun"`, `"model"`) and `Entity.family` (e.g. `"default"`) together drive schema and validator lookup.
+- `CatalogEntry` in `pipes/catalog` is the catalog mechanism. Any entity kind can be published to the catalog.
+- `Person` and `Team` are descriptive metadata stored in `EntityVersion.metadata` JSON, not queryable Django models.

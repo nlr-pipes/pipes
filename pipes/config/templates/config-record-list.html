@@ -3,13 +3,21 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'config_record_list' %}">Configs</a></li>
+      {% if section == 'myspace' %}
+        <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Configs</li>
+      {% elif section == 'catalog' %}
+        <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Configs</li>
+      {% else %}
+        <li class="breadcrumb-item active" aria-current="page">Configs</li>
+      {% endif %}
     </ol>
   </nav>
 {% endblock sub_nav %}
 
 {% block left_sidebar %}
-  {% if request.GET.section == 'catalog' %}
+  {% if section == 'catalog' %}
     {% include "catalog-left-sidebar.html" %}
   {% else %}
     {% include "myspace-left-sidebar.html" %}
@@ -24,7 +32,7 @@
       <h4 class="mb-1 fw-semibold">Config Records</h4>
       <p class="text-muted small mb-0">Manage configuration files submitted to the workspace.</p>
     </div>
-    <a href="{% url 'config_record_create' %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}" class="btn" style="background-color:#0079C2;color:#fff;">
+    <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_create' %}{% else %}{% url 'myspace_config_record_create' %}{% endif %}" class="btn" style="background-color:#0079C2;color:#fff;">
       <i class="fa-solid fa-plus me-1"></i>New Config
     </a>
   </div>
@@ -46,7 +54,7 @@
         <tbody>
           {% for record in config_records %}
           <tr>
-            <td class="ps-4 fw-medium"><a href="{% url 'config_record_create' %}?id={{ record.pk }}{% if request.GET.section %}&section={{ request.GET.section }}{% endif %}">{{ record.name }}</a></td>
+            <td class="ps-4 fw-medium"><a href="{% if section == 'catalog' %}{% url 'catalog_config_record_create' %}{% else %}{% url 'myspace_config_record_create' %}{% endif %}?id={{ record.pk }}">{{ record.name }}</a></td>
             <td><span class="badge bg-light text-dark border">{{ record.format }}</span></td>
             <td>
               {% if record.status == 'SUBMITTED' %}
@@ -75,7 +83,7 @@
     <div class="card-body text-center py-5">
       <i class="fa-regular fa-file-code fa-2x text-muted mb-3"></i>
       <p class="text-muted mb-3">No config records found.</p>
-      <a href="{% url 'config_record_create' %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}" class="btn" style="background-color:#0079C2;color:#fff;">
+      <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_create' %}{% else %}{% url 'myspace_config_record_create' %}{% endif %}" class="btn" style="background-color:#0079C2;color:#fff;">
         <i class="fa-solid fa-plus me-1"></i>Upload your first config
       </a>
     </div>

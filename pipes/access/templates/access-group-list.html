@@ -5,7 +5,12 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item active" aria-current="page">My Groups</li>
+      {% if section == 'myspace' %}
+        <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      {% elif section == 'catalog' %}
+        <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
+      {% endif %}
+      <li class="breadcrumb-item active" aria-current="page">Access Groups</li>
     </ol>
   </nav>
 {% endblock %}
@@ -22,7 +27,7 @@
       <h4 class="mb-1 fw-semibold">My Access Groups</h4>
       <p class="text-muted small mb-0">Groups you manage — grant them access to config records.</p>
     </div>
-    <a href="{% url 'access_group_create' %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}" class="btn" style="background-color:#0079C2;color:#fff;">
+    <a href="{{ group_create_url }}" class="btn" style="background-color:#0079C2;color:#fff;">
       <i class="fa-solid fa-plus me-1"></i>New Group
     </a>
   </div>
@@ -43,13 +48,13 @@
         <tbody>
           {% for group in access_groups %}
           <tr>
-            <td class="ps-4 fw-medium"><a href="{% url 'access_group_detail' group.pk %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}">{{ group.name }}</a></td>
+            <td class="ps-4 fw-medium"><a href="{% url group_detail_url_name group.pk %}">{{ group.name }}</a></td>
             <td class="text-muted small">{{ group.description|default:"—" }}</td>
             <td><span class="badge rounded-pill" style="background-color:#7DA544;">{{ group.users.all|length }}</span></td>
             <td class="text-muted small">{{ group.created_at|date:"Y-m-d" }}</td>
             <td class="text-end pe-4">
               {% if group.pk in manageable_group_ids %}
-              <a href="{% url 'access_group_detail' group.pk %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;" title="Manage"><i class="fa-solid fa-pen-to-square"></i></a>
+              <a href="{% url group_detail_url_name group.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;" title="Manage"><i class="fa-solid fa-pen-to-square"></i></a>
               {% endif %}
             </td>
           </tr>
@@ -61,7 +66,7 @@
     <div class="card-body text-center py-5">
       <i class="fa-solid fa-users-gear fa-2x text-muted mb-3"></i>
       <p class="text-muted mb-3">You haven't created any access groups yet.</p>
-      <a href="{% url 'access_group_create' %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}" class="btn" style="background-color:#0079C2;color:#fff;">
+      <a href="{{ group_create_url }}" class="btn" style="background-color:#0079C2;color:#fff;">
         <i class="fa-solid fa-plus me-1"></i>Create your first group
       </a>
     </div>

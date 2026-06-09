@@ -9,7 +9,7 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'entity_list' entity.family entity.kind %}">{{ entity.kind|capfirst }}s</a></li>
+      <li class="breadcrumb-item"><a href="{{ list_url }}">{{ entity.kind|capfirst }}s</a></li>
       <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'entity_overview' entity.pk %}">{{ entity.current_version.metadata.name|default:entity.name }}</a></li>
     </ol>
   </nav>
@@ -170,6 +170,61 @@
     </div>
 
     <div class="col-lg-4">
+
+      <!-- Sources -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-bottom">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-file-import me-2" style="color:#0079C2;"></i>Sources</h6>
+          <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Config and diagram records that created this entity.</p>
+        </div>
+        <div class="card-body small">
+
+          <p class="text-muted fw-semibold text-uppercase mb-2" style="font-size:0.7rem;">Config</p>
+          {% if source_configs %}
+            {% for cfg in source_configs %}
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <p class="mb-0 fw-medium">{{ cfg.name }}</p>
+                <p class="text-muted mb-0">{{ cfg.format }}
+                  &middot;
+                  {% if cfg.status == 'SUBMITTED' %}
+                    <span class="badge" style="font-size:0.6rem;background-color:#0079C2;">Submitted</span>
+                  {% elif cfg.status == 'VALIDATED' %}
+                    <span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Validated</span>
+                  {% else %}
+                    <span class="badge bg-secondary" style="font-size:0.6rem;">Draft</span>
+                  {% endif %}
+                </p>
+              </div>
+              <a href="{% url 'myspace_config_record_create' %}?id={{ cfg.pk }}" class="btn btn-sm btn-outline-secondary ms-2" title="View config">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              </a>
+            </div>
+            {% endfor %}
+          {% else %}
+            <p class="text-muted mb-0">—</p>
+          {% endif %}
+
+          <hr class="my-3">
+
+          <p class="text-muted fw-semibold text-uppercase mb-2" style="font-size:0.7rem;">Diagram</p>
+          {% if source_diagrams %}
+            {% for dgm in source_diagrams %}
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <p class="mb-0 fw-medium">{{ dgm.name|default:"Untitled diagram" }}</p>
+              <a href="{% url 'diagram_record_create' %}?id={{ dgm.pk }}" class="btn btn-sm btn-outline-secondary ms-2" title="View diagram">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              </a>
+            </div>
+            {% endfor %}
+          {% else %}
+            <p class="text-muted mb-0">—</p>
+          {% endif %}
+
+        </div>
+      </div>
+
+      <!-- Collaborators -->
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-transparent border-bottom d-flex justify-content-between align-items-start">
           <div>
@@ -210,13 +265,16 @@
           </table>
         </div>
         {% else %}
-        <div class="card-body small"><p class="text-muted mb-0">No collaborators yet.</p></div>
+        <div class="card-body small">
+          <p class="text-muted mb-0">No collaborators yet.{% if not is_admin %} Contact an Admin to request access.{% endif %}</p>
+        </div>
         {% endif %}
       </div>
 
+      <!-- Record Info -->
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-transparent border-bottom">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Creator</h6>
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Info</h6>
         </div>
         <div class="card-body small">
           <p class="text-muted mb-1">Created by</p>
@@ -224,11 +282,12 @@
           <p class="text-muted mb-1">Created</p>
           <p class="mb-0">{{ entity.created_at|date:"Y-m-d" }}</p>
           {% if entity.current_version %}
-          <p class="text-muted mb-1">Last Version</p>
+          <p class="text-muted mb-1 mt-2">Last Updated</p>
           <p class="mb-0">{{ entity.current_version.created_at|date:"Y-m-d" }}</p>
           {% endif %}
         </div>
       </div>
+
     </div>
   </div>
 
@@ -243,7 +302,7 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          {% include "partials/entity-collaborators.html" %}
+          {% include "partials/collaborators.html" %}
         </div>
       </div>
     </div>

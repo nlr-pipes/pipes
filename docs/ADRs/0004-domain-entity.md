@@ -1,42 +1,31 @@
 # ADR 0004 — Domain Entity Graph
 
 **Date:** 2026-05-20
-**Updated:** 2026-05-21 (Entity + EntityVersion + EntityRelationship as three core domain models;
-Entity.family + Entity.kind drive schema/validator lookup; EntityVersion.metadata is mutable,
-new rows created only on explicit publish; DiagramRecord stores layout + family + entities M2M;
-GroupResourceBinding binds to Entity with downstream inheritance; deletion PROTECT rules;
-ConfigRecord.family field added; lazy diagram write with prefixed temp IDs;
-pipes/origins and OriginRecord removed — provenance via ConfigRecord.entities M2M instead)
+**Updated:** 2026-05-21, 2026-06-09
 **Status:** Accepted
 
 ---
 
 ## Context
 
-PIPES currently defines domain concepts as separate Django apps — `project`, `phase`,
-`model`, `modelrun`, `dataset`, `task`, etc. Each app has its own Django model whose
-`metadata` JSONField holds the structured domain data validated by a Pydantic schema.
-Parent-child relationships are expressed as hard-coded FKs between those models.
+PIPES defines domain concepts as a generic entity graph, making the application
+concept-agnostic at the storage layer. All domain concepts — whether from the `default`
+family or a contributed family (e.g. `ifac`) — are rows in `Entity`, `EntityVersion`, and
+`EntityRelationship`. Both `config` and `diagram` interact with these tables as their
+shared source of domain truth.
 
-This design has three problems:
+Key design goals:
 
-1. **It is PIPES-specific.** A team using a different vocabulary (e.g. IFAC: "Use Case",
-   "Tool", "Dataset") cannot reuse the domain apps. They must either fork PIPES or map
-   their concepts to PIPES names — an artificial constraint.
+1. **Family-agnostic storage.** Teams using a different vocabulary (e.g. IFAC: "Use Case",
+   "Tool", "Dataset") use the same domain tables with a different `family` value on `Entity`.
+   No forking or name-mapping required.
 
-2. **Config and diagram are disconnected.** `ConfigRecord` stores raw text;
-   `DiagramRecord` stores a ReactFlow JSON blob. There is no shared representation —
-   a change made via config is not reflected in the diagram, and vice versa.
+2. **Config and diagram share domain state.** `ConfigRecord` and `DiagramRecord` are both
+   interfaces into the same entity graph — a change made via config is immediately visible
+   in the diagram and vice versa.
 
-3. **Catalog is fragmented.** `catalogproject`, `catalogmodel`, `catalogdataset` are
-   separate tables for one concept — a published reference entry. Any entity can be
-   published to the catalog as a versioned, immutable snapshot.
-
-This ADR redesigns the domain layer around a generic entity graph, making PIPES
-concept-agnostic at the storage layer. All domain concepts — whether PIPES default or
-contributed (IFAC, etc.) — become rows in `Entity`, `EntityVersion`, and
-`EntityRelationship`. Both `config` and `diagram` interact with these tables
-as their shared source of domain truth.
+3. **Unified catalog.** Any entity kind can be published to the catalog as a versioned,
+   immutable `CatalogEntry` snapshot.
 
 ---
 
@@ -67,11 +56,11 @@ class Entity(models.Model):
     family  = CharField(max_length=100)
     # Validator family that owns this entity's schema and validation logic.
     # e.g. "default", "ifac"
-    # Must match a directory under pipes/registry/<family>/
+    # Must match a directory under pipes/family/contrib/<family>/
 
     kind    = CharField(max_length=100)
     # Concept name within the family.
-    # e.g. "project", "phase", "model" (default family)
+    # e.g. "project", "projectrun", "model" (default family)
     # e.g. "use_case", "tool", "dataset" (ifac family)
 
     name    = CharField(max_length=255)
@@ -100,9 +89,7 @@ class EntityVersion(models.Model):
     schema_version = CharField(max_length=20, default='v1')
     # Version string shared by both the schema and validator used to create this snapshot.
     # e.g. "v1", "v2"
-    # Combined with entity.family and entity.kind, gives the full lookup path:
-    #   Schema:    pipes.registry.{family}.schemas.{kind}.{schema_version}
-    #   Validator: pipes.registry.{family}.validators.{kind}.{schema_version}
+    # Combined with entity.family and entity.kind, identifies the Pydantic schema used.
     # Schema and validator always share the same version string — they are not versioned
     # independently. A new schema_version means both schema and validator changed together.
 
@@ -293,8 +280,8 @@ ConfigRecord (read)            DiagramRecord (read)
 3. Serialize to ReactFlow JSON: entities → nodes, relationships → edges.
 
 **Read path — Domain → Config skeleton:**
-`SkeletonView` (in `registry`) introspects Pydantic schemas to generate a config skeleton
-from a `ConfigTemplate`. See ADR 0006 §13.
+Skeleton generation introspects Pydantic schemas in `pipes/family/contrib/<family>/schemas/`
+to produce a starter config file for the user.
 
 ### 6. DiagramRecord Revised
 
@@ -328,7 +315,7 @@ class DiagramRecord(models.Model):
     updated_by  = ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name='+')
 ```
 
-**Node palette:** The diagram editor dynamically loads the available node kinds for the diagram's `family` from the registry API at open time. The registry returns all `ValidatorEntry` rows for the family, giving the frontend the list of `kind` values to offer in the palette (e.g. `"project"`, `"phase"`, `"model"` for `family="default"`). No palette config is baked into the frontend.
+**Node palette:** The diagram editor dynamically loads the available node kinds for the diagram's `family` from the `FamilyKind` table at open time. This gives the frontend the list of `kind` values to offer in the palette (e.g. `"project"`, `"projectrun"`, `"model"` for `family="default"`). No palette config is baked into the frontend.
 
 The ReactFlow serialization assembles the full diagram on read:
 
@@ -373,51 +360,43 @@ def serialize_diagram(diagram: DiagramRecord) -> dict:
     return {"nodes": nodes, "edges": edges}
 ```
 
-### 7. Family + Kind + Schema Version → Schema + Validator Lookup
+### 7. Family + Kind → Schema + Validator Lookup
 
-The `(family, kind, schema_version)` tuple on `EntityVersion` is the full key used to
-look up the Pydantic schema and validator class in `registry/<family>/`. Schema and validator
-always share the same version string — they are not versioned independently.
+The `(family, kind)` pair on `Entity` (plus `schema_version` on `EntityVersion`) identifies
+the Pydantic schema and validator class. All schemas and validators live under
+`pipes/family/contrib/<family>/` (see ADR 0006).
 
-**Directory structure** (versioned by subdirectory):
+**Directory structure:**
 
 ```
-pipes/registry/default/
+pipes/family/contrib/default/
     schemas/
         project/
             v1.py    # ProjectSchemaV1
-            v2.py    # ProjectSchemaV2 — added when schema evolves
-        phase/
-            v1.py
+        projectrun/
+            v1.py    # ProjectRunSchemaV1
         model/
             v1.py
     validators/
-        project/
-            v1.py    # ProjectValidatorV1
-            v2.py    # ProjectValidatorV2
-        phase/
-            v1.py
-        model/
-            v1.py
+        DefaultValidator.py  # top-level composite validator dispatching on kind
 ```
 
-**Lookup path:**
+**Import path:**
 ```python
-# Schema:    pipes.registry.{family}.schemas.{kind}.{schema_version}
-# Validator: pipes.registry.{family}.validators.{kind}.{schema_version}
+# entity.family="default", entity.kind="project"
+from pipes.family.contrib.default.schemas.project.v1 import ProjectSchemaV1
 
-# Examples:
-# entity.family="default", entity.kind="project", schema_version="v1"
-from pipes.registry.default.schemas.project.v1 import ProjectSchemaV1
-from pipes.registry.default.validators.project.v1 import ProjectValidatorV1
-
-# entity.family="ifac", entity.kind="use_case", schema_version="v1"
-from pipes.registry.ifac.schemas.use_case.v1 import UseCaseSchemaV1
+# entity.family="ifac", entity.kind="use_case"
+from pipes.family.contrib.ifac.schemas.use_case.v1 import UseCaseSchemaV1
 ```
+
+The `Family.validator` field on the `Family` DB model stores the Python dotted path to the
+top-level validator class (e.g. `"pipes.family.contrib.default.validators.DefaultValidator"`).
+`get_validator_class(family)` in `pipes/family/utils.py` loads it dynamically at runtime.
 
 An `EntityVersion` always records which `schema_version` was used, so historical records
-can be re-validated or re-interpreted against the exact schema they were created with —
-even after newer versions have been introduced.
+can be re-validated against the exact schema they were created with even after newer versions
+have been introduced.
 
 ### 8. Concept Mapping (Default ↔ IFAC Example)
 
@@ -427,7 +406,7 @@ documentation, not enforced by PIPES:
 | PIPES Default | IFAC | Role in graph |
 |---|---|---|
 | project | use_case | root entity |
-| phase | — | (no equivalent) |
+| projectrun | — | (no equivalent) |
 | model | tool | computational unit |
 | dataset | dataset | data artifact |
 | task | — | (no equivalent) |
@@ -438,8 +417,7 @@ They coexist in the same tables as default entities with no conflict.
 ### 9. Catalog — Versioned Snapshots of EntityVersion
 
 Catalog entries are versioned, immutable snapshots of a specific `EntityVersion` at the
-moment of publication. They live in `pipes/catalog`. The former `catalogproject`,
-`catalogmodel`, and `catalogdataset` apps have been removed.
+moment of publication. They live in `pipes/catalog`.
 
 ```python
 class CatalogEntry(models.Model):
@@ -448,7 +426,7 @@ class CatalogEntry(models.Model):
         on_delete=models.PROTECT,
         related_name="catalog_entries",
     )
-    # The specific workspace version being published.
+    # The specific myspace version being published.
     # e.g. publishing EntityVersion(entity=model_A, version=2) as catalog v1.
 
     entity = ForeignKey(
@@ -461,7 +439,7 @@ class CatalogEntry(models.Model):
 
     catalog_version = PositiveIntegerField()
     # Monotonically increasing per entity. Independent of EntityVersion.version.
-    # e.g. entity workspace v3 published as catalog v2.
+    # e.g. entity myspace v3 published as catalog v2.
 
     published_at = DateTimeField(auto_now_add=True)
     published_by = ForeignKey(
@@ -483,10 +461,9 @@ class CatalogEntry(models.Model):
 - Catalog listing filters by `entity_version__entity__family` and
   `entity_version__entity__kind`. Latest catalog version per entity is the default view.
 
-### 10. Provenance via M2M — `pipes/origins` Removed
+### 10. Provenance via M2M
 
-`OriginRecord` and the `pipes/origins` app are removed. Provenance is tracked directly
-on the source records:
+Provenance is tracked directly on the source records:
 
 ```python
 # ConfigRecord gains an entities M2M (all entities created by this config)
@@ -540,32 +517,18 @@ When an `Entity` is deleted (after all blocks are cleared), Django auto-removes 
 checks each affected source record: if `entities.count() == 0`, the deletion note is
 written. The source record remains as a historical artifact.
 
-### 13. Migration Strategy
-
-Existing domain apps are not deleted immediately. Migration happens in phases:
-
-**Phase 1 — Additive:** `pipes/domain` is added. Existing domain apps remain unchanged.
-New config submissions dual-write to both old tables and new `Entity`/`EntityVersion` rows.
-
-**Phase 2 — Cutover:** All reads switch to `Entity`/`EntityVersion`/`EntityRelationship`.
-Old domain app tables become read-only legacy.
-
-**Phase 3 — Cleanup:** Old domain app models and tables are removed. Domain apps
-(`project`, `phase`, `model`, etc.) become views/templates/URLs only, or are consolidated.
-
 ---
 
 ## Consequences
 
-- `pipes/domain` is a new Django app added to `INSTALLED_APPS` with no views or templates.
-- `Entity`, `EntityVersion`, `EntityRelationship` replace per-concept domain models.
-  All domain data lives in three tables instead of many.
-- `Entity.kind` names the concept — e.g. `"project"`, `"phase"`, `"use_case"`.
+- `pipes/domain` is a Django app added to `INSTALLED_APPS` with no views or templates.
+- `Entity`, `EntityVersion`, `EntityRelationship` are the core domain models.
+  All domain data lives in these three tables.
+- `Entity.kind` names the concept — e.g. `"project"`, `"projectrun"`, `"use_case"`.
 - `EntityRelationship` uses `source`/`target`/`label` (not `parent`/`child`/`role`) —
-  neutral naming covers both hierarchical edges (`phase_of`) and lateral flow edges
-  (`data_flows_to`). Relationships are version-agnostic: all versions of an entity
-  share the same graph position.
-- `DiagramRecord` is revised to store layout only; domain data read from `domain` tables.
+  neutral naming covers both hierarchical edges and lateral flow edges. Relationships are
+  version-agnostic: all versions of an entity share the same graph position.
+- `DiagramRecord` stores layout only; domain data is read from `domain` tables.
   Diagram always renders `is_current=True` `EntityVersion` by default.
 - `config` writes to `Entity`/`EntityVersion`/`EntityRelationship` on submit.
 - Both `config` and `diagram` import from `pipes.domain`.
@@ -573,11 +536,8 @@ Old domain app tables become read-only legacy.
 - Traversal queries use PostgreSQL recursive CTEs. The graph is a DAG — cycles rejected
   at write time.
 - New domain concepts require no Django model changes — only a new family directory under
-  `pipes/registry/`.
-- `pipes/origins` and `OriginRecord` are removed. Provenance is tracked via
-  `ConfigRecord.entities` M2M and the existing `DiagramRecord.entities` M2M.
-- `pipes/catalog` holds `CatalogEntry` which links to a specific `EntityVersion`. The former
-  `catalogproject`, `catalogmodel`, and `catalogdataset` apps have been removed.
-- Existing domain app models are migrated in phases — see §13.
+  `pipes/family/contrib/` (see ADR 0006).
+- Provenance is tracked via `ConfigRecord.entities` M2M and `DiagramRecord.entities` M2M.
+- `pipes/catalog` holds `CatalogEntry` which links to a specific `EntityVersion`.
 - Update validation (DAG traversal for impact analysis, ReactFlow highlighting) is
   deferred to a future ADR.

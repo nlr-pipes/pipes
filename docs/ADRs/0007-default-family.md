@@ -1,6 +1,7 @@
 # ADR 0007 — Default Family
 
 **Date:** 2026-06-04
+**Updated:** 2026-06-09
 **Status:** Accepted
 
 ---
@@ -10,7 +11,7 @@
 PIPES uses `Entity(family, kind)` as the universal domain object (ADR 0004). The `family`
 field is a plain string that identifies which contrib package governs validation,
 labels, and UI for that entity. The `default` family is the PIPES built-in — it ships
-with the codebase and defines six kinds: `project`, `phase`, `model`, `modelrun`,
+with the codebase and defines six kinds: `project`, `projectrun`, `model`, `modelrun`,
 `dataset`, and `task`.
 
 This ADR documents:
@@ -39,7 +40,7 @@ and six `FamilyKind` rows:
   "version": "1.0.0",
   "kinds": [
     {"kind": "project",  "label": "Project",     "label_plural": "Projects"},
-    {"kind": "phase",    "label": "Project Run",  "label_plural": "Project Runs"},
+    {"kind": "projectrun", "label": "Project Run",  "label_plural": "Project Runs"},
     {"kind": "model",    "label": "Model",        "label_plural": "Models"},
     {"kind": "modelrun", "label": "Model Run",    "label_plural": "Model Runs"},
     {"kind": "dataset",  "label": "Dataset",      "label_plural": "Datasets"},
@@ -49,7 +50,7 @@ and six `FamilyKind` rows:
 ```
 
 The `DefaultValidator` (at `pipes/family/contrib/default/validators/DefaultValidator.py`)
-handles config intake for `type = project` and `type = catalog`, validating against
+handles config intake, dispatching on `kind` (e.g. `kind='project'`), validating against
 `ProjectSchemaV1` (Pydantic) and enforcing business rules (e.g. `scheduled_start` before
 `scheduled_end`).
 

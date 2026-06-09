@@ -1,5 +1,4 @@
-from django.urls import path, reverse_lazy
-from django.views.generic import RedirectView
+from django.urls import path
 
 from pipes.family.views import (
     EntityAttributeListView,
@@ -7,10 +6,16 @@ from pipes.family.views import (
     EntityOverviewView,
     EntityPipelineView,
     EntityTimelineView,
+    MilestoneListView,
 )
 
 
 urlpatterns = [
+    path("myspace/projects/",
+         EntityListView.as_view(), name="project_list",
+         kwargs={'family': 'default', 'kind': 'project'}),
+    path("myspace/milestones/",
+         MilestoneListView.as_view(), name="milestone_list"),
     path("myspace/entities/<str:family>/<str:kind>/",
          EntityListView.as_view(), name="entity_list"),
     path("myspace/entities/<str:family>/<str:kind>/<str:attr>/",
@@ -21,16 +26,4 @@ urlpatterns = [
          EntityPipelineView.as_view(), name="entity_pipeline"),
     path("entity/<int:pk>/timeline/",
          EntityTimelineView.as_view(), name="entity_timeline"),
-    path("myspace/projects/",
-         RedirectView.as_view(
-             url=reverse_lazy('entity_list', kwargs={'family': 'default', 'kind': 'project'}),
-             permanent=False,
-         ),
-         name="project_list"),
-    path("myspace/milestones/",
-         RedirectView.as_view(
-             url=reverse_lazy('entity_attribute_list', kwargs={'family': 'default', 'kind': 'project', 'attr': 'milestones'}),
-             permanent=False,
-         ),
-         name="milestone_list"),
 ]

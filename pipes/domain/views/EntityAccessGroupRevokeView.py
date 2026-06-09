@@ -4,28 +4,12 @@ from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404
 from django.views import View
 
-from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
-from pipes.access.utils import user_has_role_on_object
-from pipes.domain.utils import render_collaborators_partial
+from pipes.access.models import GroupResourceBinding
+from pipes.access.utils import last_admin_check, render_collaborators_partial, user_has_role_on_object
 from pipes.domain.models import Entity
 
-
-def _last_admin_check(entity, exclude_grb_pk=None):
-    ct = ContentType.objects.get_for_model(Entity)
-
-    if UserResourceBinding.objects.filter(
-        content_type=ct, object_id=entity.pk, role__level__gte=4
-    ).exists():
-        return True
-
-    grb_qs = GroupResourceBinding.objects.filter(content_type=ct, object_id=entity.pk)
-    if exclude_grb_pk:
-        grb_qs = grb_qs.exclude(pk=exclude_grb_pk)
-
-    return GroupMembership.objects.filter(
-        role__level__gte=4,
-        group__resource_bindings__in=grb_qs,
-    ).exists()
+_ADD_URL = 'entity_access_group_add'
+_REVOKE_URL = 'entity_access_group_revoke'
 
 
 class EntityAccessGroupRevokeView(LoginRequiredMixin, View):
@@ -41,11 +25,11 @@ class EntityAccessGroupRevokeView(LoginRequiredMixin, View):
         ).first()
 
         if binding is None:
-            return render_collaborators_partial(request, entity)
+            return render_collaborators_partial(request, entity, _ADD_URL, _REVOKE_URL)
 
-        if not _last_admin_check(entity, exclude_grb_pk=binding.pk):
+        if not last_admin_check(entity, exclude_grb_pk=binding.pk):
             error = 'Cannot revoke: at least one Admin must remain on this entity.'
-            return render_collaborators_partial(request, entity, error=error)
+            return render_collaborators_partial(request, entity, _ADD_URL, _REVOKE_URL, error=error)
 
         binding.delete()
-        return render_collaborators_partial(request, entity)
+        return render_collaborators_partial(request, entity, _ADD_URL, _REVOKE_URL)

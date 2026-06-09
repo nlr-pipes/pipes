@@ -3,8 +3,13 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'access_group_list' %}">Settings</a></li>
-      <li class="breadcrumb-item active" aria-current="page">My Roles</li>
+      {% if section == 'myspace' %}
+        <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      {% elif section == 'catalog' %}
+        <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
+      {% endif %}
+
+      <li class="breadcrumb-item active" aria-current="page">Access Roles</li>
     </ol>
   </nav>
 {% endblock sub_nav %}

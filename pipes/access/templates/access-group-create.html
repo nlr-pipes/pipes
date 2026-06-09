@@ -5,7 +5,12 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'access_group_list' %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}">My Groups</a></li>
+      {% if section == 'myspace' %}
+        <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      {% elif section == 'catalog' %}
+        <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
+      {% endif %}
+      <li class="breadcrumb-item"><a href="{{ group_list_url }}">Access Groups</a></li>
       <li class="breadcrumb-item active" aria-current="page">New Group</li>
     </ol>
   </nav>
@@ -27,7 +32,6 @@
 
   <form method="post" style="max-width:720px;">
     {% csrf_token %}
-    {% if request.GET.section %}<input type="hidden" name="section" value="{{ request.GET.section }}">{% endif %}
     <div class="mb-3">
       <label for="id_name" class="form-label fw-medium small">Name <span class="text-danger">*</span></label>
       <input type="text" class="form-control" id="id_name" name="name" value="{{ name|default:'' }}" required>
@@ -38,7 +42,7 @@
     </div>
     <div class="d-flex gap-2">
       <button type="submit" class="btn" style="background-color:#0079C2;color:#fff;">Create Group</button>
-      <a href="{% url 'access_group_list' %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}" class="btn btn-outline-secondary">Cancel</a>
+      <a href="{{ group_list_url }}" class="btn btn-outline-secondary">Cancel</a>
     </div>
   </form>
 </div>

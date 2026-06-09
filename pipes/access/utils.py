@@ -1,6 +1,7 @@
 from django.contrib.contenttypes.models import ContentType
+from django.shortcuts import render
 
-from pipes.access.models import AccessRole, GroupMembership, UserResourceBinding
+from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
 
 
 def get_user_role_on_object(user, obj):
@@ -42,3 +43,79 @@ def user_level_in_group(user, group):
         user=user, group=group
     ).select_related('role').first()
     return membership.role.level if membership else 0
+
+
+def collaborators_context(request, resource, add_url_name=None, revoke_url_name=None):
+    """Return template context dict for the collaborators panel on any resource."""
+    from django.urls import reverse
+    ct = ContentType.objects.get_for_model(resource)
+
+    group_bindings = list(GroupResourceBinding.objects.filter(
+        content_type=ct, object_id=resource.pk
+    ).select_related('group'))
+
+    collaborator_rows = []
+    seen = set()
+
+    for ub in UserResourceBinding.objects.filter(
+        content_type=ct, object_id=resource.pk
+    ).select_related('user', 'role'):
+        key = (ub.user_id, None)
+        if key not in seen:
+            seen.add(key)
+            collaborator_rows.append({'user': ub.user, 'role': ub.role, 'group': None})
+
+    bound_group_ids = [gb.group_id for gb in group_bindings]
+    memberships_by_group = {}
+    for m in GroupMembership.objects.filter(
+        group_id__in=bound_group_ids
+    ).select_related('user', 'role', 'group'):
+        memberships_by_group.setdefault(m.group_id, []).append(m)
+
+    for gb in group_bindings:
+        for m in memberships_by_group.get(gb.group_id, []):
+            key = (m.user_id, gb.group_id)
+            if key not in seen:
+                seen.add(key)
+                collaborator_rows.append({'user': m.user, 'role': m.role, 'group': gb.group})
+
+    collaborator_rows.sort(key=lambda r: (r['user'].email, r['group'].name if r['group'] else ''))
+
+    ctx = {
+        'group_bindings': group_bindings,
+        'collaborator_rows': collaborator_rows,
+        'user_groups': AccessGroup.objects.filter(memberships__user=request.user).distinct(),
+        'is_admin': user_has_role_on_object(request.user, resource, min_level=4),
+        'creator': resource.created_by,
+        'resource': resource,
+    }
+    if add_url_name:
+        ctx['add_url'] = reverse(add_url_name, args=[resource.pk])
+    if revoke_url_name:
+        ctx['revoke_url_name'] = revoke_url_name
+    return ctx
+
+
+def last_admin_check(resource, exclude_grb_pk=None):
+    """Return True if at least one Admin binding (level >= 4) would remain after exclusion."""
+    ct = ContentType.objects.get_for_model(resource)
+
+    if UserResourceBinding.objects.filter(
+        content_type=ct, object_id=resource.pk, role__level__gte=4
+    ).exists():
+        return True
+
+    grb_qs = GroupResourceBinding.objects.filter(content_type=ct, object_id=resource.pk)
+    if exclude_grb_pk:
+        grb_qs = grb_qs.exclude(pk=exclude_grb_pk)
+
+    return GroupMembership.objects.filter(
+        role__level__gte=4,
+        group__resource_bindings__in=grb_qs,
+    ).exists()
+
+
+def render_collaborators_partial(request, resource, add_url_name, revoke_url_name, error=None):
+    ctx = collaborators_context(request, resource, add_url_name, revoke_url_name)
+    ctx['error'] = error
+    return render(request, 'partials/collaborators.html', ctx)

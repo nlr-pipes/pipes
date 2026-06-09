@@ -6,8 +6,14 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'config_record_list' %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}">Configs</a></li>
-      <li class="breadcrumb-item active" aria-current="page">{% if record %}Config ({{ record.name }}){% else %}New Config{% endif %}</li>
+      {% if section == 'myspace' %}
+        <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'myspace_config_record_list' %}">Configs</a></li>
+      {% elif section == 'catalog' %}
+        <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'catalog_config_record_list' %}">Configs</a></li>
+      {% endif %}
+      <li class="breadcrumb-item active" aria-current="page">{% if record %}{{ record.name }}{% else %}New Config{% endif %}</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
@@ -18,7 +24,7 @@
 {% endblock extra_styles %}
 
 {% block left_sidebar %}
-  {% if request.GET.section == 'catalog' %}
+  {% if section == 'catalog' %}
     {% include "catalog-left-sidebar.html" %}
   {% else %}
     {% include "myspace-left-sidebar.html" %}
@@ -56,7 +62,7 @@
         <i class="fa-solid fa-trash me-1"></i>Delete
       </button>
       {% endif %}
-      <a href="{% url 'config_record_list' %}{% if request.GET.section %}?section={{ request.GET.section }}{% endif %}" class="btn btn-outline-secondary">
+      <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_list' %}{% else %}{% url 'myspace_config_record_list' %}{% endif %}" class="btn btn-outline-secondary">
         <i class="fa-solid fa-xmark me-1"></i>Cancel
       </a>
     </div>
@@ -75,7 +81,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-          <form method="post" action="{% url 'config_record_delete' record.pk %}">
+          <form method="post" action="{% if section == 'catalog' %}{% url 'catalog_config_record_delete' record.pk %}{% else %}{% url 'myspace_config_record_delete' record.pk %}{% endif %}">
             {% csrf_token %}
             <button type="submit" class="btn btn-danger btn-sm">
               <i class="fa-solid fa-trash me-1"></i>Delete
@@ -108,16 +114,20 @@
       <div class="col-lg-4">
 
         <div class="mb-4">
-          <label for="id_name" class="form-label fw-medium small">Name <span class="text-danger">*</span></label>
-          <input type="text" class="form-control" id="id_name" name="name"
-                 value="{{ name|default:'' }}" placeholder="e.g. Solar Integration Study" required
-                 {% if record and record.status == 'SUBMITTED' %}disabled{% endif %}>
+          <label class="form-label fw-medium small">Upload File</label>
+          <input type="file" class="d-none" id="id_config_file" name="config_file"
+                 accept=".toml,.json,.yaml,.yml">
+          <div class="file-upload-btn" id="file-upload-btn" onclick="document.getElementById('id_config_file').click()">
+            <i class="fa-solid fa-arrow-up-from-bracket me-2"></i>
+            <span id="file-upload-label">Choose a file&hellip;</span>
+          </div>
+          <div class="form-text">TOML, JSON, or YAML — auto-fills the editor.</div>
         </div>
 
         <div class="mb-4">
           <label class="form-label fw-medium small">Format <span class="text-danger">*</span></label>
           <div class="d-flex gap-2">
-            <input type="radio" class="fmt-radio" name="format" id="fmt_toml" value="TOML" {% if fmt == 'TOML' or not fmt %}checked{% endif %} autocomplete="off">
+            <input type="radio" class="fmt-radio" name="format" id="fmt_toml" value="TOML" {% if fmt == 'TOML' %}checked{% endif %} autocomplete="off">
             <label class="fmt-tile" for="fmt_toml">
               <i class="fa-solid fa-check fmt-check"></i>
               <span {% if record and record.format == 'TOML' %}class="fmt-origin-text" title="Original format"{% endif %}>TOML</span>
@@ -138,14 +148,10 @@
         </div>
 
         <div class="mb-4">
-          <label class="form-label fw-medium small">Upload File</label>
-          <input type="file" class="d-none" id="id_config_file" name="config_file"
-                 accept=".toml,.json,.yaml,.yml">
-          <div class="file-upload-btn" id="file-upload-btn" onclick="document.getElementById('id_config_file').click()">
-            <i class="fa-solid fa-arrow-up-from-bracket me-2"></i>
-            <span id="file-upload-label">Choose a file&hellip;</span>
-          </div>
-          <div class="form-text">TOML, JSON, or YAML — auto-fills the editor.</div>
+          <label for="id_name" class="form-label fw-medium small">Name <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="id_name" name="name"
+                 value="{{ name|default:'' }}" placeholder="e.g. Solar Integration Study" required
+                 {% if record and record.status == 'SUBMITTED' %}disabled{% endif %}>
         </div>
 
         <div class="row g-2 text-center mt-5">
@@ -248,7 +254,7 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          {% include "partials/config-record-collaborators.html" %}
+          {% include "partials/collaborators.html" %}
         </div>
       </div>
     </div>

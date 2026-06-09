@@ -3,3 +3,4 @@ from .EntityListView import EntityListView
 from .EntityOverviewView import EntityOverviewView
 from .EntityPipelineView import EntityPipelineView
 from .EntityTimelineView import EntityTimelineView
+from .MilestoneListView import MilestoneListView

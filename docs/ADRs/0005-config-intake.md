@@ -1,7 +1,7 @@
 # ADR 0005 — Config and Diagram Intake
 
 **Date:** 2026-05-12
-**Updated:** 2026-05-14 (revised state machine, save/submit contract, deletion rules, UI transport); 2026-05-15 (access control updated to reflect GroupMembership role model per ADR 0003); 2026-05-21 (aligned with ADR 0004 domain entity graph — targets are now `Entity` rows; `DiagramRecord` two-state machine; `ConfigRecord.family` field; deletion note via `pre_delete` signal on `Entity`)
+**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09
 **Status:** Accepted
 
 ---
@@ -39,7 +39,7 @@ ADR 0004). Provenance is tracked directly on the source records via the `entitie
 Default status on creation: `DRAFT`.
 
 Transitions:
-- `DRAFT → VALIDATED` — triggered by the "Save & Validate" action when the config parses and passes `ConfigValidator`. Reverts to `DRAFT` on subsequent save if validation fails.
+- `DRAFT → VALIDATED` — triggered by the "Save & Validate" action when the config parses and passes the family validator. Reverts to `DRAFT` on subsequent save if validation fails.
 - `VALIDATED → DRAFT` — triggered by re-saving a record whose content no longer passes validation.
 - `VALIDATED → SUBMITTED` — triggered by the Submit action. Irreversible. A `SUBMITTED` record may become deletable once all its entities have been deleted — see Section 10.
 
@@ -73,8 +73,9 @@ CodeMirror's syntax highlighting mode accordingly.
 schema and validator are used when the config is saved and submitted. This field mirrors
 `DiagramRecord.family`.
 
-The family value must match a directory under `pipes/registry/<family>/`. The UI populates
-the family dropdown from the available `ValidatorEntry` families registered in the database.
+The family value must match an active `Family` row in the database (synced from
+`pipes/family/contrib/<family>/registry.json` via the `sync_families` command). The UI
+populates the family dropdown from active `Family` rows.
 
 ### 4. Save vs. Submit
 
@@ -83,10 +84,10 @@ the family dropdown from the available `ValidatorEntry` families registered in t
 Two distinct actions on the creation/edit page:
 
 - **Save & Validate**: always persists the record first, then attempts full validation via
-  `ConfigValidator` for the record's family. If validation passes, status is set to
-  `VALIDATED`; if it fails, status is set (or kept) as `DRAFT`. A success or warning message
-  is shown to the user in either case. This is the only way to reach `VALIDATED` status
-  from the UI.
+  the family's validator (loaded via `get_validator_class(family)` from `pipes/family/utils.py`).
+  If validation passes, status is set to `VALIDATED`; if it fails, status is set (or kept)
+  as `DRAFT`. A success or warning message is shown to the user in either case. This is the
+  only way to reach `VALIDATED` status from the UI.
 - **Submit**: only enabled when the record is in `VALIDATED` status. Re-submission is blocked
   if the record is already `SUBMITTED` — update via config re-submission is deferred to a
   future ADR. Re-runs parse and validation, then within a single database transaction
@@ -102,10 +103,11 @@ external clients only (see REST API section below).
 Save and Submit are a single atomic operation. The caller posts raw config content; the API:
 
 1. Parses the content (TOML/JSON/YAML)
-2. Runs `ConfigValidator` for the specified family
+2. Runs the family validator (loaded via `get_validator_class(family)`)
 3. On success: within a single database transaction, saves `ConfigRecord` as `SUBMITTED`,
-   creates all target `Entity` + `EntityVersion` + `EntityRelationship` rows, and populates
-   `ConfigRecord.entities` with every entity created. Returns `201`.
+   creates all target `Entity` + `EntityVersion` + `EntityRelationship` rows, populates
+   `ConfigRecord.entities` with every entity created, and creates `CatalogEntry` records if
+   `ConfigRecord.is_catalog` is `True`. Returns `201`.
 4. On validation failure: rejects entirely — no `ConfigRecord` is saved, returns `400` with
    `{"errors": [...]}`. The caller must fix and repost.
 5. On entity creation failure: the transaction rolls back. Returns `400` with
@@ -126,8 +128,10 @@ all three formats (TOML, JSON, YAML).
 
 ### 5. Validation
 
-All validation logic lives in `pipes/config/validator.py` (`ConfigValidator`). Both the
-UI and the REST API call the same validator. Validation errors are:
+All validation logic lives in the family's validator class under
+`pipes/family/contrib/<family>/validators/`. The validator class is loaded dynamically via
+`get_validator_class(family)` in `pipes/family/utils.py`. Both the UI and the REST API call
+the same validator. Validation errors are:
 
 - **UI**: displayed inline below the CodeMirror editor as a list
 - **API**: returned as `{"errors": [...]}` with HTTP `400`
@@ -135,9 +139,10 @@ UI and the REST API call the same validator. Validation errors are:
 ### 6. Config File Structure and Target Entities
 
 Config files are validated by the family-specific validator in
-`pipes/registry/<family>/`. The config content describes an entity tree: a root entity and
-its downstream children (phases, models, datasets, or the family's equivalent concepts).
-A single config may describe multiple disconnected subgraphs — each with its own root entity.
+`pipes/family/contrib/<family>/validators/`. The config content describes an entity tree: a
+root entity and its downstream children (projectruns, models, datasets, or the family's
+equivalent concepts). A single config may describe multiple disconnected subgraphs — each
+with its own root entity.
 
 On submission, the validator produces a tree of validated entity data. The submit path
 creates:
@@ -234,16 +239,25 @@ The minimum role required for each action:
 | Delete `ConfigRecord` (DRAFT/VALIDATED, or SUBMITTED with `note` set) | Admin |
 | Submit `ConfigRecord` | Editor |
 
-### 9. Listing Pages
+### 9. Listing Pages and `is_catalog`
+
+`ConfigRecord.is_catalog` (Boolean, default `False`) is set at creation time based on
+which section of the UI the user is in (myspace vs. catalog). It is never derived from
+config content.
 
 `ConfigRecord`s are surfaced in two places:
 
-1. **Global myspace list** at `/myspace/config/` — shows all `ConfigRecord`s where the
-   requesting user has at least `Viewer` access, via either:
-   - An explicit `UserResourceBinding` or `GroupResourceBinding` on the `ConfigRecord`
-   - A `ConfigRecord.entities` M2M entry pointing to an entity the user can access
+1. **Myspace config list** at `/myspace/config/` — shows `ConfigRecord`s where:
+   - `is_catalog=False`, AND
+   - The requesting user has an explicit `UserResourceBinding` or `GroupResourceBinding`
+     on the `ConfigRecord`
 
-2. **Entity detail page** — read-only reference listing all `ConfigRecord`s and
+2. **Catalog config list** at `/catalog/config/` — shows `ConfigRecord`s where:
+   - `is_catalog=True`, AND
+   - The requesting user has an explicit `UserResourceBinding` or `GroupResourceBinding`
+     on the `ConfigRecord`
+
+3. **Entity detail page** — read-only reference listing all `ConfigRecord`s and
    `DiagramRecord`s that have this entity in their `entities` M2M.
 
 ### 10. `note` Field and Deletion Rules
@@ -314,12 +328,15 @@ GET  /api/config/<id>/               → Retrieve ConfigRecord (authenticated)
   entities created by submission.
 - `DiagramRecord.entities` M2M tracks all entities currently on the canvas.
 - `ConfigRecord` has `status` (`DRAFT` / `VALIDATED` / `SUBMITTED`), `note` (nullable text),
-  `data` (raw config content), and `family` (validator family) fields.
+  `data` (raw config content), `family` (validator family), and `is_catalog` (Boolean) fields.
+- `is_catalog` is set at creation time from the URL context (myspace vs. catalog section).
+  It is never modified after creation.
 - `DiagramRecord` has `status` (`DRAFT` / `SUBMITTED`) and `note` fields. No `VALIDATED`
   state — diagram saves write directly to the entity graph.
 - `ConfigRecord` and `DiagramRecord` are full RBAC resources: `UserResourceBinding`
   auto-created on save (creator gets Admin). Shared access via `GroupResourceBinding`.
-- The myspace config listing query unions explicit bindings with entity-based access via
-  `ConfigRecord.entities`.
+- The config listing query filters by `is_catalog` and explicit `UserResourceBinding` /
+  `GroupResourceBinding`. Entity-based access inference is not applied to the config listing.
+- When `is_catalog=True` and submit succeeds, a `CatalogEntry` is created for each entity.
 - The `pre_delete` signal on `Entity` checks and writes deletion notes on affected source
   records — implementation in `pipes/config/signals.py` and `pipes/diagram/signals.py`.

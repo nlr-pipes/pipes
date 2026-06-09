@@ -12,8 +12,8 @@ def make_role(name, level):
     return role
 
 
-def make_entity_with_milestones(family, kind, name, milestones=None, user=None):
-    e = Entity.objects.create(family=family, kind=kind, name=name, created_by=user)
+def make_project(name, milestones=None, user=None):
+    e = Entity.objects.create(family='default', kind='project', name=name, created_by=user)
     EntityVersion.objects.create(
         entity=e,
         version=1,
@@ -27,15 +27,18 @@ def make_entity_with_milestones(family, kind, name, milestones=None, user=None):
     return e
 
 
-class EntityAttributeListViewTest(TestCase):
+class MilestoneListViewTest(TestCase):
 
     def setUp(self):
         self.admin_role = make_role('Admin', 4)
         self.user = User.objects.create_user(username='u1', password='pass')
         self.other = User.objects.create_user(username='u2', password='pass')
-        self.url = reverse(
-            'entity_attribute_list',
-            kwargs={'family': 'default', 'kind': 'project', 'attr': 'milestones'},
+        self.url = reverse('milestone_list')
+
+    def _bind(self, user, entity):
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=user, content_type=ct, object_id=entity.pk, role=self.admin_role,
         )
 
     def test_requires_login(self):
@@ -47,93 +50,70 @@ class EntityAttributeListViewTest(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context['items'], [])
+        self.assertEqual(response.context['upcoming'], [])
+        self.assertEqual(response.context['completed'], [])
 
     def test_returns_only_accessible_entities(self):
-        milestones = [{'name': 'M1', 'date': '2026-01-01', 'description': 'First'}]
-        e_mine = make_entity_with_milestones('default', 'project', 'Mine', milestones, self.user)
-        e_other = make_entity_with_milestones('default', 'project', 'Other', milestones, self.other)
-
-        ct = ContentType.objects.get_for_model(Entity)
-        # Only bind e_mine to self.user
-        UserResourceBinding.objects.create(
-            user=self.user, content_type=ct, object_id=e_mine.pk, role=self.admin_role
-        )
+        milestones = [{'name': 'M1', 'date': '2099-01-01', 'description': 'Future'}]
+        e_mine = make_project('Mine', milestones, self.user)
+        e_other = make_project('Other', milestones, self.other)
+        self._bind(self.user, e_mine)
 
         self.client.force_login(self.user)
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 200)
-        entity_pks = {item['entity_pk'] for item in response.context['items']}
-        self.assertIn(e_mine.pk, entity_pks)
-        self.assertNotIn(e_other.pk, entity_pks)
+        all_pks = {m['entity_pk'] for m in response.context['upcoming'] + response.context['completed']}
+        self.assertIn(e_mine.pk, all_pks)
+        self.assertNotIn(e_other.pk, all_pks)
 
-    def test_attr_extraction_from_metadata(self):
+    def test_splits_upcoming_and_completed(self):
         milestones = [
-            {'name': 'M1', 'date': '2026-01-01', 'description': 'First milestone'},
-            {'name': 'M2', 'date': '2026-06-01', 'description': 'Second milestone'},
+            {'name': 'Past', 'date': '2000-01-01', 'description': 'Done'},
+            {'name': 'Future', 'date': '2099-01-01', 'description': 'Ahead'},
         ]
-        entity = make_entity_with_milestones('default', 'project', 'Test Project', milestones, self.user)
-
-        ct = ContentType.objects.get_for_model(Entity)
-        UserResourceBinding.objects.create(
-            user=self.user, content_type=ct, object_id=entity.pk, role=self.admin_role
-        )
+        entity = make_project('Test Project', milestones, self.user)
+        self._bind(self.user, entity)
 
         self.client.force_login(self.user)
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 200)
-        items = response.context['items']
+        self.assertEqual(len(response.context['upcoming']), 1)
+        self.assertEqual(response.context['upcoming'][0]['name'], 'Future')
+        self.assertEqual(len(response.context['completed']), 1)
+        self.assertEqual(response.context['completed'][0]['name'], 'Past')
 
-        # Two milestone items extracted
-        self.assertEqual(len(items), 2)
+    def test_date_normalized_to_yyyy_mm_dd(self):
+        milestones = [{'name': 'M1', 'date': '2099-06-15T00:00:00', 'description': ''}]
+        entity = make_project('Proj', milestones, self.user)
+        self._bind(self.user, entity)
 
-        # Each item has entity_pk and entity_name attached
-        for item in items:
-            self.assertEqual(item['entity_pk'], entity.pk)
-            self.assertEqual(item['entity_name'], 'Test Project')
-
-        # Items sorted by date
-        dates = [item['date'] for item in items]
-        self.assertEqual(dates, sorted(dates))
-
-        # Item data keys are correct
-        self.assertIn('name', items[0])
-        self.assertIn('description', items[0])
-        self.assertEqual(items[0]['name'], 'M1')
-        self.assertEqual(items[1]['name'], 'M2')
-
-    def test_context_contains_family_kind_attr(self):
         self.client.force_login(self.user)
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context['family'], 'default')
-        self.assertEqual(response.context['kind'], 'project')
-        self.assertEqual(response.context['attr'], 'milestones')
+        self.assertEqual(response.context['upcoming'][0]['date'], '2099-06-15')
+
+    def test_sorted_by_date(self):
+        milestones = [
+            {'name': 'B', 'date': '2099-06-01', 'description': ''},
+            {'name': 'A', 'date': '2099-03-01', 'description': ''},
+        ]
+        entity = make_project('Proj', milestones, self.user)
+        self._bind(self.user, entity)
+
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        names = [m['name'] for m in response.context['upcoming']]
+        self.assertEqual(names, ['A', 'B'])
 
     def test_no_version_entity_skipped(self):
-        # Entity with no EntityVersion — should not appear in items
-        entity = Entity.objects.create(
-            family='default', kind='project', name='No Version', created_by=self.user
-        )
-        ct = ContentType.objects.get_for_model(Entity)
-        UserResourceBinding.objects.create(
-            user=self.user, content_type=ct, object_id=entity.pk, role=self.admin_role
-        )
+        entity = Entity.objects.create(family='default', kind='project', name='No Version', created_by=self.user)
+        self._bind(self.user, entity)
 
         self.client.force_login(self.user)
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context['items'], [])
+        self.assertEqual(response.context['upcoming'], [])
+        self.assertEqual(response.context['completed'], [])
 
     def test_group_binding_grants_access(self):
-        """User with group binding can see attribute items."""
-        entity = Entity.objects.create(family='default', kind='project', name='Group Project', created_by=self.other)
-        EntityVersion.objects.create(
-            entity=entity,
-            version=1,
-            is_current=True,
-            metadata={'name': 'Group Project', 'milestones': [{'name': 'GM1', 'date': '2026-03-01'}]},
-        )
+        milestones = [{'name': 'GM1', 'date': '2099-03-01', 'description': ''}]
+        entity = make_project('Group Project', milestones, self.other)
         group = AccessGroup.objects.create(name='Test Group')
         GroupMembership.objects.create(group=group, user=self.user, role=self.admin_role)
         ct = ContentType.objects.get_for_model(Entity)
@@ -141,7 +121,5 @@ class EntityAttributeListViewTest(TestCase):
 
         self.client.force_login(self.user)
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 200)
-        items = response.context['items']
-        self.assertEqual(len(items), 1)
-        self.assertEqual(items[0]['name'], 'GM1')
+        self.assertEqual(len(response.context['upcoming']), 1)
+        self.assertEqual(response.context['upcoming'][0]['name'], 'GM1')

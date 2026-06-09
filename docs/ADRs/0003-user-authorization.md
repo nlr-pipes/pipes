@@ -50,7 +50,7 @@ everything I share with that group."
 
 ### AccessRole
 
-Predefined roles seeded via `initroles` management command. Level is an integer — higher means
+Predefined roles seeded via `sync_roles` management command. Level is an integer — higher means
 more privileges.
 
 | Role        | Level | Description                                      |
