@@ -8,6 +8,7 @@ from django.views import View
 
 from pipes.access.models import AccessRole, UserResourceBinding
 from pipes.access.utils import collaborators_context
+from pipes.catalog.models import CatalogEntry
 from pipes.config.models import ConfigRecord
 from pipes.config.parser import parse_config_content
 from pipes.config.views.ConfigRecordListView import _section_from_request
@@ -253,6 +254,15 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                         )
                     config_record.status = ConfigRecord.Status.SUBMITTED
                     config_record.save(update_fields=['status'])
+
+                    if config_record.is_catalog:
+                        CatalogEntry.objects.create(
+                            entity=entity,
+                            entity_version=EntityVersion.objects.get(entity=entity, is_current=True),
+                            catalog_version=1,
+                            published_by=request.user,
+                        )
+
                     messages.success(request, 'Config submitted and entity created successfully.')
                     return redirect(_create_url(section, config_record.pk))
 
