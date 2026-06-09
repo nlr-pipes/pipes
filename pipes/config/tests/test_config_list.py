@@ -30,18 +30,20 @@ class ConfigRecordListViewTest(TestCase):
         config = self._make_config(self.owner)
         self._bind_user(self.viewer, config, 'Viewer')
         self.client.force_login(self.viewer)
-        response = self.client.get(reverse('config_record_list'))
+        response = self.client.get(reverse('myspace_config_record_list'))
         self.assertEqual(response.status_code, 200)
         self.assertIn(config, response.context['config_records'])
 
     def test_no_binding_hides_record(self):
         config = self._make_config(self.owner)
         self.client.force_login(self.outsider)
-        response = self.client.get(reverse('config_record_list'))
+        response = self.client.get(reverse('myspace_config_record_list'))
         self.assertEqual(response.status_code, 200)
         self.assertNotIn(config, response.context['config_records'])
 
-    def test_inferred_access_via_entities_m2m_surfaces_submitted_config(self):
+    def test_entity_binding_alone_does_not_surface_config(self):
+        """Access to an entity does NOT grant access to configs that reference it.
+        Config access is controlled exclusively via UserResourceBinding on ConfigRecord."""
         from pipes.domain.models import Entity
         from django.contrib.contenttypes.models import ContentType
         from pipes.access.models import AccessRole, UserResourceBinding
@@ -54,11 +56,12 @@ class ConfigRecordListViewTest(TestCase):
             user=self.viewer, content_type=ct_entity, object_id=entity.pk, role=viewer_role,
         )
         self.client.force_login(self.viewer)
-        response = self.client.get(reverse('config_record_list'))
+        response = self.client.get(reverse('myspace_config_record_list'))
         self.assertEqual(response.status_code, 200)
-        self.assertIn(config, response.context['config_records'])
+        # No explicit ConfigRecord binding — config must NOT appear
+        self.assertNotIn(config, response.context['config_records'])
 
     def test_unauthenticated_redirects_to_login(self):
-        response = self.client.get(reverse('config_record_list'))
+        response = self.client.get(reverse('myspace_config_record_list'))
         self.assertEqual(response.status_code, 302)
         self.assertIn('/account/login/', response['Location'])
