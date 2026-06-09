@@ -113,7 +113,7 @@
             {% if recent_projects %}
               <div class="project-list">
                 {% for entity in recent_projects %}
-                  <a href="{% url 'entity_overview' entity.pk %}" class="project-item text-decoration-none">
+                  <a href="{% url 'project_overview' entity.pk %}" class="project-item text-decoration-none">
                     <div class="project-avatar">
                       <i class="fa-solid fa-folder"></i>
                     </div>
@@ -163,7 +163,7 @@
                 <i class="fa-solid fa-flag text-success"></i>
                 Upcoming Milestones
               </h3>
-              <a href="{% url 'milestone_list' %}" class="btn btn-sm btn-outline-success">
+              <a href="{% url 'project_milestone_list' %}" class="btn btn-sm btn-outline-success">
                 View all <i class="fa-solid fa-arrow-right"></i>
               </a>
             </div>
@@ -172,7 +172,7 @@
             {% if upcoming_milestones %}
               <div class="milestone-list">
                 {% for ms in upcoming_milestones %}
-                  <a href="{% url 'entity_overview' ms.project_pk %}" class="milestone-item text-decoration-none">
+                  <a href="{% url 'project_overview' ms.project_pk %}" class="milestone-item text-decoration-none">
                     <div class="milestone-marker"></div>
                     <div class="milestone-content flex-grow-1">
                       <span class="milestone-name fw-semibold text-dark">{{ ms.name }}</span>

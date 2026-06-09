@@ -27,13 +27,13 @@ def make_project(name, milestones=None, user=None):
     return e
 
 
-class MilestoneListViewTest(TestCase):
+class ProjectMilestoneListViewTest(TestCase):
 
     def setUp(self):
         self.admin_role = make_role('Admin', 4)
         self.user = User.objects.create_user(username='u1', password='pass')
         self.other = User.objects.create_user(username='u2', password='pass')
-        self.url = reverse('milestone_list')
+        self.url = reverse('project_milestone_list')
 
     def _bind(self, user, entity):
         ct = ContentType.objects.get_for_model(Entity)

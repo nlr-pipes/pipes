@@ -28,7 +28,7 @@ def make_role(name, level):
     return role
 
 
-class EntityOverviewViewTest(TestCase):
+class ProjectOverviewViewTest(TestCase):
 
     def setUp(self):
         self.admin_role = make_role('Admin', 4)
@@ -39,7 +39,7 @@ class EntityOverviewViewTest(TestCase):
         UserResourceBinding.objects.create(
             user=self.user, content_type=ct, object_id=self.entity.pk, role=self.admin_role
         )
-        self.url = reverse('entity_overview', kwargs={'pk': self.entity.pk})
+        self.url = reverse('project_overview', kwargs={'pk': self.entity.pk})
         self.client.force_login(self.user)
 
     def test_returns_200(self):

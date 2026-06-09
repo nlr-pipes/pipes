@@ -4,5 +4,5 @@ from django.views.generic import TemplateView
 from pipes.domain.mixins import EntityContextMixin
 
 
-class EntityPipelineView(LoginRequiredMixin, EntityContextMixin, TemplateView):
-    template_name = 'entity-pipeline.html'
+class ProjectTimelineView(LoginRequiredMixin, EntityContextMixin, TemplateView):
+    template_name = 'project-timeline.html'

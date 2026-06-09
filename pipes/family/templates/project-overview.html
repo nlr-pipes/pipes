@@ -10,7 +10,7 @@
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
       <li class="breadcrumb-item"><a href="{{ list_url }}">{{ entity.kind|capfirst }}s</a></li>
-      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'entity_overview' entity.pk %}">{{ entity.current_version.metadata.name|default:entity.name }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'project_overview' entity.pk %}">{{ entity.kind|capfirst }} ({{ entity.current_version.metadata.name|default:entity.name }})</a></li>
     </ol>
   </nav>
 {% endblock sub_nav %}

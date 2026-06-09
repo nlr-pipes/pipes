@@ -7,7 +7,7 @@ from pipes.access.models import GroupResourceBinding, UserResourceBinding
 from pipes.domain.models import Entity
 
 
-class EntityListView(LoginRequiredMixin, ListView):
+class ProjectListView(LoginRequiredMixin, ListView):
     model = Entity
     template_name = 'project-list.html'
     context_object_name = 'entities'

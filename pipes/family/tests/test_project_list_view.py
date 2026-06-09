@@ -28,7 +28,7 @@ def make_role(name, level):
     return role
 
 
-class EntityListRBACTest(TestCase):
+class ProjectListViewTest(TestCase):
 
     def setUp(self):
         self.admin_role = make_role('Admin', 4)

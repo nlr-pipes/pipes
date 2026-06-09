@@ -52,7 +52,7 @@
     </div>
     <div class="d-flex gap-2">
       {% if linked_entity %}
-      <a href="{% url 'entity_overview' linked_entity.pk %}" class="btn" style="background-color:#0079C2;color:#fff;">
+      <a href="{% url 'project_overview' linked_entity.pk %}" class="btn" style="background-color:#0079C2;color:#fff;">
         <i class="fa-solid fa-arrow-right me-1"></i>Go to Project
       </a>
       {% endif %}

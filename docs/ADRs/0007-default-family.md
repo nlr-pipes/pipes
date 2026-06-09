@@ -17,10 +17,10 @@ with the codebase and defines six kinds: `project`, `projectrun`, `model`, `mode
 This ADR documents:
 
 1. The `default` family registration and kind definitions
-2. The entity listing page — URL, layout, RBAC filter, search, pagination
-3. The entity overview page — URL, layout, collaborators, RBAC
-4. The left sidebar — family-driven navigation via `FamilyKind`
-5. URL redirect shims for legacy `/myspace/projects/` and `/myspace/milestones/` paths
+2. The project listing page — URL, layout, RBAC filter, search, pagination
+3. The project overview page — URL, layout, collaborators, RBAC
+4. The project left sidebar — static navigation template
+5. Additional views: pipeline, timeline, milestone list
 
 ---
 
@@ -59,19 +59,19 @@ Schemas live in `pipes/family/contrib/default/schemas/`. Shared base types (e.g.
 
 ---
 
-### 2. Entity Listing Page
+### 2. Project Listing Page
 
-**URL:** `GET /myspace/entities/<family>/<kind>/`
-**View:** `pipes.family.views.EntityListView`
-**Template:** `pipes/family/templates/entity-list.html`
-**URL name:** `entity_list`
+**URL:** `GET /myspace/projects/`
+**View:** `pipes.family.views.ProjectListView`
+**Template:** `pipes/family/templates/project-list.html`
+**URL name:** `project_list`
 
-The URL accepts `family` and `kind` as path parameters, making the view work for any
-registered family and kind — not just `default/project`.
+The view is scoped to `family='default'` and `kind='project'` via `kwargs` in the URL
+configuration. Left sidebar: `myspace-left-sidebar.html`.
 
 #### Layout
 
-Standard three-column layout from `base.html`. Breadcrumb: `MySpace / <kind plural>`.
+Standard three-column layout from `base.html`. Breadcrumb: `MySpace / Projects`.
 Left sidebar: `myspace-left-sidebar.html`.
 
 Main content:
@@ -85,7 +85,7 @@ Main content:
 
 #### RBAC Filter
 
-`EntityListView._accessible_entities(user, family, kind)` returns only entities the user
+`ProjectListView._accessible_entities(user, family, kind)` returns only entities the user
 has at least `Viewer` access to:
 
 - Direct `UserResourceBinding` on the `Entity`
@@ -106,12 +106,12 @@ Each group name links to `access_group_detail`.
 
 ---
 
-### 3. Entity Overview Page
+### 3. Project Overview Page
 
-**URL:** `GET /entity/<pk>/overview/`
-**View:** `pipes.family.views.EntityOverviewView`
-**Template:** `pipes/family/templates/entity-overview.html`
-**URL name:** `entity_overview`
+**URL:** `GET /project/<pk>/overview/`
+**View:** `pipes.family.views.ProjectOverviewView`
+**Template:** `pipes/family/templates/project-overview.html`
+**URL name:** `project_overview`
 
 #### Breadcrumb
 
@@ -124,8 +124,8 @@ is marked `aria-current="page"`.
 
 #### Layout
 
-Standard three-column layout. Left sidebar: `entity-left-sidebar.html` (family-driven,
-see §5). Main content: two-column grid (`col-lg-8` / `col-lg-4`).
+Standard three-column layout. Left sidebar: `project-left-sidebar.html` (static, see §4).
+Main content: two-column grid (`col-lg-8` / `col-lg-4`).
 
 **Page header** (full width):
 - Entity name as `h4 fw-semibold` with inline status badges:
@@ -178,74 +178,54 @@ collaborators partial (`partials/entity-collaborators.html`):
 
 ---
 
-### 4. Family-Driven Left Sidebar
+### 4. Project Left Sidebar
 
-**Template:** `pipes/family/templates/entity-left-sidebar.html`
+**Template:** `pipes/family/templates/project-left-sidebar.html`
 
-The sidebar is built dynamically from `FamilyKind` rows for the current entity's family,
-passed via `ctx['nav_items']` from `EntityOverviewView` (and `EntityAttributeListView`).
+The project left sidebar is a static template included in all project sub-pages
+(`project-overview.html`, `project-pipeline.html`, `project-timeline.html`). It renders
+three sections — **Current Project**, **Modeling**, and **Data** — each as a Bootstrap
+nav-pills list.
 
-`_nav_items_for_family(family)` queries `FamilyKind.objects.filter(family=family)` and
-builds a list of dicts:
+The only working link is **Overview**, which resolves to `project_overview` using
+`entity.pk` from the view context. All other links point to `#` until their views are
+implemented. Active state is set via `request.resolver_match.url_name` comparison in the
+template — no context variable needed from the view.
 
-```python
-{
-    'family': family,
-    'kind': fk.kind,
-    'label': fk.label or fk.kind,
-    'label_plural': fk.label_plural or fk.label or fk.kind,
-    'icon': fk.icon or '',
-    'attrs': [],
-}
-```
+The sidebar groups are:
 
-Each nav item links to `entity_list` for that `(family, kind)`. The active item is
-highlighted when `item.kind == entity.kind`. Sub-items (`attrs`) link to
-`entity_attribute_list` for cross-entity attribute views (e.g. milestones).
+| Section | Items |
+|---------|-------|
+| Current Project | Overview, Pipeline, Project Runs, Timeline, Teams |
+| Modeling | Models, CoSimulations, Model Runs, CoSimulation Runs, Handoffs |
+| Data | Datasets, Tasks |
 
-Adding or renaming a kind in `registry.json` and re-running `sync_families` automatically
-updates the sidebar for all families — no template changes required.
+No `nav_items` context variable is passed from any view — the sidebar is self-contained.
 
 ---
 
 ### 5. Additional Views
 
-**Pipeline:** `GET /entity/<pk>/pipeline/` — `EntityPipelineView`, template
-`entity-pipeline.html`. Renders the entity's DAG pipeline diagram.
+**Pipeline:** `GET /project/<pk>/pipeline/` — `ProjectPipelineView`, template
+`project-pipeline.html`, URL name `entity_pipeline`. Renders the project's DAG pipeline diagram.
 
-**Timeline:** `GET /entity/<pk>/timeline/` — `EntityTimelineView`, template
-`entity-timeline.html`. Renders the entity's milestone timeline.
+**Timeline:** `GET /project/<pk>/timeline/` — `ProjectTimelineView`, template
+`project-timeline.html`, URL name `entity_timeline`. Renders the project's milestone timeline.
 
-**Attribute List:** `GET /myspace/entities/<family>/<kind>/<attr>/` —
-`EntityAttributeListView`. Renders a cross-entity list of a specific metadata array
-attribute (e.g. all `milestones` across projects).
-
-Both pipeline and timeline use `EntityContextMixin` to resolve `entity` from a `?k=<pk>`
-query parameter.
-
----
-
-### 6. URL Redirect Shims
-
-Legacy URL paths are preserved as permanent redirects to avoid breaking existing bookmarks:
-
-| Legacy URL | Redirects to |
-|---|---|
-| `/myspace/projects/` | `/myspace/entities/default/project/` |
-| `/myspace/milestones/` | `/myspace/entities/default/project/milestones/` |
-
-These are `RedirectView`s defined in `pipes/domain/urls.py` using `reverse_lazy`.
+**Milestone List:** `GET /myspace/milestones/` — `ProjectMilestoneListView`, template
+`milestone-list.html`, URL name `project_milestone_list`. Lists all milestones across projects
+the user has access to, split into upcoming and completed.
 
 ---
 
 ## Consequences
 
-- `EntityListView` and `EntityOverviewView` are fully generic — the same views serve all
-  families and kinds. Family-specific rendering is achieved by overriding templates in
-  `pipes/family/contrib/<family>/templates/` and relying on Django's template loader
-  precedence.
-- The left sidebar reflects the live DB state of `FamilyKind`. A `sync_families` run is
-  required after changing `registry.json`.
+- `ProjectListView` and `ProjectOverviewView` are scoped to `family='default'` and
+  `kind='project'`. Other entity kinds (projectrun, model, etc.) will have their own
+  dedicated views and templates when implemented.
+- The project left sidebar (`project-left-sidebar.html`) is static — no `nav_items`
+  context variable or DB query required. New sidebar links are added directly to the
+  template when their views are implemented.
 - `Entity.is_active` and `Entity.is_public` are rendered as display-only badges. Toggling
   via the UI is deferred.
 - Create, update, and delete flows for individual entity kinds are deferred; they are

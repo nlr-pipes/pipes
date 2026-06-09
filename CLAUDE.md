@@ -64,17 +64,17 @@ pipes/
 │   │   ├── templates/          # diagram-create.html
 │   │   └── views/              # DiagramRecordCreateView
 │   ├── docs/                   # Wagtail CMS documentation pages (served at /docs/)
-│   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + all domain views/templates
-│   │   ├── static/css/         # domain.css
-│   │   ├── templates/          # entity-list.html, entity-overview.html, entity-left-sidebar.html, etc.
-│   │   └── views/              # EntityListView, EntityOverviewView, EntityAttributeListView, EntityPipelineView, EntityTimelineView, EntityContextMixin
-│   ├── family/                 # Family + FamilyKind DB models; family contrib packages
+│   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + domain DB layer
+│   │   └── static/css/         # domain.css
+│   ├── family/                 # Family + FamilyKind DB models; family contrib packages; project views/templates
 │   │   ├── common/             # Shared base schemas and validators
 │   │   ├── contrib/
 │   │   │   ├── default/        # PIPES built-in family: registry.json, schemas/, validators/
 │   │   │   └── ifact/          # IFACT contrib family: registry.json, schemas/, validators/, templates/, views/
 │   │   ├── management/commands/  # sync_families
-│   │   ├── tests/              # test_default_validator.py, test_sync_families.py
+│   │   ├── templates/          # project-list.html, project-overview.html, project-pipeline.html, project-timeline.html, milestone-list.html, project-left-sidebar.html
+│   │   ├── tests/              # test_default_validator.py, test_sync_families.py, test_project_list_view.py, test_project_overview_view.py, test_project_milestone_list_view.py
+│   │   ├── views/              # ProjectListView, ProjectOverviewView, ProjectPipelineView, ProjectTimelineView, ProjectMilestoneListView
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind) — dynamic validator loading via Family.validator
 │   ├── home/                   # Landing/home page
 │   └── myspace/                # User personal dashboard (active work, projects, milestones)
@@ -268,7 +268,7 @@ management section. Each section of the app has its own left sidebar template:
 | Section | Sidebar template |
 |---------|-----------------|
 | MySpace (projects, sources) | `myspace-left-sidebar.html` |
-| Project sub-pages | `project-left-sidebar.html` |
+| Project sub-pages (overview, pipeline, timeline, etc.) | `project-left-sidebar.html` — static template; no nav_items context variable |
 | Settings (access groups, roles) | `access-left-sidebar.html` |
 
 #### Container Size
@@ -382,7 +382,7 @@ After ADR file created or name updated, please update the table below.
 | 0004 | `docs/ADRs/0004-domain-entity.md` | Domain entity graph in `pipes/domain` — `Entity` + `EntityVersion` + `EntityRelationship`; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL CTEs; config and diagram as dual interfaces; `DiagramRecord` stores layout only; `CatalogEntry` links to `EntityVersion` |
 | 0005 | `docs/ADRs/0005-config-intake.md` | Config and diagram intake — `ConfigRecord` state machine, `is_catalog` field, save/submit contract, `ConfigRecord.entities` M2M provenance, RBAC, deletion note via `pre_delete` signal on `Entity`, UI/API design |
 | 0006 | `docs/ADRs/0006-family-contrib.md` | Validator registry in `pipes/family` — `Family` + `FamilyKind` models; family subdirectories under `contrib/` for schemas and validators; `sync_families` command |
-| 0007 | `docs/ADRs/0007-default-family.md` | Default family — kind definitions, entity listing page (RBAC filter, search, pagination), entity overview page (info table, status badges, collaborators modal), family-driven left sidebar via FamilyKind, URL redirect shims |
+| 0007 | `docs/ADRs/0007-default-family.md` | Default family — kind definitions, project listing page (`/myspace/projects/`, RBAC filter, search, pagination), project overview page (`/project/<pk>/overview/`, info table, status badges, collaborators modal), static project left sidebar, pipeline/timeline/milestone list views |
 
 
 ## 5. Agent Skills

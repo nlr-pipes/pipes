@@ -39,7 +39,7 @@
         <i class="fa-solid fa-magnifying-glass text-muted"></i>
       </button>
       {% if q %}
-        <a href="{% url 'entity_list' family kind %}" class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
+        <a href="{% url 'project_list' %}" class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
       {% endif %}
     </div>
   </form>
@@ -69,7 +69,7 @@
         </thead>
         <tbody>
           {% for entity in entities %}
-          {% url 'entity_overview' entity.pk as overview_url %}
+          {% url 'project_overview' entity.pk as overview_url %}
           <tr>
             <td class="ps-4 fw-medium text-truncate">
               <a href="{% if overview_url %}{{ overview_url }}{% else %}#{% endif %}">{{ entity.current_version.metadata.name|default:entity.name }}</a>
@@ -132,7 +132,7 @@
       <i class="fa-regular fa-folder-open fa-2x text-muted mb-3"></i>
       {% if q %}
         <p class="text-muted mb-3">No {{ kind }}s match "<strong>{{ q }}</strong>".</p>
-        <a href="{% url 'entity_list' family kind %}" class="btn btn-outline-secondary">Clear search</a>
+        <a href="{% url 'project_list' %}" class="btn btn-outline-secondary">Clear search</a>
       {% else %}
         <p class="text-muted mb-3">No {{ kind }}s found.</p>
       {% endif %}

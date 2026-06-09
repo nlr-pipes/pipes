@@ -1,21 +1,84 @@
 {% load static %}
-{% if nav_items %}
-<div class="d-flex flex-column gap-1 py-2">
-  {% with active_kind=entity.kind|default:kind %}
-  {% for item in nav_items %}
-    <a href="{% url 'entity_list' item.family item.kind %}"
-       class="nav-link px-3 py-2 rounded {% if item.kind == active_kind and not attr %}fw-semibold text-primary{% else %}text-body-secondary{% endif %}"
-       title="{{ item.label }}">
-      <i class="fa-solid {{ item.icon }} me-2"></i>{{ item.label }}
-    </a>
-    {% for sub in item.attrs %}
-    <a href="{% url 'entity_attribute_list' item.family item.kind sub.attr %}"
-       class="nav-link px-4 py-1 rounded {% if item.kind == active_kind and sub.attr == attr %}fw-semibold text-primary{% else %}text-body-secondary{% endif %} small"
-       title="{{ sub.label }}">
-      <i class="fa-solid {{ sub.icon }} me-2"></i>{{ sub.label }}
-    </a>
-    {% endfor %}
-  {% endfor %}
-  {% endwith %}
+<div class="p-2 small">
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    Current Project
+  </h5>
+  <ul class="nav nav-pills flex-column">
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_overview' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_overview' %}active{% endif %}" title="Overview" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-house"></i><span class="nav-label">Overview</span>
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_pipeline' %}active{% endif %}" title="Pipeline" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-sitemap"></i><span class="nav-label">Pipeline</span>
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_projectrun_list' %}active{% endif %}" title="Project Runs" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-bars-staggered"></i><span class="nav-label">Project Runs</span>
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_timeline' %}active{% endif %}" title="Timeline" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-regular fa-calendar-days"></i><span class="nav-label">Timeline</span>
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_team_list' %}active{% endif %}" title="Teams" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-user-group"></i><span class="nav-label">Teams</span>
+      </a>
+    </li>
+  </ul>
+
+  <hr class="my-4">
+
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    Modeling
+  </h5>
+  <ul class="nav nav-pills flex-column">
+    <li class="nav-item mb-1">
+      <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_model_list' %}active{% endif %}" title="Models" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-cubes"></i><span class="nav-label">Models</span>
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_cosimulation_list' %}active{% endif %}" title="CoSimulations" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-network-wired"></i><span class="nav-label">CoSimulations</span>
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_modelrun_list' %}active{% endif %}" title="Model Runs" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-gear"></i><span class="nav-label">Model Runs</span>
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_cosimulationrun_list' %}active{% endif %}" title="CoSimulation Runs" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-gears"></i><span class="nav-label">CoSimulation Runs</span>
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_handoff_list' %}active{% endif %}" title="Handoffs" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-handshake"></i><span class="nav-label">Handoffs</span>
+      </a>
+    </li>
+  </ul>
+
+  <hr class="my-4">
+
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    Data
+  </h5>
+  <ul class="nav nav-pills flex-column">
+    <li class="nav-item mb-1">
+      <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_dataset_list' %}active{% endif %}" title="Datasets" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-table-list"></i><span class="nav-label">Datasets</span>
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_task_list' %}active{% endif %}" title="Tasks" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-list-ul"></i><span class="nav-label">Tasks</span>
+      </a>
+    </li>
+  </ul>
 </div>
-{% endif %}

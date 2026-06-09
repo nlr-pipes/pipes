@@ -6,7 +6,6 @@ from django.views.generic import TemplateView
 
 from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.domain.models import Entity
-from pipes.family.views.EntityOverviewView import _nav_items_for_family
 
 
 def _normalize_date(value):
@@ -16,7 +15,7 @@ def _normalize_date(value):
     return value or ''
 
 
-class MilestoneListView(LoginRequiredMixin, TemplateView):
+class ProjectMilestoneListView(LoginRequiredMixin, TemplateView):
     template_name = 'milestone-list.html'
 
     def get_context_data(self, **kwargs):
@@ -47,7 +46,6 @@ class MilestoneListView(LoginRequiredMixin, TemplateView):
         )
         ctx['family'] = 'default'
         ctx['kind'] = 'project'
-        ctx['nav_items'] = _nav_items_for_family('default')
         ctx['entity'] = None
         return ctx
 

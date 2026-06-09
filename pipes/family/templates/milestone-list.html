@@ -50,10 +50,10 @@
         {% for m in upcoming %}
         <tr>
           <td>{{ m.date }}</td>
-          <td class="text-truncate"><a href="{% url 'entity_overview' m.entity_pk %}">{{ m.entity_name }}</a></td>
+          <td class="text-truncate"><a href="{% url 'project_overview' m.entity_pk %}">{{ m.entity_name }}</a></td>
           <td class="fw-medium text-truncate">{{ m.name }}</td>
           <td class="text-muted text-truncate">{{ m.description }}</td>
-          <td><a href="{% url 'entity_overview' m.entity_pk %}" class="btn btn-sm btn-outline-secondary" title="View project"><i class="fa-solid fa-arrow-up-right-from-square"></i></a></td>
+          <td><a href="{% url 'project_overview' m.entity_pk %}" class="btn btn-sm btn-outline-secondary" title="View project"><i class="fa-solid fa-arrow-up-right-from-square"></i></a></td>
         </tr>
         {% endfor %}
       </tbody>
@@ -89,10 +89,10 @@
         {% for m in completed %}
         <tr>
           <td class="text-muted">{{ m.date }}</td>
-          <td class="text-muted text-truncate"><a href="{% url 'entity_overview' m.entity_pk %}" class="text-muted">{{ m.entity_name }}</a></td>
+          <td class="text-muted text-truncate"><a href="{% url 'project_overview' m.entity_pk %}" class="text-muted">{{ m.entity_name }}</a></td>
           <td class="text-muted text-truncate">{{ m.name }}</td>
           <td class="text-muted text-truncate">{{ m.description }}</td>
-          <td><a href="{% url 'entity_overview' m.entity_pk %}" class="btn btn-sm btn-outline-secondary" title="View project"><i class="fa-solid fa-arrow-up-right-from-square"></i></a></td>
+          <td><a href="{% url 'project_overview' m.entity_pk %}" class="btn btn-sm btn-outline-secondary" title="View project"><i class="fa-solid fa-arrow-up-right-from-square"></i></a></td>
         </tr>
         {% endfor %}
       </tbody>

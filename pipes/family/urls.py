@@ -1,29 +1,24 @@
 from django.urls import path
 
 from pipes.family.views import (
-    EntityAttributeListView,
-    EntityListView,
-    EntityOverviewView,
-    EntityPipelineView,
-    EntityTimelineView,
-    MilestoneListView,
+    ProjectListView,
+    ProjectOverviewView,
+    ProjectPipelineView,
+    ProjectTimelineView,
+    ProjectMilestoneListView,
 )
 
 
 urlpatterns = [
     path("myspace/projects/",
-         EntityListView.as_view(), name="project_list",
+         ProjectListView.as_view(), name="project_list",
          kwargs={'family': 'default', 'kind': 'project'}),
     path("myspace/milestones/",
-         MilestoneListView.as_view(), name="milestone_list"),
-    path("myspace/entities/<str:family>/<str:kind>/",
-         EntityListView.as_view(), name="entity_list"),
-    path("myspace/entities/<str:family>/<str:kind>/<str:attr>/",
-         EntityAttributeListView.as_view(), name="entity_attribute_list"),
-    path("entity/<int:pk>/overview/",
-         EntityOverviewView.as_view(), name="entity_overview"),
-    path("entity/<int:pk>/pipeline/",
-         EntityPipelineView.as_view(), name="entity_pipeline"),
-    path("entity/<int:pk>/timeline/",
-         EntityTimelineView.as_view(), name="entity_timeline"),
+         ProjectMilestoneListView.as_view(), name="project_milestone_list"),
+    path("project/<int:pk>/overview/",
+         ProjectOverviewView.as_view(), name="project_overview"),
+    path("project/<int:pk>/pipeline/",
+         ProjectPipelineView.as_view(), name="entity_pipeline"),
+    path("project/<int:pk>/timeline/",
+         ProjectTimelineView.as_view(), name="entity_timeline"),
 ]

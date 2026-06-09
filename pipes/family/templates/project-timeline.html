@@ -5,9 +5,9 @@
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
       {% if entity %}
-      {% url 'entity_overview' entity.pk as entity_overview_url %}
+      {% url 'project_overview' entity.pk as project_overview_url %}
       <li class="breadcrumb-item">
-        {% if entity_overview_url %}<a href="{{ entity_overview_url }}">{{ entity.name }}</a>{% else %}{{ entity.name }}{% endif %}
+        {% if project_overview_url %}<a href="{{ project_overview_url }}">{{ entity.name }}</a>{% else %}{{ entity.name }}{% endif %}
       </li>
       {% endif %}
       <li class="breadcrumb-item active">Timeline</li>
