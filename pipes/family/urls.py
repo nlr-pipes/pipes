@@ -7,6 +7,7 @@ from pipes.family.views import (
     ProjectPipelineView,
     ProjectTimelineView,
     ProjectMilestoneListView,
+    ProjectTeamListView,
 )
 
 
@@ -22,6 +23,8 @@ urlpatterns = [
          ProjectPipelineView.as_view(), name="entity_pipeline"),
     path("project/<int:pk>/timeline/",
          ProjectTimelineView.as_view(), name="entity_timeline"),
+    path("project/<int:pk>/teams/",
+         ProjectTeamListView.as_view(), name="project_team_list"),
     path("project/<int:pk>/delete/",
          ProjectDeleteView.as_view(), name="project_delete"),
 ]

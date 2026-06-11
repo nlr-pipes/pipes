@@ -3,4 +3,5 @@ from .ProjectListView import ProjectListView
 from .ProjectMilestoneListView import ProjectMilestoneListView
 from .ProjectOverviewView import ProjectOverviewView
 from .ProjectPipelineView import ProjectPipelineView
+from .ProjectTeamListView import ProjectTeamListView
 from .ProjectTimelineView import ProjectTimelineView
