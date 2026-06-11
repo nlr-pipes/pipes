@@ -15,7 +15,7 @@ def parse_config_content(content: str, fmt: str) -> tuple[dict, list[str]]:
 
     if fmt == 'TOML':
         stripped = content.lstrip()
-        if stripped.startswith(('{', '[')):
+        if stripped.startswith('{'):
             return {}, ['Content appears to be JSON. Please select JSON as the format.']
         try:
             return tomllib.loads(content), []
@@ -33,7 +33,7 @@ def parse_config_content(content: str, fmt: str) -> tuple[dict, list[str]]:
             return {}, ['YAML support requires PyYAML installed.']
         # JSON is valid YAML, but flag the mismatch so the user selects the right format
         stripped = content.lstrip()
-        if stripped.startswith(('{', '[')):
+        if stripped.startswith('{'):
             return {}, ['Content appears to be JSON. Please select JSON as the format.']
         try:
             return yaml.safe_load(content), []

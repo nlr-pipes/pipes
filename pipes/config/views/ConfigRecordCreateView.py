@@ -12,7 +12,7 @@ from pipes.catalog.models import CatalogEntry
 from pipes.config.models import ConfigRecord
 from pipes.config.parser import parse_config_content
 from pipes.config.views.ConfigRecordListView import _section_from_request
-from pipes.domain.models import Entity, EntityVersion
+from pipes.domain.models import Entity, EntityVersion, EntityRelationship
 from pipes.family.utils import get_validator_class
 
 
@@ -250,6 +250,14 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                         config_record.entities.add(e)
                         return e
 
+                    def _link(source, label, target):
+                        EntityRelationship.objects.create(
+                            source=source,
+                            target=target,
+                            label=label,
+                            created_by=request.user,
+                        )
+
                     # Project (root entity — gets Admin binding and optional CatalogEntry)
                     project_entity = _create_entity('project', vd['project'])
                     admin_role = AccessRole.objects.filter(name='Admin').first()
@@ -261,17 +269,36 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                             defaults={'role': admin_role},
                         )
 
-                    # Project runs
+                    # Project runs — project 'runs' project_run
+                    run_entities = {}
                     for pr in vd['project_runs']:
-                        _create_entity('project_run', pr)
+                        run_entity = _create_entity('project_run', pr)
+                        run_entities[pr.name] = run_entity
+                        _link(project_entity, 'runs', run_entity)
 
-                    # Models
-                    for m in vd['models']:
-                        _create_entity('model', m)
+                    # Models — project_run 'requires' model
+                    model_entities = {}
+                    for run_instance, model_instance in [
+                        (run, m)
+                        for run in vd['project_runs']
+                        for m in validator._run_models.get(run.name, [])
+                    ]:
+                        model_entity = _create_entity('model', model_instance)
+                        model_entities[model_instance.name] = model_entity
+                        _link(run_entities[run_instance.name], 'requires', model_entity)
 
-                    # Teams
+                    # Teams — team 'affiliated' model (via modeling_team name reference)
+                    team_entities = {}
                     for t in vd['teams']:
-                        _create_entity('team', t)
+                        team_entity = _create_entity('team', t)
+                        team_entities[t.name] = team_entity
+
+                    for model_instance, model_entity in model_entities.items():
+                        model_schema = next(
+                            (m for m in vd['models'] if m.name == model_instance), None
+                        )
+                        if model_schema and model_schema.modeling_team in team_entities:
+                            _link(team_entities[model_schema.modeling_team], 'affiliated', model_entity)
 
                     config_record.status = ConfigRecord.Status.SUBMITTED
                     config_record.save(update_fields=['status'])

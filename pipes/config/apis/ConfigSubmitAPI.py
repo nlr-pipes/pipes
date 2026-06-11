@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from pipes.config.models import ConfigRecord
 from pipes.config.parser import parse_config_content
-from pipes.domain.models import Entity, EntityVersion
+from pipes.domain.models import Entity, EntityVersion, EntityRelationship
 from pipes.family.utils import get_validator_class
 
 
@@ -42,7 +42,7 @@ class ConfigSubmitAPI(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        project = validator.validated_data['project']
+        vd = validator.validated_data
 
         try:
             with transaction.atomic():
@@ -54,22 +54,72 @@ class ConfigSubmitAPI(APIView):
                     created_by=request.user,
                     updated_by=request.user,
                 )
-                entity = Entity.objects.create(
-                    family=config_record.family,
-                    kind='project',
-                    name=project.name,
-                    created_by=request.user,
+                family = config_record.family
+
+                def _create_entity(kind, instance):
+                    e = Entity.objects.create(
+                        family=family,
+                        kind=kind,
+                        name=instance.name,
+                        created_by=request.user,
+                    )
+                    EntityVersion.objects.create(
+                        entity=e,
+                        version=1,
+                        schema_version='v1',
+                        metadata=instance.model_dump(mode='json'),
+                        is_current=True,
+                        created_by=request.user,
+                    )
+                    config_record.entities.add(e)
+                    return e
+
+                def _link(source, label, target):
+                    EntityRelationship.objects.create(
+                        source=source,
+                        target=target,
+                        label=label,
+                        created_by=request.user,
+                    )
+
+                # Project
+                project_entity = _create_entity('project', vd['project'])
+
+                # Project runs — project 'runs' project_run
+                run_entities = {}
+                for pr in vd['project_runs']:
+                    run_entity = _create_entity('project_run', pr)
+                    run_entities[pr.name] = run_entity
+                    _link(project_entity, 'runs', run_entity)
+
+                # Models — project_run 'requires' model
+                model_entities = {}
+                for run_instance, model_instance in [
+                    (run, m)
+                    for run in vd['project_runs']
+                    for m in validator._run_models.get(run.name, [])
+                ]:
+                    model_entity = _create_entity('model', model_instance)
+                    model_entities[model_instance.name] = model_entity
+                    _link(run_entities[run_instance.name], 'requires', model_entity)
+
+                # Teams — team 'affiliated' model
+                team_entities = {}
+                for t in vd['teams']:
+                    team_entity = _create_entity('team', t)
+                    team_entities[t.name] = team_entity
+
+                for model_instance, model_entity in model_entities.items():
+                    model_schema = next(
+                        (m for m in vd['models'] if m.name == model_instance), None
+                    )
+                    if model_schema and model_schema.modeling_team in team_entities:
+                        _link(team_entities[model_schema.modeling_team], 'affiliated', model_entity)
+
+                return Response(
+                    {'id': config_record.pk, 'entity_id': project_entity.pk},
+                    status=status.HTTP_201_CREATED,
                 )
-                EntityVersion.objects.create(
-                    entity=entity,
-                    version=1,
-                    schema_version='v1',
-                    metadata=project.model_dump(mode='json'),
-                    is_current=True,
-                    created_by=request.user,
-                )
-                config_record.entities.add(entity)
-                return Response({'id': config_record.pk, 'entity_id': entity.pk}, status=status.HTTP_201_CREATED)
 
         except Exception:
             return Response(
