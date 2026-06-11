@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/family.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project({{ entity.current_version.metadata.name|default:entity.name }})</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Teams</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "project/project-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid px-4 my-4">
+
+  <div class="mb-4">
+    <h4 class="mb-1 fw-semibold">Teams</h4>
+    <p class="text-muted small mb-0">Teams for Project({{ entity.current_version.metadata.name|default:entity.name }})</p>
+  </div>
+
+  {% if teams %}
+  <div class="table-responsive">
+    <table class="table k-table" style="table-layout:fixed;width:100%;">
+      <colgroup>
+        <col style="width:20%">
+        <col style="width:30%">
+        <col style="width:40%">
+        <col style="width:10%">
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Description</th>
+          <th scope="col">Affiliated Models</th>
+          <th scope="col"># Members</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for team in teams %}
+        <tr>
+          <td class="fw-medium text-truncate">{{ team.name }}</td>
+          <td class="text-muted text-truncate">{{ team.description|default:"—" }}</td>
+          <td>
+            {% if team.affiliated_models %}
+              {% for model in team.affiliated_models %}
+                <a href="#">{{ model.name }}</a>{% if not forloop.last %}, {% endif %}
+              {% endfor %}
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td>{{ team.member_count }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted small">No teams yet.</p>
+  {% endif %}
+
+</div>
+{% endblock %}
