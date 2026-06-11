@@ -38,6 +38,7 @@ def block_deletion_of_submitted_config(sender, instance, **kwargs):
 
 
 def _write_deletion_note_on_configs(entity):
+    """Write note when this is the last entity on a submitted config record."""
     note = f"All ingested entities deleted on {timezone.now().date()}"
     affected = entity.config_records.filter(status=ConfigRecord.Status.SUBMITTED, note__isnull=True)
     for config in affected:
@@ -46,8 +47,19 @@ def _write_deletion_note_on_configs(entity):
             config.save(update_fields=['note'])
 
 
+def _write_deletion_note_on_configs_force(entity):
+    """Write note immediately to all linked submitted config records (used for project deletion)."""
+    note = f"Project '{entity.name}' and all related entities deleted on {timezone.now().date()}"
+    entity.config_records.filter(
+        status=ConfigRecord.Status.SUBMITTED
+    ).update(note=note)
+
+
 def handle_entity_pre_delete_for_configs(sender, instance, **kwargs):
-    _write_deletion_note_on_configs(instance)
+    if instance.kind == 'project':
+        _write_deletion_note_on_configs_force(instance)
+    else:
+        _write_deletion_note_on_configs(instance)
 
 
 def _connect_entity_signal():
