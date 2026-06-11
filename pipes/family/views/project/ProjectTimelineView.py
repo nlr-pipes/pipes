@@ -74,7 +74,7 @@ class ProjectTimelineView(LoginRequiredMixin, View):
             if r_start and r_end:
                 tasks.append({
                     'id': f'run-{run.pk}',
-                    'name': f'[Run] {meta.get("name", run.name)}',
+                    'name': f'[Project Run] {meta.get("name", run.name)}',
                     'start': r_start,
                     'end': r_end,
                     'progress': 0,

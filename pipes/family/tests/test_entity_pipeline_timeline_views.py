@@ -105,6 +105,7 @@ class ProjectTimelineViewTest(TestCase):
         run_tasks = [t for t in tasks if t['id'] == f'run-{run.pk}']
         self.assertEqual(len(run_tasks), 1)
         self.assertEqual(run_tasks[0]['custom_class'], 'gantt-bar-run')
+        self.assertTrue(run_tasks[0]['name'].startswith('[Project Run]'))
         self.assertEqual(run_tasks[0]['start'], '2024-02-01')
 
     def test_tasks_json_contains_model_bar(self):
