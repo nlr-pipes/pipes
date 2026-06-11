@@ -1,6 +1,11 @@
 from django.test import TestCase
 
 from pipes.family.contrib.default.validators import DefaultValidator
+from pipes.family.contrib.default.validators.ProjectValidator import ProjectValidator
+from pipes.family.contrib.default.validators.ProjectRunValidator import ProjectRunValidator
+from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
+from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
+from pipes.family.contrib.default.schemas.project import ProjectSchemaV1
 
 
 VALID_PROJECT_DATA = {
@@ -73,8 +78,6 @@ class DefaultValidatorUnknownKindTest(TestCase):
         self.assertTrue(any('kind' in e for e in v.errors))
 
 
-from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
-
 VALID_TEAM = {
     'name': 'reeds_team',
     'description': 'ReEDS modeling team',
@@ -107,8 +110,6 @@ class TeamValidatorTest(TestCase):
         v = TeamValidator(data)
         self.assertFalse(v.validate())
 
-
-from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
 
 VALID_MODEL = {
     'name': 'reeds',
@@ -152,8 +153,6 @@ class ModelValidatorTest(TestCase):
         self.assertFalse(v.validate())
 
 
-from pipes.family.contrib.default.validators.ProjectValidator import ProjectValidator
-
 VALID_PROJECT = {
     'name': 'testproj',
     'title': 'Test Project',
@@ -196,4 +195,45 @@ class ProjectValidatorTest(TestCase):
     def test_empty_name_fails(self):
         data = {**VALID_PROJECT, 'name': ''}
         v = ProjectValidator(data)
+        self.assertFalse(v.validate())
+
+
+VALID_RUN = {
+    'name': 'run_1',
+    'description': 'First run',
+    'scheduled_start': '2024-02-01',
+    'scheduled_end': '2024-06-30',
+}
+
+VALID_PROJECT_INSTANCE = ProjectSchemaV1(
+    name='testproj',
+    owner={'first_name': 'Joe', 'last_name': 'Shmo', 'email': 'joe@example.com'},
+    scheduled_start='2024-01-01',
+    scheduled_end='2024-12-31',
+)
+
+
+class ProjectRunValidatorTest(TestCase):
+
+    def test_valid_run_passes(self):
+        v = ProjectRunValidator(VALID_RUN)
+        self.assertTrue(v.validate())
+        self.assertEqual(v.instance.name, 'run_1')
+
+    def test_start_after_end_fails(self):
+        data = {**VALID_RUN, 'scheduled_start': '2024-09-01', 'scheduled_end': '2024-02-01'}
+        v = ProjectRunValidator(data)
+        self.assertFalse(v.validate())
+        self.assertTrue(any('scheduled_start' in e for e in v.errors))
+
+    def test_missing_name_fails(self):
+        data = {**VALID_RUN}
+        del data['name']
+        v = ProjectRunValidator(data)
+        self.assertFalse(v.validate())
+
+    def test_missing_scheduled_start_fails(self):
+        data = {**VALID_RUN}
+        del data['scheduled_start']
+        v = ProjectRunValidator(data)
         self.assertFalse(v.validate())
