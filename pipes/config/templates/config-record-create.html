@@ -51,11 +51,14 @@
       <p class="text-muted small mb-0">{% if record %}View or edit this configuration record.{% else %}Upload or paste a TOML, JSON, or YAML configuration file.{% endif %}</p>
     </div>
     <div class="d-flex gap-2 align-items-center">
+      <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_list' %}{% else %}{% url 'myspace_config_record_list' %}{% endif %}" class="btn btn-outline-secondary">
+        <i class="fa-solid fa-arrow-left me-1"></i>Back
+      </a>
       {% if record %}
       <div class="dropdown">
         <button class="btn btn-outline-secondary dropdown-toggle" type="button"
                 data-bs-toggle="dropdown" aria-expanded="false">
-          <i class="fa-solid fa-gear me-1"></i>Actions
+          <i class="fa-solid fa-gear me-1" style="color:#0079C2;"></i>Actions
         </button>
         <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:220px;">
 
@@ -97,9 +100,6 @@
         </ul>
       </div>
       {% endif %}
-      <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_list' %}{% else %}{% url 'myspace_config_record_list' %}{% endif %}" class="btn btn-outline-secondary">
-        <i class="fa-solid fa-arrow-left me-1"></i>Back
-      </a>
     </div>
   </div>
 
