@@ -171,6 +171,57 @@
 
     <div class="col-lg-4">
 
+      <!-- Project Runs -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-transparent border-bottom">
+          <h6 class="mb-0 fw-semibold">
+            <i class="fa-solid fa-list-check me-2" style="color:#0079C2;"></i>Project Runs
+          </h6>
+          <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">
+            {{ project_runs|length }} run{{ project_runs|length|pluralize }} in this project
+          </p>
+        </div>
+        {% if project_runs %}
+        <div class="table-responsive">
+          <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Description</th>
+                <th scope="col" class="text-center">Models</th>
+                <th scope="col">Start</th>
+                <th scope="col">End</th>
+                <th scope="col"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for run in project_runs %}
+              <tr>
+                <td class="fw-medium">{{ run.meta.name|default:run.entity.name }}</td>
+                <td class="text-muted">{{ run.meta.description|default:"—"|truncatechars:60 }}</td>
+                <td class="text-center">{{ run.model_count }}</td>
+                <td>{{ run.meta.scheduled_start|slice:":10"|default:"—" }}</td>
+                <td>{{ run.meta.scheduled_end|slice:":10"|default:"—" }}</td>
+                <td>
+                  <a href="#" class="btn btn-sm btn-outline-secondary" title="View project run">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                  </a>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="card-body small">
+          <p class="text-muted mb-3">No project runs yet.</p>
+          <a href="#" class="btn btn-sm btn-outline-secondary disabled">
+            <i class="fa-solid fa-plus me-1"></i>Add Project Run
+          </a>
+        </div>
+        {% endif %}
+      </div>
+
       <!-- Sources -->
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-transparent border-bottom">
