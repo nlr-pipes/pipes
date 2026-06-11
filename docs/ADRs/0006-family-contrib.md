@@ -1,7 +1,7 @@
 # ADR 0006 — Family and Contrib Validators
 
 **Date:** 2026-05-19
-**Updated:** 2026-06-09
+**Updated:** 2026-06-09, 2026-06-11
 **Status:** Accepted
 
 ---
@@ -36,40 +36,37 @@ pipes/
 │   │       └── sync_families.py  # syncs registry.json files → Family + FamilyKind rows
 │   ├── utils.py                  # get_validator_class(family), get_kind_label(family, kind)
 │   ├── common/
-│   │   └── validator.py          # ValidationContext, ValidationResult
+│   │   ├── schemas.py            # Person, SourceCode (shared base types)
+│   │   └── validators.py         # BaseValidator (VALIDATE_PREFIX, context, instance)
 │   └── contrib/
 │       ├── default/              # PIPES built-in validator family
 │       │   ├── registry.json
 │       │   ├── schemas/
-│       │   │   ├── project/
-│       │   │   │   └── v1.py      # ProjectSchemaV1
-│       │   │   ├── project_run/
-│       │   │   │   └── v1.py      # ProjectRunSchemaV1
-│       │   │   ├── model/
-│       │   │   │   └── v1.py
-│       │   │   └── ...
+│       │   │   ├── project.py       # ProjectSchemaV1
+│       │   │   ├── project_run.py   # ProjectRunSchemaV1
+│       │   │   ├── model.py         # ModelSchemaV1
+│       │   │   ├── model_run.py     # ModelRunSchemaV1
+│       │   │   ├── dataset.py       # DatasetSchemaV1
+│       │   │   └── team.py          # TeamSchemaV1
 │       │   └── validators/
-│       │       ├── __init__.py
-│       │       └── DefaultValidator.py  # top-level validator dispatching on kind
-│       └── ifac/                 # example contrib family
+│       │       ├── __init__.py          # exports all validators
+│       │       ├── DefaultValidator.py  # orchestrator (not a BaseValidator subclass)
+│       │       ├── ProjectValidator.py
+│       │       ├── ProjectRunValidator.py
+│       │       ├── ModelValidator.py
+│       │       └── TeamValidator.py
+│       └── ifact/                # example contrib family
 │           ├── registry.json
 │           ├── schemas/
-│           │   ├── use_case/
-│           │   │   └── v1.py
-│           │   └── tool/
-│           │       └── v1.py
 │           └── validators/
-│               ├── __init__.py
 │               └── IfacValidator.py
 ```
 
 Import paths:
 ```python
 # Default schemas
-from pipes.family.contrib.default.schemas.project.v1 import ProjectSchemaV1
-
-# Contrib schemas
-from pipes.family.contrib.ifac.schemas.use_case.v1 import UseCaseSchemaV1
+from pipes.family.contrib.default.schemas.project import ProjectSchemaV1
+from pipes.family.contrib.default.schemas.project_run import ProjectRunSchemaV1
 
 # Load validator dynamically
 from pipes.family.utils import get_validator_class
@@ -121,17 +118,18 @@ rows. The `family` value is stable and must not be renamed once deployed.
 
 ```json
 {
-  "family": "default",
+  "name": "default",
   "display_name": "Default",
-  "description": "PIPES built-in family. Validates nested entity sections top-down.",
   "validator": "pipes.family.contrib.default.validators.DefaultValidator",
+  "version": "1.0.0",
   "kinds": [
-    {"kind": "project",    "label": "Project",     "label_plural": "Projects"},
-    {"kind": "project_run", "label": "Project Run",  "label_plural": "Project Runs"},
-    {"kind": "model",      "label": "Model",        "label_plural": "Models"},
-    {"kind": "dataset",    "label": "Dataset",      "label_plural": "Datasets"},
-    {"kind": "task",       "label": "Task",         "label_plural": "Tasks"},
-    {"kind": "cosimulation", "label": "Cosimulation", "label_plural": "Cosimulations"}
+    {"kind": "project",     "label": "Project",     "label_plural": "Projects"},
+    {"kind": "project_run", "label": "Project Run", "label_plural": "Project Runs"},
+    {"kind": "model",       "label": "Model",       "label_plural": "Models"},
+    {"kind": "model_run",   "label": "Model Run",   "label_plural": "Model Runs"},
+    {"kind": "dataset",     "label": "Dataset",     "label_plural": "Datasets"},
+    {"kind": "task",        "label": "Task",        "label_plural": "Tasks"},
+    {"kind": "team",        "label": "Team",        "label_plural": "Teams"}
   ]
 }
 ```
@@ -189,10 +187,11 @@ def get_kind_label(family: str, kind: str, plural: bool = False) -> str:
     return fk.label_plural if plural else fk.label
 ```
 
-### 6. `DefaultValidator` — Kind-Dispatching Validator
+### 6. `DefaultValidator` — Orchestrator
 
-`DefaultValidator` accepts `(data, kind)` and dispatches to the appropriate sub-validator.
-It does not dispatch on a `type` field in the config data.
+`DefaultValidator` is a standalone orchestrator (not a `BaseValidator` subclass). It
+accepts `(data, kind)` and validates all kinds present in the config file in hierarchy
+order, fail-fast. See ADR 0008 for the complete validator design.
 
 ```python
 # pipes/family/contrib/default/validators/DefaultValidator.py
@@ -202,17 +201,23 @@ class DefaultValidator:
         self.data = data
         self.kind = kind
         self.errors: list[str] = []
-        self.project: ProjectSchemaV1 | None = None
-        self.project_id: str | None = None
-        self.is_append_mode: bool = False
+        self.operation_mode: str = 'update' if data.get('project_id') else 'create'
+        self.validated_data: dict = {
+            'project':      None,
+            'project_runs': [],
+            'models':       [],
+            'teams':        [],
+        }
 
     def validate(self) -> bool:
-        self.errors.clear()
-        if self.kind == 'project':
-            return self._validate_project()
-        self.errors.append(f"Unsupported kind '{self.kind}' for default family.")
-        return False
+        # Validates in order, fail-fast:
+        # _validate_project → _validate_project_runs (+ models) → _validate_teams
+        # → _validate_run_dates_within_project → _validate_model_dates_within_run
+        ...
 ```
+
+Callers read results from `validator.validated_data` (dict of Pydantic instances) and
+`validator.operation_mode` (`'create'` or `'update'`).
 
 ### 7. Config Integration
 
@@ -243,7 +248,7 @@ the only kind currently supported for config intake.
 - `sync_families` runs at deploy time and is idempotent — safe to run multiple times.
 - Adding a new validator family requires only a new directory under `pipes/family/contrib/`
   with `registry.json`, schemas, and a validator class. No changes to any other app.
-- The `kind` vocabulary for the default family: `project`, `project_run`, `model`, `dataset`,
-  `task`, `cosimulation`.
+- The `kind` vocabulary for the default family: `project`, `project_run`, `model`,
+  `model_run`, `dataset`, `task`, `team`.
 - Contributors add a new contrib family by creating a sibling directory under
   `pipes/family/contrib/` and running `sync_families`.

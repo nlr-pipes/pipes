@@ -1,7 +1,7 @@
 # ADR 0005 — Config and Diagram Intake
 
 **Date:** 2026-05-12
-**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09
+**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11
 **Status:** Accepted
 
 ---
@@ -138,17 +138,26 @@ the same validator. Validation errors are:
 
 ### 6. Config File Structure and Target Entities
 
-Config files are validated by the family-specific validator in
-`pipes/family/contrib/<family>/validators/`. The config content describes an entity tree: a
-root entity and its downstream children (project_runs, models, datasets, or the family's
-equivalent concepts). A single config may describe multiple disconnected subgraphs — each
-with its own root entity.
+A single config file (TOML/JSON/YAML) describes a full project hierarchy in one document.
+The `default` family config has four top-level sections:
 
-On submission, the validator produces a tree of validated entity data. The submit path
-creates:
-- `Entity` + `EntityVersion(v1)` rows for each entity in the tree
-- `EntityRelationship` rows for each parent → child edge
-- Every created entity (root and all downstream) is added to `ConfigRecord.entities` M2M
+| Section | Kind created | Notes |
+|---------|-------------|-------|
+| `[project]` | `project` | Root entity; required |
+| `[[project_runs]]` | `project_run` | Zero or more; each may contain nested `[[project_runs.models]]` |
+| `[[project_runs.models]]` | `model` | Nested inside each project run |
+| `[[teams]]` | `team` | Zero or more; top-level, not nested under runs |
+
+On submission, `DefaultValidator` validates the full file in hierarchy order (see ADR 0008).
+The submit path creates one `Entity` + `EntityVersion(v1)` per validated kind instance:
+
+- One `project` entity (root — receives `UserResourceBinding` and optional `CatalogEntry`)
+- One `project_run` entity per `[[project_runs]]` entry
+- One `model` entity per `[[project_runs.models]]` entry (flat list across all runs)
+- One `team` entity per `[[teams]]` entry
+
+Every created entity is added to `ConfigRecord.entities` M2M. The total entity count is
+displayed in the success message.
 
 **Append mode:** If the config identifies an existing entity (e.g. via a top-level
 `entity_id` key), new child entities are appended to that entity. Append never modifies
@@ -337,6 +346,7 @@ GET  /api/config/<id>/               → Retrieve ConfigRecord (authenticated)
   auto-created on save (creator gets Admin). Shared access via `GroupResourceBinding`.
 - The config listing query filters by `is_catalog` and explicit `UserResourceBinding` /
   `GroupResourceBinding`. Entity-based access inference is not applied to the config listing.
-- When `is_catalog=True` and submit succeeds, a `CatalogEntry` is created for each entity.
+- When `is_catalog=True` and submit succeeds, a `CatalogEntry` is created for the root
+  `project` entity only.
 - The `pre_delete` signal on `Entity` checks and writes deletion notes on affected source
   records — implementation in `pipes/config/signals.py` and `pipes/diagram/signals.py`.

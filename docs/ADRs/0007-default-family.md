@@ -1,7 +1,7 @@
 # ADR 0007 — Default Family
 
 **Date:** 2026-06-04
-**Updated:** 2026-06-09
+**Updated:** 2026-06-09, 2026-06-11
 **Status:** Accepted
 
 ---
@@ -11,8 +11,8 @@
 PIPES uses `Entity(family, kind)` as the universal domain object (ADR 0004). The `family`
 field is a plain string that identifies which contrib package governs validation,
 labels, and UI for that entity. The `default` family is the PIPES built-in — it ships
-with the codebase and defines six kinds: `project`, `project_run`, `model`, `model_run`,
-`dataset`, and `task`.
+with the codebase and defines seven kinds: `project`, `project_run`, `model`, `model_run`,
+`dataset`, `task`, and `team`.
 
 This ADR documents:
 
@@ -39,23 +39,24 @@ and six `FamilyKind` rows:
   "validator": "pipes.family.contrib.default.validators.DefaultValidator",
   "version": "1.0.0",
   "kinds": [
-    {"kind": "project",  "label": "Project",     "label_plural": "Projects"},
-    {"kind": "project_run", "label": "Project Run",  "label_plural": "Project Runs"},
-    {"kind": "model",    "label": "Model",        "label_plural": "Models"},
-    {"kind": "model_run", "label": "Model Run",    "label_plural": "Model Runs"},
-    {"kind": "dataset",  "label": "Dataset",      "label_plural": "Datasets"},
-    {"kind": "task",     "label": "Task",         "label_plural": "Tasks"}
+    {"kind": "project",     "label": "Project",     "label_plural": "Projects"},
+    {"kind": "project_run", "label": "Project Run", "label_plural": "Project Runs"},
+    {"kind": "model",       "label": "Model",       "label_plural": "Models"},
+    {"kind": "model_run",   "label": "Model Run",   "label_plural": "Model Runs"},
+    {"kind": "dataset",     "label": "Dataset",     "label_plural": "Datasets"},
+    {"kind": "task",        "label": "Task",        "label_plural": "Tasks"},
+    {"kind": "team",        "label": "Team",        "label_plural": "Teams"}
   ]
 }
 ```
 
-The `DefaultValidator` (at `pipes/family/contrib/default/validators/DefaultValidator.py`)
-handles config intake, dispatching on `kind` (e.g. `kind='project'`), validating against
-`ProjectSchemaV1` (Pydantic) and enforcing business rules (e.g. `scheduled_start` before
-`scheduled_end`).
+`DefaultValidator` (at `pipes/family/contrib/default/validators/DefaultValidator.py`) is
+an orchestrator — not a `BaseValidator` subclass — that validates all kinds present in a
+single config file in hierarchy order, fail-fast. See ADR 0008 for the full validator design.
 
-Schemas live in `pipes/family/contrib/default/schemas/`. Shared base types (e.g.
-`PersonSchema`) live in `pipes/family/common/schemas.py`.
+Schemas live in `pipes/family/contrib/default/schemas/` as flat Python modules
+(`project.py`, `project_run.py`, `model.py`, `model_run.py`, `dataset.py`, `team.py`).
+Shared base types (`Person`, `SourceCode`) live in `pipes/family/common/schemas.py`.
 
 ---
 
@@ -221,8 +222,8 @@ the user has access to, split into upcoming and completed.
 ## Consequences
 
 - `ProjectListView` and `ProjectOverviewView` are scoped to `family='default'` and
-  `kind='project'`. Other entity kinds (project_run, model, etc.) will have their own
-  dedicated views and templates when implemented.
+  `kind='project'`. Other entity kinds (`project_run`, `model`, `team`, etc.) will have
+  their own dedicated views and templates when implemented.
 - The project left sidebar (`project-left-sidebar.html`) is static — no `nav_items`
   context variable or DB query required. New sidebar links are added directly to the
   template when their views are implemented.

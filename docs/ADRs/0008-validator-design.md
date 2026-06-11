@@ -212,10 +212,11 @@ Update-specific cross-kind rules are deferred to a future ADR.
 
 ## Consequences
 
-- `ConfigSubmitAPI` and `ConfigValidateAPI` access results via `validator.validated_data`
-  instead of `validator.project` and `validator.is_append_mode`
+- `ConfigSubmitAPI`, `ConfigValidateAPI`, and `ConfigRecordCreateView` access results via
+  `validator.validated_data` and `validator.operation_mode` — the old `validator.project`,
+  `validator.is_append_mode`, and `validator.project_id` attributes no longer exist
+- `ConfigRecordCreateView` submit path creates one `Entity` + `EntityVersion` per kind
+  present in `validated_data` (`project`, `project_run`, `model`, `team`)
 - `IfactValidator` is unaffected — it does not extend `BaseValidator`
-- Existing `_check_*` method names in the current `DefaultValidator` are removed;
-  replaced by the new structure
-- `BaseValidator.VALIDATE_PREFIX` replaces the old `CHECK_PREFIX`; any future
+- `BaseValidator.VALIDATE_PREFIX = '_validate_'` replaces the old `CHECK_PREFIX`; all
   contrib family sub-validators should follow the same `_validate_*` convention
