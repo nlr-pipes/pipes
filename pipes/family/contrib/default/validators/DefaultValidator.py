@@ -21,14 +21,6 @@ class DefaultValidator:
         }
         self._run_models: Dict[str, list] = {}
 
-        # Backward-compatible attributes
-        self.project_id: str = data.get('project_id') or ''
-        self.is_append_mode: bool = bool(data.get('project_id'))
-
-    @property
-    def project(self):
-        return self.validated_data['project']
-
     def validate(self) -> bool:
         self.errors.clear()
 
