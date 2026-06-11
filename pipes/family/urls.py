@@ -1,6 +1,7 @@
 from django.urls import path
 
 from pipes.family.views import (
+    ProjectDeleteView,
     ProjectListView,
     ProjectOverviewView,
     ProjectPipelineView,
@@ -21,4 +22,6 @@ urlpatterns = [
          ProjectPipelineView.as_view(), name="entity_pipeline"),
     path("project/<int:pk>/timeline/",
          ProjectTimelineView.as_view(), name="entity_timeline"),
+    path("project/<int:pk>/delete/",
+         ProjectDeleteView.as_view(), name="project_delete"),
 ]
