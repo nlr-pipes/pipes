@@ -71,3 +71,82 @@ class DefaultValidatorUnknownKindTest(TestCase):
         v = DefaultValidator({}, kind='unknown_kind')
         self.assertFalse(v.validate())
         self.assertTrue(any('kind' in e for e in v.errors))
+
+
+from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
+
+VALID_TEAM = {
+    'name': 'reeds_team',
+    'description': 'ReEDS modeling team',
+    'members': [
+        {'first_name': 'Alice', 'last_name': 'Smith', 'email': 'alice@nlr.gov'},
+    ],
+}
+
+
+class TeamValidatorTest(TestCase):
+
+    def test_valid_team_passes(self):
+        v = TeamValidator(VALID_TEAM)
+        self.assertTrue(v.validate())
+        self.assertEqual(v.instance.name, 'reeds_team')
+
+    def test_team_no_members_passes(self):
+        v = TeamValidator({'name': 'empty_team'})
+        self.assertTrue(v.validate())
+
+    def test_missing_name_fails(self):
+        v = TeamValidator({'members': []})
+        self.assertFalse(v.validate())
+
+    def test_member_invalid_email_fails(self):
+        data = {
+            'name': 'team1',
+            'members': [{'first_name': 'Bob', 'email': 'not-an-email'}],
+        }
+        v = TeamValidator(data)
+        self.assertFalse(v.validate())
+
+
+from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
+
+VALID_MODEL = {
+    'name': 'reeds',
+    'type': 'Capacity Expansion',
+    'description': 'ReEDS model',
+    'modeling_team': 'reeds_team',
+    'scheduled_start': '2024-02-01',
+    'scheduled_end': '2024-05-31',
+}
+
+
+class ModelValidatorTest(TestCase):
+
+    def test_valid_model_passes(self):
+        v = ModelValidator(VALID_MODEL)
+        self.assertTrue(v.validate())
+        self.assertEqual(v.instance.name, 'reeds')
+
+    def test_start_after_end_fails(self):
+        data = {**VALID_MODEL, 'scheduled_start': '2024-08-01', 'scheduled_end': '2024-03-01'}
+        v = ModelValidator(data)
+        self.assertFalse(v.validate())
+        self.assertTrue(any('scheduled_start' in e for e in v.errors))
+
+    def test_missing_name_fails(self):
+        data = {**VALID_MODEL}
+        del data['name']
+        v = ModelValidator(data)
+        self.assertFalse(v.validate())
+
+    def test_missing_modeling_team_fails(self):
+        data = {**VALID_MODEL}
+        del data['modeling_team']
+        v = ModelValidator(data)
+        self.assertFalse(v.validate())
+
+    def test_missing_type_fails(self):
+        data = {**VALID_MODEL}
+        del data['type']
+        v = ModelValidator(data)
+        self.assertFalse(v.validate())
