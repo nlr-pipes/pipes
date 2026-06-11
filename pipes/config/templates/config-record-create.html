@@ -105,7 +105,7 @@
 
   {% if record and record.status != 'SUBMITTED' %}
   <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header">
           <h6 class="modal-title" id="deleteModalLabel"><i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>Delete Config Record</h6>
@@ -283,7 +283,7 @@
   <div class="modal fade" id="collaboratorsModal" tabindex="-1" aria-labelledby="collaboratorsModalLabel" aria-hidden="true"
        x-data="{ changed: false }"
        @htmx:after-request.window="changed = true">
-    <div class="modal-dialog modal-dialog-scrollable" style="max-width:520px;">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:520px;">
       <div class="modal-content">
         <div class="modal-header">
           <h6 class="modal-title fw-semibold" id="collaboratorsModalLabel">
