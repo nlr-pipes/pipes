@@ -76,7 +76,7 @@ pipes/
 │   │   │   └── project/        # project-list.html, project-overview.html, project-pipeline.html, project-timeline.html, project-milestone-list.html, project-left-sidebar.html
 │   │   ├── tests/              # test_default_validator.py, test_sync_families.py, test_project_list_view.py, test_project_overview_view.py, test_project_milestone_list_view.py
 │   │   ├── views/
-│   │   │   └── project/        # ProjectListView, ProjectOverviewView, ProjectPipelineView, ProjectTimelineView, ProjectMilestoneListView
+│   │   │   └── project/        # ProjectListView, ProjectOverviewView, ProjectPipelineView, ProjectTimelineView, ProjectMilestoneListView, ProjectDeleteView
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind) — dynamic validator loading via Family.validator
 │   ├── home/                   # Landing/home page
 │   └── myspace/                # User personal dashboard (active work, projects, milestones)
@@ -106,8 +106,8 @@ All custom Django apps live under `pipes/` and are registered in `INSTALLED_APPS
 
 **Key domain apps:**
 - `domain` — `Entity`, `EntityVersion`, `EntityRelationship` models + all entity UI views and templates; single source of truth for all domain data regardless of family; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL recursive CTEs (see ADR 0004)
-- `config` — `ConfigRecord` model; TOML/JSON/YAML intake; `ConfigRecord.entities` M2M tracks all entities created by submission; state machine (DRAFT → VALIDATED → SUBMITTED); `post_delete` signal writes deletion note when all entities removed (see ADR 0005)
-- `family` — `Family` + `FamilyKind` DB models; `contrib/` subdirectories (`default/`, `ifact/`, ...) each housing `registry.json`, `schemas/`, `validators/`; `sync_families` management command upserts `Family` and `FamilyKind` rows from `registry.json`; `utils.get_validator_class(family)` loads validator via `Family.validator` dynamically; `utils.get_kind_label(family, kind)` resolves display labels via `FamilyKind` (see ADR 0006)
+- `config` — `ConfigRecord` model; TOML/JSON/YAML intake; `ConfigRecord.entities` M2M tracks all entities created by submission; state machine (DRAFT → VALIDATED → SUBMITTED); on submit redirects to new project overview page; `pre_delete` signal on project entity bulk-writes deletion note to linked `ConfigRecord`s; config page shows deletion note banner and Actions dropdown (Go to Project, Manage Access, Delete Config) (see ADR 0005)
+- `family` — `Family` + `FamilyKind` DB models; `contrib/` subdirectories (`default/`, `ifact/`, ...) each housing `registry.json`, `schemas/`, `validators/`; `sync_families` management command upserts `Family` and `FamilyKind` rows from `registry.json`; `utils.get_validator_class(family)` loads validator via `Family.validator` dynamically; `utils.get_kind_label(family, kind)` resolves display labels via `FamilyKind`; `ProjectDeleteView` deletes full entity subgraph via `downstream()` CTE (see ADR 0006, 0007)
 - `diagram` — `DiagramRecord` model (ReactFlow JSON blob) + editor view; `diagram.entities` M2M links to `Entity`
 - `catalog` — `CatalogEntry` model: versioned, immutable snapshots of a specific `EntityVersion` at publication time
 - `myspace` — user personal dashboard views
@@ -380,11 +380,11 @@ After ADR file created or name updated, please update the table below.
 |-----|------|-------------|
 | 0001 | `docs/ADRs/0001-domain-models.md` | Core entity vocabulary, relationships, domain layers |
 | 0002 | `docs/ADRs/0002-user-authentication.md` | Email-based login, self-service registration with email activation, AWS SES v2 email backend |
-| 0003 | `docs/ADRs/0003-user-authorization.md` | RBAC design — role at the membership level, `AccessGroup`, `GroupMembership`, `GroupResourceBinding`, `UserResourceBinding`, effective role resolution; Settings nav, access-left-sidebar, My Groups listing (all member groups, Manage button gated on Admin role), breadcrumb conventions |
+| 0003 | `docs/ADRs/0003-user-authorization.md` | RBAC design — role at the membership level, `AccessGroup`, `GroupMembership`, `GroupResourceBinding`, `UserResourceBinding` (creator auto-binding only, not displayed in collaborator list), effective role resolution; Settings nav, access-left-sidebar, My Groups listing |
 | 0004 | `docs/ADRs/0004-domain-entity.md` | Domain entity graph in `pipes/domain` — `Entity` + `EntityVersion` + `EntityRelationship`; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL CTEs; config and diagram as dual interfaces; `DiagramRecord` stores layout only; `CatalogEntry` links to `EntityVersion` |
-| 0005 | `docs/ADRs/0005-config-intake.md` | Config and diagram intake — `ConfigRecord` state machine, `is_catalog` field, save/submit contract, `ConfigRecord.entities` M2M provenance, RBAC, deletion note via `pre_delete` signal on `Entity`, UI/API design |
+| 0005 | `docs/ADRs/0005-config-intake.md` | Config and diagram intake — `ConfigRecord` state machine, submit redirects to project overview, multi-kind entity + `EntityRelationship` creation, Actions dropdown (Go to Project, Manage Access, Delete Config), deletion note banner when project deleted, RBAC |
 | 0006 | `docs/ADRs/0006-family-contrib.md` | Validator registry in `pipes/family` — `Family` + `FamilyKind` models; family subdirectories under `contrib/` for schemas and validators; `sync_families` command |
-| 0007 | `docs/ADRs/0007-default-family.md` | Default family — 7 kind definitions (`project`, `project_run`, `model`, `model_run`, `dataset`, `task`, `team`), project listing page (`/myspace/projects/`, RBAC filter, search, pagination), project overview page (`/project/<pk>/overview/`, info table, status badges, collaborators modal), static project left sidebar, pipeline/timeline/milestone list views |
+| 0007 | `docs/ADRs/0007-default-family.md` | Default family — 7 kind definitions, project listing, project overview (Project Runs card, Actions dropdown, delete confirmation modal with descendants tables), `ProjectDeleteView` (cascading subgraph deletion via `downstream()` CTE), static left sidebar, pipeline/timeline/milestone views |
 | 0008 | `docs/ADRs/0008-validator-design.md` | Validator design — `DefaultValidator` as orchestrator, per-kind sub-validators (`ProjectValidator`, `ProjectRunValidator`, `ModelValidator`, `TeamValidator`) extending `BaseValidator`, two-layer validation (Pydantic then domain rules), fail-fast sequencing, `validated_data` dict, `operation_mode`, cross-kind date containment rules, extensibility pattern |
 
 

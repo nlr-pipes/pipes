@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15 (role moved from GroupResourceBinding to GroupMembership; UserResourceBinding scoped to creator auto-binding only)
+**Updated:** 2026-05-15, 2026-06-11
 **Status:** Accepted
 
 ---
@@ -134,6 +134,13 @@ UserResourceBinding
 **Scope:** only ever written by application code (resource creation signal). Never written
 directly by a user through the UI or API. The creator's Admin binding ensures there is always
 at least one Admin on every resource without requiring a group to be created.
+
+**Not displayed in the collaborators list.** `collaborators_context` in `pipes/access/utils.py`
+only renders rows from `GroupMembership` on bound groups. `UserResourceBinding` rows are
+internal implementation details — showing them alongside group rows causes duplication
+(creator appears twice when they are also a member of an attached group). The deletion
+access check (`user_has_role_on_object(..., min_level=4)`) still reads `UserResourceBinding`
+rows — hiding them from display does not affect access enforcement.
 
 ### Effective role resolution
 

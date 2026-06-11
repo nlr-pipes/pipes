@@ -1,7 +1,7 @@
 # ADR 0005 — Config and Diagram Intake
 
 **Date:** 2026-05-12
-**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11
+**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2)
 **Status:** Accepted
 
 ---
@@ -91,12 +91,29 @@ Two distinct actions on the creation/edit page:
 - **Submit**: only enabled when the record is in `VALIDATED` status. Re-submission is blocked
   if the record is already `SUBMITTED` — update via config re-submission is deferred to a
   future ADR. Re-runs parse and validation, then within a single database transaction
-  transitions the record to `SUBMITTED` and creates all target `Entity` rows. On failure,
-  returns inline errors and the record remains `VALIDATED`.
+  transitions the record to `SUBMITTED` and creates all target `Entity` rows. On success,
+  **redirects directly to the new project's overview page** (`/project/<pk>/overview/`).
+  On failure, returns inline errors and the record remains `VALIDATED`.
 
 The UI uses a standard Django form POST to the `ConfigRecordCreateView`. No AJAX; the view
 handles both actions and redirects on success. The REST API is a separate code path used by
 external clients only (see REST API section below).
+
+#### Config Record Page — Actions and Note
+
+The config record create/edit page header has two buttons: **← Back** (always) and an
+**Actions dropdown** (shown when a record exists) with sections:
+
+- **Project** — Go to Project (shown when `linked_entity` exists; links to project overview)
+- **Access** — Manage Access (Admin only; opens collaborators modal)
+- **Danger Zone** — Delete Config (non-SUBMITTED records only; opens delete modal)
+
+`linked_entity` is resolved as `record.entities.filter(kind='project').first()` — always
+the project entity, not an arbitrary first entity.
+
+When a project has been deleted, `ConfigRecord.note` is set by the `pre_delete` signal. The
+page shows a dismissible warning banner: **"Project deleted: \<note\>"**. The Go to Project
+action disappears automatically since `linked_entity` is `None`.
 
 #### REST API
 

@@ -1,7 +1,7 @@
 # ADR 0007 — Default Family
 
 **Date:** 2026-06-04
-**Updated:** 2026-06-09, 2026-06-11
+**Updated:** 2026-06-09, 2026-06-11 (×2)
 **Status:** Accepted
 
 ---
@@ -133,6 +133,12 @@ Main content: two-column grid (`col-lg-8` / `col-lg-4`).
   - `is_active`: green (`#7DA544`) **Active** / dark gray (`#626D72`) **Inactive**
   - `is_public`: blue (`#0079C2`) **Public** / dark gray (`#626D72`) **Private**
 - `metadata.title` as muted subtitle if present.
+- **Actions dropdown** (top-right, Admin only) — `btn-outline-secondary` with blue gear icon,
+  consolidates all page-level actions into three sections:
+  - **Project** — Update Project (disabled, coming soon)
+  - **Pipeline** — Add Project Run (disabled, coming soon)
+  - **Access** — Manage Access (opens access groups modal)
+  - **Danger Zone** — Delete Project (opens delete confirmation modal)
 
 **Left column (`col-lg-8`) — Entity Information table:**
 
@@ -141,14 +147,16 @@ A single `table-bordered` table (`.proj-info-table` from `family.css`) with a fi
 when non-empty: Description, Owner, Schedule, Milestones, Assumptions, Requirements,
 Scenarios, Sensitivities.
 
-**Right column (`col-lg-4`) — Creator & Collaborators:**
+**Right column (`col-lg-4`) — cards (top to bottom):**
 
 | Card | Content |
 |------|---------|
-| Creator | `entity.created_by` full name or email; `created_at`, `updated_at` |
-| Collaborators | User / Role / Group table for all users with access. Admin users see a **Manage** button that opens the HTMX collaborators modal. |
+| Project Runs | Table of project runs with name, description, model count, start/end, link. Empty state shows disabled Add Project Run button. Always shown. |
+| Sources | Config and diagram records that created this entity. |
+| Collaborators | User / Role / Group table — shows only group-membership rows (not `UserResourceBinding` auto-bindings). |
+| Record Info | Creator, created date, last updated date. |
 
-#### Collaborators Context (`_collaborators_context`)
+#### Collaborators Context (`collaborators_context`)
 
 Built in two bulk queries to avoid N+1:
 
@@ -158,11 +166,13 @@ Built in two bulk queries to avoid N+1:
 `collaborator_rows` is a list of dicts (`user`, `role`, `group`), deduplicated by
 `(user_id, group_id)`, sorted by `(user.email, group.name)`.
 
+**`UserResourceBinding` rows are not shown** — they are internal auto-bindings (creator
+gets Admin on resource creation). All user-visible access goes through group memberships.
+
 #### Access Groups Modal
 
-Admin users (`user_has_role_on_object(..., min_level=4)`) see a **Manage** button in
-the Collaborators card header. It opens a Bootstrap modal containing the HTMX
-collaborators partial (`partials/entity-collaborators.html`):
+Accessible from the **Actions dropdown** (Admin only). Opens a Bootstrap modal
+(`#accessGroupsModal`) containing the HTMX collaborators partial (`partials/entity-collaborators.html`):
 
 - Lists current `GroupResourceBinding`s with a per-group revoke button.
 - Group selector to add a new binding from the requesting user's own groups.
@@ -170,6 +180,13 @@ collaborators partial (`partials/entity-collaborators.html`):
 - Partial re-renders in-place via HTMX (`hx-target`, `hx-swap="outerHTML"`).
 - On modal close, if any HTMX request completed (`htmx:afterRequest` sets
   `modal.dataset.changed = 'true'`), the page reloads to reflect updated data.
+
+#### Project Runs Card
+
+Queries project runs via `EntityRelationship(source=entity, label='runs')` using a
+recursive CTE (`downstream()`). Model counts are computed in a single bulk `annotate`
+query. `descendants_by_kind` context is also built for Admin users (used in the delete
+confirmation modal).
 
 #### Authorization
 
@@ -217,6 +234,12 @@ No `nav_items` context variable is passed from any view — the sidebar is self-
 `project/project-milestone-list.html`, URL name `project_milestone_list`. Lists all milestones across
 projects the user has access to, split into upcoming and completed.
 
+**Project Delete:** `POST /project/<pk>/delete/` — `pipes.family.views.project.ProjectDeleteView`,
+URL name `project_delete`. Admin only. Uses `downstream()` CTE to collect full subgraph,
+bulk-deletes all `EntityRelationship` rows first (PROTECT constraint), then descendants
+then root entity, all inside `transaction.atomic()`. The `pre_delete` signal on the project
+entity writes a deletion note to all linked `ConfigRecord`s. Redirects to `project_list`.
+
 ---
 
 ## Consequences
@@ -229,7 +252,9 @@ projects the user has access to, split into upcoming and completed.
   template when their views are implemented.
 - `Entity.is_active` and `Entity.is_public` are rendered as display-only badges. Toggling
   via the UI is deferred.
-- Create, update, and delete flows for individual entity kinds are deferred; they are
-  handled via config intake (ADR 0005) or diagram intake.
+- `ProjectDeleteView` deletes the full entity subgraph atomically. Deletion is blocked if
+  any entity has a `CatalogEntry` (PROTECT on `EntityVersion`).
+- After project deletion, linked `ConfigRecord`s have their `note` field set and the
+  "Go to Project" button on the config page is hidden (entity no longer exists).
 - The `Owner` column on the listing page reads `metadata['owner']` (a `PersonSchema` JSON
   blob). No join is needed — the value is denormalized in the `metadata` JSONField.
