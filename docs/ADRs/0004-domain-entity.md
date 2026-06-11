@@ -1,7 +1,7 @@
 # ADR 0004 — Domain Entity Graph
 
 **Date:** 2026-05-20
-**Updated:** 2026-05-21, 2026-06-09, 2026-06-11
+**Updated:** 2026-05-21, 2026-06-09, 2026-06-11 (×3)
 **Status:** Accepted
 
 ---
@@ -289,6 +289,7 @@ drawing edges between entities of known kinds.
 
 | Source kind | Label | Target kind | Meaning |
 |-------------|-------|-------------|---------|
+| `project` | `_contains` | any | Generic direct ownership — project directly owns this entity (system edge, see §5b) |
 | `project` | `runs` | `project_run` | A project executes one or more project runs (phases of work) |
 | `project_run` | `requires` | `model` | A project run involves one or more models |
 | `team` | `affiliated` | `model` | A modeling team is affiliated with a model |
@@ -299,7 +300,7 @@ drawing edges between entities of known kinds.
 
 **Notes:**
 
-- Labels 1–5 are created by the config submission path as of ADR 0008. Labels 6–7
+- `_contains` and labels 2–6 are created by the config submission path (both web and API). Labels 7–8
   (`person` relationships) are planned — `person` is currently embedded metadata in
   `TeamSchemaV1.members` and `ProjectSchemaV1.owner`, not an Entity kind. When `person`
   is introduced as an Entity kind in a future ADR, these two relationship types will be
@@ -308,6 +309,18 @@ drawing edges between entities of known kinds.
   from diagram edges are stored as-is.
 - Direction follows the semantic: `project runs project_run` means the project is the
   source and the run is the target.
+
+### 5b. System Edge Label Convention
+
+Labels prefixed with `_` are **system/infrastructure edges** — written by application code, not by users. They carry no domain semantic meaning and serve as generic graph primitives.
+
+| Label | Meaning |
+|-------|---------|
+| `_contains` | Direct ownership: source entity directly owns the target entity. Used to scope child entities (e.g. teams, datasets, tasks) under a project without implying any operational relationship. Query pattern: `downstream(project).filter(kind='team')` finds all teams directly owned by a project. |
+
+System edges coexist with semantic edges in `EntityRelationship` — they are traversed by `downstream()` and `upstream()` CTEs identically to semantic edges. The `_` prefix is a naming convention, not a DB-level distinction.
+
+**Rationale for `_contains`:** Entities like `team`, `dataset`, and `task` may be created directly under a project before any operational lineage (models, runs) exists. A direct ownership edge allows `downstream()` traversal to find all project-scoped entities regardless of whether they have semantic relationships yet. This pattern is canonical in graph databases (Neo4j uses `CONTAINS`, Gremlin uses `contains`) and avoids a parallel ownership mechanism (e.g. a FK on `Entity`). Adding new entity kinds under a project requires no schema changes — only writing a `_contains` edge on creation.
 
 ### 6. DiagramRecord Revised
 

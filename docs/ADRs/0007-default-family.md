@@ -1,7 +1,7 @@
 # ADR 0007 — Default Family
 
 **Date:** 2026-06-04
-**Updated:** 2026-06-09, 2026-06-11 (×2)
+**Updated:** 2026-06-09, 2026-06-11 (×4)
 **Status:** Accepted
 
 ---
@@ -205,18 +205,18 @@ The project left sidebar is a static template included in all project sub-pages
 three sections — **Current Project**, **Modeling**, and **Data** — each as a Bootstrap
 nav-pills list.
 
-The only working link is **Overview**, which resolves to `project_overview` using
-`entity.pk` from the view context. All other links point to `#` until their views are
-implemented. Active state is set via `request.resolver_match.url_name` comparison in the
-template — no context variable needed from the view.
+Active state is set via `request.resolver_match.url_name` comparison in the template — no context variable needed from the view. Working links resolve via `entity.pk` from view context; unimplemented items point to `#`.
 
 The sidebar groups are:
 
-| Section | Items |
-|---------|-------|
-| Current Project | Overview, Pipeline, Project Runs, Timeline, Teams |
-| Modeling | Models, CoSimulations, Model Runs, CoSimulation Runs, Handoffs |
-| Data | Datasets, Tasks |
+| Section | Items | Status |
+|---------|-------|--------|
+| Current Project | Overview | ✅ implemented |
+| Current Project | Pipeline | `#` placeholder |
+| Current Project | Timeline | `#` placeholder |
+| Current Project | Teams | ✅ implemented (`project_team_list`) |
+| Modeling | Models, CoSimulations, Model Runs, CoSimulation Runs, Handoffs | `#` placeholders |
+| Data | Datasets, Tasks | `#` placeholders |
 
 No `nav_items` context variable is passed from any view — the sidebar is self-contained.
 
@@ -233,6 +233,17 @@ No `nav_items` context variable is passed from any view — the sidebar is self-
 **Milestone List:** `GET /myspace/milestones/` — `pipes.family.views.project.ProjectMilestoneListView`, template
 `project/project-milestone-list.html`, URL name `project_milestone_list`. Lists all milestones across
 projects the user has access to, split into upcoming and completed.
+
+**Team List:** `GET /project/<pk>/teams/` — `pipes.family.views.project.ProjectTeamListView`,
+template `project/project-team-list.html`, URL name `project_team_list`. Lists all teams owned
+by the project (via `downstream(project).filter(kind='team')`). Table columns: Name (links to
+team detail), Description, Affiliated Models (placeholder links), # Members. RBAC: Viewer (min_level=1).
+
+**Team Detail:** `GET /project/<project_pk>/teams/<team_pk>/` — `pipes.family.views.project.ProjectTeamDetailView`,
+template `project/project-team-detail.html`, URL name `project_team_detail`. Shows full team
+detail: members table (First Name, Last Name, Email, Organization) and affiliated models list.
+Security: team is scoped to the project via `downstream(project).filter(kind='team')` — 404 if
+team PK is not under the given project. RBAC: Viewer (min_level=1) on the project.
 
 **Project Delete:** `POST /project/<pk>/delete/` — `pipes.family.views.project.ProjectDeleteView`,
 URL name `project_delete`. Admin only. Uses `downstream()` CTE to collect full subgraph,
