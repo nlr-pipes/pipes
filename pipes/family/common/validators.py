@@ -36,8 +36,6 @@ class BaseValidator(ABC):
         for method_name in sorted(dir(self)):
             if not method_name.startswith(self.VALIDATE_PREFIX):
                 continue
-            if method_name in ('validate',):
-                continue
             check_method = getattr(self, method_name)
             if callable(check_method):
                 try:
@@ -62,7 +60,7 @@ class BaseValidator(ABC):
 
         if error_type == 'missing':
             return f"{field_name} is required but was not provided"
-        if '_type' in error_type:
+        if error_type.endswith('_type'):
             expected_type = error_type.replace('_type', '')
             return f"{field_name} must be of type '{expected_type}'"
         if error_type.startswith('string_'):
