@@ -2,6 +2,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
@@ -54,5 +55,6 @@ class ProjectTeamListView(LoginRequiredMixin, View):
             'entity': entity,
             'family': entity.family,
             'kind': entity.kind,
+            'list_url': reverse('project_list'),
             'teams': teams,
         })

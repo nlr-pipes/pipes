@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% block title %}Teams — PIPES{% endblock %}
+
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/family.css' %}">
 {% endblock extra_styles %}
@@ -9,7 +11,7 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+      <li class="breadcrumb-item"><a href="{{ list_url }}">{{ entity.kind|capfirst }}s</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project({{ entity.current_version.metadata.name|default:entity.name }})</a></li>
       <li class="breadcrumb-item active" aria-current="page">Teams</li>
     </ol>
