@@ -155,3 +155,27 @@ class ProjectOverviewViewTest(TestCase):
         response = self.client.get(self.url)
         self.assertContains(response, 'run_x')
         self.assertContains(response, '>2<')
+
+    def test_overview_admin_gets_descendants_by_kind(self):
+        from django.core.management import call_command
+        call_command('sync_families', verbosity=0)
+        run = self._make_run('run_1')
+        self._make_model('reeds', run)
+        response = self.client.get(self.url)
+        self.assertIn('descendants_by_kind', response.context)
+        dby_kind = response.context['descendants_by_kind']
+        self.assertIn('Project Runs', dby_kind)
+        self.assertEqual(len(dby_kind['Project Runs']), 1)
+        self.assertEqual(dby_kind['Project Runs'][0]['name'], 'run_1')
+
+    def test_overview_viewer_has_no_descendants_by_kind(self):
+        viewer = User.objects.create_user(username='viewer2', password='pass')
+        ct = ContentType.objects.get_for_model(Entity)
+        from pipes.access.models import AccessRole, UserResourceBinding
+        viewer_role, _ = AccessRole.objects.get_or_create(name='Viewer', defaults={'level': 1})
+        UserResourceBinding.objects.create(
+            user=viewer, content_type=ct, object_id=self.entity.pk, role=viewer_role
+        )
+        self.client.force_login(viewer)
+        response = self.client.get(self.url)
+        self.assertNotIn('descendants_by_kind', response.context)
