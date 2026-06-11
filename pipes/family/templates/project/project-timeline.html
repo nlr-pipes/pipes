@@ -1,16 +1,29 @@
 {% extends "base.html" %}
+{% load static %}
+
+{% block title %}Timeline — PIPES{% endblock %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/family.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/gantt/frappe-gantt.css' %}">
+  <style>
+    .gantt-container { border-radius: 6px; overflow: auto; }
+    .gantt .bar-wrapper.gantt-project .bar { fill: #0079C2; }
+    .gantt .bar-wrapper.gantt-project .bar-label { fill: #fff; }
+    .gantt .bar-wrapper.gantt-run .bar { fill: #7DA544; }
+    .gantt .bar-wrapper.gantt-run .bar-label { fill: #fff; }
+    .gantt .bar-wrapper.gantt-milestone .bar { fill: #EE9521; }
+    .gantt .bar-wrapper.gantt-milestone .bar-label { fill: #fff; }
+  </style>
+{% endblock extra_styles %}
 
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-      {% if entity %}
-      {% url 'project_overview' entity.pk as project_overview_url %}
-      <li class="breadcrumb-item">
-        {% if project_overview_url %}<a href="{{ project_overview_url }}">{{ entity.name }}</a>{% else %}{{ entity.name }}{% endif %}
-      </li>
-      {% endif %}
-      <li class="breadcrumb-item active">Timeline</li>
+      <li class="breadcrumb-item"><a href="{{ list_url }}">{{ entity.kind|capfirst }}s</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project({{ entity.name }})</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Timeline</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
@@ -20,12 +33,52 @@
 {% endblock left_sidebar %}
 
 {% block content %}
-  <div class="container my-5">
-    <div class="row justify-content-center">
-      <div class="col-lg-10">
-        <h1 class="display-5 fw-bold text-primary">Pipeline Timeline</h1>
-        <p class="lead text-muted">Project Timeline and Milestones will be displayed here.</p>
-      </div>
+<div class="container-fluid px-4 my-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h4 class="mb-1 fw-semibold">Timeline</h4>
+      <p class="text-muted small mb-0">Schedule for Project({{ entity.name }})</p>
     </div>
+    {% if has_data %}
+    <div class="d-flex gap-2">
+      <button class="btn btn-sm btn-outline-secondary" onclick="gantt.change_view_mode('Week')">Week</button>
+      <button class="btn btn-sm btn-outline-secondary" onclick="gantt.change_view_mode('Month')">Month</button>
+      <button class="btn btn-sm btn-outline-secondary" onclick="gantt.change_view_mode('Quarter Day')">Quarter</button>
+    </div>
+    {% endif %}
   </div>
+
+  {% if has_data %}
+
+  <div class="mb-3 d-flex gap-3 small">
+    <span><span class="badge me-1" style="background:#0079C2;">&nbsp;</span>Project</span>
+    <span><span class="badge me-1" style="background:#7DA544;">&nbsp;</span>Project Run</span>
+    <span><span class="badge me-1" style="background:#EE9521;">&nbsp;</span>Milestone</span>
+  </div>
+
+  <div id="gantt-here" class="gantt-container"></div>
+
+  {% else %}
+  <p class="text-muted small">No schedule data available. Add a project with scheduled dates and project runs to see the timeline.</p>
+  {% endif %}
+
+</div>
 {% endblock content %}
+
+{% block extra_scripts %}
+{% if has_data %}
+<script src="{% static 'vendor/gantt/frappe-gantt.umd.js' %}"></script>
+<script>
+  const tasks = {{ tasks_json }};
+  const gantt = new Gantt('#gantt-here', tasks, {
+    view_mode: 'Month',
+    readonly: true,
+    today_button: true,
+    popup_on: 'hover',
+    bar_height: 28,
+    padding: 16,
+  });
+</script>
+{% endif %}
+{% endblock extra_scripts %}
