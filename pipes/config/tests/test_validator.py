@@ -18,9 +18,9 @@ class DefaultValidatorViaConfigTest(TestCase):
         v = DefaultValidator(data, kind='project')
         result = v.validate()
         self.assertTrue(result, v.errors)
-        self.assertIsNotNone(v.project)
+        self.assertIsNotNone(v.validated_data['project'])
 
-    def test_project_with_project_id_sets_append_mode(self):
+    def test_project_with_project_id_sets_operation_mode_update(self):
         data = {
             'project_id': 'P-001',
             'project': {
@@ -33,8 +33,7 @@ class DefaultValidatorViaConfigTest(TestCase):
         }
         v = DefaultValidator(data, kind='project')
         v.validate()
-        self.assertTrue(v.is_append_mode)
-        self.assertEqual(v.project_id, 'P-001')
+        self.assertEqual(v.operation_mode, 'update')
 
     def test_missing_project_section_fails(self):
         v = DefaultValidator({}, kind='project')
