@@ -115,7 +115,7 @@ class ProjectTimelineViewTest(TestCase):
         model_tasks = [t for t in tasks if t['id'] == f'model-{model.pk}']
         self.assertEqual(len(model_tasks), 1)
         self.assertEqual(model_tasks[0]['custom_class'], 'gantt-bar-model')
-        self.assertEqual(model_tasks[0]['name'], 'Run Alpha / ModelX')
+        self.assertEqual(model_tasks[0]['name'], '[Model] ModelX')
 
     def test_model_missing_dates_is_skipped(self):
         run = make_run('Run Beta', self.project)

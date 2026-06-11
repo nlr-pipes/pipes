@@ -60,7 +60,7 @@ class ProjectTimelineView(LoginRequiredMixin, View):
         if p_start and p_end:
             tasks.append({
                 'id': f'project-{entity.pk}',
-                'name': project_meta.get('name', entity.name),
+                'name': f'[Project] {project_meta.get("name", entity.name)}',
                 'start': p_start,
                 'end': p_end,
                 'progress': 0,
@@ -74,7 +74,7 @@ class ProjectTimelineView(LoginRequiredMixin, View):
             if r_start and r_end:
                 tasks.append({
                     'id': f'run-{run.pk}',
-                    'name': meta.get('name', run.name),
+                    'name': f'[Run] {meta.get("name", run.name)}',
                     'start': r_start,
                     'end': r_end,
                     'progress': 0,
@@ -86,11 +86,10 @@ class ProjectTimelineView(LoginRequiredMixin, View):
                 m_start = (m_meta.get('scheduled_start') or '')[:10]
                 m_end = (m_meta.get('scheduled_end') or '')[:10]
                 if m_start and m_end:
-                    run_name = run_names.get(run.pk, run.name)
                     model_name = m_meta.get('name', model.name)
                     tasks.append({
                         'id': f'model-{model.pk}',
-                        'name': f'{run_name} / {model_name}',
+                        'name': f'[Model] {model_name}',
                         'start': m_start,
                         'end': m_end,
                         'progress': 0,
