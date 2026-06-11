@@ -153,3 +153,35 @@ class ConfigSubmitAPITest(APITestCase):
     def test_submit_missing_content_returns_400(self):
         response = self.client.post('/api/config/submit/', data={}, format='json')
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_submit_creates_contains_edge_for_team(self):
+        """project →[_contains]→ team edge is written on submit."""
+        payload = {
+            'name': 'test-config',
+            'format': 'TOML',
+            'content': (
+                '[project]\n'
+                'name = "proj1"\n'
+                'description = ""\n'
+                'owner = {email = "a@b.com", first_name = "A", last_name = "B", organization = "Org"}\n'
+                'scheduled_start = "2024-01-01"\n'
+                'scheduled_end = "2024-12-31"\n'
+                '\n'
+                '[[teams]]\n'
+                'name = "team1"\n'
+                'description = "First team"\n'
+            ),
+        }
+        response = self.client.post('/api/config/submit/', payload, format='json')
+        self.assertEqual(response.status_code, 201)
+
+        project_pk = response.data['entity_id']
+        project = Entity.objects.get(pk=project_pk)
+        team = Entity.objects.get(family='default', kind='team', name='team1')
+
+        self.assertTrue(
+            EntityRelationship.objects.filter(
+                source=project, target=team, label='_contains'
+            ).exists(),
+            "Expected project →[_contains]→ team edge",
+        )

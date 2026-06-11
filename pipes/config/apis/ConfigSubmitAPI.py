@@ -103,11 +103,12 @@ class ConfigSubmitAPI(APIView):
                     model_entities[model_instance.name] = model_entity
                     _link(run_entities[run_instance.name], 'requires', model_entity)
 
-                # Teams — team 'affiliated' model
+                # Teams — team 'affiliated' model + project '_contains' team
                 team_entities = {}
                 for t in vd['teams']:
                     team_entity = _create_entity('team', t)
                     team_entities[t.name] = team_entity
+                    _link(project_entity, '_contains', team_entity)
 
                 for model_instance, model_entity in model_entities.items():
                     model_schema = next(
