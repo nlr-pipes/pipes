@@ -1,5 +1,5 @@
 from pipes.family.common.validators import BaseValidator
-from pipes.family.contrib.default.schemas.projectrun import ProjectRunSchemaV1
+from pipes.family.contrib.default.schemas.project_run import ProjectRunSchemaV1
 
 __all__ = ['ProjectRunValidator']
 

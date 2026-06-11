@@ -78,7 +78,7 @@ class ProjectListViewTest(TestCase):
 
     def test_filters_by_family_and_kind(self):
         e_proj = make_entity('default', 'project', 'proj', self.user)
-        e_phase = make_entity('default', 'projectrun', 'phase', self.user)
+        e_phase = make_entity('default', 'project_run', 'phase', self.user)
         ct = ContentType.objects.get_for_model(Entity)
         UserResourceBinding.objects.create(
             user=self.user, content_type=ct, object_id=e_proj.pk, role=self.admin_role

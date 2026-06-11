@@ -140,7 +140,7 @@ the same validator. Validation errors are:
 
 Config files are validated by the family-specific validator in
 `pipes/family/contrib/<family>/validators/`. The config content describes an entity tree: a
-root entity and its downstream children (projectruns, models, datasets, or the family's
+root entity and its downstream children (project_runs, models, datasets, or the family's
 equivalent concepts). A single config may describe multiple disconnected subgraphs — each
 with its own root entity.
 

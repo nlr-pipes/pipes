@@ -193,7 +193,7 @@ There are four Wagtail page types, each with a distinct purpose:
 # pipes/docs/registry.py
 SCHEMA_REGISTRY = {
     'project':    {'pydantic_model': ProjectSchema,    ...},
-    'projectrun': {'pydantic_model': ProjectRunSchema, ...},
+    'project_run': {'pydantic_model': ProjectRunSchema, ...},
 }
 ```
 
@@ -383,6 +383,7 @@ After ADR file created or name updated, please update the table below.
 | 0005 | `docs/ADRs/0005-config-intake.md` | Config and diagram intake — `ConfigRecord` state machine, `is_catalog` field, save/submit contract, `ConfigRecord.entities` M2M provenance, RBAC, deletion note via `pre_delete` signal on `Entity`, UI/API design |
 | 0006 | `docs/ADRs/0006-family-contrib.md` | Validator registry in `pipes/family` — `Family` + `FamilyKind` models; family subdirectories under `contrib/` for schemas and validators; `sync_families` command |
 | 0007 | `docs/ADRs/0007-default-family.md` | Default family — kind definitions, project listing page (`/myspace/projects/`, RBAC filter, search, pagination), project overview page (`/project/<pk>/overview/`, info table, status badges, collaborators modal), static project left sidebar, pipeline/timeline/milestone list views |
+| 0008 | `docs/ADRs/0008-validator-design.md` | Validator design — `DefaultValidator` as orchestrator, per-kind sub-validators extending `BaseValidator`, two-layer validation (Pydantic then domain rules), fail-fast sequencing, `validated_data` dict, `operation_mode`, cross-kind rules, extensibility pattern |
 
 
 ## 5. Agent Skills

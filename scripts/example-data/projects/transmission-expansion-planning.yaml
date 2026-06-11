@@ -1,0 +1,278 @@
+project:
+  name: transmission_expansion_planning
+  title: Western Interconnection Transmission Expansion Study
+  description: >
+    Evaluation of least-cost transmission expansion scenarios to support 70% renewable
+    generation in the Western Interconnection by 2035, including HVDC long-haul corridors,
+    AC network reinforcement, and grid-enhancing technology deployment.
+  scheduled_start: "2025-04-01"
+  scheduled_end: "2027-03-31"
+
+  owner:
+    first_name: David
+    last_name: Nakamura
+    email: david.nakamura@nlr.gov
+    organization: NLR
+
+  milestones:
+    - name: Network Model Baseline
+      description: Validated AC power flow model of Western Interconnection established
+      date: "2025-07-31"
+    - name: Scenario Definition Approved
+      description: Stakeholder review and sign-off on scenario assumptions
+      date: "2025-09-30"
+    - name: Production Cost Modeling Complete
+      description: All production cost model runs finished for candidate expansion portfolios
+      date: "2026-06-30"
+    - name: Benefit-Cost Analysis
+      description: Quantified congestion relief and production cost savings by scenario
+      date: "2026-12-31"
+    - name: Final Transmission Plan
+      description: Recommended expansion portfolio with phased implementation roadmap
+      date: "2027-02-28"
+
+  scenarios:
+    - name: status_quo
+      description: No new transmission built beyond projects already under construction.
+    - name: targeted_ac_reinforcement
+      description: Strategic AC line upgrades and series compensation at identified bottlenecks.
+    - name: hvdc_long_haul
+      description: Two major HVDC corridors connecting Rocky Mountain wind to Pacific Coast load centers.
+    - name: get_deployment
+      description: Grid-enhancing technologies (dynamic line rating, advanced power flow control) deployed system-wide.
+    - name: combined_hvdc_get
+      description: HVDC corridors combined with GET deployment for maximum flexibility.
+
+  assumptions:
+    - name: Load growth
+      description: 1.5% annual load growth with electrification adding 15% additional demand by 2035.
+    - name: Generator retirements
+      description: Coal retirements follow announced schedules; no early gas retirements assumed.
+    - name: Renewable siting
+      description: New renewable capacity sited at highest-quality resource zones within each state.
+    - name: HVDC converter cost
+      description: Bipole HVDC converter station cost at $250/kW per terminal (2024 dollars).
+
+  requirements:
+    - name: model_years
+      value: [2028, 2030, 2033, 2035]
+    - name: weather_years
+      value: [2012, 2016, 2020]
+    - name: geographic_extent
+      value: Western Interconnection (WECC)
+    - name: planning_reserve_margin
+      value: "15%"
+
+  sensitivities:
+    - name: Natural gas price
+      description: Test $3, $5, and $8/MMBtu natural gas price trajectories.
+    - name: Renewable build rate
+      description: Vary annual renewable addition cap between 10 GW and 30 GW per year.
+    - name: HVDC cost
+      description: Test 20% cost reduction scenario reflecting technology learning curves.
+
+
+project_runs:
+
+  - name: run_1_network_baseline
+    description: >
+      Establish the validated baseline AC power flow model and quantify congestion
+      costs under status quo and targeted reinforcement scenarios.
+    assumptions:
+      - AC power flow model calibrated to 2024 WECC base case.
+      - Production cost model uses 2024 generation fleet with announced retirements.
+    scenarios:
+      - status_quo
+      - targeted_ac_reinforcement
+    scheduled_start: "2025-04-01"
+    scheduled_end: "2025-12-31"
+    requirements:
+      model_years: [2028, 2030]
+
+    models:
+      - name: gridlab
+        type: AC Power Flow
+        description: >
+          GridLAB-D AC power flow model of the Western Interconnection used to identify
+          congestion hotspots and validate baseline network topology.
+        modeling_team: network_modeling_team
+        assumptions:
+          - N-1 contingency screening applied to all lines above 230 kV.
+        expected_scenarios:
+          - status_quo
+          - targeted_ac_reinforcement
+        scheduled_start: "2025-04-01"
+        scheduled_end: "2025-07-31"
+        requirements:
+          geographic_extent: Western Interconnection (WECC)
+
+      - name: sienna
+        type: Production Cost
+        description: >
+          Sienna production cost model simulating 8760 hourly dispatch to quantify
+          congestion rents and renewable curtailment under baseline and reinforcement scenarios.
+        modeling_team: production_cost_team
+        assumptions:
+          - Unit commitment solved at 1-hour resolution with 4-hour look-ahead.
+        expected_scenarios:
+          - status_quo
+          - targeted_ac_reinforcement
+        scheduled_start: "2025-08-01"
+        scheduled_end: "2025-12-31"
+        requirements:
+          geographic_extent: Western Interconnection (WECC)
+
+    topology:
+      - from_model: gridlab
+        to_model: sienna
+        handoffs:
+          - id: tx_handoff_1
+            description: >
+              Validated line ratings, transformer limits, and network topology for
+              baseline and targeted reinforcement configurations.
+            scheduled_start: "2025-08-01"
+            scheduled_end: "2025-08-10"
+            notes: ""
+
+  - name: run_2_hvdc_and_get
+    description: >
+      Full evaluation of HVDC long-haul corridors and grid-enhancing technology
+      deployment, including the combined scenario, across all model years.
+    assumptions:
+      - ReEDS 2030/2035 renewable capacity mix used as generation fleet input.
+      - HVDC bipole rating of 3 GW per corridor assumed.
+    scenarios:
+      - status_quo
+      - hvdc_long_haul
+      - get_deployment
+      - combined_hvdc_get
+    scheduled_start: "2026-01-01"
+    scheduled_end: "2027-02-28"
+    requirements:
+      model_years: [2030, 2033, 2035]
+
+    models:
+      - name: reeds
+        type: Capacity Expansion
+        description: >
+          ReEDS capacity expansion model generating generation and storage portfolios
+          for 2030 and 2035 under each transmission scenario.
+        modeling_team: capacity_expansion_team
+        assumptions:
+          - Transmission build costs from each scenario fed directly into ReEDS investment decisions.
+        expected_scenarios:
+          - status_quo
+          - hvdc_long_haul
+          - get_deployment
+          - combined_hvdc_get
+        scheduled_start: "2026-01-01"
+        scheduled_end: "2026-05-31"
+        requirements:
+          geographic_extent: Western Interconnection (WECC)
+
+      - name: sienna
+        type: Production Cost
+        description: >
+          Sienna production cost simulation for HVDC and GET scenarios using ReEDS
+          capacity portfolios to quantify congestion relief and curtailment reduction.
+        modeling_team: production_cost_team
+        assumptions:
+          - Dynamic line rating applied system-wide in get_deployment scenario.
+          - HVDC modeled as back-to-back converter with DC power flow.
+        expected_scenarios:
+          - status_quo
+          - hvdc_long_haul
+          - get_deployment
+          - combined_hvdc_get
+        scheduled_start: "2026-06-01"
+        scheduled_end: "2027-01-31"
+        requirements:
+          geographic_extent: Western Interconnection (WECC)
+
+      - name: benefit_cost_model
+        type: Economic Analysis
+        description: >
+          Benefit-cost model aggregating congestion relief, production cost savings,
+          and renewable integration value across all transmission scenarios.
+        modeling_team: economics_team
+        assumptions:
+          - Societal discount rate of 7% applied to all benefit streams.
+        expected_scenarios:
+          - status_quo
+          - hvdc_long_haul
+          - get_deployment
+          - combined_hvdc_get
+        scheduled_start: "2026-10-01"
+        scheduled_end: "2027-02-28"
+        requirements:
+          geographic_extent: Western Interconnection (WECC)
+
+    topology:
+      - from_model: reeds
+        to_model: sienna
+        handoffs:
+          - id: tx_handoff_2
+            description: >
+              Generation and storage capacity portfolios for 2030 and 2035
+              under each transmission expansion scenario.
+            scheduled_start: "2026-06-01"
+            scheduled_end: "2026-06-10"
+            notes: ""
+
+      - from_model: sienna
+        to_model: benefit_cost_model
+        handoffs:
+          - id: tx_handoff_3
+            description: >
+              Annual production costs, congestion rents, and curtailment volumes
+              by scenario and model year.
+            scheduled_start: "2026-10-01"
+            scheduled_end: "2026-10-10"
+            notes: ""
+
+
+teams:
+
+  - name: network_modeling_team
+    description: AC power flow and network topology modeling team
+    members:
+      - first_name: David
+        last_name: Nakamura
+        email: david.nakamura@nlr.gov
+        organization: NLR
+      - first_name: Sofia
+        last_name: Bergström
+        email: sofia.bergstrom@nlr.gov
+        organization: NLR
+
+  - name: production_cost_team
+    description: Production cost simulation and dispatch modeling team
+    members:
+      - first_name: Andre
+        last_name: Williams
+        email: andre.williams@nlr.gov
+        organization: NLR
+      - first_name: Mei
+        last_name: Liu
+        email: mei.liu@nlr.gov
+        organization: NLR
+
+  - name: capacity_expansion_team
+    description: ReEDS capacity expansion and generation investment team
+    members:
+      - first_name: Patrick
+        last_name: O'Brien
+        email: patrick.obrien@nlr.gov
+        organization: NLR
+
+  - name: economics_team
+    description: Benefit-cost analysis and economic valuation team
+    members:
+      - first_name: Nadia
+        last_name: Hoffman
+        email: nadia.hoffman@nlr.gov
+        organization: NLR
+      - first_name: Jerome
+        last_name: Baptiste
+        email: jerome.baptiste@nlr.gov
+        organization: NLR

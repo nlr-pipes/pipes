@@ -1,21 +1,57 @@
 from pydantic import BaseModel, Field, EmailStr
 
+__all__ = ["Person", "SourceCode"]
 
-class PersonSchema(BaseModel):
-    first_name: str = Field(
-        title="first_name",
-        description="person's first name",
-    )
-    last_name: str = Field(
-        title="last_name",
-        description="person's last name",
-    )
+
+class Person(BaseModel):
+    """Person Model Schema."""
     email: EmailStr = Field(
         title="email",
         description="person's email address",
     )
-    organization: str = Field(
+    first_name: str | None = Field(
+        title="first_name",
+        description="person's first name",
+    )
+    last_name: str | None = Field(
+        title="last_name",
+        default=None,
+        description="person's last name",
+    )
+    organization: str | None = Field(
         title="organization",
+        default=None,
+        description="Organization name",
+    )
+
+
+class SourceCode(BaseModel):
+    """Source Model Schema.
+
+    Attributes:
+        location: The location of the source code.
+        branch: The git branch of source code.
+        tag: The git tag of source code.
+        image: The location of container image.
+    """
+
+    location: str = Field(
+        title="location",
         default="",
-        description="person's organization name",
+        description="The location of the source code",
+    )
+    branch: str | None = Field(
+        title="branch",
+        default="",
+        description="The git branch of source code",
+    )
+    tag: str | None = Field(
+        title="tag",
+        default="",
+        description="The git tag of source code",
+    )
+    image: str | None = Field(
+        title="image",
+        default="",
+        description="The location of container image",
     )

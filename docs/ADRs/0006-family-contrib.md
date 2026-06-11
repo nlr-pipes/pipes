@@ -12,7 +12,7 @@
 entity kind without a hardcoded `if/elif` chain, and contributors must be able to supply
 their own schemas and validation logic via a new directory rather than editing core files.
 
-PIPES also needs to display kind labels (e.g. "Project Run" for `kind="projectrun"`) in
+PIPES also needs to display kind labels (e.g. "Project Run" for `kind="project_run"`) in
 the UI without hardcoding them in Python or templates.
 
 ---
@@ -43,7 +43,7 @@ pipes/
 │       │   ├── schemas/
 │       │   │   ├── project/
 │       │   │   │   └── v1.py      # ProjectSchemaV1
-│       │   │   ├── projectrun/
+│       │   │   ├── project_run/
 │       │   │   │   └── v1.py      # ProjectRunSchemaV1
 │       │   │   ├── model/
 │       │   │   │   └── v1.py
@@ -127,7 +127,7 @@ rows. The `family` value is stable and must not be renamed once deployed.
   "validator": "pipes.family.contrib.default.validators.DefaultValidator",
   "kinds": [
     {"kind": "project",    "label": "Project",     "label_plural": "Projects"},
-    {"kind": "projectrun", "label": "Project Run",  "label_plural": "Project Runs"},
+    {"kind": "project_run", "label": "Project Run",  "label_plural": "Project Runs"},
     {"kind": "model",      "label": "Model",        "label_plural": "Models"},
     {"kind": "dataset",    "label": "Dataset",      "label_plural": "Datasets"},
     {"kind": "task",       "label": "Task",         "label_plural": "Tasks"},
@@ -243,7 +243,7 @@ the only kind currently supported for config intake.
 - `sync_families` runs at deploy time and is idempotent — safe to run multiple times.
 - Adding a new validator family requires only a new directory under `pipes/family/contrib/`
   with `registry.json`, schemas, and a validator class. No changes to any other app.
-- The `kind` vocabulary for the default family: `project`, `projectrun`, `model`, `dataset`,
+- The `kind` vocabulary for the default family: `project`, `project_run`, `model`, `dataset`,
   `task`, `cosimulation`.
 - Contributors add a new contrib family by creating a sibling directory under
   `pipes/family/contrib/` and running `sync_families`.

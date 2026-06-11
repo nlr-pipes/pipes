@@ -1,0 +1,307 @@
+{
+  "project": {
+    "name": "hydrogen_production_analysis",
+    "title": "Green Hydrogen Production Cost Analysis",
+    "description": "Techno-economic analysis of green hydrogen production via electrolysis powered by dedicated renewable generation across five US regions, assessing levelized cost of hydrogen under varying capacity factor and electrolyzer cost trajectories.",
+    "scheduled_start": "2025-01-15",
+    "scheduled_end": "2026-06-30",
+    "owner": {
+      "first_name": "Elena",
+      "last_name": "Vasquez",
+      "email": "elena.vasquez@nlr.gov",
+      "organization": "NLR"
+    },
+    "milestones": [
+      {
+        "name": "Data Collection Complete",
+        "description": "Regional renewable resource and grid data assembled and validated",
+        "date": "2025-03-31"
+      },
+      {
+        "name": "Baseline LCOH Results",
+        "description": "Levelized cost of hydrogen for all regions under reference assumptions",
+        "date": "2025-07-31"
+      },
+      {
+        "name": "Sensitivity Runs Complete",
+        "description": "All electrolyzer cost and capacity factor sensitivity cases completed",
+        "date": "2025-12-31"
+      },
+      {
+        "name": "Final Report",
+        "description": "Peer-reviewed technical report submitted for publication",
+        "date": "2026-05-31"
+      }
+    ],
+    "scenarios": [
+      {
+        "name": "dedicated_solar_pem",
+        "description": "PEM electrolyzer co-located with utility-scale solar PV. No grid electricity."
+      },
+      {
+        "name": "dedicated_wind_pem",
+        "description": "PEM electrolyzer co-located with onshore wind. No grid electricity."
+      },
+      {
+        "name": "hybrid_solar_wind_pem",
+        "description": "PEM electrolyzer powered by co-located hybrid solar-wind plant to improve capacity factor."
+      },
+      {
+        "name": "grid_connected_alkaline",
+        "description": "Alkaline electrolyzer drawing from grid during low-price hours with 24/7 CFE matching."
+      }
+    ],
+    "assumptions": [
+      {
+        "name": "Electrolyzer efficiency",
+        "description": "PEM efficiency of 67 kWh/kg H2; alkaline at 72 kWh/kg H2 (HHV basis)."
+      },
+      {
+        "name": "Stack lifetime",
+        "description": "Electrolyzer stack replacement assumed at 80,000 operating hours."
+      },
+      {
+        "name": "Water cost",
+        "description": "Deionized water cost assumed at $0.005/liter across all regions."
+      }
+    ],
+    "requirements": [
+      { "name": "regions", "value": ["Southwest", "Midwest", "Gulf Coast", "Pacific Northwest", "Great Plains"] },
+      { "name": "analysis_years", "value": [2025, 2030, 2035] },
+      { "name": "electrolyzer_types", "value": ["PEM", "Alkaline"] }
+    ],
+    "sensitivities": [
+      {
+        "name": "Electrolyzer capital cost",
+        "description": "Range from $500/kW (optimistic) to $1,500/kW (conservative) for PEM systems."
+      },
+      {
+        "name": "Renewable capacity factor",
+        "description": "Vary capacity factor from 25% to 55% to reflect site quality differences."
+      },
+      {
+        "name": "Discount rate",
+        "description": "Test 5%, 8%, and 12% weighted average cost of capital."
+      }
+    ]
+  },
+
+  "project_runs": [
+    {
+      "name": "run_1_resource_assessment",
+      "description": "Regional renewable resource characterization providing hourly generation profiles for each electrolyzer scenario.",
+      "assumptions": [
+        "NSRDB solar and WTK wind data used as primary resource inputs.",
+        "Five representative sites per region selected based on resource quality ranking."
+      ],
+      "scenarios": ["dedicated_solar_pem", "dedicated_wind_pem", "hybrid_solar_wind_pem"],
+      "scheduled_start": "2025-01-15",
+      "scheduled_end": "2025-07-31",
+      "requirements": {
+        "analysis_years": [2025]
+      },
+      "models": [
+        {
+          "name": "windtoolkit",
+          "type": "Wind Resource",
+          "description": "NLR Wind Toolkit providing 8760 hourly wind generation profiles at candidate onshore sites across five regions.",
+          "modeling_team": "resource_team",
+          "assumptions": ["Hub height set to 120m for onshore wind turbines."],
+          "expected_scenarios": ["dedicated_wind_pem", "hybrid_solar_wind_pem"],
+          "scheduled_start": "2025-01-15",
+          "scheduled_end": "2025-03-31",
+          "requirements": {
+            "regions": ["Southwest", "Midwest", "Gulf Coast", "Pacific Northwest", "Great Plains"]
+          },
+          "scenario_mappings": [
+            {
+              "model_scenario": "wtk_wind_dedicated",
+              "project_scenarios": ["dedicated_wind_pem"],
+              "description": "Wind-only 8760 profiles for dedicated PEM co-location."
+            },
+            {
+              "model_scenario": "wtk_wind_hybrid",
+              "project_scenarios": ["hybrid_solar_wind_pem"],
+              "description": "Wind component of hybrid solar-wind 8760 profile."
+            }
+          ]
+        },
+        {
+          "name": "nsrdb_solar",
+          "type": "Solar Resource",
+          "description": "NSRDB-derived hourly solar generation profiles at candidate utility-scale PV sites across five regions.",
+          "modeling_team": "resource_team",
+          "assumptions": ["Single-axis tracking assumed for all utility-scale PV sites."],
+          "expected_scenarios": ["dedicated_solar_pem", "hybrid_solar_wind_pem"],
+          "scheduled_start": "2025-01-15",
+          "scheduled_end": "2025-03-31",
+          "requirements": {
+            "regions": ["Southwest", "Midwest", "Gulf Coast", "Pacific Northwest", "Great Plains"]
+          },
+          "scenario_mappings": [
+            {
+              "model_scenario": "nsrdb_solar_dedicated",
+              "project_scenarios": ["dedicated_solar_pem"],
+              "description": "Solar-only 8760 profiles for dedicated PEM co-location."
+            },
+            {
+              "model_scenario": "nsrdb_solar_hybrid",
+              "project_scenarios": ["hybrid_solar_wind_pem"],
+              "description": "Solar component of hybrid solar-wind 8760 profile."
+            }
+          ]
+        },
+        {
+          "name": "sam",
+          "type": "Energy Yield",
+          "description": "SAM combining wind and solar profiles into hybrid plant energy yield, computing effective capacity factors by region.",
+          "modeling_team": "energy_yield_team",
+          "assumptions": ["Hybrid plant optimized for maximum annual capacity factor at each site."],
+          "expected_scenarios": ["dedicated_solar_pem", "dedicated_wind_pem", "hybrid_solar_wind_pem"],
+          "scheduled_start": "2025-04-01",
+          "scheduled_end": "2025-07-31",
+          "requirements": {
+            "regions": ["Southwest", "Midwest", "Gulf Coast", "Pacific Northwest", "Great Plains"]
+          }
+        }
+      ],
+      "topology": [
+        {
+          "from_model": "windtoolkit",
+          "to_model": "sam",
+          "handoffs": [
+            {
+              "id": "h2_handoff_1",
+              "description": "8760 hourly wind generation profiles at 120m hub height for all five regions.",
+              "scheduled_start": "2025-04-01",
+              "scheduled_end": "2025-04-07",
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "from_model": "nsrdb_solar",
+          "to_model": "sam",
+          "handoffs": [
+            {
+              "id": "h2_handoff_2",
+              "description": "8760 hourly solar generation profiles with single-axis tracking for all five regions.",
+              "scheduled_start": "2025-04-01",
+              "scheduled_end": "2025-04-07",
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "run_2_lcoh_analysis",
+      "description": "Full LCOH calculation across all scenarios and regions, including grid-connected alkaline case and all sensitivity runs.",
+      "assumptions": [
+        "LCOH calculated using H2A model methodology.",
+        "Grid electricity price for alkaline scenario from regional wholesale market projections."
+      ],
+      "scenarios": [
+        "dedicated_solar_pem",
+        "dedicated_wind_pem",
+        "hybrid_solar_wind_pem",
+        "grid_connected_alkaline"
+      ],
+      "scheduled_start": "2025-08-01",
+      "scheduled_end": "2026-05-31",
+      "requirements": {
+        "analysis_years": [2025, 2030, 2035]
+      },
+      "models": [
+        {
+          "name": "h2a_model",
+          "type": "Techno-Economic Analysis",
+          "description": "H2A techno-economic model computing LCOH for each electrolyzer type, region, and renewable supply scenario.",
+          "modeling_team": "lcoh_team",
+          "assumptions": [
+            "Electrolyzer degradation rate of 1.5% per year applied.",
+            "Plant lifetime of 20 years assumed for all configurations."
+          ],
+          "expected_scenarios": [
+            "dedicated_solar_pem",
+            "dedicated_wind_pem",
+            "hybrid_solar_wind_pem",
+            "grid_connected_alkaline"
+          ],
+          "scheduled_start": "2025-08-01",
+          "scheduled_end": "2026-05-31",
+          "requirements": {
+            "regions": ["Southwest", "Midwest", "Gulf Coast", "Pacific Northwest", "Great Plains"],
+            "analysis_years": [2025, 2030, 2035]
+          }
+        }
+      ],
+      "topology": [
+        {
+          "from_model": "sam",
+          "to_model": "h2a_model",
+          "handoffs": [
+            {
+              "id": "h2_handoff_3",
+              "description": "Annual capacity factors and 8760 generation profiles for all renewable supply scenarios and regions.",
+              "scheduled_start": "2025-08-01",
+              "scheduled_end": "2025-08-10",
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    }
+  ],
+
+  "teams": [
+    {
+      "name": "resource_team",
+      "description": "Renewable resource data and site characterization team",
+      "members": [
+        {
+          "first_name": "Elena",
+          "last_name": "Vasquez",
+          "email": "elena.vasquez@nlr.gov",
+          "organization": "NLR"
+        },
+        {
+          "first_name": "Omar",
+          "last_name": "Hassan",
+          "email": "omar.hassan@nlr.gov",
+          "organization": "NLR"
+        }
+      ]
+    },
+    {
+      "name": "energy_yield_team",
+      "description": "SAM energy yield and hybrid plant modeling team",
+      "members": [
+        {
+          "first_name": "Claire",
+          "last_name": "Dupont",
+          "email": "claire.dupont@nlr.gov",
+          "organization": "NLR"
+        }
+      ]
+    },
+    {
+      "name": "lcoh_team",
+      "description": "H2A techno-economic and LCOH analysis team",
+      "members": [
+        {
+          "first_name": "Kevin",
+          "last_name": "Maloney",
+          "email": "kevin.maloney@nlr.gov",
+          "organization": "NLR"
+        },
+        {
+          "first_name": "Sunita",
+          "last_name": "Kapoor",
+          "email": "sunita.kapoor@nlr.gov",
+          "organization": "NLR"
+        }
+      ]
+    }
+  ]
+}

@@ -86,7 +86,7 @@ class EntityRelationshipModelTest(TestCase):
             family='default', kind='project', name='My Project'
         )
         self.phase = Entity.objects.create(
-            family='default', kind='projectrun', name='Phase 1'
+            family='default', kind='project_run', name='Phase 1'
         )
 
     def test_relationship_creation(self):

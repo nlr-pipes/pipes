@@ -60,7 +60,7 @@ class Entity(models.Model):
 
     kind    = CharField(max_length=100)
     # Concept name within the family.
-    # e.g. "project", "projectrun", "model" (default family)
+    # e.g. "project", "project_run", "model" (default family)
     # e.g. "use_case", "tool", "dataset" (ifac family)
 
     name    = CharField(max_length=255)
@@ -315,7 +315,7 @@ class DiagramRecord(models.Model):
     updated_by  = ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name='+')
 ```
 
-**Node palette:** The diagram editor dynamically loads the available node kinds for the diagram's `family` from the `FamilyKind` table at open time. This gives the frontend the list of `kind` values to offer in the palette (e.g. `"project"`, `"projectrun"`, `"model"` for `family="default"`). No palette config is baked into the frontend.
+**Node palette:** The diagram editor dynamically loads the available node kinds for the diagram's `family` from the `FamilyKind` table at open time. This gives the frontend the list of `kind` values to offer in the palette (e.g. `"project"`, `"project_run"`, `"model"` for `family="default"`). No palette config is baked into the frontend.
 
 The ReactFlow serialization assembles the full diagram on read:
 
@@ -373,7 +373,7 @@ pipes/family/contrib/default/
     schemas/
         project/
             v1.py    # ProjectSchemaV1
-        projectrun/
+        project_run/
             v1.py    # ProjectRunSchemaV1
         model/
             v1.py
@@ -406,7 +406,7 @@ documentation, not enforced by PIPES:
 | PIPES Default | IFAC | Role in graph |
 |---|---|---|
 | project | use_case | root entity |
-| projectrun | — | (no equivalent) |
+| project_run | — | (no equivalent) |
 | model | tool | computational unit |
 | dataset | dataset | data artifact |
 | task | — | (no equivalent) |
@@ -524,7 +524,7 @@ written. The source record remains as a historical artifact.
 - `pipes/domain` is a Django app added to `INSTALLED_APPS` with no views or templates.
 - `Entity`, `EntityVersion`, `EntityRelationship` are the core domain models.
   All domain data lives in these three tables.
-- `Entity.kind` names the concept — e.g. `"project"`, `"projectrun"`, `"use_case"`.
+- `Entity.kind` names the concept — e.g. `"project"`, `"project_run"`, `"use_case"`.
 - `EntityRelationship` uses `source`/`target`/`label` (not `parent`/`child`/`role`) —
   neutral naming covers both hierarchical edges and lateral flow edges. Relationships are
   version-agnostic: all versions of an entity share the same graph position.

@@ -1,0 +1,259 @@
+# Demand Response Valuation Study
+# Example config for a demand flexibility value assessment project
+
+[project]
+name = "demand_response_valuation"
+title = "Demand Response Valuation in High-Renewable Grids"
+description = "Assessment of the operational and capacity value of demand response and flexible load programs in three ISO/RTO markets as renewable penetration increases from 40% to 80%, quantifying avoided curtailment, ancillary service provision, and peak capacity deferral."
+scheduled_start = "2025-02-01"
+scheduled_end = "2026-09-30"
+
+[project.owner]
+first_name = "Aisha"
+last_name = "Thompson"
+email = "aisha.thompson@lbl.gov"
+organization = "Lawrence Berkeley National Laboratory"
+
+[[project.milestones]]
+name = "Market Data Assembly"
+description = "Historical load, price, and dispatch data collected for all three ISO markets"
+date = "2025-04-30"
+
+[[project.milestones]]
+name = "Baseline Valuation Results"
+description = "DR value stack quantified under current renewable penetration levels"
+date = "2025-08-31"
+
+[[project.milestones]]
+name = "Future Scenario Results"
+description = "DR valuation completed under 60% and 80% renewable penetration scenarios"
+date = "2026-03-31"
+
+[[project.milestones]]
+name = "Policy Brief and Final Report"
+description = "Findings published with market design recommendations"
+date = "2026-08-31"
+
+[[project.scenarios]]
+name = "caiso_40pct_renewable"
+description = "CAISO market with 40% annual renewable energy share. Near-term baseline."
+
+[[project.scenarios]]
+name = "caiso_80pct_renewable"
+description = "CAISO market with 80% annual renewable energy share. High-penetration future."
+
+[[project.scenarios]]
+name = "ercot_60pct_renewable"
+description = "ERCOT market with 60% renewable share including significant curtailment pressure."
+
+[[project.scenarios]]
+name = "miso_50pct_renewable"
+description = "MISO footprint with 50% renewable share and diverse load mix."
+
+[[project.assumptions]]
+name = "DR participation rate"
+description = "10% of eligible commercial and industrial load enrolled in DR programs."
+
+[[project.assumptions]]
+name = "Response time"
+description = "Fast DR resources respond within 10 minutes; slow DR within 2 hours."
+
+[[project.assumptions]]
+name = "Curtailment threshold"
+description = "Renewable curtailment events defined as periods with negative or near-zero LMPs."
+
+[[project.requirements]]
+name = "markets"
+value = ["CAISO", "ERCOT", "MISO"]
+
+[[project.requirements]]
+name = "analysis_years"
+value = [2026, 2030, 2035]
+
+[[project.requirements]]
+name = "temporal_resolution"
+value = "5-minute"
+
+[[project.sensitivities]]
+name = "DR enrollment rate"
+description = "Vary participation from 5% to 30% of eligible load to bound the market potential."
+
+[[project.sensitivities]]
+name = "Storage competition"
+description = "Assess how increasing battery storage deployment affects DR value."
+
+[[project.sensitivities]]
+name = "Carbon price"
+description = "Test with and without $50/tonne carbon price affecting dispatch order."
+
+
+# -------- Project Run 1: Baseline Market Valuation --------
+[[project_runs]]
+name = "run_1_baseline_valuation"
+description = "Baseline DR value stack assessment under current renewable penetration levels across all three ISO markets."
+assumptions = [
+  "Historical 2024 market data used as calibration baseline.",
+  "DR participation rate fixed at 10% for baseline run."
+]
+scenarios = ["caiso_40pct_renewable", "ercot_60pct_renewable", "miso_50pct_renewable"]
+scheduled_start = "2025-02-01"
+scheduled_end = "2025-08-31"
+
+[project_runs.requirements]
+analysis_years = [2026]
+
+  [[project_runs.models]]
+  name = "market_data_processor"
+  type = "Data Processing"
+  description = "Assembles and cleans historical ISO market data including LMPs, dispatch stacks, and load profiles."
+  modeling_team = "market_data_team"
+  assumptions = ["CAISO, ERCOT, and MISO APIs used as primary data sources."]
+  expected_scenarios = ["caiso_40pct_renewable", "ercot_60pct_renewable", "miso_50pct_renewable"]
+  scheduled_start = "2025-02-01"
+  scheduled_end = "2025-04-30"
+
+  [project_runs.models.requirements]
+  temporal_resolution = "5-minute"
+
+  [[project_runs.models]]
+  name = "dr_value_model"
+  type = "Value Assessment"
+  description = "Quantifies DR value stack components: energy arbitrage, ancillary services, and peak capacity deferral."
+  modeling_team = "valuation_team"
+  assumptions = [
+    "Fast DR dispatched for ancillary services; slow DR for energy arbitrage.",
+    "Capacity value calculated using ELCC methodology."
+  ]
+  expected_scenarios = ["caiso_40pct_renewable", "ercot_60pct_renewable", "miso_50pct_renewable"]
+  scheduled_start = "2025-05-01"
+  scheduled_end = "2025-08-31"
+
+  [project_runs.models.requirements]
+  temporal_resolution = "5-minute"
+
+  [[project_runs.topology]]
+  from_model = "market_data_processor"
+  to_model = "dr_value_model"
+
+    [[project_runs.topology.handoffs]]
+    id = "dr_handoff_1"
+    description = "Cleaned 5-minute LMP, dispatch stack, and load data for all three markets across baseline years."
+    scheduled_start = "2025-05-01"
+    scheduled_end = "2025-05-10"
+    notes = ""
+
+
+# -------- Project Run 2: High-Renewable Future Valuation --------
+[[project_runs]]
+name = "run_2_future_valuation"
+description = "DR valuation under high-renewable futures including CAISO 80% scenario and forward-looking market projections."
+assumptions = [
+  "Renewable generation profiles from ReEDS 2030/2035 capacity expansion outputs.",
+  "DR participation rate scenarios from 5% to 30% applied."
+]
+scenarios = ["caiso_40pct_renewable", "caiso_80pct_renewable", "ercot_60pct_renewable", "miso_50pct_renewable"]
+scheduled_start = "2025-09-01"
+scheduled_end = "2026-08-31"
+
+[project_runs.requirements]
+analysis_years = [2030, 2035]
+
+  [[project_runs.models]]
+  name = "reeds_dispatch"
+  type = "Capacity Expansion"
+  description = "ReEDS-derived future dispatch stacks representing high-renewable grid conditions for each market."
+  modeling_team = "capacity_expansion_team"
+  assumptions = ["NLR ATB 2024 moderate cost trajectory applied for new renewable capacity."]
+  expected_scenarios = ["caiso_80pct_renewable_proj", "ercot_60pct_renewable_proj", "miso_50pct_renewable_proj"]
+  scheduled_start = "2025-09-01"
+  scheduled_end = "2025-12-31"
+
+  [project_runs.models.requirements]
+  analysis_years = [2030, 2035]
+
+  [[project_runs.models.scenario_mappings]]
+  model_scenario = "caiso_80pct_renewable_proj"
+  project_scenarios = ["caiso_80pct_renewable"]
+  description = "Projected CAISO grid with 80% renewable share based on ReEDS 2030 capacity mix."
+
+  [[project_runs.models.scenario_mappings]]
+  model_scenario = "ercot_60pct_renewable_proj"
+  project_scenarios = ["ercot_60pct_renewable"]
+  description = "Projected ERCOT grid with 60% renewable share based on ReEDS 2030 capacity mix."
+
+  [[project_runs.models.scenario_mappings]]
+  model_scenario = "miso_50pct_renewable_proj"
+  project_scenarios = ["miso_50pct_renewable"]
+  description = "Projected MISO grid with 50% renewable share based on ReEDS 2030 capacity mix."
+
+  [[project_runs.models]]
+  name = "dr_value_model"
+  type = "Value Assessment"
+  description = "DR value model applied to high-renewable future dispatch stacks with sensitivity on participation rate."
+  modeling_team = "valuation_team"
+  assumptions = [
+    "Storage competition modeled explicitly using projected battery deployment levels.",
+    "Carbon price sensitivity tested at $0 and $50/tonne."
+  ]
+  expected_scenarios = ["caiso_80pct_renewable_proj", "ercot_60pct_renewable_proj", "miso_50pct_renewable_proj"]
+  scheduled_start = "2026-01-01"
+  scheduled_end = "2026-08-31"
+
+  [project_runs.models.requirements]
+  temporal_resolution = "5-minute"
+
+  [[project_runs.topology]]
+  from_model = "reeds_dispatch"
+  to_model = "dr_value_model"
+
+    [[project_runs.topology.handoffs]]
+    id = "dr_handoff_2"
+    description = "Future hourly dispatch stacks and projected LMPs for 2030 and 2035 under high-renewable conditions."
+    scheduled_start = "2026-01-01"
+    scheduled_end = "2026-01-15"
+    notes = ""
+
+
+##################### teams #####################
+
+[[teams]]
+name = "market_data_team"
+description = "ISO market data collection and processing team"
+
+  [[teams.members]]
+  first_name = "Aisha"
+  last_name = "Thompson"
+  email = "aisha.thompson@lbl.gov"
+  organization = "Lawrence Berkeley National Laboratory"
+
+  [[teams.members]]
+  first_name = "Kofi"
+  last_name = "Mensah"
+  email = "kofi.mensah@lbl.gov"
+  organization = "Lawrence Berkeley National Laboratory"
+
+[[teams]]
+name = "valuation_team"
+description = "DR value stack assessment and economic modeling team"
+
+  [[teams.members]]
+  first_name = "Rachel"
+  last_name = "Goldstein"
+  email = "rachel.goldstein@lbl.gov"
+  organization = "Lawrence Berkeley National Laboratory"
+
+  [[teams.members]]
+  first_name = "Tomás"
+  last_name = "Herrera"
+  email = "tomas.herrera@lbl.gov"
+  organization = "Lawrence Berkeley National Laboratory"
+
+[[teams]]
+name = "capacity_expansion_team"
+description = "ReEDS capacity expansion and future grid projection team"
+
+  [[teams.members]]
+  first_name = "Yuki"
+  last_name = "Tanaka"
+  email = "yuki.tanaka@nlr.gov"
+  organization = "NLR"

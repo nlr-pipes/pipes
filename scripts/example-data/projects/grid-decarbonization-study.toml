@@ -1,0 +1,274 @@
+# Grid Decarbonization Study
+# Example config for a state-level clean energy transition project
+
+[project]
+name = "grid_decarbonization_study"
+title = "Colorado Grid Decarbonization Pathways"
+description = "Analysis of least-cost pathways to achieve 100% clean electricity in Colorado by 2040, modeling capacity expansion, storage deployment, transmission upgrades, and demand-side electrification."
+scheduled_start = "2024-03-01"
+scheduled_end = "2027-02-28"
+
+[project.owner]
+first_name = "Priya"
+last_name = "Sharma"
+email = "priya.sharma@nlr.gov"
+organization = "NLR"
+
+[[project.milestones]]
+name = "Baseline Scenario Complete"
+description = "Business-as-usual reference case results delivered"
+date = "2024-09-30"
+
+[[project.milestones]]
+name = "Mid-Study Review"
+description = "Stakeholder review of preliminary clean energy pathway results"
+date = "2025-06-30"
+
+[[project.milestones]]
+name = "Sensitivity Analysis Complete"
+description = "All sensitivity runs completed and validated"
+date = "2026-03-31"
+
+[[project.milestones]]
+name = "Policy Brief Published"
+description = "Summary findings and policy recommendations published"
+date = "2026-12-31"
+
+[[project.milestones]]
+name = "Final Technical Report"
+description = "Complete technical report with all datasets and documentation"
+date = "2027-01-31"
+
+[[project.scenarios]]
+name = "reference"
+description = "Business-as-usual scenario with current policy environment. No additional clean energy mandates beyond existing law."
+
+[[project.scenarios]]
+name = "clean_100_2040"
+description = "100% clean electricity by 2040 with least-cost technology mix and no technology constraints."
+
+[[project.scenarios]]
+name = "clean_100_2040_no_nuclear"
+description = "100% clean electricity by 2040 excluding new nuclear generation."
+
+[[project.scenarios]]
+name = "clean_100_2040_high_storage"
+description = "100% clean electricity by 2040 with aggressive long-duration storage deployment."
+
+[[project.scenarios]]
+name = "clean_100_2035_accelerated"
+description = "Accelerated pathway achieving 100% clean electricity by 2035."
+
+[[project.assumptions]]
+name = "Technology costs"
+description = "Solar, wind, and storage costs follow NLR ATB 2024 moderate trajectory."
+
+[[project.assumptions]]
+name = "Natural gas retirement"
+description = "Existing natural gas plants may retire early if uneconomic; no forced retirement assumed."
+
+[[project.assumptions]]
+name = "Transmission"
+description = "Limited new interstate transmission; intra-state upgrades allowed at modeled cost."
+
+[[project.assumptions]]
+name = "Demand"
+description = "Load growth includes moderate building and transportation electrification per NLR Electrification Futures Study."
+
+[[project.requirements]]
+name = "weather_years"
+value = [2012, 2013, 2018]
+
+[[project.requirements]]
+name = "model_years"
+value = [2025, 2030, 2035, 2040]
+
+[[project.requirements]]
+name = "geographic_extent"
+value = "Colorado"
+
+[[project.requirements]]
+name = "temporal_resolution"
+value = "hourly"
+
+[[project.sensitivities]]
+name = "Carbon price"
+description = "Test $0, $50, and $100/tonne CO2 carbon price assumptions."
+
+[[project.sensitivities]]
+name = "Demand flexibility"
+description = "Vary demand response participation from 5% to 25% of peak load."
+
+[[project.sensitivities]]
+name = "Renewable cost"
+description = "Test optimistic vs. conservative cost trajectories from NLR ATB."
+
+
+# -------- Project Run 1: Reference and Near-Term --------
+[[project_runs]]
+name = "run_1_reference"
+description = "Reference case and near-term clean energy scenarios establishing the baseline trajectory."
+assumptions = [
+  "No new policy incentives beyond current law.",
+  "Demand growth at historical trend without additional electrification."
+]
+scenarios = ["reference", "clean_100_2040"]
+scheduled_start = "2024-03-15"
+scheduled_end = "2024-09-30"
+
+[project_runs.requirements]
+model_years = [2025, 2030]
+
+  [[project_runs.models]]
+  name = "reeds"
+  type = "Capacity Expansion"
+  description = "ReEDS capacity expansion model establishing least-cost generation and storage portfolios for Colorado."
+  modeling_team = "capacity_expansion_team"
+  assumptions = ["Colorado treated as a standalone balancing area for reference run."]
+  expected_scenarios = ["co_reference", "co_clean_2040"]
+  scheduled_start = "2024-03-15"
+  scheduled_end = "2024-07-31"
+
+  [project_runs.models.requirements]
+  geographic_extent = "Colorado"
+
+  [[project_runs.models.scenario_mappings]]
+  model_scenario = "co_reference"
+  project_scenarios = ["reference"]
+  description = "Business-as-usual capacity expansion with current policy environment."
+
+  [[project_runs.models.scenario_mappings]]
+  model_scenario = "co_clean_2040"
+  project_scenarios = ["clean_100_2040"]
+  description = "Least-cost 100% clean electricity by 2040 with no technology exclusions."
+
+  [[project_runs.models]]
+  name = "dsgrid"
+  type = "Energy Demand"
+  description = "dsgrid demand model providing hourly load profiles under moderate electrification for Colorado."
+  modeling_team = "demand_team"
+  assumptions = ["Moderate building and transportation electrification applied."]
+  expected_scenarios = ["co_reference", "co_clean_2040"]
+  scheduled_start = "2024-03-15"
+  scheduled_end = "2024-06-30"
+
+  [project_runs.models.requirements]
+  geographic_extent = "Colorado"
+
+  [[project_runs.topology]]
+  from_model = "dsgrid"
+  to_model = "reeds"
+
+    [[project_runs.topology.handoffs]]
+    id = "decarbonization_handoff_1"
+    description = "Hourly load profiles by county for 2025 and 2030 model years under moderate electrification."
+    scheduled_start = "2024-07-01"
+    scheduled_end = "2024-07-15"
+    notes = ""
+
+
+# -------- Project Run 2: Full Scenario Suite --------
+[[project_runs]]
+name = "run_2_full_scenarios"
+description = "Full five-scenario run covering technology constraints, storage emphasis, and the accelerated 2035 pathway."
+assumptions = [
+  "All NLR ATB 2024 moderate cost trajectories applied.",
+  "Intra-state transmission upgrades available at modeled cost."
+]
+scenarios = [
+  "reference",
+  "clean_100_2040",
+  "clean_100_2040_no_nuclear",
+  "clean_100_2040_high_storage",
+  "clean_100_2035_accelerated"
+]
+scheduled_start = "2024-10-01"
+scheduled_end = "2026-03-31"
+
+[project_runs.requirements]
+model_years = [2025, 2030, 2035, 2040]
+
+  [[project_runs.models]]
+  name = "dsgrid"
+  type = "Energy Demand"
+  description = "dsgrid demand model producing hourly load profiles for all model years and electrification levels."
+  modeling_team = "demand_team"
+  assumptions = ["High electrification scenario applied for clean_100_2035_accelerated."]
+  expected_scenarios = ["co_demand_moderate", "co_demand_high"]
+  scheduled_start = "2024-10-01"
+  scheduled_end = "2025-01-31"
+
+  [project_runs.models.requirements]
+  geographic_extent = "Colorado"
+
+  [[project_runs.models.scenario_mappings]]
+  model_scenario = "co_demand_moderate"
+  project_scenarios = ["reference", "clean_100_2040", "clean_100_2040_no_nuclear", "clean_100_2040_high_storage"]
+  description = "Moderate building and transportation electrification load profile."
+
+  [[project_runs.models.scenario_mappings]]
+  model_scenario = "co_demand_high"
+  project_scenarios = ["clean_100_2035_accelerated"]
+  description = "Accelerated electrification load profile consistent with 2035 clean energy target."
+
+  [[project_runs.models]]
+  name = "reeds"
+  type = "Capacity Expansion"
+  description = "ReEDS full scenario run optimizing generation, storage, and transmission investment across all five pathways."
+  modeling_team = "capacity_expansion_team"
+  assumptions = [
+    "Nuclear excluded from clean_100_2040_no_nuclear scenario.",
+    "Long-duration storage cost reduced 40% for clean_100_2040_high_storage scenario."
+  ]
+  expected_scenarios = ["co_demand_moderate", "co_demand_high"]
+  scheduled_start = "2025-02-01"
+  scheduled_end = "2026-03-31"
+
+  [project_runs.models.requirements]
+  geographic_extent = "Colorado"
+
+  [[project_runs.topology]]
+  from_model = "dsgrid"
+  to_model = "reeds"
+
+    [[project_runs.topology.handoffs]]
+    id = "decarbonization_handoff_2"
+    description = "Hourly load profiles for all model years under moderate and high electrification for full scenario suite."
+    scheduled_start = "2025-02-01"
+    scheduled_end = "2025-02-15"
+    notes = ""
+
+
+##################### teams #####################
+
+[[teams]]
+name = "capacity_expansion_team"
+description = "ReEDS capacity expansion modeling team"
+
+  [[teams.members]]
+  first_name = "Priya"
+  last_name = "Sharma"
+  email = "priya.sharma@nlr.gov"
+  organization = "NLR"
+
+  [[teams.members]]
+  first_name = "Liam"
+  last_name = "Foster"
+  email = "liam.foster@nlr.gov"
+  organization = "NLR"
+
+[[teams]]
+name = "demand_team"
+description = "Demand-side and electrification modeling team"
+
+  [[teams.members]]
+  first_name = "Anika"
+  last_name = "Patel"
+  email = "anika.patel@nlr.gov"
+  organization = "NLR"
+
+  [[teams.members]]
+  first_name = "Sam"
+  last_name = "Okonkwo"
+  email = "sam.okonkwo@nlr.gov"
+  organization = "NLR"

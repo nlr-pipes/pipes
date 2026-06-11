@@ -22,7 +22,7 @@ class SerializeDiagramTest(TestCase):
     def setUp(self):
         self.diagram = DiagramRecord.objects.create(name='Test Diagram', family='default')
         self.project = make_entity(kind='project', name='Project A')
-        self.phase = make_entity(kind='projectrun', name='Phase 1')
+        self.phase = make_entity(kind='project_run', name='Phase 1')
         make_version(self.project)
         make_version(self.phase)
         EntityRelationship.objects.create(source=self.project, target=self.phase)

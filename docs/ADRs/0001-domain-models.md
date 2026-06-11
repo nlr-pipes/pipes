@@ -28,7 +28,7 @@ defines its schema and validator (see ADR 0006).
 | Kind | Description |
 |------|-------------|
 | `project` | Top organizing entity of a PIPES project |
-| `projectrun` | Subdivision of a project (a phase of work) |
+| `project_run` | Subdivision of a project (a phase of work) |
 | `model` | Simulation model configured under a project run |
 | `dataset` | Output produced by a model |
 | `task` | Operation defined on one or more datasets |
@@ -75,8 +75,8 @@ defines its schema and validator (see ADR 0006).
 | `Entity` | 1 → 1+ | `EntityVersion` | All metadata stored in versioned snapshots |
 | `Entity` | source → target | `Entity` | via `EntityRelationship`; forms a DAG |
 | `EntityVersion` | 0 → 1+ | `CatalogEntry` | Specific version snapshots published to catalog |
-| `project` | 1 → 0+ | `projectrun` | via `EntityRelationship` |
-| `projectrun` | 1 → 0+ | `model` | via `EntityRelationship` |
+| `project` | 1 → 0+ | `project_run` | via `EntityRelationship` |
+| `project_run` | 1 → 0+ | `model` | via `EntityRelationship` |
 | `model` | 1 → 0+ | `dataset` | via `EntityRelationship` |
 
 ### Domain Layers
@@ -104,6 +104,6 @@ own environments and report results back to PIPES as metadata records.
 ## Consequences
 
 - `Entity`, `EntityVersion`, `EntityRelationship` in `pipes/domain` are the core domain models. All domain data lives in these three tables.
-- `Entity.kind` (e.g. `"project"`, `"projectrun"`, `"model"`) and `Entity.family` (e.g. `"default"`) together drive schema and validator lookup.
+- `Entity.kind` (e.g. `"project"`, `"project_run"`, `"model"`) and `Entity.family` (e.g. `"default"`) together drive schema and validator lookup.
 - `CatalogEntry` in `pipes/catalog` is the catalog mechanism. Any entity kind can be published to the catalog.
 - `Person` and `Team` are descriptive metadata stored in `EntityVersion.metadata` JSON, not queryable Django models.

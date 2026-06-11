@@ -1,0 +1,257 @@
+# Wind Resource Assessment
+# Example config for an offshore wind potential study
+
+[project]
+name = "wind_resource_assessment"
+title = "Offshore Wind Resource Assessment — East Coast"
+description = "Regional assessment of offshore wind energy potential along the US East Coast, evaluating capacity factors, grid interconnection costs, and environmental constraints across candidate zones."
+scheduled_start = "2024-06-01"
+scheduled_end = "2025-12-31"
+
+[project.owner]
+first_name = "James"
+last_name = "Okafor"
+email = "james.okafor@nlr.gov"
+organization = "NLR"
+
+[[project.milestones]]
+name = "Site Selection Complete"
+description = "Finalize candidate offshore zones for assessment"
+date = "2024-08-31"
+
+[[project.milestones]]
+name = "Resource Data Collection"
+description = "Gather and validate wind speed and direction datasets"
+date = "2024-12-31"
+
+[[project.milestones]]
+name = "Capacity Factor Analysis"
+description = "Deliver capacity factor maps for all candidate zones"
+date = "2025-06-30"
+
+[[project.milestones]]
+name = "Final Assessment Report"
+description = "Publish complete resource assessment findings"
+date = "2025-11-30"
+
+[[project.scenarios]]
+name = "near_term_low_constraint"
+description = "Near-term deployment with minimal environmental exclusion zones."
+
+[[project.scenarios]]
+name = "near_term_high_constraint"
+description = "Near-term deployment with strict environmental and shipping lane exclusions."
+
+[[project.scenarios]]
+name = "long_term_full_buildout"
+description = "Long-term scenario assuming maximum feasible offshore deployment by 2040."
+
+[[project.assumptions]]
+name = "Turbine technology"
+description = "All scenarios use 15 MW reference turbine with 240m rotor diameter."
+
+[[project.assumptions]]
+name = "Water depth limit"
+description = "Fixed-bottom foundations limited to 60m water depth; floating permitted beyond."
+
+[[project.assumptions]]
+name = "Grid connection"
+description = "Interconnection costs estimated from nearest onshore substation using NLR cost curves."
+
+[[project.requirements]]
+name = "weather_years"
+value = [2010, 2015, 2019]
+
+[[project.requirements]]
+name = "model_years"
+value = [2030, 2035, 2040]
+
+[[project.requirements]]
+name = "geographic_extent"
+value = "US East Coast (ME to FL)"
+
+[[project.sensitivities]]
+name = "Turbine spacing"
+description = "Vary inter-turbine spacing from 5D to 10D to assess wake loss impact on capacity factor."
+
+[[project.sensitivities]]
+name = "Interconnection cost"
+description = "Test optimistic and conservative grid connection cost assumptions."
+
+
+# -------- Project Run 1: Site Characterization --------
+[[project_runs]]
+name = "run_1_site_characterization"
+description = "Initial resource and constraint mapping to identify and rank candidate offshore zones."
+assumptions = [
+  "ERA5 reanalysis wind data used as primary resource input.",
+  "Environmental exclusion zones based on BOEM 2024 lease area boundaries."
+]
+scenarios = ["near_term_low_constraint", "near_term_high_constraint"]
+scheduled_start = "2024-06-01"
+scheduled_end = "2024-12-31"
+
+[project_runs.requirements]
+model_years = [2030]
+
+  [[project_runs.models]]
+  name = "windtoolkit"
+  type = "Wind Resource"
+  description = "NLR Wind Toolkit model providing high-resolution offshore wind resource data along the East Coast."
+  modeling_team = "resource_team"
+  assumptions = [
+    "ERA5 downscaled to 2km resolution for offshore zones.",
+    "Hub height set to 150m for 15 MW reference turbine."
+  ]
+  expected_scenarios = ["near_term_low_constraint", "near_term_high_constraint"]
+  scheduled_start = "2024-06-01"
+  scheduled_end = "2024-09-30"
+
+  [project_runs.models.requirements]
+  geographic_extent = "US East Coast (ME to FL)"
+
+  [[project_runs.models]]
+  name = "sam"
+  type = "Energy Yield"
+  description = "SAM (System Advisor Model) computing annual energy yield and capacity factors per candidate zone."
+  modeling_team = "energy_yield_team"
+  assumptions = ["Wake losses estimated using Jensen model at 8D spacing for low-constraint scenario."]
+  expected_scenarios = ["near_term_low_constraint", "near_term_high_constraint"]
+  scheduled_start = "2024-10-01"
+  scheduled_end = "2024-12-31"
+
+  [project_runs.models.requirements]
+  geographic_extent = "US East Coast (ME to FL)"
+
+  [[project_runs.topology]]
+  from_model = "windtoolkit"
+  to_model = "sam"
+
+    [[project_runs.topology.handoffs]]
+    id = "wind_handoff_1"
+    description = "8760 hourly wind speed and direction profiles at 150m for all candidate zones."
+    scheduled_start = "2024-10-01"
+    scheduled_end = "2024-10-10"
+    notes = ""
+
+
+# -------- Project Run 2: Full Buildout Assessment --------
+[[project_runs]]
+name = "run_2_full_buildout"
+description = "Long-term full buildout scenario assessing maximum feasible capacity and grid integration cost."
+assumptions = [
+  "Floating offshore wind technology available beyond 60m water depth.",
+  "All three weather years used to characterize inter-annual variability."
+]
+scenarios = ["long_term_full_buildout"]
+scheduled_start = "2025-01-01"
+scheduled_end = "2025-11-30"
+
+[project_runs.requirements]
+model_years = [2035, 2040]
+
+  [[project_runs.models]]
+  name = "windtoolkit"
+  type = "Wind Resource"
+  description = "Wind Toolkit extended to include floating offshore zones beyond 60m depth for full buildout scenario."
+  modeling_team = "resource_team"
+  assumptions = ["Floating turbine hub height set to 165m."]
+  expected_scenarios = ["long_term_full_buildout"]
+  scheduled_start = "2025-01-01"
+  scheduled_end = "2025-03-31"
+
+  [project_runs.models.requirements]
+  geographic_extent = "US East Coast (ME to FL)"
+
+  [[project_runs.models]]
+  name = "sam"
+  type = "Energy Yield"
+  description = "SAM energy yield assessment across full buildout zones including floating installations."
+  modeling_team = "energy_yield_team"
+  assumptions = ["Wake losses modeled with FLORIS for large-array effects in full buildout."]
+  expected_scenarios = ["long_term_full_buildout"]
+  scheduled_start = "2025-04-01"
+  scheduled_end = "2025-07-31"
+
+  [project_runs.models.requirements]
+  geographic_extent = "US East Coast (ME to FL)"
+
+  [[project_runs.models]]
+  name = "transmission_cost_model"
+  type = "Grid Integration"
+  description = "Offshore transmission cost model estimating HVDC export cable and onshore substation costs per zone."
+  modeling_team = "grid_integration_team"
+  assumptions = ["HVDC used for zones more than 80km from shore."]
+  expected_scenarios = ["long_term_full_buildout"]
+  scheduled_start = "2025-07-01"
+  scheduled_end = "2025-11-30"
+
+  [project_runs.models.requirements]
+  geographic_extent = "US East Coast (ME to FL)"
+
+  [[project_runs.topology]]
+  from_model = "windtoolkit"
+  to_model = "sam"
+
+    [[project_runs.topology.handoffs]]
+    id = "wind_handoff_2"
+    description = "8760 hourly wind profiles for all weather years across full buildout zones."
+    scheduled_start = "2025-04-01"
+    scheduled_end = "2025-04-10"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "sam"
+  to_model = "transmission_cost_model"
+
+    [[project_runs.topology.handoffs]]
+    id = "wind_handoff_3"
+    description = "Annual capacity factors and total energy yield by zone for transmission cost scaling."
+    scheduled_start = "2025-07-01"
+    scheduled_end = "2025-07-10"
+    notes = ""
+
+
+##################### teams #####################
+
+[[teams]]
+name = "resource_team"
+description = "Wind resource data and reanalysis team"
+
+  [[teams.members]]
+  first_name = "James"
+  last_name = "Okafor"
+  email = "james.okafor@nlr.gov"
+  organization = "NLR"
+
+  [[teams.members]]
+  first_name = "Fiona"
+  last_name = "Brennan"
+  email = "fiona.brennan@nlr.gov"
+  organization = "NLR"
+
+[[teams]]
+name = "energy_yield_team"
+description = "SAM energy yield and wake modeling team"
+
+  [[teams.members]]
+  first_name = "Raj"
+  last_name = "Sundaram"
+  email = "raj.sundaram@nlr.gov"
+  organization = "NLR"
+
+[[teams]]
+name = "grid_integration_team"
+description = "Offshore transmission and grid interconnection team"
+
+  [[teams.members]]
+  first_name = "Ingrid"
+  last_name = "Larsson"
+  email = "ingrid.larsson@nlr.gov"
+  organization = "NLR"
+
+  [[teams.members]]
+  first_name = "Marcus"
+  last_name = "Webb"
+  email = "marcus.webb@nlr.gov"
+  organization = "NLR"

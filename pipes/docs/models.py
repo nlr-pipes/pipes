@@ -186,9 +186,9 @@ class SchemaDoc(RoutablePageMixin, ContextMixin, Page):
     def project_schema(self, request):
         return self._render_schema_page(request, 'project')
 
-    @path('projectrun/')
-    def projectrun_schema(self, request):
-        return self._render_schema_page(request, 'projectrun')
+    @path('project_run/')
+    def project_run_schema(self, request):
+        return self._render_schema_page(request, 'project_run')
 
     def _render_schema_page(self, request, schema_name):
         if schema_name not in SCHEMA_REGISTRY:

@@ -3,7 +3,7 @@ from typing import List, Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from pipes.family.common.schemas import PersonSchema
+from pipes.family.common.schemas import Person
 from pipes.family.common.utils import parse_datetime
 
 __all__ = ["ProjectSchemaV1"]
@@ -97,7 +97,7 @@ class ProjectSchemaV1(BaseModel):
         default="",
         description="description of project in string",
     )
-    owner: PersonSchema = Field(
+    owner: Person = Field(
         title="owner",
         description="project owner",
     )
