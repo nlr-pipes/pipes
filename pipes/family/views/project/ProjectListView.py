@@ -9,7 +9,7 @@ from pipes.domain.models import Entity
 
 class ProjectListView(LoginRequiredMixin, ListView):
     model = Entity
-    template_name = 'project-list.html'
+    template_name = 'project/project-list.html'
     context_object_name = 'entities'
     paginate_by = 50
 

@@ -5,4 +5,4 @@ from pipes.domain.mixins import EntityContextMixin
 
 
 class ProjectTimelineView(LoginRequiredMixin, EntityContextMixin, TemplateView):
-    template_name = 'project-timeline.html'
+    template_name = 'project/project-timeline.html'

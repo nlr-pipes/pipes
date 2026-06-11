@@ -23,4 +23,4 @@ class ProjectOverviewView(LoginRequiredMixin, View):
         ctx['list_url'] = reverse('project_list')
         ctx['source_configs'] = entity.config_records.order_by('-created_at')
         ctx['source_diagrams'] = entity.diagrams.order_by('-created_at')
-        return render(request, 'project-overview.html', ctx)
+        return render(request, 'project/project-overview.html', ctx)
