@@ -64,7 +64,7 @@ Shared base types (`Person`, `SourceCode`) live in `pipes/family/common/schemas.
 
 **URL:** `GET /myspace/projects/`
 **View:** `pipes.family.views.project.ProjectListView`
-**Template:** `pipes/family/templates/project-list.html`
+**Template:** `pipes/family/templates/project/project-list.html`
 **URL name:** `project_list`
 
 The view is scoped to `family='default'` and `kind='project'` via `kwargs` in the URL
@@ -111,7 +111,7 @@ Each group name links to `access_group_detail`.
 
 **URL:** `GET /project/<pk>/overview/`
 **View:** `pipes.family.views.project.ProjectOverviewView`
-**Template:** `pipes/family/templates/project-overview.html`
+**Template:** `pipes/family/templates/project/project-overview.html`
 **URL name:** `project_overview`
 
 #### Breadcrumb
@@ -181,10 +181,10 @@ collaborators partial (`partials/entity-collaborators.html`):
 
 ### 4. Project Left Sidebar
 
-**Template:** `pipes/family/templates/project-left-sidebar.html`
+**Template:** `pipes/family/templates/project/project-left-sidebar.html`
 
 The project left sidebar is a static template included in all project sub-pages
-(`project-overview.html`, `project-pipeline.html`, `project-timeline.html`). It renders
+(`project/project-overview.html`, `project/project-pipeline.html`, `project/project-timeline.html`). It renders
 three sections — **Current Project**, **Modeling**, and **Data** — each as a Bootstrap
 nav-pills list.
 
@@ -208,14 +208,14 @@ No `nav_items` context variable is passed from any view — the sidebar is self-
 ### 5. Additional Views
 
 **Pipeline:** `GET /project/<pk>/pipeline/` — `pipes.family.views.project.ProjectPipelineView`, template
-`project-pipeline.html`, URL name `entity_pipeline`. Renders the project's DAG pipeline diagram.
+`project/project-pipeline.html`, URL name `entity_pipeline`. Renders the project's DAG pipeline diagram.
 
 **Timeline:** `GET /project/<pk>/timeline/` — `pipes.family.views.project.ProjectTimelineView`, template
-`project-timeline.html`, URL name `entity_timeline`. Renders the project's milestone timeline.
+`project/project-timeline.html`, URL name `entity_timeline`. Renders the project's milestone timeline.
 
 **Milestone List:** `GET /myspace/milestones/` — `pipes.family.views.project.ProjectMilestoneListView`, template
-`project-milestone-list.html`, URL name `project_milestone_list`. Lists all milestones across projects
-the user has access to, split into upcoming and completed.
+`project/project-milestone-list.html`, URL name `project_milestone_list`. Lists all milestones across
+projects the user has access to, split into upcoming and completed.
 
 ---
 
