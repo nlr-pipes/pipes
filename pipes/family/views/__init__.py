@@ -4,6 +4,7 @@ from .project import (
     ProjectMilestoneListView,
     ProjectOverviewView,
     ProjectPipelineView,
+    ProjectTeamDetailView,
     ProjectTeamListView,
     ProjectTimelineView,
 )
