@@ -34,6 +34,14 @@
         <span class="badge ms-1" style="background-color:#626D72; font-size:0.65rem; vertical-align:middle;">Private</span>
       {% endif %}
     </h4>
+    {% if is_admin %}
+    <div class="mt-2">
+      <button type="button" class="btn btn-outline-danger btn-sm"
+              data-bs-toggle="modal" data-bs-target="#deleteProjectModal">
+        <i class="fa-solid fa-trash me-1"></i>Delete Project
+      </button>
+    </div>
+    {% endif %}
     {% if entity.current_version.metadata.title %}
       <p class="text-muted small mb-0">{{ entity.current_version.metadata.title }}</p>
     {% endif %}
@@ -173,7 +181,7 @@
 
       <!-- Project Runs -->
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header bg-transparent border-bottom">
+        <div class="card-header border-bottom" style="background-color:#eef4e4;">
           <h6 class="mb-0 fw-semibold">
             <i class="fa-solid fa-list-check me-2" style="color:#0079C2;"></i>Project Runs
           </h6>
@@ -222,9 +230,11 @@
         {% endif %}
       </div>
 
+      <hr class="my-5">
+
       <!-- Sources -->
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header bg-transparent border-bottom">
+        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-file-import me-2" style="color:#0079C2;"></i>Sources</h6>
           <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Config and diagram records that created this entity.</p>
         </div>
@@ -277,7 +287,7 @@
 
       <!-- Collaborators -->
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header bg-transparent border-bottom d-flex justify-content-between align-items-start">
+        <div class="card-header border-bottom d-flex justify-content-between align-items-start" style="background-color:#e8f4fb;">
           <div>
             <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Collaborators</h6>
             <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Users with access to this entity.</p>
@@ -324,7 +334,7 @@
 
       <!-- Record Info -->
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header bg-transparent border-bottom">
+        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Info</h6>
         </div>
         <div class="card-body small">
@@ -366,6 +376,59 @@
       this.dataset.changed = 'true';
     });
   </script>
+  {% endif %}
+
+  {% if is_admin %}
+  <div class="modal fade" id="deleteProjectModal" tabindex="-1" aria-labelledby="deleteProjectModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-semibold" id="deleteProjectModalLabel">
+            <i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>Delete Project
+          </h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small">
+          <p>Are you sure you want to delete <strong>{{ entity.current_version.metadata.name|default:entity.name }}</strong>? This action cannot be undone.</p>
+          {% if descendants_by_kind %}
+          <p class="mb-2 fw-semibold">The following entities will also be permanently deleted:</p>
+          {% for label, items in descendants_by_kind.items %}
+          <p class="mb-1 fw-semibold">{{ label }} ({{ items|length }})</p>
+          <div class="table-responsive mb-3">
+            <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Family</th>
+                  <th scope="col">Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in items %}
+                <tr>
+                  <td class="fw-medium">{{ item.name }}</td>
+                  <td class="text-muted">{{ item.family }}</td>
+                  <td class="text-muted">{{ item.description|default:"—" }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% endfor %}
+          {% endif %}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <form method="post" action="{% url 'project_delete' entity.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger btn-sm">
+              <i class="fa-solid fa-trash me-1"></i>Delete Project
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
   {% endif %}
 
 </div>
