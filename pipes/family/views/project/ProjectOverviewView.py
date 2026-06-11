@@ -1,12 +1,12 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count
+from django.db.models import Count, Prefetch
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import collaborators_context, user_has_role_on_object
-from pipes.domain.models import Entity, EntityRelationship
+from pipes.domain.models import Entity, EntityRelationship, EntityVersion
 
 
 class ProjectOverviewView(LoginRequiredMixin, View):
@@ -26,11 +26,17 @@ class ProjectOverviewView(LoginRequiredMixin, View):
         ctx['source_configs'] = entity.config_records.order_by('-created_at')
         ctx['source_diagrams'] = entity.diagrams.order_by('-created_at')
 
-        # Project runs via 'runs' relationship
+        # Project runs via 'runs' relationship — prefetch current versions without N+1
         run_entities = Entity.objects.filter(
             incoming_relationships__source=entity,
             incoming_relationships__label='runs',
-        ).prefetch_related('versions').order_by('name')
+        ).prefetch_related(
+            Prefetch(
+                'versions',
+                queryset=EntityVersion.objects.filter(is_current=True),
+                to_attr='current_versions',
+            )
+        ).order_by('name')
 
         # Model counts per run — one bulk query
         model_count_map = {
@@ -44,7 +50,7 @@ class ProjectOverviewView(LoginRequiredMixin, View):
         ctx['project_runs'] = [
             {
                 'entity': run,
-                'meta': run.current_version.metadata if run.current_version else {},
+                'meta': run.current_versions[0].metadata if run.current_versions else {},
                 'model_count': model_count_map.get(run.pk, 0),
             }
             for run in run_entities
