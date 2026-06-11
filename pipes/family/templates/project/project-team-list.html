@@ -50,7 +50,7 @@
       <tbody>
         {% for team in teams %}
         <tr>
-          <td class="fw-medium text-truncate">{{ team.name }}</td>
+          <td class="fw-medium text-truncate"><a href="{% url 'project_team_detail' entity.pk team.entity.pk %}">{{ team.name }}</a></td>
           <td class="text-muted text-truncate">{{ team.description|default:"—" }}</td>
           <td>
             {% if team.affiliated_models %}
