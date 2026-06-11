@@ -112,6 +112,17 @@ class ProjectTimelineView(LoginRequiredMixin, View):
             key=lambda m: m['date'],
         )
 
+        # Add milestones as 1-day Gantt bars
+        for ms in milestones:
+            tasks.append({
+                'id': f'milestone-{ms["date"]}-{ms["name"]}',
+                'name': f'◆ {ms["name"]}',
+                'start': ms['date'],
+                'end': ms['date'],
+                'progress': 100,
+                'custom_class': 'gantt-bar-milestone',
+            })
+
         return render(request, 'project/project-timeline.html', {
             'entity': entity,
             'family': entity.family,

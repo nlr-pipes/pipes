@@ -14,6 +14,8 @@
     .gantt .bar-wrapper.gantt-bar-run .bar-label { fill: #fff; }
     .gantt .bar-wrapper.gantt-bar-model .bar { fill: #00A3E4; }
     .gantt .bar-wrapper.gantt-bar-model .bar-label { fill: #fff; }
+    .gantt .bar-wrapper.gantt-bar-milestone .bar { fill: #EE9521; }
+    .gantt .bar-wrapper.gantt-bar-milestone .bar-label { fill: #fff; font-weight: 600; }
   </style>
 {% endblock extra_styles %}
 
@@ -54,6 +56,7 @@
     <span><span class="badge me-1" style="background:#0079C2;">&nbsp;&nbsp;</span> Project</span>
     <span><span class="badge me-1" style="background:#7DA544;">&nbsp;&nbsp;</span> Project Run</span>
     <span><span class="badge me-1" style="background:#00A3E4;">&nbsp;&nbsp;</span> Model</span>
+    <span><span class="badge me-1" style="background:#EE9521;">&nbsp;&nbsp;</span> Milestone</span>
   </div>
   <div id="gantt-here" class="mb-5"></div>
   {% else %}
@@ -110,6 +113,7 @@
     bar_height: 28,
     padding: 18,
     scroll_to: 'today',
+    infinite_padding: false,
   });
 </script>
 {% endif %}
