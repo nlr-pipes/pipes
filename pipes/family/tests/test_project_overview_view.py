@@ -7,7 +7,8 @@ from pipes.access.models import (
     AccessGroup, AccessRole, GroupMembership,
     GroupResourceBinding, UserResourceBinding,
 )
-from pipes.domain.models import Entity, EntityVersion
+from django.db.models import Count
+from pipes.domain.models import Entity, EntityVersion, EntityRelationship
 
 
 def make_entity(user=None):
@@ -80,3 +81,77 @@ class ProjectOverviewViewTest(TestCase):
         response = self.client.get(self.url)
         emails = [row['user'].email for row in response.context['collaborator_rows']]
         self.assertIn(member.email, emails)
+
+    def _make_run(self, name, scheduled_start='2024-02-01', scheduled_end='2024-06-30'):
+        run = Entity.objects.create(
+            family='default', kind='project_run', name=name, created_by=self.user
+        )
+        EntityVersion.objects.create(
+            entity=run, version=1, is_current=True,
+            metadata={
+                'name': name,
+                'description': f'Description of {name}',
+                'scheduled_start': scheduled_start,
+                'scheduled_end': scheduled_end,
+            },
+        )
+        EntityRelationship.objects.create(
+            source=self.entity, target=run, label='runs', created_by=self.user
+        )
+        return run
+
+    def _make_model(self, name, run_entity):
+        model = Entity.objects.create(
+            family='default', kind='model', name=name, created_by=self.user
+        )
+        EntityVersion.objects.create(
+            entity=model, version=1, is_current=True,
+            metadata={'name': name, 'description': '', 'type': 'Capacity Expansion',
+                      'modeling_team': 'team1', 'scheduled_start': '2024-02-01',
+                      'scheduled_end': '2024-05-31'},
+        )
+        EntityRelationship.objects.create(
+            source=run_entity, target=model, label='requires', created_by=self.user
+        )
+        return model
+
+    def test_overview_no_runs_shows_empty_context(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['project_runs'], [])
+
+    def test_overview_shows_project_runs_with_model_count(self):
+        run = self._make_run('run_1')
+        self._make_model('reeds', run)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context['project_runs']), 1)
+        entry = response.context['project_runs'][0]
+        self.assertEqual(entry['entity'].pk, run.pk)
+        self.assertEqual(entry['model_count'], 1)
+        self.assertEqual(entry['meta']['name'], 'run_1')
+        self.assertContains(response, 'run_1')
+
+    def test_overview_model_count_per_run_is_correct(self):
+        run_a = self._make_run('run_a')
+        run_b = self._make_run('run_b')
+        self._make_model('model_1', run_a)
+        self._make_model('model_2', run_a)
+        self._make_model('model_3', run_b)
+        response = self.client.get(self.url)
+        runs = {r['entity'].name: r['model_count'] for r in response.context['project_runs']}
+        self.assertEqual(runs['run_a'], 2)
+        self.assertEqual(runs['run_b'], 1)
+
+    def test_overview_no_runs_shows_add_button(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, 'No project runs yet.')
+        self.assertContains(response, 'Add Project Run')
+
+    def test_overview_runs_table_shows_model_count(self):
+        run = self._make_run('run_x')
+        self._make_model('m1', run)
+        self._make_model('m2', run)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'run_x')
+        self.assertContains(response, '>2<')
