@@ -229,41 +229,63 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                     updated_by=request.user,
                 )
                 if action == 'submit':
-                    entity = Entity.objects.create(
-                        family=config_record.family,
-                        kind='project',
-                        name=validator.project.name,
-                        created_by=request.user,
-                    )
-                    EntityVersion.objects.create(
-                        entity=entity,
-                        version=1,
-                        schema_version='v1',
-                        metadata=validator.project.model_dump(mode='json'),
-                        is_current=True,
-                        created_by=request.user,
-                    )
-                    config_record.entities.add(entity)
+                    vd = validator.validated_data
+                    family = config_record.family
+
+                    def _create_entity(kind, instance):
+                        e = Entity.objects.create(
+                            family=family,
+                            kind=kind,
+                            name=instance.name,
+                            created_by=request.user,
+                        )
+                        EntityVersion.objects.create(
+                            entity=e,
+                            version=1,
+                            schema_version='v1',
+                            metadata=instance.model_dump(mode='json'),
+                            is_current=True,
+                            created_by=request.user,
+                        )
+                        config_record.entities.add(e)
+                        return e
+
+                    # Project (root entity — gets Admin binding and optional CatalogEntry)
+                    project_entity = _create_entity('project', vd['project'])
                     admin_role = AccessRole.objects.filter(name='Admin').first()
                     if admin_role:
                         UserResourceBinding.objects.get_or_create(
                             user=request.user,
                             content_type=ContentType.objects.get_for_model(Entity),
-                            object_id=entity.pk,
+                            object_id=project_entity.pk,
                             defaults={'role': admin_role},
                         )
+
+                    # Project runs
+                    for pr in vd['project_runs']:
+                        _create_entity('project_run', pr)
+
+                    # Models
+                    for m in vd['models']:
+                        _create_entity('model', m)
+
+                    # Teams
+                    for t in vd['teams']:
+                        _create_entity('team', t)
+
                     config_record.status = ConfigRecord.Status.SUBMITTED
                     config_record.save(update_fields=['status'])
 
                     if config_record.is_catalog:
                         CatalogEntry.objects.create(
-                            entity=entity,
-                            entity_version=EntityVersion.objects.get(entity=entity, is_current=True),
+                            entity=project_entity,
+                            entity_version=EntityVersion.objects.get(entity=project_entity, is_current=True),
                             catalog_version=1,
                             published_by=request.user,
                         )
 
-                    messages.success(request, 'Config submitted and entity created successfully.')
+                    total = 1 + len(vd['project_runs']) + len(vd['models']) + len(vd['teams'])
+                    messages.success(request, f'Config submitted and {total} entit{"y" if total == 1 else "ies"} created successfully.')
                     return redirect(_create_url(section, config_record.pk))
 
         except IntegrityError:
