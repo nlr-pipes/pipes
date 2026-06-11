@@ -313,7 +313,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
 
                     total = 1 + len(vd['project_runs']) + len(vd['models']) + len(vd['teams'])
                     messages.success(request, f'Config submitted and {total} entit{"y" if total == 1 else "ies"} created successfully.')
-                    return redirect(_create_url(section, config_record.pk))
+                    return redirect(reverse('project_overview', kwargs={'pk': project_entity.pk}))
 
         except IntegrityError:
             ctx['errors'] = [f'A config record named "{name}" already exists. Please choose a different name.']
