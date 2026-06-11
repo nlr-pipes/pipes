@@ -46,7 +46,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                     'content': record.data or '',
                 })
                 if record.status == ConfigRecord.Status.SUBMITTED:
-                    ctx['linked_entity'] = record.entities.first()
+                    ctx['linked_entity'] = record.entities.filter(kind='project').first()
                 ctx.update(collaborators_context(request, record,
                     add_url_name='config_record_access_group_add',
                     revoke_url_name='config_record_access_group_revoke',
