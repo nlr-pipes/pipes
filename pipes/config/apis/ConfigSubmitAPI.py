@@ -36,11 +36,13 @@ class ConfigSubmitAPI(APIView):
         if not validator.validate():
             return Response({'errors': validator.errors}, status=status.HTTP_400_BAD_REQUEST)
 
-        if validator.is_append_mode:
+        if validator.operation_mode == 'update':
             return Response(
-                {'errors': ['Append mode (project_id) is not yet implemented.']},
+                {'errors': ['Update mode (project_id) is not yet implemented.']},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+        project = validator.validated_data['project']
 
         try:
             with transaction.atomic():
@@ -55,14 +57,14 @@ class ConfigSubmitAPI(APIView):
                 entity = Entity.objects.create(
                     family=config_record.family,
                     kind='project',
-                    name=validator.project.name,
+                    name=project.name,
                     created_by=request.user,
                 )
                 EntityVersion.objects.create(
                     entity=entity,
                     version=1,
                     schema_version='v1',
-                    metadata=validator.project.model_dump(mode='json'),
+                    metadata=project.model_dump(mode='json'),
                     is_current=True,
                     created_by=request.user,
                 )
