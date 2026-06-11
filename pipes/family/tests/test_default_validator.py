@@ -153,6 +153,155 @@ class ModelValidatorTest(TestCase):
         self.assertFalse(v.validate())
 
 
+VALID_FULL_CONFIG = {
+    'project': {
+        'name': 'testproj',
+        'title': 'Test Project',
+        'owner': {'first_name': 'Joe', 'last_name': 'Shmo', 'email': 'joe@example.com'},
+        'scheduled_start': '2024-01-01',
+        'scheduled_end': '2024-12-31',
+    },
+    'project_runs': [
+        {
+            'name': 'run_1',
+            'scheduled_start': '2024-02-01',
+            'scheduled_end': '2024-06-30',
+            'models': [
+                {
+                    'name': 'reeds',
+                    'type': 'Capacity Expansion',
+                    'description': 'ReEDS model',
+                    'modeling_team': 'reeds_team',
+                    'scheduled_start': '2024-02-01',
+                    'scheduled_end': '2024-05-31',
+                },
+            ],
+        },
+    ],
+    'teams': [
+        {
+            'name': 'reeds_team',
+            'members': [{'first_name': 'Alice', 'last_name': 'Smith', 'email': 'alice@nlr.gov'}],
+        },
+    ],
+}
+
+
+class DefaultValidatorFullConfigTest(TestCase):
+
+    def test_valid_full_config_passes(self):
+        v = DefaultValidator(VALID_FULL_CONFIG, kind='project')
+        self.assertTrue(v.validate(), v.errors)
+        self.assertIsNotNone(v.validated_data['project'])
+        self.assertEqual(len(v.validated_data['project_runs']), 1)
+        self.assertEqual(len(v.validated_data['models']), 1)
+        self.assertEqual(len(v.validated_data['teams']), 1)
+
+    def test_operation_mode_create_by_default(self):
+        v = DefaultValidator(VALID_FULL_CONFIG, kind='project')
+        self.assertEqual(v.operation_mode, 'create')
+
+    def test_operation_mode_update_when_project_id_present(self):
+        data = {**VALID_FULL_CONFIG, 'project_id': 'P-001'}
+        v = DefaultValidator(data, kind='project')
+        self.assertEqual(v.operation_mode, 'update')
+
+    def test_missing_project_section_fails(self):
+        v = DefaultValidator({}, kind='project')
+        self.assertFalse(v.validate())
+        self.assertTrue(any('project' in e for e in v.errors))
+
+    def test_invalid_project_stops_before_runs(self):
+        data = {
+            **VALID_FULL_CONFIG,
+            'project': {
+                'name': '',
+                'owner': {'first_name': 'Joe', 'last_name': 'Shmo', 'email': 'joe@example.com'},
+                'scheduled_start': '2024-01-01',
+                'scheduled_end': '2024-12-31',
+            },
+        }
+        v = DefaultValidator(data, kind='project')
+        self.assertFalse(v.validate())
+        self.assertIsNone(v.validated_data['project'])
+        self.assertEqual(v.validated_data['project_runs'], [])
+
+    def test_invalid_first_run_stops_before_second_run(self):
+        data = {
+            **VALID_FULL_CONFIG,
+            'project_runs': [
+                {
+                    'name': 'run_bad',
+                    'scheduled_start': '2024-09-01',
+                    'scheduled_end': '2024-02-01',
+                    'models': [],
+                },
+                {
+                    'name': 'run_good',
+                    'scheduled_start': '2024-07-01',
+                    'scheduled_end': '2024-09-30',
+                    'models': [],
+                },
+            ],
+        }
+        v = DefaultValidator(data, kind='project')
+        self.assertFalse(v.validate())
+        self.assertEqual(v.validated_data['project_runs'], [])
+
+    def test_run_dates_outside_project_fails(self):
+        data = {
+            **VALID_FULL_CONFIG,
+            'project_runs': [
+                {
+                    'name': 'run_1',
+                    'scheduled_start': '2023-01-01',
+                    'scheduled_end': '2024-06-30',
+                    'models': [],
+                },
+            ],
+        }
+        v = DefaultValidator(data, kind='project')
+        self.assertFalse(v.validate())
+        self.assertTrue(any('run_1' in e for e in v.errors))
+
+    def test_model_dates_outside_run_fails(self):
+        data = {
+            **VALID_FULL_CONFIG,
+            'project_runs': [
+                {
+                    'name': 'run_1',
+                    'scheduled_start': '2024-02-01',
+                    'scheduled_end': '2024-06-30',
+                    'models': [
+                        {
+                            'name': 'reeds',
+                            'type': 'Capacity Expansion',
+                            'description': 'ReEDS',
+                            'modeling_team': 'reeds_team',
+                            'scheduled_start': '2024-02-01',
+                            'scheduled_end': '2024-09-30',
+                        },
+                    ],
+                },
+            ],
+        }
+        v = DefaultValidator(data, kind='project')
+        self.assertFalse(v.validate())
+        self.assertTrue(any('reeds' in e for e in v.errors))
+
+    def test_unknown_kind_fails(self):
+        v = DefaultValidator({}, kind='unknown_kind')
+        self.assertFalse(v.validate())
+        self.assertTrue(any('kind' in e for e in v.errors))
+
+    def test_config_with_no_runs_or_teams_passes(self):
+        data = {'project': VALID_FULL_CONFIG['project']}
+        v = DefaultValidator(data, kind='project')
+        self.assertTrue(v.validate(), v.errors)
+        self.assertEqual(v.validated_data['project_runs'], [])
+        self.assertEqual(v.validated_data['teams'], [])
+
+
 VALID_PROJECT = {
     'name': 'testproj',
     'title': 'Test Project',
