@@ -57,13 +57,8 @@ def collaborators_context(request, resource, add_url_name=None, revoke_url_name=
     collaborator_rows = []
     seen = set()
 
-    for ub in UserResourceBinding.objects.filter(
-        content_type=ct, object_id=resource.pk
-    ).select_related('user', 'role'):
-        key = (ub.user_id, None)
-        if key not in seen:
-            seen.add(key)
-            collaborator_rows.append({'user': ub.user, 'role': ub.role, 'group': None})
+    # UserResourceBinding rows are internal auto-bindings (e.g. creator gets Admin on save).
+    # They are not displayed — all user-visible access goes through group memberships.
 
     bound_group_ids = [gb.group_id for gb in group_bindings]
     memberships_by_group = {}
