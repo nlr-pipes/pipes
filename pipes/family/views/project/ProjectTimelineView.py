@@ -1,4 +1,5 @@
 import json
+from datetime import date
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
@@ -8,7 +9,7 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
-from pipes.domain.models import Entity, EntityVersion
+from pipes.domain.models import Entity, EntityRelationship, EntityVersion
 
 
 class ProjectTimelineView(LoginRequiredMixin, View):
@@ -32,11 +33,31 @@ class ProjectTimelineView(LoginRequiredMixin, View):
             ).order_by('name')
         )
 
+        model_rels = EntityRelationship.objects.filter(
+            source__in=run_entities,
+            label='requires',
+        ).select_related('source').prefetch_related(
+            Prefetch(
+                'target__versions',
+                queryset=EntityVersion.objects.filter(is_current=True),
+                to_attr='current_versions',
+            )
+        ).select_related('target')
+
+        models_by_run = {}
+        for rel in model_rels:
+            models_by_run.setdefault(rel.source_id, []).append(rel.target)
+
+        run_names = {
+            run.pk: (run.current_versions[0].metadata.get('name', run.name)
+                     if run.current_versions else run.name)
+            for run in run_entities
+        }
+
         tasks = []
 
-        # Project bar
-        p_start = project_meta.get('scheduled_start', '')[:10]
-        p_end = project_meta.get('scheduled_end', '')[:10]
+        p_start = (project_meta.get('scheduled_start') or '')[:10]
+        p_end = (project_meta.get('scheduled_end') or '')[:10]
         if p_start and p_end:
             tasks.append({
                 'id': f'project-{entity.pk}',
@@ -44,10 +65,9 @@ class ProjectTimelineView(LoginRequiredMixin, View):
                 'start': p_start,
                 'end': p_end,
                 'progress': 0,
-                'custom_class': 'gantt-project',
+                'custom_class': 'gantt-bar-project',
             })
 
-        # Project run bars — depend on the project bar
         for run in run_entities:
             meta = run.current_versions[0].metadata if run.current_versions else {}
             r_start = (meta.get('scheduled_start') or '')[:10]
@@ -59,22 +79,39 @@ class ProjectTimelineView(LoginRequiredMixin, View):
                     'start': r_start,
                     'end': r_end,
                     'progress': 0,
-                    'dependencies': f'project-{entity.pk}',
-                    'custom_class': 'gantt-run',
+                    'custom_class': 'gantt-bar-run',
                 })
 
-        # Milestones as single-day tasks
-        for ms in project_meta.get('milestones', []):
-            date = (ms.get('date') or '')[:10]
-            if date:
-                tasks.append({
-                    'id': f'ms-{date}-{ms.get("name", "")}',
+            for model in models_by_run.get(run.pk, []):
+                m_meta = model.current_versions[0].metadata if model.current_versions else {}
+                m_start = (m_meta.get('scheduled_start') or '')[:10]
+                m_end = (m_meta.get('scheduled_end') or '')[:10]
+                if m_start and m_end:
+                    run_name = run_names.get(run.pk, run.name)
+                    model_name = m_meta.get('name', model.name)
+                    tasks.append({
+                        'id': f'model-{model.pk}',
+                        'name': f'{run_name} / {model_name}',
+                        'start': m_start,
+                        'end': m_end,
+                        'progress': 0,
+                        'custom_class': 'gantt-bar-model',
+                    })
+
+        today = date.today().isoformat()
+        milestones = sorted(
+            [
+                {
                     'name': ms.get('name', ''),
-                    'start': date,
-                    'end': date,
-                    'progress': 100,
-                    'custom_class': 'gantt-milestone',
-                })
+                    'date': (ms.get('date') or '')[:10],
+                    'description': ms.get('description', ''),
+                    'is_past': (ms.get('date') or '')[:10] < today,
+                }
+                for ms in project_meta.get('milestones', [])
+                if (ms.get('date') or '')[:10]
+            ],
+            key=lambda m: m['date'],
+        )
 
         return render(request, 'project/project-timeline.html', {
             'entity': entity,
@@ -83,4 +120,5 @@ class ProjectTimelineView(LoginRequiredMixin, View):
             'list_url': reverse('project_list'),
             'tasks_json': json.dumps(tasks),
             'has_data': bool(tasks),
+            'milestones': milestones,
         })
