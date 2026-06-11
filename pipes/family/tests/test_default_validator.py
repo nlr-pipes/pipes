@@ -150,3 +150,50 @@ class ModelValidatorTest(TestCase):
         del data['type']
         v = ModelValidator(data)
         self.assertFalse(v.validate())
+
+
+from pipes.family.contrib.default.validators.ProjectValidator import ProjectValidator
+
+VALID_PROJECT = {
+    'name': 'testproj',
+    'title': 'Test Project',
+    'owner': {'first_name': 'Joe', 'last_name': 'Shmo', 'email': 'joe@example.com'},
+    'scheduled_start': '2024-01-01',
+    'scheduled_end': '2024-12-31',
+}
+
+
+class ProjectValidatorTest(TestCase):
+
+    def test_valid_project_passes(self):
+        v = ProjectValidator(VALID_PROJECT)
+        self.assertTrue(v.validate())
+        self.assertIsNotNone(v.instance)
+        self.assertEqual(v.instance.name, 'testproj')
+
+    def test_missing_owner_fails(self):
+        data = {**VALID_PROJECT}
+        del data['owner']
+        v = ProjectValidator(data)
+        self.assertFalse(v.validate())
+        self.assertTrue(any('owner' in e for e in v.errors))
+
+    def test_dates_ordered_passes(self):
+        v = ProjectValidator(VALID_PROJECT)
+        self.assertTrue(v.validate())
+
+    def test_start_after_end_fails(self):
+        data = {**VALID_PROJECT, 'scheduled_start': '2024-12-31', 'scheduled_end': '2024-01-01'}
+        v = ProjectValidator(data)
+        self.assertFalse(v.validate())
+        self.assertTrue(any('scheduled_start' in e for e in v.errors))
+
+    def test_start_equal_end_fails(self):
+        data = {**VALID_PROJECT, 'scheduled_start': '2024-06-01', 'scheduled_end': '2024-06-01'}
+        v = ProjectValidator(data)
+        self.assertFalse(v.validate())
+
+    def test_empty_name_fails(self):
+        data = {**VALID_PROJECT, 'name': ''}
+        v = ProjectValidator(data)
+        self.assertFalse(v.validate())
