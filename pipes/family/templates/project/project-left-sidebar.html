@@ -15,7 +15,7 @@
       </a>
     </li>
     <li class="nav-item mb-1">
-      <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_timeline' %}active{% endif %}" title="Timeline" data-bs-toggle="tooltip" data-bs-placement="right">
+      <a href="{% url 'entity_timeline' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'entity_timeline' %}active{% endif %}" title="Timeline" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-regular fa-calendar-days"></i><span class="nav-label">Timeline</span>
       </a>
     </li>
