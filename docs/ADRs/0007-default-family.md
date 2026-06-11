@@ -63,7 +63,7 @@ Shared base types (`Person`, `SourceCode`) live in `pipes/family/common/schemas.
 ### 2. Project Listing Page
 
 **URL:** `GET /myspace/projects/`
-**View:** `pipes.family.views.ProjectListView`
+**View:** `pipes.family.views.project.ProjectListView`
 **Template:** `pipes/family/templates/project-list.html`
 **URL name:** `project_list`
 
@@ -110,7 +110,7 @@ Each group name links to `access_group_detail`.
 ### 3. Project Overview Page
 
 **URL:** `GET /project/<pk>/overview/`
-**View:** `pipes.family.views.ProjectOverviewView`
+**View:** `pipes.family.views.project.ProjectOverviewView`
 **Template:** `pipes/family/templates/project-overview.html`
 **URL name:** `project_overview`
 
@@ -207,13 +207,13 @@ No `nav_items` context variable is passed from any view — the sidebar is self-
 
 ### 5. Additional Views
 
-**Pipeline:** `GET /project/<pk>/pipeline/` — `ProjectPipelineView`, template
+**Pipeline:** `GET /project/<pk>/pipeline/` — `pipes.family.views.project.ProjectPipelineView`, template
 `project-pipeline.html`, URL name `entity_pipeline`. Renders the project's DAG pipeline diagram.
 
-**Timeline:** `GET /project/<pk>/timeline/` — `ProjectTimelineView`, template
+**Timeline:** `GET /project/<pk>/timeline/` — `pipes.family.views.project.ProjectTimelineView`, template
 `project-timeline.html`, URL name `entity_timeline`. Renders the project's milestone timeline.
 
-**Milestone List:** `GET /myspace/milestones/` — `ProjectMilestoneListView`, template
+**Milestone List:** `GET /myspace/milestones/` — `pipes.family.views.project.ProjectMilestoneListView`, template
 `project-milestone-list.html`, URL name `project_milestone_list`. Lists all milestones across projects
 the user has access to, split into upcoming and completed.
 

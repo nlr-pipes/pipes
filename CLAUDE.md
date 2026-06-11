@@ -74,7 +74,8 @@ pipes/
 │   │   ├── management/commands/  # sync_families
 │   │   ├── templates/          # project-list.html, project-overview.html, project-pipeline.html, project-timeline.html, project-milestone-list.html, project-left-sidebar.html
 │   │   ├── tests/              # test_default_validator.py, test_sync_families.py, test_project_list_view.py, test_project_overview_view.py, test_project_milestone_list_view.py
-│   │   ├── views/              # ProjectListView, ProjectOverviewView, ProjectPipelineView, ProjectTimelineView, ProjectMilestoneListView
+│   │   ├── views/
+│   │   │   └── project/        # ProjectListView, ProjectOverviewView, ProjectPipelineView, ProjectTimelineView, ProjectMilestoneListView
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind) — dynamic validator loading via Family.validator
 │   ├── home/                   # Landing/home page
 │   └── myspace/                # User personal dashboard (active work, projects, milestones)
