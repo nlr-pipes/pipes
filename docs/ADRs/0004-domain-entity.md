@@ -1,7 +1,7 @@
 # ADR 0004 — Domain Entity Graph
 
 **Date:** 2026-05-20
-**Updated:** 2026-05-21, 2026-06-09
+**Updated:** 2026-05-21, 2026-06-09, 2026-06-11
 **Status:** Accepted
 
 ---
@@ -119,11 +119,9 @@ class EntityRelationship(models.Model):
     source  = ForeignKey(Entity, on_delete=models.PROTECT, related_name='outgoing_relationships')
     target  = ForeignKey(Entity, on_delete=models.PROTECT, related_name='incoming_relationships')
     label   = CharField(max_length=100, blank=True, default='')
-    # Optional free-form label describing the connection.
-    # e.g. "phase_of", "data_flows_to", "depends_on"
-    # Set by the user when drawing edges in the diagram editor.
-    # Config-created relationships carry no label — structure is implied by nesting.
-    # No controlled vocabulary — any string is valid.
+    # Describes the semantic relationship between source and target.
+    # Config-created relationships use the controlled vocabulary in §5a.
+    # Diagram-created relationships may use any string set by the user.
     # Relationships point to Entity, not EntityVersion — they are version-agnostic.
     # An entity stays in the same graph position across all its versions.
 
@@ -283,6 +281,34 @@ ConfigRecord (read)            DiagramRecord (read)
 Skeleton generation introspects Pydantic schemas in `pipes/family/contrib/<family>/schemas/`
 to produce a starter config file for the user.
 
+### 5a. Default Family — Relationship Vocabulary
+
+The `default` family uses a controlled vocabulary for `EntityRelationship.label`. These
+labels are set by the config submission path; the diagram editor may also use them when
+drawing edges between entities of known kinds.
+
+| Source kind | Label | Target kind | Meaning |
+|-------------|-------|-------------|---------|
+| `project` | `runs` | `project_run` | A project executes one or more project runs (phases of work) |
+| `project_run` | `requires` | `model` | A project run involves one or more models |
+| `team` | `affiliated` | `model` | A modeling team is affiliated with a model |
+| `model` | `performs` | `model_run` | A model executes one or more model runs |
+| `model_run` | `produced` | `dataset` | A model run produces output datasets |
+| `person` | `member` | `team` | A person is a member of a modeling team *(planned — requires `person` Entity kind)* |
+| `person` | `owns` | `project` | A person is the owner/POC of a project *(planned — requires `person` Entity kind)* |
+
+**Notes:**
+
+- Labels 1–5 are created by the config submission path as of ADR 0008. Labels 6–7
+  (`person` relationships) are planned — `person` is currently embedded metadata in
+  `TeamSchemaV1.members` and `ProjectSchemaV1.owner`, not an Entity kind. When `person`
+  is introduced as an Entity kind in a future ADR, these two relationship types will be
+  created by the submission path alongside the others.
+- The label vocabulary is a convention, not enforced by a DB constraint. Unknown labels
+  from diagram edges are stored as-is.
+- Direction follows the semantic: `project runs project_run` means the project is the
+  source and the run is the target.
+
 ### 6. DiagramRecord Revised
 
 `DiagramRecord` stays in `pipes/diagram` but is revised — it stores only the
@@ -371,23 +397,28 @@ the Pydantic schema and validator class. All schemas and validators live under
 ```
 pipes/family/contrib/default/
     schemas/
-        project/
-            v1.py    # ProjectSchemaV1
-        project_run/
-            v1.py    # ProjectRunSchemaV1
-        model/
-            v1.py
+        project.py       # ProjectSchemaV1
+        project_run.py   # ProjectRunSchemaV1
+        model.py         # ModelSchemaV1
+        model_run.py     # ModelRunSchemaV1
+        dataset.py       # DatasetSchemaV1
+        team.py          # TeamSchemaV1
     validators/
-        DefaultValidator.py  # top-level composite validator dispatching on kind
+        DefaultValidator.py      # orchestrator (not a BaseValidator subclass)
+        ProjectValidator.py
+        ProjectRunValidator.py
+        ModelValidator.py
+        TeamValidator.py
 ```
 
 **Import path:**
 ```python
 # entity.family="default", entity.kind="project"
-from pipes.family.contrib.default.schemas.project.v1 import ProjectSchemaV1
+from pipes.family.contrib.default.schemas.project import ProjectSchemaV1
+from pipes.family.contrib.default.schemas.project_run import ProjectRunSchemaV1
 
 # entity.family="ifac", entity.kind="use_case"
-from pipes.family.contrib.ifac.schemas.use_case.v1 import UseCaseSchemaV1
+from pipes.family.contrib.ifac.schemas.use_case import UseCaseSchemaV1
 ```
 
 The `Family.validator` field on the `Family` DB model stores the Python dotted path to the
@@ -405,11 +436,14 @@ documentation, not enforced by PIPES:
 
 | PIPES Default | IFAC | Role in graph |
 |---|---|---|
-| project | use_case | root entity |
-| project_run | — | (no equivalent) |
-| model | tool | computational unit |
-| dataset | dataset | data artifact |
-| task | — | (no equivalent) |
+| `project` | `use_case` | Root entity |
+| `project_run` | — | Phase/stage of a project |
+| `model` | `tool` | Computational unit |
+| `model_run` | — | A single execution of a model |
+| `dataset` | `dataset` | Data artifact produced by a model run |
+| `task` | — | Operation defined on one or more datasets |
+| `team` | — | Modeling team affiliated with a model |
+| `person` | — | Individual person *(planned)* |
 
 IFAC entities have `family="ifac"` and `kind="use_case"`, `"tool"`, etc.
 They coexist in the same tables as default entities with no conflict.
@@ -525,9 +559,10 @@ written. The source record remains as a historical artifact.
 - `Entity`, `EntityVersion`, `EntityRelationship` are the core domain models.
   All domain data lives in these three tables.
 - `Entity.kind` names the concept — e.g. `"project"`, `"project_run"`, `"use_case"`.
-- `EntityRelationship` uses `source`/`target`/`label` (not `parent`/`child`/`role`) —
-  neutral naming covers both hierarchical edges and lateral flow edges. Relationships are
-  version-agnostic: all versions of an entity share the same graph position.
+- `EntityRelationship` uses `source`/`target`/`label` — neutral naming covers both
+  hierarchical and lateral flow edges. Config-created relationships use the controlled
+  vocabulary defined in §5a. Diagram-created relationships use any user-supplied label.
+  Relationships are version-agnostic: all versions of an entity share the same graph position.
 - `DiagramRecord` stores layout only; domain data is read from `domain` tables.
   Diagram always renders `is_current=True` `EntityVersion` by default.
 - `config` writes to `Entity`/`EntityVersion`/`EntityRelationship` on submit.
