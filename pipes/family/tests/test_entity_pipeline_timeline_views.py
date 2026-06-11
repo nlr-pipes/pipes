@@ -90,9 +90,8 @@ class ProjectTimelineViewTest(TestCase):
         self.assertTrue(response.context['has_data'])
 
     def test_tasks_json_contains_project_bar(self):
-        import json
         response = self.client.get(self.url)
-        tasks = json.loads(response.context['tasks_json'])
+        tasks = response.context['tasks']
         project_tasks = [t for t in tasks if t['id'] == f'project-{self.project.pk}']
         self.assertEqual(len(project_tasks), 1)
         self.assertEqual(project_tasks[0]['custom_class'], 'gantt-bar-project')
@@ -100,28 +99,25 @@ class ProjectTimelineViewTest(TestCase):
         self.assertEqual(project_tasks[0]['end'], '2024-12-31')
 
     def test_tasks_json_contains_run_bar(self):
-        import json
         run = make_run('Run Alpha', self.project)
         response = self.client.get(self.url)
-        tasks = json.loads(response.context['tasks_json'])
+        tasks = response.context['tasks']
         run_tasks = [t for t in tasks if t['id'] == f'run-{run.pk}']
         self.assertEqual(len(run_tasks), 1)
         self.assertEqual(run_tasks[0]['custom_class'], 'gantt-bar-run')
         self.assertEqual(run_tasks[0]['start'], '2024-02-01')
 
     def test_tasks_json_contains_model_bar(self):
-        import json
         run = make_run('Run Alpha', self.project)
         model = make_model('ModelX', run)
         response = self.client.get(self.url)
-        tasks = json.loads(response.context['tasks_json'])
+        tasks = response.context['tasks']
         model_tasks = [t for t in tasks if t['id'] == f'model-{model.pk}']
         self.assertEqual(len(model_tasks), 1)
         self.assertEqual(model_tasks[0]['custom_class'], 'gantt-bar-model')
         self.assertEqual(model_tasks[0]['name'], 'Run Alpha / ModelX')
 
     def test_model_missing_dates_is_skipped(self):
-        import json
         run = make_run('Run Beta', self.project)
         e = Entity.objects.create(family='default', kind='model', name='NoDateModel')
         EntityVersion.objects.create(
@@ -130,7 +126,7 @@ class ProjectTimelineViewTest(TestCase):
         )
         EntityRelationship.objects.create(source=run, target=e, label='requires')
         response = self.client.get(self.url)
-        tasks = json.loads(response.context['tasks_json'])
+        tasks = response.context['tasks']
         self.assertFalse(any(t['id'] == f'model-{e.pk}' for t in tasks))
 
     def test_milestones_context(self):
@@ -159,7 +155,6 @@ class ProjectTimelineViewTest(TestCase):
         self.assertFalse(milestones[1]['is_past'])
 
     def test_has_data_false_when_project_missing_dates(self):
-        import json
         e = Entity.objects.create(family='default', kind='project', name='NoDates')
         EntityVersion.objects.create(
             entity=e, version=1, is_current=True,

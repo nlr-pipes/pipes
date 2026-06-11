@@ -1,4 +1,3 @@
-import json
 from datetime import date
 
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -36,7 +35,7 @@ class ProjectTimelineView(LoginRequiredMixin, View):
         model_rels = EntityRelationship.objects.filter(
             source__in=run_entities,
             label='requires',
-        ).select_related('source').prefetch_related(
+        ).prefetch_related(
             Prefetch(
                 'target__versions',
                 queryset=EntityVersion.objects.filter(is_current=True),
@@ -118,7 +117,7 @@ class ProjectTimelineView(LoginRequiredMixin, View):
             'family': entity.family,
             'kind': entity.kind,
             'list_url': reverse('project_list'),
-            'tasks_json': json.dumps(tasks),
+            'tasks': tasks,
             'has_data': bool(tasks),
             'milestones': milestones,
         })
