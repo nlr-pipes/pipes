@@ -22,28 +22,67 @@
 {% block content %}
 <div class="container-fluid px-4 my-4">
 
-  <div class="mb-4">
-    <h4 class="mb-1 fw-semibold">
-      {{ entity.current_version.metadata.name|default:entity.name }}
-      <span class="badge ms-2" style="{% if entity.is_active %}background-color:#7DA544;{% else %}background-color:#626D72;{% endif %} font-size:0.65rem; vertical-align:middle;">
-        {% if entity.is_active %}Active{% else %}Inactive{% endif %}
-      </span>
-      {% if entity.is_public %}
-        <span class="badge ms-1" style="background-color:#0079C2; font-size:0.65rem; vertical-align:middle;">Public</span>
-      {% else %}
-        <span class="badge ms-1" style="background-color:#626D72; font-size:0.65rem; vertical-align:middle;">Private</span>
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h4 class="mb-1 fw-semibold">
+        {{ entity.current_version.metadata.name|default:entity.name }}
+        <span class="badge ms-2" style="{% if entity.is_active %}background-color:#7DA544;{% else %}background-color:#626D72;{% endif %} font-size:0.65rem; vertical-align:middle;">
+          {% if entity.is_active %}Active{% else %}Inactive{% endif %}
+        </span>
+        {% if entity.is_public %}
+          <span class="badge ms-1" style="background-color:#0079C2; font-size:0.65rem; vertical-align:middle;">Public</span>
+        {% else %}
+          <span class="badge ms-1" style="background-color:#626D72; font-size:0.65rem; vertical-align:middle;">Private</span>
+        {% endif %}
+      </h4>
+      {% if entity.current_version.metadata.title %}
+        <p class="text-muted small mb-0">{{ entity.current_version.metadata.title }}</p>
       {% endif %}
-    </h4>
-    {% if is_admin %}
-    <div class="mt-2">
-      <button type="button" class="btn btn-outline-danger btn-sm"
-              data-bs-toggle="modal" data-bs-target="#deleteProjectModal">
-        <i class="fa-solid fa-trash me-1"></i>Delete Project
-      </button>
     </div>
-    {% endif %}
-    {% if entity.current_version.metadata.title %}
-      <p class="text-muted small mb-0">{{ entity.current_version.metadata.title }}</p>
+    {% if is_admin %}
+    <div class="dropdown">
+      <button class="btn btn-outline-secondary dropdown-toggle" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="fa-solid fa-gear me-1"></i>Actions
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:220px;">
+
+        <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Project</h6></li>
+        <li>
+          <a class="dropdown-item disabled text-muted" href="#" tabindex="-1">
+            <i class="fa-solid fa-pen-to-square me-2" style="color:#626D72;"></i>Update Project
+            <span class="ms-1 text-muted" style="font-size:0.7rem;">(coming soon)</span>
+          </a>
+        </li>
+
+        <li><hr class="dropdown-divider"></li>
+        <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Pipeline</h6></li>
+        <li>
+          <a class="dropdown-item disabled text-muted" href="#" tabindex="-1">
+            <i class="fa-solid fa-plus me-2" style="color:#626D72;"></i>Add Project Run
+            <span class="ms-1 text-muted" style="font-size:0.7rem;">(coming soon)</span>
+          </a>
+        </li>
+
+        <li><hr class="dropdown-divider"></li>
+        <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Access</h6></li>
+        <li>
+          <a class="dropdown-item" href="#"
+             data-bs-toggle="modal" data-bs-target="#accessGroupsModal">
+            <i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Manage Access
+          </a>
+        </li>
+
+        <li><hr class="dropdown-divider"></li>
+        <li>
+          <a class="dropdown-item text-danger" href="#"
+             data-bs-toggle="modal" data-bs-target="#deleteProjectModal">
+            <i class="fa-solid fa-trash me-2"></i>Delete Project
+          </a>
+        </li>
+
+      </ul>
+    </div>
     {% endif %}
   </div>
 
@@ -287,17 +326,9 @@
 
       <!-- Collaborators -->
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom d-flex justify-content-between align-items-start" style="background-color:#e8f4fb;">
-          <div>
-            <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Collaborators</h6>
-            <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Users with access to this entity.</p>
-          </div>
-          {% if is_admin %}
-          <button type="button" class="btn btn-sm flex-shrink-0 ms-2" style="background-color:#0079C2;color:#fff;"
-                  data-bs-toggle="modal" data-bs-target="#accessGroupsModal">
-            <i class="fa-solid fa-pen-to-square me-1"></i>Manage
-          </button>
-          {% endif %}
+        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Collaborators</h6>
+          <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Users with access to this entity.</p>
         </div>
         {% if collaborator_rows %}
         <div class="table-responsive ps-3">
