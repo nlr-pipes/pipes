@@ -52,5 +52,7 @@ class ProjectTeamListView(LoginRequiredMixin, View):
 
         return render(request, 'project/project-team-list.html', {
             'entity': entity,
+            'family': entity.family,
+            'kind': entity.kind,
             'teams': teams,
         })
