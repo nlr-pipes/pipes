@@ -100,7 +100,7 @@
         {% for row in schedule_rows %}
         <tr {% if row.is_past %}style="opacity:0.5;"{% endif %}>
           <td class="text-muted small">{{ row.kind }}</td>
-          <td class="fw-medium text-truncate">{{ row.name }}</td>
+          <td class="text-truncate">{{ row.name }}</td>
           <td class="text-muted">{{ row.start|default:"—" }}</td>
           <td class="text-muted">{{ row.end|default:"—" }}</td>
           <td class="text-muted text-truncate">{{ row.description|default:"—" }}</td>
