@@ -132,7 +132,7 @@
     const minDate = new Date(Math.min(...dates));
     const maxDate = new Date(Math.max(...dates));
     const months = (maxDate.getFullYear() - minDate.getFullYear()) * 12 + (maxDate.getMonth() - minDate.getMonth()) + 1;
-    const computed = Math.floor((availableWidth * 0.83) / Math.max(months, 1));
+    const computed = Math.floor((availableWidth * 0.86) / Math.max(months, 1));
     return Math.max(computed, 45); // never narrower than Frappe's default
   }
 
