@@ -86,7 +86,7 @@ class ProjectTimelineView(LoginRequiredMixin, View):
         for ms in milestones:
             tasks.append({
                 'id': f'milestone-{ms["date"]}-{ms["name"]}',
-                'name': f'◆ {ms["name"]}',
+                'name': f'◆ [Project Milestone] {ms["name"]}',
                 'start': ms['date'],
                 'end': ms['date'],
                 'progress': 0,
