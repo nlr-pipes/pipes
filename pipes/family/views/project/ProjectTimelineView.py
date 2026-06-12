@@ -65,6 +65,7 @@ class ProjectTimelineView(LoginRequiredMixin, View):
                 'end': p_end,
                 'progress': 0,
                 'custom_class': 'gantt-bar-project',
+                'description': project_meta.get('description', ''),
             })
 
         today = date.today().isoformat()
@@ -110,6 +111,7 @@ class ProjectTimelineView(LoginRequiredMixin, View):
                     'end': r_end,
                     'progress': 0,
                     'custom_class': 'gantt-bar-run',
+                    'description': meta.get('description', ''),
                 })
 
             for model in models_by_run.get(run.pk, []):
@@ -126,6 +128,7 @@ class ProjectTimelineView(LoginRequiredMixin, View):
                         'progress': 0,
                         'custom_class': 'gantt-bar-model',
                         'dependencies': f'run-{run.pk}',
+                        'description': m_meta.get('description', ''),
                     })
 
         # Build unified schedule table: project, milestones, runs, models
