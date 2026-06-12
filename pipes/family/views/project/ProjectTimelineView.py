@@ -83,15 +83,19 @@ class ProjectTimelineView(LoginRequiredMixin, View):
         )
 
         # Milestones: below project bar, above project runs
+        project_task_id = f'project-{entity.pk}' if p_start and p_end else None
         for ms in milestones:
-            tasks.append({
+            task = {
                 'id': f'milestone-{ms["date"]}-{ms["name"]}',
                 'name': f'◆ [Project Milestone] {ms["name"]}',
                 'start': ms['date'],
                 'end': ms['date'],
                 'progress': 0,
                 'custom_class': 'gantt-bar-milestone',
-            })
+            }
+            if project_task_id:
+                task['dependencies'] = project_task_id
+            tasks.append(task)
 
         for run in run_entities:
             meta = run.current_versions[0].metadata if run.current_versions else {}
