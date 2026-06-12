@@ -1,7 +1,7 @@
 # ADR 0007 — Default Family
 
 **Date:** 2026-06-04
-**Updated:** 2026-06-09, 2026-06-11 (×4)
+**Updated:** 2026-06-09, 2026-06-11 (×6)
 **Status:** Accepted
 
 ---
@@ -213,7 +213,7 @@ The sidebar groups are:
 |---------|-------|--------|
 | Current Project | Overview | ✅ implemented |
 | Current Project | Pipeline | `#` placeholder |
-| Current Project | Timeline | `#` placeholder |
+| Current Project | Timeline | ✅ implemented (`entity_timeline`) |
 | Current Project | Teams | ✅ implemented (`project_team_list`) |
 | Modeling | Models, CoSimulations, Model Runs, CoSimulation Runs, Handoffs | `#` placeholders |
 | Data | Datasets, Tasks | `#` placeholders |
@@ -228,7 +228,15 @@ No `nav_items` context variable is passed from any view — the sidebar is self-
 `project/project-pipeline.html`, URL name `entity_pipeline`. Renders the project's DAG pipeline diagram.
 
 **Timeline:** `GET /project/<pk>/timeline/` — `pipes.family.views.project.ProjectTimelineView`, template
-`project/project-timeline.html`, URL name `entity_timeline`. Renders the project's milestone timeline.
+`project/project-timeline.html`, URL name `entity_timeline`. Renders a Frappe Gantt chart (vendored at
+`static/vendor/gantt/`) with four entity kinds as bars: Project (blue `#0079C2`), Project Milestone
+(orange `#EE9521`, diamond style), Project Run (green `#7DA544`), Model (bright blue `#00A3E4`). Milestones
+appear between the project bar and project run bars. Dependency arrows connect project→milestones and
+runs→models. View mode buttons (Week / Month / Year). Below the chart: a full schedule table with columns
+Kind, Name, Start, End, Description covering all entity kinds; past rows at 50% opacity. Data queries:
+project meta, runs via `label='runs'`, models via `label='requires'` — three bulk queries. All bars use
+`progress: 0` (progress tracking is a future feature). RBAC: Viewer (min_level=1). Frappe Gantt library
+vendored at `static/vendor/gantt/frappe-gantt.umd.js` and `frappe-gantt.css`.
 
 **Milestone List:** `GET /myspace/milestones/` — `pipes.family.views.project.ProjectMilestoneListView`, template
 `project/project-milestone-list.html`, URL name `project_milestone_list`. Lists all milestones across

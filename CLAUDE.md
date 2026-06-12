@@ -93,7 +93,7 @@ pipes/
 └── static/                     # Project-level static files
     ├── bundles/                # Webpack output (gitignored)
     ├── images/                 # Logos and branding
-    └── vendor/                 # Vendored libraries (e.g. Font Awesome)
+    └── vendor/                 # Vendored libraries (e.g. Font Awesome, Frappe Gantt)
 ```
 
 All custom Django apps live under `pipes/` and are registered in `INSTALLED_APPS` as `pipes.<appname>`. Each app follows the standard layout: `models.py`, `views/`, `urls.py`, `templates/`, `migrations/`, and often `schemas/` (Pydantic) and `validator.py`.
@@ -384,7 +384,7 @@ After ADR file created or name updated, please update the table below.
 | 0004 | `docs/ADRs/0004-domain-entity.md` | Domain entity graph in `pipes/domain` — `Entity` + `EntityVersion` + `EntityRelationship`; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL CTEs; config and diagram as dual interfaces; `DiagramRecord` stores layout only; `CatalogEntry` links to `EntityVersion`; `_contains` system edge label for generic project ownership (§5b) |
 | 0005 | `docs/ADRs/0005-config-intake.md` | Config and diagram intake — `ConfigRecord` state machine, submit redirects to project overview, multi-kind entity + `EntityRelationship` creation, Actions dropdown (Go to Project, Manage Access, Delete Config), deletion note banner when project deleted, RBAC |
 | 0006 | `docs/ADRs/0006-family-contrib.md` | Validator registry in `pipes/family` — `Family` + `FamilyKind` models; family subdirectories under `contrib/` for schemas and validators; `sync_families` command |
-| 0007 | `docs/ADRs/0007-default-family.md` | Default family — 7 kind definitions, project listing, project overview (Project Runs card, Actions dropdown, delete confirmation modal with descendants tables), `ProjectDeleteView` (cascading subgraph deletion via `downstream()` CTE), static left sidebar, pipeline/timeline/milestone views, `ProjectTeamListView` + `ProjectTeamDetailView` (teams scoped via `_contains` edge) |
+| 0007 | `docs/ADRs/0007-default-family.md` | Default family — 7 kind definitions, project listing, project overview (Project Runs card, Actions dropdown, delete confirmation modal with descendants tables), `ProjectDeleteView` (cascading subgraph deletion via `downstream()` CTE), static left sidebar, pipeline/timeline/milestone views, `ProjectTeamListView` + `ProjectTeamDetailView` (teams scoped via `_contains` edge), `ProjectTimelineView` (Frappe Gantt chart with project/run/model/milestone bars, dependency arrows, schedule table) |
 | 0008 | `docs/ADRs/0008-validator-design.md` | Validator design — `DefaultValidator` as orchestrator, per-kind sub-validators (`ProjectValidator`, `ProjectRunValidator`, `ModelValidator`, `TeamValidator`) extending `BaseValidator`, two-layer validation (Pydantic then domain rules), fail-fast sequencing, `validated_data` dict, `operation_mode`, cross-kind date containment rules, extensibility pattern |
 
 
