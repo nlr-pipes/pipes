@@ -17,7 +17,7 @@ class ConfigRecordDeleteView(LoginRequiredMixin, View):
         record = get_object_or_404(ConfigRecord, pk=pk)
         if not user_has_role_on_object(request.user, record, min_level=4):
             return HttpResponseForbidden('Admin role required to delete this record.')
-        if record.status == ConfigRecord.Status.SUBMITTED:
+        if record.status == ConfigRecord.Status.SUBMITTED and not record.note:
             messages.error(request, f'Config record "{record.name}" cannot be deleted because it has been submitted.')
             return redirect(_create_url(section, pk))
         name = record.name
