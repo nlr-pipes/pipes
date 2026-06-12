@@ -124,6 +124,7 @@ class ProjectTimelineView(LoginRequiredMixin, View):
                         'end': m_end,
                         'progress': 0,
                         'custom_class': 'gantt-bar-model',
+                        'dependencies': f'run-{run.pk}',
                     })
 
         return render(request, 'project/project-timeline.html', {
