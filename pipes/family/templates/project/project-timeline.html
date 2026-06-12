@@ -131,6 +131,18 @@
     padding: 18,
     scroll_to: 'today',
     infinite_padding: false,
+    popup: function(p) {
+      p.set_title(p.task.name);
+      if (p.task.custom_class === 'gantt-bar-milestone') {
+        p.set_details(p.task.end);
+        p.set_subtitle('');
+      } else {
+        const start = p.task.start;
+        const end = p.task.end;
+        p.set_details(start + ' → ' + end);
+        p.task.description ? p.set_subtitle(p.task.description) : p.set_subtitle('');
+      }
+    },
   });
 </script>
 {% endif %}
