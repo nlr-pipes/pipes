@@ -123,6 +123,19 @@
 <script src="{% static 'vendor/gantt/frappe-gantt.umd.js' %}"></script>
 <script>
   const tasks = JSON.parse(document.getElementById('gantt-tasks').textContent);
+
+  function computeColumnWidth() {
+    // Count distinct months across all tasks to compute a column_width that fills available width
+    const container = document.getElementById('gantt-here');
+    const availableWidth = container.clientWidth || window.innerWidth - 80;
+    const dates = tasks.flatMap(t => [new Date(t.start), new Date(t.end)]);
+    const minDate = new Date(Math.min(...dates));
+    const maxDate = new Date(Math.max(...dates));
+    const months = (maxDate.getFullYear() - minDate.getFullYear()) * 12 + (maxDate.getMonth() - minDate.getMonth()) + 1;
+    const computed = Math.floor(availableWidth / Math.max(months, 1));
+    return Math.max(computed, 45); // never narrower than Frappe's default
+  }
+
   const gantt = new Gantt('#gantt-here', tasks, {
     view_mode: 'Month',
     readonly: true,
@@ -132,6 +145,7 @@
     padding: 18,
     scroll_to: 'today',
     infinite_padding: false,
+    column_width: computeColumnWidth(),
     popup: function(p) {
       p.set_title(p.task.name);
       if (p.task.custom_class === 'gantt-bar-milestone') {
@@ -144,6 +158,10 @@
         p.task.description ? p.set_subtitle(p.task.description) : p.set_subtitle('');
       }
     },
+  });
+
+  window.addEventListener('resize', function() {
+    gantt.update_options({ column_width: computeColumnWidth() });
   });
 </script>
 {% endif %}
