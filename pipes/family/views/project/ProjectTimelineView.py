@@ -92,6 +92,7 @@ class ProjectTimelineView(LoginRequiredMixin, View):
                 'end': ms['date'],
                 'progress': 0,
                 'custom_class': 'gantt-bar-milestone',
+                'description': ms['description'],
             }
             if project_task_id:
                 task['dependencies'] = project_task_id

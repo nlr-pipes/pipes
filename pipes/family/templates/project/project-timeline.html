@@ -134,8 +134,8 @@
     popup: function(p) {
       p.set_title(p.task.name);
       if (p.task.custom_class === 'gantt-bar-milestone') {
-        p.set_details(p.task.end);
-        p.set_subtitle('');
+        p.task.description ? p.set_subtitle(p.task.description) : p.set_subtitle('');
+        p.set_details('Date: ' + p.task.end);
       } else {
         const start = p.task.start;
         const end = p.task.end;
