@@ -67,6 +67,32 @@ class ProjectTimelineView(LoginRequiredMixin, View):
                 'custom_class': 'gantt-bar-project',
             })
 
+        today = date.today().isoformat()
+        milestones = sorted(
+            [
+                {
+                    'name': ms.get('name', ''),
+                    'date': (ms.get('date') or '')[:10],
+                    'description': ms.get('description', ''),
+                    'is_past': (ms.get('date') or '')[:10] < today,
+                }
+                for ms in project_meta.get('milestones', [])
+                if (ms.get('date') or '')[:10]
+            ],
+            key=lambda m: m['date'],
+        )
+
+        # Milestones: below project bar, above project runs
+        for ms in milestones:
+            tasks.append({
+                'id': f'milestone-{ms["date"]}-{ms["name"]}',
+                'name': f'◆ {ms["name"]}',
+                'start': ms['date'],
+                'end': ms['date'],
+                'progress': 0,
+                'custom_class': 'gantt-bar-milestone',
+            })
+
         for run in run_entities:
             meta = run.current_versions[0].metadata if run.current_versions else {}
             r_start = (meta.get('scheduled_start') or '')[:10]
@@ -95,32 +121,6 @@ class ProjectTimelineView(LoginRequiredMixin, View):
                         'progress': 0,
                         'custom_class': 'gantt-bar-model',
                     })
-
-        today = date.today().isoformat()
-        milestones = sorted(
-            [
-                {
-                    'name': ms.get('name', ''),
-                    'date': (ms.get('date') or '')[:10],
-                    'description': ms.get('description', ''),
-                    'is_past': (ms.get('date') or '')[:10] < today,
-                }
-                for ms in project_meta.get('milestones', [])
-                if (ms.get('date') or '')[:10]
-            ],
-            key=lambda m: m['date'],
-        )
-
-        # Add milestones as 1-day Gantt bars
-        for ms in milestones:
-            tasks.append({
-                'id': f'milestone-{ms["date"]}-{ms["name"]}',
-                'name': f'◆ {ms["name"]}',
-                'start': ms['date'],
-                'end': ms['date'],
-                'progress': 100,
-                'custom_class': 'gantt-bar-milestone',
-            })
 
         return render(request, 'project/project-timeline.html', {
             'entity': entity,

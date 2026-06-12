@@ -14,8 +14,18 @@
     .gantt .bar-wrapper.gantt-bar-run .bar-label { fill: #fff; }
     .gantt .bar-wrapper.gantt-bar-model .bar { fill: #00A3E4; }
     .gantt .bar-wrapper.gantt-bar-model .bar-label { fill: #fff; }
-    .gantt .bar-wrapper.gantt-bar-milestone .bar { fill: #EE9521; }
-    .gantt .bar-wrapper.gantt-bar-milestone .bar-label { fill: #fff; font-weight: 600; }
+    .gantt .bar-wrapper.gantt-bar-milestone .bar {
+      fill: #EE9521;
+      rx: 0; ry: 0;
+      transform-origin: center center;
+      transform: rotate(45deg) scaleX(0.55) scaleY(0.55);
+    }
+    .gantt .bar-wrapper.gantt-bar-milestone .bar-label {
+      fill: #333;
+      font-weight: 700;
+      transform: translateX(18px);
+    }
+    .gantt .bar-wrapper.gantt-bar-milestone .bar-progress { display: none; }
   </style>
 {% endblock extra_styles %}
 
