@@ -127,6 +127,54 @@ class ProjectTimelineView(LoginRequiredMixin, View):
                         'dependencies': f'run-{run.pk}',
                     })
 
+        # Build unified schedule table: project, milestones, runs, models
+        schedule_rows = []
+
+        if p_start:
+            schedule_rows.append({
+                'kind': 'Project',
+                'name': project_meta.get('name', entity.name),
+                'start': p_start,
+                'end': p_end,
+                'description': project_meta.get('description', ''),
+                'is_past': p_end < today if p_end else False,
+            })
+
+        for ms in milestones:
+            schedule_rows.append({
+                'kind': 'Milestone',
+                'name': ms['name'],
+                'start': ms['date'],
+                'end': ms['date'],
+                'description': ms['description'],
+                'is_past': ms['is_past'],
+            })
+
+        for run in run_entities:
+            meta = run.current_versions[0].metadata if run.current_versions else {}
+            r_start = (meta.get('scheduled_start') or '')[:10]
+            r_end = (meta.get('scheduled_end') or '')[:10]
+            schedule_rows.append({
+                'kind': 'Project Run',
+                'name': meta.get('name', run.name),
+                'start': r_start,
+                'end': r_end,
+                'description': meta.get('description', ''),
+                'is_past': r_end < today if r_end else False,
+            })
+            for model in models_by_run.get(run.pk, []):
+                m_meta = model.current_versions[0].metadata if model.current_versions else {}
+                m_start = (m_meta.get('scheduled_start') or '')[:10]
+                m_end = (m_meta.get('scheduled_end') or '')[:10]
+                schedule_rows.append({
+                    'kind': 'Model',
+                    'name': m_meta.get('name', model.name),
+                    'start': m_start,
+                    'end': m_end,
+                    'description': m_meta.get('description', ''),
+                    'is_past': m_end < today if m_end else False,
+                })
+
         return render(request, 'project/project-timeline.html', {
             'entity': entity,
             'family': entity.family,
@@ -135,4 +183,5 @@ class ProjectTimelineView(LoginRequiredMixin, View):
             'tasks': tasks,
             'has_data': bool(tasks),
             'milestones': milestones,
+            'schedule_rows': schedule_rows,
         })
