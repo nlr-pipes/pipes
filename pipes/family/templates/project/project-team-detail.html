@@ -27,7 +27,7 @@
 <div class="container-fluid px-4 my-4">
 
   <div class="mb-4">
-    <h4 class="mb-1 fw-semibold">{{ team_meta.name }}</h4>
+    <h4 class="mb-1 fw-semibold">Team: {{ team_meta.name }}</h4>
     {% if team_meta.description %}
       <p class="text-muted small mb-0">{{ team_meta.description }}</p>
     {% endif %}
@@ -40,10 +40,10 @@
   <div class="table-responsive mb-5">
     <table class="table k-table" style="table-layout:fixed;width:100%;">
       <colgroup>
-        <col style="width:20%">
-        <col style="width:20%">
-        <col style="width:35%">
+        <col style="width:15%">
+        <col style="width:15%">
         <col style="width:25%">
+        <col style="width:45%">
       </colgroup>
       <thead>
         <tr>
@@ -75,7 +75,7 @@
   {% if affiliated_models %}
   <ul class="list-unstyled mb-0">
     {% for model in affiliated_models %}
-    <li class="mb-1"><a href="#">{{ model.name }}</a></li>
+    <li class="mb-1"><a href="{% url 'project_model_detail' entity.pk model.pk %}">{{ model.name }}</a></li>
     {% endfor %}
   </ul>
   {% else %}

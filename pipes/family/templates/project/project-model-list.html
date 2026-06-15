@@ -57,7 +57,7 @@
           <td class="text-muted text-truncate">{{ model.description|default:"—" }}</td>
           <td class="text-muted">
             {% if model.scheduled_start and model.scheduled_end %}
-              {{ model.scheduled_start }} – {{ model.scheduled_end }}
+              {{ model.scheduled_start|slice:":10" }} - {{ model.scheduled_end|slice:":10" }}
             {% else %}
               —
             {% endif %}

@@ -108,7 +108,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                 if not parse_errors:
                     if 'type' not in data:
                         data['type'] = 'project'
-                    family = existing_record.family if existing_record else 'default'
+                    family = (existing_record.family if existing_record else None) or 'default'
                     ValidatorClass = get_validator_class(family)
                     validator = ValidatorClass(data, kind='project')
                     if validator.validate():
@@ -139,6 +139,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                             name=name,
                             data=content,
                             format=fmt,
+                            family=family,
                             status=new_status,
                             is_catalog=(section == 'catalog'),
                             created_by=request.user,
@@ -194,7 +195,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
         if 'type' not in data:
             data['type'] = 'project'
 
-        family = existing_record.family if existing_record else 'default'
+        family = (existing_record.family if existing_record else None) or 'default'
         ValidatorClass = get_validator_class(family)
         validator = ValidatorClass(data, kind='project')
         if not validator.validate():
@@ -223,6 +224,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                     name=name,
                     data=content,
                     format=fmt,
+                    family=family,
                     status=ConfigRecord.Status.DRAFT,
                     is_catalog=(section == 'catalog'),
                     created_by=request.user,
@@ -277,6 +279,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                         _link(project_entity, 'runs', run_entity)
 
                     # Models — project_run 'requires' model
+                    # Keyed by (run_name, model_name) to avoid collisions when multiple runs share model names.
                     model_entities = {}
                     for run_instance, model_instance in [
                         (run, m)
@@ -284,7 +287,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                         for m in validator._run_models.get(run.name, [])
                     ]:
                         model_entity = _create_entity('model', model_instance)
-                        model_entities[model_instance.name] = model_entity
+                        model_entities[(run_instance.name, model_instance.name)] = model_entity
                         _link(run_entities[run_instance.name], 'requires', model_entity)
 
                     # Teams — project '_contains' team + team 'affiliated' model
@@ -294,9 +297,9 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                         team_entities[t.name] = team_entity
                         _link(project_entity, '_contains', team_entity)
 
-                    for model_instance, model_entity in model_entities.items():
+                    for (run_name, model_name), model_entity in model_entities.items():
                         model_schema = next(
-                            (m for m in vd['models'] if m.name == model_instance), None
+                            (m for m in vd['models'] if m.name == model_name), None
                         )
                         if model_schema and model_schema.modeling_team in team_entities:
                             _link(team_entities[model_schema.modeling_team], 'affiliated', model_entity)
@@ -304,8 +307,9 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                     # Handoffs — model 'handoff' model (per project_run topology)
                     for run_instance in vd['project_runs']:
                         run_model_entities = {
-                            name: ent for name, ent in model_entities.items()
-                            if name in [m.name for m in validator._run_models.get(run_instance.name, [])]
+                            model_name: ent
+                            for (run_name, model_name), ent in model_entities.items()
+                            if run_name == run_instance.name
                         }
                         for entry in run_instance.topology:
                             from_entity = run_model_entities.get(entry.from_model)

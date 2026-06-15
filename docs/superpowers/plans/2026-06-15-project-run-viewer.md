@@ -6,7 +6,7 @@
 
 **Architecture:** Five independent tasks in dependency order: (1) schemas + migration, (2) config submission topology, (3) Django view + APIs, (4) React frontend, (5) template wiring. The React bundle `projectrun.js` reuses `ModelNode` and extends `AttributePanel` to support edge selection for displaying handoff lists.
 
-**Tech Stack:** Django 4.x, Pydantic v2, Django REST Framework, ReactFlow (`@xyflow/react`), elkjs, Webpack 5, Bootstrap 5
+**Tech Stack:** Django 6.0.x, Pydantic v2, Django REST Framework, ReactFlow (`@xyflow/react`), elkjs, Webpack 5, Bootstrap 5
 
 ---
 

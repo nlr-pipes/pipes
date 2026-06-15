@@ -28,6 +28,11 @@
   </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
+      <a href="{% url 'project_team_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_team_list' %}active{% endif %}" title="Teams" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-user-group"></i><span class="nav-label">Teams</span>
+      </a>
+    </li>
+    <li class="nav-item mb-1">
       <a href="{% url 'project_model_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_model_list' or request.resolver_match.url_name == 'project_model_detail' %}active{% endif %}" title="Models" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-cubes"></i><span class="nav-label">Models</span>
       </a>
@@ -35,11 +40,6 @@
     <li class="nav-item mb-1">
       <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_model_run_list' %}active{% endif %}" title="Model Runs" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-gear"></i><span class="nav-label">Model Runs</span>
-      </a>
-    </li>
-    <li class="nav-item mb-1">
-      <a href="{% url 'project_team_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_team_list' %}active{% endif %}" title="Teams" data-bs-toggle="tooltip" data-bs-placement="right">
-        <i class="fa-solid fa-user-group"></i><span class="nav-label">Teams</span>
       </a>
     </li>
   </ul>

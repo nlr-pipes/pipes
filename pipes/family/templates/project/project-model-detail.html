@@ -27,7 +27,7 @@
 <div class="container-fluid px-4 my-4">
 
   <div class="mb-4">
-    <h4 class="mb-1 fw-semibold">{{ model_meta.name }}</h4>
+    <h4 class="mb-1 fw-semibold">Model: {{ model_meta.name }}</h4>
     {% if model_meta.description %}
       <p class="text-muted small mb-0">{{ model_meta.description }}</p>
     {% endif %}
@@ -37,10 +37,10 @@
     <i class="fa-solid fa-circle-info me-1" style="color:#0079C2;"></i>Model Details
   </h6>
   <div class="table-responsive mb-5">
-    <table class="table k-table" style="table-layout:fixed;width:100%;">
+    <table class="table table-striped k-table" style="table-layout:fixed;width:100%;">
       <colgroup>
-        <col style="width:25%">
-        <col style="width:75%">
+        <col style="width:15%">
+        <col style="width:85%">
       </colgroup>
       <tbody>
         <tr>
@@ -57,15 +57,21 @@
         </tr>
         <tr>
           <th scope="row">Modeling Team</th>
-          <td>{{ model_meta.modeling_team|default:"—" }}</td>
+          <td>
+            {% if affiliated_team %}
+              <a href="{% url 'project_team_detail' entity.pk affiliated_team.pk %}">{{ model_meta.modeling_team|default:affiliated_team.name }}</a>
+            {% else %}
+              {{ model_meta.modeling_team|default:"—" }}
+            {% endif %}
+          </td>
         </tr>
         <tr>
           <th scope="row">Scheduled Start</th>
-          <td>{{ model_meta.scheduled_start|default:"—" }}</td>
+          <td>{{ model_meta.scheduled_start|slice:":10"|default:"—" }}</td>
         </tr>
         <tr>
           <th scope="row">Scheduled End</th>
-          <td>{{ model_meta.scheduled_end|default:"—" }}</td>
+          <td>{{ model_meta.scheduled_end|slice:":10"|default:"—" }}</td>
         </tr>
         <tr>
           <th scope="row">Assumptions</th>

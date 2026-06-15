@@ -94,6 +94,7 @@ class ConfigSubmitAPI(APIView):
                     _link(project_entity, 'runs', run_entity)
 
                 # Models — project_run 'requires' model
+                # Keyed by (run_name, model_name) to avoid collisions when multiple runs share model names.
                 model_entities = {}
                 for run_instance, model_instance in [
                     (run, m)
@@ -101,7 +102,7 @@ class ConfigSubmitAPI(APIView):
                     for m in validator._run_models.get(run.name, [])
                 ]:
                     model_entity = _create_entity('model', model_instance)
-                    model_entities[model_instance.name] = model_entity
+                    model_entities[(run_instance.name, model_instance.name)] = model_entity
                     _link(run_entities[run_instance.name], 'requires', model_entity)
 
                 # Teams — team 'affiliated' model + project '_contains' team
@@ -111,9 +112,9 @@ class ConfigSubmitAPI(APIView):
                     team_entities[t.name] = team_entity
                     _link(project_entity, '_contains', team_entity)
 
-                for model_instance, model_entity in model_entities.items():
+                for (run_name, model_name), model_entity in model_entities.items():
                     model_schema = next(
-                        (m for m in vd['models'] if m.name == model_instance), None
+                        (m for m in vd['models'] if m.name == model_name), None
                     )
                     if model_schema and model_schema.modeling_team in team_entities:
                         _link(team_entities[model_schema.modeling_team], 'affiliated', model_entity)
@@ -121,8 +122,9 @@ class ConfigSubmitAPI(APIView):
                 # Handoffs — model 'handoff' model (per project_run topology)
                 for run_instance in vd['project_runs']:
                     run_model_entities = {
-                        name: ent for name, ent in model_entities.items()
-                        if name in [m.name for m in validator._run_models.get(run_instance.name, [])]
+                        model_name: ent
+                        for (run_name, model_name), ent in model_entities.items()
+                        if run_name == run_instance.name
                     }
                     for entry in run_instance.topology:
                         from_entity = run_model_entities.get(entry.from_model)
