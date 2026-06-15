@@ -99,7 +99,7 @@ function ProjectRunViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
     setIsDirty(false);
   };
 
-  const metadataSaveUrl = saveUrl.replace('/save/', '/metadata/__entity_pk__/').replace('/projectrun/', '/pipeline/');
+  const metadataSaveUrl = '/api/pipeline/metadata/__entity_pk__/';
 
   const panel = (
     <AttributePanel
