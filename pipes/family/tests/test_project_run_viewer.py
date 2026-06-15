@@ -213,3 +213,128 @@ class ConfigSubmitTopologyTest(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertFalse(EntityRelationship.objects.filter(label='handoff').exists())
+
+
+from pipes.diagram.models import DiagramRecord
+
+
+def _make_run(project, user):
+    run = Entity.objects.create(family='default', kind='project_run', name='Run1', created_by=user)
+    EntityVersion.objects.create(entity=run, version=1, metadata={'name': 'Run1'}, is_current=True)
+    EntityRelationship.objects.create(source=project, target=run, label='runs', created_by=user)
+    return run
+
+
+def _make_model(name, user):
+    m = Entity.objects.create(family='default', kind='model', name=name, created_by=user)
+    EntityVersion.objects.create(entity=m, version=1, metadata={'name': name, 'type': 'CE'}, is_current=True)
+    return m
+
+
+def _bind(user, entity, level):
+    from django.contrib.contenttypes.models import ContentType
+    ct = ContentType.objects.get_for_model(entity)
+    role, _ = AccessRole.objects.get_or_create(name=f'Role{level}', defaults={'level': level})
+    UserResourceBinding.objects.get_or_create(
+        user=user,
+        content_type=ct,
+        object_id=entity.pk,
+        defaults={'role': role},
+    )
+
+
+class ProjectRunLoadAPITest(APITestCase):
+
+    def setUp(self):
+        AccessRole.objects.get_or_create(name='Viewer', defaults={'level': 1})
+        self.user = User.objects.create_user(username='viewer2', password='pass')
+        self.client.force_authenticate(user=self.user)
+        self.project = Entity.objects.create(family='default', kind='project', name='P1', created_by=self.user)
+        _bind(self.user, self.project, level=1)
+        EntityVersion.objects.create(entity=self.project, version=1, metadata={'name': 'P1'}, is_current=True)
+        self.run = _make_run(self.project, self.user)
+
+    def test_load_returns_200(self):
+        response = self.client.get(f'/api/projectrun/{self.run.pk}/')
+        self.assertEqual(response.status_code, 200)
+
+    def test_load_returns_required_keys(self):
+        response = self.client.get(f'/api/projectrun/{self.run.pk}/')
+        for key in ['diagram_id', 'has_data', 'nodes', 'edges']:
+            self.assertIn(key, response.data)
+
+    def test_load_returns_only_model_nodes(self):
+        model_a = _make_model('ModelA', self.user)
+        model_b = _make_model('ModelB', self.user)
+        EntityRelationship.objects.create(source=self.run, target=model_a, label='requires', created_by=self.user)
+        EntityRelationship.objects.create(source=self.run, target=model_b, label='requires', created_by=self.user)
+        response = self.client.get(f'/api/projectrun/{self.run.pk}/')
+        node_types = [n['type'] for n in response.data['nodes']]
+        self.assertNotIn('project_run', node_types)
+        self.assertNotIn('project', node_types)
+        self.assertIn('model', node_types)
+        self.assertEqual(len(response.data['nodes']), 2)
+
+    def test_load_returns_handoff_edges_with_metadata(self):
+        model_a = _make_model('ModelA', self.user)
+        model_b = _make_model('ModelB', self.user)
+        EntityRelationship.objects.create(source=self.run, target=model_a, label='requires', created_by=self.user)
+        EntityRelationship.objects.create(source=self.run, target=model_b, label='requires', created_by=self.user)
+        EntityRelationship.objects.create(
+            source=model_a, target=model_b, label='handoff',
+            metadata={"handoffs": [{"description": "Load profiles", "scheduled_end": "2024-06-30", "scheduled_start": "", "notes": ""}]},
+            created_by=self.user,
+        )
+        response = self.client.get(f'/api/projectrun/{self.run.pk}/')
+        edges = response.data['edges']
+        self.assertEqual(len(edges), 1)
+        self.assertEqual(edges[0]['label'], 'handoff')
+        self.assertIn('data', edges[0])
+        self.assertEqual(edges[0]['data']['handoffs'][0]['description'], 'Load profiles')
+
+    def test_load_returns_no_non_handoff_edges(self):
+        model_a = _make_model('ModelA', self.user)
+        EntityRelationship.objects.create(source=self.run, target=model_a, label='requires', created_by=self.user)
+        response = self.client.get(f'/api/projectrun/{self.run.pk}/')
+        edge_labels = [e['label'] for e in response.data['edges']]
+        self.assertNotIn('requires', edge_labels)
+
+    def test_load_403_for_unauthenticated(self):
+        self.client.force_authenticate(user=None)
+        response = self.client.get(f'/api/projectrun/{self.run.pk}/')
+        self.assertIn(response.status_code, [401, 403])
+
+    def test_load_has_data_true_when_diagram_populated(self):
+        diagram = self.run.anchored_diagrams.filter(view='pipeline').first()
+        diagram.data = {'nodes': [], 'edges': [], 'viewport': {'x': 0, 'y': 0, 'zoom': 1}}
+        diagram.save()
+        response = self.client.get(f'/api/projectrun/{self.run.pk}/')
+        self.assertTrue(response.data['has_data'])
+
+
+class ProjectRunSaveAPITest(APITestCase):
+
+    def setUp(self):
+        AccessRole.objects.get_or_create(name='Contributor', defaults={'level': 2})
+        self.user = User.objects.create_user(username='contrib2', password='pass')
+        self.client.force_authenticate(user=self.user)
+        self.project = Entity.objects.create(family='default', kind='project', name='P2', created_by=self.user)
+        _bind(self.user, self.project, level=2)
+        EntityVersion.objects.create(entity=self.project, version=1, metadata={'name': 'P2'}, is_current=True)
+        self.run = _make_run(self.project, self.user)
+
+    def test_save_stores_diagram_data(self):
+        payload = {'nodes': [{'id': '1'}], 'edges': [], 'viewport': {'x': 0, 'y': 0, 'zoom': 1}}
+        response = self.client.post(f'/api/projectrun/{self.run.pk}/save/', data=payload, format='json')
+        self.assertEqual(response.status_code, 200)
+        diagram = self.run.anchored_diagrams.filter(view='pipeline').first()
+        diagram.refresh_from_db()
+        self.assertEqual(diagram.data['nodes'][0]['id'], '1')
+
+    def test_save_403_for_viewer(self):
+        AccessRole.objects.get_or_create(name='Viewer', defaults={'level': 1})
+        viewer = User.objects.create_user(username='viewer3', password='pass')
+        _bind(viewer, self.project, level=1)
+        self.client.force_authenticate(user=viewer)
+        response = self.client.post(f'/api/projectrun/{self.run.pk}/save/', data={}, format='json')
+        self.assertEqual(response.status_code, 403)

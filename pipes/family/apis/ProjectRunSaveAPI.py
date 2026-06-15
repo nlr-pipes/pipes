@@ -1,0 +1,42 @@
+from rest_framework.authentication import SessionAuthentication, TokenAuthentication
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework import status
+
+from django.shortcuts import get_object_or_404
+
+from pipes.access.utils import user_has_role_on_object
+from pipes.diagram.models import DiagramRecord
+from pipes.domain.models import Entity
+from pipes.domain.utils import upstream
+
+
+class ProjectRunSaveAPI(APIView):
+    authentication_classes = [TokenAuthentication, SessionAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, run_pk):
+        run = get_object_or_404(Entity, pk=run_pk, kind='project_run')
+
+        project = upstream(run).filter(kind='project').first()
+        if not project:
+            return Response({'error': 'Project not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if not request.user.is_superuser and not user_has_role_on_object(request.user, project, min_level=2):
+            return Response({'error': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
+
+        diagram = run.anchored_diagrams.filter(view='pipeline').first()
+        if not diagram:
+            diagram = DiagramRecord.objects.create(
+                name=f"{run.name} — Project Run",
+                family=run.family,
+                anchor=run,
+                view='pipeline',
+                created_by=request.user,
+            )
+
+        diagram.data = request.data
+        diagram.save(update_fields=['data'])
+
+        return Response({'diagram_id': diagram.pk})

@@ -5,6 +5,7 @@ from .ProjectModelDetailView import ProjectModelDetailView
 from .ProjectModelListView import ProjectModelListView
 from .ProjectOverviewView import ProjectOverviewView
 from .ProjectPipelineView import ProjectPipelineView
+from .ProjectRunDetailView import ProjectRunDetailView
 from .ProjectTeamDetailView import ProjectTeamDetailView
 from .ProjectTeamListView import ProjectTeamListView
 from .ProjectTimelineView import ProjectTimelineView
