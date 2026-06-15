@@ -22,9 +22,31 @@ class ModelHandoff(BaseModel):
     """A single data handoff between two models."""
 
     description: str = Field(title="description", description="What data is being handed off")
-    scheduled_start: Optional[str] = Field(title="scheduled_start", default="", description="Handoff scheduled start date")
-    scheduled_end: str = Field(title="scheduled_end", description="Handoff scheduled end date")
+    scheduled_start: Optional[str] = Field(title="scheduled_start", default="", description="Handoff scheduled start date (YYYY-MM-DD)")
+    scheduled_end: str = Field(title="scheduled_end", description="Handoff scheduled end date (YYYY-MM-DD)")
     notes: str = Field(title="notes", default="", description="Additional notes")
+
+    @field_validator("scheduled_end", mode="before")
+    @classmethod
+    def validate_scheduled_end(cls, value):
+        if not value:
+            raise ValueError("scheduled_end is required")
+        try:
+            parse_datetime(value)
+        except Exception as e:
+            raise ValueError(f"Invalid scheduled_end value: {value}; Error: {e}")
+        return value
+
+    @field_validator("scheduled_start", mode="before")
+    @classmethod
+    def validate_scheduled_start(cls, value):
+        if not value:
+            return ""
+        try:
+            parse_datetime(value)
+        except Exception as e:
+            raise ValueError(f"Invalid scheduled_start value: {value}; Error: {e}")
+        return value
 
 
 class ModelTopology(BaseModel):
