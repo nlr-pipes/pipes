@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Model({{ model_meta.name }}) — PIPES{% endblock %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/family.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{{ list_url }}">{{ entity.kind|capfirst }}s</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project({{ entity.name }})</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_model_list' entity.pk %}">Models</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Model({{ model_meta.name }})</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "project/project-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid px-4 my-4">
+
+  <div class="mb-4">
+    <h4 class="mb-1 fw-semibold">{{ model_meta.name }}</h4>
+    {% if model_meta.description %}
+      <p class="text-muted small mb-0">{{ model_meta.description }}</p>
+    {% endif %}
+  </div>
+
+  <h6 class="fw-semibold text-uppercase text-muted small mb-3">
+    <i class="fa-solid fa-circle-info me-1" style="color:#0079C2;"></i>Model Details
+  </h6>
+  <div class="table-responsive mb-5">
+    <table class="table k-table" style="table-layout:fixed;width:100%;">
+      <colgroup>
+        <col style="width:25%">
+        <col style="width:75%">
+      </colgroup>
+      <tbody>
+        <tr>
+          <th scope="row">Name</th>
+          <td>{{ model_meta.name|default:"—" }}</td>
+        </tr>
+        <tr>
+          <th scope="row">Display Name</th>
+          <td>{{ model_meta.display_name|default:"—" }}</td>
+        </tr>
+        <tr>
+          <th scope="row">Type</th>
+          <td>{{ model_meta.type|default:"—" }}</td>
+        </tr>
+        <tr>
+          <th scope="row">Modeling Team</th>
+          <td>{{ model_meta.modeling_team|default:"—" }}</td>
+        </tr>
+        <tr>
+          <th scope="row">Scheduled Start</th>
+          <td>{{ model_meta.scheduled_start|default:"—" }}</td>
+        </tr>
+        <tr>
+          <th scope="row">Scheduled End</th>
+          <td>{{ model_meta.scheduled_end|default:"—" }}</td>
+        </tr>
+        <tr>
+          <th scope="row">Assumptions</th>
+          <td>
+            {% if model_meta.assumptions %}
+              <ul class="mb-0 ps-3">
+                {% for a in model_meta.assumptions %}
+                  <li>{{ a }}</li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              —
+            {% endif %}
+          </td>
+        </tr>
+        <tr>
+          <th scope="row">Expected Scenarios</th>
+          <td>
+            {% if model_meta.expected_scenarios %}
+              {{ model_meta.expected_scenarios|join:", " }}
+            {% else %}
+              —
+            {% endif %}
+          </td>
+        </tr>
+        <tr>
+          <th scope="row">Scenario Mappings</th>
+          <td>
+            {% if model_meta.scenario_mappings %}
+              <ul class="mb-0 ps-3">
+                {% for sm in model_meta.scenario_mappings %}
+                  <li>{{ sm.model_scenario }} → {{ sm.project_scenarios|join:", " }}</li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              —
+            {% endif %}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h6 class="fw-semibold text-uppercase text-muted small mb-2">
+    <i class="fa-solid fa-user-group me-1" style="color:#0079C2;"></i>Affiliated Team
+  </h6>
+  {% if affiliated_team %}
+    <p class="mb-0">
+      <a href="{% url 'project_team_detail' entity.pk affiliated_team.pk %}">{{ affiliated_team.name }}</a>
+    </p>
+  {% else %}
+    <p class="text-muted small">—</p>
+  {% endif %}
+
+</div>
+{% endblock %}

@@ -51,7 +51,7 @@
         {% for model in models %}
         <tr>
           <td class="fw-medium text-truncate">
-            <a href="#">{{ model.name }}</a>
+            <a href="{% url 'project_model_detail' entity.pk model.entity.pk %}">{{ model.name }}</a>
           </td>
           <td class="text-muted text-truncate">{{ model.type|default:"—" }}</td>
           <td class="text-muted text-truncate">{{ model.description|default:"—" }}</td>
