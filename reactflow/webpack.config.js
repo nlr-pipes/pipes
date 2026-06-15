@@ -1,10 +1,13 @@
 const path = require('path');
 
 module.exports = {
-  entry: './src/index.js',
+  entry: {
+    reactflow: './src/index.jsx',
+    pipeline: './src/pipeline/index.jsx',
+  },
   output: {
     path: path.resolve(__dirname, 'dist'),
-    filename: 'reactflow.js',
+    filename: '[name].js',
   },
   module: {
     rules: [
