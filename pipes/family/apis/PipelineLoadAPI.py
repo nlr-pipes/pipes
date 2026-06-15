@@ -35,10 +35,13 @@ class PipelineLoadAPI(APIView):
         has_data = bool(diagram.data)
 
         if has_data:
+            stored = diagram.data
+            public_edges = [e for e in stored.get('edges', []) if not e.get('label', '').startswith('_')]
             return Response({
                 'diagram_id': diagram.pk,
                 'has_data': True,
-                **diagram.data,
+                **stored,
+                'edges': public_edges,
             })
 
         # First visit — assemble from domain tables
@@ -55,7 +58,7 @@ class PipelineLoadAPI(APIView):
         relationships = EntityRelationship.objects.filter(
             source_id__in=entity_ids,
             target_id__in=entity_ids,
-        ).values('id', 'source_id', 'target_id', 'label')
+        ).exclude(label__startswith='_').values('id', 'source_id', 'target_id', 'label')
 
         nodes = [
             {

@@ -28,15 +28,17 @@ def serialize_diagram(diagram) -> dict:
         target_id__in=entity_ids,
     ).values('id', 'source_id', 'target_id', 'label')
 
-    layout = diagram.layout
+    stored = diagram.data
+    nodes_layout = stored.get('nodes', {}) if stored else {}
+    edges_layout = stored.get('edges', {}) if stored else {}
 
     nodes = [
         {
             'id': str(v.entity_id),
             'type': v.entity.kind,
             'position': {
-                'x': layout.get('nodes', {}).get(str(v.entity_id), {}).get('x', 0),
-                'y': layout.get('nodes', {}).get(str(v.entity_id), {}).get('y', 0),
+                'x': nodes_layout.get(str(v.entity_id), {}).get('x', 0),
+                'y': nodes_layout.get(str(v.entity_id), {}).get('y', 0),
             },
             'data': {**v.metadata, '_version': v.version},
         }
@@ -49,7 +51,7 @@ def serialize_diagram(diagram) -> dict:
             'source': str(r['source_id']),
             'target': str(r['target_id']),
             'label': r['label'],
-            **layout.get('edges', {}).get(str(r['id']), {}),
+            **edges_layout.get(str(r['id']), {}),
         }
         for r in relationships
     ]

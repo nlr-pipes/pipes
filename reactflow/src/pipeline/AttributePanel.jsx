@@ -5,6 +5,9 @@ function toLabel(key) {
 }
 
 function renderValue(value) {
+  if (value === null || value === undefined) {
+    return <span className="text-muted">—</span>;
+  }
   if (typeof value === 'boolean') {
     return (
       <span className="badge" style={{ background: value ? '#7DA544' : '#626D72', color: '#fff' }}>
@@ -12,9 +15,41 @@ function renderValue(value) {
       </span>
     );
   }
-  if (Array.isArray(value)) return value.join(', ');
-  if (value === null || value === undefined) return <span className="text-muted">—</span>;
-  if (typeof value === 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) {
+    if (value.length === 0) return <span className="text-muted">—</span>;
+    return (
+      <ul className="mb-0" style={{ fontSize: '0.78rem', paddingLeft: '1rem', listStylePosition: 'inside' }}>
+        {value.map((item, i) => (
+          <li key={i} style={{ paddingTop: '1px', paddingBottom: '1px' }}>{renderValue(item)}</li>
+        ))}
+      </ul>
+    );
+  }
+  if (typeof value === 'object') {
+    const entries = Object.entries(value);
+    if (entries.length === 0) return <span className="text-muted">—</span>;
+    return (
+      <div style={{
+        background: '#fff',
+        border: '1px solid #e9ecef',
+        borderRadius: '4px',
+        padding: '4px 6px',
+        fontSize: '0.75rem',
+      }}>
+        {entries.map(([k, v]) => (
+          <div key={k} style={{ display: 'flex', gap: '6px', padding: '1px 0' }}>
+            <span className="text-muted" style={{ whiteSpace: 'nowrap', minWidth: '35%', flexShrink: 0 }}>
+              {toLabel(k)}
+            </span>
+            <span style={{ wordBreak: 'break-word' }}>{renderValue(v)}</span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(T|$)/.test(value)) {
+    return value.slice(0, 10);
+  }
   return String(value);
 }
 
@@ -72,22 +107,36 @@ export default function AttributePanel({ selectedNode, saveUrl, csrfToken }) {
       </div>
 
       <div className="flex-grow-1 overflow-auto p-3">
-        <table className="table table-sm table-borderless">
+        <table className="table table-sm table-striped mb-0">
           <tbody>
             {Object.entries(displayFields).map(([key, value]) => (
               <tr key={key}>
-                <td className="text-muted small pe-3" style={{ whiteSpace: 'nowrap', width: '40%' }}>
+                <td className="text-muted small" style={{ whiteSpace: 'nowrap', width: '28%', verticalAlign: 'top' }}>
                   {toLabel(key)}
                 </td>
-                <td className="small">
-                  {typeof value === 'string' || typeof value === 'number' ? (
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={editedMetadata[key] ?? ''}
-                      onChange={e => handleChange(key, e.target.value)}
-                    />
-                  ) : (
+                <td className="small" style={{ verticalAlign: 'top' }}>
+                  {typeof value === 'string' || typeof value === 'number' ? (() => {
+                    const displayVal = typeof editedMetadata[key] === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(editedMetadata[key])
+                      ? editedMetadata[key].slice(0, 10)
+                      : (editedMetadata[key] ?? '');
+                    const isLong = typeof displayVal === 'string' && displayVal.length > 60;
+                    return isLong ? (
+                      <textarea
+                        className="form-control form-control-sm"
+                        rows={Math.min(6, Math.ceil(displayVal.length / 60))}
+                        value={displayVal}
+                        onChange={e => handleChange(key, e.target.value)}
+                        style={{ resize: 'vertical' }}
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        className="form-control form-control-sm"
+                        value={displayVal}
+                        onChange={e => handleChange(key, e.target.value)}
+                      />
+                    );
+                  })() : (
                     renderValue(value)
                   )}
                 </td>

@@ -9,36 +9,51 @@ class ConfigRecord(models.Model):
         VALIDATED = 'VALIDATED', 'Validated'
         SUBMITTED = 'SUBMITTED', 'Submitted'
 
-    name = models.CharField(verbose_name='Name', max_length=255, unique=True)
-    data = models.TextField(verbose_name='Data', null=True, blank=True)
-    format = models.CharField(
-        verbose_name='Format',
-        max_length=10,
-        choices=[('TOML', 'TOML'), ('JSON', 'JSON'), ('YAML', 'YAML')],
-    )
     family = models.CharField(
         verbose_name='Family',
         max_length=100,
-        default='default',
     )
+    name = models.CharField(verbose_name='Name', max_length=255, unique=True)
+    data = models.TextField(verbose_name='Data', null=True, blank=True)
     status = models.CharField(
         verbose_name='Status',
         max_length=10,
         choices=Status.choices,
         default=Status.DRAFT,
     )
+    format = models.CharField(
+        verbose_name='Format',
+        max_length=10,
+        choices=[('TOML', 'TOML'), ('JSON', 'JSON'), ('YAML', 'YAML')],
+    )
     is_catalog = models.BooleanField(
         verbose_name='Is Catalog',
         default=False,
     )
-    note = models.TextField(verbose_name='Note', null=True, blank=True)
+    anchor = models.ForeignKey(
+        'domain.Entity',
+        verbose_name='Anchor',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='anchored_configs',
+    )
+    view = models.CharField(
+        verbose_name='View',
+        max_length=50,
+        null=True,
+        blank=True,
+        default=None,
+    )
     entities = models.ManyToManyField(
         'domain.Entity',
         blank=True,
         verbose_name='Entities',
-        related_name='config_records',
+        related_name='configs',
     )
+    note = models.TextField(verbose_name='Note', null=True, blank=True)
 
+    # Audit fields
     created_at = models.DateTimeField(verbose_name='Created At', auto_now_add=True)
     created_by = models.ForeignKey(
         User,
@@ -63,6 +78,7 @@ class ConfigRecord(models.Model):
         verbose_name_plural = 'Config Records'
         db_table = 'pipes_config_records'
         ordering = ['-created_at']
+        unique_together = [('anchor', 'view')]
 
     def __str__(self):
         return f"{self.name} ({self.format}) [{self.status}]"

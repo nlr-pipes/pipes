@@ -25,7 +25,7 @@ class ProjectOverviewView(LoginRequiredMixin, View):
         ctx['kind'] = entity.kind
         ctx['family'] = entity.family
         ctx['list_url'] = reverse('project_list')
-        ctx['source_configs'] = entity.config_records.order_by('-created_at')
+        ctx['source_configs'] = entity.configs.order_by('-created_at')
         ctx['source_diagrams'] = entity.diagrams.order_by('-created_at')
 
         # Project runs via 'runs' relationship — prefetch current versions without N+1

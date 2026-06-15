@@ -19,11 +19,6 @@
         <i class="fa-regular fa-calendar-days"></i><span class="nav-label">Timeline</span>
       </a>
     </li>
-    <li class="nav-item mb-1">
-      <a href="{% url 'project_team_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_team_list' %}active{% endif %}" title="Teams" data-bs-toggle="tooltip" data-bs-placement="right">
-        <i class="fa-solid fa-user-group"></i><span class="nav-label">Teams</span>
-      </a>
-    </li>
   </ul>
 
   <hr class="my-4">
@@ -43,8 +38,8 @@
       </a>
     </li>
     <li class="nav-item mb-1">
-      <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_handoff_list' %}active{% endif %}" title="Handoffs" data-bs-toggle="tooltip" data-bs-placement="right">
-        <i class="fa-solid fa-handshake"></i><span class="nav-label">Handoffs</span>
+      <a href="{% url 'project_team_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_team_list' %}active{% endif %}" title="Teams" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-user-group"></i><span class="nav-label">Teams</span>
       </a>
     </li>
   </ul>

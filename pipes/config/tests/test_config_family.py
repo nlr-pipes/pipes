@@ -12,6 +12,6 @@ class ConfigRecordFamilyTest(TestCase):
         )
         self.assertEqual(record.family, 'default')
 
-    def test_family_defaults_to_default(self):
-        record = ConfigRecord.objects.create(name='test-config-2', format='TOML')
+    def test_family_is_required(self):
+        record = ConfigRecord.objects.create(name='test-config-2', format='TOML', family='default')
         self.assertEqual(record.family, 'default')

@@ -63,6 +63,14 @@ class PipelineLoadAPITest(APITestCase):
         response = self.client.get(f'/api/pipeline/{self.project.pk}/')
         self.assertIn(response.status_code, [status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN])
 
+    def test_load_excludes_private_edges(self):
+        run = Entity.objects.create(family='default', kind='project_run', name='Run1', created_by=self.user)
+        EntityVersion.objects.create(entity=run, version=1, metadata={'name': 'Run1'}, is_current=True)
+        EntityRelationship.objects.create(source=self.project, target=run, label='_contains', created_by=self.user)
+        response = self.client.get(f'/api/pipeline/{self.project.pk}/')
+        edge_labels = [e['label'] for e in response.data['edges']]
+        self.assertNotIn('_contains', edge_labels)
+
     def test_load_has_data_true_when_diagram_has_data(self):
         diagram = self.project.anchored_diagrams.filter(view='pipeline').first()
         diagram.data = {'nodes': [], 'edges': [], 'viewport': {'x': 0, 'y': 0, 'zoom': 1}}

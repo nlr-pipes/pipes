@@ -1,7 +1,7 @@
 # ADR 0005 — Config and Diagram Intake
 
 **Date:** 2026-05-12
-**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2)
+**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2), 2026-06-15
 **Status:** Accepted
 
 ---
@@ -185,7 +185,7 @@ scope and deferred to a future ADR.
 **Re-submission:** Once a `ConfigRecord` is `SUBMITTED`, re-submission is blocked. The user
 must create a new `ConfigRecord` for new intake.
 
-### 7. Provenance: `ConfigRecord.entities` M2M
+### 7. Provenance: `ConfigRecord.entities` M2M and `anchor` FK
 
 Provenance from a config or diagram to the entities it created is tracked directly on the
 source records:
@@ -193,14 +193,52 @@ source records:
 ```python
 class ConfigRecord(models.Model):
     ...
+    anchor = models.ForeignKey(
+        'domain.Entity',
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='configs',
+    )
+    view = models.CharField(max_length=50, null=True, blank=True, default=None)
     entities = ManyToManyField("domain.Entity", blank=True, related_name="config_records")
+
+    class Meta:
+        unique_together = [('anchor', 'view')]
 ```
 
 ```python
 class DiagramRecord(models.Model):
     ...
+    anchor = models.ForeignKey(
+        'domain.Entity',
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='anchored_diagrams',
+    )
+    view = models.CharField(max_length=50, null=True, blank=True, default=None)
     entities = ManyToManyField("domain.Entity", blank=True, related_name="diagrams")
+
+    class Meta:
+        unique_together = [('anchor', 'view')]
 ```
+
+**`anchor`** is the parent entity this record is scoped to — set automatically at submit
+time, never by the user:
+
+| Config type | `anchor` set to | `view` |
+|---|---|---|
+| Founding config (creates project) | created project entity | `'primary'` |
+| Appending config (adds runs/models/etc to existing entity) | targeted parent entity | `None` |
+
+`anchor` is `null` during DRAFT — the entity may not exist yet for founding configs.
+
+`view` is a system-set string that discriminates multiple records under the same anchor.
+`unique_together = [('anchor', 'view')]` enforces uniqueness per anchor+view pair.
+`view=None` is allowed for multiple appending configs targeting the same entity — PostgreSQL
+treats `NULL != NULL` in unique constraints, so unlimited `null` values are permitted.
+
+**`entities` M2M** tracks all entities created by the submission — root and all downstream.
+This is provenance, not scope.
 
 `ConfigRecord.entities` contains **all** entities created by the submission — root and all
 downstream. This differs from `DiagramRecord.entities`, which contains all entities currently
@@ -217,6 +255,15 @@ entity.config_records.all()
 
 # "Which diagrams show this entity?"
 entity.diagrams.all()
+
+# "The founding config for this entity"
+entity.configs.get(view='primary')
+
+# "All appending configs targeting this entity"
+entity.configs.filter(view=None)
+
+# "The canonical pipeline diagram for this entity"
+entity.anchored_diagrams.get(view='pipeline')
 
 # "What downstream entities came from config #42?"
 from pipes.domain.queries import downstream
@@ -353,6 +400,11 @@ GET  /api/config/<id>/               → Retrieve ConfigRecord (authenticated)
 - `ConfigRecord` has an `entities = ManyToManyField("domain.Entity")` field tracking all
   entities created by submission.
 - `DiagramRecord.entities` M2M tracks all entities currently on the canvas.
+- Both `ConfigRecord` and `DiagramRecord` have `anchor = ForeignKey(Entity)` and
+  `view = CharField(null=True)` with `unique_together = [('anchor', 'view')]`.
+  `anchor` is the parent entity the record is scoped to, set at submit time by application
+  code. `view` discriminates multiple records under the same anchor — `None` allows
+  unlimited appending configs/diagrams per anchor (PostgreSQL NULL uniqueness).
 - `ConfigRecord` has `status` (`DRAFT` / `VALIDATED` / `SUBMITTED`), `note` (nullable text),
   `data` (raw config content), `family` (validator family), and `is_catalog` (Boolean) fields.
 - `is_catalog` is set at creation time from the URL context (myspace vs. catalog section).

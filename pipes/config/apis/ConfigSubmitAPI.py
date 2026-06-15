@@ -50,6 +50,7 @@ class ConfigSubmitAPI(APIView):
                     name=name,
                     data=content,
                     format=fmt,
+                    family='default',
                     status=ConfigRecord.Status.SUBMITTED,
                     created_by=request.user,
                     updated_by=request.user,

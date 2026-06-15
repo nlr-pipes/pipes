@@ -62,7 +62,7 @@ class SerializeDiagramTest(TestCase):
         self.assertEqual(edge['target'], str(self.phase.pk))
 
     def test_layout_positions_applied(self):
-        self.diagram.layout = {
+        self.diagram.data = {
             'nodes': {str(self.project.pk): {'x': 100, 'y': 200}}
         }
         self.diagram.save()

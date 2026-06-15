@@ -24,10 +24,10 @@ class ConfigRecordEntitiesTest(TestCase):
         config.entities.add(entity)
         self.assertIn(entity, config.entities.all())
 
-    def test_reverse_relation_config_records_on_entity(self):
+    def test_reverse_relation_configs_on_entity(self):
         config = ConfigRecord.objects.create(
             name='cfg', format='TOML', created_by=self.user,
         )
         entity = Entity.objects.create(family='default', kind='project', name='Proj')
         config.entities.add(entity)
-        self.assertIn(config, entity.config_records.all())
+        self.assertIn(config, entity.configs.all())

@@ -1,12 +1,4 @@
-import {
-  addEdge,
-  Background,
-  Controls,
-  MiniMap,
-  ReactFlow,
-  useEdgesState,
-  useNodesState,
-} from '@xyflow/react';
+import { addEdge, Background, Controls, MiniMap, ReactFlow, useEdgesState, useNodesState } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import React, { useCallback } from 'react';
 
@@ -26,21 +18,19 @@ export default function DiagramEditor() {
     [setEdges]
   );
 
-  return React.createElement(
-    'div',
-    { style: { width: '100%', height: '600px' } },
-    React.createElement(
-      ReactFlow,
-      {
-        nodes,
-        edges,
-        onNodesChange,
-        onEdgesChange,
-        onConnect,
-      },
-      React.createElement(Controls),
-      React.createElement(MiniMap),
-      React.createElement(Background, { variant: 'dots', gap: 12, size: 1 })
-    )
+  return (
+    <div style={{ width: '100%', height: '600px' }}>
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+      >
+        <Controls />
+        <MiniMap />
+        <Background variant="dots" gap={12} size={1} />
+      </ReactFlow>
+    </div>
   );
 }

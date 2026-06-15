@@ -324,29 +324,33 @@ System edges coexist with semantic edges in `EntityRelationship` — they are tr
 
 ### 6. DiagramRecord Revised
 
-`DiagramRecord` stays in `pipes/diagram` but is revised — it stores only the
-visual layout overlay. Domain data is read from `Entity`/`EntityVersion`/`EntityRelationship`.
+`DiagramRecord` stays in `pipes/diagram`. It stores the full serialized ReactFlow JSON
+from `useReactFlow().toObject()` in its `data` field. Domain data (entities, relationships)
+is read from `Entity`/`EntityVersion`/`EntityRelationship`; `data` stores the complete
+ReactFlow state including node positions, edge styles, and viewport.
 
 ```python
 class DiagramRecord(models.Model):
     name     = CharField(max_length=255)
     family   = CharField(max_length=100)
-    # The validator family this diagram belongs to. e.g. "default", "ifac".
-    # All nodes on this canvas must be entities from this family.
-    # Determines which node kinds are available in the palette.
+    # Required. The validator family this diagram belongs to. e.g. "default", "ifac".
+    # No default — must be set explicitly on creation.
 
     entities = ManyToManyField("domain.Entity", blank=True)
     # Explicit set of entities on this canvas. Managed by the diagram save endpoint:
     # added when a node is saved, removed when a node is deleted from the canvas.
 
-    layout  = JSONField(default=dict)
-    # Structure:
+    data = JSONField(default=dict)
+    # Full serialized ReactFlow JSON from useReactFlow().toObject():
     # {
-    #   "nodes": {"<entity_id>": {"x": 0, "y": 0, "width": 200, ...}},
-    #   "edges": {"<relationship_id>": {"animated": false, "style": {}, ...}}
+    #   "nodes": [...],      ← node positions, types, and data
+    #   "edges": [...],      ← edge connections and styles
+    #   "viewport": {...}    ← zoom and pan state
     # }
-    # Keys are entity/relationship PKs. Domain data is read from domain app tables.
-    # Diagram always renders is_current=True EntityVersion for each entity.
+    # On first visit (data empty): backend assembles initial nodes/edges from domain
+    # tables; frontend runs elkjs layout and saves result via toObject().
+    # On subsequent visits: data is loaded directly into ReactFlow via
+    # setNodes/setEdges/setViewport.
 
     created_at  = DateTimeField(auto_now_add=True)
     created_by  = ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name='+')
@@ -356,7 +360,7 @@ class DiagramRecord(models.Model):
 
 **Node palette:** The diagram editor dynamically loads the available node kinds for the diagram's `family` from the `FamilyKind` table at open time. This gives the frontend the list of `kind` values to offer in the palette (e.g. `"project"`, `"project_run"`, `"model"` for `family="default"`). No palette config is baked into the frontend.
 
-The ReactFlow serialization assembles the full diagram on read:
+The ReactFlow serialization assembles the initial diagram on first load (when `data` is empty):
 
 ```python
 # pipes/diagram/utils.py
@@ -372,15 +376,17 @@ def serialize_diagram(diagram: DiagramRecord) -> dict:
         source_id__in=entity_ids,
         target_id__in=entity_ids,
     ).values()
-    layout = diagram.layout
+    stored = diagram.data
+    nodes_layout = stored.get('nodes', {}) if stored else {}
+    edges_layout = stored.get('edges', {}) if stored else {}
 
     nodes = [
         {
             "id": str(v.entity_id),
             "type": v.entity.kind,
             "position": {
-                "x": layout.get("nodes", {}).get(str(v.entity_id), {}).get("x", 0),
-                "y": layout.get("nodes", {}).get(str(v.entity_id), {}).get("y", 0),
+                "x": nodes_layout.get(str(v.entity_id), {}).get("x", 0),
+                "y": nodes_layout.get(str(v.entity_id), {}).get("y", 0),
             },
             "data": {**v.metadata, "_version": v.version},
         }
@@ -392,7 +398,7 @@ def serialize_diagram(diagram: DiagramRecord) -> dict:
             "source": str(r["source_id"]),
             "target": str(r["target_id"]),
             "label": r["label"],
-            **layout.get("edges", {}).get(str(r["id"]), {}),
+            **edges_layout.get(str(r["id"]), {}),
         }
         for r in relationships
     ]
