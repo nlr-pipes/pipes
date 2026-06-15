@@ -59,19 +59,13 @@ def create_pipeline_diagram(sender, instance, created, **kwargs):
     if instance.anchored_diagrams.filter(view='pipeline').exists():
         return
 
-    existing = instance.diagrams.first()
-    if existing:
-        existing.anchor = instance
-        existing.view = 'pipeline'
-        existing.save(update_fields=['anchor', 'view'])
-    else:
-        DiagramRecord.objects.create(
-            name=f"{instance.name} — Pipeline",
-            family=instance.family,
-            anchor=instance,
-            view='pipeline',
-            created_by=instance.created_by,
-        )
+    DiagramRecord.objects.create(
+        name=f"{instance.name} — Pipeline",
+        family=instance.family,
+        anchor=instance,
+        view='pipeline',
+        created_by=instance.created_by,
+    )
 
 
 def _connect_entity_signal():

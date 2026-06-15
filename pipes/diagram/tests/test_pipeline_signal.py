@@ -38,10 +38,10 @@ class PipelineDiagramSignalTest(TestCase):
         entity.save()
         self.assertEqual(entity.anchored_diagrams.filter(view='pipeline').count(), count_before)
 
-    def test_diagram_editor_record_adopted_as_pipeline(self):
-        entity = Entity.objects.create(
-            family='default', kind='project', name='Editor Project', created_by=self.user
-        )
+    def test_pipeline_diagram_has_correct_name_and_anchor(self):
+        entity = self._make_entity('project', 'My Special Project')
         diagram = entity.anchored_diagrams.filter(view='pipeline').first()
         self.assertIsNotNone(diagram)
         self.assertEqual(diagram.anchor, entity)
+        self.assertIn('My Special Project', diagram.name)
+        self.assertEqual(diagram.family, 'default')
