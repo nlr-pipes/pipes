@@ -51,10 +51,38 @@ def handle_entity_pre_delete_for_diagrams(sender, instance, **kwargs):
     _write_deletion_note_on_diagrams(instance)
 
 
+def create_pipeline_diagram(sender, instance, created, **kwargs):
+    if not created:
+        return
+    if instance.kind not in ('project', 'project_run'):
+        return
+    if instance.anchored_diagrams.filter(view='pipeline').exists():
+        return
+
+    existing = instance.diagrams.first()
+    if existing:
+        existing.anchor = instance
+        existing.view = 'pipeline'
+        existing.save(update_fields=['anchor', 'view'])
+    else:
+        DiagramRecord.objects.create(
+            name=f"{instance.name} — Pipeline",
+            family=instance.family,
+            anchor=instance,
+            view='pipeline',
+            created_by=instance.created_by,
+        )
+
+
 def _connect_entity_signal():
     from pipes.domain.models import Entity
     pre_delete.connect(
         handle_entity_pre_delete_for_diagrams,
         sender=Entity,
         dispatch_uid='diagrams.handle_entity_pre_delete_for_diagrams',
+    )
+    post_save.connect(
+        create_pipeline_diagram,
+        sender=Entity,
+        dispatch_uid='diagrams.create_pipeline_diagram',
     )
