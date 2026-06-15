@@ -1,6 +1,7 @@
 from .ProjectDeleteView import ProjectDeleteView
 from .ProjectListView import ProjectListView
 from .ProjectMilestoneListView import ProjectMilestoneListView
+from .ProjectModelListView import ProjectModelListView
 from .ProjectOverviewView import ProjectOverviewView
 from .ProjectPipelineView import ProjectPipelineView
 from .ProjectTeamDetailView import ProjectTeamDetailView

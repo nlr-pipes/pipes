@@ -6,6 +6,7 @@ from pipes.family.apis.PipelineMetadataAPI import PipelineMetadataAPI
 from pipes.family.views import (
     ProjectDeleteView,
     ProjectListView,
+    ProjectModelListView,
     ProjectOverviewView,
     ProjectPipelineView,
     ProjectTimelineView,
@@ -34,6 +35,8 @@ urlpatterns = [
          ProjectPipelineView.as_view(), name="entity_pipeline"),
     path("project/<int:pk>/timeline/",
          ProjectTimelineView.as_view(), name="entity_timeline"),
+    path("project/<int:pk>/models/",
+         ProjectModelListView.as_view(), name="project_model_list"),
     path("project/<int:pk>/teams/",
          ProjectTeamListView.as_view(), name="project_team_list"),
     path("project/<int:project_pk>/teams/<int:team_pk>/",
