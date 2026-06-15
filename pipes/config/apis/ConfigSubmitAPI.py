@@ -127,14 +127,20 @@ class ConfigSubmitAPI(APIView):
                     for entry in run_instance.topology:
                         from_entity = run_model_entities.get(entry.from_model)
                         to_entity = run_model_entities.get(entry.to_model)
-                        if from_entity and to_entity:
-                            EntityRelationship.objects.create(
+                        if from_entity and to_entity and from_entity.pk != to_entity.pk:
+                            rel, created = EntityRelationship.objects.get_or_create(
                                 source=from_entity,
                                 target=to_entity,
-                                label='handoff',
-                                metadata={"handoffs": [h.model_dump() for h in entry.handoffs]},
-                                created_by=request.user,
+                                defaults={
+                                    'label': 'handoff',
+                                    'metadata': {"handoffs": [h.model_dump() for h in entry.handoffs]},
+                                    'created_by': request.user,
+                                },
                             )
+                            if not created:
+                                existing = rel.metadata.get('handoffs', [])
+                                rel.metadata = {"handoffs": existing + [h.model_dump() for h in entry.handoffs]}
+                                rel.save(update_fields=['metadata'])
 
                 return Response(
                     {'id': config_record.pk, 'entity_id': project_entity.pk},

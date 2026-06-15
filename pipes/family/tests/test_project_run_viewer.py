@@ -1,6 +1,14 @@
+from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from pipes.access.models import AccessRole, UserResourceBinding
+from pipes.domain.models import Entity, EntityVersion, EntityRelationship
 from pipes.family.contrib.default.schemas.model import ModelHandoff, ModelTopology
 from pipes.family.contrib.default.schemas.project_run import ProjectRunSchemaV1
+from pipes.family.models import Family
 
 
 class ModelHandoffSchemaTest(TestCase):
@@ -74,25 +82,6 @@ class ProjectRunSchemaTopologyTest(TestCase):
         self.assertEqual(pr.topology[0].from_model, 'dsgrid')
 
 
-from django.contrib.auth.models import User
-from django.contrib.contenttypes.models import ContentType
-from rest_framework import status
-from rest_framework.test import APITestCase
-
-from pipes.access.models import AccessRole, UserResourceBinding
-from pipes.domain.models import Entity, EntityVersion, EntityRelationship
-from pipes.family.models import Family
-
-
-def _bind(user, entity, level=1):
-    role, _ = AccessRole.objects.get_or_create(name=f'Role{level}', defaults={'level': level})
-    ct = ContentType.objects.get_for_model(Entity)
-    UserResourceBinding.objects.get_or_create(
-        user=user, content_type=ct, object_id=entity.pk,
-        defaults={'role': role},
-    )
-
-
 TOML_WITH_TOPOLOGY = """
 [project]
 name = "Test Project"
@@ -122,6 +111,47 @@ scheduled_end = "2024-12-31"
     scheduled_start = ""
     scheduled_end = "2024-06-30"
     notes = ""
+
+  [[project_runs.models]]
+  name = "ModelA"
+  type = "Capacity Expansion"
+  description = "Model A"
+  modeling_team = "TeamA"
+  scheduled_start = "2024-01-01"
+  scheduled_end = "2024-06-30"
+
+  [[project_runs.models]]
+  name = "ModelB"
+  type = "Production Cost"
+  description = "Model B"
+  modeling_team = "TeamA"
+  scheduled_start = "2024-03-01"
+  scheduled_end = "2024-12-31"
+
+[[teams]]
+name = "TeamA"
+description = "Team A"
+"""
+
+TOML_NO_TOPOLOGY = """
+[project]
+name = "Test Project 2"
+title = ""
+description = "A test project"
+scheduled_start = "2024-01-01"
+scheduled_end = "2024-12-31"
+
+[project.owner]
+first_name = "Alice"
+last_name = "Smith"
+email = "alice@example.com"
+organization = "NREL"
+
+[[project_runs]]
+name = "Run1"
+description = "First run"
+scheduled_start = "2024-01-01"
+scheduled_end = "2024-12-31"
 
   [[project_runs.models]]
   name = "ModelA"
@@ -176,13 +206,9 @@ class ConfigSubmitTopologyTest(APITestCase):
         self.assertEqual(rel.metadata['handoffs'][0]['scheduled_end'], '2024-06-30')
 
     def test_submit_with_empty_topology_creates_no_handoff_edges(self):
-        toml_no_topology = TOML_WITH_TOPOLOGY.replace(
-            "  [[project_runs.topology]]\n  from_model = \"ModelA\"\n  to_model = \"ModelB\"\n\n    [[project_runs.topology.handoffs]]\n    description = \"Load profiles\"\n    scheduled_start = \"\"\n    scheduled_end = \"2024-06-30\"\n    notes = \"\"\n\n  [[project_runs.models]]",
-            "  [[project_runs.models]]",
-        )
         response = self.client.post(
             '/api/config/submit/',
-            data={'content': toml_no_topology, 'format': 'TOML', 'name': 'test-config-2'},
+            data={'content': TOML_NO_TOPOLOGY, 'format': 'TOML', 'name': 'test-config-no-topo'},
             format='json',
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
