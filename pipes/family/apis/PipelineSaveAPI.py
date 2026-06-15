@@ -33,6 +33,6 @@ class PipelineSaveAPI(APIView):
 
         diagram.data = request.data
         diagram.updated_by = request.user
-        diagram.save(update_fields=['data', 'updated_by', 'updated_at'])
+        diagram.save(update_fields=['data', 'updated_by'])
 
         return Response({'diagram_id': diagram.pk})
