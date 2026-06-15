@@ -6,14 +6,21 @@
     "build": "webpack --mode production",
     "watch": "webpack --mode development --watch"
   },
-  "keywords": ["PIPES", "NLR", "Reactflow", "Diagram"],
+  "keywords": [
+    "PIPES",
+    "NLR",
+    "Reactflow",
+    "Diagram"
+  ],
   "author": "Jianli.Gu@nrel.gov",
   "license": "ISC",
   "description": "",
   "dependencies": {
     "@xyflow/react": "^12.11.0",
+    "elkjs": "^0.11.1",
     "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "react-dom": "^19.2.7",
+    "web-worker": "^1.5.0"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",
