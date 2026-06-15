@@ -53,7 +53,55 @@ function renderValue(value) {
   return String(value);
 }
 
-export default function AttributePanel({ selectedNode, saveUrl, csrfToken }) {
+function HandoffPanel({ edge }) {
+  const handoffs = edge.data?.handoffs || [];
+
+  return (
+    <div className="d-flex flex-column h-100">
+      <div className="p-3 border-bottom" style={{ background: '#f8f9fa' }}>
+        <div className="small text-muted text-uppercase fw-semibold" style={{ fontSize: '0.65rem', letterSpacing: '0.05em' }}>
+          Handoff
+        </div>
+        <div className="fw-semibold" style={{ fontSize: '0.85rem' }}>
+          {handoffs.length} handoff{handoffs.length !== 1 ? 's' : ''}
+        </div>
+      </div>
+
+      <div className="flex-grow-1 overflow-auto p-3">
+        {handoffs.length === 0 ? (
+          <p className="text-muted small">No handoffs defined for this edge.</p>
+        ) : (
+          <table className="table table-sm table-striped mb-0">
+            <thead>
+              <tr>
+                <th className="small">Description</th>
+                <th className="small" style={{ whiteSpace: 'nowrap' }}>Start</th>
+                <th className="small" style={{ whiteSpace: 'nowrap' }}>End</th>
+                <th className="small">Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {handoffs.map((h, i) => (
+                <tr key={i}>
+                  <td className="small">{h.description || '—'}</td>
+                  <td className="small text-muted" style={{ whiteSpace: 'nowrap' }}>
+                    {h.scheduled_start ? h.scheduled_start.slice(0, 10) : '—'}
+                  </td>
+                  <td className="small text-muted" style={{ whiteSpace: 'nowrap' }}>
+                    {h.scheduled_end ? h.scheduled_end.slice(0, 10) : '—'}
+                  </td>
+                  <td className="small text-muted">{h.notes || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function AttributePanel({ selectedNode, selectedEdge, saveUrl, csrfToken }) {
   const [editedMetadata, setEditedMetadata] = useState({});
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -84,12 +132,16 @@ export default function AttributePanel({ selectedNode, saveUrl, csrfToken }) {
     setIsDirty(false);
   };
 
+  if (selectedEdge) {
+    return <HandoffPanel edge={selectedEdge} />;
+  }
+
   if (!selectedNode) {
     return (
       <div className="p-4 text-muted small d-flex align-items-center justify-content-center h-100">
         <div className="text-center">
           <i className="fa-solid fa-arrow-pointer fa-2x mb-2 d-block" style={{ color: '#D1D5D8' }} />
-          Select a node to view its details.
+          Select a node or edge to view its details.
         </div>
       </div>
     );
