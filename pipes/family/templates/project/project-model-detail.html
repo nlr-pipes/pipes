@@ -105,6 +105,34 @@
             {% endif %}
           </td>
         </tr>
+        <tr>
+          <th scope="row">Requirements</th>
+          <td>
+            {% if model_meta.requirements %}
+              <ul class="mb-0 ps-3">
+                {% for k, v in model_meta.requirements.items %}
+                  <li><strong>{{ k }}:</strong> {{ v }}</li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              —
+            {% endif %}
+          </td>
+        </tr>
+        <tr>
+          <th scope="row">Other</th>
+          <td>
+            {% if model_meta.other %}
+              <ul class="mb-0 ps-3">
+                {% for k, v in model_meta.other.items %}
+                  <li><strong>{{ k }}:</strong> {{ v }}</li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              —
+            {% endif %}
+          </td>
+        </tr>
       </tbody>
     </table>
   </div>
