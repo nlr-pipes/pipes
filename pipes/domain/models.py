@@ -96,6 +96,7 @@ class EntityRelationship(models.Model):
     label = models.CharField(
         max_length=100, blank=True, default='', verbose_name='Label'
     )
+    metadata = models.JSONField(default=dict, blank=True, verbose_name='Metadata')
 
     # Audit fields
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='Created At')
