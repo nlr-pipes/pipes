@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
 import {
   ReactFlow,
   Background,
@@ -59,6 +60,7 @@ function PipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
   const [selectedNode, setSelectedNode] = useState(null);
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const attrRootRef = useRef(null);
   const { toObject, setViewport } = useReactFlow();
 
   useEffect(() => {
@@ -115,9 +117,10 @@ function PipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
 
   useEffect(() => {
     if (!attrPanelEl) return;
-    const { createRoot } = require('react-dom/client');
-    const root = createRoot(attrPanelEl);
-    root.render(panel);
+    if (!attrRootRef.current) {
+      attrRootRef.current = createRoot(attrPanelEl);
+    }
+    attrRootRef.current.render(panel);
   }, [selectedNode, attrPanelEl]);
 
   return (
@@ -130,7 +133,7 @@ function PipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
           className="btn btn-sm"
           style={{ background: '#0079C2', color: '#fff', minWidth: '80px' }}
           onClick={handleSave}
-          disabled={saving}
+          disabled={!isDirty || saving}
         >
           {saving ? 'Saving…' : isDirty ? '● Save' : 'Save'}
         </button>
