@@ -131,8 +131,8 @@ class ConfigSubmitAPI(APIView):
                             rel, created = EntityRelationship.objects.get_or_create(
                                 source=from_entity,
                                 target=to_entity,
+                                label='handoff',
                                 defaults={
-                                    'label': 'handoff',
                                     'metadata': {"handoffs": [h.model_dump() for h in entry.handoffs]},
                                     'created_by': request.user,
                                 },
