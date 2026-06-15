@@ -1,14 +1,36 @@
 {% extends "base.html" %}
+{% load static %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/family.css' %}">
+  <style>
+    #pipeline-wrapper {
+      display: flex;
+      height: calc(100vh - 140px);
+      gap: 0;
+    }
+    #pipeline-canvas {
+      flex: 0 0 65%;
+      min-width: 0;
+      border-right: 1px solid #dee2e6;
+      position: relative;
+    }
+    #pipeline-attr-panel {
+      flex: 0 0 35%;
+      min-width: 0;
+      overflow-y: auto;
+    }
+  </style>
+{% endblock extra_styles %}
 
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
       {% if entity %}
-      {% url 'project_overview' entity.pk as project_overview_url %}
-      <li class="breadcrumb-item">
-        {% if project_overview_url %}<a href="{{ project_overview_url }}">{{ entity.name }}</a>{% else %}{{ entity.name }}{% endif %}
-      </li>
+        <li class="breadcrumb-item">
+          <a href="{% url 'project_overview' entity.pk %}">{{ entity.name }}</a>
+        </li>
       {% endif %}
       <li class="breadcrumb-item active">Pipeline</li>
     </ol>
@@ -20,12 +42,21 @@
 {% endblock left_sidebar %}
 
 {% block content %}
-  <div class="container my-5">
-    <div class="row justify-content-center">
-      <div class="col-lg-10">
-        <h1 class="display-5 fw-bold text-primary">Pipeline Diagram</h1>
-        <p class="lead text-muted">Project pipeline and workflow visualization will be displayed here.</p>
-      </div>
-    </div>
+  <div id="pipeline-wrapper">
+    <div
+      id="pipeline-canvas"
+      data-diagram-id="{{ diagram.pk }}"
+      data-load-url="{% url 'api_pipeline_load' entity.pk %}"
+      data-save-url="{% url 'api_pipeline_save' entity.pk %}"
+      data-csrf-token="{{ csrf_token }}"
+    ></div>
+    <div id="pipeline-attr-panel"></div>
   </div>
+  <script src="{% static 'bundles/pipeline.js' %}"></script>
+  <script>
+    window.initPipelineViewer(
+      document.getElementById('pipeline-canvas'),
+      document.getElementById('pipeline-attr-panel')
+    );
+  </script>
 {% endblock content %}
