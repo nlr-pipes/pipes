@@ -245,13 +245,13 @@
             <tbody>
               {% for run in project_runs %}
               <tr>
-                <td class="fw-medium">{{ run.meta.name|default:run.entity.name }}</td>
+                <td class="fw-medium"><a href="{% url 'project_run_detail' entity.pk run.entity.pk %}">{{ run.meta.name|default:run.entity.name }}</a></td>
                 <td class="text-muted">{{ run.meta.description|default:"—"|truncatechars:60 }}</td>
                 <td class="text-center">{{ run.model_count }}</td>
                 <td>{{ run.meta.scheduled_start|slice:":10"|default:"—" }}</td>
                 <td>{{ run.meta.scheduled_end|slice:":10"|default:"—" }}</td>
                 <td>
-                  <a href="#" class="btn btn-sm btn-outline-secondary" title="View project run">
+                  <a href="{% url 'project_run_detail' entity.pk run.entity.pk %}" class="btn btn-sm btn-outline-secondary" title="View project run">
                     <i class="fa-solid fa-arrow-up-right-from-square"></i>
                   </a>
                 </td>
