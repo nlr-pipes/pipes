@@ -113,6 +113,16 @@ class ProjectModelDetailViewTest(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 404)
 
+    def test_affiliated_team_from_other_project_is_excluded(self):
+        # A team under a different project with an affiliated edge to the model
+        # must NOT appear as the affiliated_team on this project's detail page.
+        other_project = make_project(self.user)
+        foreign_team = make_team('Foreign Team')
+        EntityRelationship.objects.create(source=other_project, target=foreign_team, label='_contains')
+        EntityRelationship.objects.create(source=foreign_team, target=self.model, label='affiliated')
+        response = self.client.get(self.url)
+        self.assertIsNone(response.context['affiliated_team'])
+
     def test_unauthenticated_redirects(self):
         self.client.logout()
         response = self.client.get(self.url)

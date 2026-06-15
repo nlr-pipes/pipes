@@ -22,11 +22,15 @@ class ProjectModelDetailView(LoginRequiredMixin, View):
 
         meta = model.current_version.metadata if model.current_version else {}
 
-        affiliated_team = Entity.objects.filter(
-            outgoing_relationships__target=model,
-            outgoing_relationships__label='affiliated',
-            kind='team',
-        ).first()
+        affiliated_team = (
+            downstream(project)
+            .filter(
+                kind='team',
+                outgoing_relationships__target=model,
+                outgoing_relationships__label='affiliated',
+            )
+            .first()
+        )
 
         return render(request, 'project/project-model-detail.html', {
             'entity': project,
