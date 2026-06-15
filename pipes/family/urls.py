@@ -1,5 +1,8 @@
 from django.urls import path
 
+from pipes.family.apis.PipelineLoadAPI import PipelineLoadAPI
+from pipes.family.apis.PipelineSaveAPI import PipelineSaveAPI
+from pipes.family.apis.PipelineMetadataAPI import PipelineMetadataAPI
 from pipes.family.views import (
     ProjectDeleteView,
     ProjectListView,
@@ -13,6 +16,13 @@ from pipes.family.views import (
 
 
 urlpatterns = [
+    path("api/pipeline/<int:project_pk>/",
+         PipelineLoadAPI.as_view(), name="api_pipeline_load"),
+    path("api/pipeline/<int:project_pk>/save/",
+         PipelineSaveAPI.as_view(), name="api_pipeline_save"),
+    path("api/pipeline/metadata/<int:entity_pk>/",
+         PipelineMetadataAPI.as_view(), name="api_pipeline_metadata"),
+
     path("myspace/projects/",
          ProjectListView.as_view(), name="project_list",
          kwargs={'family': 'default', 'kind': 'project'}),
