@@ -118,6 +118,24 @@ class ConfigSubmitAPI(APIView):
                     if model_schema and model_schema.modeling_team in team_entities:
                         _link(team_entities[model_schema.modeling_team], 'affiliated', model_entity)
 
+                # Handoffs — model 'handoff' model (per project_run topology)
+                for run_instance in vd['project_runs']:
+                    run_model_entities = {
+                        name: ent for name, ent in model_entities.items()
+                        if name in [m.name for m in validator._run_models.get(run_instance.name, [])]
+                    }
+                    for entry in run_instance.topology:
+                        from_entity = run_model_entities.get(entry.from_model)
+                        to_entity = run_model_entities.get(entry.to_model)
+                        if from_entity and to_entity:
+                            EntityRelationship.objects.create(
+                                source=from_entity,
+                                target=to_entity,
+                                label='handoff',
+                                metadata={"handoffs": [h.model_dump() for h in entry.handoffs]},
+                                created_by=request.user,
+                            )
+
                 return Response(
                     {'id': config_record.pk, 'entity_id': project_entity.pk},
                     status=status.HTTP_201_CREATED,

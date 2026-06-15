@@ -72,3 +72,118 @@ class ProjectRunSchemaTopologyTest(TestCase):
         )
         self.assertEqual(len(pr.topology), 1)
         self.assertEqual(pr.topology[0].from_model, 'dsgrid')
+
+
+from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from pipes.access.models import AccessRole, UserResourceBinding
+from pipes.domain.models import Entity, EntityVersion, EntityRelationship
+from pipes.family.models import Family
+
+
+def _bind(user, entity, level=1):
+    role, _ = AccessRole.objects.get_or_create(name=f'Role{level}', defaults={'level': level})
+    ct = ContentType.objects.get_for_model(Entity)
+    UserResourceBinding.objects.get_or_create(
+        user=user, content_type=ct, object_id=entity.pk,
+        defaults={'role': role},
+    )
+
+
+TOML_WITH_TOPOLOGY = """
+[project]
+name = "Test Project"
+title = ""
+description = "A test project"
+scheduled_start = "2024-01-01"
+scheduled_end = "2024-12-31"
+
+[project.owner]
+first_name = "Alice"
+last_name = "Smith"
+email = "alice@example.com"
+organization = "NREL"
+
+[[project_runs]]
+name = "Run1"
+description = "First run"
+scheduled_start = "2024-01-01"
+scheduled_end = "2024-12-31"
+
+  [[project_runs.topology]]
+  from_model = "ModelA"
+  to_model = "ModelB"
+
+    [[project_runs.topology.handoffs]]
+    description = "Load profiles"
+    scheduled_start = ""
+    scheduled_end = "2024-06-30"
+    notes = ""
+
+  [[project_runs.models]]
+  name = "ModelA"
+  type = "Capacity Expansion"
+  description = "Model A"
+  modeling_team = "TeamA"
+  scheduled_start = "2024-01-01"
+  scheduled_end = "2024-06-30"
+
+  [[project_runs.models]]
+  name = "ModelB"
+  type = "Production Cost"
+  description = "Model B"
+  modeling_team = "TeamA"
+  scheduled_start = "2024-03-01"
+  scheduled_end = "2024-12-31"
+
+[[teams]]
+name = "TeamA"
+description = "Team A"
+"""
+
+
+class ConfigSubmitTopologyTest(APITestCase):
+
+    def setUp(self):
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        self.user = User.objects.create_user(username='admin', password='pass')
+        self.client.force_authenticate(user=self.user)
+        Family.objects.get_or_create(
+            name='default',
+            defaults={
+                'display_name': 'Default',
+                'validator': 'pipes.family.contrib.default.validators.DefaultValidator',
+            },
+        )
+
+    def test_submit_creates_handoff_relationships(self):
+        response = self.client.post(
+            '/api/config/submit/',
+            data={'content': TOML_WITH_TOPOLOGY, 'format': 'TOML', 'name': 'test-config'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        model_a = Entity.objects.get(kind='model', name='ModelA')
+        model_b = Entity.objects.get(kind='model', name='ModelB')
+        rel = EntityRelationship.objects.get(source=model_a, target=model_b, label='handoff')
+        self.assertIsNotNone(rel)
+        self.assertEqual(len(rel.metadata['handoffs']), 1)
+        self.assertEqual(rel.metadata['handoffs'][0]['description'], 'Load profiles')
+        self.assertEqual(rel.metadata['handoffs'][0]['scheduled_end'], '2024-06-30')
+
+    def test_submit_with_empty_topology_creates_no_handoff_edges(self):
+        toml_no_topology = TOML_WITH_TOPOLOGY.replace(
+            "  [[project_runs.topology]]\n  from_model = \"ModelA\"\n  to_model = \"ModelB\"\n\n    [[project_runs.topology.handoffs]]\n    description = \"Load profiles\"\n    scheduled_start = \"\"\n    scheduled_end = \"2024-06-30\"\n    notes = \"\"\n\n  [[project_runs.models]]",
+            "  [[project_runs.models]]",
+        )
+        response = self.client.post(
+            '/api/config/submit/',
+            data={'content': toml_no_topology, 'format': 'TOML', 'name': 'test-config-2'},
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertFalse(EntityRelationship.objects.filter(label='handoff').exists())
