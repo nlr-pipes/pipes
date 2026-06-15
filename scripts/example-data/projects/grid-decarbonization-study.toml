@@ -120,13 +120,26 @@ scheduled_end = "2024-09-30"
 model_years = [2025, 2030]
 
   [[project_runs.models]]
+  name = "dsgrid"
+  type = "Energy Demand"
+  description = "dsgrid demand model providing hourly load profiles under moderate electrification for Colorado."
+  modeling_team = "demand_team"
+  assumptions = ["Moderate building and transportation electrification applied."]
+  expected_scenarios = ["co_reference", "co_clean_2040"]
+  scheduled_start = "2024-03-15"
+  scheduled_end = "2024-06-30"
+
+  [project_runs.models.requirements]
+  geographic_extent = "Colorado"
+
+  [[project_runs.models]]
   name = "reeds"
   type = "Capacity Expansion"
   description = "ReEDS capacity expansion model establishing least-cost generation and storage portfolios for Colorado."
   modeling_team = "capacity_expansion_team"
   assumptions = ["Colorado treated as a standalone balancing area for reference run."]
   expected_scenarios = ["co_reference", "co_clean_2040"]
-  scheduled_start = "2024-03-15"
+  scheduled_start = "2024-04-01"
   scheduled_end = "2024-07-31"
 
   [project_runs.models.requirements]
@@ -143,14 +156,27 @@ model_years = [2025, 2030]
   description = "Least-cost 100% clean electricity by 2040 with no technology exclusions."
 
   [[project_runs.models]]
-  name = "dsgrid"
-  type = "Energy Demand"
-  description = "dsgrid demand model providing hourly load profiles under moderate electrification for Colorado."
-  modeling_team = "demand_team"
-  assumptions = ["Moderate building and transportation electrification applied."]
+  name = "rpm"
+  type = "Production Cost"
+  description = "NREL RPM production cost model simulating 8760 hourly dispatch and quantifying curtailment, storage utilization, and ancillary service provision."
+  modeling_team = "production_cost_team"
+  assumptions = ["Unit commitment constraints applied at hourly resolution."]
   expected_scenarios = ["co_reference", "co_clean_2040"]
-  scheduled_start = "2024-03-15"
-  scheduled_end = "2024-06-30"
+  scheduled_start = "2024-07-15"
+  scheduled_end = "2024-09-15"
+
+  [project_runs.models.requirements]
+  geographic_extent = "Colorado"
+
+  [[project_runs.models]]
+  name = "emissions_calculator"
+  type = "Emissions Accounting"
+  description = "Calculates hourly CO2, NOx, and SOx emissions from dispatch results using generator-specific emission rates."
+  modeling_team = "emissions_team"
+  assumptions = ["EPA eGRID 2022 emission factors applied to existing fleet."]
+  expected_scenarios = ["co_reference", "co_clean_2040"]
+  scheduled_start = "2024-09-01"
+  scheduled_end = "2024-09-30"
 
   [project_runs.models.requirements]
   geographic_extent = "Colorado"
@@ -160,10 +186,29 @@ model_years = [2025, 2030]
   to_model = "reeds"
 
     [[project_runs.topology.handoffs]]
-    id = "decarbonization_handoff_1"
     description = "Hourly load profiles by county for 2025 and 2030 model years under moderate electrification."
-    scheduled_start = "2024-07-01"
-    scheduled_end = "2024-07-15"
+    scheduled_start = "2024-04-01"
+    scheduled_end = "2024-04-10"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "reeds"
+  to_model = "rpm"
+
+    [[project_runs.topology.handoffs]]
+    description = "Installed capacity portfolio (MW by technology) and annual energy budgets for each model year."
+    scheduled_start = "2024-07-15"
+    scheduled_end = "2024-07-25"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "rpm"
+  to_model = "emissions_calculator"
+
+    [[project_runs.topology.handoffs]]
+    description = "Hourly dispatch by generator for all model years including curtailment and storage charge/discharge."
+    scheduled_start = "2024-09-01"
+    scheduled_end = "2024-09-05"
     notes = ""
 
 
@@ -222,6 +267,45 @@ model_years = [2025, 2030, 2035, 2040]
   ]
   expected_scenarios = ["co_demand_moderate", "co_demand_high"]
   scheduled_start = "2025-02-01"
+  scheduled_end = "2025-09-30"
+
+  [project_runs.models.requirements]
+  geographic_extent = "Colorado"
+
+  [[project_runs.models]]
+  name = "rpm"
+  type = "Production Cost"
+  description = "RPM production cost model providing hourly dispatch validation and curtailment quantification for all five scenarios."
+  modeling_team = "production_cost_team"
+  assumptions = ["Demand flexibility modeled at 15% of peak load for accelerated scenario."]
+  expected_scenarios = ["co_demand_moderate", "co_demand_high"]
+  scheduled_start = "2025-10-01"
+  scheduled_end = "2026-01-31"
+
+  [project_runs.models.requirements]
+  geographic_extent = "Colorado"
+
+  [[project_runs.models]]
+  name = "transmission_planner"
+  type = "Transmission Planning"
+  description = "Identifies required intra-state transmission upgrades based on ReEDS buildout locations and RPM congestion analysis."
+  modeling_team = "transmission_team"
+  assumptions = ["Upgrade costs estimated using NLR transmission cost curves."]
+  expected_scenarios = ["co_demand_moderate", "co_demand_high"]
+  scheduled_start = "2025-10-15"
+  scheduled_end = "2026-01-31"
+
+  [project_runs.models.requirements]
+  geographic_extent = "Colorado"
+
+  [[project_runs.models]]
+  name = "emissions_calculator"
+  type = "Emissions Accounting"
+  description = "Full lifecycle emissions accounting across all five scenarios using hourly dispatch from RPM."
+  modeling_team = "emissions_team"
+  assumptions = ["Scope 2 emissions included using marginal emission rate methodology."]
+  expected_scenarios = ["co_demand_moderate", "co_demand_high"]
+  scheduled_start = "2026-01-15"
   scheduled_end = "2026-03-31"
 
   [project_runs.models.requirements]
@@ -232,10 +316,39 @@ model_years = [2025, 2030, 2035, 2040]
   to_model = "reeds"
 
     [[project_runs.topology.handoffs]]
-    id = "decarbonization_handoff_2"
     description = "Hourly load profiles for all model years under moderate and high electrification for full scenario suite."
     scheduled_start = "2025-02-01"
-    scheduled_end = "2025-02-15"
+    scheduled_end = "2025-02-10"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "reeds"
+  to_model = "rpm"
+
+    [[project_runs.topology.handoffs]]
+    description = "Optimized capacity portfolios, annual energy budgets, and storage dispatch limits for all five scenarios."
+    scheduled_start = "2025-10-01"
+    scheduled_end = "2025-10-10"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "reeds"
+  to_model = "transmission_planner"
+
+    [[project_runs.topology.handoffs]]
+    description = "Siting locations, capacity additions, and transmission flow requirements from ReEDS buildout results."
+    scheduled_start = "2025-10-15"
+    scheduled_end = "2025-10-20"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "rpm"
+  to_model = "emissions_calculator"
+
+    [[project_runs.topology.handoffs]]
+    description = "Hourly generator dispatch for all model years and scenarios including net imports and storage cycles."
+    scheduled_start = "2026-01-15"
+    scheduled_end = "2026-01-20"
     notes = ""
 
 
@@ -271,4 +384,46 @@ description = "Demand-side and electrification modeling team"
   first_name = "Sam"
   last_name = "Okonkwo"
   email = "sam.okonkwo@nlr.gov"
+  organization = "NLR"
+
+[[teams]]
+name = "production_cost_team"
+description = "RPM production cost and dispatch modeling team"
+
+  [[teams.members]]
+  first_name = "Elena"
+  last_name = "Vasquez"
+  email = "elena.vasquez@nlr.gov"
+  organization = "NLR"
+
+  [[teams.members]]
+  first_name = "Derek"
+  last_name = "Huang"
+  email = "derek.huang@nlr.gov"
+  organization = "NLR"
+
+[[teams]]
+name = "transmission_team"
+description = "Transmission planning and grid integration team"
+
+  [[teams.members]]
+  first_name = "Ravi"
+  last_name = "Krishnamurthy"
+  email = "ravi.krishnamurthy@nlr.gov"
+  organization = "NLR"
+
+[[teams]]
+name = "emissions_team"
+description = "Emissions accounting and air quality modeling team"
+
+  [[teams.members]]
+  first_name = "Mei"
+  last_name = "Lin"
+  email = "mei.lin@nlr.gov"
+  organization = "NLR"
+
+  [[teams.members]]
+  first_name = "Patrick"
+  last_name = "Sullivan"
+  email = "patrick.sullivan@nlr.gov"
   organization = "NLR"

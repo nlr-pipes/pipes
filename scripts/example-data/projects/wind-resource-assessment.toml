@@ -105,7 +105,20 @@ model_years = [2030]
   ]
   expected_scenarios = ["near_term_low_constraint", "near_term_high_constraint"]
   scheduled_start = "2024-06-01"
-  scheduled_end = "2024-09-30"
+  scheduled_end = "2024-08-31"
+
+  [project_runs.models.requirements]
+  geographic_extent = "US East Coast (ME to FL)"
+
+  [[project_runs.models]]
+  name = "exclusion_mapper"
+  type = "Spatial Analysis"
+  description = "GIS-based model defining exclusion zones for environmental, military, and shipping lane constraints across candidate offshore areas."
+  modeling_team = "siting_team"
+  assumptions = ["BOEM 2024 lease boundaries used as outer envelope for candidate zones."]
+  expected_scenarios = ["near_term_low_constraint", "near_term_high_constraint"]
+  scheduled_start = "2024-06-01"
+  scheduled_end = "2024-08-31"
 
   [project_runs.models.requirements]
   geographic_extent = "US East Coast (ME to FL)"
@@ -117,7 +130,7 @@ model_years = [2030]
   modeling_team = "energy_yield_team"
   assumptions = ["Wake losses estimated using Jensen model at 8D spacing for low-constraint scenario."]
   expected_scenarios = ["near_term_low_constraint", "near_term_high_constraint"]
-  scheduled_start = "2024-10-01"
+  scheduled_start = "2024-09-01"
   scheduled_end = "2024-12-31"
 
   [project_runs.models.requirements]
@@ -128,10 +141,19 @@ model_years = [2030]
   to_model = "sam"
 
     [[project_runs.topology.handoffs]]
-    id = "wind_handoff_1"
     description = "8760 hourly wind speed and direction profiles at 150m for all candidate zones."
-    scheduled_start = "2024-10-01"
-    scheduled_end = "2024-10-10"
+    scheduled_start = "2024-09-01"
+    scheduled_end = "2024-09-10"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "exclusion_mapper"
+  to_model = "sam"
+
+    [[project_runs.topology.handoffs]]
+    description = "GIS layers defining eligible turbine siting areas under low- and high-constraint scenarios."
+    scheduled_start = "2024-09-01"
+    scheduled_end = "2024-09-05"
     notes = ""
 
 
@@ -164,6 +186,19 @@ model_years = [2035, 2040]
   geographic_extent = "US East Coast (ME to FL)"
 
   [[project_runs.models]]
+  name = "exclusion_mapper"
+  type = "Spatial Analysis"
+  description = "Extended exclusion mapping incorporating deep-water environmental constraints and floating installation footprints."
+  modeling_team = "siting_team"
+  assumptions = ["Floating wind exclusion zones larger than fixed-bottom due to mooring radius."]
+  expected_scenarios = ["long_term_full_buildout"]
+  scheduled_start = "2025-01-01"
+  scheduled_end = "2025-02-28"
+
+  [project_runs.models.requirements]
+  geographic_extent = "US East Coast (ME to FL)"
+
+  [[project_runs.models]]
   name = "sam"
   type = "Energy Yield"
   description = "SAM energy yield assessment across full buildout zones including floating installations."
@@ -184,6 +219,19 @@ model_years = [2035, 2040]
   assumptions = ["HVDC used for zones more than 80km from shore."]
   expected_scenarios = ["long_term_full_buildout"]
   scheduled_start = "2025-07-01"
+  scheduled_end = "2025-09-30"
+
+  [project_runs.models.requirements]
+  geographic_extent = "US East Coast (ME to FL)"
+
+  [[project_runs.models]]
+  name = "reeds"
+  type = "Capacity Expansion"
+  description = "ReEDS capacity expansion model assessing the grid-level value of offshore wind in the full buildout scenario, including its role in regional capacity adequacy."
+  modeling_team = "capacity_expansion_team"
+  assumptions = ["Offshore wind treated as a must-take resource at delivered capacity factor."]
+  expected_scenarios = ["long_term_full_buildout"]
+  scheduled_start = "2025-08-01"
   scheduled_end = "2025-11-30"
 
   [project_runs.models.requirements]
@@ -194,10 +242,19 @@ model_years = [2035, 2040]
   to_model = "sam"
 
     [[project_runs.topology.handoffs]]
-    id = "wind_handoff_2"
-    description = "8760 hourly wind profiles for all weather years across full buildout zones."
+    description = "8760 hourly wind profiles for all weather years across full buildout zones including deep-water sites."
     scheduled_start = "2025-04-01"
     scheduled_end = "2025-04-10"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "exclusion_mapper"
+  to_model = "sam"
+
+    [[project_runs.topology.handoffs]]
+    description = "Eligible turbine siting polygons for full buildout scenario including floating-capable deep-water zones."
+    scheduled_start = "2025-04-01"
+    scheduled_end = "2025-04-05"
     notes = ""
 
   [[project_runs.topology]]
@@ -205,10 +262,29 @@ model_years = [2035, 2040]
   to_model = "transmission_cost_model"
 
     [[project_runs.topology.handoffs]]
-    id = "wind_handoff_3"
     description = "Annual capacity factors and total energy yield by zone for transmission cost scaling."
     scheduled_start = "2025-07-01"
     scheduled_end = "2025-07-10"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "sam"
+  to_model = "reeds"
+
+    [[project_runs.topology.handoffs]]
+    description = "8760 hourly generation profiles per zone to represent offshore wind variability in ReEDS."
+    scheduled_start = "2025-08-01"
+    scheduled_end = "2025-08-08"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "transmission_cost_model"
+  to_model = "reeds"
+
+    [[project_runs.topology.handoffs]]
+    description = "Levelized cost of offshore wind energy by zone including HVDC transmission cost adder."
+    scheduled_start = "2025-08-01"
+    scheduled_end = "2025-08-05"
     notes = ""
 
 
@@ -228,6 +304,16 @@ description = "Wind resource data and reanalysis team"
   first_name = "Fiona"
   last_name = "Brennan"
   email = "fiona.brennan@nlr.gov"
+  organization = "NLR"
+
+[[teams]]
+name = "siting_team"
+description = "Offshore siting, GIS, and environmental constraint mapping team"
+
+  [[teams.members]]
+  first_name = "Theresa"
+  last_name = "Kim"
+  email = "theresa.kim@nlr.gov"
   organization = "NLR"
 
 [[teams]]
@@ -254,4 +340,14 @@ description = "Offshore transmission and grid interconnection team"
   first_name = "Marcus"
   last_name = "Webb"
   email = "marcus.webb@nlr.gov"
+  organization = "NLR"
+
+[[teams]]
+name = "capacity_expansion_team"
+description = "ReEDS grid-level capacity expansion modeling team"
+
+  [[teams.members]]
+  first_name = "Danielle"
+  last_name = "Moreau"
+  email = "danielle.moreau@nlr.gov"
   organization = "NLR"

@@ -99,13 +99,26 @@ scheduled_end = "2024-09-30"
 model_years = [2025]
 
   [[project_runs.models]]
+  name = "dsgrid"
+  type = "Energy Demand"
+  description = "dsgrid demand model producing hourly load profiles across WECC under moderate electrification assumptions."
+  modeling_team = "demand_team"
+  assumptions = ["2012 weather year applied for demand calibration."]
+  expected_scenarios = ["low_solar_moderate_load"]
+  scheduled_start = "2024-01-15"
+  scheduled_end = "2024-03-31"
+
+  [project_runs.models.requirements]
+  geographic_extent = "WECC"
+
+  [[project_runs.models]]
   name = "reeds"
   type = "Capacity Expansion"
   description = "ReEDS model used to establish baseline generation capacity and dispatch under low-solar conditions."
   modeling_team = "reeds_team"
   assumptions = ["No storage expansion allowed in baseline run."]
   expected_scenarios = ["low_solar_moderate_load"]
-  scheduled_start = "2024-01-15"
+  scheduled_start = "2024-03-15"
   scheduled_end = "2024-06-30"
 
   [project_runs.models.requirements]
@@ -118,21 +131,30 @@ model_years = [2025]
   modeling_team = "production_cost_team"
   assumptions = ["Unit commitment constraints applied at hourly resolution."]
   expected_scenarios = ["low_solar_moderate_load"]
-  scheduled_start = "2024-06-01"
+  scheduled_start = "2024-06-15"
   scheduled_end = "2024-09-30"
 
   [project_runs.models.requirements]
   geographic_extent = "WECC"
 
   [[project_runs.topology]]
+  from_model = "dsgrid"
+  to_model = "reeds"
+
+    [[project_runs.topology.handoffs]]
+    description = "Hourly WECC load profiles by balancing area for 2025 under moderate electrification."
+    scheduled_start = "2024-03-15"
+    scheduled_end = "2024-03-22"
+    notes = ""
+
+  [[project_runs.topology]]
   from_model = "reeds"
   to_model = "plexos"
 
     [[project_runs.topology.handoffs]]
-    id = "solar_handoff_1"
     description = "Installed capacity portfolio and annual dispatch targets from ReEDS for PLEXOS dispatch simulation."
-    scheduled_start = "2024-06-01"
-    scheduled_end = "2024-06-15"
+    scheduled_start = "2024-06-15"
+    scheduled_end = "2024-06-25"
     notes = ""
 
 
@@ -156,13 +178,36 @@ scheduled_end = "2026-11-30"
 model_years = [2030, 2035, 2040]
 
   [[project_runs.models]]
+  name = "dsgrid"
+  type = "Energy Demand"
+  description = "dsgrid demand model for all model years covering moderate and high electrification scenarios including EVs and heat pumps."
+  modeling_team = "demand_team"
+  assumptions = ["High electrification scenario includes accelerated EV and heat pump adoption."]
+  expected_scenarios = ["wecc_demand_moderate", "wecc_demand_high"]
+  scheduled_start = "2024-10-01"
+  scheduled_end = "2025-01-31"
+
+  [project_runs.models.requirements]
+  geographic_extent = "WECC"
+
+  [[project_runs.models.scenario_mappings]]
+  model_scenario = "wecc_demand_moderate"
+  project_scenarios = ["high_solar_moderate_load"]
+  description = "Moderate electrification load profile."
+
+  [[project_runs.models.scenario_mappings]]
+  model_scenario = "wecc_demand_high"
+  project_scenarios = ["high_solar_high_load", "high_solar_storage"]
+  description = "High electrification load profile with EVs and heat pumps."
+
+  [[project_runs.models]]
   name = "reeds"
   type = "Capacity Expansion"
   description = "ReEDS capacity expansion model optimizing solar, storage, and firm capacity mix under high-penetration scenarios."
   modeling_team = "reeds_team"
   assumptions = ["Long-duration storage eligible for deployment in all high-solar scenarios."]
-  expected_scenarios = ["high_solar_moderate_load", "high_solar_high_load", "high_solar_storage"]
-  scheduled_start = "2024-10-01"
+  expected_scenarios = ["wecc_high_solar_mod", "wecc_high_solar_high", "wecc_high_solar_storage"]
+  scheduled_start = "2025-01-15"
   scheduled_end = "2025-06-30"
 
   [project_runs.models.requirements]
@@ -189,22 +234,87 @@ model_years = [2030, 2035, 2040]
   description = "PLEXOS dispatch simulation quantifying hourly curtailment and storage utilization across all high-solar scenarios."
   modeling_team = "production_cost_team"
   assumptions = ["Demand flexibility modeled as 10% of residential load."]
-  expected_scenarios = ["high_solar_moderate_load", "high_solar_high_load", "high_solar_storage"]
+  expected_scenarios = ["wecc_high_solar_mod", "wecc_high_solar_high", "wecc_high_solar_storage"]
   scheduled_start = "2025-07-01"
-  scheduled_end = "2026-11-30"
+  scheduled_end = "2026-03-31"
 
   [project_runs.models.requirements]
   geographic_extent = "WECC"
+
+  [[project_runs.models]]
+  name = "storage_optimizer"
+  type = "Storage Dispatch"
+  description = "Optimizes battery and long-duration storage dispatch to minimize curtailment and maximize arbitrage revenue across WECC balancing areas."
+  modeling_team = "storage_team"
+  assumptions = ["Round-trip efficiency of 85% for lithium-ion; 70% for long-duration storage."]
+  expected_scenarios = ["wecc_high_solar_storage"]
+  scheduled_start = "2025-07-01"
+  scheduled_end = "2026-01-31"
+
+  [project_runs.models.requirements]
+  geographic_extent = "WECC"
+
+  [[project_runs.models]]
+  name = "curtailment_analyzer"
+  type = "Post-Processing"
+  description = "Aggregates PLEXOS dispatch results to quantify solar curtailment by balancing area, hour, and scenario, and calculates avoided curtailment from storage."
+  modeling_team = "production_cost_team"
+  assumptions = ["Curtailment defined as solar generation available but not dispatched."]
+  expected_scenarios = ["wecc_high_solar_mod", "wecc_high_solar_high", "wecc_high_solar_storage"]
+  scheduled_start = "2026-03-01"
+  scheduled_end = "2026-05-31"
+
+  [project_runs.models.requirements]
+  geographic_extent = "WECC"
+
+  [[project_runs.topology]]
+  from_model = "dsgrid"
+  to_model = "reeds"
+
+    [[project_runs.topology.handoffs]]
+    description = "Hourly WECC load profiles for all model years under moderate and high electrification."
+    scheduled_start = "2025-01-15"
+    scheduled_end = "2025-01-25"
+    notes = ""
 
   [[project_runs.topology]]
   from_model = "reeds"
   to_model = "plexos"
 
     [[project_runs.topology.handoffs]]
-    id = "solar_handoff_2"
     description = "Optimized capacity portfolios and annual energy budgets for all three high-solar scenarios."
     scheduled_start = "2025-07-01"
-    scheduled_end = "2025-07-15"
+    scheduled_end = "2025-07-10"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "reeds"
+  to_model = "storage_optimizer"
+
+    [[project_runs.topology.handoffs]]
+    description = "Storage capacity additions by zone and annual charge/discharge limits from ReEDS buildout."
+    scheduled_start = "2025-07-01"
+    scheduled_end = "2025-07-10"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "storage_optimizer"
+  to_model = "plexos"
+
+    [[project_runs.topology.handoffs]]
+    description = "Optimized storage dispatch schedules for injection into PLEXOS unit commitment."
+    scheduled_start = "2025-07-15"
+    scheduled_end = "2025-07-22"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "plexos"
+  to_model = "curtailment_analyzer"
+
+    [[project_runs.topology.handoffs]]
+    description = "Hourly dispatch by generator including solar curtailment flags and storage charge/discharge."
+    scheduled_start = "2026-03-01"
+    scheduled_end = "2026-03-07"
     notes = ""
 
 
@@ -227,6 +337,16 @@ description = "ReEDS capacity expansion modeling team"
   organization = "NLR"
 
 [[teams]]
+name = "demand_team"
+description = "dsgrid demand and electrification modeling team"
+
+  [[teams.members]]
+  first_name = "Nadia"
+  last_name = "Osei"
+  email = "nadia.osei@nlr.gov"
+  organization = "NLR"
+
+[[teams]]
 name = "production_cost_team"
 description = "Production cost and dispatch modeling team"
 
@@ -240,4 +360,20 @@ description = "Production cost and dispatch modeling team"
   first_name = "Wei"
   last_name = "Zhang"
   email = "wei.zhang@nlr.gov"
+  organization = "NLR"
+
+[[teams]]
+name = "storage_team"
+description = "Battery and long-duration storage dispatch optimization team"
+
+  [[teams.members]]
+  first_name = "Omar"
+  last_name = "Hassan"
+  email = "omar.hassan@nlr.gov"
+  organization = "NLR"
+
+  [[teams.members]]
+  first_name = "Leila"
+  last_name = "Nazari"
+  email = "leila.nazari@nlr.gov"
   organization = "NLR"

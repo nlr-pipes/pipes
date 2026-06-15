@@ -116,6 +116,19 @@ analysis_years = [2026]
   temporal_resolution = "5-minute"
 
   [[project_runs.models]]
+  name = "load_flexibility_model"
+  type = "Load Modeling"
+  description = "Characterizes available DR resources by market segment, response speed, and curtailment capacity for each ISO."
+  modeling_team = "dr_team"
+  assumptions = ["Commercial HVAC and industrial process loads treated as primary DR resources."]
+  expected_scenarios = ["caiso_40pct_renewable", "ercot_60pct_renewable", "miso_50pct_renewable"]
+  scheduled_start = "2025-02-01"
+  scheduled_end = "2025-04-30"
+
+  [project_runs.models.requirements]
+  temporal_resolution = "hourly"
+
+  [[project_runs.models]]
   name = "dr_value_model"
   type = "Value Assessment"
   description = "Quantifies DR value stack components: energy arbitrage, ancillary services, and peak capacity deferral."
@@ -136,10 +149,19 @@ analysis_years = [2026]
   to_model = "dr_value_model"
 
     [[project_runs.topology.handoffs]]
-    id = "dr_handoff_1"
     description = "Cleaned 5-minute LMP, dispatch stack, and load data for all three markets across baseline years."
     scheduled_start = "2025-05-01"
     scheduled_end = "2025-05-10"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "load_flexibility_model"
+  to_model = "dr_value_model"
+
+    [[project_runs.topology.handoffs]]
+    description = "DR resource availability curves by market, segment, and hour of day for baseline participation rates."
+    scheduled_start = "2025-05-01"
+    scheduled_end = "2025-05-08"
     notes = ""
 
 
@@ -187,6 +209,32 @@ analysis_years = [2030, 2035]
   description = "Projected MISO grid with 50% renewable share based on ReEDS 2030 capacity mix."
 
   [[project_runs.models]]
+  name = "load_flexibility_model"
+  type = "Load Modeling"
+  description = "Forward-looking DR resource characterization incorporating projected EV fleet growth and smart-charging potential through 2035."
+  modeling_team = "dr_team"
+  assumptions = ["EV smart-charging included as a flexible load resource for 2030 and 2035."]
+  expected_scenarios = ["caiso_80pct_renewable_proj", "ercot_60pct_renewable_proj", "miso_50pct_renewable_proj"]
+  scheduled_start = "2025-09-01"
+  scheduled_end = "2025-11-30"
+
+  [project_runs.models.requirements]
+  analysis_years = [2030, 2035]
+
+  [[project_runs.models]]
+  name = "storage_competition_model"
+  type = "Storage Dispatch"
+  description = "Models competing battery storage dispatch to bound the market share available to DR programs in high-renewable futures."
+  modeling_team = "storage_team"
+  assumptions = ["Battery storage deployment follows NLR ATB 2024 moderate cost trajectory."]
+  expected_scenarios = ["caiso_80pct_renewable_proj", "ercot_60pct_renewable_proj", "miso_50pct_renewable_proj"]
+  scheduled_start = "2025-10-01"
+  scheduled_end = "2025-12-31"
+
+  [project_runs.models.requirements]
+  analysis_years = [2030, 2035]
+
+  [[project_runs.models]]
   name = "dr_value_model"
   type = "Value Assessment"
   description = "DR value model applied to high-renewable future dispatch stacks with sensitivity on participation rate."
@@ -197,20 +245,62 @@ analysis_years = [2030, 2035]
   ]
   expected_scenarios = ["caiso_80pct_renewable_proj", "ercot_60pct_renewable_proj", "miso_50pct_renewable_proj"]
   scheduled_start = "2026-01-01"
-  scheduled_end = "2026-08-31"
+  scheduled_end = "2026-06-30"
 
   [project_runs.models.requirements]
   temporal_resolution = "5-minute"
+
+  [[project_runs.models]]
+  name = "sensitivity_aggregator"
+  type = "Post-Processing"
+  description = "Aggregates DR value results across participation rate and carbon price sensitivities to produce confidence bounds on market potential."
+  modeling_team = "valuation_team"
+  assumptions = ["Monte Carlo sampling used to propagate uncertainty across participation rate assumptions."]
+  expected_scenarios = ["caiso_80pct_renewable_proj", "ercot_60pct_renewable_proj", "miso_50pct_renewable_proj"]
+  scheduled_start = "2026-06-01"
+  scheduled_end = "2026-08-31"
+
+  [project_runs.models.requirements]
+  analysis_years = [2030, 2035]
 
   [[project_runs.topology]]
   from_model = "reeds_dispatch"
   to_model = "dr_value_model"
 
     [[project_runs.topology.handoffs]]
-    id = "dr_handoff_2"
     description = "Future hourly dispatch stacks and projected LMPs for 2030 and 2035 under high-renewable conditions."
     scheduled_start = "2026-01-01"
-    scheduled_end = "2026-01-15"
+    scheduled_end = "2026-01-10"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "load_flexibility_model"
+  to_model = "dr_value_model"
+
+    [[project_runs.topology.handoffs]]
+    description = "Projected DR resource availability curves for 2030 and 2035 including EV smart-charging potential."
+    scheduled_start = "2026-01-01"
+    scheduled_end = "2026-01-08"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "storage_competition_model"
+  to_model = "dr_value_model"
+
+    [[project_runs.topology.handoffs]]
+    description = "Projected battery storage dispatch schedules representing competition for ancillary service and arbitrage revenues."
+    scheduled_start = "2026-01-05"
+    scheduled_end = "2026-01-12"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "dr_value_model"
+  to_model = "sensitivity_aggregator"
+
+    [[project_runs.topology.handoffs]]
+    description = "DR value stack results by scenario, participation rate, and carbon price sensitivity for statistical aggregation."
+    scheduled_start = "2026-06-01"
+    scheduled_end = "2026-06-05"
     notes = ""
 
 
@@ -233,6 +323,16 @@ description = "ISO market data collection and processing team"
   organization = "Lawrence Berkeley National Laboratory"
 
 [[teams]]
+name = "dr_team"
+description = "Demand response resource characterization and load flexibility team"
+
+  [[teams.members]]
+  first_name = "Tomás"
+  last_name = "Herrera"
+  email = "tomas.herrera@lbl.gov"
+  organization = "Lawrence Berkeley National Laboratory"
+
+[[teams]]
 name = "valuation_team"
 description = "DR value stack assessment and economic modeling team"
 
@@ -243,9 +343,9 @@ description = "DR value stack assessment and economic modeling team"
   organization = "Lawrence Berkeley National Laboratory"
 
   [[teams.members]]
-  first_name = "Tomás"
-  last_name = "Herrera"
-  email = "tomas.herrera@lbl.gov"
+  first_name = "Ivan"
+  last_name = "Petrov"
+  email = "ivan.petrov@lbl.gov"
   organization = "Lawrence Berkeley National Laboratory"
 
 [[teams]]
@@ -257,3 +357,13 @@ description = "ReEDS capacity expansion and future grid projection team"
   last_name = "Tanaka"
   email = "yuki.tanaka@nlr.gov"
   organization = "NLR"
+
+[[teams]]
+name = "storage_team"
+description = "Battery storage dispatch and market competition modeling team"
+
+  [[teams.members]]
+  first_name = "Preet"
+  last_name = "Kaur"
+  email = "preet.kaur@lbl.gov"
+  organization = "Lawrence Berkeley National Laboratory"
