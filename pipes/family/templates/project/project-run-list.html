@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Project Runs — PIPES{% endblock %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/family.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{{ list_url }}">Projects</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project({{ entity.name }})</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Project Runs</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "project/project-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid px-4 my-4">
+
+  <div class="mb-4">
+    <h4 class="mb-1 fw-semibold">Project Runs</h4>
+    <p class="text-muted small mb-0">Project runs for Project({{ entity.name }})</p>
+  </div>
+
+  {% if project_runs %}
+  <div class="table-responsive">
+    <table class="table k-table" style="table-layout:fixed;width:100%;">
+      <colgroup>
+        <col style="width:20%">
+        <col style="width:30%">
+        <col style="width:10%">
+        <col style="width:15%">
+        <col style="width:15%">
+        <col style="width:10%">
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Description</th>
+          <th scope="col" class="text-center">Models</th>
+          <th scope="col">Start</th>
+          <th scope="col">End</th>
+          <th scope="col"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for run in project_runs %}
+        <tr>
+          <td class="fw-medium text-truncate">
+            <a href="{% url 'project_run_detail' entity.pk run.entity.pk %}">{{ run.meta.name|default:run.entity.name }}</a>
+          </td>
+          <td class="text-muted text-truncate">{{ run.meta.description|default:"—" }}</td>
+          <td class="text-center">{{ run.model_count }}</td>
+          <td class="text-muted">{{ run.meta.scheduled_start|slice:":10"|default:"—" }}</td>
+          <td class="text-muted">{{ run.meta.scheduled_end|slice:":10"|default:"—" }}</td>
+          <td>
+            <a href="{% url 'project_run_detail' entity.pk run.entity.pk %}" class="btn btn-sm btn-outline-secondary" title="View project run">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i>
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted small">No project runs yet.</p>
+  {% endif %}
+
+</div>
+{% endblock %}
