@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
-from pipes.domain.models import Entity, EntityVersion
+from pipes.domain.models import Entity, EntityRelationship, EntityVersion
 from pipes.domain.utils import downstream
 
 
@@ -28,9 +28,19 @@ class ProjectModelListView(LoginRequiredMixin, View):
             )
         )
 
+        # Bulk-fetch parent runs for all models (run 'requires' model)
+        model_ids = [m.pk for m in model_entities]
+        run_by_model = {}
+        for rel in EntityRelationship.objects.filter(
+            target_id__in=model_ids,
+            label='requires',
+        ).select_related('source'):
+            run_by_model[rel.target_id] = rel.source
+
         models = []
         for m in model_entities:
             meta = m.current_versions[0].metadata if m.current_versions else {}
+            run = run_by_model.get(m.pk)
             models.append({
                 'entity': m,
                 'name': meta.get('name', m.name),
@@ -38,6 +48,7 @@ class ProjectModelListView(LoginRequiredMixin, View):
                 'description': meta.get('description', ''),
                 'scheduled_start': meta.get('scheduled_start', ''),
                 'scheduled_end': meta.get('scheduled_end', ''),
+                'run': run,
             })
 
         models.sort(key=lambda m: m['name'])

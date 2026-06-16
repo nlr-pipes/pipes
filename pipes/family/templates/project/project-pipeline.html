@@ -27,12 +27,11 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
       {% if entity %}
-        <li class="breadcrumb-item">
-          <a href="{% url 'project_overview' entity.pk %}">{{ entity.name }}</a>
-        </li>
+        <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project({{ entity.name }})</a></li>
       {% endif %}
-      <li class="breadcrumb-item active">Pipeline</li>
+      <li class="breadcrumb-item active" aria-current="page">Pipeline</li>
     </ol>
   </nav>
 {% endblock sub_nav %}

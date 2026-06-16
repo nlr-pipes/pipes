@@ -114,28 +114,6 @@ class ProjectOverviewViewTest(TestCase):
         )
         return model
 
-    def test_overview_no_runs_shows_zero_count(self):
-        response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context['project_runs_count'], 0)
-
-    def test_overview_shows_project_runs_count(self):
-        self._make_run('run_1')
-        self._make_run('run_2')
-        response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context['project_runs_count'], 2)
-
-    def test_overview_no_runs_shows_empty_message(self):
-        response = self.client.get(self.url)
-        self.assertContains(response, 'No project runs yet.')
-
-    def test_overview_with_runs_shows_view_all_link(self):
-        self._make_run('run_x')
-        response = self.client.get(self.url)
-        self.assertContains(response, 'View all')
-        self.assertContains(response, reverse('project_run_list', kwargs={'pk': self.entity.pk}))
-
     def test_overview_admin_gets_descendants_by_kind(self):
         from django.core.management import call_command
         call_command('sync_families', verbosity=0)

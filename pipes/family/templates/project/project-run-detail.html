@@ -27,7 +27,8 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ entity.name }}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project({{ entity.name }})</a></li>
       <li class="breadcrumb-item active" aria-current="page">Project Run({{ run_entity.name }})</li>
     </ol>
   </nav>
@@ -45,14 +46,18 @@
       data-load-url="{% url 'api_projectrun_load' run_entity.pk %}"
       data-save-url="{% url 'api_projectrun_save' run_entity.pk %}"
       data-csrf-token="{{ csrf_token }}"
+      data-run-name="{{ run_entity.name }}"
     ></div>
     <div id="projectrun-attr-panel"></div>
   </div>
+  {{ run_entity.current_version.metadata|default:'{}'|json_script:"run-metadata" }}
   <script src="{% static 'bundles/projectrun.js' %}"></script>
   <script>
+    const runMeta = JSON.parse(document.getElementById('run-metadata').textContent);
     window.initProjectRunViewer(
       document.getElementById('projectrun-canvas'),
-      document.getElementById('projectrun-attr-panel')
+      document.getElementById('projectrun-attr-panel'),
+      runMeta
     );
   </script>
 {% endblock content %}

@@ -22,15 +22,17 @@ const ELK_OPTIONS = {
   'elk.algorithm': 'layered',
   'elk.direction': 'DOWN',
   'elk.layered.spacing.nodeNodeBetweenLayers': '80',
-  'elk.spacing.nodeNode': '40',
+  'elk.spacing.nodeNode': '50',
 };
+
+const ARROW_MARKER = { type: 'arrow', width: 16, height: 16, color: '#6c757d' };
 
 async function applyElkLayout(nodes, edges) {
   const elk = new ELK();
   const graph = {
     id: 'root',
     layoutOptions: ELK_OPTIONS,
-    children: nodes.map(n => ({ id: n.id, width: 200, height: 70 })),
+    children: nodes.map(n => ({ id: n.id, width: 140, height: 140 })),
     edges: edges.map(e => ({ id: e.id, sources: [e.source], targets: [e.target] })),
   };
   const layout = await elk.layout(graph);
@@ -40,7 +42,7 @@ async function applyElkLayout(nodes, edges) {
   });
 }
 
-function ProjectRunViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
+function ProjectRunViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, runMeta }) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [selectedNode, setSelectedNode] = useState(null);
@@ -54,14 +56,20 @@ function ProjectRunViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
     fetch(loadUrl, { credentials: 'same-origin' })
       .then(r => r.json())
       .then(async data => {
+        const decorateEdges = edges => edges.map(e => ({
+          ...e,
+          type: 'smoothstep',
+          markerEnd: ARROW_MARKER,
+          style: { stroke: '#6c757d', strokeWidth: 1.5 },
+        }));
         if (data.has_data) {
           setNodes(data.nodes || []);
-          setEdges(data.edges || []);
+          setEdges(decorateEdges(data.edges || []));
           if (data.viewport) setViewport(data.viewport);
         } else {
           const laid = await applyElkLayout(data.nodes || [], data.edges || []);
           setNodes(laid);
-          setEdges(data.edges || []);
+          setEdges(decorateEdges(data.edges || []));
         }
       });
   }, [loadUrl]);
@@ -101,9 +109,11 @@ function ProjectRunViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
 
   const metadataSaveUrl = '/api/pipeline/metadata/__entity_pk__/';
 
+  const defaultNode = runMeta ? { id: '__run__', type: 'project_run', data: { _kind_label: 'Project Run', ...runMeta } } : null;
+
   const panel = (
     <AttributePanel
-      selectedNode={selectedNode}
+      selectedNode={selectedNode || defaultNode}
       selectedEdge={selectedEdge}
       saveUrl={metadataSaveUrl}
       csrfToken={csrfToken}
@@ -153,7 +163,7 @@ function ProjectRunViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
   );
 }
 
-export default function ProjectRunViewer({ canvasEl, attrPanelEl }) {
+export default function ProjectRunViewer({ canvasEl, attrPanelEl, runMeta }) {
   const loadUrl = canvasEl.dataset.loadUrl;
   const saveUrl = canvasEl.dataset.saveUrl;
   const csrfToken = canvasEl.dataset.csrfToken;
@@ -165,6 +175,7 @@ export default function ProjectRunViewer({ canvasEl, attrPanelEl }) {
         saveUrl={saveUrl}
         csrfToken={csrfToken}
         attrPanelEl={attrPanelEl}
+        runMeta={runMeta}
       />
     </ReactFlowProvider>
   );

@@ -28,12 +28,6 @@ class ProjectOverviewView(LoginRequiredMixin, View):
         ctx['source_configs'] = entity.configs.order_by('-created_at')
         ctx['source_diagrams'] = entity.diagrams.order_by('-created_at')
 
-        # Count of project runs (full list lives on ProjectRunListView)
-        ctx['project_runs_count'] = Entity.objects.filter(
-            incoming_relationships__source=entity,
-            incoming_relationships__label='runs',
-        ).count()
-
         # Descendants by kind — for delete confirmation modal (admins only)
         if ctx.get('is_admin'):
             family_kinds = {

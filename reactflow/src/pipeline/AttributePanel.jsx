@@ -198,16 +198,18 @@ export default function AttributePanel({ selectedNode, selectedEdge, saveUrl, cs
         </table>
       </div>
 
-      <div className="p-3 border-top">
-        <button
-          className="btn btn-sm w-100"
-          style={{ background: '#0079C2', color: '#fff' }}
-          onClick={handleSave}
-          disabled={!isDirty || saving}
-        >
-          {saving ? 'Saving…' : isDirty ? '● Save' : 'Save'}
-        </button>
-      </div>
+      {selectedNode.id !== '__run__' && (
+        <div className="p-3 border-top">
+          <button
+            className="btn btn-sm w-100"
+            style={{ background: '#0079C2', color: '#fff' }}
+            onClick={handleSave}
+            disabled={!isDirty || saving}
+          >
+            {saving ? 'Saving…' : isDirty ? '● Save' : 'Save'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
