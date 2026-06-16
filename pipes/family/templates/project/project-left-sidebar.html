@@ -15,6 +15,11 @@
       </a>
     </li>
     <li class="nav-item mb-1">
+      <a href="{% url 'project_run_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_run_list' or request.resolver_match.url_name == 'project_run_detail' %}active{% endif %}" title="Project Runs" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-rotate"></i><span class="nav-label">Project Runs</span>
+      </a>
+    </li>
+    <li class="nav-item mb-1">
       <a href="{% url 'entity_timeline' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'entity_timeline' %}active{% endif %}" title="Timeline" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-regular fa-calendar-days"></i><span class="nav-label">Timeline</span>
       </a>

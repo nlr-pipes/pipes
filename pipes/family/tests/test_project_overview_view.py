@@ -7,7 +7,6 @@ from pipes.access.models import (
     AccessGroup, AccessRole, GroupMembership,
     GroupResourceBinding, UserResourceBinding,
 )
-from django.db.models import Count
 from pipes.domain.models import Entity, EntityVersion, EntityRelationship
 
 
@@ -115,46 +114,27 @@ class ProjectOverviewViewTest(TestCase):
         )
         return model
 
-    def test_overview_no_runs_shows_empty_context(self):
+    def test_overview_no_runs_shows_zero_count(self):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context['project_runs'], [])
+        self.assertEqual(response.context['project_runs_count'], 0)
 
-    def test_overview_shows_project_runs_with_model_count(self):
-        run = self._make_run('run_1')
-        self._make_model('reeds', run)
+    def test_overview_shows_project_runs_count(self):
+        self._make_run('run_1')
+        self._make_run('run_2')
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context['project_runs']), 1)
-        entry = response.context['project_runs'][0]
-        self.assertEqual(entry['entity'].pk, run.pk)
-        self.assertEqual(entry['model_count'], 1)
-        self.assertEqual(entry['meta']['name'], 'run_1')
-        self.assertContains(response, 'run_1')
+        self.assertEqual(response.context['project_runs_count'], 2)
 
-    def test_overview_model_count_per_run_is_correct(self):
-        run_a = self._make_run('run_a')
-        run_b = self._make_run('run_b')
-        self._make_model('model_1', run_a)
-        self._make_model('model_2', run_a)
-        self._make_model('model_3', run_b)
-        response = self.client.get(self.url)
-        runs = {r['entity'].name: r['model_count'] for r in response.context['project_runs']}
-        self.assertEqual(runs['run_a'], 2)
-        self.assertEqual(runs['run_b'], 1)
-
-    def test_overview_no_runs_shows_add_button(self):
+    def test_overview_no_runs_shows_empty_message(self):
         response = self.client.get(self.url)
         self.assertContains(response, 'No project runs yet.')
-        self.assertContains(response, 'Add Project Run')
 
-    def test_overview_runs_table_shows_model_count(self):
-        run = self._make_run('run_x')
-        self._make_model('m1', run)
-        self._make_model('m2', run)
+    def test_overview_with_runs_shows_view_all_link(self):
+        self._make_run('run_x')
         response = self.client.get(self.url)
-        self.assertContains(response, 'run_x')
-        self.assertContains(response, '>2<')
+        self.assertContains(response, 'View all')
+        self.assertContains(response, reverse('project_run_list', kwargs={'pk': self.entity.pk}))
 
     def test_overview_admin_gets_descendants_by_kind(self):
         from django.core.management import call_command
