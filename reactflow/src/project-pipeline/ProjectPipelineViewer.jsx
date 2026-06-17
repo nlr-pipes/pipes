@@ -11,16 +11,16 @@ import {
   ReactFlowProvider,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import ELK from 'elkjs/lib/elk.bundled.js';
 
-import ProjectNode from './nodes/ProjectNode';
-import ProjectRunNode from './nodes/ProjectRunNode';
-import ModelNode from './nodes/ModelNode';
-import ModelRunNode from './nodes/ModelRunNode';
-import DatasetNode from './nodes/DatasetNode';
-import TeamNode from './nodes/TeamNode';
-import TaskNode from './nodes/TaskNode';
-import AttributePanel from './AttributePanel';
+import { EDGE_DEFAULTS, applyElkLayout } from '../common/layout';
+import ProjectNode from '../common/nodes/ProjectNode';
+import ProjectRunNode from '../common/nodes/ProjectRunNode';
+import ModelNode from '../common/nodes/ModelNode';
+import ModelRunNode from '../common/nodes/ModelRunNode';
+import DatasetNode from '../common/nodes/DatasetNode';
+import TeamNode from '../common/nodes/TeamNode';
+import TaskNode from '../common/nodes/TaskNode';
+import AttributePanel from '../common/AttributePanel';
 
 const nodeTypes = {
   project: ProjectNode,
@@ -31,39 +31,6 @@ const nodeTypes = {
   team: TeamNode,
   task: TaskNode,
 };
-
-const ELK_OPTIONS = {
-  'elk.algorithm': 'layered',
-  'elk.direction': 'DOWN',
-  'elk.layered.spacing.nodeNodeBetweenLayers': '80',
-  'elk.spacing.nodeNode': '50',
-};
-
-const ARROW_MARKER = { type: 'arrowclosed', width: 8, height: 8, color: '#adb5bd' };
-
-const EDGE_DEFAULTS = {
-  type: 'default',
-  markerEnd: ARROW_MARKER,
-  style: { stroke: '#adb5bd', strokeWidth: 1 },
-  label: '',
-  labelStyle: { fontSize: '0.55rem', fill: '#6c757d' },
-  labelBgStyle: { fill: '#fff', fillOpacity: 0.85 },
-};
-
-async function applyElkLayout(nodes, edges) {
-  const elk = new ELK();
-  const graph = {
-    id: 'root',
-    layoutOptions: ELK_OPTIONS,
-    children: nodes.map(n => ({ id: n.id, width: 140, height: 140 })),
-    edges: edges.map(e => ({ id: e.id, sources: [e.source], targets: [e.target] })),
-  };
-  const layout = await elk.layout(graph);
-  return nodes.map(n => {
-    const pos = layout.children.find(c => c.id === n.id);
-    return { ...n, position: { x: pos.x, y: pos.y } };
-  });
-}
 
 function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
