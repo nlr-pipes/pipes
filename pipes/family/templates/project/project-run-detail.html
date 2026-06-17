@@ -51,10 +51,10 @@
     <div id="projectrun-attr-panel"></div>
   </div>
   {{ run_entity.current_version.metadata|default:'{}'|json_script:"run-metadata" }}
-  <script src="{% static 'bundles/projectrun.js' %}"></script>
+  <script src="{% static 'bundles/projectRunPipeline.js' %}"></script>
   <script>
     const runMeta = JSON.parse(document.getElementById('run-metadata').textContent);
-    window.initProjectRunViewer(
+    window.initProjectRunPipelineViewer(
       document.getElementById('projectrun-canvas'),
       document.getElementById('projectrun-attr-panel'),
       runMeta

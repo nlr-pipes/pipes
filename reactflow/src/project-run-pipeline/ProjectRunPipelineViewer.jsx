@@ -13,24 +13,10 @@ import {
 import '@xyflow/react/dist/style.css';
 import ELK from 'elkjs/lib/elk.bundled.js';
 
-import ProjectNode from './nodes/ProjectNode';
-import ProjectRunNode from './nodes/ProjectRunNode';
-import ModelNode from './nodes/ModelNode';
-import ModelRunNode from './nodes/ModelRunNode';
-import DatasetNode from './nodes/DatasetNode';
-import TeamNode from './nodes/TeamNode';
-import TaskNode from './nodes/TaskNode';
-import AttributePanel from './AttributePanel';
+import ModelNode from '../project-pipeline/nodes/ModelNode';
+import AttributePanel from '../project-pipeline/AttributePanel';
 
-const nodeTypes = {
-  project: ProjectNode,
-  project_run: ProjectRunNode,
-  model: ModelNode,
-  model_run: ModelRunNode,
-  dataset: DatasetNode,
-  team: TeamNode,
-  task: TaskNode,
-};
+const nodeTypes = { model: ModelNode };
 
 const ELK_OPTIONS = {
   'elk.algorithm': 'layered',
@@ -39,7 +25,16 @@ const ELK_OPTIONS = {
   'elk.spacing.nodeNode': '50',
 };
 
-const ARROW_MARKER = { type: 'arrow', width: 16, height: 16, color: '#6c757d' };
+const ARROW_MARKER = { type: 'arrowclosed', width: 8, height: 8, color: '#adb5bd' };
+
+const EDGE_DEFAULTS = {
+  type: 'default',
+  markerEnd: ARROW_MARKER,
+  style: { stroke: '#adb5bd', strokeWidth: 1 },
+  label: '',
+  labelStyle: { fontSize: '0.55rem', fill: '#6c757d' },
+  labelBgStyle: { fill: '#fff', fillOpacity: 0.85 },
+};
 
 async function applyElkLayout(nodes, edges) {
   const elk = new ELK();
@@ -56,10 +51,11 @@ async function applyElkLayout(nodes, edges) {
   });
 }
 
-function PipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
+function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, runMeta }) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [selectedNode, setSelectedNode] = useState(null);
+  const [selectedEdge, setSelectedEdge] = useState(null);
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const attrRootRef = useRef(null);
@@ -69,12 +65,7 @@ function PipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
     fetch(loadUrl, { credentials: 'same-origin' })
       .then(r => r.json())
       .then(async data => {
-        const decorateEdges = edges => edges.map(e => ({
-          ...e,
-          type: 'smoothstep',
-          markerEnd: ARROW_MARKER,
-          style: { stroke: '#6c757d', strokeWidth: 1.5 },
-        }));
+        const decorateEdges = edges => edges.map(e => ({ ...EDGE_DEFAULTS, ...e }));
         if (data.has_data) {
           setNodes(data.nodes || []);
           setEdges(decorateEdges(data.edges || []));
@@ -89,10 +80,17 @@ function PipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
 
   const onNodeClick = useCallback((_, node) => {
     setSelectedNode(node);
+    setSelectedEdge(null);
+  }, []);
+
+  const onEdgeClick = useCallback((_, edge) => {
+    setSelectedEdge(edge);
+    setSelectedNode(null);
   }, []);
 
   const onPaneClick = useCallback(() => {
     setSelectedNode(null);
+    setSelectedEdge(null);
   }, []);
 
   const handleNodesChange = useCallback((changes) => {
@@ -113,11 +111,14 @@ function PipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
     setIsDirty(false);
   };
 
-  const metadataSaveUrl = saveUrl.replace('/save/', '/metadata/__entity_pk__/');
+  const metadataSaveUrl = '/api/pipeline/metadata/__entity_pk__/';
+
+  const defaultNode = runMeta ? { id: '__run__', type: 'project_run', data: { _kind_label: 'Project Run', ...runMeta } } : null;
 
   const panel = (
     <AttributePanel
-      selectedNode={selectedNode}
+      selectedNode={selectedNode || defaultNode}
+      selectedEdge={selectedEdge}
       saveUrl={metadataSaveUrl}
       csrfToken={csrfToken}
     />
@@ -129,7 +130,7 @@ function PipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
       attrRootRef.current = createRoot(attrPanelEl);
     }
     attrRootRef.current.render(panel);
-  }, [selectedNode, attrPanelEl]);
+  }, [selectedNode, selectedEdge, attrPanelEl]);
 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
@@ -154,6 +155,7 @@ function PipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
         onNodesChange={handleNodesChange}
         onEdgesChange={onEdgesChange}
         onNodeClick={onNodeClick}
+        onEdgeClick={onEdgeClick}
         onPaneClick={onPaneClick}
         fitView
       >
@@ -165,18 +167,19 @@ function PipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
   );
 }
 
-export default function PipelineViewer({ canvasEl, attrPanelEl }) {
+export default function ProjectRunPipelineViewer({ canvasEl, attrPanelEl, runMeta }) {
   const loadUrl = canvasEl.dataset.loadUrl;
   const saveUrl = canvasEl.dataset.saveUrl;
   const csrfToken = canvasEl.dataset.csrfToken;
 
   return (
     <ReactFlowProvider>
-      <PipelineViewerInner
+      <ProjectRunPipelineViewerInner
         loadUrl={loadUrl}
         saveUrl={saveUrl}
         csrfToken={csrfToken}
         attrPanelEl={attrPanelEl}
+        runMeta={runMeta}
       />
     </ReactFlowProvider>
   );

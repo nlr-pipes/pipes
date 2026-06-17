@@ -2,9 +2,9 @@ const path = require('path');
 
 module.exports = {
   entry: {
-    reactflow: './src/index.jsx',
-    pipeline:   './src/pipeline/index.jsx',
-    projectrun: './src/projectrun/index.jsx',
+    reactflow:          './src/index.jsx',
+    projectPipeline:    './src/project-pipeline/index.jsx',
+    projectRunPipeline: './src/project-run-pipeline/index.jsx',
   },
   output: {
     path: path.resolve(__dirname, 'dist'),
