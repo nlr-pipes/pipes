@@ -21,17 +21,27 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
         rows = []
 
         # Direct bindings (UserResourceBinding)
-        for b in UserResourceBinding.objects.filter(
-            user=user, content_type=project_ct,
-        ).select_related('role'):
-            project = Entity.objects.filter(pk=b.object_id, kind='project').first()
-            if project:
-                rows.append({
-                    'project': project,
-                    'group_label': 'Direct',
-                    'role': b.role,
-                    'role_description': b.role.description or '—',
-                })
+        direct_bindings = list(
+            UserResourceBinding.objects.filter(user=user, content_type=project_ct)
+            .select_related('role')
+        )
+        if direct_bindings:
+            direct_entity_map = {
+                e.pk: e
+                for e in Entity.objects.filter(
+                    pk__in=[b.object_id for b in direct_bindings],
+                    kind='project',
+                )
+            }
+            for b in direct_bindings:
+                project = direct_entity_map.get(b.object_id)
+                if project:
+                    rows.append({
+                        'project': project,
+                        'group_label': 'Direct',
+                        'role': b.role,
+                        'role_description': b.role.description or '—',
+                    })
 
         # Group bindings (GroupResourceBinding via user's memberships)
         group_bindings = list(
@@ -42,6 +52,13 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
         )
 
         if group_bindings:
+            group_entity_map = {
+                e.pk: e
+                for e in Entity.objects.filter(
+                    pk__in=[b.object_id for b in group_bindings],
+                    kind='project',
+                )
+            }
             membership_role = {
                 m.group_id: m.role
                 for m in GroupMembership.objects.filter(
@@ -50,7 +67,7 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
                 ).select_related('role')
             }
             for b in group_bindings:
-                project = Entity.objects.filter(pk=b.object_id, kind='project').first()
+                project = group_entity_map.get(b.object_id)
                 role = membership_role.get(b.group_id)
                 if project and role:
                     rows.append({

@@ -4,8 +4,9 @@ from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 from django.urls import reverse
 
-from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding
+from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.config.models import ConfigRecord
+from pipes.domain.models import Entity, EntityVersion
 
 
 def make_role(name, level):
@@ -172,12 +173,7 @@ class AccessGroupDeleteViewTest(TestCase):
         self.assertEqual(self.client.post(reverse('access_group_delete', args=[self.group.pk])).status_code, 403)
 
 
-from pipes.access.models import UserResourceBinding
-from pipes.domain.models import Entity, EntityVersion
-
-
 def make_project(name, user=None):
-    from django.contrib.contenttypes.models import ContentType
     e = Entity.objects.create(family='default', kind='project', name=name, created_by=user)
     EntityVersion.objects.create(
         entity=e, version=1, is_current=True,
