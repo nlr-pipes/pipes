@@ -26,13 +26,11 @@ export default function BaseNode({ data, selected, color, icon, label }) {
       flexDirection: 'column',
       overflow: 'hidden',
     }}>
-      {/* 1 handle per border, centered */}
       <Handle type="target" position={Position.Top}    style={handleStyle} />
       <Handle type="source" position={Position.Bottom} style={handleStyle} />
       <Handle type="target" position={Position.Left}   style={handleStyle} />
       <Handle type="source" position={Position.Right}  style={handleStyle} />
 
-      {/* Header — centered label */}
       <div style={{
         background: color,
         color: '#fff',
@@ -51,7 +49,6 @@ export default function BaseNode({ data, selected, color, icon, label }) {
         {label}
       </div>
 
-      {/* Body — name centered */}
       <div style={{
         flex: 1,
         display: 'flex',
