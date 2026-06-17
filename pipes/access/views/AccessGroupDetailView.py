@@ -29,7 +29,7 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
             'members': members,
             'roles': roles,
             'can_manage': level >= 4,
-            'can_edit_roles': level >= 3,
+            'can_edit_roles': level >= 4,
             'group_list_url': _group_list_url(section),
             'group_delete_url': _group_delete_url(section, group.pk),
         }

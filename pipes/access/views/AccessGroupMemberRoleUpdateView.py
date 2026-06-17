@@ -12,7 +12,7 @@ class AccessGroupMemberRoleUpdateView(LoginRequiredMixin, View):
     def post(self, request, pk, uid):
         group = get_object_or_404(AccessGroup, pk=pk)
         level = user_level_in_group(request.user, group)
-        if level < 3:
+        if level < 4:
             return HttpResponseForbidden()
         role_id = request.POST.get('role_id')
         role = get_object_or_404(AccessRole, pk=role_id)
@@ -24,7 +24,7 @@ class AccessGroupMemberRoleUpdateView(LoginRequiredMixin, View):
             'members': members,
             'roles': roles,
             'can_manage': level >= 4,
-            'can_edit_roles': level >= 3,
+            'can_edit_roles': level >= 4,
         }
         if request.headers.get('HX-Request'):
             return render(request, 'access-group-members-partial.html', ctx)

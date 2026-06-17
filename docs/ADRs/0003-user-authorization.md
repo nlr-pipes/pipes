@@ -58,7 +58,7 @@ more privileges.
 | Viewer      | 1     | Read-only access                                 |
 | Contributor | 2     | Limited write (e.g. dataset check-in, no delete) |
 | Editor      | 3     | Full write including delete                      |
-| Admin       | 4     | Full write + user management + resource settings |
+| Admin       | 4     | Full write + group management (add/remove members, change roles, delete group) |
 
 `Admin` is the highest role. Domain ownership (e.g. the PI of a project) is stored as metadata
 on the resource (`Project.metadata['owner']`), not as a PIPES access role.
@@ -77,7 +77,9 @@ AccessGroup
 ```
 
 The creator receives an Admin `GroupMembership` on creation. There is no `created_by` field —
-any member with Admin role can manage the group.
+any member with Admin role (level 4) can manage the group. Group management includes: adding
+members, removing members, changing member roles, and deleting the group. Members with Editor
+or lower roles can view the group and its member list but cannot perform any management actions.
 
 ### GroupMembership
 
@@ -204,9 +206,10 @@ The `access-left-sidebar.html` sidebar is used by all access pages and provides 
 #### My Groups Listing (`/access/groups/`)
 
 The listing shows **all groups the requesting user is a member of** — not only groups they
-created. Groups where the user holds a role level ≥ 4 (Admin) display a **Manage** button
-linking to the group detail page. Groups where the user is a non-admin member display no
-action button (read-only row).
+created. All groups the user belongs to are shown. Groups where the user holds Admin (level 4) display
+a **Manage** button linking to the group detail page. Non-admin members see the group in the
+list but the detail page is read-only — member list is visible, but add/remove/role-change
+controls are hidden.
 
 This is implemented by passing `manageable_group_ids` (a `set` of PKs) from
 `AccessGroupListView.get_context_data` to the template.
