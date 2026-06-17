@@ -406,7 +406,20 @@ After ADR file created or name updated, please update the table below.
 | 0010 | `docs/ADRs/0010-project-run-viewer.md` | Project run viewer — `ModelHandoff` + `ModelTopology` schemas; `topology` field on `ProjectRunSchemaV1`; `EntityRelationship.metadata` JSONField; handoff edge creation in config submission; `ProjectRunDetailView` + `ProjectRunLoadAPI` + `ProjectRunSaveAPI`; `ProjectRunPipelineViewer` React component (model nodes + handoff edges only, default panel shows run metadata); `AttributePanel` extended for edge selection (handoff list); React bundles renamed to `projectPipeline` / `projectRunPipeline` under `src/project-pipeline/` and `src/project-run-pipeline/` |
 
 
-## 5. Agent Skills
+## 5. Documentation Maintenance
+
+After any code change, update all affected documentation in the same commit or PR:
+
+- **ADRs** (`docs/ADRs/`) — update the relevant ADR when its documented behavior changes: URL patterns, view names, template structure, schema fields, API contracts, or frontend architecture. Update the `**Updated:**` date line. Update the ADR table in this file.
+- **CLAUDE.md** — update the project structure tree, key domain apps description, and any other section that describes the changed code.
+- **README.md** — update if setup steps, environment variables, or developer workflow change.
+- **`cli/README.md`** — update if CLI commands change.
+
+ADRs describe the **current system** — not its history. State facts directly; do not use change-history language ("was removed", "was added", "was renamed").
+
+---
+
+## 6. Agent Skills
 
 This project uses [Superpowers](https://github.com/obra/superpowers) for AI-assisted development.
 Please refer to its Github resources to apply latest skills.
@@ -415,7 +428,7 @@ Before implementing any feature or making changes to the domain model, authentic
 authorization, read the relevant ADRs in `docs/ADRs/` (listed in § 4 above).
 
 
-## 6. Automated Testing
+## 7. Automated Testing
 
 This project using `docker-compose` with `postgres`, `app`, and `webapp` containers for local development.
 
