@@ -31,19 +31,27 @@
       <p class="text-muted small mb-0">{{ group.description }}</p>
       {% endif %}
     </div>
-    <div class="d-flex gap-2">
-      {% if can_manage %}
-      <form method="post" action="{{ group_delete_url }}">
-        {% csrf_token %}
-        <button type="submit" class="btn btn-outline-danger"
-                onclick="return confirm('Delete this group?')">
-          <i class="fa-solid fa-trash me-1"></i>Delete Group
-        </button>
-      </form>
-      {% endif %}
+    <div class="d-flex gap-2 align-items-center">
       <a href="{{ group_list_url }}" class="btn btn-outline-secondary">
-        <i class="fa-solid fa-arrow-left me-1"></i>My Groups
+        <i class="fa-solid fa-arrow-left me-1"></i>Back
       </a>
+      {% if can_manage %}
+      <div class="dropdown">
+        <button class="btn btn-outline-secondary dropdown-toggle" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-gear me-1" style="color:#0079C2;"></i>Actions
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:200px;">
+          <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
+          <li>
+            <a class="dropdown-item text-danger" href="#"
+               data-bs-toggle="modal" data-bs-target="#deleteGroupModal">
+              <i class="fa-solid fa-trash me-2"></i>Delete Group
+            </a>
+          </li>
+        </ul>
+      </div>
+      {% endif %}
     </div>
   </div>
 
@@ -109,6 +117,35 @@
     document.getElementById('user-search-results').innerHTML = '';
   }
 </script>
+
+{% if can_manage %}
+<div class="modal fade" id="deleteGroupModal" tabindex="-1" aria-labelledby="deleteGroupModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold" id="deleteGroupModalLabel">
+          <i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>Delete Group
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body small">
+        <p>Are you sure you want to delete <strong>{{ group.name }}</strong>? This action cannot be undone.</p>
+        <p class="text-muted mb-0">All memberships in this group will be removed.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <form method="post" action="{{ group_delete_url }}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger btn-sm">
+            <i class="fa-solid fa-trash me-1"></i>Delete Group
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 {% endblock %}
 
 {% block right_sidebar %}{% endblock %}
