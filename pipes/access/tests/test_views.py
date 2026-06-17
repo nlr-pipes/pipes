@@ -170,3 +170,109 @@ class AccessGroupDeleteViewTest(TestCase):
     def test_non_owner_gets_403(self):
         self.client.force_login(self.other)
         self.assertEqual(self.client.post(reverse('access_group_delete', args=[self.group.pk])).status_code, 403)
+
+
+from pipes.access.models import UserResourceBinding
+from pipes.domain.models import Entity, EntityVersion
+
+
+def make_project(name, user=None):
+    from django.contrib.contenttypes.models import ContentType
+    e = Entity.objects.create(family='default', kind='project', name=name, created_by=user)
+    EntityVersion.objects.create(
+        entity=e, version=1, is_current=True,
+        metadata={'name': name, 'title': '', 'description': '',
+                  'owner': {'first_name': '', 'last_name': '', 'email': '', 'organization': ''},
+                  'scheduled_start': '2024-01-01', 'scheduled_end': '2024-12-31'},
+    )
+    return e
+
+
+class AccessRoleListViewTest(TestCase):
+
+    def setUp(self):
+        self.viewer_role = make_role('Viewer', 1)
+        self.editor_role = make_role('Editor', 3)
+        self.admin_role = make_role('Admin', 4)
+        self.user = User.objects.create_user(username='ruser', password='pass')
+        self.other = User.objects.create_user(username='rother', password='pass')
+        self.client.force_login(self.user)
+
+    def _project_ct(self):
+        from django.contrib.contenttypes.models import ContentType
+        return ContentType.objects.get_for_model(Entity)
+
+    def test_unauthenticated_redirects(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse('access_role_list')).status_code, 302)
+
+    def test_returns_200(self):
+        self.assertEqual(self.client.get(reverse('access_role_list')).status_code, 200)
+
+    def test_empty_state_when_no_bindings(self):
+        response = self.client.get(reverse('access_role_list'))
+        self.assertEqual(response.context['project_groups'], [])
+
+    def test_direct_binding_appears(self):
+        project = make_project('Alpha', self.user)
+        ct = self._project_ct()
+        UserResourceBinding.objects.create(
+            user=self.user, content_type=ct, object_id=project.pk, role=self.admin_role
+        )
+        response = self.client.get(reverse('access_role_list'))
+        pgs = response.context['project_groups']
+        self.assertEqual(len(pgs), 1)
+        self.assertEqual(pgs[0]['project'].pk, project.pk)
+        self.assertEqual(pgs[0]['rowspan'], 1)
+        self.assertEqual(pgs[0]['rows'][0]['group_label'], 'Direct')
+        self.assertEqual(pgs[0]['rows'][0]['role'].name, 'Admin')
+
+    def test_group_binding_appears(self):
+        project = make_project('Beta', self.user)
+        ct = self._project_ct()
+        group = make_group('GroupB', self.user, self.editor_role)
+        GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=project.pk)
+        response = self.client.get(reverse('access_role_list'))
+        pgs = response.context['project_groups']
+        self.assertEqual(len(pgs), 1)
+        self.assertEqual(pgs[0]['rows'][0]['group_label'], 'GroupB')
+        self.assertEqual(pgs[0]['rows'][0]['role'].name, 'Editor')
+
+    def test_two_groups_same_project_merged_rowspan(self):
+        project = make_project('Gamma', self.user)
+        ct = self._project_ct()
+        g1 = make_group('GOne', self.user, self.viewer_role)
+        g2 = AccessGroup.objects.create(name='GTwo')
+        GroupMembership.objects.create(user=self.user, group=g2, role=self.editor_role)
+        GroupResourceBinding.objects.create(group=g1, content_type=ct, object_id=project.pk)
+        GroupResourceBinding.objects.create(group=g2, content_type=ct, object_id=project.pk)
+        response = self.client.get(reverse('access_role_list'))
+        pgs = response.context['project_groups']
+        self.assertEqual(len(pgs), 1)
+        self.assertEqual(pgs[0]['rowspan'], 2)
+        self.assertEqual(len(pgs[0]['rows']), 2)
+
+    def test_does_not_show_other_users_bindings(self):
+        project = make_project('Delta', self.other)
+        ct = self._project_ct()
+        UserResourceBinding.objects.create(
+            user=self.other, content_type=ct, object_id=project.pk, role=self.admin_role
+        )
+        response = self.client.get(reverse('access_role_list'))
+        self.assertEqual(response.context['project_groups'], [])
+
+    def test_direct_and_group_binding_both_shown(self):
+        project = make_project('Epsilon', self.user)
+        ct = self._project_ct()
+        UserResourceBinding.objects.create(
+            user=self.user, content_type=ct, object_id=project.pk, role=self.admin_role
+        )
+        group = make_group('GEps', self.user, self.viewer_role)
+        GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=project.pk)
+        response = self.client.get(reverse('access_role_list'))
+        pgs = response.context['project_groups']
+        self.assertEqual(len(pgs), 1)
+        self.assertEqual(pgs[0]['rowspan'], 2)
+        labels = [r['group_label'] for r in pgs[0]['rows']]
+        self.assertIn('Direct', labels)
+        self.assertIn('GEps', labels)
