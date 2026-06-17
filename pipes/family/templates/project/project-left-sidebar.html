@@ -66,4 +66,22 @@
       </a>
     </li>
   </ul>
+
+  <hr class="my-4">
+
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">
+    Settings
+  </h5>
+  <ul class="nav nav-pills flex-column">
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_access_group_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_access_group_list' %}active{% endif %}" title="Access Groups" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-users-gear"></i><span class="nav-label">Access Groups</span>
+      </a>
+    </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'project_access_role_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_access_role_list' %}active{% endif %}" title="Access Roles" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-shield-halved"></i><span class="nav-label">Access Roles</span>
+      </a>
+    </li>
+  </ul>
 </div>

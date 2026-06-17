@@ -2,6 +2,12 @@
 
 {% block title %}My Project Roles | PIPES{% endblock %}
 
+{% block extra_styles %}
+<style>
+  .project-stripe td { background-color: #f8f9fa !important; }
+</style>
+{% endblock extra_styles %}
+
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
@@ -47,7 +53,7 @@
       <tbody>
         {% for pg in project_groups %}
           {% for row in pg.rows %}
-          <tr>
+          <tr {% if forloop.parentloop.counter|divisibleby:2 %}class="project-stripe"{% endif %}>
             {% if forloop.first %}
             <td class="fw-medium align-middle" rowspan="{{ pg.rowspan }}">
               <a href="{% url 'project_overview' pg.project.pk %}">{{ pg.project.name }}</a>
@@ -57,7 +63,7 @@
               {% if row.group_label == 'Direct' %}
                 <span class="badge rounded-pill" style="background:#dee2e6;color:#212529;">Direct</span>
               {% else %}
-                {{ row.group_label }}
+                <a href="{% url group_detail_url_name row.group.pk %}">{{ row.group_label }}</a>
               {% endif %}
             </td>
             <td>

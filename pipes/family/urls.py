@@ -6,6 +6,8 @@ from pipes.family.apis.PipelineMetadataAPI import PipelineMetadataAPI
 from pipes.family.apis.ProjectRunLoadAPI import ProjectRunLoadAPI
 from pipes.family.apis.ProjectRunSaveAPI import ProjectRunSaveAPI
 from pipes.family.views import (
+    ProjectAccessGroupListView,
+    ProjectAccessRoleListView,
     ProjectDeleteView,
     ProjectListView,
     ProjectModelDetailView,
@@ -57,6 +59,10 @@ urlpatterns = [
          ProjectTeamListView.as_view(), name="project_team_list"),
     path("project/<int:project_pk>/teams/<int:team_pk>/",
          ProjectTeamDetailView.as_view(), name="project_team_detail"),
+    path("project/<int:pk>/groups/",
+         ProjectAccessGroupListView.as_view(), name="project_access_group_list"),
+    path("project/<int:pk>/roles/",
+         ProjectAccessRoleListView.as_view(), name="project_access_role_list"),
     path("project/<int:pk>/delete/",
          ProjectDeleteView.as_view(), name="project_delete"),
 ]

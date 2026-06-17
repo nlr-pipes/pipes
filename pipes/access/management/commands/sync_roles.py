@@ -17,19 +17,26 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         roles = [
-            ("Viewer",      1),
-            ("Contributor", 2),
-            ("Editor",      3),
-            ("Admin",       4),
+            ("Viewer",      1, "Read-only access to projects and their contents."),
+            ("Contributor", 2, "Limited write access (e.g. dataset check-in). Cannot delete resources."),
+            ("Editor",      3, "Full write access including delete. Cannot manage group membership."),
+            ("Admin",       4, "Full write access plus group management: add/remove members, change roles, delete group."),
         ]
-        for name, level in roles:
-            role, created = AccessRole.objects.get_or_create(name=name, defaults={"level": level})
+        for name, level, description in roles:
+            role, created = AccessRole.objects.get_or_create(name=name, defaults={"level": level, "description": description})
             if created:
                 self._line(name, 'created', f"level {level}", success=True)
-            elif role.level != level:
-                role.level = level
-                role.save()
-                self._line(name, 'updated', f"level → {level}", success=True)
             else:
-                self._line(name, 'ok')
+                changed = []
+                if role.level != level:
+                    role.level = level
+                    changed.append(f"level → {level}")
+                if role.description != description:
+                    role.description = description
+                    changed.append("description updated")
+                if changed:
+                    role.save()
+                    self._line(name, 'updated', ', '.join(changed), success=True)
+                else:
+                    self._line(name, 'ok')
         self.stdout.write(self.style.SUCCESS(f"Synced {len(roles)} role(s)."))

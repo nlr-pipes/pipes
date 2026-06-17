@@ -5,7 +5,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.views.generic import TemplateView
 
 from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
-from pipes.access.views.AccessGroupListView import _section_from_request
+from pipes.access.views.AccessGroupListView import _section_from_request, _group_detail_url
 from pipes.domain.models import Entity
 
 
@@ -14,7 +14,14 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx['section'] = _section_from_request(self.request)
+        section = _section_from_request(self.request)
+        ctx['section'] = section
+        if section == 'myspace':
+            ctx['group_detail_url_name'] = 'myspace_access_group_detail'
+        elif section == 'catalog':
+            ctx['group_detail_url_name'] = 'catalog_access_group_detail'
+        else:
+            ctx['group_detail_url_name'] = 'access_group_detail'
         user = self.request.user
         project_ct = ContentType.objects.get_for_model(Entity)
 
@@ -39,6 +46,7 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
                 if project:
                     rows.append({
                         'project': project,
+                        'group': None,
                         'group_label': 'Direct',
                         'role': b.role,
                         'role_description': b.role.description or '—',
@@ -74,6 +82,7 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
                 if project and role:
                     rows.append({
                         'project': project,
+                        'group': b.group,
                         'group_label': b.group.name,
                         'role': role,
                         'role_description': role.description or '—',
@@ -90,6 +99,7 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
                 'rowspan': len(group_rows),
                 'rows': [
                     {
+                        'group': r['group'],
                         'group_label': r['group_label'],
                         'role': r['role'],
                         'role_description': r['role_description'],

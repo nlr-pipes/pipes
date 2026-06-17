@@ -1,4 +1,6 @@
 from .project import (
+    ProjectAccessGroupListView,
+    ProjectAccessRoleListView,
     ProjectDeleteView,
     ProjectListView,
     ProjectMilestoneListView,

@@ -1,7 +1,7 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.views.generic import ListView
 
-from pipes.access.models import AccessGroup
+from pipes.access.models import AccessGroup, GroupMembership
 
 
 def _section_from_request(request):
@@ -79,4 +79,26 @@ class AccessGroupListView(LoginRequiredMixin, ListView):
                 memberships__role__level__gte=4,
             ).values_list('pk', flat=True)
         )
+
+        group_ids = [g.pk for g in ctx['access_groups']]
+
+        # Annotate each group with the requesting user's role
+        my_memberships = {
+            m.group_id: m.role.name
+            for m in GroupMembership.objects
+            .filter(group_id__in=group_ids, user=user)
+            .select_related('role')
+        }
+
+        # Bulk-fetch all members per group — no N+1
+        all_memberships_by_group = {}
+        for m in GroupMembership.objects.filter(
+            group_id__in=group_ids
+        ).select_related('user', 'role').order_by('user__email'):
+            all_memberships_by_group.setdefault(m.group_id, []).append(m)
+
+        for group in ctx['access_groups']:
+            group.my_role = my_memberships.get(group.pk, '—')
+            group.all_members = all_memberships_by_group.get(group.pk, [])
+
         return ctx
