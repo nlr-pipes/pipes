@@ -155,7 +155,7 @@ Scenarios, Sensitivities.
 | Collaborators | User / Role / Group table — shows only group-membership rows (not `UserResourceBinding` auto-bindings). |
 | Record Info | Creator, created date, last updated date. |
 
-The Project Runs card was removed from the overview in favour of a dedicated `ProjectRunListView` (see §5). The overview no longer queries or renders project runs.
+Project runs are listed on the dedicated `ProjectRunListView` (see §5).
 
 #### Collaborators Context (`collaborators_context`)
 
@@ -184,9 +184,8 @@ Accessible from the **Actions dropdown** (Admin only). Opens a Bootstrap modal
 
 #### Project Runs
 
-The project runs table was extracted to a dedicated `ProjectRunListView` (see §5). The
-overview no longer queries project runs. `descendants_by_kind` context is still built for
-Admin users (used in the delete confirmation modal).
+Project runs are listed on `ProjectRunListView` (see §5). The overview queries no project
+runs data. `descendants_by_kind` context is built for Admin users (delete confirmation modal).
 
 #### Authorization
 
