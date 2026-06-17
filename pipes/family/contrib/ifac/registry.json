@@ -1,7 +1,7 @@
 {
-  "name": "ifact",
-  "display_name": "IFACT",
-  "validator": "pipes.family.contrib.ifact.validators.IfactValidator",
+  "name": "ifac",
+  "display_name": "IFAC",
+  "validator": "pipes.family.contrib.ifac.validators.IfacValidator",
   "version": "0.1.0",
   "kinds": [
     {"kind": "project",  "label": "Use Case", "label_plural": "Use Cases"},

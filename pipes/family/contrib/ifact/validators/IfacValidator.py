@@ -1,3 +1,0 @@
-
-class IfactValidator:
-    pass

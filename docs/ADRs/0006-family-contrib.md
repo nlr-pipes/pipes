@@ -55,7 +55,7 @@ pipes/
 │       │       ├── ProjectRunValidator.py
 │       │       ├── ModelValidator.py
 │       │       └── TeamValidator.py
-│       └── ifact/                # example contrib family
+│       └── ifac/                # example contrib family
 │           ├── registry.json
 │           ├── schemas/
 │           └── validators/

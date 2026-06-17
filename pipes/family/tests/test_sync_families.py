@@ -19,15 +19,15 @@ class SyncFamiliesTest(TestCase):
         self.assertIn('project_run', kinds)
         self.assertIn('model', kinds)
 
-    def test_sync_creates_ifact_family(self):
+    def test_sync_creates_ifac_family(self):
         call_command('sync_families')
-        family = Family.objects.filter(name='ifact').first()
+        family = Family.objects.filter(name='ifac').first()
         self.assertIsNotNone(family)
-        self.assertEqual(family.display_name, 'IFACT')
+        self.assertEqual(family.display_name, 'IFAC')
 
-    def test_sync_creates_ifact_kinds(self):
+    def test_sync_creates_ifac_kinds(self):
         call_command('sync_families')
-        kinds = list(FamilyKind.objects.filter(family='ifact').values_list('kind', flat=True))
+        kinds = list(FamilyKind.objects.filter(family='ifac').values_list('kind', flat=True))
         self.assertIn('project', kinds)
         self.assertIn('model', kinds)
 
