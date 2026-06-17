@@ -195,7 +195,6 @@ class AccessRoleListViewTest(TestCase):
         self.client.force_login(self.user)
 
     def _project_ct(self):
-        from django.contrib.contenttypes.models import ContentType
         return ContentType.objects.get_for_model(Entity)
 
     def test_unauthenticated_redirects(self):
@@ -272,3 +271,18 @@ class AccessRoleListViewTest(TestCase):
         labels = [r['group_label'] for r in pgs[0]['rows']]
         self.assertIn('Direct', labels)
         self.assertIn('GEps', labels)
+
+    def test_excludes_non_default_family_projects(self):
+        non_default = Entity.objects.create(family='ifac', kind='project', name='IfacProj', created_by=self.user)
+        EntityVersion.objects.create(
+            entity=non_default, version=1, is_current=True,
+            metadata={'name': 'IfacProj', 'title': '', 'description': '',
+                      'owner': {'first_name': '', 'last_name': '', 'email': '', 'organization': ''},
+                      'scheduled_start': '2024-01-01', 'scheduled_end': '2024-12-31'},
+        )
+        ct = self._project_ct()
+        UserResourceBinding.objects.create(
+            user=self.user, content_type=ct, object_id=non_default.pk, role=self.admin_role
+        )
+        response = self.client.get(reverse('access_role_list'))
+        self.assertEqual(response.context['project_groups'], [])

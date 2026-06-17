@@ -31,6 +31,7 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
                 for e in Entity.objects.filter(
                     pk__in=[b.object_id for b in direct_bindings],
                     kind='project',
+                    family='default',
                 )
             }
             for b in direct_bindings:
@@ -57,6 +58,7 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
                 for e in Entity.objects.filter(
                     pk__in=[b.object_id for b in group_bindings],
                     kind='project',
+                    family='default',
                 )
             }
             membership_role = {
