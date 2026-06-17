@@ -201,22 +201,33 @@ is the entry point to the access management section. It links to `access_group_l
 
 The `access-left-sidebar.html` sidebar is used by all access pages and provides two nav items:
 - **My Groups** (`access_group_list`) — active on list, detail, and create pages
-- **My Roles** (`access_role_list`)
+- **My Project Roles** (`access_role_list`)
 
-#### My Groups Listing (`/access/groups/`)
+#### My Groups Listing (`/access/groups/`, `/myspace/groups/`)
 
-The listing shows **all groups the requesting user is a member of** — not only groups they
-created. All groups the user belongs to are shown. Groups where the user holds Admin (level 4) display
-a **Manage** button linking to the group detail page. Non-admin members see the group in the
-list but the detail page is read-only — member list is visible, but add/remove/role-change
-controls are hidden.
+The listing shows **all groups the requesting user is a member of**. The table is a flat
+rowspan layout: Group (merged across all its member rows) | Member email | Name | Role | Manage button.
+All members of each group are fetched in a single bulk query (`all_members` annotated on each
+group object). Even-numbered groups are striped (`#f8f9fa`).
 
-This is implemented by passing `manageable_group_ids` (a `set` of PKs) from
-`AccessGroupListView.get_context_data` to the template.
+Groups where the user holds Admin (level 4) display a **Manage** button. Non-admin members
+see the group in the list but the detail page is read-only.
 
-The Members column uses a green (`#7DA544`) rounded-pill badge for count. Role badges in
-the member table are color-coded: Admin=`#0079C2`, Editor=`#7DA544`,
-Contributor=`#00A3E4`, Viewer=`#626D72`.
+Context from `AccessGroupListView.get_context_data`: `manageable_group_ids` (set of PKs),
+`group.my_role` (role name string), `group.all_members` (list of `GroupMembership` objects).
+
+Role badges are color-coded: Admin=`#0079C2`, Editor=`#7DA544`, Contributor=`#00A3E4`, Viewer=`#626D72`.
+
+#### My Project Roles (`/access/roles/`, `/myspace/roles/`)
+
+`AccessRoleListView` shows all projects the requesting user has access to — via direct
+`UserResourceBinding` or via `GroupResourceBinding` through a group they belong to.
+
+Table: Project (merged `rowspan` across all its binding rows) | Access Group (group name linked to detail, or "Direct" badge) | Role (color-coded badge) | Description.
+
+Even-numbered project groups are striped (`#f8f9fa`). Context key: `project_groups` — list of
+`{project, rowspan, rows}` where each row has `{group, group_label, role, role_description}`.
+Only `family='default'` project entities are shown.
 
 #### Breadcrumb convention
 

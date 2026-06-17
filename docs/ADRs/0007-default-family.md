@@ -217,6 +217,8 @@ The sidebar groups are:
 | Modeling | Model Runs | `#` placeholder |
 | Data | Datasets | `#` placeholder |
 | Data | Tasks | `#` placeholder |
+| Settings | Access Groups | ✅ `project_access_group_list` |
+| Settings | Access Roles | ✅ `project_access_role_list` |
 
 No `nav_items` context variable is passed from any view — the sidebar is self-contained.
 
@@ -274,6 +276,10 @@ template `project/project-model-detail.html`, URL name `project_model_detail`. S
 `ModelSchemaV1` fields plus Modeling Team (linked to team detail if affiliated team exists) and
 Affiliated Team section. Security: model scoped via `downstream(project).filter(kind='model')`.
 RBAC: Viewer (min_level=1) on the project.
+
+**Project Access Groups:** `GET /project/<pk>/groups/` — `ProjectAccessGroupListView`, URL name `project_access_group_list`. Lists all `GroupResourceBinding`s for the project with their full member lists (bulk-fetched). Table: Group (rowspan) | Member email | Name | Role badge. RBAC: Viewer (min_level=1).
+
+**Project Access Roles:** `GET /project/<pk>/roles/` — `ProjectAccessRoleListView`, URL name `project_access_role_list`. Lists all users with access to the project — via `UserResourceBinding` (Direct) or `GroupResourceBinding` + `GroupMembership`. Table: User | Access Group | Role | Name. RBAC: Viewer (min_level=1).
 
 **Project Delete:** `POST /project/<pk>/delete/` — `pipes.family.views.project.ProjectDeleteView`,
 URL name `project_delete`. Admin only. Uses `downstream()` CTE to collect full subgraph,

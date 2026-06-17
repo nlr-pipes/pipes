@@ -73,10 +73,10 @@ pipes/
 │   │   │   └── ifac/          # IFAC contrib family: registry.json, schemas/, validators/, templates/, views/
 │   │   ├── management/commands/  # sync_families
 │   │   ├── templates/
-│   │   │   └── project/        # project-list.html, project-overview.html, project-pipeline.html, project-run-list.html, project-run-detail.html, project-timeline.html, project-milestone-list.html, project-team-list.html, project-team-detail.html, project-model-list.html, project-model-detail.html, project-left-sidebar.html
+│   │   │   └── project/        # project-list.html, project-overview.html, project-pipeline.html, project-run-list.html, project-run-detail.html, project-timeline.html, project-milestone-list.html, project-team-list.html, project-team-detail.html, project-model-list.html, project-model-detail.html, project-access-groups.html, project-access-roles.html, project-left-sidebar.html
 │   │   ├── tests/              # test_default_validator.py, test_sync_families.py, test_project_list_view.py, test_project_overview_view.py, test_project_milestone_list_view.py, test_project_run_list_view.py, test_project_run_viewer.py, test_project_team_list_view.py, test_project_team_detail_view.py, test_project_model_list_view.py, test_project_model_detail_view.py
 │   │   ├── views/
-│   │   │   └── project/        # ProjectListView, ProjectOverviewView, ProjectPipelineView, ProjectRunListView, ProjectRunDetailView, ProjectTimelineView, ProjectMilestoneListView, ProjectTeamListView, ProjectTeamDetailView, ProjectModelListView, ProjectModelDetailView, ProjectDeleteView
+│   │   │   └── project/        # ProjectListView, ProjectOverviewView, ProjectPipelineView, ProjectRunListView, ProjectRunDetailView, ProjectTimelineView, ProjectMilestoneListView, ProjectTeamListView, ProjectTeamDetailView, ProjectModelListView, ProjectModelDetailView, ProjectAccessGroupListView, ProjectAccessRoleListView, ProjectDeleteView
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind) — dynamic validator loading via Family.validator
 │   ├── home/                   # Landing/home page
 │   └── myspace/                # User personal dashboard (active work, projects, milestones)
