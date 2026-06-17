@@ -73,20 +73,28 @@ pipes/
 │   │   │   └── ifact/          # IFACT contrib family: registry.json, schemas/, validators/, templates/, views/
 │   │   ├── management/commands/  # sync_families
 │   │   ├── templates/
-│   │   │   └── project/        # project-list.html, project-overview.html, project-pipeline.html, project-timeline.html, project-milestone-list.html, project-team-list.html, project-team-detail.html, project-left-sidebar.html
-│   │   ├── tests/              # test_default_validator.py, test_sync_families.py, test_project_list_view.py, test_project_overview_view.py, test_project_milestone_list_view.py, test_project_team_list_view.py, test_project_team_detail_view.py
+│   │   │   └── project/        # project-list.html, project-overview.html, project-pipeline.html, project-run-list.html, project-run-detail.html, project-timeline.html, project-milestone-list.html, project-team-list.html, project-team-detail.html, project-model-list.html, project-model-detail.html, project-left-sidebar.html
+│   │   ├── tests/              # test_default_validator.py, test_sync_families.py, test_project_list_view.py, test_project_overview_view.py, test_project_milestone_list_view.py, test_project_run_list_view.py, test_project_run_viewer.py, test_project_team_list_view.py, test_project_team_detail_view.py, test_project_model_list_view.py, test_project_model_detail_view.py
 │   │   ├── views/
-│   │   │   └── project/        # ProjectListView, ProjectOverviewView, ProjectPipelineView, ProjectTimelineView, ProjectMilestoneListView, ProjectTeamListView, ProjectTeamDetailView, ProjectDeleteView
+│   │   │   └── project/        # ProjectListView, ProjectOverviewView, ProjectPipelineView, ProjectRunListView, ProjectRunDetailView, ProjectTimelineView, ProjectMilestoneListView, ProjectTeamListView, ProjectTeamDetailView, ProjectModelListView, ProjectModelDetailView, ProjectDeleteView
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind) — dynamic validator loading via Family.validator
 │   ├── home/                   # Landing/home page
 │   └── myspace/                # User personal dashboard (active work, projects, milestones)
 │
-├── reactflow/                  # React/Webpack frontend (diagram editor)
+├── reactflow/                  # React/Webpack frontend (diagram editor + pipeline viewers)
 │   ├── src/
-│   │   ├── editor.js           # ReactFlow diagram editor entry point
-│   │   └── index.js            # Secondary entry point
-│   ├── package.json            # @xyflow/react, React 19, Webpack 5
-│   └── webpack.config.js
+│   │   ├── editor.jsx                    # ReactFlow diagram editor entry point
+│   │   ├── index.jsx                     # Secondary entry point
+│   │   ├── project-pipeline/             # Project pipeline viewer bundle
+│   │   │   ├── index.jsx                 # Exports window.initProjectPipelineViewer
+│   │   │   ├── ProjectPipelineViewer.jsx
+│   │   │   ├── AttributePanel.jsx        # Shared; handles node + edge selection
+│   │   │   └── nodes/                    # BaseNode.jsx + per-kind node components
+│   │   └── project-run-pipeline/         # Project run pipeline viewer bundle
+│   │       ├── index.jsx                 # Exports window.initProjectRunPipelineViewer
+│   │       └── ProjectRunPipelineViewer.jsx
+│   ├── package.json            # @xyflow/react, React 19, Webpack 5, elkjs
+│   └── webpack.config.js       # Entry: reactflow, projectPipeline, projectRunPipeline
 │
 ├── scripts/                    # Utility scripts (e.g. cleanup_migrations.py)
 │
@@ -107,7 +115,7 @@ All custom Django apps live under `pipes/` and are registered in `INSTALLED_APPS
 **Key domain apps:**
 - `domain` — `Entity`, `EntityVersion`, `EntityRelationship` models + all entity UI views and templates; single source of truth for all domain data regardless of family; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL recursive CTEs (see ADR 0004)
 - `config` — `ConfigRecord` model; TOML/JSON/YAML intake; `ConfigRecord.entities` M2M tracks all entities created by submission; state machine (DRAFT → VALIDATED → SUBMITTED); on submit redirects to new project overview page; `pre_delete` signal on project entity bulk-writes deletion note to linked `ConfigRecord`s; config page shows deletion note banner and Actions dropdown (Go to Project, Manage Access, Delete Config) (see ADR 0005)
-- `family` — `Family` + `FamilyKind` DB models; `contrib/` subdirectories (`default/`, `ifact/`, ...) each housing `registry.json`, `schemas/`, `validators/`; `sync_families` management command upserts `Family` and `FamilyKind` rows from `registry.json`; `utils.get_validator_class(family)` loads validator via `Family.validator` dynamically; `utils.get_kind_label(family, kind)` resolves display labels via `FamilyKind`; `ProjectDeleteView` deletes full entity subgraph via `downstream()` CTE; `ProjectTeamListView` / `ProjectTeamDetailView` list and detail team entities scoped under a project via `downstream(project).filter(kind='team')` (see ADR 0006, 0007)
+- `family` — `Family` + `FamilyKind` DB models; `contrib/` subdirectories (`default/`, `ifact/`, ...) each housing `registry.json`, `schemas/`, `validators/`; `sync_families` management command upserts `Family` and `FamilyKind` rows from `registry.json`; `utils.get_validator_class(family)` loads validator via `Family.validator` dynamically; `utils.get_kind_label(family, kind)` resolves display labels via `FamilyKind`; `ProjectDeleteView` deletes full entity subgraph via `downstream()` CTE; `ProjectRunListView` lists runs scoped under a project; `ProjectTeamListView` / `ProjectTeamDetailView` list and detail team entities; `ProjectModelListView` / `ProjectModelDetailView` list and detail model entities with parent run link; `ProjectRunDetailView` renders the project run pipeline diagram (see ADR 0006, 0007, 0010)
 - `diagram` — `DiagramRecord` model (ReactFlow JSON blob) + editor view; `diagram.entities` M2M links to `Entity`
 - `catalog` — `CatalogEntry` model: versioned, immutable snapshots of a specific `EntityVersion` at publication time
 - `myspace` — user personal dashboard views
@@ -241,17 +249,25 @@ The following libraries are vendored and loaded globally in `base.html`:
 
 **htmx** can be used to swap HTML fragments returned by Django views, enabling dynamic updates without a full page reload.
 
-#### ReactFlow (diagram editor)
+#### ReactFlow (diagram editor + pipeline viewers)
 
-A standalone React app using `@xyflow/react` (v12), bundled with Webpack. Entry points are `editor.js` and `index.js`. The bundle is served as a Django static file consumed by templates in `pipes/diagrams/`.
+Three Webpack entry points produce three bundles:
 
-The diagram editor (`pipes/diagrams/`) uses React via the `@xyflow/react` library. This is the only part of the UI built as a compiled React app. The source lives in `reactflow/src/` and is bundled by Webpack into `static/bundles/reactflow.js`. Django templates load this bundle as a static file:
+| Entry | Source | Bundle | Template |
+|-------|--------|--------|----------|
+| `reactflow` | `src/index.jsx` | `reactflow.js` | `diagram-create.html` (editor) |
+| `projectPipeline` | `src/project-pipeline/index.jsx` | `projectPipeline.js` | `project-pipeline.html` |
+| `projectRunPipeline` | `src/project-run-pipeline/index.jsx` | `projectRunPipeline.js` | `project-run-detail.html` |
 
-```
-reactflow/src/editor.js   →   Webpack   →   static/bundles/reactflow.js
-                                               ↓
-                               pipes/diagrams/templates/diagram-create.html
-```
+The `project-pipeline/` bundle exposes `window.initProjectPipelineViewer(canvas, panel)`.
+The `project-run-pipeline/` bundle exposes `window.initProjectRunPipelineViewer(canvas, panel, runMeta)`.
+
+Node components live in `src/project-pipeline/nodes/` — a `BaseNode.jsx` base (140×140px square,
+1 handle per border) plus per-kind wrappers. `AttributePanel.jsx` is shared between both viewer
+bundles and handles three states: node selected (editable metadata + Save), edge selected (read-only
+handoff table), and default run metadata (read-only, `id='__run__'` sentinel).
+
+Bundles are output to `reactflow/dist/`, volume-mounted to `static/bundles/` in Docker.
 
 The Webpack `watch` mode runs automatically via the `webpack` Docker service during development. Bundles are output to `reactflow/dist/`, which is volume-mounted to `static/bundles/`.
 
@@ -384,10 +400,10 @@ After ADR file created or name updated, please update the table below.
 | 0004 | `docs/ADRs/0004-domain-entity.md` | Domain entity graph in `pipes/domain` — `Entity` + `EntityVersion` + `EntityRelationship`; `Entity.family` + `Entity.kind` drive schema/validator lookup; DAG traversal via PostgreSQL CTEs; config and diagram as dual interfaces; `DiagramRecord.data` stores full ReactFlow `toObject()` JSON; `CatalogEntry` links to `EntityVersion`; `_contains` system edge label for generic project ownership (§5b) |
 | 0005 | `docs/ADRs/0005-config-intake.md` | Config and diagram intake — `ConfigRecord` state machine, submit redirects to project overview, multi-kind entity + `EntityRelationship` creation, Actions dropdown (Go to Project, Manage Access, Delete Config), deletion note banner when project deleted, RBAC |
 | 0006 | `docs/ADRs/0006-family-contrib.md` | Validator registry in `pipes/family` — `Family` + `FamilyKind` models; family subdirectories under `contrib/` for schemas and validators; `sync_families` command |
-| 0007 | `docs/ADRs/0007-default-family.md` | Default family — 7 kind definitions, project listing, project overview (Project Runs card, Actions dropdown, delete confirmation modal with descendants tables), `ProjectDeleteView` (cascading subgraph deletion via `downstream()` CTE), static left sidebar, pipeline/timeline/milestone views, `ProjectTeamListView` + `ProjectTeamDetailView` (teams scoped via `_contains` edge), `ProjectTimelineView` (Frappe Gantt chart with project/run/model/milestone bars, dependency arrows, schedule table) |
+| 0007 | `docs/ADRs/0007-default-family.md` | Default family — 7 kind definitions, project listing, project overview (Actions dropdown, delete confirmation modal), `ProjectDeleteView` (cascading subgraph deletion via `downstream()` CTE), static left sidebar (Overview, Project Runs, Pipeline, Timeline, Teams, Models), `ProjectRunListView`, `ProjectTeamListView` + `ProjectTeamDetailView`, `ProjectModelListView` + `ProjectModelDetailView`, `ProjectTimelineView` (Frappe Gantt chart) |
 | 0008 | `docs/ADRs/0008-validator-design.md` | Validator design — `DefaultValidator` as orchestrator, per-kind sub-validators (`ProjectValidator`, `ProjectRunValidator`, `ModelValidator`, `TeamValidator`) extending `BaseValidator`, two-layer validation (Pydantic then domain rules), fail-fast sequencing, `validated_data` dict, `operation_mode`, cross-kind date containment rules, extensibility pattern |
 | 0009 | `docs/ADRs/0009-pipeline-viewer.md` | Pipeline viewer — canonical `DiagramRecord` per project/project_run via `anchor` FK + `view='pipeline'` + signal; elkjs auto-layout; per-kind ReactFlow node components; attribute panel (generic key-value metadata, inline edit, Save); explicit Save button for diagram state; pipeline API in `pipes/family/apis/`; Phase 2 edit mode deferred |
-| 0010 | `docs/ADRs/0010-project-run-viewer.md` | Project run viewer — `ModelHandoff` + `ModelTopology` schemas; `topology` field on `ProjectRunSchemaV1`; `EntityRelationship.metadata` JSONField; handoff edge creation in config submission; `ProjectRunDetailView` + `ProjectRunLoadAPI` + `ProjectRunSaveAPI`; `ProjectRunViewer` React component (model nodes + handoff edges only); `AttributePanel` extended for edge selection (handoff list) |
+| 0010 | `docs/ADRs/0010-project-run-viewer.md` | Project run viewer — `ModelHandoff` + `ModelTopology` schemas; `topology` field on `ProjectRunSchemaV1`; `EntityRelationship.metadata` JSONField; handoff edge creation in config submission; `ProjectRunDetailView` + `ProjectRunLoadAPI` + `ProjectRunSaveAPI`; `ProjectRunPipelineViewer` React component (model nodes + handoff edges only, default panel shows run metadata); `AttributePanel` extended for edge selection (handoff list); React bundles renamed to `projectPipeline` / `projectRunPipeline` under `src/project-pipeline/` and `src/project-run-pipeline/` |
 
 
 ## 5. Agent Skills

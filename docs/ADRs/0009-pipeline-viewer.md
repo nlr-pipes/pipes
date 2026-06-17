@@ -1,7 +1,7 @@
 # ADR 0009 — Pipeline Viewer
 
 **Date:** 2026-06-12
-**Updated:** 2026-06-15 (×2)
+**Updated:** 2026-06-15 (×2), 2026-06-16
 **Status:** Accepted
 
 ---
@@ -261,28 +261,30 @@ for POST layout save; Editor (min_level=3) for POST metadata save.
 
 ### 5. Frontend Architecture
 
-Entry point: `reactflow/src/pipeline/index.jsx`
-Root component: `reactflow/src/pipeline/PipelineViewer.jsx`
+Entry point: `reactflow/src/project-pipeline/index.jsx`
+Root component: `reactflow/src/project-pipeline/ProjectPipelineViewer.jsx`
 
-Webpack adds a second entry point:
+Webpack entry points:
 
 ```js
 // webpack.config.js
 entry: {
-  reactflow: './src/index.jsx',
-  pipeline: './src/pipeline/index.jsx',
+  reactflow:          './src/index.jsx',
+  projectPipeline:    './src/project-pipeline/index.jsx',
+  projectRunPipeline: './src/project-run-pipeline/index.jsx',
 },
 output: {
-  filename: '[name].js',   // → reactflow.js, pipeline.js
+  filename: '[name].js',   // → reactflow.js, projectPipeline.js, projectRunPipeline.js
 }
 ```
 
-Django template loads `pipeline.js` only on the pipeline page.
+Django template `project-pipeline.html` loads `projectPipeline.js` and calls
+`window.initProjectPipelineViewer(canvas, panel)`.
 
 **Component tree:**
 
 ```
-PipelineViewer
+ProjectPipelineViewer
 ├── ReactFlow (canvas)
 │   ├── nodes/ProjectNode.jsx
 │   ├── nodes/ProjectRunNode.jsx
@@ -311,8 +313,11 @@ kind label + name, with a kind-specific color header using the project's theme p
 | `team` | Dark gray `#626D72` | `fa-users` |
 | `task` | Yellow `#FFC423` | `fa-list-check` |
 
-All nodes share the same base structure — a colored header bar with kind label + icon, and
-a body with the entity name. A selected node gets a blue outline (`#0079C2`, 2px).
+All nodes share `BaseNode.jsx` — a 140×140px square with a colored header (centered icon +
+kind label in uppercase) and the entity name centered in the body. Handles: one 2×2px dot
+per border edge (top, bottom, left, right), centered. Selected node: blue border + shadow.
+Edges use bezier (`type: 'default'`), light gray (`#adb5bd`), `strokeWidth: 1`, closed
+arrowhead 8×8px. Edge labels are suppressed by default (set to empty string).
 
 The ReactFlow `nodeTypes` map registers all seven kinds:
 

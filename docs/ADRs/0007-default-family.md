@@ -1,7 +1,7 @@
 # ADR 0007 — Default Family
 
 **Date:** 2026-06-04
-**Updated:** 2026-06-09, 2026-06-11 (×6)
+**Updated:** 2026-06-09, 2026-06-11 (×6), 2026-06-16 (×3)
 **Status:** Accepted
 
 ---
@@ -151,10 +151,11 @@ Scenarios, Sensitivities.
 
 | Card | Content |
 |------|---------|
-| Project Runs | Table of project runs with name, description, model count, start/end, link. Empty state shows disabled Add Project Run button. Always shown. |
 | Sources | Config and diagram records that created this entity. |
 | Collaborators | User / Role / Group table — shows only group-membership rows (not `UserResourceBinding` auto-bindings). |
 | Record Info | Creator, created date, last updated date. |
+
+The Project Runs card was removed from the overview in favour of a dedicated `ProjectRunListView` (see §5). The overview no longer queries or renders project runs.
 
 #### Collaborators Context (`collaborators_context`)
 
@@ -181,12 +182,11 @@ Accessible from the **Actions dropdown** (Admin only). Opens a Bootstrap modal
 - On modal close, if any HTMX request completed (`htmx:afterRequest` sets
   `modal.dataset.changed = 'true'`), the page reloads to reflect updated data.
 
-#### Project Runs Card
+#### Project Runs
 
-Queries project runs via `EntityRelationship(source=entity, label='runs')` using a
-recursive CTE (`downstream()`). Model counts are computed in a single bulk `annotate`
-query. `descendants_by_kind` context is also built for Admin users (used in the delete
-confirmation modal).
+The project runs table was extracted to a dedicated `ProjectRunListView` (see §5). The
+overview no longer queries project runs. `descendants_by_kind` context is still built for
+Admin users (used in the delete confirmation modal).
 
 #### Authorization
 
@@ -200,10 +200,8 @@ confirmation modal).
 
 **Template:** `pipes/family/templates/project/project-left-sidebar.html`
 
-The project left sidebar is a static template included in all project sub-pages
-(`project/project-overview.html`, `project/project-pipeline.html`, `project/project-timeline.html`). It renders
-three sections — **Current Project**, **Modeling**, and **Data** — each as a Bootstrap
-nav-pills list.
+The project left sidebar is a static template included in all project sub-pages. It renders
+three sections — **Project**, **Modeling**, and **Data** — each as a Bootstrap nav-pills list.
 
 Active state is set via `request.resolver_match.url_name` comparison in the template — no context variable needed from the view. Working links resolve via `entity.pk` from view context; unimplemented items point to `#`.
 
@@ -211,12 +209,15 @@ The sidebar groups are:
 
 | Section | Items | Status |
 |---------|-------|--------|
-| Current Project | Overview | ✅ implemented |
-| Current Project | Pipeline | `#` placeholder |
-| Current Project | Timeline | ✅ implemented (`entity_timeline`) |
-| Current Project | Teams | ✅ implemented (`project_team_list`) |
-| Modeling | Models, CoSimulations, Model Runs, CoSimulation Runs, Handoffs | `#` placeholders |
-| Data | Datasets, Tasks | `#` placeholders |
+| Project | Overview | ✅ `project_overview` |
+| Project | Project Runs | ✅ `project_run_list` (active on `project_run_list` and `project_run_detail`) |
+| Project | Pipeline | ✅ `entity_pipeline` |
+| Project | Timeline | ✅ `entity_timeline` |
+| Modeling | Teams | ✅ `project_team_list` |
+| Modeling | Models | ✅ `project_model_list` (active on `project_model_list` and `project_model_detail`) |
+| Modeling | Model Runs | `#` placeholder |
+| Data | Datasets | `#` placeholder |
+| Data | Tasks | `#` placeholder |
 
 No `nav_items` context variable is passed from any view — the sidebar is self-contained.
 
@@ -242,16 +243,38 @@ vendored at `static/vendor/gantt/frappe-gantt.umd.js` and `frappe-gantt.css`.
 `project/project-milestone-list.html`, URL name `project_milestone_list`. Lists all milestones across
 projects the user has access to, split into upcoming and completed.
 
+**Project Run List:** `GET /project/<pk>/runs/` — `pipes.family.views.project.ProjectRunListView`,
+template `project/project-run-list.html`, URL name `project_run_list`. Lists all project runs
+linked via `EntityRelationship(source=project, label='runs')`. Table columns: Name (links to
+`project_run_detail`), Description, Models (count), Start, End, View button. Model counts computed
+in a single bulk `annotate` query — no N+1. RBAC: Viewer (min_level=1).
+
+**Project Run Detail:** `GET /project/<project_pk>/runs/<run_pk>/` — `pipes.family.views.project.ProjectRunDetailView`,
+URL name `project_run_detail`. ReactFlow diagram viewer showing model nodes and handoff edges for
+the run. See ADR 0010 for full specification.
+
 **Team List:** `GET /project/<pk>/teams/` — `pipes.family.views.project.ProjectTeamListView`,
 template `project/project-team-list.html`, URL name `project_team_list`. Lists all teams owned
 by the project (via `downstream(project).filter(kind='team')`). Table columns: Name (links to
-team detail), Description, Affiliated Models (placeholder links), # Members. RBAC: Viewer (min_level=1).
+team detail), # Members, Description, Affiliated Models (links to model detail). RBAC: Viewer (min_level=1).
 
 **Team Detail:** `GET /project/<project_pk>/teams/<team_pk>/` — `pipes.family.views.project.ProjectTeamDetailView`,
 template `project/project-team-detail.html`, URL name `project_team_detail`. Shows full team
-detail: members table (First Name, Last Name, Email, Organization) and affiliated models list.
+detail: members table and affiliated models list (linked to `project_model_detail`).
 Security: team is scoped to the project via `downstream(project).filter(kind='team')` — 404 if
 team PK is not under the given project. RBAC: Viewer (min_level=1) on the project.
+
+**Model List:** `GET /project/<pk>/models/` — `pipes.family.views.project.ProjectModelListView`,
+template `project/project-model-list.html`, URL name `project_model_list`. Lists all models
+under the project (via `downstream(project).filter(kind='model')`). Table columns: Name (links to
+model detail), Type, Project Run (links to `project_run_detail`), Description, Schedule.
+RBAC: Viewer (min_level=1).
+
+**Model Detail:** `GET /project/<project_pk>/models/<model_pk>/` — `pipes.family.views.project.ProjectModelDetailView`,
+template `project/project-model-detail.html`, URL name `project_model_detail`. Shows all
+`ModelSchemaV1` fields plus Modeling Team (linked to team detail if affiliated team exists) and
+Affiliated Team section. Security: model scoped via `downstream(project).filter(kind='model')`.
+RBAC: Viewer (min_level=1) on the project.
 
 **Project Delete:** `POST /project/<pk>/delete/` — `pipes.family.views.project.ProjectDeleteView`,
 URL name `project_delete`. Admin only. Uses `downstream()` CTE to collect full subgraph,

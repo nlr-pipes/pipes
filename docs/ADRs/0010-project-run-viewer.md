@@ -1,6 +1,7 @@
 # ADR 0010 — Project Run Viewer
 
 **Date:** 2026-06-15
+**Updated:** 2026-06-16
 **Status:** Accepted
 
 ---
@@ -186,8 +187,14 @@ The template mirrors `project-pipeline.html` exactly in layout:
 └─────────────────────────────┴───────────────────┘
 ```
 
-Left sidebar: `project-left-sidebar.html` (Project Run nav link wiring is out of scope).
+Left sidebar: `project-left-sidebar.html`. Project Run link wired to `project_run_list`;
+active on both `project_run_list` and `project_run_detail`.
 Breadcrumb: MySpace → Projects → Project(name) → Project Run(run_name).
+
+On page load the attribute panel shows the project run's own metadata fields (passed from
+the Django view via `json_script` and `data-run-name`). Clicking a model node replaces the
+panel with that model's metadata. Clicking the canvas background restores the run metadata
+(read-only — no Save button for the default run view).
 
 ---
 
@@ -246,38 +253,41 @@ Response shape (first visit):
 
 ### 6. Frontend Architecture
 
-A new Webpack entry point produces `static/bundles/projectrun.js`. The bundle reuses
-`ModelNode` from the pipeline frontend and shares `AttributePanel` (extended in-place).
+Webpack entry point `projectRunPipeline` produces `static/bundles/projectRunPipeline.js`.
+The bundle lives in `reactflow/src/project-run-pipeline/` and reuses `ModelNode` and
+`AttributePanel` from `reactflow/src/project-pipeline/`.
 
-**Webpack addition:**
+**Webpack config:**
 
 ```js
 entry: {
-  reactflow:  './src/index.jsx',
-  pipeline:   './src/pipeline/index.jsx',
-  projectrun: './src/projectrun/index.jsx',
+  reactflow:          './src/index.jsx',
+  projectPipeline:    './src/project-pipeline/index.jsx',
+  projectRunPipeline: './src/project-run-pipeline/index.jsx',
 }
 ```
 
-**New files:**
+**Files:**
 
-`reactflow/src/projectrun/index.jsx` — entry point, exports `window.initProjectRunViewer`.
+`reactflow/src/project-run-pipeline/index.jsx` — entry point, exports
+`window.initProjectRunPipelineViewer(canvasEl, attrPanelEl, runMeta)`.
 
-`reactflow/src/projectrun/ProjectRunViewer.jsx` — root component:
+`reactflow/src/project-run-pipeline/ProjectRunPipelineViewer.jsx` — root component:
 - Registers only `{ model: ModelNode }` in `nodeTypes`
 - `onNodeClick` → sets `selectedNode`, clears `selectedEdge`
 - `onEdgeClick` → sets `selectedEdge`, clears `selectedNode`
-- Passes both to `AttributePanel`
-- ElkJS layout on `has_data=false`, saves via `POST /api/projectrun/<run_pk>/save/`
-- Save button in canvas toolbar with unsaved-changes indicator (same as `PipelineViewer`)
+- `onPaneClick` → clears both; panel reverts to run metadata default
+- `runMeta` prop: project run metadata passed from Django template; rendered as read-only
+  default panel content via a synthetic node `{ id: '__run__', type: 'project_run', ... }`
+- ElkJS layout on `has_data=false`; Save button with unsaved-changes indicator
 
 **Modified file:**
 
-`reactflow/src/pipeline/AttributePanel.jsx` — extended to handle edge selection:
-- `selectedNode` set: existing key/value metadata display with inline edit + Save (unchanged)
-- `selectedEdge` set: renders `edge.data.handoffs` as a read-only table — columns: Description, Scheduled Start, Scheduled End, Notes
-- Neither set: empty state updated to "Select a node or edge to view its details."
-- `PipelineViewer` passes `selectedEdge={null}` — no behaviour change on the pipeline page
+`reactflow/src/project-pipeline/AttributePanel.jsx` — extended to handle edge selection:
+- `selectedNode` set and `id !== '__run__'`: metadata display with inline edit + Save
+- `selectedNode` set and `id === '__run__'`: read-only metadata display, Save button hidden
+- `selectedEdge` set: renders `edge.data.handoffs` as a read-only table — columns: Description, Start, End, Notes
+- Neither set: "Select a node or edge to view its details."
 
 ---
 
@@ -308,7 +318,7 @@ class ModelTopology(BaseModel): ...
 topology: list[ModelTopology] = []
 ```
 
-One migration required: `pipes/domain/migrations/NNNN_entityrelationship_metadata.py`.
+Migration: `pipes/domain/migrations/0002_entityrelationship_metadata.py`.
 
 ---
 
