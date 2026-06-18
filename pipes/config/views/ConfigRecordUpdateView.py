@@ -407,3 +407,11 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                     revoke_url_name='config_record_access_group_revoke',
                 ))
                 return render(request, 'config-record-update.html', ctx)
+
+        else:
+            ctx['errors'] = ['Cannot submit: no parent entity context found. Please re-open this config from the project run listing page.']
+            ctx.update(collaborators_context(request, record,
+                add_url_name='config_record_access_group_add',
+                revoke_url_name='config_record_access_group_revoke',
+            ))
+            return render(request, 'config-record-update.html', ctx)
