@@ -127,7 +127,7 @@
       {% elif intake_kind == 'model' %}<strong>{{ kind_labels.model|default:"Models" }}</strong>
       {% else %}<strong>{{ intake_kind }}</strong>{% endif %}
       to:
-      <strong>{{ anchor_entity.current_version.metadata.name|default:anchor_entity.name }}</strong>
+      <a href="{% url 'project_overview' anchor_entity.pk %}" class="fw-bold">{{ anchor_entity.current_version.metadata.name|default:anchor_entity.name }}</a>
       <span class="text-muted">({{ kind_labels_singular.project|default:"Project" }})</span>
     </span>
   </div>
@@ -216,7 +216,7 @@
               {% endif %}
             </button>
             {% if intake_kind == 'project_run' %}
-            <div class="action-tile-help">Submit and add {{ kind_labels.project_run|default:"project runs" }} from this config</div>
+            <div class="action-tile-help">Submit and add {{ kind_labels.project_run|default:"Project Runs" }} from this config</div>
             {% else %}
             <div class="action-tile-help">Submit and create a new {{ kind_labels_singular.project|default:"project" }} from this config</div>
             {% endif %}
