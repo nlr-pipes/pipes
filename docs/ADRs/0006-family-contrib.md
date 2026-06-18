@@ -1,7 +1,7 @@
 # ADR 0006 — Family and Contrib Validators
 
 **Date:** 2026-05-19
-**Updated:** 2026-06-09, 2026-06-11
+**Updated:** 2026-06-09, 2026-06-11, 2026-06-18
 **Status:** Accepted
 
 ---
@@ -33,14 +33,14 @@ pipes/
 │   ├── migrations/
 │   ├── management/
 │   │   └── commands/
-│   │       └── sync_families.py  # syncs registry.json files → Family + FamilyKind rows
+│   │       └── sync_families.py  # reads contrib/registry.json → upserts Family + FamilyKind rows
 │   ├── utils.py                  # get_validator_class(family), get_kind_label(family, kind)
 │   ├── common/
 │   │   ├── schemas.py            # Person, SourceCode (shared base types)
 │   │   └── validators.py         # BaseValidator (VALIDATE_PREFIX, context, instance)
 │   └── contrib/
+│       ├── registry.json         # single registry listing ALL families as a JSON array
 │       ├── default/              # PIPES built-in validator family
-│       │   ├── registry.json
 │       │   ├── schemas/
 │       │   │   ├── project.py       # ProjectSchemaV1
 │       │   │   ├── project_run.py   # ProjectRunSchemaV1
@@ -56,7 +56,6 @@ pipes/
 │       │       ├── ModelValidator.py
 │       │       └── TeamValidator.py
 │       └── ifac/                # example contrib family
-│           ├── registry.json
 │           ├── schemas/
 │           └── validators/
 │               └── IfacValidator.py
@@ -113,46 +112,47 @@ class FamilyKind(models.Model):
 
 ### 3. `registry.json` Manifest
 
-Each family directory contains a `registry.json` declaring its `Family` and `FamilyKind`
-rows. The `family` value is stable and must not be renamed once deployed.
+A single `pipes/family/contrib/registry.json` file declares all families as a JSON array.
+The `name` value is stable and must not be renamed once deployed.
 
 ```json
-{
-  "name": "default",
-  "display_name": "Default",
-  "validator": "pipes.family.contrib.default.validators.DefaultValidator",
-  "version": "1.0.0",
-  "kinds": [
-    {"kind": "project",     "label": "Project",     "label_plural": "Projects"},
-    {"kind": "project_run", "label": "Project Run", "label_plural": "Project Runs"},
-    {"kind": "model",       "label": "Model",       "label_plural": "Models"},
-    {"kind": "model_run",   "label": "Model Run",   "label_plural": "Model Runs"},
-    {"kind": "dataset",     "label": "Dataset",     "label_plural": "Datasets"},
-    {"kind": "task",        "label": "Task",        "label_plural": "Tasks"},
-    {"kind": "team",        "label": "Team",        "label_plural": "Teams"}
-  ]
-}
+[
+  {
+    "name": "default",
+    "display_name": "Default",
+    "validator": "pipes.family.contrib.default.validators.DefaultValidator",
+    "version": "1.0.0",
+    "kinds": [
+      {"kind": "project",     "label": "Project",     "label_plural": "Projects"},
+      {"kind": "project_run", "label": "Project Run", "label_plural": "Project Runs"},
+      {"kind": "model",       "label": "Model",       "label_plural": "Models"},
+      {"kind": "model_run",   "label": "Model Run",   "label_plural": "Model Runs"},
+      {"kind": "dataset",     "label": "Dataset",     "label_plural": "Datasets"},
+      {"kind": "task",        "label": "Task",        "label_plural": "Tasks"},
+      {"kind": "team",        "label": "Team",        "label_plural": "Teams"}
+    ]
+  },
+  {
+    "name": "ifac",
+    "display_name": "IFAC",
+    "validator": "pipes.family.contrib.ifac.validators.IfacValidator",
+    "version": "0.1.0",
+    "kinds": [
+      {"kind": "project",     "label": "Use Case",  "label_plural": "Use Cases"},
+      {"kind": "project_run", "label": "Scenario",  "label_plural": "Scenarios"},
+      {"kind": "model",       "label": "Tool",      "label_plural": "Tools"},
+      {"kind": "model_run",   "label": "Tool Run",  "label_plural": "Tool Runs"},
+      {"kind": "dataset",     "label": "Dataset",   "label_plural": "Datasets"}
+    ]
+  }
+]
 ```
 
-Contrib example (`contrib/ifac/registry.json`):
-
-```json
-{
-  "family": "ifac",
-  "display_name": "IFACT",
-  "description": "Validator contributed by the IFACT modeling team.",
-  "validator": "pipes.family.contrib.ifac.validators.IfacValidator",
-  "kinds": [
-    {"kind": "project",  "label": "Project",  "label_plural": "Projects"},
-    {"kind": "model",    "label": "Model",    "label_plural": "Models"},
-    {"kind": "dataset",  "label": "Dataset",  "label_plural": "Datasets"}
-  ]
-}
-```
+To add a new family, append a new entry to this array and run `sync_families`.
 
 ### 4. `sync_families` Management Command
 
-Scans every subdirectory of `pipes/family/contrib/` for a `registry.json` and upserts
+Reads `pipes/family/contrib/registry.json` (the consolidated array) and upserts
 `Family` and `FamilyKind` rows.
 
 | Situation | Action |
@@ -246,9 +246,7 @@ the only kind currently supported for config intake.
 - `FamilyKind` is the source of truth for valid `(family, kind)` pairs and their display labels.
   `get_kind_label(family, kind)` resolves display labels in views and templates.
 - `sync_families` runs at deploy time and is idempotent — safe to run multiple times.
-- Adding a new validator family requires only a new directory under `pipes/family/contrib/`
-  with `registry.json`, schemas, and a validator class. No changes to any other app.
-- The `kind` vocabulary for the default family: `project`, `project_run`, `model`,
-  `model_run`, `dataset`, `task`, `team`.
-- Contributors add a new contrib family by creating a sibling directory under
-  `pipes/family/contrib/` and running `sync_families`.
+- Adding a new validator family requires: appending an entry to `pipes/family/contrib/registry.json`, creating a new subdirectory under `pipes/family/contrib/` with schemas and a validator class, and running `sync_families`. No changes to any other app.
+- The `kind` vocabulary for the default family: `project`, `project_run`, `model`, `model_run`, `dataset`, `task`, `team`.
+- The `kind` vocabulary for the ifac family: `project` (Use Case), `project_run` (Scenario), `model` (Tool), `model_run` (Tool Run), `dataset`.
+- `sync_families` now reads a single `contrib/registry.json` array instead of scanning subdirectories for individual `registry.json` files.

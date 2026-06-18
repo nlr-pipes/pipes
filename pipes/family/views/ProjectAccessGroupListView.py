@@ -38,7 +38,7 @@ class ProjectAccessGroupListView(LoginRequiredMixin, View):
             for gb in group_bindings
         ]
 
-        return render(request, 'project/project-access-groups.html', {
+        return render(request, 'project-access-groups.html', {
             'entity': entity,
             'family': entity.family,
             'kind': entity.kind,

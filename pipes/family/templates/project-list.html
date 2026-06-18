@@ -4,7 +4,7 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-      <li class="breadcrumb-item active" aria-current="page">{{ kind|capfirst }}s</li>
+      <li class="breadcrumb-item active" aria-current="page">{{ kind_labels.project|default:"Projects" }}</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
@@ -18,15 +18,15 @@
 
   <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
-      <h4 class="mb-1 fw-semibold">My {{ kind|capfirst }}s</h4>
-      <p class="text-muted small mb-0">{{ kind|capfirst }}s you created or have access to through your groups.</p>
+      <h4 class="mb-1 fw-semibold">My {{ kind_labels.project|default:"Projects" }}</h4>
+      <p class="text-muted small mb-0">{{ kind_labels.project|default:"Projects" }} you created or have access to through your groups.</p>
     </div>
     <div class="d-flex gap-2">
-      <a href="{% url 'myspace_config_record_create' %}" class="btn" style="background-color:#0079C2;color:#fff;">
-        <i class="fa-solid fa-file-code me-1"></i>Create via Config
+      <a href="{% url 'myspace_config_record_create' %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
+        <i class="fa-solid fa-plus me-1"></i>From Config
       </a>
-      <a href="{% url 'diagram_record_create' %}" class="btn btn-outline-secondary">
-        <i class="fa-solid fa-diagram-project me-1"></i>Create via Diagram
+      <a href="{% url 'diagram_record_create' %}" class="btn btn-sm btn-outline-secondary">
+        <i class="fa-solid fa-plus me-1"></i>From Diagram
       </a>
     </div>
   </div>
@@ -51,18 +51,18 @@
       <table class="table table-hover mb-0" style="table-layout:fixed;width:100%;">
         <colgroup>
           <col style="width:22%">
-          <col style="width:28%">
-          <col style="width:16%">
+          <col style="width:12%">
+          <col style="width:26%">
           <col style="width:18%">
-          <col style="width:16%">
+          <col style="width:22%">
         </colgroup>
         <thead class="table-light">
           <tr>
             <th scope="col" class="ps-4">Name</th>
+            <th scope="col">Family</th>
             <th scope="col">Title</th>
             <th scope="col">Owner</th>
             <th scope="col">Schedule</th>
-            <th scope="col">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -72,23 +72,12 @@
             <td class="ps-4 fw-medium text-truncate">
               <a href="{% if overview_url %}{{ overview_url }}{% else %}#{% endif %}">{{ entity.current_version.metadata.name|default:entity.name }}</a>
             </td>
+            <td class="text-muted small">{{ entity.family|default:"—" }}</td>
             <td class="text-muted small text-truncate">{{ entity.current_version.metadata.title|default:"—" }}</td>
             <td class="text-muted small text-truncate">
               {{ entity.current_version.metadata.owner.first_name }} {{ entity.current_version.metadata.owner.last_name }}
             </td>
             <td class="text-muted small">{{ entity.current_version.metadata.scheduled_start|default:"—"|slice:":10" }} – {{ entity.current_version.metadata.scheduled_end|default:"—"|slice:":10" }}</td>
-            <td class="small">
-              <div class="d-flex flex-wrap gap-3">
-                {% if entity.latest_config %}
-                  <a href="{% url 'myspace_config_record_create' %}?id={{ entity.latest_config.pk }}" class="" style="font-size:0.85rem;color:#0079C2;text-decoration:underline;">
-                    <i class="fa-solid fa-eye fa-sm me-1"></i>Config
-                  </a>
-                {% endif %}
-                <a href="{% url 'entity_pipeline' entity.pk %}" class="" style="font-size:0.85rem;color:#0079C2;text-decoration:underline;">
-                  <i class="fa-solid fa-eye fa-sm me-1"></i>Pipeline
-                </a>
-              </div>
-            </td>
           </tr>
           {% endfor %}
         </tbody>
@@ -131,10 +120,10 @@
     <div class="card-body text-center py-5">
       <i class="fa-regular fa-folder-open fa-2x text-muted mb-3"></i>
       {% if q %}
-        <p class="text-muted mb-3">No {{ kind }}s match "<strong>{{ q }}</strong>".</p>
+        <p class="text-muted mb-3">No {{ kind_labels.project|default:"Projects" }} match "<strong>{{ q }}</strong>".</p>
         <a href="{% url 'project_list' %}" class="btn btn-outline-secondary">Clear search</a>
       {% else %}
-        <p class="text-muted mb-3">No {{ kind }}s found.</p>
+        <p class="text-muted mb-3">No {{ kind_labels.project|default:"Projects" }} found.</p>
       {% endif %}
     </div>
     {% endif %}

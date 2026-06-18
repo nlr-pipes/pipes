@@ -1,7 +1,7 @@
 # ADR 0005 — Config and Diagram Intake
 
 **Date:** 2026-05-12
-**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2), 2026-06-15
+**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2), 2026-06-15, 2026-06-18
 **Status:** Accepted
 
 ---
@@ -95,18 +95,21 @@ Two distinct actions on the creation/edit page:
   **redirects directly to the new project's overview page** (`/project/<pk>/overview/`).
   On failure, returns inline errors and the record remains `VALIDATED`.
 
-The UI uses a standard Django form POST to the `ConfigRecordCreateView`. No AJAX; the view
-handles both actions and redirects on success. The REST API is a separate code path used by
-external clients only (see REST API section below).
+The UI uses two separate views:
 
-#### Config Record Page — Actions and Note
+- **`ConfigRecordCreateView`** (`GET/POST /myspace/configs/create/`) — minimal create-only form. Accepts name, format, and optional content. On POST, creates a `ConfigRecord` with `status=DRAFT` and redirects immediately to `ConfigRecordUpdateView`. No validation or submission happens here.
+- **`ConfigRecordUpdateView`** (`GET/POST /myspace/configs/<id>/`) — full editor for an existing record. Handles `action=save` (validate/draft) and `action=submit` (entity creation). Requires at least `Contributor` role for save, `Editor` role for submit. Returns 403 if the user lacks access (IDOR guard via `user_has_role_on_object`).
 
-The config record create/edit page header has two buttons: **← Back** (always) and an
-**Actions dropdown** (shown when a record exists) with sections:
+No AJAX; both views use standard Django form POST and redirect on success. The REST API is a separate code path used by external clients only (see REST API section below).
 
-- **Project** — Go to Project (shown when `linked_entity` exists; links to project overview)
-- **Access** — Manage Access (Admin only; opens collaborators modal)
-- **Danger Zone** — Delete Config (non-SUBMITTED records only; opens delete modal)
+#### Config Record Update Page — Actions and Note
+
+The config record update page header shows:
+
+- **Go to [Project]** button (shown when `linked_entity` exists; links to project overview; uses `kind_labels_singular.project` for family-aware label)
+- **Actions dropdown** with sections:
+  - **Access** — Manage Access (Admin only; opens collaborators modal)
+  - **Danger Zone** — Delete Config (non-SUBMITTED records only; opens delete modal)
 
 `linked_entity` is resolved as `record.entities.filter(kind='project').first()` — always
 the project entity, not an arbitrary first entity.
@@ -378,19 +381,18 @@ Unauthenticated requests return `401`.
 
 ```
 # Web UI
-GET  /myspace/config/              → ConfigRecord listing
-GET  /myspace/config/create/       → Create page (family selector + CodeMirror editor)
-POST /myspace/config/create/save   → Save & Validate (Django form POST)
-POST /myspace/config/create/submit → Submit (Django form POST)
-GET  /myspace/config/<id>/         → Detail / edit page
-POST /myspace/config/<id>/save     → Save & Validate existing record
-POST /myspace/config/<id>/submit   → Submit existing VALIDATED record
+GET  /myspace/configs/             → ConfigRecord listing (ConfigRecordListView)
+GET  /myspace/configs/create/      → Create page — name/format/content only (ConfigRecordCreateView)
+POST /myspace/configs/create/      → Create ConfigRecord, redirect to update view
+GET  /myspace/configs/<id>/        → Update page — full editor (ConfigRecordUpdateView)
+POST /myspace/configs/<id>/        → Save & Validate (action=save) or Submit (action=submit)
+GET  /catalog/configs/             → Catalog ConfigRecord listing
+GET  /catalog/configs/create/      → Catalog create page
+GET  /catalog/configs/<id>/        → Catalog update page
 
 # REST API
 POST /api/config/submit/             → Save + validate + create entities (atomic)
 POST /api/config/validate/           → Validate only, no persistence
-GET  /api/config/                    → List ConfigRecords (authenticated)
-GET  /api/config/<id>/               → Retrieve ConfigRecord (authenticated)
 ```
 
 ---

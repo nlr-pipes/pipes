@@ -14,6 +14,7 @@ class DiagramRecordListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         user = self.request.user
+        family = self.request.session.get('active_family', 'default')
         ct_diagram = ContentType.objects.get_for_model(DiagramRecord)
 
         explicit_ids = UserResourceBinding.objects.filter(
@@ -24,7 +25,8 @@ class DiagramRecordListView(LoginRequiredMixin, ListView):
         inferred_ids = self._inferred_diagram_ids(user)
 
         return DiagramRecord.objects.filter(
-            Q(pk__in=explicit_ids) | Q(pk__in=inferred_ids)
+            Q(pk__in=explicit_ids) | Q(pk__in=inferred_ids),
+            family=family,
         ).distinct().order_by('-created_at')
 
     def _inferred_diagram_ids(self, user):

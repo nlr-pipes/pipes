@@ -10,7 +10,7 @@ from pipes.domain.models import Entity
 
 class ProjectListView(LoginRequiredMixin, ListView):
     model = Entity
-    template_name = 'project/project-list.html'
+    template_name = 'project-list.html'
     context_object_name = 'entities'
     paginate_by = 50
 
@@ -30,7 +30,6 @@ class ProjectListView(LoginRequiredMixin, ListView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx['family'] = self.request.session.get('active_family', 'default')
         ctx['kind'] = 'project'
         ctx['q'] = self.request.GET.get('q', '')
 

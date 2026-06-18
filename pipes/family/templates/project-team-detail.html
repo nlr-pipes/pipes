@@ -11,16 +11,16 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-      <li class="breadcrumb-item"><a href="{{ list_url }}">{{ entity.kind|capfirst }}s</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project[{{ entity.pk }}]</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'project_team_list' entity.pk %}">Teams</a></li>
-      <li class="breadcrumb-item active" aria-current="page">Team[{{ team_entity.pk }}]</li>
+      <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.project|default:"Projects" }}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_team_list' entity.pk %}">{{ kind_labels.team|default:"Teams" }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ kind_labels_singular.team|default:"Team" }}[{{ team_entity.pk }}]</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
 
 {% block left_sidebar %}
-  {% include "project/project-left-sidebar.html" %}
+  {% include "project-left-sidebar.html" %}
 {% endblock left_sidebar %}
 
 {% block content %}

@@ -51,7 +51,7 @@ class ProjectTeamListView(LoginRequiredMixin, View):
 
         teams.sort(key=lambda t: t['name'])
 
-        return render(request, 'project/project-team-list.html', {
+        return render(request, 'project-team-list.html', {
             'entity': entity,
             'family': entity.family,
             'kind': entity.kind,

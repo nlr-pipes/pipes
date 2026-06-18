@@ -12,7 +12,18 @@ def active_family_context(request):
     )
     if family is None:
         return {}
+    kinds = family.kinds.all()
+    kind_labels = {
+        fk.kind: fk.label_plural or fk.label or fk.kind.capitalize()
+        for fk in kinds
+    }
+    kind_labels_singular = {
+        fk.kind: fk.label or fk.kind.capitalize()
+        for fk in kinds
+    }
     return {
         'active_family': family,
         'all_families': Family.objects.all().order_by('display_name'),
+        'kind_labels': kind_labels,
+        'kind_labels_singular': kind_labels_singular,
     }

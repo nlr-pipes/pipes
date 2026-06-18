@@ -6,6 +6,7 @@ from pipes.family.apis.PipelineMetadataAPI import PipelineMetadataAPI
 from pipes.family.apis.ProjectRunLoadAPI import ProjectRunLoadAPI
 from pipes.family.apis.ProjectRunSaveAPI import ProjectRunSaveAPI
 from pipes.family.views import (
+    SetFamilyView,
     ProjectAccessGroupListView,
     ProjectAccessRoleListView,
     ProjectDeleteView,
@@ -24,6 +25,8 @@ from pipes.family.views import (
 
 
 urlpatterns = [
+    path("set-family/", SetFamilyView.as_view(), name="set_family"),
+
     path("api/pipeline/<int:project_pk>/",
          PipelineLoadAPI.as_view(), name="api_pipeline_load"),
     path("api/pipeline/<int:project_pk>/save/",

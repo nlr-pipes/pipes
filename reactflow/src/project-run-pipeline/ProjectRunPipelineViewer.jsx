@@ -18,7 +18,7 @@ import AttributePanel from '../common/AttributePanel';
 
 const nodeTypes = { model: ModelNode };
 
-function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, runMeta }) {
+function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, toolbarEl, runMeta }) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [selectedNode, setSelectedNode] = useState(null);
@@ -26,6 +26,7 @@ function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelE
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const attrRootRef = useRef(null);
+  const toolbarRootRef = useRef(null);
   const { toObject, setViewport } = useReactFlow();
 
   useEffect(() => {
@@ -99,22 +100,25 @@ function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelE
     attrRootRef.current.render(panel);
   }, [selectedNode, selectedEdge, attrPanelEl]);
 
+  useEffect(() => {
+    if (!toolbarEl) return;
+    if (!toolbarRootRef.current) {
+      toolbarRootRef.current = createRoot(toolbarEl);
+    }
+    toolbarRootRef.current.render(
+      <button
+        className={`btn btn-sm ${isDirty ? 'btn-warning' : 'btn-outline-secondary'}`}
+        style={{ fontSize: '0.78rem', minWidth: '72px', marginLeft: 'auto', borderRadius: 0, border: 'none', borderLeft: '1px solid #dee2e6', alignSelf: 'stretch' }}
+        onClick={handleSave}
+        disabled={!isDirty || saving}
+      >
+        {saving ? 'Saving…' : isDirty ? '· Unsaved' : 'Saved'}
+      </button>
+    );
+  }, [isDirty, saving, toolbarEl]);
+
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-      <div style={{
-        position: 'absolute', top: 10, left: 10, zIndex: 10,
-        display: 'flex', gap: '8px', alignItems: 'center',
-      }}>
-        <button
-          className="btn btn-sm"
-          style={{ background: '#0079C2', color: '#fff', minWidth: '80px' }}
-          onClick={handleSave}
-          disabled={!isDirty || saving}
-        >
-          {saving ? 'Saving…' : isDirty ? '● Save' : 'Save'}
-        </button>
-      </div>
-
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -134,7 +138,7 @@ function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelE
   );
 }
 
-export default function ProjectRunPipelineViewer({ canvasEl, attrPanelEl, runMeta }) {
+export default function ProjectRunPipelineViewer({ canvasEl, attrPanelEl, toolbarEl, runMeta }) {
   const loadUrl = canvasEl.dataset.loadUrl;
   const saveUrl = canvasEl.dataset.saveUrl;
   const csrfToken = canvasEl.dataset.csrfToken;
@@ -146,6 +150,7 @@ export default function ProjectRunPipelineViewer({ canvasEl, attrPanelEl, runMet
         saveUrl={saveUrl}
         csrfToken={csrfToken}
         attrPanelEl={attrPanelEl}
+        toolbarEl={toolbarEl}
         runMeta={runMeta}
       />
     </ReactFlowProvider>

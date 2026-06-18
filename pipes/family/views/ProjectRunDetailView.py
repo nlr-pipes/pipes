@@ -10,7 +10,7 @@ from pipes.domain.utils import downstream
 
 
 class ProjectRunDetailView(LoginRequiredMixin, TemplateView):
-    template_name = 'project/project-run-detail.html'
+    template_name = 'project-run-detail.html'
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

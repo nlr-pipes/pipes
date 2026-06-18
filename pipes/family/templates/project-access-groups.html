@@ -11,15 +11,15 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-      <li class="breadcrumb-item"><a href="{{ list_url }}">Projects</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project[{{ entity.pk }}]</a></li>
+      <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.project|default:"Projects" }}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
       <li class="breadcrumb-item active" aria-current="page">Access Groups</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
 
 {% block left_sidebar %}
-  {% include "project/project-left-sidebar.html" %}
+  {% include "project-left-sidebar.html" %}
 {% endblock left_sidebar %}
 
 {% block content %}
@@ -27,7 +27,7 @@
 
   <div class="mb-4">
     <h4 class="mb-1 fw-semibold">Access Groups</h4>
-    <p class="text-muted small mb-0">Groups with access to Project({{ entity.name }})</p>
+    <p class="text-muted small mb-0">Groups with access to {{ kind_labels_singular.project|default:"Project" }}({{ entity.name }})</p>
   </div>
 
   {% if groups %}
@@ -97,7 +97,7 @@
     </table>
   </div>
   {% else %}
-  <p class="text-muted small">No access groups are bound to this project.</p>
+  <p class="text-muted small">No access groups are bound to this {{ kind_labels_singular.project|default:"project" }}.</p>
   {% endif %}
 
 </div>

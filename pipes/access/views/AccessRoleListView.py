@@ -23,6 +23,7 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
         else:
             ctx['group_detail_url_name'] = 'access_group_detail'
         user = self.request.user
+        family = self.request.session.get('active_family', 'default')
         project_ct = ContentType.objects.get_for_model(Entity)
 
         rows = []
@@ -38,7 +39,7 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
                 for e in Entity.objects.filter(
                     pk__in=[b.object_id for b in direct_bindings],
                     kind='project',
-                    family='default',
+                    family=family,
                 )
             }
             for b in direct_bindings:
@@ -66,7 +67,7 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
                 for e in Entity.objects.filter(
                     pk__in=[b.object_id for b in group_bindings],
                     kind='project',
-                    family='default',
+                    family=family,
                 )
             }
             membership_role = {

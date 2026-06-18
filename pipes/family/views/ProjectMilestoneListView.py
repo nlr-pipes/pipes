@@ -16,11 +16,12 @@ def _normalize_date(value):
 
 
 class ProjectMilestoneListView(LoginRequiredMixin, TemplateView):
-    template_name = 'project/project-milestone-list.html'
+    template_name = 'project-milestone-list.html'
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        entities = self._accessible_entities()
+        family = self.request.session.get('active_family', 'default')
+        entities = self._accessible_entities(family)
         milestones = []
         for entity in entities:
             v = entity.current_version
@@ -44,15 +45,15 @@ class ProjectMilestoneListView(LoginRequiredMixin, TemplateView):
             key=lambda x: (x['date'], x['entity_name']),
             reverse=True,
         )
-        ctx['family'] = 'default'
+        ctx['family'] = family
         ctx['kind'] = 'project'
         ctx['entity'] = None
         return ctx
 
-    def _accessible_entities(self):
+    def _accessible_entities(self, family):
         user = self.request.user
         if user.is_superuser:
-            return Entity.objects.filter(family='default', kind='project')
+            return Entity.objects.filter(family=family, kind='project')
         ct = ContentType.objects.get_for_model(Entity)
         urb_ids = UserResourceBinding.objects.filter(
             content_type=ct, user=user,
@@ -62,4 +63,4 @@ class ProjectMilestoneListView(LoginRequiredMixin, TemplateView):
             content_type=ct, group__in=user_groups,
         ).values_list('object_id', flat=True)
         combined_ids = set(urb_ids) | set(grb_ids)
-        return Entity.objects.filter(pk__in=combined_ids, family='default', kind='project')
+        return Entity.objects.filter(pk__in=combined_ids, family=family, kind='project')

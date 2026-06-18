@@ -49,35 +49,27 @@
       <p class="text-muted small mb-0">View or edit this configuration record.</p>
     </div>
     <div class="d-flex gap-2 align-items-center">
-      <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_list' %}{% else %}{% url 'myspace_config_record_list' %}{% endif %}" class="btn btn-outline-secondary">
-        <i class="fa-solid fa-arrow-left me-1"></i>Back
+      {% if linked_entity %}
+      <a href="{% url 'project_overview' linked_entity.pk %}" class="btn btn-sm btn-outline-secondary">
+        <i class="fa-solid fa-arrow-up-right-from-square me-1 fa-sm"></i>{{ kind_labels_singular.project|default:"Project" }}
       </a>
+      {% endif %}
       <div class="dropdown">
-        <button class="btn btn-outline-secondary dropdown-toggle" type="button"
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
                 data-bs-toggle="dropdown" aria-expanded="false">
-          <i class="fa-solid fa-gear me-1" style="color:#0079C2;"></i>Actions
+          <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
         </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:220px;">
-
-          {% if linked_entity %}
-          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">{{ kind_labels_singular.project|default:"Project" }}</h6></li>
-          <li>
-            <a class="dropdown-item" href="{% url 'project_overview' linked_entity.pk %}">
-              <i class="fa-solid fa-arrow-up-right-from-square me-2" style="color:#0079C2;"></i>Go to {{ kind_labels_singular.project|default:"Project" }}
-            </a>
-          </li>
-          <li><hr class="dropdown-divider"></li>
-          {% endif %}
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:220px;font-size:0.82rem;">
 
           <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Access</h6></li>
           <li>
             {% if is_admin %}
-            <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#collaboratorsModal">
-              <i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Manage Access
+            <a class="dropdown-item py-1" href="#" data-bs-toggle="modal" data-bs-target="#collaboratorsModal">
+              <i class="fa-solid fa-users me-2 fa-sm" style="color:#0079C2;"></i>Manage Access
             </a>
             {% else %}
-            <a class="dropdown-item disabled text-muted" href="#" tabindex="-1">
-              <i class="fa-solid fa-users me-2" style="color:#626D72;"></i>Manage Access
+            <a class="dropdown-item disabled text-muted py-1" href="#" tabindex="-1">
+              <i class="fa-solid fa-users me-2 fa-sm" style="color:#626D72;"></i>Manage Access
             </a>
             {% endif %}
           </li>
@@ -86,8 +78,8 @@
           <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
           <li>
-            <a class="dropdown-item text-danger" href="#" data-bs-toggle="modal" data-bs-target="#deleteModal">
-              <i class="fa-solid fa-trash me-2"></i>Delete Config
+            <a class="dropdown-item text-danger py-1" href="#" data-bs-toggle="modal" data-bs-target="#deleteModal">
+              <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete Config
             </a>
           </li>
           {% endif %}

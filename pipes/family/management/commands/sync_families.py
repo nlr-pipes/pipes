@@ -22,27 +22,25 @@ class Command(BaseCommand):
             self.stdout.write(arrow)
 
     def handle(self, *args, **options):
-        contrib_dir = os.path.join(
+        registry_path = os.path.join(
             os.path.dirname(
                 os.path.dirname(
                     os.path.dirname(os.path.abspath(__file__))
                 )
             ),
             'contrib',
+            'registry.json',
         )
         total_families = total_kinds = 0
 
-        for entry_name in sorted(os.listdir(contrib_dir)):
-            entry_path = os.path.join(contrib_dir, entry_name)
-            json_path = os.path.join(entry_path, 'registry.json')
-            if not os.path.isdir(entry_path) or not os.path.isfile(json_path):
-                continue
-            with open(json_path) as f:
-                try:
-                    data = json.load(f)
-                except json.JSONDecodeError:
-                    self._line('family ', entry_name, 'skipped', 'invalid JSON', warning=True)
-                    continue
+        with open(registry_path) as f:
+            try:
+                entries = json.load(f)
+            except json.JSONDecodeError:
+                self.stdout.write(self.style.ERROR('registry.json: invalid JSON'))
+                return
+
+        for data in entries:
             if 'name' not in data:
                 continue
 

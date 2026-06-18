@@ -9,7 +9,7 @@ from pipes.domain.models import Entity
 
 
 class ProjectPipelineView(LoginRequiredMixin, TemplateView):
-    template_name = 'project/project-pipeline.html'
+    template_name = 'project-pipeline.html'
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

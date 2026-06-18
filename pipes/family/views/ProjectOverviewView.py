@@ -47,4 +47,4 @@ class ProjectOverviewView(LoginRequiredMixin, View):
                 })
             ctx['descendants_by_kind'] = descendants_by_kind
 
-        return render(request, 'project/project-overview.html', ctx)
+        return render(request, 'project-overview.html', ctx)

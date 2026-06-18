@@ -9,35 +9,30 @@ from pipes.domain.models import Entity
 from pipes.domain.utils import downstream
 
 
-class ProjectModelDetailView(LoginRequiredMixin, View):
+class ProjectTeamDetailView(LoginRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         project = get_object_or_404(Entity, pk=kwargs['project_pk'])
         if not request.user.is_superuser and not user_has_role_on_object(request.user, project, min_level=1):
             raise PermissionDenied
 
-        model = get_object_or_404(
-            downstream(project).filter(kind='model'),
-            pk=kwargs['model_pk'],
+        team = get_object_or_404(
+            downstream(project).filter(kind='team'),
+            pk=kwargs['team_pk'],
         )
 
-        meta = model.current_version.metadata if model.current_version else {}
+        meta = team.current_version.metadata if team.current_version else {}
 
-        affiliated_team = (
-            downstream(project)
-            .filter(
-                kind='team',
-                outgoing_relationships__target=model,
-                outgoing_relationships__label='affiliated',
-            )
-            .first()
+        affiliated_models = Entity.objects.filter(
+            incoming_relationships__source=team,
+            incoming_relationships__label='affiliated',
         )
 
-        return render(request, 'project/project-model-detail.html', {
+        return render(request, 'project-team-detail.html', {
             'entity': project,
             'family': project.family,
             'kind': project.kind,
             'list_url': reverse('project_list'),
-            'model_entity': model,
-            'model_meta': meta,
-            'affiliated_team': affiliated_team,
+            'team_entity': team,
+            'team_meta': meta,
+            'affiliated_models': affiliated_models,
         })

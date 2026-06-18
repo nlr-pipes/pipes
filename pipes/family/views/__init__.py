@@ -1,17 +1,15 @@
-from .project import (
-    ProjectAccessGroupListView,
-    ProjectAccessRoleListView,
-    ProjectDeleteView,
-    ProjectListView,
-    ProjectMilestoneListView,
-    ProjectModelDetailView,
-    ProjectModelListView,
-    ProjectOverviewView,
-    ProjectPipelineView,
-    ProjectRunDetailView,
-    ProjectRunListView,
-    ProjectTeamDetailView,
-    ProjectTeamListView,
-    ProjectTimelineView,
-)
 from .SetFamilyView import SetFamilyView
+from .ProjectAccessGroupListView import ProjectAccessGroupListView
+from .ProjectAccessRoleListView import ProjectAccessRoleListView
+from .ProjectDeleteView import ProjectDeleteView
+from .ProjectListView import ProjectListView
+from .ProjectMilestoneListView import ProjectMilestoneListView
+from .ProjectModelDetailView import ProjectModelDetailView
+from .ProjectModelListView import ProjectModelListView
+from .ProjectOverviewView import ProjectOverviewView
+from .ProjectPipelineView import ProjectPipelineView
+from .ProjectRunDetailView import ProjectRunDetailView
+from .ProjectRunListView import ProjectRunListView
+from .ProjectTeamDetailView import ProjectTeamDetailView
+from .ProjectTeamListView import ProjectTeamListView
+from .ProjectTimelineView import ProjectTimelineView

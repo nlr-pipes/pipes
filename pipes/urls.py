@@ -8,8 +8,6 @@ from wagtail.admin import urls as wagtailadmin_urls
 from wagtail import urls as wagtail_urls
 from wagtail.documents import urls as wagtaildocs_urls
 
-from pipes.family.views import SetFamilyView
-
 apipatterns = [
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularRedocView.as_view(url_name="schema"), name="api_docs"),
@@ -33,7 +31,6 @@ urlpatterns = [
     path("", include("pipes.config.urls")),
     path("", include("pipes.diagram.urls")),
     path("", include("pipes.family.urls")),
-    path("set-family/", SetFamilyView.as_view(), name="set_family"),
     ##
 ] + apipatterns
 

@@ -21,7 +21,8 @@ class MyspaceView(LoginRequiredMixin, TemplateView):
         context["doc_page"] = SideDoc.objects.live().filter(slug=self.doc_page_slug).first()
 
         user = self.request.user
-        entities = self._accessible_entities(user)
+        family = self.request.session.get('active_family', 'default')
+        entities = self._accessible_entities(user, family)
 
         context["total_projects"] = entities.count()
 
@@ -32,10 +33,10 @@ class MyspaceView(LoginRequiredMixin, TemplateView):
         context.update(self._milestones_context(entities))
         return context
 
-    def _accessible_entities(self, user):
+    def _accessible_entities(self, user, family):
         ct_entity = ContentType.objects.get_for_model(Entity)
         if user.is_superuser:
-            return Entity.objects.filter(family='default', kind='project')
+            return Entity.objects.filter(family=family, kind='project')
 
         direct_ids = UserResourceBinding.objects.filter(
             user=user, content_type=ct_entity,
@@ -47,7 +48,7 @@ class MyspaceView(LoginRequiredMixin, TemplateView):
         ).values_list('object_id', flat=True)
 
         return Entity.objects.filter(
-            family='default', kind='project',
+            family=family, kind='project',
         ).filter(
             Q(pk__in=direct_ids) | Q(pk__in=group_ids)
         ).distinct()

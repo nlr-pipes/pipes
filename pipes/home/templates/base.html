@@ -77,16 +77,16 @@
           {% if request.user.is_authenticated %}
           <div class="ms-auto d-flex align-items-center">
             <div class="dropdown">
-              <button class="btn btn-sm d-flex align-items-center gap-2 rounded-pill border px-3 py-1"
-                      style="font-size:0.8rem; background:#f8f9fa;"
+              <button class="btn btn-sm d-flex align-items-center gap-2 px-2 py-1"
+                      style="font-size:0.8rem; background:transparent;"
                       data-bs-toggle="dropdown" aria-expanded="false">
-                <i class="fa-solid fa-layer-group" style="color:#0079C2;"></i>
+                <i class="fa-solid fa-people-roof" style="color:#0079C2;"></i>
                 <span class="fw-semibold">{{ active_family.display_name }}</span>
                 <span class="text-muted" style="font-size:0.72rem;">v{{ active_family.version }}</span>
                 <i class="fa-solid fa-chevron-down" style="font-size:0.65rem;"></i>
               </button>
               <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width:210px;">
-                <li><span class="dropdown-header" style="font-size:0.7rem;letter-spacing:.06em;text-transform:uppercase;">Family</span></li>
+                <li><span class="dropdown-header" style="font-size:0.7rem;letter-spacing:.06em;text-transform:uppercase;">Family Options</span></li>
                 <li><hr class="dropdown-divider my-1"></li>
                 {% for fam in all_families %}
                 <li>

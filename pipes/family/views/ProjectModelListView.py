@@ -53,7 +53,7 @@ class ProjectModelListView(LoginRequiredMixin, View):
 
         models.sort(key=lambda m: m['name'])
 
-        return render(request, 'project/project-model-list.html', {
+        return render(request, 'project-model-list.html', {
             'entity': entity,
             'family': entity.family,
             'kind': entity.kind,

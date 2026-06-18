@@ -32,13 +32,14 @@ const nodeTypes = {
   task: TaskNode,
 };
 
-function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }) {
+function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, toolbarEl }) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [selectedNode, setSelectedNode] = useState(null);
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const attrRootRef = useRef(null);
+  const toolbarRootRef = useRef(null);
   const { toObject, setViewport } = useReactFlow();
 
   useEffect(() => {
@@ -102,22 +103,25 @@ function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }
     attrRootRef.current.render(panel);
   }, [selectedNode, attrPanelEl]);
 
+  useEffect(() => {
+    if (!toolbarEl) return;
+    if (!toolbarRootRef.current) {
+      toolbarRootRef.current = createRoot(toolbarEl);
+    }
+    toolbarRootRef.current.render(
+      <button
+        className={`btn btn-sm ${isDirty ? 'btn-warning' : 'btn-outline-secondary'}`}
+        style={{ fontSize: '0.78rem', minWidth: '72px', marginLeft: 'auto', borderRadius: 0, border: 'none', borderLeft: '1px solid #dee2e6', alignSelf: 'stretch' }}
+        onClick={handleSave}
+        disabled={!isDirty || saving}
+      >
+        {saving ? 'Saving…' : isDirty ? '· Unsaved' : 'Saved'}
+      </button>
+    );
+  }, [isDirty, saving, toolbarEl]);
+
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-      <div style={{
-        position: 'absolute', top: 10, left: 10, zIndex: 10,
-        display: 'flex', gap: '8px', alignItems: 'center',
-      }}>
-        <button
-          className="btn btn-sm"
-          style={{ background: '#0079C2', color: '#fff', minWidth: '80px' }}
-          onClick={handleSave}
-          disabled={!isDirty || saving}
-        >
-          {saving ? 'Saving…' : isDirty ? '● Save' : 'Save'}
-        </button>
-      </div>
-
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -136,7 +140,7 @@ function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl }
   );
 }
 
-export default function ProjectPipelineViewer({ canvasEl, attrPanelEl }) {
+export default function ProjectPipelineViewer({ canvasEl, attrPanelEl, toolbarEl }) {
   const loadUrl = canvasEl.dataset.loadUrl;
   const saveUrl = canvasEl.dataset.saveUrl;
   const csrfToken = canvasEl.dataset.csrfToken;
@@ -148,6 +152,7 @@ export default function ProjectPipelineViewer({ canvasEl, attrPanelEl }) {
         saveUrl={saveUrl}
         csrfToken={csrfToken}
         attrPanelEl={attrPanelEl}
+        toolbarEl={toolbarEl}
       />
     </ReactFlowProvider>
   );

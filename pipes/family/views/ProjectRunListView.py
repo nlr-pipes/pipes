@@ -43,7 +43,7 @@ class ProjectRunListView(LoginRequiredMixin, View):
             for run in run_entities
         ]
 
-        return render(request, 'project/project-run-list.html', {
+        return render(request, 'project-run-list.html', {
             'entity': entity,
             'family': entity.family,
             'kind': entity.kind,

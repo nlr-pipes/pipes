@@ -2,8 +2,8 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import ProjectPipelineViewer from './ProjectPipelineViewer';
 
-window.initProjectPipelineViewer = function(canvasEl, attrPanelEl) {
+window.initProjectPipelineViewer = function(canvasEl, attrPanelEl, toolbarEl) {
   if (!canvasEl) return;
   const root = createRoot(canvasEl);
-  root.render(<ProjectPipelineViewer canvasEl={canvasEl} attrPanelEl={attrPanelEl} />);
+  root.render(<ProjectPipelineViewer canvasEl={canvasEl} attrPanelEl={attrPanelEl} toolbarEl={toolbarEl} />);
 };

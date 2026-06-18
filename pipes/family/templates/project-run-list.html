@@ -11,23 +11,33 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-      <li class="breadcrumb-item"><a href="{{ list_url }}">Projects</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project[{{ entity.pk }}]</a></li>
-      <li class="breadcrumb-item active" aria-current="page">Project Runs</li>
+      <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.project|default:"Projects" }}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ kind_labels.project_run|default:"Project Runs" }}</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
 
 {% block left_sidebar %}
-  {% include "project/project-left-sidebar.html" %}
+  {% include "project-left-sidebar.html" %}
 {% endblock left_sidebar %}
 
 {% block content %}
 <div class="container-fluid px-4 my-4">
 
-  <div class="mb-4">
-    <h4 class="mb-1 fw-semibold">Project Runs</h4>
-    <p class="text-muted small mb-0">Project runs for Project({{ entity.name }})</p>
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h4 class="mb-1 fw-semibold">{{ kind_labels.project_run|default:"Project Runs" }}</h4>
+      <p class="text-muted small mb-0">{{ kind_labels.project_run|default:"Project Runs" }} for {{ kind_labels_singular.project|default:"Project" }}({{ entity.name }})</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'myspace_config_record_create' %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
+        <i class="fa-solid fa-plus me-1"></i>From Config
+      </a>
+      <a href="{% url 'entity_pipeline' entity.pk %}" class="btn btn-sm btn-outline-secondary">
+        <i class="fa-solid fa-plus me-1"></i>From Diagram
+      </a>
+    </div>
   </div>
 
   {% if project_runs %}
@@ -69,7 +79,7 @@
     </table>
   </div>
   {% else %}
-  <p class="text-muted small">No project runs yet.</p>
+  <p class="text-muted small">No {{ kind_labels.project_run|default:"project runs" }} yet.</p>
   {% endif %}
 
 </div>

@@ -87,7 +87,11 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
             content_type=ct_config,
         ).values_list('object_id', flat=True)
 
-        return ConfigRecord.objects.filter(
+        family = self.request.session.get('active_family', 'default')
+        qs = ConfigRecord.objects.filter(
             pk__in=accessible_ids,
             is_catalog=is_catalog,
         ).distinct().order_by('-created_at')
+        if section == 'myspace':
+            qs = qs.filter(family=family)
+        return qs

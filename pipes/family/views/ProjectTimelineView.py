@@ -179,7 +179,7 @@ class ProjectTimelineView(LoginRequiredMixin, View):
                     'is_past': m_end < today if m_end else False,
                 })
 
-        return render(request, 'project/project-timeline.html', {
+        return render(request, 'project-timeline.html', {
             'entity': entity,
             'family': entity.family,
             'kind': entity.kind,

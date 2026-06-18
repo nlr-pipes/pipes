@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/family.css' %}">
+  <style>
+    #projectrun-wrapper {
+      display: flex;
+      height: calc(100vh - 140px);
+      gap: 0;
+      margin-left: calc(var(--bs-gutter-x) * -.5);
+    }
+    #projectrun-canvas-col {
+      flex: 0 0 65%;
+      min-width: 0;
+      border-right: 1px solid #dee2e6;
+      display: flex;
+      flex-direction: column;
+    }
+    #projectrun-toolbar {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      padding: 0 10px 0 0;
+      min-height: 32px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #dee2e6;
+      flex-shrink: 0;
+    }
+    #projectrun-canvas {
+      flex: 1 1 0;
+      min-height: 0;
+      position: relative;
+    }
+    #projectrun-attr-panel {
+      flex: 0 0 35%;
+      min-width: 0;
+      overflow-y: auto;
+    }
+  </style>
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_list' %}">{{ kind_labels.project|default:"Projects" }}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_run_list' entity.pk %}">{{ kind_labels.project_run|default:"Project Runs" }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ kind_labels_singular.project_run|default:"Project Run" }}[{{ run_entity.pk }}]</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "project-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+  <div id="projectrun-wrapper">
+    <div id="projectrun-canvas-col">
+      <div id="projectrun-toolbar"></div>
+      <div
+        id="projectrun-canvas"
+        data-diagram-id="{{ diagram.pk }}"
+        data-load-url="{% url 'api_projectrun_load' run_entity.pk %}"
+        data-save-url="{% url 'api_projectrun_save' run_entity.pk %}"
+        data-csrf-token="{{ csrf_token }}"
+        data-run-name="{{ run_entity.name }}"
+      ></div>
+    </div>
+    <div id="projectrun-attr-panel"></div>
+  </div>
+  {{ run_entity.current_version.metadata|default:'{}'|json_script:"run-metadata" }}
+  <script src="{% static 'bundles/projectRunPipeline.js' %}"></script>
+  <script>
+    const runMeta = JSON.parse(document.getElementById('run-metadata').textContent);
+    window.initProjectRunPipelineViewer(
+      document.getElementById('projectrun-canvas'),
+      document.getElementById('projectrun-attr-panel'),
+      runMeta,
+      document.getElementById('projectrun-toolbar')
+    );
+  </script>
+{% endblock content %}

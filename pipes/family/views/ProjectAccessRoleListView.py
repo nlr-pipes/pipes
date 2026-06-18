@@ -57,7 +57,7 @@ class ProjectAccessRoleListView(LoginRequiredMixin, View):
 
         rows.sort(key=lambda r: (r['user'].email, r['access_path']))
 
-        return render(request, 'project/project-access-roles.html', {
+        return render(request, 'project-access-roles.html', {
             'entity': entity,
             'family': entity.family,
             'kind': entity.kind,
