@@ -1,4 +1,5 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db import IntegrityError
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.views import View
@@ -45,16 +46,20 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
             return render(request, 'config-record-create.html', ctx)
 
         family = request.session.get('active_family', 'default')
-        record = ConfigRecord.objects.create(
-            name=name,
-            data=content,
-            format=fmt,
-            family=family,
-            status=ConfigRecord.Status.DRAFT,
-            is_catalog=(section == 'catalog'),
-            created_by=request.user,
-            updated_by=request.user,
-        )
+        try:
+            record = ConfigRecord.objects.create(
+                name=name,
+                data=content,
+                format=fmt,
+                family=family,
+                status=ConfigRecord.Status.DRAFT,
+                is_catalog=(section == 'catalog'),
+                created_by=request.user,
+                updated_by=request.user,
+            )
+        except IntegrityError:
+            ctx['errors'] = [f'A config record named "{name}" already exists. Please choose a different name.']
+            return render(request, 'config-record-create.html', ctx)
 
         update_url_name = 'catalog_config_record_update' if section == 'catalog' else 'myspace_config_record_update'
         return redirect(reverse(update_url_name, kwargs={'pk': record.pk}))

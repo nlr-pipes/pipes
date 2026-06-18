@@ -3,6 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.urls import reverse as _reverse
 
+from pipes.access.models import AccessRole
 from pipes.config.models import ConfigRecord
 from pipes.family.models import Family
 
@@ -12,6 +13,7 @@ class ConfigRecordNoteDisplayTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='u', password='pass')
         self.client.force_login(self.user)
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
         Family.objects.get_or_create(
             name='default',
             defaults={'display_name': 'Default', 'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},

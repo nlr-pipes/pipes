@@ -2,12 +2,13 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction, IntegrityError
+from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, render, redirect
 from django.urls import reverse
 from django.views import View
 
 from pipes.access.models import AccessRole, UserResourceBinding
-from pipes.access.utils import collaborators_context
+from pipes.access.utils import collaborators_context, user_has_role_on_object
 from pipes.catalog.models import CatalogEntry
 from pipes.config.models import ConfigRecord
 from pipes.config.parser import parse_config_content
@@ -28,6 +29,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
 
     def get(self, request, pk, *args, **kwargs):
         record = get_object_or_404(ConfigRecord, pk=pk)
+        if not request.user.is_superuser and not user_has_role_on_object(request.user, record, min_level=1):
+            return HttpResponseForbidden('You do not have permission to view this config record.')
         section = _section_from_request(request)
         ctx = {
             'record': record,
@@ -47,6 +50,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
 
     def post(self, request, pk, *args, **kwargs):
         record = get_object_or_404(ConfigRecord, pk=pk)
+        if not request.user.is_superuser and not user_has_role_on_object(request.user, record, min_level=1):
+            return HttpResponseForbidden('You do not have permission to edit this config record.')
         section = _section_from_request(request)
         name = request.POST.get('name', '').strip()
         fmt = request.POST.get('format', 'TOML').strip().upper()
