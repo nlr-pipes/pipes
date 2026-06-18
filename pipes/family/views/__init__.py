@@ -14,3 +14,4 @@ from .project import (
     ProjectTeamListView,
     ProjectTimelineView,
 )
+from .SetFamilyView import SetFamilyView
