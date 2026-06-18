@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}{{ record.name }} | PIPES{% endblock title %}
 
@@ -17,6 +18,11 @@
   </nav>
 {% endblock sub_nav %}
 
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'vendor/codemirror/6.65.7/css/codemirror.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/configs.css' %}">
+{% endblock extra_styles %}
+
 {% block left_sidebar %}
   {% if section == 'catalog' %}
     {% include "catalog-left-sidebar.html" %}
@@ -28,26 +34,339 @@
 {% block content %}
 <div class="container-fluid px-4 my-4">
 
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h4 class="mb-1 fw-semibold">
+        {{ record.name }}
+        {% if record.status == 'SUBMITTED' %}
+          <span class="badge ms-2" style="background-color:#0079C2; font-size:0.65rem; vertical-align:middle;">Submitted</span>
+        {% elif record.status == 'VALIDATED' %}
+          <span class="badge ms-2" style="background-color:#7DA544; font-size:0.65rem; vertical-align:middle;">Validated</span>
+        {% else %}
+          <span class="badge bg-secondary ms-2" style="font-size:0.65rem; vertical-align:middle;">Draft</span>
+        {% endif %}
+      </h4>
+      <p class="text-muted small mb-0">View or edit this configuration record.</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+      <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_list' %}{% else %}{% url 'myspace_config_record_list' %}{% endif %}" class="btn btn-outline-secondary">
+        <i class="fa-solid fa-arrow-left me-1"></i>Back
+      </a>
+      <div class="dropdown">
+        <button class="btn btn-outline-secondary dropdown-toggle" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-gear me-1" style="color:#0079C2;"></i>Actions
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:220px;">
+
+          {% if linked_entity %}
+          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">{{ kind_labels_singular.project|default:"Project" }}</h6></li>
+          <li>
+            <a class="dropdown-item" href="{% url 'project_overview' linked_entity.pk %}">
+              <i class="fa-solid fa-arrow-up-right-from-square me-2" style="color:#0079C2;"></i>Go to {{ kind_labels_singular.project|default:"Project" }}
+            </a>
+          </li>
+          <li><hr class="dropdown-divider"></li>
+          {% endif %}
+
+          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Access</h6></li>
+          <li>
+            {% if is_admin %}
+            <a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#collaboratorsModal">
+              <i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Manage Access
+            </a>
+            {% else %}
+            <a class="dropdown-item disabled text-muted" href="#" tabindex="-1">
+              <i class="fa-solid fa-users me-2" style="color:#626D72;"></i>Manage Access
+            </a>
+            {% endif %}
+          </li>
+
+          {% if record.status != 'SUBMITTED' or record.note %}
+          <li><hr class="dropdown-divider"></li>
+          <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
+          <li>
+            <a class="dropdown-item text-danger" href="#" data-bs-toggle="modal" data-bs-target="#deleteModal">
+              <i class="fa-solid fa-trash me-2"></i>Delete Config
+            </a>
+          </li>
+          {% endif %}
+
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title" id="deleteModalLabel"><i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>Delete Config Record</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small">
+          Are you sure you want to delete <strong>{{ record.name }}</strong>? This action cannot be undone.
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <form method="post" action="{% if section == 'catalog' %}{% url 'catalog_config_record_delete' record.pk %}{% else %}{% url 'myspace_config_record_delete' record.pk %}{% endif %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger btn-sm"><i class="fa-solid fa-trash me-1"></i>Delete</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
   {% if record.note %}
   <div class="alert alert-warning alert-dismissible fade show d-flex align-items-start gap-2 mb-4" role="alert">
     <i class="fa-solid fa-triangle-exclamation mt-1 flex-shrink-0" style="color:#EE9521;"></i>
-    <div>
-      <strong>Project deleted:</strong> {{ record.note }}
-    </div>
+    <div><strong>Project deleted:</strong> {{ record.note }}</div>
     <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
   </div>
   {% endif %}
 
   {% if errors %}
-  <div class="alert alert-danger" role="alert">
-    <ul class="mb-0">
-      {% for error in errors %}
-      <li>{{ error }}</li>
-      {% endfor %}
+  <div class="alert alert-danger mb-4">
+    <h6 class="alert-heading mb-2"><i class="fa-solid fa-circle-exclamation me-1"></i>Please fix the following errors:</h6>
+    <ul class="mb-0 small ps-3">
+      {% for error in errors %}<li>{{ error }}</li>{% endfor %}
     </ul>
   </div>
   {% endif %}
 
-  <p class="text-muted">Update view — full template coming in Task 4.</p>
+  <form method="post" enctype="multipart/form-data" id="config-form">
+    {% csrf_token %}
+
+    <div class="row g-4">
+
+      <div class="col-lg-4">
+
+        <div class="mb-4">
+          <label class="form-label fw-medium small">Upload File</label>
+          <input type="file" class="d-none" id="id_config_file" name="config_file" accept=".toml,.json,.yaml,.yml">
+          <div class="file-upload-btn" id="file-upload-btn" onclick="document.getElementById('id_config_file').click()">
+            <i class="fa-solid fa-arrow-up-from-bracket me-2"></i>
+            <span id="file-upload-label">Choose a file&hellip;</span>
+          </div>
+          <div class="form-text">TOML, JSON, or YAML — auto-fills the editor.</div>
+        </div>
+
+        <div class="mb-4">
+          <label class="form-label fw-medium small">Format <span class="text-danger">*</span></label>
+          <div class="d-flex gap-2">
+            <input type="radio" class="fmt-radio" name="format" id="fmt_toml" value="TOML" {% if fmt == 'TOML' %}checked{% endif %} autocomplete="off">
+            <label class="fmt-tile" for="fmt_toml">
+              <i class="fa-solid fa-check fmt-check"></i>
+              <span {% if record.format == 'TOML' %}class="fmt-origin-text" title="Original format"{% endif %}>TOML</span>
+            </label>
+            <input type="radio" class="fmt-radio" name="format" id="fmt_json" value="JSON" {% if fmt == 'JSON' %}checked{% endif %} autocomplete="off">
+            <label class="fmt-tile" for="fmt_json">
+              <i class="fa-solid fa-check fmt-check"></i>
+              <span {% if record.format == 'JSON' %}class="fmt-origin-text" title="Original format"{% endif %}>JSON</span>
+            </label>
+            <input type="radio" class="fmt-radio" name="format" id="fmt_yaml" value="YAML" {% if fmt == 'YAML' %}checked{% endif %} autocomplete="off">
+            <label class="fmt-tile" for="fmt_yaml">
+              <i class="fa-solid fa-check fmt-check"></i>
+              <span {% if record.format == 'YAML' %}class="fmt-origin-text" title="Original format"{% endif %}>YAML</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <label for="id_name" class="form-label fw-medium small">Name <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="id_name" name="name"
+                 value="{{ name|default:'' }}" placeholder="e.g. Solar Integration Study" required
+                 {% if record.status == 'SUBMITTED' %}disabled{% endif %}>
+        </div>
+
+        <div class="row g-2 text-center mt-5">
+          <div class="col-6">
+            <button type="submit" name="action" value="save" class="action-tile w-100"
+                    {% if record.status == 'SUBMITTED' %}disabled{% endif %}>
+              <i class="fa-solid fa-floppy-disk action-tile-icon"></i>
+              <span class="action-tile-label">Save &amp; Validate Config</span>
+            </button>
+            <div class="action-tile-help">Save and validate project configuration data</div>
+          </div>
+          <div class="col-6">
+            {% if record.status == 'SUBMITTED' %}
+            <button type="submit" name="action" value="submit" class="action-tile action-tile-submit w-100" disabled title="Already submitted">
+            {% elif record.status != 'VALIDATED' %}
+            <button type="submit" name="action" value="submit" class="action-tile action-tile-submit w-100" disabled title="Save and validate first">
+            {% else %}
+            <button type="submit" name="action" value="submit" class="action-tile action-tile-submit w-100">
+            {% endif %}
+              <i class="fa-solid fa-paper-plane action-tile-icon"></i>
+              <span class="action-tile-label">Submit &amp; Create {{ kind_labels_singular.project|default:"Project" }}</span>
+            </button>
+            <div class="action-tile-help">Submit and create a new {{ kind_labels_singular.project|default:"project" }} from this config</div>
+          </div>
+        </div>
+
+        <hr class="my-5">
+        <div class="mb-1">
+          <h6 class="fw-semibold mb-0"><i class="fa-solid fa-users me-2"></i>Collaborators</h6>
+        </div>
+        <p class="text-muted small mb-3">People granted access to view or edit this configuration record.</p>
+        {% if collaborator_rows %}
+        <div class="table-responsive">
+          <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
+            <thead>
+              <tr>
+                <th scope="col">Email</th>
+                <th scope="col">Full Name</th>
+                <th scope="col">Group</th>
+                <th scope="col">Role</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in collaborator_rows %}
+              <tr>
+                <td>{{ row.user.email }}</td>
+                <td>{{ row.user.get_full_name|default:"—" }}</td>
+                <td>{{ row.group.name|default:"—" }}</td>
+                <td>
+                  {% with rn=row.role.name %}
+                  <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Owner' or rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">{{ rn }}</span>
+                  {% endwith %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0">No collaborators yet.</p>
+        {% endif %}
+        {% if not is_admin %}
+        <p class="text-muted small mt-2 mb-0">Only Admins can manage collaborators.</p>
+        {% endif %}
+
+      </div>
+
+      <div class="col-lg-8">
+        <label class="form-label fw-medium small">Configuration Content <span class="text-danger">*</span></label>
+        <textarea id="id_content" name="content" class="form-control" style="display:none;">{{ content|default:'' }}</textarea>
+        <div id="codemirror-editor"></div>
+        <div class="form-text mt-1">Paste your config here, or upload a file on the left to populate this editor.</div>
+      </div>
+
+    </div>
+  </form>
+
+  {% if is_admin %}
+  <div class="modal fade" id="collaboratorsModal" tabindex="-1" aria-labelledby="collaboratorsModalLabel" aria-hidden="true"
+       x-data="{ changed: false }"
+       @htmx:after-request.window="changed = true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:520px;">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-semibold" id="collaboratorsModalLabel">
+            <i class="fa-solid fa-users me-2"></i>Collaborators
+          </h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          {% include "partials/collaborators.html" %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    document.getElementById('collaboratorsModal').addEventListener('hidden.bs.modal', function () {
+      const el = this;
+      if (el._x_dataStack && el._x_dataStack[0].changed) {
+        window.location.reload();
+      }
+    });
+  </script>
+  {% endif %}
+
 </div>
 {% endblock content %}
+
+{% block right_sidebar %}{% endblock right_sidebar %}
+
+{% block extra_scripts %}
+  <script src="{% static 'vendor/codemirror/6.65.7/js/codemirror.min.js' %}"></script>
+  <script src="{% static 'vendor/codemirror/6.65.7/js/mode.toml.min.js' %}"></script>
+  <script src="{% static 'vendor/codemirror/6.65.7/js/mode.javascript.min.js' %}"></script>
+  <script src="{% static 'vendor/codemirror/6.65.7/js/mode.yaml.min.js' %}"></script>
+  <script>
+    const textarea = document.getElementById('id_content');
+    const modeMap = { TOML: 'toml', JSON: 'application/json', YAML: 'yaml' };
+    function getSelectedFormat() {
+      const checked = document.querySelector('input[name="format"]:checked');
+      return checked ? checked.value : 'TOML';
+    }
+    function contentMatchesFormat(content, fmt) {
+      const s = content.trimStart();
+      if (fmt === 'JSON') { try { JSON.parse(content); return true; } catch (e) { return false; } }
+      if (fmt === 'TOML') { return !(s.startsWith('{') || s.startsWith('[')); }
+      if (fmt === 'YAML') { return !(s.startsWith('{') || s.startsWith('[')); }
+      return true;
+    }
+    function resolveMode(fmt, content) {
+      return contentMatchesFormat(content, fmt) ? (modeMap[fmt] || 'toml') : 'null';
+    }
+    const isSubmitted = {% if record.status == 'SUBMITTED' %}true{% else %}false{% endif %};
+    const editor = CodeMirror(document.getElementById('codemirror-editor'), {
+      value: "{{ content|default:''|escapejs }}",
+      mode: resolveMode(getSelectedFormat(), "{{ content|default:''|escapejs }}"),
+      lineNumbers: true,
+      indentWithTabs: false,
+      tabSize: 2,
+      lineWrapping: true,
+      theme: 'default',
+      readOnly: isSubmitted,
+    });
+    function fitEditorToFooter() {
+      const cmEl = document.querySelector('#codemirror-editor .CodeMirror');
+      const footer = document.querySelector('footer');
+      if (!cmEl || !footer) return;
+      const top = cmEl.getBoundingClientRect().top + window.scrollY;
+      const footerTop = footer.getBoundingClientRect().top + window.scrollY;
+      const height = Math.max(200, footerTop - top - 24);
+      cmEl.style.height = height + 'px';
+      editor.setSize(null, height);
+    }
+    fitEditorToFooter();
+    window.addEventListener('resize', fitEditorToFooter);
+    document.querySelectorAll('input[name="format"]').forEach(function(radio) {
+      radio.addEventListener('change', function() {
+        editor.setOption('mode', resolveMode(this.value, editor.getValue()));
+      });
+    });
+    document.getElementById('config-form').addEventListener('submit', function() {
+      textarea.value = editor.getValue();
+    });
+    document.getElementById('id_config_file').addEventListener('change', function() {
+      const label = document.getElementById('file-upload-label');
+      const btn = document.getElementById('file-upload-btn');
+      if (this.files[0]) {
+        label.textContent = this.files[0].name;
+        btn.classList.add('file-upload-btn-selected');
+      } else {
+        label.innerHTML = 'Choose a file&hellip;';
+        btn.classList.remove('file-upload-btn-selected');
+      }
+      const file = this.files[0];
+      if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+      const extMap = { toml: 'TOML', json: 'JSON', yaml: 'YAML', yml: 'YAML' };
+      if (extMap[ext]) {
+        const radio = document.querySelector(`input[name="format"][value="${extMap[ext]}"]`);
+        if (radio) radio.checked = true;
+      }
+      const nameInput = document.getElementById('id_name');
+      if (!nameInput.value) { nameInput.value = file.name.replace(/\.[^/.]+$/, ''); }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        editor.setValue(e.target.result);
+        editor.setOption('mode', resolveMode(getSelectedFormat(), e.target.result));
+      };
+      reader.readAsText(file);
+    });
+  </script>
+{% endblock extra_scripts %}

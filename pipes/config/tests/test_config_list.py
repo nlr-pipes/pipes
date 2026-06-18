@@ -17,7 +17,7 @@ class ConfigRecordListViewTest(TestCase):
         self.outsider = User.objects.create_user(username='outsider', password='pass')
 
     def _make_config(self, user, status=ConfigRecord.Status.DRAFT):
-        return ConfigRecord.objects.create(name='cfg', format='TOML', created_by=user, status=status)
+        return ConfigRecord.objects.create(name='cfg', format='TOML', family='default', created_by=user, status=status)
 
     def _bind_user(self, user, obj, role_name):
         role = AccessRole.objects.get(name=role_name)
