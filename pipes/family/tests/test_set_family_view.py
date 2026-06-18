@@ -42,3 +42,8 @@ class SetFamilyViewTest(TestCase):
         self.client.login(username='u1', password='pass')
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 405)
+
+    def test_ignores_external_referer(self):
+        self.client.login(username='u1', password='pass')
+        response = self.client.post(self.url, {'family': 'ifac'}, HTTP_REFERER='https://evil.com/steal')
+        self.assertRedirects(response, '/', fetch_redirect_response=False)
