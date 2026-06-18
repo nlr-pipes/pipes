@@ -4,6 +4,8 @@ from django.views.generic import ListView
 
 from pipes.access.models import GroupResourceBinding, UserResourceBinding
 from pipes.config.models import ConfigRecord
+from pipes.domain.models import Entity
+from pipes.family.models import FamilyKind
 
 
 def _section_from_request(request):
@@ -37,6 +39,40 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
             groups_by_record.setdefault(b.object_id, []).append(b.group)
         for record in records:
             record.collaborator_groups = groups_by_record.get(record.pk, [])
+
+        # Derive anchor from entities M2M — most specific kind wins
+        # Priority: project_run / model / model_run > project (need project for URL context)
+        ANCHOR_PRIORITY = {'project': 0, 'project_run': 1, 'model': 2, 'model_run': 3}
+        through = ConfigRecord.entities.through
+        links = through.objects.filter(
+            configrecord_id__in=record_pks,
+        ).select_related('entity')
+        entities_by_record = {}
+        for link in links:
+            entities_by_record.setdefault(link.configrecord_id, []).append(link.entity)
+
+        # Bulk-fetch kind labels for all (family, kind) pairs present
+        family_kind_pairs = {(e.family, e.kind) for ents in entities_by_record.values() for e in ents}
+        kind_labels = {
+            (fk.family, fk.kind): fk.label
+            for fk in FamilyKind.objects.filter(
+                family__in={p[0] for p in family_kind_pairs},
+                kind__in={p[1] for p in family_kind_pairs},
+            )
+        }
+
+        for record in records:
+            entities = entities_by_record.get(record.pk, [])
+            project = next((e for e in entities if e.kind == 'project'), None)
+            candidates = [e for e in entities if e.kind in ANCHOR_PRIORITY]
+            anchor = min(candidates, key=lambda e: ANCHOR_PRIORITY[e.kind], default=None)
+            record.anchor_entity = anchor
+            record.anchor_project = project
+            if anchor:
+                anchor.kind_label = kind_labels.get(
+                    (anchor.family, anchor.kind),
+                    anchor.kind.replace('_', ' ').title(),
+                )
 
         return ctx
 
