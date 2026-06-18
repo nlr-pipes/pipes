@@ -12,9 +12,9 @@
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
       <li class="breadcrumb-item"><a href="{{ list_url }}">{{ entity.kind|capfirst }}s</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project({{ entity.name }})</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project[{{ entity.pk }}]</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_model_list' entity.pk %}">Models</a></li>
-      <li class="breadcrumb-item active" aria-current="page">Model({{ model_meta.name }})</li>
+      <li class="breadcrumb-item active" aria-current="page">Model[{{ model_entity.pk }}]</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
@@ -44,19 +44,19 @@
       </colgroup>
       <tbody>
         <tr>
-          <th scope="row">Name</th>
+          <td class="text-muted">Name</td>
           <td>{{ model_meta.name|default:"—" }}</td>
         </tr>
         <tr>
-          <th scope="row">Display Name</th>
+          <td class="text-muted">Display Name</td>
           <td>{{ model_meta.display_name|default:"—" }}</td>
         </tr>
         <tr>
-          <th scope="row">Type</th>
+          <td class="text-muted">Type</td>
           <td>{{ model_meta.type|default:"—" }}</td>
         </tr>
         <tr>
-          <th scope="row">Modeling Team</th>
+          <td class="text-muted">Modeling Team</td>
           <td>
             {% if affiliated_team %}
               <a href="{% url 'project_team_detail' entity.pk affiliated_team.pk %}">{{ model_meta.modeling_team|default:affiliated_team.name }}</a>
@@ -66,15 +66,15 @@
           </td>
         </tr>
         <tr>
-          <th scope="row">Scheduled Start</th>
+          <td class="text-muted">Scheduled Start</td>
           <td>{{ model_meta.scheduled_start|slice:":10"|default:"—" }}</td>
         </tr>
         <tr>
-          <th scope="row">Scheduled End</th>
+          <td class="text-muted">Scheduled End</td>
           <td>{{ model_meta.scheduled_end|slice:":10"|default:"—" }}</td>
         </tr>
         <tr>
-          <th scope="row">Assumptions</th>
+          <td class="text-muted">Assumptions</td>
           <td>
             {% if model_meta.assumptions %}
               <ul class="mb-0 ps-3">
@@ -88,7 +88,7 @@
           </td>
         </tr>
         <tr>
-          <th scope="row">Expected Scenarios</th>
+          <td class="text-muted">Expected Scenarios</td>
           <td>
             {% if model_meta.expected_scenarios %}
               {{ model_meta.expected_scenarios|join:", " }}
@@ -98,7 +98,7 @@
           </td>
         </tr>
         <tr>
-          <th scope="row">Scenario Mappings</th>
+          <td class="text-muted">Scenario Mappings</td>
           <td>
             {% if model_meta.scenario_mappings %}
               <ul class="mb-0 ps-3">
@@ -112,28 +112,38 @@
           </td>
         </tr>
         <tr>
-          <th scope="row">Requirements</th>
+          <td class="text-muted">Requirements</td>
           <td>
             {% if model_meta.requirements %}
-              <ul class="mb-0 ps-3">
-                {% for k, v in model_meta.requirements.items %}
-                  <li><strong>{{ k }}:</strong> {{ v }}</li>
-                {% endfor %}
-              </ul>
+              <table class="table table-sm mb-0">
+                <tbody>
+                  {% for k, v in model_meta.requirements.items %}
+                    <tr>
+                      <td class="text-muted" style="width:30%;white-space:nowrap;">{{ k }}</td>
+                      <td>{{ v }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
             {% else %}
               —
             {% endif %}
           </td>
         </tr>
         <tr>
-          <th scope="row">Other</th>
+          <td class="text-muted">Other</td>
           <td>
             {% if model_meta.other %}
-              <ul class="mb-0 ps-3">
-                {% for k, v in model_meta.other.items %}
-                  <li><strong>{{ k }}:</strong> {{ v }}</li>
-                {% endfor %}
-              </ul>
+              <table class="table table-sm mb-0">
+                <tbody>
+                  {% for k, v in model_meta.other.items %}
+                    <tr>
+                      <td class="text-muted" style="width:30%;white-space:nowrap;">{{ k }}</td>
+                      <td>{{ v }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
             {% else %}
               —
             {% endif %}

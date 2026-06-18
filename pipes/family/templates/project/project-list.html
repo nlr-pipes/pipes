@@ -50,21 +50,19 @@
     <div class="table-responsive">
       <table class="table table-hover mb-0" style="table-layout:fixed;width:100%;">
         <colgroup>
-          <col style="width:18%">
           <col style="width:22%">
-          <col style="width:15%">
-          <col style="width:11%">
-          <col style="width:11%">
-          <col style="width:23%">
+          <col style="width:28%">
+          <col style="width:16%">
+          <col style="width:18%">
+          <col style="width:16%">
         </colgroup>
         <thead class="table-light">
           <tr>
             <th scope="col" class="ps-4">Name</th>
             <th scope="col">Title</th>
             <th scope="col">Owner</th>
-            <th scope="col">Scheduled Start</th>
-            <th scope="col">Scheduled End</th>
-            <th scope="col">Access Groups</th>
+            <th scope="col">Schedule</th>
+            <th scope="col">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -78,16 +76,18 @@
             <td class="text-muted small text-truncate">
               {{ entity.current_version.metadata.owner.first_name }} {{ entity.current_version.metadata.owner.last_name }}
             </td>
-            <td class="text-muted small">{{ entity.current_version.metadata.scheduled_start|default:"—"|slice:":10" }}</td>
-            <td class="text-muted small">{{ entity.current_version.metadata.scheduled_end|default:"—"|slice:":10" }}</td>
-            <td class="small text-truncate">
-              {% if entity.access_groups %}
-                {% for group in entity.access_groups %}
-                  <a href="{% url 'access_group_detail' group.pk %}" class="me-2">{{ group.name }}</a>
-                {% endfor %}
-              {% else %}
-                <span class="text-muted">—</span>
-              {% endif %}
+            <td class="text-muted small">{{ entity.current_version.metadata.scheduled_start|default:"—"|slice:":10" }} – {{ entity.current_version.metadata.scheduled_end|default:"—"|slice:":10" }}</td>
+            <td class="small">
+              <div class="d-flex flex-wrap gap-3">
+                {% if entity.latest_config %}
+                  <a href="{% url 'myspace_config_record_create' %}?id={{ entity.latest_config.pk }}" class="" style="font-size:0.85rem;color:#0079C2;text-decoration:underline;">
+                    <i class="fa-solid fa-eye fa-sm me-1"></i>Config
+                  </a>
+                {% endif %}
+                <a href="{% url 'entity_pipeline' entity.pk %}" class="" style="font-size:0.85rem;color:#0079C2;text-decoration:underline;">
+                  <i class="fa-solid fa-eye fa-sm me-1"></i>Pipeline
+                </a>
+              </div>
             </td>
           </tr>
           {% endfor %}

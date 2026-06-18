@@ -1,7 +1,7 @@
 # ADR 0007 — Default Family
 
 **Date:** 2026-06-04
-**Updated:** 2026-06-09, 2026-06-11 (×6), 2026-06-16 (×3)
+**Updated:** 2026-06-09, 2026-06-11 (×6), 2026-06-16 (×3), 2026-06-17
 **Status:** Accepted
 
 ---
@@ -81,7 +81,7 @@ Main content:
   - **Create via Config** — blue (`#0079C2`), links to `config_record_create`
   - **Create via Diagram** — outline secondary, links to `diagram_record_create`
 - Search box (`?q=`) above the table, hidden when no entities exist and no query is active.
-- Entities table with columns: Name (links to overview), Title, Owner, Created, Access Groups.
+- Entities table with columns: Name (links to overview), Title, Owner, Scheduled Start, Scheduled End, Actions.
 - Pagination at 50 rows per page. `?q=` and `?page=` compose.
 
 #### RBAC Filter
@@ -94,11 +94,14 @@ has at least `Viewer` access to:
 
 Superusers bypass the filter and see all entities of the given `(family, kind)`.
 
-#### Access Groups Column
+#### Actions Column
 
-Resolved in `get_context_data` via a single bulk `GroupResourceBinding` query for all
-entities on the current page, then attached as `entity.access_groups`. Avoids N+1 queries.
-Each group name links to `access_group_detail`.
+The Actions column shows one or two links per row:
+
+- **Config** (`fa-eye` + "Config") — shown only when the project has an associated `ConfigRecord`. Links to `myspace_config_record_create?id=<pk>` (the config record viewer). Resolved via a bulk `ConfigRecord` query in `get_context_data`, annotated as `entity.latest_config` (most recently created config for that entity, or `None`).
+- **Pipeline** (`fa-eye` + "Pipeline") — always shown. Links to `entity_pipeline`.
+
+Both links use blue `#0079C2` with underline decoration.
 
 #### Search
 
@@ -117,11 +120,12 @@ Each group name links to `access_group_detail`.
 #### Breadcrumb
 
 ```
-MySpace / <kind plural> / <entity name>
+MySpace / <kind plural> / Project[<id>]
 ```
 
 All three segments are links. The final segment links to the current overview URL and
-is marked `aria-current="page"`.
+is marked `aria-current="page"`. Entity IDs (PKs) are used rather than names throughout
+all project sub-page breadcrumbs for consistency.
 
 #### Layout
 

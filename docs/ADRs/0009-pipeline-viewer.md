@@ -1,7 +1,7 @@
 # ADR 0009 — Pipeline Viewer
 
 **Date:** 2026-06-12
-**Updated:** 2026-06-15 (×2), 2026-06-16
+**Updated:** 2026-06-15 (×2), 2026-06-16, 2026-06-17
 **Status:** Accepted
 
 ---
@@ -281,19 +281,26 @@ output: {
 Django template `project-pipeline.html` loads `projectPipeline.js` and calls
 `window.initProjectPipelineViewer(canvas, panel)`.
 
+**Shared code** lives in `reactflow/src/common/`:
+- `AttributePanel.jsx` — node + edge selection panel
+- `layout.js` — `ELK_OPTIONS`, `ARROW_MARKER`, `EDGE_DEFAULTS`, `applyElkLayout`
+- `nodes/` — `BaseNode.jsx` + all per-kind wrappers (`ProjectNode`, `ProjectRunNode`, `ModelNode`, `ModelRunNode`, `DatasetNode`, `TeamNode`, `TaskNode`)
+
+Both viewer bundles import from `../common/` — neither cross-imports the other.
+
 **Component tree:**
 
 ```
 ProjectPipelineViewer
 ├── ReactFlow (canvas)
-│   ├── nodes/ProjectNode.jsx
-│   ├── nodes/ProjectRunNode.jsx
-│   ├── nodes/ModelNode.jsx
-│   ├── nodes/ModelRunNode.jsx
-│   ├── nodes/DatasetNode.jsx
-│   ├── nodes/TeamNode.jsx
-│   └── nodes/TaskNode.jsx
-└── AttributePanel.jsx
+│   ├── common/nodes/ProjectNode.jsx
+│   ├── common/nodes/ProjectRunNode.jsx
+│   ├── common/nodes/ModelNode.jsx
+│   ├── common/nodes/ModelRunNode.jsx
+│   ├── common/nodes/DatasetNode.jsx
+│   ├── common/nodes/TeamNode.jsx
+│   └── common/nodes/TaskNode.jsx
+└── common/AttributePanel.jsx
 ```
 
 ---

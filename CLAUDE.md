@@ -85,11 +85,13 @@ pipes/
 │   ├── src/
 │   │   ├── editor.jsx                    # ReactFlow diagram editor entry point
 │   │   ├── index.jsx                     # Secondary entry point
+│   │   ├── common/                       # Shared components imported by both viewer bundles
+│   │   │   ├── AttributePanel.jsx        # Handles node + edge selection; three states
+│   │   │   ├── layout.js                 # ELK_OPTIONS, ARROW_MARKER, EDGE_DEFAULTS, applyElkLayout
+│   │   │   └── nodes/                    # BaseNode.jsx + per-kind node components (all 8)
 │   │   ├── project-pipeline/             # Project pipeline viewer bundle
 │   │   │   ├── index.jsx                 # Exports window.initProjectPipelineViewer
-│   │   │   ├── ProjectPipelineViewer.jsx
-│   │   │   ├── AttributePanel.jsx        # Shared; handles node + edge selection
-│   │   │   └── nodes/                    # BaseNode.jsx + per-kind node components
+│   │   │   └── ProjectPipelineViewer.jsx
 │   │   └── project-run-pipeline/         # Project run pipeline viewer bundle
 │   │       ├── index.jsx                 # Exports window.initProjectRunPipelineViewer
 │   │       └── ProjectRunPipelineViewer.jsx
@@ -262,10 +264,7 @@ Three Webpack entry points produce three bundles:
 The `project-pipeline/` bundle exposes `window.initProjectPipelineViewer(canvas, panel)`.
 The `project-run-pipeline/` bundle exposes `window.initProjectRunPipelineViewer(canvas, panel, runMeta)`.
 
-Node components live in `src/project-pipeline/nodes/` — a `BaseNode.jsx` base (140×140px square,
-1 handle per border) plus per-kind wrappers. `AttributePanel.jsx` is shared between both viewer
-bundles and handles three states: node selected (editable metadata + Save), edge selected (read-only
-handoff table), and default run metadata (read-only, `id='__run__'` sentinel).
+Shared code lives in `src/common/`: `AttributePanel.jsx` (handles node + edge selection, three states: node selected with editable metadata + Save, edge selected with read-only handoff table, default run metadata with `id='__run__'` sentinel), `layout.js` (ELK layout constants and `applyElkLayout`), and `nodes/` (all 8 node components: `BaseNode.jsx` plus per-kind wrappers). Both viewer bundles import from `../common/` — neither cross-imports the other.
 
 Bundles are output to `reactflow/dist/`, volume-mounted to `static/bundles/` in Docker.
 
@@ -403,7 +402,7 @@ After ADR file created or name updated, please update the table below.
 | 0007 | `docs/ADRs/0007-default-family.md` | Default family — 7 kind definitions, project listing, project overview (Actions dropdown, delete confirmation modal), `ProjectDeleteView` (cascading subgraph deletion via `downstream()` CTE), static left sidebar (Overview, Project Runs, Pipeline, Timeline, Teams, Models), `ProjectRunListView`, `ProjectTeamListView` + `ProjectTeamDetailView`, `ProjectModelListView` + `ProjectModelDetailView`, `ProjectTimelineView` (Frappe Gantt chart) |
 | 0008 | `docs/ADRs/0008-validator-design.md` | Validator design — `DefaultValidator` as orchestrator, per-kind sub-validators (`ProjectValidator`, `ProjectRunValidator`, `ModelValidator`, `TeamValidator`) extending `BaseValidator`, two-layer validation (Pydantic then domain rules), fail-fast sequencing, `validated_data` dict, `operation_mode`, cross-kind date containment rules, extensibility pattern |
 | 0009 | `docs/ADRs/0009-pipeline-viewer.md` | Pipeline viewer — canonical `DiagramRecord` per project/project_run via `anchor` FK + `view='pipeline'` + signal; elkjs auto-layout; per-kind ReactFlow node components; attribute panel (generic key-value metadata, inline edit, Save); explicit Save button for diagram state; pipeline API in `pipes/family/apis/`; Phase 2 edit mode deferred |
-| 0010 | `docs/ADRs/0010-project-run-viewer.md` | Project run viewer — `ModelHandoff` + `ModelTopology` schemas; `topology` field on `ProjectRunSchemaV1`; `EntityRelationship.metadata` JSONField; handoff edge creation in config submission; `ProjectRunDetailView` + `ProjectRunLoadAPI` + `ProjectRunSaveAPI`; `ProjectRunPipelineViewer` React component (model nodes + handoff edges only, default panel shows run metadata); `AttributePanel` extended for edge selection (handoff list); React bundles renamed to `projectPipeline` / `projectRunPipeline` under `src/project-pipeline/` and `src/project-run-pipeline/` |
+| 0010 | `docs/ADRs/0010-project-run-viewer.md` | Project run viewer — `ModelHandoff` + `ModelTopology` schemas; `topology` field on `ProjectRunSchemaV1`; `EntityRelationship.metadata` JSONField; handoff edge creation in config submission; `ProjectRunDetailView` + `ProjectRunLoadAPI` + `ProjectRunSaveAPI`; `ProjectRunPipelineViewer` React component (model nodes + handoff edges only, default panel shows run metadata); `AttributePanel` in `src/common/` handles edge selection (handoff list); shared components (`AttributePanel`, all nodes, ELK layout utilities) in `src/common/` |
 
 
 ## 5. Documentation Maintenance

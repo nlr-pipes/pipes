@@ -28,8 +28,9 @@
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project({{ entity.name }})</a></li>
-      <li class="breadcrumb-item active" aria-current="page">Project Run({{ run_entity.name }})</li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project[{{ entity.pk }}]</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_run_list' entity.pk %}">Project Runs</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Project Run[{{ run_entity.pk }}]</li>
     </ol>
   </nav>
 {% endblock sub_nav %}

@@ -4,6 +4,7 @@ from django.db.models import Q
 from django.views.generic import ListView
 
 from pipes.access.models import GroupResourceBinding, UserResourceBinding
+from pipes.config.models import ConfigRecord
 from pipes.domain.models import Entity
 
 
@@ -48,6 +49,18 @@ class ProjectListView(LoginRequiredMixin, ListView):
 
         for entity in entities:
             entity.access_groups = groups_by_entity.get(entity.pk, [])
+
+        config_qs = ConfigRecord.objects.filter(
+            entities__pk__in=entity_pks,
+        ).order_by('-created_at')
+        config_by_entity = {}
+        for cfg in config_qs:
+            for eid in cfg.entities.filter(pk__in=entity_pks).values_list('pk', flat=True):
+                if eid not in config_by_entity:
+                    config_by_entity[eid] = cfg
+
+        for entity in entities:
+            entity.latest_config = config_by_entity.get(entity.pk)
 
         return ctx
 

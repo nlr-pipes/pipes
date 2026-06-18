@@ -1,7 +1,7 @@
 # ADR 0010 — Project Run Viewer
 
 **Date:** 2026-06-15
-**Updated:** 2026-06-16
+**Updated:** 2026-06-16, 2026-06-17
 **Status:** Accepted
 
 ---
@@ -254,8 +254,8 @@ Response shape (first visit):
 ### 6. Frontend Architecture
 
 Webpack entry point `projectRunPipeline` produces `static/bundles/projectRunPipeline.js`.
-The bundle lives in `reactflow/src/project-run-pipeline/` and reuses `ModelNode` and
-`AttributePanel` from `reactflow/src/project-pipeline/`.
+The bundle lives in `reactflow/src/project-run-pipeline/` and imports `ModelNode` and
+`AttributePanel` from `reactflow/src/common/`.
 
 **Webpack config:**
 
@@ -281,9 +281,7 @@ entry: {
   default panel content via a synthetic node `{ id: '__run__', type: 'project_run', ... }`
 - ElkJS layout on `has_data=false`; Save button with unsaved-changes indicator
 
-**Modified file:**
-
-`reactflow/src/project-pipeline/AttributePanel.jsx` — extended to handle edge selection:
+`reactflow/src/common/AttributePanel.jsx` — handles edge selection (shared by both viewer bundles):
 - `selectedNode` set and `id !== '__run__'`: metadata display with inline edit + Save
 - `selectedNode` set and `id === '__run__'`: read-only metadata display, Save button hidden
 - `selectedEdge` set: renders `edge.data.handoffs` as a read-only table — columns: Description, Start, End, Notes
