@@ -50,13 +50,17 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
 
     def post(self, request, pk, *args, **kwargs):
         record = get_object_or_404(ConfigRecord, pk=pk)
-        if not request.user.is_superuser and not user_has_role_on_object(request.user, record, min_level=1):
+        action = request.POST.get('action', 'save')
+        if action == 'submit':
+            required_level = 3
+        else:
+            required_level = 2
+        if not request.user.is_superuser and not user_has_role_on_object(request.user, record, min_level=required_level):
             return HttpResponseForbidden('You do not have permission to edit this config record.')
         section = _section_from_request(request)
         name = request.POST.get('name', '').strip()
         fmt = request.POST.get('format', 'TOML').strip().upper()
         content = request.POST.get('content', '').strip()
-        action = request.POST.get('action', 'save')
 
         uploaded_file = request.FILES.get('config_file')
         if uploaded_file:
