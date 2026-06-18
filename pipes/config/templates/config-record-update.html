@@ -118,15 +118,18 @@
   </div>
   {% endif %}
 
-  {% if anchor_entity %}
-  <div class="alert mb-4 d-flex align-items-center gap-2" style="background-color:#e8f4fb; border-color:#0079C2;">
-    <i class="fa-solid fa-people-roof flex-shrink-0" style="color:#0079C2;"></i>
-    <div class="small">
-      <strong>Adding to project:</strong>
-      <a href="{% url 'project_overview' anchor_entity.pk %}" class="fw-semibold ms-1" style="color:#0079C2;">
-        {{ anchor_entity.current_version.metadata.name|default:anchor_entity.name }}
-      </a>
-    </div>
+  {% if anchor_entity and intake_kind %}
+  <div class="alert alert-info d-flex align-items-center gap-2 mb-4 py-2" style="font-size:0.85rem;">
+    <i class="fa-solid fa-link" style="color:#0079C2;"></i>
+    <span>
+      Adding
+      {% if intake_kind == 'project_run' %}<strong>{{ kind_labels.project_run|default:"Project Runs" }}</strong>
+      {% elif intake_kind == 'model' %}<strong>{{ kind_labels.model|default:"Models" }}</strong>
+      {% else %}<strong>{{ intake_kind }}</strong>{% endif %}
+      to:
+      <strong>{{ anchor_entity.current_version.metadata.name|default:anchor_entity.name }}</strong>
+      <span class="text-muted">({{ kind_labels_singular.project|default:"Project" }})</span>
+    </span>
   </div>
   {% endif %}
 
@@ -141,6 +144,10 @@
 
   <form method="post" enctype="multipart/form-data" id="config-form">
     {% csrf_token %}
+    {% if anchor_entity and intake_kind %}
+    <input type="hidden" name="anchor_pk" value="{{ anchor_entity.pk }}">
+    <input type="hidden" name="intake_kind" value="{{ intake_kind }}">
+    {% endif %}
 
     <div class="row g-4">
 
@@ -202,9 +209,17 @@
             <button type="submit" name="action" value="submit" class="action-tile action-tile-submit w-100">
             {% endif %}
               <i class="fa-solid fa-paper-plane action-tile-icon"></i>
+              {% if intake_kind == 'project_run' %}
+              <span class="action-tile-label">Submit &amp; Add {{ kind_labels.project_run|default:"Project Runs" }}</span>
+              {% else %}
               <span class="action-tile-label">Submit &amp; Create {{ kind_labels_singular.project|default:"Project" }}</span>
+              {% endif %}
             </button>
+            {% if intake_kind == 'project_run' %}
+            <div class="action-tile-help">Submit and add {{ kind_labels.project_run|default:"project runs" }} from this config</div>
+            {% else %}
             <div class="action-tile-help">Submit and create a new {{ kind_labels_singular.project|default:"project" }} from this config</div>
+            {% endif %}
           </div>
         </div>
 

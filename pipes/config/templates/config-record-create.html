@@ -44,12 +44,17 @@
     </a>
   </div>
 
-  {% if anchor_entity %}
-  <div class="alert alert-info mb-4 d-flex align-items-center gap-2">
-    <i class="fa-solid fa-circle-info"></i>
+  {% if anchor_entity and intake_kind %}
+  <div class="alert alert-info d-flex align-items-center gap-2 mb-4 py-2" style="font-size:0.85rem;">
+    <i class="fa-solid fa-link" style="color:#0079C2;"></i>
     <span>
-      Adding <strong>{{ intake_kind|default:"record" }}</strong> config for project
-      <strong>{{ anchor_entity.current_version.metadata.name|default:anchor_entity.name }}</strong>.
+      Adding
+      {% if intake_kind == 'project_run' %}<strong>{{ kind_labels.project_run|default:"Project Runs" }}</strong>
+      {% elif intake_kind == 'model' %}<strong>{{ kind_labels.model|default:"Models" }}</strong>
+      {% else %}<strong>{{ intake_kind }}</strong>{% endif %}
+      to:
+      <strong>{{ anchor_entity.current_version.metadata.name|default:anchor_entity.name }}</strong>
+      <span class="text-muted">({{ kind_labels_singular.project|default:"Project" }})</span>
     </span>
   </div>
   {% endif %}

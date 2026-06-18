@@ -31,7 +31,7 @@
       <p class="text-muted small mb-0">{{ kind_labels.project_run|default:"Project Runs" }} for {{ kind_labels_singular.project|default:"Project" }}({{ entity.name }})</p>
     </div>
     <div class="d-flex gap-2">
-      <a href="{% url 'myspace_config_record_create' %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
+      <a href="{% url 'myspace_config_record_create' %}?anchor={{ entity.pk }}&kind=project_run" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
         <i class="fa-solid fa-plus me-1"></i>From Config
       </a>
       <a href="{% url 'entity_pipeline' entity.pk %}" class="btn btn-sm btn-outline-secondary">
