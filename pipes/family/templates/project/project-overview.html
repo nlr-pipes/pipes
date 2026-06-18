@@ -9,8 +9,8 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-      <li class="breadcrumb-item"><a href="{{ list_url }}">{{ entity.kind|capfirst }}s</a></li>
-      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'project_overview' entity.pk %}">Project[{{ entity.pk }}]</a></li>
+      <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.project|default:"Projects" }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
     </ol>
   </nav>
 {% endblock sub_nav %}
@@ -244,7 +244,7 @@
                   {% endif %}
                 </p>
               </div>
-              <a href="{% url 'myspace_config_record_create' %}?id={{ cfg.pk }}" class="btn btn-sm btn-outline-secondary ms-2" title="View config">
+              <a href="{% url 'myspace_config_record_update' cfg.pk %}" class="btn btn-sm btn-outline-secondary ms-2" title="View config">
                 <i class="fa-solid fa-arrow-up-right-from-square"></i>
               </a>
             </div>

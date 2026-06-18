@@ -32,9 +32,11 @@
       <h4 class="mb-1 fw-semibold">Config Records</h4>
       <p class="text-muted small mb-0">Manage configuration files submitted to the workspace.</p>
     </div>
+    {% if section != 'myspace' %}
     <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_create' %}{% else %}{% url 'myspace_config_record_create' %}{% endif %}" class="btn" style="background-color:#0079C2;color:#fff;">
       <i class="fa-solid fa-plus me-1"></i>New Config
     </a>
+    {% endif %}
   </div>
 
   <div class="card border-0">
@@ -42,19 +44,21 @@
     <div class="table-responsive">
       <table class="table table-hover mb-0" style="table-layout:fixed;width:100%;">
         <colgroup>
-          <col style="width:22%">
+          <col style="width:20%">
+          <col style="width:10%">
           <col style="width:8%">
           <col style="width:10%">
-          <col style="width:32%">
-          <col style="width:16%">
+          <col style="width:26%">
+          <col style="width:14%">
           <col style="width:12%">
         </colgroup>
         <thead class="table-light">
           <tr>
             <th scope="col" class="ps-4">Name</th>
+            <th scope="col">Family</th>
             <th scope="col">Format</th>
             <th scope="col">Status</th>
-            <th scope="col">Link</th>
+            <th scope="col">Linked</th>
             <th scope="col">Created By</th>
             <th scope="col">Created</th>
           </tr>
@@ -62,7 +66,8 @@
         <tbody>
           {% for record in config_records %}
           <tr>
-            <td class="ps-4 fw-medium"><a href="{% if section == 'catalog' %}{% url 'catalog_config_record_create' %}{% else %}{% url 'myspace_config_record_create' %}{% endif %}?id={{ record.pk }}">{{ record.name }}</a></td>
+            <td class="ps-4 fw-medium"><a href="{% if section == 'catalog' %}{% url 'catalog_config_record_update' record.pk %}{% else %}{% url 'myspace_config_record_update' record.pk %}{% endif %}">{{ record.name }}</a></td>
+            <td class="small text-muted">{{ record.family|default:"—" }}</td>
             <td><span class="badge bg-light text-dark border">{{ record.format }}</span></td>
             <td>
               {% if record.status == 'SUBMITTED' %}
@@ -78,15 +83,15 @@
                 {% with e=record.anchor_entity p=record.anchor_project %}
                   {% with name=e.current_version.metadata.name|default:e.name label=e.kind_label %}
                   {% if e.kind == 'project' %}
-                    <a href="{% url 'project_overview' e.pk %}">{{ label }} - {{ name }}</a>
+                    <a href="{% url 'project_overview' e.pk %}">{{ name }}</a>
                   {% elif e.kind == 'project_run' and p %}
-                    <a href="{% url 'project_run_detail' p.pk e.pk %}">{{ label }} - {{ name }}</a>
+                    <a href="{% url 'project_run_detail' p.pk e.pk %}">{{ name }}</a>
                   {% elif e.kind == 'model' and p %}
-                    <a href="{% url 'project_model_detail' p.pk e.pk %}">{{ label }} - {{ name }}</a>
+                    <a href="{% url 'project_model_detail' p.pk e.pk %}">{{ name }}</a>
                   {% elif e.kind == 'model_run' and p %}
-                    <a href="{% url 'project_overview' p.pk %}">{{ label }} - {{ name }}</a>
+                    <a href="{% url 'project_overview' p.pk %}">{{ name }}</a>
                   {% else %}
-                    {{ label }} - {{ name }}
+                    {{ name }}
                   {% endif %}
                   {% endwith %}
                 {% endwith %}
@@ -105,9 +110,11 @@
     <div class="card-body text-center py-5">
       <i class="fa-regular fa-file-code fa-2x text-muted mb-3"></i>
       <p class="text-muted mb-3">No config records found.</p>
+      {% if section != 'myspace' %}
       <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_create' %}{% else %}{% url 'myspace_config_record_create' %}{% endif %}" class="btn" style="background-color:#0079C2;color:#fff;">
         <i class="fa-solid fa-plus me-1"></i>Upload your first config
       </a>
+      {% endif %}
     </div>
     {% endif %}
   </div>
