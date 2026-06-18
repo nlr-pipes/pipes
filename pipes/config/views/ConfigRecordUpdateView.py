@@ -389,7 +389,7 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                     record.status = ConfigRecord.Status.SUBMITTED
                     record.save(update_fields=['status'])
 
-                    total = len(vd['project_runs']) + len(vd['models'])
+                    total = len(vd['project_runs']) + len(run_model_entities)
                     messages.success(request, f'Config submitted and {total} entit{"y" if total == 1 else "ies"} created.')
                     return redirect(reverse('project_overview', kwargs={'pk': parent_project.pk}))
 
