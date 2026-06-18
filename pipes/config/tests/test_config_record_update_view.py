@@ -13,6 +13,14 @@ TOML_FIXTURE = open(
     os.path.join(os.path.dirname(__file__), 'data', 'test-project.toml')
 ).read()
 
+PROJECT_RUN_TOML = """
+[[project_runs]]
+name = "run_append"
+description = "Appended run"
+scheduled_start = "2025-03-01"
+scheduled_end = "2025-06-30"
+"""
+
 
 class ConfigRecordUpdateViewGetTest(TestCase):
 
@@ -108,3 +116,126 @@ class ConfigRecordUpdateViewPostTest(TestCase):
         self.record.refresh_from_db()
         self.assertEqual(self.record.status, ConfigRecord.Status.SUBMITTED)
         self.assertIn('overview', response['Location'])
+
+
+class ConfigRecordUpdateViewContextBannerTest(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='banner_user', password='pass')
+        self.client.force_login(self.user)
+        Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default', 'version': '1.0.0',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
+        )
+        from pipes.family.models import FamilyKind
+        from pipes.family.models import Family as F
+        fam = F.objects.get(name='default')
+        FamilyKind.objects.get_or_create(family=fam, kind='project_run',
+            defaults={'label': 'Project Run', 'label_plural': 'Project Runs'})
+        from pipes.access.models import AccessRole
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        from pipes.domain.models import Entity, EntityVersion
+        from pipes.access.models import UserResourceBinding
+        from django.contrib.contenttypes.models import ContentType
+        self.project = Entity.objects.create(
+            family='default', kind='project', name='banner_proj', created_by=self.user,
+        )
+        EntityVersion.objects.create(
+            entity=self.project, version=1, is_current=True,
+            metadata={'name': 'Banner Project', 'title': 'Banner Project',
+                      'scheduled_start': '2025-01-01', 'scheduled_end': '2025-12-31',
+                      'owner': {'first_name': 'A', 'last_name': 'B', 'email': 'a@b.com'}},
+        )
+        role = AccessRole.objects.get(name='Admin')
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.get_or_create(
+            user=self.user, content_type=ct, object_id=self.project.pk,
+            defaults={'role': role},
+        )
+        self.record = ConfigRecord.objects.create(
+            name='banner-cfg', data='', format='TOML', family='default',
+            status=ConfigRecord.Status.DRAFT, anchor=self.project,
+            created_by=self.user, updated_by=self.user,
+        )
+        from pipes.access.models import UserResourceBinding as URB
+        ct_cfg = ContentType.objects.get_for_model(ConfigRecord)
+        URB.objects.get_or_create(user=self.user, content_type=ct_cfg, object_id=self.record.pk,
+            defaults={'role': role})
+        self.url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+
+    def test_get_with_kind_param_shows_context_banner(self):
+        response = self.client.get(self.url, {'kind': 'project_run'})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Banner Project')
+
+    def test_get_without_kind_param_no_context_banner(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.context.get('anchor_entity'))
+
+
+class ConfigRecordUpdateViewProjectRunSubmitTest(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='run_submit', password='pass')
+        self.client.force_login(self.user)
+        Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default', 'version': '1.0.0',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
+        )
+        from pipes.family.models import FamilyKind
+        fam = Family.objects.get(name='default')
+        FamilyKind.objects.get_or_create(family=fam, kind='project_run',
+            defaults={'label': 'Project Run', 'label_plural': 'Project Runs'})
+        from pipes.access.models import AccessRole
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Editor', defaults={'level': 3})
+        from pipes.domain.models import Entity, EntityVersion
+        from pipes.access.models import UserResourceBinding
+        from django.contrib.contenttypes.models import ContentType
+        self.project = Entity.objects.create(
+            family='default', kind='project', name='submit_proj', created_by=self.user,
+        )
+        EntityVersion.objects.create(
+            entity=self.project, version=1, is_current=True,
+            metadata={'name': 'Submit Project', 'title': 'Submit Project',
+                      'scheduled_start': '2025-01-01', 'scheduled_end': '2025-12-31',
+                      'owner': {'first_name': 'A', 'last_name': 'B', 'email': 'a@b.com'}},
+        )
+        admin_role = AccessRole.objects.get(name='Admin')
+        ct_entity = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.get_or_create(
+            user=self.user, content_type=ct_entity, object_id=self.project.pk,
+            defaults={'role': admin_role},
+        )
+        self.record = ConfigRecord.objects.create(
+            name='run-submit-cfg', data=PROJECT_RUN_TOML, format='TOML', family='default',
+            status=ConfigRecord.Status.VALIDATED, anchor=self.project,
+            created_by=self.user, updated_by=self.user,
+        )
+        ct_cfg = ContentType.objects.get_for_model(ConfigRecord)
+        UserResourceBinding.objects.get_or_create(
+            user=self.user, content_type=ct_cfg, object_id=self.record.pk,
+            defaults={'role': admin_role},
+        )
+        self.url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+
+    def test_submit_project_run_creates_run_entity_linked_to_project(self):
+        from pipes.domain.models import Entity as E, EntityRelationship
+        response = self.client.post(self.url + '?kind=project_run', {
+            'action': 'submit',
+            'name': 'run-submit-cfg',
+            'format': 'TOML',
+            'content': PROJECT_RUN_TOML,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.record.refresh_from_db()
+        self.assertEqual(self.record.status, ConfigRecord.Status.SUBMITTED)
+        run_entity = E.objects.filter(kind='project_run', name='run_append').first()
+        self.assertIsNotNone(run_entity)
+        link = EntityRelationship.objects.filter(
+            source=self.project, target=run_entity, label='runs',
+        ).first()
+        self.assertIsNotNone(link)

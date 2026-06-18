@@ -25,6 +25,18 @@ def _update_url(section, pk):
     return reverse(name, kwargs={'pk': pk})
 
 
+def _resolve_intake_kind(request, record):
+    """Read kind from GET ?kind= param. Falls back to 'project' if absent or invalid."""
+    kind = request.GET.get('kind', '').strip()
+    if not kind:
+        return 'project'
+    active_family = request.session.get('active_family', 'default')
+    from pipes.family.models import FamilyKind
+    if FamilyKind.objects.filter(family=active_family, kind=kind).exists():
+        return kind
+    return 'project'
+
+
 class ConfigRecordUpdateView(LoginRequiredMixin, View):
 
     def get(self, request, pk, *args, **kwargs):
@@ -32,6 +44,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
         if not request.user.is_superuser and not user_has_role_on_object(request.user, record, min_level=1):
             return HttpResponseForbidden('You do not have permission to view this config record.')
         section = _section_from_request(request)
+        intake_kind = _resolve_intake_kind(request, record)
+        anchor_entity = record.anchor if (intake_kind != 'project' and record.anchor) else None
         ctx = {
             'record': record,
             'section': section,
@@ -39,6 +53,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             'fmt': record.format,
             'content': record.data or '',
             'right_sidebar_expanded': True,
+            'intake_kind': intake_kind,
+            'anchor_entity': anchor_entity,
         }
         if record.status == ConfigRecord.Status.SUBMITTED:
             ctx['linked_entity'] = record.entities.filter(kind='project').first()
@@ -58,6 +74,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
         if not request.user.is_superuser and not user_has_role_on_object(request.user, record, min_level=required_level):
             return HttpResponseForbidden('You do not have permission to edit this config record.')
         section = _section_from_request(request)
+        intake_kind = _resolve_intake_kind(request, record)
+        anchor_entity = record.anchor if (intake_kind != 'project' and record.anchor) else None
         name = request.POST.get('name', '').strip()
         fmt = request.POST.get('format', 'TOML').strip().upper()
         content = request.POST.get('content', '').strip()
@@ -76,6 +94,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             'fmt': fmt,
             'content': content,
             'right_sidebar_expanded': True,
+            'intake_kind': intake_kind,
+            'anchor_entity': anchor_entity,
         }
 
         if not name:
@@ -104,8 +124,11 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                     if 'type' not in data:
                         data['type'] = 'project'
                     family = record.family or 'default'
+                    validator_context = {}
+                    if intake_kind != 'project' and anchor_entity:
+                        validator_context['project'] = anchor_entity.current_version.metadata
                     ValidatorClass = get_validator_class(family)
-                    validator = ValidatorClass(data, kind='project')
+                    validator = ValidatorClass(data, kind=intake_kind, context=validator_context)
                     if validator.validate():
                         new_status = ConfigRecord.Status.VALIDATED
 
@@ -182,8 +205,11 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             data['type'] = 'project'
 
         family = record.family or 'default'
+        validator_context = {}
+        if intake_kind != 'project' and anchor_entity:
+            validator_context['project'] = anchor_entity.current_version.metadata
         ValidatorClass = get_validator_class(family)
-        validator = ValidatorClass(data, kind='project')
+        validator = ValidatorClass(data, kind=intake_kind, context=validator_context)
         if not validator.validate():
             ctx['errors'] = [f'[{fmt}] {e}' for e in validator.errors]
             ctx.update(collaborators_context(request, record,
@@ -200,112 +226,184 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             ))
             return render(request, 'config-record-update.html', ctx)
 
-        try:
-            with transaction.atomic():
-                vd = validator.validated_data
+        if intake_kind == 'project':
+            try:
+                with transaction.atomic():
+                    vd = validator.validated_data
 
-                def _create_entity(kind, instance):
-                    e = Entity.objects.create(
-                        family=family, kind=kind, name=instance.name, created_by=request.user,
-                    )
-                    EntityVersion.objects.create(
-                        entity=e, version=1, schema_version='v1',
-                        metadata=instance.model_dump(mode='json'),
-                        is_current=True, created_by=request.user,
-                    )
-                    record.entities.add(e)
-                    return e
+                    def _create_entity(kind, instance):
+                        e = Entity.objects.create(
+                            family=family, kind=kind, name=instance.name, created_by=request.user,
+                        )
+                        EntityVersion.objects.create(
+                            entity=e, version=1, schema_version='v1',
+                            metadata=instance.model_dump(mode='json'),
+                            is_current=True, created_by=request.user,
+                        )
+                        record.entities.add(e)
+                        return e
 
-                def _link(source, label, target):
-                    EntityRelationship.objects.create(
-                        source=source, target=target, label=label, created_by=request.user,
-                    )
+                    def _link(source, label, target):
+                        EntityRelationship.objects.create(
+                            source=source, target=target, label=label, created_by=request.user,
+                        )
 
-                project_entity = _create_entity('project', vd['project'])
-                admin_role = AccessRole.objects.filter(name='Admin').first()
-                if admin_role:
-                    UserResourceBinding.objects.get_or_create(
-                        user=request.user,
-                        content_type=ContentType.objects.get_for_model(Entity),
-                        object_id=project_entity.pk,
-                        defaults={'role': admin_role},
-                    )
+                    project_entity = _create_entity('project', vd['project'])
+                    admin_role = AccessRole.objects.filter(name='Admin').first()
+                    if admin_role:
+                        UserResourceBinding.objects.get_or_create(
+                            user=request.user,
+                            content_type=ContentType.objects.get_for_model(Entity),
+                            object_id=project_entity.pk,
+                            defaults={'role': admin_role},
+                        )
 
-                run_entities = {}
-                for pr in vd['project_runs']:
-                    run_entity = _create_entity('project_run', pr)
-                    run_entities[pr.name] = run_entity
-                    _link(project_entity, 'runs', run_entity)
+                    run_entities = {}
+                    for pr in vd['project_runs']:
+                        run_entity = _create_entity('project_run', pr)
+                        run_entities[pr.name] = run_entity
+                        _link(project_entity, 'runs', run_entity)
 
-                model_entities = {}
-                for run_instance, model_instance in [
-                    (run, m)
-                    for run in vd['project_runs']
-                    for m in validator._run_models.get(run.name, [])
-                ]:
-                    model_entity = _create_entity('model', model_instance)
-                    model_entities[(run_instance.name, model_instance.name)] = model_entity
-                    _link(run_entities[run_instance.name], 'requires', model_entity)
+                    model_entities = {}
+                    for run_instance, model_instance in [
+                        (run, m)
+                        for run in vd['project_runs']
+                        for m in validator._run_models.get(run.name, [])
+                    ]:
+                        model_entity = _create_entity('model', model_instance)
+                        model_entities[(run_instance.name, model_instance.name)] = model_entity
+                        _link(run_entities[run_instance.name], 'requires', model_entity)
 
-                team_entities = {}
-                for t in vd['teams']:
-                    team_entity = _create_entity('team', t)
-                    team_entities[t.name] = team_entity
-                    _link(project_entity, '_contains', team_entity)
+                    team_entities = {}
+                    for t in vd['teams']:
+                        team_entity = _create_entity('team', t)
+                        team_entities[t.name] = team_entity
+                        _link(project_entity, '_contains', team_entity)
 
-                for (run_name, model_name), model_entity in model_entities.items():
-                    model_schema = next((m for m in vd['models'] if m.name == model_name), None)
-                    if model_schema and model_schema.modeling_team in team_entities:
-                        _link(team_entities[model_schema.modeling_team], 'affiliated', model_entity)
+                    for (run_name, model_name), model_entity in model_entities.items():
+                        model_schema = next((m for m in vd['models'] if m.name == model_name), None)
+                        if model_schema and model_schema.modeling_team in team_entities:
+                            _link(team_entities[model_schema.modeling_team], 'affiliated', model_entity)
 
-                for run_instance in vd['project_runs']:
-                    run_model_entities = {
-                        mn: ent
-                        for (rn, mn), ent in model_entities.items()
-                        if rn == run_instance.name
-                    }
-                    for entry in run_instance.topology:
-                        from_entity = run_model_entities.get(entry.from_model)
-                        to_entity = run_model_entities.get(entry.to_model)
-                        if from_entity and to_entity and from_entity.pk != to_entity.pk:
-                            rel, created = EntityRelationship.objects.get_or_create(
-                                source=from_entity, target=to_entity, label='handoff',
-                                defaults={
-                                    'metadata': {"handoffs": [h.model_dump() for h in entry.handoffs]},
-                                    'created_by': request.user,
-                                },
-                            )
-                            if not created:
-                                existing = rel.metadata.get('handoffs', [])
-                                rel.metadata = {"handoffs": existing + [h.model_dump() for h in entry.handoffs]}
-                                rel.save(update_fields=['metadata'])
+                    for run_instance in vd['project_runs']:
+                        run_model_entities = {
+                            mn: ent
+                            for (rn, mn), ent in model_entities.items()
+                            if rn == run_instance.name
+                        }
+                        for entry in run_instance.topology:
+                            from_entity = run_model_entities.get(entry.from_model)
+                            to_entity = run_model_entities.get(entry.to_model)
+                            if from_entity and to_entity and from_entity.pk != to_entity.pk:
+                                rel, created = EntityRelationship.objects.get_or_create(
+                                    source=from_entity, target=to_entity, label='handoff',
+                                    defaults={
+                                        'metadata': {"handoffs": [h.model_dump() for h in entry.handoffs]},
+                                        'created_by': request.user,
+                                    },
+                                )
+                                if not created:
+                                    existing = rel.metadata.get('handoffs', [])
+                                    rel.metadata = {"handoffs": existing + [h.model_dump() for h in entry.handoffs]}
+                                    rel.save(update_fields=['metadata'])
 
-                record.status = ConfigRecord.Status.SUBMITTED
-                record.save(update_fields=['status'])
+                    record.status = ConfigRecord.Status.SUBMITTED
+                    record.save(update_fields=['status'])
 
-                if record.is_catalog:
-                    CatalogEntry.objects.create(
-                        entity=project_entity,
-                        entity_version=EntityVersion.objects.get(entity=project_entity, is_current=True),
-                        catalog_version=1,
-                        published_by=request.user,
-                    )
+                    if record.is_catalog:
+                        CatalogEntry.objects.create(
+                            entity=project_entity,
+                            entity_version=EntityVersion.objects.get(entity=project_entity, is_current=True),
+                            catalog_version=1,
+                            published_by=request.user,
+                        )
 
-                total = 1 + len(vd['project_runs']) + len(vd['models']) + len(vd['teams'])
-                messages.success(request, f'Config submitted and {total} entit{"y" if total == 1 else "ies"} created successfully.')
-                return redirect(reverse('project_overview', kwargs={'pk': project_entity.pk}))
+                    total = 1 + len(vd['project_runs']) + len(vd['models']) + len(vd['teams'])
+                    messages.success(request, f'Config submitted and {total} entit{"y" if total == 1 else "ies"} created successfully.')
+                    return redirect(reverse('project_overview', kwargs={'pk': project_entity.pk}))
 
-        except IntegrityError:
-            ctx['errors'] = [f'A config record named "{name}" already exists.']
-            ctx.update(collaborators_context(request, record,
-                add_url_name='config_record_access_group_add',
-                revoke_url_name='config_record_access_group_revoke',
-            ))
-            return render(request, 'config-record-update.html', ctx)
-        except Exception as e:
-            ctx['errors'] = [f'Unexpected error: {str(e)}']
-            ctx.update(collaborators_context(request, record,
-                add_url_name='config_record_access_group_add',
-                revoke_url_name='config_record_access_group_revoke',
-            ))
-            return render(request, 'config-record-update.html', ctx)
+            except IntegrityError:
+                ctx['errors'] = [f'A config record named "{name}" already exists.']
+                ctx.update(collaborators_context(request, record,
+                    add_url_name='config_record_access_group_add',
+                    revoke_url_name='config_record_access_group_revoke',
+                ))
+                return render(request, 'config-record-update.html', ctx)
+            except Exception as e:
+                ctx['errors'] = [f'Unexpected error: {str(e)}']
+                ctx.update(collaborators_context(request, record,
+                    add_url_name='config_record_access_group_add',
+                    revoke_url_name='config_record_access_group_revoke',
+                ))
+                return render(request, 'config-record-update.html', ctx)
+
+        elif intake_kind == 'project_run' and anchor_entity:
+            try:
+                with transaction.atomic():
+                    vd = validator.validated_data
+                    parent_project = anchor_entity
+
+                    def _create_entity(kind, instance):
+                        e = Entity.objects.create(
+                            family=family, kind=kind, name=instance.name, created_by=request.user,
+                        )
+                        EntityVersion.objects.create(
+                            entity=e, version=1, schema_version='v1',
+                            metadata=instance.model_dump(mode='json'),
+                            is_current=True, created_by=request.user,
+                        )
+                        record.entities.add(e)
+                        return e
+
+                    def _link(source, label, target):
+                        EntityRelationship.objects.create(
+                            source=source, target=target, label=label, created_by=request.user,
+                        )
+
+                    run_entities = {}
+                    for pr in vd['project_runs']:
+                        run_entity = _create_entity('project_run', pr)
+                        run_entities[pr.name] = run_entity
+                        _link(parent_project, 'runs', run_entity)
+
+                    run_model_entities = {}
+                    for run_instance in vd['project_runs']:
+                        for model_instance in validator._run_models.get(run_instance.name, []):
+                            model_entity = _create_entity('model', model_instance)
+                            run_model_entities[(run_instance.name, model_instance.name)] = model_entity
+                            _link(run_entities[run_instance.name], 'requires', model_entity)
+
+                    for run_instance in vd['project_runs']:
+                        for entry in run_instance.topology:
+                            from_entity = run_model_entities.get((run_instance.name, entry.from_model))
+                            to_entity = run_model_entities.get((run_instance.name, entry.to_model))
+                            if from_entity and to_entity and from_entity.pk != to_entity.pk:
+                                EntityRelationship.objects.get_or_create(
+                                    source=from_entity, target=to_entity, label='handoff',
+                                    defaults={
+                                        'metadata': {"handoffs": [h.model_dump() for h in entry.handoffs]},
+                                        'created_by': request.user,
+                                    },
+                                )
+
+                    record.status = ConfigRecord.Status.SUBMITTED
+                    record.save(update_fields=['status'])
+
+                    total = len(vd['project_runs']) + len(vd['models'])
+                    messages.success(request, f'Config submitted and {total} entit{"y" if total == 1 else "ies"} created.')
+                    return redirect(reverse('project_overview', kwargs={'pk': parent_project.pk}))
+
+            except IntegrityError:
+                ctx['errors'] = [f'A config record named "{name}" already exists.']
+                ctx.update(collaborators_context(request, record,
+                    add_url_name='config_record_access_group_add',
+                    revoke_url_name='config_record_access_group_revoke',
+                ))
+                return render(request, 'config-record-update.html', ctx)
+            except Exception as e:
+                ctx['errors'] = [f'Unexpected error: {str(e)}']
+                ctx.update(collaborators_context(request, record,
+                    add_url_name='config_record_access_group_add',
+                    revoke_url_name='config_record_access_group_revoke',
+                ))
+                return render(request, 'config-record-update.html', ctx)
