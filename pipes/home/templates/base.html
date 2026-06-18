@@ -74,6 +74,47 @@
       <nav class="navbar navbar-expand-lg navbar-light bg-white py-1 border-top border-bottom" style="height: 45px;">
         <div class="container-fluid">
           {% block sub_nav %}{% endblock sub_nav %}
+          {% if request.user.is_authenticated %}
+          <div class="ms-auto d-flex align-items-center">
+            <div class="dropdown">
+              <button class="btn btn-sm d-flex align-items-center gap-2 rounded-pill border px-3 py-1"
+                      style="font-size:0.8rem; background:#f8f9fa;"
+                      data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="fa-solid fa-layer-group" style="color:#0079C2;"></i>
+                <span class="fw-semibold">{{ active_family.display_name }}</span>
+                <span class="text-muted" style="font-size:0.72rem;">v{{ active_family.version }}</span>
+                <i class="fa-solid fa-chevron-down" style="font-size:0.65rem;"></i>
+              </button>
+              <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width:210px;">
+                <li><span class="dropdown-header" style="font-size:0.7rem;letter-spacing:.06em;text-transform:uppercase;">Family</span></li>
+                <li><hr class="dropdown-divider my-1"></li>
+                {% for fam in all_families %}
+                <li>
+                  {% if fam.name == active_family.name %}
+                  <span class="dropdown-item d-flex justify-content-between align-items-center fw-semibold" style="cursor:default;">
+                    <span>
+                      <i class="fa-solid fa-check me-2" style="color:#0079C2;font-size:0.75rem;"></i>{{ fam.display_name }}
+                    </span>
+                    <small class="text-muted ms-3">v{{ fam.version }}</small>
+                  </span>
+                  {% else %}
+                  <form method="post" action="{% url 'set_family' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="family" value="{{ fam.name }}">
+                    <button type="submit" class="dropdown-item d-flex justify-content-between align-items-center">
+                      <span>
+                        <i class="fa-solid fa-check me-2" style="visibility:hidden;font-size:0.75rem;"></i>{{ fam.display_name }}
+                      </span>
+                      <small class="text-muted ms-3">v{{ fam.version }}</small>
+                    </button>
+                  </form>
+                  {% endif %}
+                </li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+          {% endif %}
         </div>
       </nav>
 
