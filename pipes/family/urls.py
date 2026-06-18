@@ -37,8 +37,7 @@ urlpatterns = [
          ProjectRunSaveAPI.as_view(), name="api_projectrun_save"),
 
     path("myspace/projects/",
-         ProjectListView.as_view(), name="project_list",
-         kwargs={'family': 'default', 'kind': 'project'}),
+         ProjectListView.as_view(), name="project_list"),
     path("myspace/milestones/",
          ProjectMilestoneListView.as_view(), name="project_milestone_list"),
     path("project/<int:pk>/overview/",

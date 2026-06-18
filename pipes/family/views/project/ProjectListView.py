@@ -15,8 +15,8 @@ class ProjectListView(LoginRequiredMixin, ListView):
     paginate_by = 50
 
     def get_queryset(self):
-        family = self.kwargs['family']
-        kind = self.kwargs['kind']
+        family = self.request.session.get('active_family', 'default')
+        kind = 'project'
         qs = self._accessible_entities(self.request.user, family, kind)
         q = self.request.GET.get('q', '').strip()
         if q:
@@ -30,8 +30,8 @@ class ProjectListView(LoginRequiredMixin, ListView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx['family'] = self.kwargs['family']
-        ctx['kind'] = self.kwargs['kind']
+        ctx['family'] = self.request.session.get('active_family', 'default')
+        ctx['kind'] = 'project'
         ctx['q'] = self.request.GET.get('q', '')
 
         entities = ctx['entities']

@@ -8,6 +8,7 @@ from pipes.access.models import (
     GroupResourceBinding, UserResourceBinding,
 )
 from pipes.domain.models import Entity, EntityVersion
+from pipes.family.models import Family
 
 
 def make_entity(family, kind, name, user=None):
@@ -36,6 +37,7 @@ class ProjectListViewTest(TestCase):
         self.user = User.objects.create_user(username='u1', password='pass')
         self.other = User.objects.create_user(username='u2', password='pass')
         self.url = reverse('project_list')
+        Family.objects.get_or_create(name='default', defaults={'display_name': 'Default'})
 
     def test_unauthenticated_redirects(self):
         response = self.client.get(self.url)
