@@ -2,12 +2,22 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.config.models import ConfigRecord
-from pipes.config.views.ConfigRecordCreateView import _create_url, _list_url
 from pipes.config.views.ConfigRecordListView import _section_from_request
+
+
+def _update_url(section, pk):
+    name = 'catalog_config_record_update' if section == 'catalog' else 'myspace_config_record_update'
+    return reverse(name, kwargs={'pk': pk})
+
+
+def _list_url(section):
+    name = 'catalog_config_record_list' if section == 'catalog' else 'myspace_config_record_list'
+    return reverse(name)
 
 
 class ConfigRecordDeleteView(LoginRequiredMixin, View):
@@ -19,7 +29,7 @@ class ConfigRecordDeleteView(LoginRequiredMixin, View):
             return HttpResponseForbidden('Admin role required to delete this record.')
         if record.status == ConfigRecord.Status.SUBMITTED and not record.note:
             messages.error(request, f'Config record "{record.name}" cannot be deleted because it has been submitted.')
-            return redirect(_create_url(section, pk))
+            return redirect(_update_url(section, pk))
         name = record.name
         record.delete()
         messages.success(request, f'Config record "{name}" was deleted.')

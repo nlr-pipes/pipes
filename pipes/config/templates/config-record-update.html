@@ -27,6 +27,17 @@
 
 {% block content %}
 <div class="container-fluid px-4 my-4">
+
+  {% if record.note %}
+  <div class="alert alert-warning alert-dismissible fade show d-flex align-items-start gap-2 mb-4" role="alert">
+    <i class="fa-solid fa-triangle-exclamation mt-1 flex-shrink-0" style="color:#EE9521;"></i>
+    <div>
+      <strong>Project deleted:</strong> {{ record.note }}
+    </div>
+    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+  </div>
+  {% endif %}
+
   <p class="text-muted">Update view — full template coming in Task 4.</p>
 </div>
 {% endblock content %}
