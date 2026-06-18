@@ -365,3 +365,66 @@ class ProjectRunValidatorTest(TestCase):
         del data['scheduled_start']
         v = ProjectRunValidator(data)
         self.assertFalse(v.validate())
+
+
+class DefaultValidatorProjectRunKindTest(TestCase):
+
+    def _project_meta(self):
+        return {
+            'name': 'test_project',
+            'title': 'Test Project',
+            'scheduled_start': '2025-01-01',
+            'scheduled_end': '2025-12-31',
+            'owner': {'first_name': 'A', 'last_name': 'B', 'email': 'a@b.com'},
+        }
+
+    def _run_data(self):
+        return {
+            'project_runs': [
+                {
+                    'name': 'run1',
+                    'description': 'Test run',
+                    'scheduled_start': '2025-03-01',
+                    'scheduled_end': '2025-06-30',
+                }
+            ]
+        }
+
+    def test_project_run_kind_validates_without_project_section(self):
+        from pipes.family.contrib.default.validators.DefaultValidator import DefaultValidator
+        data = self._run_data()
+        v = DefaultValidator(data, kind='project_run', context={'project': self._project_meta()})
+        result = v.validate()
+        self.assertTrue(result, v.errors)
+        self.assertEqual(len(v.validated_data['project_runs']), 1)
+
+    def test_project_run_kind_rejects_run_outside_project_dates(self):
+        from pipes.family.contrib.default.validators.DefaultValidator import DefaultValidator
+        data = {
+            'project_runs': [
+                {
+                    'name': 'run_late',
+                    'description': 'Run outside project window',
+                    'scheduled_start': '2026-01-01',
+                    'scheduled_end': '2026-06-30',
+                }
+            ]
+        }
+        v = DefaultValidator(data, kind='project_run', context={'project': self._project_meta()})
+        result = v.validate()
+        self.assertFalse(result)
+        self.assertTrue(any('date range' in e for e in v.errors))
+
+    def test_project_run_kind_fails_without_context(self):
+        from pipes.family.contrib.default.validators.DefaultValidator import DefaultValidator
+        data = self._run_data()
+        v = DefaultValidator(data, kind='project_run')
+        result = v.validate()
+        self.assertFalse(result)
+        self.assertTrue(any('context' in e.lower() or 'project' in e.lower() for e in v.errors))
+
+    def test_unsupported_kind_still_rejected(self):
+        from pipes.family.contrib.default.validators.DefaultValidator import DefaultValidator
+        v = DefaultValidator({}, kind='model')
+        result = v.validate()
+        self.assertFalse(result)
