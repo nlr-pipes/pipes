@@ -5,7 +5,8 @@ from django.urls import reverse as _reverse
 
 from pipes.access.models import AccessRole
 from pipes.config.models import ConfigRecord
-from pipes.family.models import Family
+from pipes.domain.models import Entity, EntityVersion
+from pipes.family.models import Family, FamilyKind
 
 
 class ConfigRecordNoteDisplayTest(TestCase):
@@ -78,3 +79,64 @@ class ConfigRecordCreateViewTest(TestCase):
         response = self.client.post(self.url, {'name': 'cfg', 'format': 'XML', 'content': ''})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Format must be one of')
+
+
+class ConfigRecordCreateViewContextTest(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='ctx_user', password='pass')
+        self.client.force_login(self.user)
+        self.family, _ = Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default', 'version': '1.0.0',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
+        )
+        FamilyKind.objects.get_or_create(
+            family=self.family, kind='project_run',
+            defaults={'label': 'Project Run', 'label_plural': 'Project Runs'},
+        )
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        self.project = Entity.objects.create(
+            family='default', kind='project', name='test_proj', created_by=self.user,
+        )
+        EntityVersion.objects.create(
+            entity=self.project, version=1, is_current=True,
+            metadata={'name': 'Test Project', 'title': 'Test Project',
+                      'scheduled_start': '2025-01-01', 'scheduled_end': '2025-12-31',
+                      'owner': {'first_name': 'A', 'last_name': 'B', 'email': 'a@b.com'}},
+        )
+        from pipes.access.models import UserResourceBinding
+        from pipes.access.models import AccessRole as AR
+        role = AR.objects.get(name='Admin')
+        from django.contrib.contenttypes.models import ContentType
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=self.user, content_type=ct, object_id=self.project.pk, role=role,
+        )
+        self.url = reverse('myspace_config_record_create')
+
+    def test_get_with_anchor_and_kind_shows_context_banner(self):
+        response = self.client.get(self.url, {'anchor': self.project.pk, 'kind': 'project_run'})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Test Project', response.content)
+
+    def test_get_with_invalid_anchor_falls_back_to_generic(self):
+        response = self.client.get(self.url, {'anchor': 99999, 'kind': 'project_run'})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.context.get('anchor_entity'))
+
+    def test_get_with_invalid_kind_falls_back_to_generic(self):
+        response = self.client.get(self.url, {'anchor': self.project.pk, 'kind': 'nonsense'})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.context.get('anchor_entity'))
+
+    def test_post_with_context_stores_intake_kind_in_redirect(self):
+        response = self.client.post(self.url, {
+            'name': 'ctx-cfg',
+            'format': 'TOML',
+            'content': '',
+            'anchor_pk': self.project.pk,
+            'intake_kind': 'project_run',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('kind=project_run', response['Location'])
