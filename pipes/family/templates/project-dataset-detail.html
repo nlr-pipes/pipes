@@ -49,32 +49,31 @@
         </li>
       </ul>
     </div>
-    {% endif %}
-  </div>
-
-  <div class="modal fade" id="deleteDatasetModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h6 class="modal-title">
-            <i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>Delete {{ kind_labels_singular.dataset|default:"Dataset" }}
-          </h6>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body small">
-          Are you sure you want to delete <strong>{{ ds_meta.name|default:ds_entity.name }}</strong>? This action cannot be undone.
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-          <form method="post" action="{% url 'project_dataset_delete' entity.pk run_entity.pk model_entity.pk model_run_entity.pk ds_entity.pk %}">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-danger btn-sm">
-              <i class="fa-solid fa-trash me-1"></i>Delete
-            </button>
-          </form>
+    <div class="modal fade" id="deleteDatasetModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h6 class="modal-title">
+              <i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>Delete {{ kind_labels_singular.dataset|default:"Dataset" }}
+            </h6>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body small">
+            Are you sure you want to delete <strong>{{ ds_meta.name|default:ds_entity.name }}</strong>? This action cannot be undone.
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <form method="post" action="{% url 'project_dataset_delete' entity.pk run_entity.pk model_entity.pk model_run_entity.pk ds_entity.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-danger btn-sm">
+                <i class="fa-solid fa-trash me-1"></i>Delete
+              </button>
+            </form>
+          </div>
         </div>
       </div>
     </div>
+    {% endif %}
   </div>
 
   <h6 class="fw-semibold text-uppercase text-muted small mb-3">
