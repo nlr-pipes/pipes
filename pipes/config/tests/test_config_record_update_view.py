@@ -239,3 +239,96 @@ class ConfigRecordUpdateViewProjectRunSubmitTest(TestCase):
             source=self.project, target=run_entity, label='runs',
         ).first()
         self.assertIsNotNone(link)
+
+
+MODEL_RUN_TOML = """
+[[model_runs]]
+name = "dsgrid_baseline_2025"
+description = "Baseline run for 2025."
+version = "3.0.0"
+"""
+
+
+class ConfigRecordUpdateViewModelRunSubmitTest(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='mr_submit', password='pass')
+        self.client.force_login(self.user)
+        Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default', 'version': '1.0.0',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
+        )
+        from pipes.family.models import FamilyKind, Family as F
+        fam = F.objects.get(name='default')
+        FamilyKind.objects.get_or_create(family=fam, kind='model_run',
+            defaults={'label': 'Model Run', 'label_plural': 'Model Runs'})
+        from pipes.access.models import AccessRole
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        from pipes.domain.models import Entity, EntityVersion
+        from pipes.access.models import UserResourceBinding
+        from django.contrib.contenttypes.models import ContentType
+        # Create project → project_run → model hierarchy
+        self.project = Entity.objects.create(
+            family='default', kind='project', name='test_proj_mr', created_by=self.user,
+        )
+        EntityVersion.objects.create(
+            entity=self.project, version=1, is_current=True,
+            metadata={'name': 'Test Project', 'title': 'Test Project',
+                      'scheduled_start': '2025-01-01', 'scheduled_end': '2025-12-31',
+                      'owner': {'first_name': 'A', 'last_name': 'B', 'email': 'a@b.com'}},
+        )
+        self.run_entity = Entity.objects.create(
+            family='default', kind='project_run', name='run1', created_by=self.user,
+        )
+        EntityVersion.objects.create(
+            entity=self.run_entity, version=1, is_current=True,
+            metadata={'name': 'run1', 'description': 'Run 1',
+                      'scheduled_start': '2025-03-01', 'scheduled_end': '2025-09-30'},
+        )
+        self.model_entity = Entity.objects.create(
+            family='default', kind='model', name='dsgrid', created_by=self.user,
+        )
+        EntityVersion.objects.create(
+            entity=self.model_entity, version=1, is_current=True,
+            metadata={'name': 'dsgrid', 'type': 'Energy Demand', 'description': 'Demand model',
+                      'modeling_team': 'demand_team',
+                      'scheduled_start': '2025-03-01', 'scheduled_end': '2025-04-30'},
+        )
+        # Link hierarchy
+        from pipes.domain.models import EntityRelationship
+        EntityRelationship.objects.create(source=self.project, target=self.run_entity, label='runs', created_by=self.user)
+        EntityRelationship.objects.create(source=self.run_entity, target=self.model_entity, label='requires', created_by=self.user)
+
+        admin_role = AccessRole.objects.get(name='Admin')
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(user=self.user, content_type=ct, object_id=self.project.pk, role=admin_role)
+
+        self.record = ConfigRecord.objects.create(
+            name='mr-submit-cfg', data=MODEL_RUN_TOML, format='TOML', family='default',
+            status=ConfigRecord.Status.VALIDATED, anchor=self.model_entity,
+            context_kind='model_run', created_by=self.user, updated_by=self.user,
+        )
+        ct_cfg = ContentType.objects.get_for_model(ConfigRecord)
+        UserResourceBinding.objects.get_or_create(user=self.user, content_type=ct_cfg, object_id=self.record.pk, defaults={'role': admin_role})
+        self.url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+
+    def test_submit_model_run_creates_entity_linked_to_model(self):
+        from pipes.domain.models import Entity as E, EntityRelationship
+        response = self.client.post(self.url, {
+            'action': 'submit',
+            'name': 'mr-submit-cfg',
+            'format': 'TOML',
+            'content': MODEL_RUN_TOML,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.record.refresh_from_db()
+        self.assertEqual(self.record.status, ConfigRecord.Status.SUBMITTED)
+        mr_entity = E.objects.filter(kind='model_run', name='dsgrid_baseline_2025').first()
+        self.assertIsNotNone(mr_entity)
+        link = EntityRelationship.objects.filter(
+            source=self.model_entity, target=mr_entity, label='has_run',
+        ).first()
+        self.assertIsNotNone(link)
+        # Redirect points to project_model_detail
+        self.assertIn('models', response['Location'])
