@@ -1,6 +1,135 @@
 {% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ run_meta.name|default:run_entity.name }} — PIPES{% endblock %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/family.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.project|default:"Projects" }}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_model_list' entity.pk %}">{{ kind_labels.model|default:"Models" }}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_model_detail' entity.pk model_entity.pk %}">{{ kind_labels_singular.model|default:"Model" }}[{{ model_entity.pk }}]</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_model_run_list' entity.pk model_entity.pk %}">{{ kind_labels.model_run|default:"Model Runs" }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ kind_labels_singular.model_run|default:"Model Run" }}[{{ run_entity.pk }}]</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "project-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
 {% block content %}
 <div class="container-fluid px-4 my-4">
-  <h4>{{ run_meta.name|default:run_entity.name }}</h4>
+
+  <div class="d-flex justify-content-between align-items-start mb-4">
+    <div>
+      <h4 class="mb-1 fw-semibold">{{ kind_labels_singular.model_run|default:"Model Run" }}: {{ run_meta.name|default:run_entity.name }}</h4>
+      {% if run_meta.description %}
+        <p class="text-muted small mb-0">{{ run_meta.description }}</p>
+      {% endif %}
+    </div>
+    <div class="dropdown">
+      <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
+        <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
+        <li>
+          <a class="dropdown-item text-danger py-1" href="#"
+             data-bs-toggle="modal" data-bs-target="#deleteRunModal">
+            <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete {{ kind_labels_singular.model_run|default:"Model Run" }}
+          </a>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="modal fade" id="deleteRunModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title">
+            <i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>Delete {{ kind_labels_singular.model_run|default:"Model Run" }}
+          </h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small">
+          Are you sure you want to delete <strong>{{ run_meta.name|default:run_entity.name }}</strong>? This action cannot be undone.
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <form method="post" action="{% url 'project_model_run_delete' entity.pk model_entity.pk run_entity.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger btn-sm">
+              <i class="fa-solid fa-trash me-1"></i>Delete
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h6 class="fw-semibold text-uppercase text-muted small mb-3">
+    <i class="fa-solid fa-circle-info me-1" style="color:#0079C2;"></i>{{ kind_labels_singular.model_run|default:"Model Run" }} Details
+  </h6>
+  <div class="table-responsive mb-4">
+    <table class="table table-striped k-table" style="table-layout:fixed;width:100%;">
+      <colgroup>
+        <col style="width:18%">
+        <col style="width:82%">
+      </colgroup>
+      <tbody>
+        <tr><td class="text-muted">Name</td><td>{{ run_meta.name|default:"—" }}</td></tr>
+        <tr><td class="text-muted">Version</td><td>{{ run_meta.version|default:"—" }}</td></tr>
+        <tr><td class="text-muted">Description</td><td>{{ run_meta.description|default:"—" }}</td></tr>
+        <tr><td class="text-muted">Notes</td><td>{{ run_meta.notes|default:"—" }}</td></tr>
+        {% if run_meta.assumptions %}
+        <tr>
+          <td class="text-muted">Assumptions</td>
+          <td>
+            <ul class="mb-0 ps-3 small">
+              {% for a in run_meta.assumptions %}<li>{{ a }}</li>{% endfor %}
+            </ul>
+          </td>
+        </tr>
+        {% endif %}
+        {% if run_meta.source_code %}
+        <tr>
+          <td class="text-muted">Source Code</td>
+          <td class="small">
+            {% if run_meta.source_code.repo %}<div>Repo: <a href="{{ run_meta.source_code.repo }}" target="_blank" rel="noopener">{{ run_meta.source_code.repo }}</a></div>{% endif %}
+            {% if run_meta.source_code.branch %}<div>Branch: <code>{{ run_meta.source_code.branch }}</code></div>{% endif %}
+            {% if run_meta.source_code.commit %}<div>Commit: <code>{{ run_meta.source_code.commit }}</code></div>{% endif %}
+          </td>
+        </tr>
+        {% endif %}
+        {% if run_meta.config %}
+        <tr>
+          <td class="text-muted">Config</td>
+          <td class="small">
+            {% for k, v in run_meta.config.items %}<div><span class="text-muted">{{ k }}:</span> {{ v }}</div>{% endfor %}
+          </td>
+        </tr>
+        {% endif %}
+        {% if run_meta.env_deps %}
+        <tr>
+          <td class="text-muted">Env Deps</td>
+          <td class="small">
+            {% for k, v in run_meta.env_deps.items %}<div><span class="text-muted">{{ k }}:</span> {{ v }}</div>{% endfor %}
+          </td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
 </div>
 {% endblock %}

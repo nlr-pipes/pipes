@@ -26,11 +26,74 @@
 {% block content %}
 <div class="container-fluid px-4 my-4">
 
-  <div class="mb-4">
-    <h4 class="mb-1 fw-semibold">Model: {{ model_meta.name }}</h4>
-    {% if model_meta.description %}
-      <p class="text-muted small mb-0">{{ model_meta.description }}</p>
-    {% endif %}
+  <div class="d-flex justify-content-between align-items-start mb-4">
+    <div>
+      <h4 class="mb-1 fw-semibold">{{ kind_labels_singular.model|default:"Model" }}: {{ model_meta.name }}</h4>
+      {% if model_meta.description %}
+        <p class="text-muted small mb-0">{{ model_meta.description }}</p>
+      {% endif %}
+    </div>
+    <div class="d-flex gap-2">
+      <div class="dropdown">
+        <button class="btn btn-sm dropdown-toggle" style="background-color:#0079C2;color:#fff;"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-plus me-1"></i>{{ kind_labels_singular.model_run|default:"Model Run" }}
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'myspace_config_record_create' %}?anchor={{ model_entity.pk }}&kind=model_run">
+              <i class="fa-solid fa-file-code me-2 fa-sm" style="color:#0079C2;"></i>From Config
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'diagram_record_create' %}">
+              <i class="fa-solid fa-diagram-project me-2 fa-sm" style="color:#0079C2;"></i>From Diagram
+            </a>
+          </li>
+        </ul>
+      </div>
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
+          <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
+          <li>
+            <a class="dropdown-item text-danger py-1" href="#"
+               data-bs-toggle="modal" data-bs-target="#deleteModelModal">
+              <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete {{ kind_labels_singular.model|default:"Model" }}
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="modal fade" id="deleteModelModal" tabindex="-1" aria-labelledby="deleteModelModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title" id="deleteModelModalLabel">
+            <i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>Delete {{ kind_labels_singular.model|default:"Model" }}
+          </h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small">
+          Are you sure you want to delete <strong>{{ model_meta.name }}</strong> and all its downstream entities? This action cannot be undone.
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <form method="post" action="{% url 'project_model_delete' entity.pk model_entity.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger btn-sm">
+              <i class="fa-solid fa-trash me-1"></i>Delete
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
   </div>
 
   <h6 class="fw-semibold text-uppercase text-muted small mb-3">
@@ -163,6 +226,13 @@
   {% else %}
     <p class="text-muted small">—</p>
   {% endif %}
+
+  <h6 class="fw-semibold text-uppercase text-muted small mb-3 mt-5">
+    <i class="fa-solid fa-rotate me-1" style="color:#0079C2;"></i>{{ kind_labels.model_run|default:"Model Runs" }}
+  </h6>
+  <a href="{% url 'project_model_run_list' entity.pk model_entity.pk %}" class="btn btn-sm btn-outline-secondary">
+    <i class="fa-solid fa-arrow-up-right-from-square me-1 fa-sm"></i>View {{ kind_labels.model_run|default:"Model Runs" }}
+  </a>
 
 </div>
 {% endblock %}
