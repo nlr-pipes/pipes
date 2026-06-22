@@ -33,6 +33,7 @@
         <p class="text-muted small mb-0">{{ ds_meta.description }}</p>
       {% endif %}
     </div>
+    {% if is_admin %}
     <div class="dropdown">
       <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
               data-bs-toggle="dropdown" aria-expanded="false">
@@ -48,6 +49,7 @@
         </li>
       </ul>
     </div>
+    {% endif %}
   </div>
 
   <div class="modal fade" id="deleteDatasetModal" tabindex="-1" aria-hidden="true">

@@ -40,6 +40,8 @@ class ProjectDatasetDetailView(LoginRequiredMixin, View):
 
         ds_meta = dataset.current_version.metadata if dataset.current_version else {}
 
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=4)
+
         return render(request, 'project-dataset-detail.html', {
             'entity': project,
             'run_entity': project_run,
@@ -50,4 +52,5 @@ class ProjectDatasetDetailView(LoginRequiredMixin, View):
             'list_url': reverse('project_list'),
             'family': project.family,
             'kind': project.kind,
+            'is_admin': is_admin,
         })
