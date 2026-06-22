@@ -144,7 +144,7 @@ class DefaultValidator:
         return True
 
     def _validate_teams(self) -> bool:
-        teams_data = self.data.get('teams', []) or self.context.get('model_teams', [])
+        teams_data = self.data.get('teams', [])
         for team_data in teams_data:
             v = TeamValidator(team_data)
             if not v.validate():
