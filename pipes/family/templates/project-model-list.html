@@ -34,28 +34,34 @@
   <div class="table-responsive">
     <table class="table k-table" style="table-layout:fixed;width:100%;">
       <colgroup>
+        <col style="width:8%">
         <col style="width:18%">
-        <col style="width:15%">
-        <col style="width:20%">
+        <col style="width:12%">
+        <col style="width:7%">
+        <col style="width:18%">
         <col style="width:25%">
-        <col style="width:22%">
+        <col style="width:12%">
       </colgroup>
       <thead>
         <tr>
+          <th scope="col">Kind</th>
           <th scope="col">Name</th>
           <th scope="col">Type</th>
+          <th scope="col" class="text-center">#{{ kind_labels.model_run|default:"Runs" }}</th>
           <th scope="col">{{ kind_labels_singular.project_run|default:"Project Run" }}</th>
-          <th scope="col">Description</th>
           <th scope="col">Schedule</th>
+          <th scope="col">Created</th>
         </tr>
       </thead>
       <tbody>
         {% for model in models %}
         <tr>
+          <td class="text-muted small">{{ kind_labels_singular.model|default:"Model" }}</td>
           <td class="fw-medium text-truncate">
             <a href="{% url 'project_model_detail' entity.pk model.entity.pk %}">{{ model.name }}</a>
           </td>
           <td class="text-muted text-truncate">{{ model.type|default:"—" }}</td>
+          <td class="text-center">{{ model.model_run_count }}</td>
           <td class="text-truncate">
             {% if model.run %}
               <a href="{% url 'project_run_detail' entity.pk model.run.pk %}">{{ model.run.name }}</a>
@@ -63,7 +69,6 @@
               <span class="text-muted">—</span>
             {% endif %}
           </td>
-          <td class="text-muted text-truncate">{{ model.description|default:"—" }}</td>
           <td class="text-muted">
             {% if model.scheduled_start and model.scheduled_end %}
               {{ model.scheduled_start|slice:":10" }} - {{ model.scheduled_end|slice:":10" }}
@@ -71,6 +76,7 @@
               —
             {% endif %}
           </td>
+          <td class="text-muted small">{{ model.entity.created_at|date:"Y-m-d"|default:"—" }}</td>
         </tr>
         {% endfor %}
       </tbody>

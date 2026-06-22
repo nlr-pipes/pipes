@@ -1,0 +1,25 @@
+# Model run for: solar_integration_study > run_1_baseline > plexos
+
+model_runs:
+  - name: plexos_baseline_2025
+    description: "PLEXOS production cost simulation for 2025 baseline dispatch — quantifies
+      curtailment risk and system costs under low-solar conditions."
+    version: "9.2.1"
+    assumptions:
+      - "Unit commitment constraints applied at hourly resolution."
+      - "Hydro dispatch follows historical average monthly generation."
+      - "No demand flexibility modeled in baseline run."
+    notes: "Final model in baseline pipeline — outputs feed into Phase 1 reporting."
+    source_code:
+      repo: "https://gitlab.nrel.gov/plexos/wecc-baseline"
+      branch: "release/2025"
+      commit: "f1c88a4"
+    config:
+      model_year: 2025
+      geography: WECC
+      resolution: hourly
+      capacity_input: reeds_baseline_2025
+      weather_year: 2012
+    env_deps:
+      plexos: "9.2.1"
+      dotnet: "6.0"

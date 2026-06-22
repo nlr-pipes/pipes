@@ -1,7 +1,7 @@
 # ADR 0005 — Config and Diagram Intake
 
 **Date:** 2026-05-12
-**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2), 2026-06-15, 2026-06-18
+**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2), 2026-06-15, 2026-06-18 (×4)
 **Status:** Accepted
 
 ---
@@ -97,8 +97,21 @@ Two distinct actions on the creation/edit page:
 
 The UI uses two separate views:
 
-- **`ConfigRecordCreateView`** (`GET/POST /myspace/configs/create/`) — minimal create-only form. Accepts name, format, and optional content. On POST, creates a `ConfigRecord` with `status=DRAFT` and redirects immediately to `ConfigRecordUpdateView`. No validation or submission happens here.
-- **`ConfigRecordUpdateView`** (`GET/POST /myspace/configs/<id>/`) — full editor for an existing record. Handles `action=save` (validate/draft) and `action=submit` (entity creation). Requires at least `Contributor` role for save, `Editor` role for submit. Returns 403 if the user lacks access (IDOR guard via `user_has_role_on_object`).
+- **`ConfigRecordCreateView`** (`GET/POST /myspace/configs/create/`) — minimal create-only form. Accepts name, format, optional content, and optional context params `?anchor=<entity_pk>&kind=<kind>`. On POST, creates a `ConfigRecord` with `status=DRAFT`, stores `anchor` FK and `context_kind` on the record, and redirects to `ConfigRecordUpdateView` with `?kind=<context_kind>` appended to the URL. No validation or submission happens here.
+- **`ConfigRecordUpdateView`** (`GET/POST /myspace/configs/<id>/`) — full editor for an existing record. Resolves `context_kind` from `record.context_kind` (authoritative, stored at create time), falling back to GET/POST params. Handles `action=save` (validate/draft) and `action=submit` (entity creation). The validator receives `kind=context_kind` and `context={'project': anchor.metadata}` for non-project kinds. Requires at least `Contributor` role for save, `Editor` role for submit. Returns 403 if the user lacks access (IDOR guard via `user_has_role_on_object`).
+
+**Context-aware intake:** When a user clicks "+ From Config" on a sub-entity page, the URL includes `?anchor=<entity_pk>&kind=<child_kind>`. The create view validates anchor access by walking up the entity hierarchy (model → project_run → project) since child entities have no direct `UserResourceBinding` — only the root project does. `context_kind` and `anchor` are stored on the record at create time. The update view shows a context banner with the full ancestry path and dispatches the correct validator. Supported intake paths:
+
+| `context_kind` | Anchor | Config data key | Validator context | Created entities | Relationship label | Redirect |
+|---|---|---|---|---|---|---|
+| `project_run` | project | `[[project_runs]]` | `context['project']` | project_run + model | `runs` / `requires` | project run listing |
+| `model` | project_run | `[[models]]` (flat list) | `context['project_run']` | model | `requires` | model listing |
+| `model_run` | model | `[[model_runs]]` | `context['model']` | model_run | `performs` | model detail page |
+| `dataset` | model_run | `[[datasets]]` (flat list) | `context['model_run']` | dataset | `produced` | model detail page |
+
+`ConfigRecord.effective_context_kind` is a model property that returns `context_kind` if set, or infers it from `anchor.kind` for legacy records (e.g. model anchor → `model_run`). Used in the config listing URL to ensure `?kind=` is always present.
+
+The redirect URL includes both `?kind=<context_kind>&anchor=<anchor_pk>` for full bookmarkability. The config update banner shows the full ancestry path via `_anchor_ancestors()` helper (walks up `requires`/`runs` relationships to root).
 
 No AJAX; both views use standard Django form POST and redirect on success. The REST API is a separate code path used by external clients only (see REST API section below).
 
@@ -111,8 +124,7 @@ The config record update page header shows:
   - **Access** — Manage Access (Admin only; opens collaborators modal)
   - **Danger Zone** — Delete Config (non-SUBMITTED records only; opens delete modal)
 
-`linked_entity` is resolved as `record.entities.filter(kind='project').first()` — always
-the project entity, not an arbitrary first entity.
+`linked_entity` is resolved as `record.entities.filter(kind='project').first()` — always the project entity, not an arbitrary first entity.
 
 When a project has been deleted, `ConfigRecord.note` is set by the `pre_delete` signal. The
 page shows a dismissible warning banner: **"Project deleted: \<note\>"**. The Go to Project
@@ -203,6 +215,8 @@ class ConfigRecord(models.Model):
         related_name='configs',
     )
     view = models.CharField(max_length=50, null=True, blank=True, default=None)
+    context_kind = models.CharField(max_length=50, null=True, blank=True, default=None)
+    # The entity kind this config targets (e.g. 'project_run'). Null = project-level.
     entities = ManyToManyField("domain.Entity", blank=True, related_name="config_records")
 
     class Meta:
@@ -404,11 +418,23 @@ POST /api/config/validate/           → Validate only, no persistence
 - `DiagramRecord.entities` M2M tracks all entities currently on the canvas.
 - Both `ConfigRecord` and `DiagramRecord` have `anchor = ForeignKey(Entity)` and
   `view = CharField(null=True)` with `unique_together = [('anchor', 'view')]`.
-  `anchor` is the parent entity the record is scoped to, set at submit time by application
+  `anchor` is the parent entity the record is scoped to, set at create time by application
   code. `view` discriminates multiple records under the same anchor — `None` allows
   unlimited appending configs/diagrams per anchor (PostgreSQL NULL uniqueness).
+- `ConfigRecord.context_kind` (nullable CharField) stores the target entity kind at create time
+  (e.g. `'project_run'`, `'model_run'`). `None` means project-level intake. The update view trusts
+  this field directly (no re-validation). `ConfigRecord.effective_context_kind` property returns
+  `context_kind` if set, or infers from `anchor.kind` for legacy records (project anchor → `project_run`,
+  model anchor → `model_run`, etc.).
+- `ConfigRecordCreateView` accepts `?anchor=<pk>&kind=<kind>` GET params; stores `anchor` FK
+  and `context_kind` on the new record; appends `?kind=<context_kind>` to the redirect URL.
+- `ConfigRecordUpdateView` resolves context from `record.context_kind` → POST/GET fallback;
+  passes `kind=context_kind` and `context={'project': anchor.metadata}` to the validator;
+  `project_run` submit creates runs + models linked to anchor project and redirects to run listing.
+- `DefaultValidator` accepts optional `context` dict param; dispatches on `kind='project_run'`
+  (validates without `[project]` section, uses `context['project']` for date containment).
 - `ConfigRecord` has `status` (`DRAFT` / `VALIDATED` / `SUBMITTED`), `note` (nullable text),
-  `data` (raw config content), `family` (validator family), and `is_catalog` (Boolean) fields.
+  `data` (raw config content), `family` (validator family), `context_kind`, and `is_catalog` (Boolean) fields.
 - `is_catalog` is set at creation time from the URL context (myspace vs. catalog section).
   It is never modified after creation.
 - `DiagramRecord` has `status` (`DRAFT` / `SUBMITTED`) and `note` fields. No `VALIDATED`

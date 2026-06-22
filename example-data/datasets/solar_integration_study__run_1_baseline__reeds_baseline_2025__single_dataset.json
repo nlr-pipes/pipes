@@ -1,0 +1,28 @@
+{
+  "datasets": [
+    {
+      "name": "wecc_capacity_portfolio_2025_baseline",
+      "display_name": "WECC Capacity Portfolio 2025 Baseline",
+      "description": "Optimal generation and storage capacity portfolio for WECC under 2025 baseline conditions from ReEDS.",
+      "version": "1.0.0",
+      "data_format": "csv, hdf5",
+      "scenarios": ["low_solar_moderate_load"],
+      "registration_author": {
+        "email": "carlos.rivera@nrel.gov",
+        "first_name": "Carlos",
+        "last_name": "Rivera"
+      },
+      "source_code": {
+        "location": "https://github.com/NREL/ReEDS-2.0",
+        "branch": "main",
+        "tag": "2024.0.1"
+      },
+      "location": {
+        "system": "nrel_hpc",
+        "path": "/projects/pipes/solar_integration/run_1_baseline/reeds/outputs/capacity_2025"
+      },
+      "temporal_info": {"extent": "2025", "resolution": "annual"},
+      "spatial_info": {"extent": "WECC", "resolution": "reeds_region"}
+    }
+  ]
+}

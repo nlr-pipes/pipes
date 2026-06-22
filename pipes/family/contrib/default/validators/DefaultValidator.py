@@ -5,6 +5,7 @@ from pipes.family.contrib.default.validators.ProjectValidator import ProjectVali
 from pipes.family.contrib.default.validators.ProjectRunValidator import ProjectRunValidator
 from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
 from pipes.family.contrib.default.validators.ModelRunValidator import ModelRunValidator
+from pipes.family.contrib.default.validators.DatasetValidator import DatasetValidator
 from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
 
 
@@ -21,6 +22,7 @@ class DefaultValidator:
             'project_runs': [],
             'models':       [],
             'model_runs':   [],
+            'datasets':     [],
             'teams':        [],
         }
         self._run_models: Dict[str, list] = {}
@@ -32,8 +34,12 @@ class DefaultValidator:
             return self._validate_project_kind()
         elif self.kind == 'project_run':
             return self._validate_project_run_kind()
+        elif self.kind == 'model':
+            return self._validate_model_kind()
         elif self.kind == 'model_run':
             return self._validate_model_run_kind()
+        elif self.kind == 'dataset':
+            return self._validate_dataset_kind()
         else:
             self.errors.append(f"Unsupported kind '{self.kind}' for default family.")
             return False
@@ -64,6 +70,23 @@ class DefaultValidator:
             return False
         return True
 
+    def _validate_model_kind(self) -> bool:
+        project_run_meta = self.context.get('project_run')
+        if not project_run_meta:
+            self.errors.append("Project run context is required for kind='model' validation.")
+            return False
+        models_data = self.data.get('models', [])
+        for model_data in models_data:
+            mv = ModelValidator(
+                model_data,
+                context={'project_run': project_run_meta},
+            )
+            if not mv.validate():
+                self.errors.extend(mv.errors)
+                return False
+            self.validated_data['models'].append(mv.instance)
+        return True
+
     def _validate_model_run_kind(self) -> bool:
         model_meta = self.context.get('model')
         if not model_meta:
@@ -76,6 +99,20 @@ class DefaultValidator:
                 self.errors.extend(v.errors)
                 return False
             self.validated_data['model_runs'].append(v.instance)
+        return True
+
+    def _validate_dataset_kind(self) -> bool:
+        model_run_meta = self.context.get('model_run')
+        if not model_run_meta:
+            self.errors.append("Model run context is required for kind='dataset' validation.")
+            return False
+        datasets_data = self.data.get('datasets', [])
+        for dataset_data in datasets_data:
+            v = DatasetValidator(dataset_data)
+            if not v.validate():
+                self.errors.extend(v.errors)
+                return False
+            self.validated_data['datasets'].append(v.instance)
         return True
 
     def _validate_run_dates_within_project_meta(self, project_meta: dict) -> bool:

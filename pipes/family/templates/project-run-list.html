@@ -44,14 +44,16 @@
   <div class="table-responsive">
     <table class="table k-table" style="table-layout:fixed;width:100%;">
       <colgroup>
-        <col style="width:20%">
-        <col style="width:34%">
         <col style="width:10%">
-        <col style="width:26%">
+        <col style="width:18%">
+        <col style="width:30%">
+        <col style="width:10%">
+        <col style="width:22%">
         <col style="width:10%">
       </colgroup>
       <thead>
         <tr>
+          <th scope="col">Kind</th>
           <th scope="col">Name</th>
           <th scope="col">Description</th>
           <th scope="col" class="text-center">#Models</th>
@@ -62,6 +64,7 @@
       <tbody>
         {% for run in project_runs %}
         <tr>
+          <td class="text-muted small">{{ kind_labels_singular.project_run|default:"Run" }}</td>
           <td class="fw-medium text-truncate">
             <a href="{% url 'project_run_detail' entity.pk run.entity.pk %}">{{ run.meta.name|default:run.entity.name }}</a>
           </td>

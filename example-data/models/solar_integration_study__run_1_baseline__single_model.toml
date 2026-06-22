@@ -1,0 +1,20 @@
+# Single model config
+# Project: solar_integration_study (2024-01-01 – 2026-12-31)
+# Project Run: run_1_baseline (2025-03-01 – 2025-09-30)
+
+[[models]]
+name = "dsgrid"
+type = "Energy Demand"
+description = "Demand-side grid model producing hourly load profiles for 2025 baseline under moderate electrification."
+modeling_team = "demand_team"
+scheduled_start = "2025-03-01"
+scheduled_end = "2025-04-30"
+assumptions = [
+  "2012 weather year applied for demand calibration.",
+  "No electrification growth beyond current baseline rates."
+]
+expected_scenarios = ["low_solar_moderate_load"]
+
+[project_runs.models.requirements]
+geographic_extent = "WECC"
+model_years = [2025]

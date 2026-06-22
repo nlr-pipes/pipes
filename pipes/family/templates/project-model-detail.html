@@ -227,12 +227,46 @@
     <p class="text-muted small">—</p>
   {% endif %}
 
-  <h6 class="fw-semibold text-uppercase text-muted small mb-3 mt-5">
+  <h6 class="fw-semibold text-uppercase text-muted small mb-2 mt-5">
     <i class="fa-solid fa-rotate me-1" style="color:#0079C2;"></i>{{ kind_labels.model_run|default:"Model Runs" }}
   </h6>
-  <a href="{% url 'project_model_run_list' entity.pk model_entity.pk %}" class="btn btn-sm btn-outline-secondary">
-    <i class="fa-solid fa-arrow-up-right-from-square me-1 fa-sm"></i>View {{ kind_labels.model_run|default:"Model Runs" }}
-  </a>
+  {% if model_runs %}
+  <div class="table-responsive mb-2">
+    <table class="table table-sm k-table mb-0" style="table-layout:fixed;width:100%;">
+      <colgroup>
+        <col style="width:12%">
+        <col style="width:22%">
+        <col style="width:10%">
+        <col style="width:8%">
+        <col style="width:48%">
+      </colgroup>
+      <thead class="table-light">
+        <tr>
+          <th scope="col">Kind</th>
+          <th scope="col">Name</th>
+          <th scope="col">Version</th>
+          <th scope="col" class="text-center">#{{ kind_labels.dataset|default:"Datasets" }}</th>
+          <th scope="col">Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for mr in model_runs %}
+        <tr>
+          <td class="text-muted small">{{ kind_labels_singular.model_run|default:"Model Run" }}</td>
+          <td class="fw-medium text-truncate">
+            <a href="{% url 'project_model_run_detail' entity.pk model_entity.pk mr.entity.pk %}">{{ mr.name }}</a>
+          </td>
+          <td class="text-muted small">{{ mr.version|default:"—" }}</td>
+          <td class="text-center small">{{ mr.dataset_count }}</td>
+          <td class="text-muted small text-truncate">{{ mr.description|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted small">No {{ kind_labels.model_run|default:"model runs" }} yet.</p>
+  {% endif %}
 
 </div>
 {% endblock %}

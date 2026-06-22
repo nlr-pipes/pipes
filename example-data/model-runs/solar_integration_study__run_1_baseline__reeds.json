@@ -1,0 +1,32 @@
+{
+  "model_runs": [
+    {
+      "name": "reeds_baseline_2025",
+      "description": "ReEDS capacity expansion run for 2025 baseline — no new solar build assumed.",
+      "version": "2024.0.1",
+      "assumptions": [
+        "No storage expansion allowed in baseline run.",
+        "Transmission topology fixed at current approved projects.",
+        "Generator retirements follow announced schedules."
+      ],
+      "notes": "Baseline run to establish reference capacity mix before high-solar scenarios.",
+      "source_code": {
+        "repo": "https://github.com/NREL/ReEDS-2.0",
+        "branch": "main",
+        "commit": "b7e42d9"
+      },
+      "config": {
+        "model_year": 2025,
+        "geography": "WECC",
+        "demand_scenario": "dsgrid_baseline_2025",
+        "storage_enabled": false,
+        "new_transmission": false
+      },
+      "env_deps": {
+        "python": "3.10",
+        "reeds": "2024.0.1",
+        "gams": "44.3"
+      }
+    }
+  ]
+}

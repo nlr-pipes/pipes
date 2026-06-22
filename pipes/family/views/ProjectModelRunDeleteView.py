@@ -24,7 +24,7 @@ class ProjectModelRunDeleteView(LoginRequiredMixin, View):
         )
 
         run = get_object_or_404(
-            downstream(model).filter(kind='model_run'),
+            Entity.objects.filter(pk__in=model.outgoing_relationships.filter(label="performs").values_list("target_id", flat=True), kind="model_run"),
             pk=kwargs['run_pk'],
         )
 
@@ -39,5 +39,5 @@ class ProjectModelRunDeleteView(LoginRequiredMixin, View):
             Entity.objects.filter(pk__in=all_ids).delete()
 
         messages.success(request, f'"{name}" deleted.')
-        return redirect(reverse('project_model_run_list',
+        return redirect(reverse('project_model_detail',
             kwargs={'project_pk': project.pk, 'model_pk': model.pk}))

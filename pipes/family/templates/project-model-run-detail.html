@@ -15,7 +15,6 @@
       <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_model_list' entity.pk %}">{{ kind_labels.model|default:"Models" }}</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_model_detail' entity.pk model_entity.pk %}">{{ kind_labels_singular.model|default:"Model" }}[{{ model_entity.pk }}]</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'project_model_run_list' entity.pk model_entity.pk %}">{{ kind_labels.model_run|default:"Model Runs" }}</a></li>
       <li class="breadcrumb-item active" aria-current="page">{{ kind_labels_singular.model_run|default:"Model Run" }}[{{ run_entity.pk }}]</li>
     </ol>
   </nav>
@@ -35,11 +34,32 @@
         <p class="text-muted small mb-0">{{ run_meta.description }}</p>
       {% endif %}
     </div>
-    <div class="dropdown">
-      <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
-              data-bs-toggle="dropdown" aria-expanded="false">
-        <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
-      </button>
+    <div class="d-flex gap-2">
+      <div class="dropdown">
+        <button class="btn btn-sm dropdown-toggle" style="background-color:#0079C2;color:#fff;"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-plus me-1"></i>{{ kind_labels_singular.dataset|default:"Dataset" }}
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:200px;font-size:0.82rem;">
+          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Add {{ kind_labels_singular.dataset|default:"Dataset" }}</h6></li>
+          <li><hr class="dropdown-divider my-1"></li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'myspace_config_record_create' %}?anchor={{ run_entity.pk }}&kind=dataset">
+              <i class="fa-solid fa-file-code me-2 fa-sm" style="color:#0079C2;"></i>From Config
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'diagram_record_create' %}">
+              <i class="fa-solid fa-diagram-project me-2 fa-sm" style="color:#0079C2;"></i>From Diagram
+            </a>
+          </li>
+        </ul>
+      </div>
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
+        </button>
       <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
         <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
         <li>
@@ -49,6 +69,7 @@
           </a>
         </li>
       </ul>
+    </div>
     </div>
   </div>
 
@@ -130,6 +151,49 @@
       </tbody>
     </table>
   </div>
+
+  <h6 class="fw-semibold text-uppercase text-muted small mb-2 mt-5">
+    <i class="fa-solid fa-database me-1" style="color:#0079C2;"></i>{{ kind_labels.dataset|default:"Datasets" }}
+  </h6>
+  {% if datasets %}
+  <div class="table-responsive mb-2">
+    <table class="table table-sm k-table mb-0" style="table-layout:fixed;width:100%;">
+      <colgroup>
+        <col style="width:10%">
+        <col style="width:22%">
+        <col style="width:10%">
+        <col style="width:14%">
+        <col style="width:44%">
+      </colgroup>
+      <thead class="table-light">
+        <tr>
+          <th scope="col">Kind</th>
+          <th scope="col">Name</th>
+          <th scope="col">Version</th>
+          <th scope="col">Format</th>
+          <th scope="col">Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ds in datasets %}
+        <tr>
+          <td class="text-muted small">{{ kind_labels_singular.dataset|default:"Dataset" }}</td>
+          <td class="fw-medium text-truncate">
+            {% if project_run_entity %}
+            <a href="{% url 'project_dataset_detail' entity.pk project_run_entity.pk model_entity.pk run_entity.pk ds.entity.pk %}">{{ ds.name }}</a>
+            {% else %}{{ ds.name }}{% endif %}
+          </td>
+          <td class="text-muted small">{{ ds.version|default:"—" }}</td>
+          <td class="text-muted small">{{ ds.data_format|default:"—" }}</td>
+          <td class="text-muted small text-truncate">{{ ds.description|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted small">No {{ kind_labels.dataset|default:"datasets" }} yet.</p>
+  {% endif %}
 
 </div>
 {% endblock %}

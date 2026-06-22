@@ -1,0 +1,28 @@
+# Model run for: solar_integration_study > run_1_baseline > dsgrid
+
+[[model_runs]]
+name = "dsgrid_baseline_2025"
+description = "dsgrid demand run for the 2025 baseline scenario under moderate electrification."
+version = "3.0.0"
+assumptions = [
+  "2012 weather year applied for demand calibration.",
+  "No electrification growth beyond current baseline rates."
+]
+notes = "Baseline calibration run — results feed into ReEDS capacity expansion."
+
+[model_runs.source_code]
+repo = "https://github.com/NREL/dsgrid"
+branch = "main"
+commit = "a3f91c2"
+
+[model_runs.config]
+weather_year = 2012
+model_year = 2025
+geography = "WECC"
+resolution = "balancing_area"
+electrification_scenario = "moderate"
+
+[model_runs.env_deps]
+python = "3.11"
+dsgrid = "3.0.0"
+spark = "3.4.0"

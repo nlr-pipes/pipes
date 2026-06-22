@@ -130,13 +130,13 @@ class ConfigRecordCreateViewContextTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(response.context.get('anchor_entity'))
 
-    def test_post_with_context_stores_intake_kind_in_redirect(self):
+    def test_post_with_context_stores_context_kind_in_redirect(self):
         response = self.client.post(self.url, {
             'name': 'ctx-cfg',
             'format': 'TOML',
             'content': '',
             'anchor_pk': self.project.pk,
-            'intake_kind': 'project_run',
+            'context_kind': 'project_run',
         })
         self.assertEqual(response.status_code, 302)
         self.assertIn('kind=project_run', response['Location'])

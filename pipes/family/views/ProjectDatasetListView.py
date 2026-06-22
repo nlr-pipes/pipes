@@ -1,7 +1,8 @@
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db.models import Prefetch
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, render, redirect
 from django.urls import reverse
 from django.views import View
 
@@ -12,7 +13,12 @@ from pipes.domain.utils import downstream
 
 class ProjectDatasetListView(LoginRequiredMixin, View):
     def get(self, request, *args, **kwargs):
-        project = get_object_or_404(Entity, pk=kwargs['pk'])
+        active_family = request.session.get('active_family', 'default')
+        try:
+            project = Entity.objects.get(pk=kwargs['pk'], family=active_family, kind='project')
+        except Entity.DoesNotExist:
+            messages.info(request, 'The page you were viewing belongs to a different family. Showing projects for the current family.')
+            return redirect(reverse('project_list'))
         if not request.user.is_superuser and not user_has_role_on_object(request.user, project, min_level=1):
             raise PermissionDenied
 

@@ -1,0 +1,59 @@
+# Model run for: solar_integration_study > run_2_high_solar > reeds
+# Multiple runs — one per scenario
+
+[[model_runs]]
+name = "reeds_high_solar_moderate_load_2030"
+description = "ReEDS optimization for 60% solar penetration by 2030 under moderate electrification."
+version = "2024.0.1"
+assumptions = [
+  "Solar costs follow NREL ATB 2024 moderate trajectory.",
+  "Long-duration storage eligible for all zones.",
+  "No new interstate transmission corridors assumed."
+]
+notes = "High-solar moderate load scenario — feeds PLEXOS for curtailment analysis."
+
+[model_runs.source_code]
+repo = "https://github.com/NREL/ReEDS-2.0"
+branch = "main"
+commit = "b7e42d9"
+
+[model_runs.config]
+model_year = 2030
+geography = "WECC"
+demand_scenario = "dsgrid_high_solar_moderate_2030"
+solar_penetration_target = 0.60
+storage_enabled = true
+
+[model_runs.env_deps]
+python = "3.10"
+reeds = "2024.0.1"
+gams = "44.3"
+
+
+[[model_runs]]
+name = "reeds_high_solar_high_load_2030"
+description = "ReEDS optimization for 60% solar penetration by 2030 under high electrification including EVs and heat pumps."
+version = "2024.0.1"
+assumptions = [
+  "High electrification scenario includes accelerated EV adoption (30% fleet by 2030).",
+  "Building heat pump penetration reaches 25% of residential stock.",
+  "Long-duration storage eligible for all zones."
+]
+notes = "High-solar high-load scenario — feeds PLEXOS for curtailment analysis."
+
+[model_runs.source_code]
+repo = "https://github.com/NREL/ReEDS-2.0"
+branch = "main"
+commit = "b7e42d9"
+
+[model_runs.config]
+model_year = 2030
+geography = "WECC"
+demand_scenario = "dsgrid_high_solar_high_load_2030"
+solar_penetration_target = 0.60
+storage_enabled = true
+
+[model_runs.env_deps]
+python = "3.10"
+reeds = "2024.0.1"
+gams = "44.3"

@@ -37,6 +37,15 @@ class ProjectModelListView(LoginRequiredMixin, View):
         ).select_related('source'):
             run_by_model[rel.target_id] = rel.source
 
+        # Bulk-fetch model run counts per model (model 'performs' model_run)
+        from django.db.models import Count
+        run_counts = dict(
+            EntityRelationship.objects.filter(
+                source_id__in=model_ids,
+                label='performs',
+            ).values('source_id').annotate(n=Count('id')).values_list('source_id', 'n')
+        )
+
         models = []
         for m in model_entities:
             meta = m.current_versions[0].metadata if m.current_versions else {}
@@ -49,6 +58,7 @@ class ProjectModelListView(LoginRequiredMixin, View):
                 'scheduled_start': meta.get('scheduled_start', ''),
                 'scheduled_end': meta.get('scheduled_end', ''),
                 'run': run,
+                'model_run_count': run_counts.get(m.pk, 0),
             })
 
         models.sort(key=lambda m: m['name'])

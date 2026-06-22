@@ -169,10 +169,12 @@ class ConfigRecordUpdateViewContextBannerTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Banner Project')
 
-    def test_get_without_kind_param_no_context_banner(self):
+    def test_get_without_kind_param_infers_from_anchor(self):
+        # anchor=project with no context_kind → inferred context_kind='project_run', banner shown
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
-        self.assertIsNone(response.context.get('anchor_entity'))
+        self.assertIsNotNone(response.context.get('anchor_entity'))
+        self.assertEqual(response.context.get('context_kind'), 'project_run')
 
 
 class ConfigRecordUpdateViewProjectRunSubmitTest(TestCase):
@@ -327,7 +329,7 @@ class ConfigRecordUpdateViewModelRunSubmitTest(TestCase):
         mr_entity = E.objects.filter(kind='model_run', name='dsgrid_baseline_2025').first()
         self.assertIsNotNone(mr_entity)
         link = EntityRelationship.objects.filter(
-            source=self.model_entity, target=mr_entity, label='has_run',
+            source=self.model_entity, target=mr_entity, label='performs',
         ).first()
         self.assertIsNotNone(link)
         # Redirect points to project_model_detail

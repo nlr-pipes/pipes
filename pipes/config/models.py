@@ -51,6 +51,14 @@ class ConfigRecord(models.Model):
         verbose_name='Entities',
         related_name='configs',
     )
+    context_kind = models.CharField(
+        verbose_name='Context Kind',
+        max_length=50,
+        null=True,
+        blank=True,
+        default=None,
+        help_text="The entity kind this config targets (e.g. 'project', 'project_run'). Null means project-level.",
+    )
     note = models.TextField(verbose_name='Note', null=True, blank=True)
 
     # Audit fields
@@ -72,6 +80,23 @@ class ConfigRecord(models.Model):
         null=True,
         blank=True,
     )
+
+    _ANCHOR_TO_CHILD_KIND = {
+        'project': 'project_run',
+        'project_run': 'model',
+        'model': 'model_run',
+        'model_run': 'dataset',
+        'dataset': 'task',
+    }
+
+    @property
+    def effective_context_kind(self):
+        """Return context_kind, falling back to inference from anchor.kind for legacy records."""
+        if self.context_kind:
+            return self.context_kind
+        if self.anchor_id:
+            return self._ANCHOR_TO_CHILD_KIND.get(self.anchor.kind)
+        return None
 
     class Meta:
         verbose_name = 'Config Record'

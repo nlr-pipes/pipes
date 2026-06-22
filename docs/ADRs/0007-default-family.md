@@ -137,12 +137,14 @@ Main content: two-column grid (`col-lg-8` / `col-lg-4`).
   - `is_active`: green (`#7DA544`) **Active** / dark gray (`#626D72`) **Inactive**
   - `is_public`: blue (`#0079C2`) **Public** / dark gray (`#626D72`) **Private**
 - `metadata.title` as muted subtitle if present.
+- **"+ [Run]" dropdown** (top-right, always visible) — blue button using `kind_labels_singular.project_run`;
+  contains "From Config" (links to config create anchored to project with `kind=project_run`) and
+  "From Diagram". Allows submitting project run configs directly from the project overview.
 - **Actions dropdown** (top-right, Admin only) — `btn-outline-secondary` with blue gear icon,
-  consolidates all page-level actions into three sections:
-  - **Project** — Update Project (disabled, coming soon)
-  - **Pipeline** — Add Project Run (disabled, coming soon)
+  contains two sections:
+  - **Project** — Update [Project] (disabled, coming soon; uses `kind_labels_singular.project`)
   - **Access** — Manage Access (opens access groups modal)
-  - **Danger Zone** — Delete Project (opens delete confirmation modal)
+  - **Danger Zone** — Delete [Project] (opens delete confirmation modal; uses `kind_labels_singular.project`)
 
 **Left column (`col-lg-8`) — Entity Information table:**
 
@@ -218,8 +220,8 @@ The sidebar groups are:
 | Project | Timeline | ✅ `entity_timeline` |
 | Modeling | Teams | ✅ `project_team_list` |
 | Modeling | Models | ✅ `project_model_list` (active on `project_model_list` and `project_model_detail`) |
-| Modeling | Model Runs | `#` placeholder |
-| Data | Datasets | `#` placeholder |
+| Modeling | Model Runs | disabled (no sidebar link — model runs are accessed from model detail page) |
+| Data | Datasets | ✅ `project_dataset_list` (active on `project_dataset_list` and `project_dataset_detail`) |
 | Data | Tasks | `#` placeholder |
 | Settings | Access Groups | ✅ `project_access_group_list` |
 | Settings | Access Roles | ✅ `project_access_role_list` |
@@ -256,7 +258,15 @@ in a single bulk `annotate` query — no N+1. RBAC: Viewer (min_level=1).
 
 **Project Run Detail:** `GET /project/<project_pk>/runs/<run_pk>/` — `pipes.family.views.project.ProjectRunDetailView`,
 URL name `project_run_detail`. ReactFlow diagram viewer showing model nodes and handoff edges for
-the run. See ADR 0010 for full specification.
+the run. See ADR 0010 for full specification. Page header shows the run name and two action controls:
+"+ [Models]" dropdown (From Config anchored to run entity with `kind=model`, From Diagram) and
+"Actions" dropdown (Delete [Run]). Delete confirmation modal lists all downstream entities grouped
+by kind (fetched via `downstream(run)` in the view and passed as `downstream_by_kind` dict).
+
+**Project Run Delete:** `POST /project/<pk>/runs/<run_pk>/delete/` — `pipes.family.views.ProjectRunDeleteView`,
+URL name `project_run_delete`. Admin (min_level=4) on project. Uses `downstream(run)` CTE to collect
+all descendants (models, model_runs, etc.), bulk-deletes all `EntityRelationship` rows then entity
+rows in `transaction.atomic()`. Redirects to `project_run_list`.
 
 **Team List:** `GET /project/<pk>/teams/` — `pipes.family.views.project.ProjectTeamListView`,
 template `project/project-team-list.html`, URL name `project_team_list`. Lists all teams owned
@@ -272,14 +282,60 @@ team PK is not under the given project. RBAC: Viewer (min_level=1) on the projec
 **Model List:** `GET /project/<pk>/models/` — `pipes.family.views.project.ProjectModelListView`,
 template `project/project-model-list.html`, URL name `project_model_list`. Lists all models
 under the project (via `downstream(project).filter(kind='model')`). Table columns: Name (links to
-model detail), Type, Project Run (links to `project_run_detail`), Description, Schedule.
+model detail), Type, #Model Runs (bulk count via `performs` aggregation), Project Run (links to `project_run_detail`), Schedule, Created.
 RBAC: Viewer (min_level=1).
 
 **Model Detail:** `GET /project/<project_pk>/models/<model_pk>/` — `pipes.family.views.project.ProjectModelDetailView`,
-template `project/project-model-detail.html`, URL name `project_model_detail`. Shows all
+template `project-model-detail.html`, URL name `project_model_detail`. Shows all
 `ModelSchemaV1` fields plus Modeling Team (linked to team detail if affiliated team exists) and
 Affiliated Team section. Security: model scoped via `downstream(project).filter(kind='model')`.
-RBAC: Viewer (min_level=1) on the project.
+RBAC: Viewer (min_level=1) on the project. Header has two dropdowns: "+ [Model Run]" (From Config
+anchored to model entity with `kind=model_run`, From Diagram) and "Actions" (Delete [Model]).
+The model detail page also shows an inline model runs table (name/version/description, linked to
+model run detail) fetched via direct `performs` relationships (not `downstream()`, to avoid
+showing runs from sibling models). `ProjectModelListView` includes a `#model_run` count column
+fetched in bulk via `EntityRelationship.objects.filter(label='performs')` aggregation.
+
+All project/run/team/model listing tables include a leading "Kind" column using
+`kind_labels_singular` for family-aware display (e.g. "Run" / "Scenario" for ifac).
+
+**Entity relationship hierarchy:**
+```
+project  →(runs)→  project_run  →(requires)→  model  →(performs)→  model_run  →(produced)→  dataset
+```
+
+**Model Run Detail:** `GET /project/<project_pk>/models/<model_pk>/runs/<run_pk>/` also shows
+an inline datasets table (Kind/Name/Version/Format/Description) fetched via direct `produced`
+relationships (`run.outgoing_relationships.filter(label='produced')`). Header has "+ [Dataset]"
+dropdown (From Config anchored to model_run with `kind=dataset`, From Diagram) and Actions
+(Delete). `DatasetValidator` wraps `DatasetSchemaV1`; `DefaultValidator` dispatches on
+`kind='dataset'` requiring `context['model_run']`; dataset entities linked via `produced`.
+
+**Model Run Detail:** `GET /project/<project_pk>/models/<model_pk>/runs/<run_pk>/` — `pipes.family.views.ProjectModelRunDetailView`,
+URL name `project_model_run_detail`. Shows all `ModelRunSchemaV1` fields (name, version,
+description, notes, assumptions, source_code, config, env_deps). Actions dropdown with Delete.
+Run scoped via direct `performs` relationship (`model.outgoing_relationships.filter(label='performs')`),
+not `downstream()`. RBAC: Viewer (min_level=1) on project.
+
+**Model Run Delete:** `POST /project/<project_pk>/models/<model_pk>/runs/<run_pk>/delete/` —
+`pipes.family.views.ProjectModelRunDeleteView`, URL name `project_model_run_delete`. Admin
+(min_level=4) on project. Deletes model_run + descendants via `downstream(run)` CTE.
+Redirects to `project_model_detail`.
+
+**Model Delete:** `POST /project/<project_pk>/models/<model_pk>/delete/` — `pipes.family.views.ProjectModelDeleteView`,
+URL name `project_model_delete`. Admin only (min_level=4 on project). Uses `downstream(model)` CTE
+to collect full subgraph (model_runs, datasets, etc.), bulk-deletes all `EntityRelationship` rows
+then all descendant entities then the model itself inside `transaction.atomic()`. Redirects to
+`project_model_list`. Triggered by confirmation modal on the model detail page.
+
+**Dataset List:** `GET /project/<pk>/datasets/` — `pipes.family.views.ProjectDatasetListView`,
+URL name `project_dataset_list`. Fetches project with `family=active_session_family` (404 if family mismatch), then lists datasets via `downstream(project).filter(kind='dataset')`. Resolves each dataset's ancestry (model_run, model, project_run) via four bulk queries (`produced`→`performs`→`requires`). Table: Kind/Name/Version/Format/ProjectRun/Model/ModelRun/Created. Name links to `project_dataset_detail` (requires all 5 ancestry PKs). Left sidebar Datasets item active on both list and detail URL names. RBAC: Viewer (min_level=1).
+
+**Dataset Detail:** `GET /project/<project_pk>/runs/<run_pk>/models/<model_pk>/model-runs/<model_run_pk>/datasets/<ds_pk>/` — `pipes.family.views.ProjectDatasetDetailView`, URL name `project_dataset_detail`. Loads full ancestry chain from URL kwargs. Shows all `DatasetSchemaV1` fields (name, version, format, author, source_code, location, temporal_info, spatial_info, scenarios, etc.) plus context table linking back to project_run/model/model_run. Header has "+ Tasks" dropdown (From Config `?anchor=<ds_pk>&kind=task`, From Diagram — task validator deferred) and Actions dropdown with Delete, both gated behind `{% if is_admin %}` for delete UI. RBAC: Viewer (min_level=1); `is_admin` = min_level=4 on project.
+
+**Dataset entity family:** Dataset entities are created with `family=anchor_model_run.family` (not the config record's family) to ensure the dataset inherits the same family as its parent entities, keeping family-scoped queries consistent.
+
+**Dataset Delete:** `POST /project/<project_pk>/runs/<run_pk>/models/<model_pk>/model-runs/<model_run_pk>/datasets/<ds_pk>/delete/` — `pipes.family.views.ProjectDatasetDeleteView`, URL name `project_dataset_delete`. Admin (min_level=4) on project. Cascades via `downstream(dataset)`. Redirects to `project_dataset_list`.
 
 **Project Access Groups:** `GET /project/<pk>/groups/` — `ProjectAccessGroupListView`, URL name `project_access_group_list`. Lists all `GroupResourceBinding`s for the project with their full member lists (bulk-fetched). Table: Group (rowspan) | Member email | Name | Role badge. RBAC: Viewer (min_level=1).
 

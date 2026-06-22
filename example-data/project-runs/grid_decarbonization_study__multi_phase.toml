@@ -1,0 +1,20 @@
+# Multiple project runs — no models configured
+# Project: grid_decarbonization_study (2024-03-01 – 2027-02-28)
+
+[[project_runs]]
+name = "run_phase1_baseline"
+description = "Phase 1 — baseline run. Models to be assigned."
+scheduled_start = "2025-03-01"
+scheduled_end = "2025-09-30"
+
+[[project_runs]]
+name = "run_phase2_high_solar"
+description = "Phase 2 — high solar penetration run. Models to be assigned."
+scheduled_start = "2025-10-01"
+scheduled_end = "2026-06-30"
+
+[[project_runs]]
+name = "run_phase3_storage"
+description = "Phase 3 — high solar with storage sensitivity. Models to be assigned."
+scheduled_start = "2026-07-01"
+scheduled_end = "2027-02-28"

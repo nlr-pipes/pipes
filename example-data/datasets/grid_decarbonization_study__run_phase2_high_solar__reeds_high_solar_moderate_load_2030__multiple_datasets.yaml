@@ -1,0 +1,78 @@
+# Multiple dataset outputs — high solar scenario
+# Project: grid_decarbonization_study
+# Project Run: run_phase2_high_solar
+# Model Run: reeds_high_solar_moderate_load_2030
+
+datasets:
+  - name: wecc_capacity_portfolio_2030_high_solar_mod
+    display_name: "WECC Capacity Portfolio 2030 High Solar Moderate Load"
+    description: "Optimized generation and storage portfolio for 60% solar penetration under moderate electrification by 2030."
+    version: "1.0.0"
+    data_format: "csv, hdf5"
+    scenarios:
+      - high_solar_moderate_load
+    registration_author:
+      email: carlos.rivera@nrel.gov
+      first_name: Carlos
+      last_name: Rivera
+    source_code:
+      location: https://github.com/NREL/ReEDS-2.0
+      branch: main
+      tag: "2024.0.1"
+    location:
+      system: nrel_hpc
+      path: /projects/pipes/grid_decarb/run_phase2/reeds/outputs/capacity_2030_mod
+    temporal_info:
+      extent: "2030"
+      resolution: annual
+    spatial_info:
+      extent: WECC
+      resolution: reeds_region
+
+  - name: wecc_transmission_expansion_2030_high_solar_mod
+    display_name: "WECC Transmission Expansion 2030 High Solar Moderate Load"
+    description: "New transmission line additions required to integrate 60% solar under moderate electrification."
+    version: "1.0.0"
+    data_format: "csv"
+    scenarios:
+      - high_solar_moderate_load
+    registration_author:
+      email: carlos.rivera@nrel.gov
+      first_name: Carlos
+      last_name: Rivera
+    source_code:
+      location: https://github.com/NREL/ReEDS-2.0
+      branch: main
+    location:
+      system: nrel_hpc
+      path: /projects/pipes/grid_decarb/run_phase2/reeds/outputs/transmission_2030_mod
+    temporal_info:
+      extent: "2030"
+      resolution: annual
+    spatial_info:
+      extent: WECC
+      resolution: transmission_corridor
+
+  - name: wecc_storage_deployment_2030_high_solar_mod
+    display_name: "WECC Storage Deployment 2030 High Solar Moderate Load"
+    description: "Optimal battery and long-duration storage capacity additions by zone under high-solar moderate-load scenario."
+    version: "1.0.0"
+    data_format: "csv"
+    scenarios:
+      - high_solar_moderate_load
+    registration_author:
+      email: omar.hassan@nrel.gov
+      first_name: Omar
+      last_name: Hassan
+    source_code:
+      location: https://github.com/NREL/ReEDS-2.0
+      branch: main
+    location:
+      system: nrel_hpc
+      path: /projects/pipes/grid_decarb/run_phase2/reeds/outputs/storage_2030_mod
+    temporal_info:
+      extent: "2030"
+      resolution: annual
+    spatial_info:
+      extent: WECC
+      resolution: reeds_region

@@ -44,8 +44,8 @@ class ProjectModelRunListViewTest(TestCase):
         self.model_run = make_entity('default', 'model_run', 'mr1', self.user,
             metadata={'name': 'mr1', 'description': 'run1', 'version': '1.0'})
         EntityRelationship.objects.create(source=self.model, target=self.model_run,
-            label='has_run', created_by=self.user)
-        self.url = reverse('project_model_run_list',
+            label='performs', created_by=self.user)
+        self.url = reverse('project_model_detail',
             kwargs={'project_pk': self.project.pk, 'model_pk': self.model.pk})
 
     def test_get_200(self):

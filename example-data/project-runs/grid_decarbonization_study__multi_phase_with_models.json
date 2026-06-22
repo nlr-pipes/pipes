@@ -1,0 +1,198 @@
+{
+  "project_runs": [
+    {
+      "name": "run_phase1_baseline",
+      "description": "Baseline run — calibrate demand and capacity models against current conditions.",
+      "scheduled_start": "2025-03-01",
+      "scheduled_end": "2025-09-30",
+      "models": [
+        {
+          "name": "dsgrid",
+          "type": "Energy Demand",
+          "description": "Demand-side grid model producing hourly load profiles for 2025 baseline.",
+          "modeling_team": "demand_team",
+          "scheduled_start": "2025-03-01",
+          "scheduled_end": "2025-04-30"
+        },
+        {
+          "name": "reeds",
+          "type": "Capacity Expansion",
+          "description": "ReEDS baseline capacity expansion — no new solar build assumed.",
+          "modeling_team": "capacity_team",
+          "scheduled_start": "2025-04-15",
+          "scheduled_end": "2025-07-15"
+        },
+        {
+          "name": "plexos",
+          "type": "Production Cost",
+          "description": "PLEXOS baseline dispatch simulation.",
+          "modeling_team": "dispatch_team",
+          "scheduled_start": "2025-07-01",
+          "scheduled_end": "2025-09-30"
+        }
+      ],
+      "topology": [
+        {
+          "from_model": "dsgrid",
+          "to_model": "reeds",
+          "handoffs": [
+            {
+              "description": "Hourly WECC load profiles by balancing area for 2025 baseline.",
+              "scheduled_start": "2025-04-15",
+              "scheduled_end": "2025-04-22",
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "from_model": "reeds",
+          "to_model": "plexos",
+          "handoffs": [
+            {
+              "description": "Baseline capacity portfolio and dispatch targets.",
+              "scheduled_start": "2025-07-01",
+              "scheduled_end": "2025-07-08",
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "run_phase2_high_solar",
+      "description": "High-solar-penetration run evaluating 60% solar by 2030.",
+      "scheduled_start": "2025-10-01",
+      "scheduled_end": "2026-06-30",
+      "models": [
+        {
+          "name": "dsgrid",
+          "type": "Energy Demand",
+          "description": "Demand model covering moderate and high electrification scenarios.",
+          "modeling_team": "demand_team",
+          "scheduled_start": "2025-10-01",
+          "scheduled_end": "2025-12-31"
+        },
+        {
+          "name": "reeds",
+          "type": "Capacity Expansion",
+          "description": "ReEDS optimization for 60% solar penetration.",
+          "modeling_team": "capacity_team",
+          "scheduled_start": "2025-12-15",
+          "scheduled_end": "2026-03-31"
+        },
+        {
+          "name": "plexos",
+          "type": "Production Cost",
+          "description": "PLEXOS high-solar dispatch simulation quantifying curtailment risk.",
+          "modeling_team": "dispatch_team",
+          "scheduled_start": "2026-03-15",
+          "scheduled_end": "2026-06-30"
+        }
+      ],
+      "topology": [
+        {
+          "from_model": "dsgrid",
+          "to_model": "reeds",
+          "handoffs": [
+            {
+              "description": "Hourly WECC load profiles for 2030 under moderate and high electrification.",
+              "scheduled_start": "2025-12-15",
+              "scheduled_end": "2025-12-22",
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "from_model": "reeds",
+          "to_model": "plexos",
+          "handoffs": [
+            {
+              "description": "60% solar capacity portfolio and annual energy budgets for PLEXOS dispatch.",
+              "scheduled_start": "2026-03-15",
+              "scheduled_end": "2026-03-22",
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "run_phase3_storage",
+      "description": "Storage sensitivity run — adds battery and long-duration storage optimization.",
+      "scheduled_start": "2026-07-01",
+      "scheduled_end": "2027-02-28",
+      "models": [
+        {
+          "name": "reeds",
+          "type": "Capacity Expansion",
+          "description": "ReEDS with aggressive storage buildout — long-duration storage eligible.",
+          "modeling_team": "capacity_team",
+          "scheduled_start": "2026-07-01",
+          "scheduled_end": "2026-09-30"
+        },
+        {
+          "name": "storage_optimizer",
+          "type": "Storage Dispatch",
+          "description": "Optimizes battery and long-duration storage dispatch to minimize curtailment.",
+          "modeling_team": "storage_team",
+          "scheduled_start": "2026-09-15",
+          "scheduled_end": "2026-12-31"
+        },
+        {
+          "name": "plexos",
+          "type": "Production Cost",
+          "description": "PLEXOS dispatch with storage-optimized schedules injected.",
+          "modeling_team": "dispatch_team",
+          "scheduled_start": "2026-12-15",
+          "scheduled_end": "2027-02-15"
+        },
+        {
+          "name": "curtailment_analyzer",
+          "type": "Post-Processing",
+          "description": "Aggregates dispatch results to quantify avoided curtailment from storage.",
+          "modeling_team": "dispatch_team",
+          "scheduled_start": "2027-02-01",
+          "scheduled_end": "2027-02-28"
+        }
+      ],
+      "topology": [
+        {
+          "from_model": "reeds",
+          "to_model": "storage_optimizer",
+          "handoffs": [
+            {
+              "description": "Storage capacity additions by zone and annual charge/discharge limits.",
+              "scheduled_start": "2026-09-15",
+              "scheduled_end": "2026-09-22",
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "from_model": "storage_optimizer",
+          "to_model": "plexos",
+          "handoffs": [
+            {
+              "description": "Optimized storage dispatch schedules for injection into PLEXOS unit commitment.",
+              "scheduled_start": "2026-12-15",
+              "scheduled_end": "2026-12-20",
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "from_model": "plexos",
+          "to_model": "curtailment_analyzer",
+          "handoffs": [
+            {
+              "description": "Hourly dispatch by generator including solar curtailment flags.",
+              "scheduled_start": "2027-02-01",
+              "scheduled_end": "2027-02-07",
+              "notes": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

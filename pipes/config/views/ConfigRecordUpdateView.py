@@ -28,12 +28,27 @@ def _update_url(section, pk):
 def _resolve_context_kind(request, record):
     """Resolve the intake kind from (in priority order):
     1. record.context_kind (stored at create time — trusted, no re-validation needed)
-    2. POST hidden input 'context_kind' or GET ?kind= param (validated against FamilyKind)
+    2. Inferred from record.anchor.kind when context_kind is null (legacy records)
+    3. POST hidden input 'context_kind' or GET ?kind= param (validated against FamilyKind)
     Falls back to 'project' if absent or unrecognised.
     """
     # Trust context_kind stored on the record — it was set by our own code at create time.
     if record.context_kind:
         return record.context_kind
+
+    # Infer from anchor for legacy records created before context_kind field existed.
+    # anchor.kind tells us what we're appending to (e.g. 'model' → we're adding 'model_run').
+    if record.anchor:
+        anchor_to_child = {
+            'project': 'project_run',
+            'project_run': 'model',
+            'model': 'model_run',
+            'model_run': 'dataset',
+            'dataset': 'task',
+        }
+        inferred = anchor_to_child.get(record.anchor.kind)
+        if inferred:
+            return inferred
 
     kind = (
         request.POST.get('context_kind', '').strip()
@@ -46,6 +61,36 @@ def _resolve_context_kind(request, record):
     if FamilyKind.objects.filter(family=record.family or active_family, kind=kind).exists():
         return kind
     return 'project'
+
+
+def _anchor_ancestors(anchor_entity):
+    """Walk up the canonical kind hierarchy and return ancestors root-first."""
+    if not anchor_entity:
+        return []
+    from pipes.domain.models import EntityRelationship
+    parent_edge = {
+        'model_run': ('performs', 'model'),
+        'model':     ('requires', 'project_run'),
+        'dataset':   ('produced', 'model_run'),
+        'task':      ('requires', 'dataset'),
+        'project_run': ('runs', 'project'),
+    }
+    chain = []
+    current = anchor_entity
+    for _ in range(10):
+        edge = parent_edge.get(current.kind)
+        if not edge:
+            break
+        rel_label, _ = edge
+        rel = EntityRelationship.objects.filter(
+            target=current, label=rel_label
+        ).select_related('source').first()
+        if not rel:
+            break
+        chain.append(rel.source)
+        current = rel.source
+    chain.reverse()
+    return chain
 
 
 class ConfigRecordUpdateView(LoginRequiredMixin, View):
@@ -62,6 +107,7 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             'section': section,
             'name': record.name,
             'fmt': record.format,
+            'anchor_ancestors': _anchor_ancestors(anchor_entity),
             'content': record.data or '',
             'right_sidebar_expanded': True,
             'context_kind': context_kind,
@@ -102,6 +148,7 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             'record': record,
             'section': section,
             'name': name,
+            'anchor_ancestors': _anchor_ancestors(anchor_entity),
             'fmt': fmt,
             'content': content,
             'right_sidebar_expanded': True,
@@ -138,8 +185,12 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                     validator_context = {}
                     if context_kind == 'project_run' and anchor_entity:
                         validator_context['project'] = anchor_entity.current_version.metadata
+                    elif context_kind == 'model' and anchor_entity:
+                        validator_context['project_run'] = anchor_entity.current_version.metadata
                     elif context_kind == 'model_run' and anchor_entity:
                         validator_context['model'] = anchor_entity.current_version.metadata
+                    elif context_kind == 'dataset' and anchor_entity:
+                        validator_context['model_run'] = anchor_entity.current_version.metadata
                     ValidatorClass = get_validator_class(family)
                     validator = ValidatorClass(data, kind=context_kind, context=validator_context)
                     if validator.validate():
@@ -221,8 +272,12 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
         validator_context = {}
         if context_kind == 'project_run' and anchor_entity:
             validator_context['project'] = anchor_entity.current_version.metadata
+        elif context_kind == 'model' and anchor_entity:
+            validator_context['project_run'] = anchor_entity.current_version.metadata
         elif context_kind == 'model_run' and anchor_entity:
             validator_context['model'] = anchor_entity.current_version.metadata
+        elif context_kind == 'dataset' and anchor_entity:
+            validator_context['model_run'] = anchor_entity.current_version.metadata
         ValidatorClass = get_validator_class(family)
         validator = ValidatorClass(data, kind=context_kind, context=validator_context)
         if not validator.validate():
@@ -423,6 +478,64 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                 ))
                 return render(request, 'config-record-update.html', ctx)
 
+        elif context_kind == 'model' and anchor_entity:
+            try:
+                with transaction.atomic():
+                    vd = validator.validated_data
+                    parent_run = anchor_entity
+
+                    def _create_entity(kind, instance):
+                        e = Entity.objects.create(
+                            family=family, kind=kind, name=instance.name, created_by=request.user,
+                        )
+                        EntityVersion.objects.create(
+                            entity=e, version=1, schema_version='v1',
+                            metadata=instance.model_dump(mode='json'),
+                            is_current=True, created_by=request.user,
+                        )
+                        record.entities.add(e)
+                        return e
+
+                    model_entities = []
+                    for m in vd['models']:
+                        model_entity = _create_entity('model', m)
+                        model_entities.append(model_entity)
+                        EntityRelationship.objects.create(
+                            source=parent_run, target=model_entity,
+                            label='requires', created_by=request.user,
+                        )
+
+                    record.status = ConfigRecord.Status.SUBMITTED
+                    record.save(update_fields=['status'])
+
+                    # Walk up to project for redirect
+                    proj_rel = EntityRelationship.objects.filter(
+                        target=parent_run, label='runs',
+                    ).select_related('source').first()
+                    project_pk = proj_rel.source.pk if proj_rel else None
+
+                    total = len(model_entities)
+                    messages.success(request, f'Config submitted and {total} model entit{"y" if total == 1 else "ies"} created.')
+
+                    if project_pk:
+                        return redirect(reverse('project_model_list', kwargs={'pk': project_pk}))
+                    return redirect(reverse('project_list'))
+
+            except IntegrityError:
+                ctx['errors'] = [f'A config record named "{name}" already exists.']
+                ctx.update(collaborators_context(request, record,
+                    add_url_name='config_record_access_group_add',
+                    revoke_url_name='config_record_access_group_revoke',
+                ))
+                return render(request, 'config-record-update.html', ctx)
+            except Exception as e:
+                ctx['errors'] = [f'Unexpected error: {str(e)}']
+                ctx.update(collaborators_context(request, record,
+                    add_url_name='config_record_access_group_add',
+                    revoke_url_name='config_record_access_group_revoke',
+                ))
+                return render(request, 'config-record-update.html', ctx)
+
         elif context_kind == 'model_run' and anchor_entity:
             try:
                 with transaction.atomic():
@@ -447,13 +560,13 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                         model_run_entities.append(mr_entity)
                         EntityRelationship.objects.create(
                             source=anchor_model, target=mr_entity,
-                            label='has_run', created_by=request.user,
+                            label='performs', created_by=request.user,
                         )
 
                     record.status = ConfigRecord.Status.SUBMITTED
                     record.save(update_fields=['status'])
 
-                    # Walk up: model → project_run → project for redirect
+                    # Walk up: model → project_run (via requires) → project (via runs)
                     run_rel = EntityRelationship.objects.filter(
                         target=anchor_model, label='requires',
                     ).select_related('source').first()
@@ -469,6 +582,76 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                         return redirect(reverse('project_model_detail', kwargs={
                             'project_pk': project_pk,
                             'model_pk': anchor_model.pk,
+                        }))
+                    return redirect(reverse('project_list'))
+
+            except IntegrityError:
+                ctx['errors'] = [f'A config record named "{name}" already exists.']
+                ctx.update(collaborators_context(request, record,
+                    add_url_name='config_record_access_group_add',
+                    revoke_url_name='config_record_access_group_revoke',
+                ))
+                return render(request, 'config-record-update.html', ctx)
+            except Exception as e:
+                ctx['errors'] = [f'Unexpected error: {str(e)}']
+                ctx.update(collaborators_context(request, record,
+                    add_url_name='config_record_access_group_add',
+                    revoke_url_name='config_record_access_group_revoke',
+                ))
+                return render(request, 'config-record-update.html', ctx)
+
+        elif context_kind == 'dataset' and anchor_entity:
+            try:
+                with transaction.atomic():
+                    vd = validator.validated_data
+                    anchor_model_run = anchor_entity
+                    # Use anchor's family so dataset entities match the project's family
+                    entity_family = anchor_model_run.family or family
+
+                    def _create_entity(kind, instance):
+                        e = Entity.objects.create(
+                            family=entity_family, kind=kind, name=instance.name, created_by=request.user,
+                        )
+                        EntityVersion.objects.create(
+                            entity=e, version=1, schema_version='v1',
+                            metadata=instance.model_dump(mode='json'),
+                            is_current=True, created_by=request.user,
+                        )
+                        record.entities.add(e)
+                        return e
+
+                    dataset_entities = []
+                    for ds in vd['datasets']:
+                        ds_entity = _create_entity('dataset', ds)
+                        dataset_entities.append(ds_entity)
+                        EntityRelationship.objects.create(
+                            source=anchor_model_run, target=ds_entity,
+                            label='produced', created_by=request.user,
+                        )
+
+                    record.status = ConfigRecord.Status.SUBMITTED
+                    record.save(update_fields=['status'])
+
+                    # Walk up: model_run → model (performs) → project_run (requires) → project (runs)
+                    model_rel = EntityRelationship.objects.filter(
+                        target=anchor_model_run, label='performs',
+                    ).select_related('source').first()
+                    run_rel = EntityRelationship.objects.filter(
+                        target=model_rel.source, label='requires',
+                    ).select_related('source').first() if model_rel else None
+                    proj_rel = EntityRelationship.objects.filter(
+                        target=run_rel.source, label='runs',
+                    ).select_related('source').first() if run_rel else None
+                    project_pk = proj_rel.source.pk if proj_rel else None
+                    model_pk = model_rel.source.pk if model_rel else None
+
+                    total = len(dataset_entities)
+                    messages.success(request, f'Config submitted and {total} dataset entit{"y" if total == 1 else "ies"} created.')
+
+                    if project_pk and model_pk:
+                        return redirect(reverse('project_model_detail', kwargs={
+                            'project_pk': project_pk,
+                            'model_pk': model_pk,
                         }))
                     return redirect(reverse('project_list'))
 

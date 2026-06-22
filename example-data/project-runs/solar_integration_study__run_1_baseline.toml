@@ -1,0 +1,52 @@
+# Single project run with models
+# Project: solar_integration_study (2024-01-01 – 2026-12-31)
+
+[[project_runs]]
+name = "run_1_baseline"
+description = "Baseline run with demand → capacity expansion → production cost pipeline."
+scheduled_start = "2025-03-01"
+scheduled_end = "2025-09-30"
+
+  [[project_runs.models]]
+  name = "dsgrid"
+  type = "Energy Demand"
+  description = "Demand-side grid model producing hourly load profiles for 2025 baseline."
+  modeling_team = "demand_team"
+  scheduled_start = "2025-03-01"
+  scheduled_end = "2025-04-30"
+
+  [[project_runs.models]]
+  name = "reeds"
+  type = "Capacity Expansion"
+  description = "ReEDS capacity expansion model determining optimal generation mix."
+  modeling_team = "capacity_team"
+  scheduled_start = "2025-04-15"
+  scheduled_end = "2025-07-15"
+
+  [[project_runs.models]]
+  name = "plexos"
+  type = "Production Cost"
+  description = "PLEXOS production cost simulation for 8760 hourly dispatch."
+  modeling_team = "dispatch_team"
+  scheduled_start = "2025-07-01"
+  scheduled_end = "2025-09-30"
+
+  [[project_runs.topology]]
+  from_model = "dsgrid"
+  to_model = "reeds"
+
+    [[project_runs.topology.handoffs]]
+    description = "Hourly WECC load profiles by balancing area for 2025 baseline."
+    scheduled_start = "2025-04-15"
+    scheduled_end = "2025-04-22"
+    notes = ""
+
+  [[project_runs.topology]]
+  from_model = "reeds"
+  to_model = "plexos"
+
+    [[project_runs.topology.handoffs]]
+    description = "Installed capacity portfolio and dispatch targets from ReEDS."
+    scheduled_start = "2025-07-01"
+    scheduled_end = "2025-07-08"
+    notes = ""

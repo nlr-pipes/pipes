@@ -39,6 +39,27 @@
         <p class="text-muted small mb-0">{{ entity.current_version.metadata.title }}</p>
       {% endif %}
     </div>
+    <div class="d-flex gap-2">
+      <div class="dropdown">
+        <button class="btn btn-sm dropdown-toggle" style="background-color:#0079C2;color:#fff;"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-plus me-1"></i>{{ kind_labels_singular.project_run|default:"Run" }}
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:200px;font-size:0.82rem;">
+          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Create {{ kind_labels_singular.project_run|default:"Run" }}</h6></li>
+          <li><hr class="dropdown-divider my-1"></li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'myspace_config_record_create' %}?anchor={{ entity.pk }}&kind=project_run">
+              <i class="fa-solid fa-file-code me-2 fa-sm" style="color:#0079C2;"></i>From Config
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'diagram_record_create' %}">
+              <i class="fa-solid fa-diagram-project me-2 fa-sm" style="color:#0079C2;"></i>From Diagram
+            </a>
+          </li>
+        </ul>
+      </div>
     {% if is_admin %}
     <div class="dropdown">
       <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
@@ -50,16 +71,7 @@
         <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Project</h6></li>
         <li>
           <a class="dropdown-item disabled text-muted py-1" href="#" tabindex="-1">
-            <i class="fa-solid fa-pen-to-square me-2 fa-sm" style="color:#626D72;"></i>Update Project
-            <span class="ms-1 text-muted" style="font-size:0.7rem;">(coming soon)</span>
-          </a>
-        </li>
-
-        <li><hr class="dropdown-divider"></li>
-        <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Pipeline</h6></li>
-        <li>
-          <a class="dropdown-item disabled text-muted py-1" href="#" tabindex="-1">
-            <i class="fa-solid fa-plus me-2 fa-sm" style="color:#626D72;"></i>Add Project Run
+            <i class="fa-solid fa-pen-to-square me-2 fa-sm" style="color:#626D72;"></i>Update {{ kind_labels_singular.project|default:"Project" }}
             <span class="ms-1 text-muted" style="font-size:0.7rem;">(coming soon)</span>
           </a>
         </li>
@@ -78,13 +90,14 @@
         <li>
           <a class="dropdown-item text-danger py-1" href="#"
              data-bs-toggle="modal" data-bs-target="#deleteProjectModal">
-            <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete Project
+            <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete {{ kind_labels_singular.project|default:"Project" }}
           </a>
         </li>
 
       </ul>
     </div>
     {% endif %}
+    </div>
   </div>
 
   <div class="row g-4">
@@ -232,7 +245,7 @@
             {% for cfg in source_configs %}
             <div class="d-flex justify-content-between align-items-start mb-2">
               <div>
-                <p class="mb-0 fw-medium">{{ cfg.name }}</p>
+                <p class="mb-0 fw-medium"><a href="{% url 'myspace_config_record_update' cfg.pk %}{% if cfg.context_kind %}?kind={{ cfg.context_kind }}{% endif %}">{{ cfg.name }}</a></p>
                 <p class="text-muted mb-0">{{ cfg.format }}
                   &middot;
                   {% if cfg.status == 'SUBMITTED' %}
@@ -259,7 +272,7 @@
           {% if source_diagrams %}
             {% for dgm in source_diagrams %}
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <p class="mb-0 fw-medium">{{ dgm.name|default:"Untitled diagram" }}</p>
+              <p class="mb-0 fw-medium"><a href="{% url 'diagram_record_create' %}?id={{ dgm.pk }}">{{ dgm.name|default:"Untitled diagram" }}</a></p>
               <a href="{% url 'diagram_record_create' %}?id={{ dgm.pk }}" class="btn btn-sm btn-outline-secondary ms-2" title="View diagram">
                 <i class="fa-solid fa-arrow-up-right-from-square"></i>
               </a>

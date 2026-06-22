@@ -1,0 +1,93 @@
+# Multiple dataset outputs from a model run
+# Project: solar_integration_study
+# Project Run: run_1_baseline
+# Model Run: plexos_baseline_2025
+
+[[datasets]]
+name = "wecc_dispatch_2025_baseline"
+display_name = "WECC Hourly Dispatch 2025 Baseline"
+description = "Hourly generation dispatch by unit and technology type across WECC for 2025 baseline conditions."
+version = "1.0.0"
+data_format = "parquet"
+scenarios = ["low_solar_moderate_load"]
+
+[datasets.registration_author]
+email = "dana.park@nrel.gov"
+first_name = "Dana"
+last_name = "Park"
+
+[datasets.source_code]
+location = "https://gitlab.nrel.gov/plexos/wecc-baseline"
+branch = "release/2025"
+
+[datasets.location]
+system = "nrel_hpc"
+path = "/projects/pipes/solar_integration/run_1_baseline/plexos/outputs/dispatch_2025"
+
+[datasets.temporal_info]
+extent = "2025-01-01 to 2025-12-31"
+resolution = "hourly"
+
+[datasets.spatial_info]
+extent = "WECC"
+resolution = "generator"
+
+
+[[datasets]]
+name = "wecc_curtailment_2025_baseline"
+display_name = "WECC Solar Curtailment 2025 Baseline"
+description = "Hourly solar curtailment by balancing area under 2025 baseline low-solar conditions."
+version = "1.0.0"
+data_format = "csv"
+scenarios = ["low_solar_moderate_load"]
+
+[datasets.registration_author]
+email = "dana.park@nrel.gov"
+first_name = "Dana"
+last_name = "Park"
+
+[datasets.source_code]
+location = "https://gitlab.nrel.gov/plexos/wecc-baseline"
+branch = "release/2025"
+
+[datasets.location]
+system = "nrel_hpc"
+path = "/projects/pipes/solar_integration/run_1_baseline/plexos/outputs/curtailment_2025"
+
+[datasets.temporal_info]
+extent = "2025-01-01 to 2025-12-31"
+resolution = "hourly"
+
+[datasets.spatial_info]
+extent = "WECC"
+resolution = "balancing_area"
+
+
+[[datasets]]
+name = "wecc_system_costs_2025_baseline"
+display_name = "WECC System Costs 2025 Baseline"
+description = "Annual and monthly system cost summary including energy, capacity, and ancillary services costs."
+version = "1.0.0"
+data_format = "csv"
+scenarios = ["low_solar_moderate_load"]
+
+[datasets.registration_author]
+email = "wei.zhang@nrel.gov"
+first_name = "Wei"
+last_name = "Zhang"
+
+[datasets.source_code]
+location = "https://gitlab.nrel.gov/plexos/wecc-baseline"
+branch = "release/2025"
+
+[datasets.location]
+system = "nrel_hpc"
+path = "/projects/pipes/solar_integration/run_1_baseline/plexos/outputs/system_costs_2025"
+
+[datasets.temporal_info]
+extent = "2025"
+resolution = "monthly"
+
+[datasets.spatial_info]
+extent = "WECC"
+resolution = "region"

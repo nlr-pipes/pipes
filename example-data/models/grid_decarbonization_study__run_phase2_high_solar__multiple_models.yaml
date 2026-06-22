@@ -1,0 +1,72 @@
+# Multiple models with scenario mappings
+# Project: grid_decarbonization_study (2024-03-01 – 2027-02-28)
+# Project Run: run_phase2_high_solar (2025-10-01 – 2026-06-30)
+
+project_runs:
+  models:
+    - name: dsgrid
+      type: Energy Demand
+      description: "Demand model covering moderate and high electrification scenarios including EVs and heat pumps."
+      modeling_team: demand_team
+      scheduled_start: "2025-10-01"
+      scheduled_end: "2025-12-31"
+      assumptions:
+        - "High electrification scenario includes accelerated EV adoption (30% fleet by 2030)."
+        - "Building heat pump penetration reaches 25% of residential stock."
+      expected_scenarios:
+        - wecc_demand_moderate
+        - wecc_demand_high
+      scenario_mappings:
+        - model_scenario: wecc_demand_moderate
+          project_scenarios: ["high_solar_moderate_load"]
+          description: Moderate electrification load profile.
+        - model_scenario: wecc_demand_high
+          project_scenarios: ["high_solar_high_load", "high_solar_storage"]
+          description: High electrification load profile with EVs and heat pumps.
+      requirements:
+        geographic_extent: WECC
+        model_years: [2030]
+
+    - name: reeds
+      type: Capacity Expansion
+      description: "ReEDS optimization for 60% solar penetration — storage and transmission eligible."
+      modeling_team: capacity_team
+      scheduled_start: "2025-12-15"
+      scheduled_end: "2026-03-31"
+      assumptions:
+        - "Long-duration storage eligible for deployment in all high-solar scenarios."
+        - Solar costs follow NREL ATB 2024 moderate trajectory.
+      expected_scenarios:
+        - wecc_high_solar_mod
+        - wecc_high_solar_high
+        - wecc_high_solar_storage
+      scenario_mappings:
+        - model_scenario: wecc_high_solar_mod
+          project_scenarios: ["high_solar_moderate_load"]
+          description: "60% solar with moderate electrification."
+        - model_scenario: wecc_high_solar_high
+          project_scenarios: ["high_solar_high_load"]
+          description: "60% solar with high electrification including EVs and heat pumps."
+        - model_scenario: wecc_high_solar_storage
+          project_scenarios: ["high_solar_storage"]
+          description: "60% solar with aggressive long-duration storage build-out."
+      requirements:
+        geographic_extent: WECC
+        model_years: [2030]
+
+    - name: plexos
+      type: Production Cost
+      description: "PLEXOS dispatch simulation quantifying hourly curtailment and storage utilization across all high-solar scenarios."
+      modeling_team: dispatch_team
+      scheduled_start: "2026-03-15"
+      scheduled_end: "2026-06-30"
+      assumptions:
+        - "Demand flexibility modeled as 10% of residential load."
+        - Unit commitment constraints applied at hourly resolution.
+      expected_scenarios:
+        - wecc_high_solar_mod
+        - wecc_high_solar_high
+        - wecc_high_solar_storage
+      requirements:
+        geographic_extent: WECC
+        model_years: [2030]

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load config_tags %}
 
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
@@ -44,21 +45,21 @@
     <div class="table-responsive">
       <table class="table table-hover mb-0" style="table-layout:fixed;width:100%;">
         <colgroup>
-          <col style="width:20%">
           <col style="width:10%">
-          <col style="width:8%">
+          <col style="width:28%">
           <col style="width:10%">
-          <col style="width:26%">
-          <col style="width:14%">
-          <col style="width:12%">
+          <col style="width:7%">
+          <col style="width:10%">
+          <col style="width:18%">
+          <col style="width:17%">
         </colgroup>
         <thead class="table-light">
           <tr>
-            <th scope="col" class="ps-4">Name</th>
+            <th scope="col" class="ps-4">Top Kind</th>
+            <th scope="col">Name</th>
             <th scope="col">Family</th>
             <th scope="col">Format</th>
             <th scope="col">Status</th>
-            <th scope="col">Linked</th>
             <th scope="col">Created By</th>
             <th scope="col">Created</th>
           </tr>
@@ -66,7 +67,8 @@
         <tbody>
           {% for record in config_records %}
           <tr>
-            <td class="ps-4 fw-medium"><a href="{% if section == 'catalog' %}{% url 'catalog_config_record_update' record.pk %}{% else %}{% url 'myspace_config_record_update' record.pk %}{% endif %}">{{ record.name }}</a></td>
+            <td class="ps-4 text-muted small">{{ record.effective_context_kind|default:"project"|kind_label:kind_labels_singular }}</td>
+            <td class="fw-medium"><a href="{% if section == 'catalog' %}{% url 'catalog_config_record_update' record.pk %}{% else %}{% url 'myspace_config_record_update' record.pk %}{% endif %}{% if record.effective_context_kind %}?kind={{ record.effective_context_kind }}{% if record.anchor %}&anchor={{ record.anchor.pk }}{% endif %}{% endif %}">{{ record.name }}</a></td>
             <td class="small text-muted">{{ record.family|default:"—" }}</td>
             <td><span class="badge bg-light text-dark border">{{ record.format }}</span></td>
             <td>
@@ -76,27 +78,6 @@
                 <span class="badge" style="background-color:#7DA544;">Validated</span>
               {% else %}
                 <span class="badge bg-secondary">Draft</span>
-              {% endif %}
-            </td>
-            <td class="small">
-              {% if record.status == 'SUBMITTED' and record.anchor_entity %}
-                {% with e=record.anchor_entity p=record.anchor_project %}
-                  {% with name=e.current_version.metadata.name|default:e.name label=e.kind_label %}
-                  {% if e.kind == 'project' %}
-                    <a href="{% url 'project_overview' e.pk %}">{{ name }}</a>
-                  {% elif e.kind == 'project_run' and p %}
-                    <a href="{% url 'project_run_detail' p.pk e.pk %}">{{ name }}</a>
-                  {% elif e.kind == 'model' and p %}
-                    <a href="{% url 'project_model_detail' p.pk e.pk %}">{{ name }}</a>
-                  {% elif e.kind == 'model_run' and p %}
-                    <a href="{% url 'project_overview' p.pk %}">{{ name }}</a>
-                  {% else %}
-                    {{ name }}
-                  {% endif %}
-                  {% endwith %}
-                {% endwith %}
-              {% else %}
-                <span class="text-muted">—</span>
               {% endif %}
             </td>
             <td class="text-muted small">{{ record.created_by|default:"—" }}</td>

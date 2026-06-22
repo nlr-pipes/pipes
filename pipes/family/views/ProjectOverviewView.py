@@ -6,6 +6,8 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import collaborators_context, user_has_role_on_object
+from pipes.config.models import ConfigRecord
+from pipes.diagram.models import DiagramRecord
 from pipes.domain.models import Entity, EntityVersion
 from pipes.domain.utils import downstream
 from pipes.family.models import FamilyKind
@@ -25,8 +27,15 @@ class ProjectOverviewView(LoginRequiredMixin, View):
         ctx['kind'] = entity.kind
         ctx['family'] = entity.family
         ctx['list_url'] = reverse('project_list')
-        ctx['source_configs'] = entity.configs.order_by('-created_at')
-        ctx['source_diagrams'] = entity.diagrams.order_by('-created_at')
+        # Collect all entity PKs in the subgraph (project + all descendants)
+        subgraph_pks = {entity.pk} | {d.pk for d in downstream(entity)}
+
+        ctx['source_configs'] = ConfigRecord.objects.filter(
+            anchor__pk__in=subgraph_pks
+        ).order_by('-created_at')
+        ctx['source_diagrams'] = DiagramRecord.objects.filter(
+            anchor__pk__in=subgraph_pks
+        ).order_by('-created_at')
 
         # Descendants by kind — for delete confirmation modal (admins only)
         if ctx.get('is_admin'):

@@ -5,8 +5,9 @@ from django.views.generic import TemplateView
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.diagram.models import DiagramRecord
-from pipes.domain.models import Entity
+from pipes.domain.models import Entity, EntityVersion
 from pipes.domain.utils import downstream
+from django.db.models import Prefetch
 
 
 class ProjectRunDetailView(LoginRequiredMixin, TemplateView):
@@ -36,7 +37,22 @@ class ProjectRunDetailView(LoginRequiredMixin, TemplateView):
                 created_by=self.request.user,
             )
 
+        # Build downstream entity list for delete confirmation modal
+        downstream_entities = list(
+            downstream(run)
+            .prefetch_related(
+                Prefetch('versions',
+                    queryset=EntityVersion.objects.filter(is_current=True),
+                    to_attr='current_versions')
+            )
+        )
+        downstream_by_kind = {}
+        for d in downstream_entities:
+            name = d.current_versions[0].metadata.get('name', d.name) if d.current_versions else d.name
+            downstream_by_kind.setdefault(d.kind, []).append(name)
+
         context['entity'] = project
         context['run_entity'] = run
         context['diagram'] = diagram
+        context['downstream_by_kind'] = downstream_by_kind
         return context

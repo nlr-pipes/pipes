@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static config_tags %}
 
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/family.css' %}">
@@ -57,6 +57,90 @@
 {% endblock left_sidebar %}
 
 {% block content %}
+  <div class="d-flex justify-content-between align-items-start px-3 pt-3 pb-2 border-bottom bg-white">
+    <div>
+      <h4 class="mb-1 fw-semibold">{{ kind_labels_singular.project_run|default:"Run" }}: {{ run_entity.current_version.metadata.name|default:run_entity.name }}</h4>
+      {% if run_entity.current_version.metadata.description %}
+        <p class="text-muted small mb-0">{{ run_entity.current_version.metadata.description }}</p>
+      {% endif %}
+    </div>
+    <div class="d-flex gap-2">
+      <div class="dropdown">
+        <button class="btn btn-sm dropdown-toggle" style="background-color:#0079C2;color:#fff;"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-plus me-1"></i>{{ kind_labels.model|default:"Models" }}
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:200px;font-size:0.82rem;">
+          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Add {{ kind_labels.model|default:"Models" }}</h6></li>
+          <li><hr class="dropdown-divider my-1"></li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'myspace_config_record_create' %}?anchor={{ run_entity.pk }}&kind=model">
+              <i class="fa-solid fa-file-code me-2 fa-sm" style="color:#0079C2;"></i>From Config
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'diagram_record_create' %}">
+              <i class="fa-solid fa-diagram-project me-2 fa-sm" style="color:#0079C2;"></i>From Diagram
+            </a>
+          </li>
+        </ul>
+      </div>
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
+          <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
+          <li>
+            <a class="dropdown-item text-danger py-1" href="#"
+               data-bs-toggle="modal" data-bs-target="#deleteRunModal">
+              <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete {{ kind_labels_singular.project_run|default:"Run" }}
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="deleteRunModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title">
+            <i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>Delete {{ kind_labels_singular.project_run|default:"Run" }}
+          </h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small">
+          <p class="mb-2">Are you sure you want to delete <strong>{{ run_entity.current_version.metadata.name|default:run_entity.name }}</strong>? This action cannot be undone.</p>
+          {% if downstream_by_kind %}
+          <p class="mb-1 text-muted">The following downstream entities will also be deleted:</p>
+          {% for kind, names in downstream_by_kind.items %}
+          <div class="mb-1">
+            <span class="text-muted fw-medium">{{ kind|kind_label:kind_labels_singular }} ({{ names|length }})</span>
+            <ul class="mb-0 ps-3">
+              {% for name in names %}<li>{{ name }}</li>{% endfor %}
+            </ul>
+          </div>
+          {% endfor %}
+          {% else %}
+          <p class="mb-0 text-muted"><i class="fa-solid fa-circle-info me-1"></i>No downstream entities — only this {{ kind_labels_singular.project_run|default:"run" }} will be deleted.</p>
+          {% endif %}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <form method="post" action="{% url 'project_run_delete' entity.pk run_entity.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger btn-sm">
+              <i class="fa-solid fa-trash me-1"></i>Delete
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="projectrun-wrapper">
     <div id="projectrun-canvas-col">
       <div id="projectrun-toolbar"></div>
