@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional
 from pipes.family.contrib.default.validators.ProjectValidator import ProjectValidator
 from pipes.family.contrib.default.validators.ProjectRunValidator import ProjectRunValidator
 from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
+from pipes.family.contrib.default.validators.ModelRunValidator import ModelRunValidator
 from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
 
 
@@ -19,6 +20,7 @@ class DefaultValidator:
             'project':      None,
             'project_runs': [],
             'models':       [],
+            'model_runs':   [],
             'teams':        [],
         }
         self._run_models: Dict[str, list] = {}
@@ -30,6 +32,8 @@ class DefaultValidator:
             return self._validate_project_kind()
         elif self.kind == 'project_run':
             return self._validate_project_run_kind()
+        elif self.kind == 'model_run':
+            return self._validate_model_run_kind()
         else:
             self.errors.append(f"Unsupported kind '{self.kind}' for default family.")
             return False
@@ -58,6 +62,20 @@ class DefaultValidator:
             return False
         if not self._validate_run_dates_within_project_meta(project_meta):
             return False
+        return True
+
+    def _validate_model_run_kind(self) -> bool:
+        model_meta = self.context.get('model')
+        if not model_meta:
+            self.errors.append("Model context is required for kind='model_run' validation.")
+            return False
+        runs_data = self.data.get('model_runs', [])
+        for run_data in runs_data:
+            v = ModelRunValidator(run_data)
+            if not v.validate():
+                self.errors.extend(v.errors)
+                return False
+            self.validated_data['model_runs'].append(v.instance)
         return True
 
     def _validate_run_dates_within_project_meta(self, project_meta: dict) -> bool:
@@ -126,7 +144,7 @@ class DefaultValidator:
         return True
 
     def _validate_teams(self) -> bool:
-        teams_data = self.data.get('teams', [])
+        teams_data = self.data.get('teams', []) or self.context.get('model_teams', [])
         for team_data in teams_data:
             v = TeamValidator(team_data)
             if not v.validate():

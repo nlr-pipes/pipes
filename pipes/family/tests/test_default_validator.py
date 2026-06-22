@@ -428,3 +428,58 @@ class DefaultValidatorProjectRunKindTest(TestCase):
         v = DefaultValidator({}, kind='model')
         result = v.validate()
         self.assertFalse(result)
+
+
+class DefaultValidatorModelRunKindTest(TestCase):
+
+    def _model_meta(self):
+        return {
+            'name': 'dsgrid',
+            'type': 'Energy Demand',
+            'description': 'Demand model',
+            'modeling_team': 'demand_team',
+            'scheduled_start': '2025-03-01',
+            'scheduled_end': '2025-04-30',
+        }
+
+    def _run_data(self):
+        return {
+            'model_runs': [
+                {
+                    'name': 'dsgrid_baseline_2025',
+                    'description': 'Baseline run',
+                    'version': '3.0.0',
+                }
+            ]
+        }
+
+    def test_model_run_kind_validates_without_project_section(self):
+        from pipes.family.contrib.default.validators.DefaultValidator import DefaultValidator
+        data = self._run_data()
+        v = DefaultValidator(data, kind='model_run', context={'model': self._model_meta()})
+        result = v.validate()
+        self.assertTrue(result, v.errors)
+        self.assertEqual(len(v.validated_data['model_runs']), 1)
+        self.assertEqual(v.validated_data['model_runs'][0].name, 'dsgrid_baseline_2025')
+
+    def test_model_run_kind_fails_without_context(self):
+        from pipes.family.contrib.default.validators.DefaultValidator import DefaultValidator
+        data = self._run_data()
+        v = DefaultValidator(data, kind='model_run')
+        result = v.validate()
+        self.assertFalse(result)
+        self.assertTrue(any('context' in e.lower() or 'model' in e.lower() for e in v.errors))
+
+    def test_model_run_kind_fails_missing_name(self):
+        from pipes.family.contrib.default.validators.DefaultValidator import DefaultValidator
+        data = {'model_runs': [{'description': 'no name', 'version': '1.0'}]}
+        v = DefaultValidator(data, kind='model_run', context={'model': self._model_meta()})
+        result = v.validate()
+        self.assertFalse(result)
+
+    def test_model_run_kind_fails_missing_version(self):
+        from pipes.family.contrib.default.validators.DefaultValidator import DefaultValidator
+        data = {'model_runs': [{'name': 'run1', 'description': 'no version'}]}
+        v = DefaultValidator(data, kind='model_run', context={'model': self._model_meta()})
+        result = v.validate()
+        self.assertFalse(result)

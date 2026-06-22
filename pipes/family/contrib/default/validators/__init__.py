@@ -2,6 +2,7 @@ from .DefaultValidator import DefaultValidator
 from .ProjectValidator import ProjectValidator
 from .ProjectRunValidator import ProjectRunValidator
 from .ModelValidator import ModelValidator
+from .ModelRunValidator import ModelRunValidator
 from .TeamValidator import TeamValidator
 
 __all__ = [
@@ -9,5 +10,6 @@ __all__ = [
     'ProjectValidator',
     'ProjectRunValidator',
     'ModelValidator',
+    'ModelRunValidator',
     'TeamValidator',
 ]
