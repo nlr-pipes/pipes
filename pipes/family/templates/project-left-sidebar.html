@@ -11,7 +11,7 @@
     </li>
     <li class="nav-item mb-1">
       <a href="{% url 'project_run_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_run_list' or request.resolver_match.url_name == 'project_run_detail' %}active{% endif %}" title="{{ kind_labels.project_run|default:'Project Runs' }}" data-bs-toggle="tooltip" data-bs-placement="right">
-        <i class="fa-solid fa-bars-progress"></i><span class="nav-label">{{ kind_labels.project_run|default:"Project Runs" }}</span>
+        <i class="fa-solid fa-bars-progress"></i><span class="nav-label">{{ kind_labels.project_run|default:"Runs" }}</span>
       </a>
     </li>
     <li class="nav-item mb-1">
@@ -42,11 +42,6 @@
         <i class="fa-solid fa-cubes"></i><span class="nav-label">{{ kind_labels.model|default:"Models" }}</span>
       </a>
     </li>
-    <li class="nav-item mb-1">
-      <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_model_run_list' %}active{% endif %}" title="{{ kind_labels.model_run|default:'Model Runs' }}" data-bs-toggle="tooltip" data-bs-placement="right">
-        <i class="fa-solid fa-rotate"></i><span class="nav-label">{{ kind_labels.model_run|default:"Model Runs" }}</span>
-      </a>
-    </li>
   </ul>
 
   <hr class="my-4">
@@ -56,8 +51,8 @@
   </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
-      <a href="#" class="nav-link {% if request.resolver_match.url_name == 'project_dataset_list' %}active{% endif %}" title="Datasets" data-bs-toggle="tooltip" data-bs-placement="right">
-        <i class="fa-solid fa-table-list"></i><span class="nav-label">Datasets</span>
+      <a href="{% url 'project_dataset_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_dataset_list' or request.resolver_match.url_name == 'project_dataset_detail' %}active{% endif %}" title="{{ kind_labels.dataset|default:'Datasets' }}" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-table-list"></i><span class="nav-label">{{ kind_labels.dataset|default:"Datasets" }}</span>
       </a>
     </li>
     <li class="nav-item mb-1">

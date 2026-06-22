@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container-fluid px-4 my-4">
+  <h4>{{ ds_meta.name|default:ds_entity.name }}</h4>
+</div>
+{% endblock %}
