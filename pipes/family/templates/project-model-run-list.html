@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container-fluid px-4 my-4">
+  <h4>{{ kind_labels.model_run|default:"Model Runs" }}</h4>
+  {% for mr in model_runs %}
+    <p>{{ mr.name }}</p>
+  {% endfor %}
+</div>
+{% endblock %}
