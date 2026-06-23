@@ -6,6 +6,7 @@ from pipes.family.contrib.default.validators.ProjectRunValidator import ProjectR
 from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
 from pipes.family.contrib.default.validators.ModelRunValidator import ModelRunValidator
 from pipes.family.contrib.default.validators.DatasetValidator import DatasetValidator
+from pipes.family.contrib.default.validators.TaskValidator import TaskValidator
 from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
 
 
@@ -23,6 +24,7 @@ class DefaultValidator:
             'models':       [],
             'model_runs':   [],
             'datasets':     [],
+            'tasks':        [],
             'teams':        [],
         }
         self._run_models: Dict[str, list] = {}
@@ -40,6 +42,8 @@ class DefaultValidator:
             return self._validate_model_run_kind()
         elif self.kind == 'dataset':
             return self._validate_dataset_kind()
+        elif self.kind == 'task':
+            return self._validate_task_kind()
         else:
             self.errors.append(f"Unsupported kind '{self.kind}' for default family.")
             return False
@@ -113,6 +117,20 @@ class DefaultValidator:
                 self.errors.extend(v.errors)
                 return False
             self.validated_data['datasets'].append(v.instance)
+        return True
+
+    def _validate_task_kind(self) -> bool:
+        dataset_meta = self.context.get('dataset')
+        if not dataset_meta:
+            self.errors.append("Dataset context is required for kind='task' validation.")
+            return False
+        tasks_data = self.data.get('tasks', [])
+        for task_data in tasks_data:
+            v = TaskValidator(task_data)
+            if not v.validate():
+                self.errors.extend(v.errors)
+                return False
+            self.validated_data['tasks'].append(v.instance)
         return True
 
     def _validate_run_dates_within_project_meta(self, project_meta: dict) -> bool:

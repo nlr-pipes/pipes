@@ -191,6 +191,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                         validator_context['model'] = anchor_entity.current_version.metadata
                     elif context_kind == 'dataset' and anchor_entity:
                         validator_context['model_run'] = anchor_entity.current_version.metadata
+                    elif context_kind == 'task' and anchor_entity:
+                        validator_context['dataset'] = anchor_entity.current_version.metadata
                     ValidatorClass = get_validator_class(family)
                     validator = ValidatorClass(data, kind=context_kind, context=validator_context)
                     if validator.validate():
@@ -278,6 +280,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             validator_context['model'] = anchor_entity.current_version.metadata
         elif context_kind == 'dataset' and anchor_entity:
             validator_context['model_run'] = anchor_entity.current_version.metadata
+        elif context_kind == 'task' and anchor_entity:
+            validator_context['dataset'] = anchor_entity.current_version.metadata
         ValidatorClass = get_validator_class(family)
         validator = ValidatorClass(data, kind=context_kind, context=validator_context)
         if not validator.validate():
@@ -653,6 +657,76 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                             'project_pk': project_pk,
                             'model_pk': model_pk,
                         }))
+                    return redirect(reverse('project_list'))
+
+            except IntegrityError:
+                ctx['errors'] = [f'A config record named "{name}" already exists.']
+                ctx.update(collaborators_context(request, record,
+                    add_url_name='config_record_access_group_add',
+                    revoke_url_name='config_record_access_group_revoke',
+                ))
+                return render(request, 'config-record-update.html', ctx)
+            except Exception as e:
+                ctx['errors'] = [f'Unexpected error: {str(e)}']
+                ctx.update(collaborators_context(request, record,
+                    add_url_name='config_record_access_group_add',
+                    revoke_url_name='config_record_access_group_revoke',
+                ))
+                return render(request, 'config-record-update.html', ctx)
+
+        elif context_kind == 'task' and anchor_entity:
+            try:
+                with transaction.atomic():
+                    vd = validator.validated_data
+                    anchor_dataset = anchor_entity
+                    entity_family = anchor_dataset.family or family
+
+                    def _create_entity(kind, instance):
+                        e = Entity.objects.create(
+                            family=entity_family, kind=kind, name=instance.name, created_by=request.user,
+                        )
+                        EntityVersion.objects.create(
+                            entity=e, version=1, schema_version='v1',
+                            metadata=instance.model_dump(mode='json'),
+                            is_current=True, created_by=request.user,
+                        )
+                        record.entities.add(e)
+                        return e
+
+                    task_entities = []
+                    for t in vd['tasks']:
+                        t_entity = _create_entity('task', t)
+                        task_entities.append(t_entity)
+                        EntityRelationship.objects.create(
+                            source=anchor_dataset, target=t_entity,
+                            label='requires', created_by=request.user,
+                        )
+
+                    record.status = ConfigRecord.Status.SUBMITTED
+                    record.save(update_fields=['status'])
+
+                    # Walk up: dataset → model_run (produced) → model (performs) → project_run (requires) → project (runs)
+                    mr_rel = EntityRelationship.objects.filter(
+                        target=anchor_dataset, label='produced',
+                    ).select_related('source').first()
+                    model_rel = EntityRelationship.objects.filter(
+                        target=mr_rel.source, label='performs',
+                    ).select_related('source').first() if mr_rel else None
+                    run_rel = EntityRelationship.objects.filter(
+                        target=model_rel.source, label='requires',
+                    ).select_related('source').first() if model_rel else None
+                    proj_rel = EntityRelationship.objects.filter(
+                        target=run_rel.source, label='runs',
+                    ).select_related('source').first() if run_rel else None
+                    project_pk = proj_rel.source.pk if proj_rel else None
+                    model_pk = model_rel.source.pk if model_rel else None
+                    model_run_pk = mr_rel.source.pk if mr_rel else None
+
+                    total = len(task_entities)
+                    messages.success(request, f'Config submitted and {total} task entit{"y" if total == 1 else "ies"} created.')
+
+                    if project_pk and model_pk and model_run_pk:
+                        return redirect(reverse('project_task_list', kwargs={'pk': project_pk}))
                     return redirect(reverse('project_list'))
 
             except IntegrityError:

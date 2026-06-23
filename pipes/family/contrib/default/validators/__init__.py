@@ -4,6 +4,7 @@ from .ProjectRunValidator import ProjectRunValidator
 from .ModelValidator import ModelValidator
 from .ModelRunValidator import ModelRunValidator
 from .DatasetValidator import DatasetValidator
+from .TaskValidator import TaskValidator
 from .TeamValidator import TeamValidator
 
 __all__ = [
@@ -12,5 +13,7 @@ __all__ = [
     'ProjectRunValidator',
     'ModelValidator',
     'ModelRunValidator',
+    'DatasetValidator',
+    'TaskValidator',
     'TeamValidator',
 ]
