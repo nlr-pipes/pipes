@@ -108,3 +108,8 @@ class ProjectTaskViewsTest(TestCase):
         self.client.force_login(self.other_user)
         url = reverse('project_task_list', kwargs={'pk': self.project.pk})
         self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_list_viewer_can_view(self):
+        self.client.force_login(self.viewer_user)
+        url = reverse('project_task_list', kwargs={'pk': self.project.pk})
+        self.assertEqual(self.client.get(url).status_code, 200)
