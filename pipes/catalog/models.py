@@ -25,6 +25,7 @@ class CatalogEntry(models.Model):
         verbose_name='Published By',
     )
     note = models.TextField(blank=True, verbose_name='Note')
+    is_public = models.BooleanField(default=False, verbose_name='Is Public')
 
     class Meta:
         verbose_name = 'Catalog Entry'
