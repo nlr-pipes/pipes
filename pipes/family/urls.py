@@ -28,6 +28,7 @@ from pipes.family.views import (
     ProjectMilestoneListView,
     ProjectTeamDetailView,
     ProjectTeamListView,
+    ProjectTaskListView,
 )
 
 
@@ -72,6 +73,8 @@ urlpatterns = [
          ProjectDatasetDetailView.as_view(), name="project_dataset_detail"),
     path("project/<int:project_pk>/runs/<int:run_pk>/models/<int:model_pk>/model-runs/<int:model_run_pk>/datasets/<int:ds_pk>/delete/",
          ProjectDatasetDeleteView.as_view(), name="project_dataset_delete"),
+    path("project/<int:pk>/tasks/",
+         ProjectTaskListView.as_view(), name="project_task_list"),
     path("project/<int:pk>/runs/",
          ProjectRunListView.as_view(), name="project_run_list"),
     path("project/<int:project_pk>/runs/<int:run_pk>/",

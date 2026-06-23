@@ -20,3 +20,4 @@ from .ProjectRunListView import ProjectRunListView
 from .ProjectTeamDetailView import ProjectTeamDetailView
 from .ProjectTeamListView import ProjectTeamListView
 from .ProjectTimelineView import ProjectTimelineView
+from .ProjectTaskListView import ProjectTaskListView
