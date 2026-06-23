@@ -5,8 +5,9 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
-from pipes.domain.models import Entity
+from pipes.domain.models import Entity, EntityVersion
 from pipes.domain.utils import downstream
+from django.db.models import Prefetch
 
 
 class ProjectDatasetDetailView(LoginRequiredMixin, View):
@@ -46,8 +47,6 @@ class ProjectDatasetDetailView(LoginRequiredMixin, View):
         task_ids = dataset.outgoing_relationships.filter(
             label='requires'
         ).values_list('target_id', flat=True)
-        from django.db.models import Prefetch
-        from pipes.domain.models import EntityVersion
         task_entities = list(
             Entity.objects.filter(pk__in=task_ids, kind='task')
             .prefetch_related(

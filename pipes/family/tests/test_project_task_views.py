@@ -261,4 +261,6 @@ class ProjectTaskViewsTest(TestCase):
             'model_run_pk': self.model_run.pk,
             'ds_pk': dataset2.pk,
         })
-        self.assertContains(self.client.get(url), 'No')
+        response = self.client.get(url)
+        self.assertNotContains(response, 'task1')
+        self.assertContains(response, 'No tasks yet')
