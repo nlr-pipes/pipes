@@ -32,19 +32,17 @@ class PipelineLoadAPI(APIView):
                 created_by=request.user,
             )
 
-        has_data = bool(diagram.data)
+        # Always build from live domain data so new entities are never missing.
+        # Preserve stored positions for nodes that were previously laid out.
+        stored = diagram.data or {}
+        stored_positions = {
+            n['id']: n['position']
+            for n in stored.get('nodes', [])
+            if 'position' in n
+        }
+        stored_viewport = stored.get('viewport')
+        has_data = bool(stored)
 
-        if has_data:
-            stored = diagram.data
-            public_edges = [e for e in stored.get('edges', []) if not e.get('label', '').startswith('_')]
-            return Response({
-                'diagram_id': diagram.pk,
-                'has_data': True,
-                **stored,
-                'edges': public_edges,
-            })
-
-        # First visit — assemble from domain tables
         all_entities = list(downstream(project)) + [project]
         entity_ids = [e.pk for e in all_entities]
 
@@ -64,7 +62,7 @@ class PipelineLoadAPI(APIView):
             {
                 'id': str(entity_id),
                 'type': v.entity.kind,
-                'position': {'x': 0, 'y': 0},
+                'position': stored_positions.get(str(entity_id), {'x': 0, 'y': 0}),
                 'data': {**v.metadata, '_kind_label': v.entity.kind.replace('_', ' ').title()},
             }
             for entity_id, v in versions.items()
@@ -80,9 +78,19 @@ class PipelineLoadAPI(APIView):
             for r in relationships
         ]
 
-        return Response({
+        # has_data tells the frontend whether to run ELK layout (False) or
+        # trust existing positions (True). Use True only when all current nodes
+        # have stored positions — i.e. no new nodes were added since last save.
+        current_ids = {str(eid) for eid in versions}
+        all_positioned = current_ids.issubset(stored_positions.keys())
+
+        response = {
             'diagram_id': diagram.pk,
-            'has_data': False,
+            'has_data': has_data and all_positioned,
             'nodes': nodes,
             'edges': edges,
-        })
+        }
+        if stored_viewport:
+            response['viewport'] = stored_viewport
+
+        return Response(response)

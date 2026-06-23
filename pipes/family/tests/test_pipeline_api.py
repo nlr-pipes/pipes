@@ -72,8 +72,15 @@ class PipelineLoadAPITest(APITestCase):
         self.assertNotIn('_contains', edge_labels)
 
     def test_load_has_data_true_when_diagram_has_data(self):
+        # Simulate a previously saved diagram that includes a position for every
+        # current domain node — the API returns has_data=True only when all live
+        # nodes have stored positions (so the frontend skips ELK layout).
         diagram = self.project.anchored_diagrams.filter(view='pipeline').first()
-        diagram.data = {'nodes': [], 'edges': [], 'viewport': {'x': 0, 'y': 0, 'zoom': 1}}
+        diagram.data = {
+            'nodes': [{'id': str(self.project.pk), 'position': {'x': 10, 'y': 20}}],
+            'edges': [],
+            'viewport': {'x': 0, 'y': 0, 'zoom': 1},
+        }
         diagram.save()
         response = self.client.get(f'/api/pipeline/{self.project.pk}/')
         self.assertTrue(response.data['has_data'])
