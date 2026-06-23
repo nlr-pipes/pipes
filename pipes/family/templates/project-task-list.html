@@ -62,7 +62,7 @@
         <tr>
           <td class="text-muted small">{{ kind_labels_singular.task|default:"Task" }}</td>
           <td class="fw-medium text-truncate">
-            {{ t.name }}
+            <a href="{% url 'project_task_detail' entity.pk t.entity.pk %}">{{ t.name }}</a>
           </td>
           <td class="text-muted small">{{ t.label|default:"—" }}</td>
           <td class="small">
