@@ -64,7 +64,8 @@ Task detail and delete use a short 2-pk URL (`project_pk` + `task_pk`). The view
 - Fetches task entity; verifies it is downstream of project via `downstream(project).filter(pk=task_pk)` — raises 404 if not found (acts as IDOR guard).
 - Walks up ancestry from task to build context: dataset, model_run, model, project_run.
 - Passes full `task_meta` (all fields from `Task` schema) to template.
-- Passes `is_admin` = `user_has_role_on_object(project, min_level=3)` (Editor) — used to show the delete action.
+- Passes `can_delete` = `user_has_role_on_object(project, min_level=3)` (Editor+) — used to gate the delete action in the template. Named `can_delete` (not `is_admin`) to reflect that it's Editor-level, not Admin-level.
+- Ancestry walk direction: task is the *target* of a `requires` relationship where the dataset is the source. So: `EntityRelationship.objects.filter(target=task_entity, label='requires').select_related('source')` → source is the dataset. Then walk up from dataset as in the existing dataset detail view.
 - Renders `project-task-detail.html`.
 
 ### ProjectTaskDeleteView
@@ -112,7 +113,7 @@ Follows `project-dataset-detail.html`.
   - Logs, Notes
   - Steps (inline numbered list: step name + description)
 - **Context table** below schema: Dataset → Model Run → Model → Project Run, each with link to their detail page.
-- Delete modal confirms on task name, posts to `project_task_delete`.
+- Delete modal confirms on task name, posts to `project_task_delete`. Delete action shown only when `can_delete` is true (Editor+).
 
 ### project-dataset-detail.html (modified)
 
