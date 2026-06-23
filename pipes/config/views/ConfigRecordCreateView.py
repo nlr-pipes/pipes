@@ -66,7 +66,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
             parent_edge = {
                 'model_run': ('performs', 'model'),
                 'model':     ('requires', 'project_run'),
-                'dataset':   ('requires', 'model_run'),
+                'dataset':   ('produced', 'model_run'),
                 'task':      ('requires', 'dataset'),
                 'project_run': ('runs', 'project'),
             }
@@ -143,7 +143,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
             parent_edge = {
                 'model_run': ('performs', 'model'),
                 'model':     ('requires', 'project_run'),
-                'dataset':   ('requires', 'model_run'),
+                'dataset':   ('produced', 'model_run'),
                 'task':      ('requires', 'dataset'),
                 'project_run': ('runs', 'project'),
             }
