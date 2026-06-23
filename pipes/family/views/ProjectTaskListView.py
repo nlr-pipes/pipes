@@ -37,7 +37,7 @@ class ProjectTaskListView(LoginRequiredMixin, View):
         # requires: dataset → task (dataset is source, task is target)
         dataset_by_task = {}
         for rel in EntityRelationship.objects.filter(
-            target_id__in=task_ids, label='requires'
+            target_id__in=task_ids, label='used'
         ).select_related('source'):
             dataset_by_task[rel.target_id] = rel.source
 

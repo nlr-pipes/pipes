@@ -43,9 +43,9 @@ class ProjectDatasetDetailView(LoginRequiredMixin, View):
 
         is_admin = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=4)
 
-        # Fetch tasks that require this dataset (dataset is source, task is target)
+        # Fetch tasks that used this dataset (dataset is source, task is target)
         task_ids = dataset.outgoing_relationships.filter(
-            label='requires'
+            label='used'
         ).values_list('target_id', flat=True)
         task_entities = list(
             Entity.objects.filter(pk__in=task_ids, kind='task')

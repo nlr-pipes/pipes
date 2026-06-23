@@ -72,7 +72,7 @@ class ProjectTaskViewsTest(TestCase):
         EntityRelationship.objects.create(
             source=self.model_run, target=self.dataset, label='produced', created_by=self.user)
         EntityRelationship.objects.create(
-            source=self.dataset, target=self.task, label='requires', created_by=self.user)
+            source=self.dataset, target=self.task, label='used', created_by=self.user)
 
         # Second user with no access
         self.other_user = User.objects.create_user(username='u2', password='pass')

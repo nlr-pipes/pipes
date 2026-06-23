@@ -72,7 +72,7 @@ def _anchor_ancestors(anchor_entity):
         'model_run': ('performs', 'model'),
         'model':     ('requires', 'project_run'),
         'dataset':   ('produced', 'model_run'),
-        'task':      ('requires', 'dataset'),
+        'task':      ('used', 'dataset'),
         'project_run': ('runs', 'project'),
     }
     chain = []
@@ -699,7 +699,7 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                         task_entities.append(t_entity)
                         EntityRelationship.objects.create(
                             source=anchor_dataset, target=t_entity,
-                            label='requires', created_by=request.user,
+                            label='used', created_by=request.user,
                         )
 
                     record.status = ConfigRecord.Status.SUBMITTED

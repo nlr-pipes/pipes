@@ -67,7 +67,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                 'model_run': ('performs', 'model'),
                 'model':     ('requires', 'project_run'),
                 'dataset':   ('produced', 'model_run'),
-                'task':      ('requires', 'dataset'),
+                'task':      ('used', 'dataset'),
                 'project_run': ('runs', 'project'),
             }
             chain = []
@@ -144,7 +144,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                 'model_run': ('performs', 'model'),
                 'model':     ('requires', 'project_run'),
                 'dataset':   ('produced', 'model_run'),
-                'task':      ('requires', 'dataset'),
+                'task':      ('used', 'dataset'),
                 'project_run': ('runs', 'project'),
             }
             chain = []

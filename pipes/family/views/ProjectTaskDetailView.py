@@ -23,9 +23,9 @@ class ProjectTaskDetailView(LoginRequiredMixin, View):
 
         task_meta = task.current_version.metadata if task.current_version else {}
 
-        # Walk up ancestry: task → dataset (dataset is source of 'requires' rel targeting task)
+        # Walk up ancestry: task → dataset (dataset is source of 'used' rel targeting task)
         ds_rel = EntityRelationship.objects.filter(
-            target=task, label='requires'
+            target=task, label='used'
         ).select_related('source').first()
         dataset = ds_rel.source if ds_rel else None
 
