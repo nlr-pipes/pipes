@@ -87,13 +87,10 @@ class ProjectTaskListView(LoginRequiredMixin, View):
             })
         tasks.sort(key=lambda x: x['name'])
 
-        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=4)
-
         return render(request, 'project-task-list.html', {
             'entity': project,
             'tasks': tasks,
             'list_url': reverse('project_list'),
             'family': project.family,
             'kind': project.kind,
-            'is_admin': is_admin,
         })
