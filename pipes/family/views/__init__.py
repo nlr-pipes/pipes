@@ -22,3 +22,4 @@ from .ProjectTeamListView import ProjectTeamListView
 from .ProjectTimelineView import ProjectTimelineView
 from .ProjectTaskListView import ProjectTaskListView
 from .ProjectTaskDetailView import ProjectTaskDetailView
+from .ProjectTaskDeleteView import ProjectTaskDeleteView

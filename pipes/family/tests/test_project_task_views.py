@@ -179,3 +179,57 @@ class ProjectTaskViewsTest(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, 'deleteTaskModal')
+
+    # --- Delete view ---
+
+    def test_delete_removes_task_entity(self):
+        url = reverse('project_task_delete', kwargs={
+            'project_pk': self.project.pk,
+            'task_pk': self.task.pk,
+        })
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Entity.objects.filter(pk=self.task.pk).exists())
+
+    def test_delete_redirects_to_task_list(self):
+        url = reverse('project_task_delete', kwargs={
+            'project_pk': self.project.pk,
+            'task_pk': self.task.pk,
+        })
+        response = self.client.post(url)
+        self.assertRedirects(response, reverse('project_task_list', kwargs={'pk': self.project.pk}))
+
+    def test_delete_editor_can_delete(self):
+        self.client.force_login(self.editor_user)
+        url = reverse('project_task_delete', kwargs={
+            'project_pk': self.project.pk,
+            'task_pk': self.task.pk,
+        })
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Entity.objects.filter(pk=self.task.pk).exists())
+
+    def test_delete_viewer_forbidden(self):
+        self.client.force_login(self.viewer_user)
+        url = reverse('project_task_delete', kwargs={
+            'project_pk': self.project.pk,
+            'task_pk': self.task.pk,
+        })
+        self.assertEqual(self.client.post(url).status_code, 403)
+
+    def test_delete_task_not_in_project_raises_404(self):
+        other_project = make_entity('default', 'project', 'other2', self.user,
+            metadata={'name': 'other2', 'title': 'O', 'scheduled_start': '2025-01-01',
+                      'scheduled_end': '2025-12-31',
+                      'owner': {'first_name': 'A', 'last_name': 'B', 'email': 'a@b.com'}})
+        ct = ContentType.objects.get_for_model(Entity)
+        admin_role = AccessRole.objects.get(name='Admin')
+        UserResourceBinding.objects.create(
+            user=self.user, content_type=ct,
+            object_id=other_project.pk, role=admin_role,
+        )
+        url = reverse('project_task_delete', kwargs={
+            'project_pk': other_project.pk,
+            'task_pk': self.task.pk,
+        })
+        self.assertEqual(self.client.post(url).status_code, 404)

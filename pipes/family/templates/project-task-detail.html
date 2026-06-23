@@ -64,7 +64,7 @@
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-              <form method="post" action="#">
+              <form method="post" action="{% url 'project_task_delete' entity.pk task_entity.pk %}">
                 {% csrf_token %}
                 <button type="submit" class="btn btn-danger btn-sm">
                   <i class="fa-solid fa-trash me-1"></i>Delete
