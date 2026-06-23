@@ -1,0 +1,165 @@
+# Tasks for the grid decarbonization study — phase 2 high solar scenario
+# Project: grid_decarbonization_study
+# Project Run: run_phase2_high_solar
+# Model: reeds
+# Model Run: reeds_high_solar_moderate_load_2030
+# Datasets: multiple (capacity expansion outputs)
+
+[[tasks]]
+name = "reeds_hs_capacity_qaqc"
+label = "QAQC"
+description = "QA check on high-solar scenario capacity expansion outputs: mass balance, technology mix plausibility, and transmission adequacy."
+status = "SUCCESS"
+scheduled_start = "2026-02-01T08:00:00"
+scheduled_end = "2026-02-04T17:00:00"
+completion_date = "2026-02-03T13:00:00"
+input_datasets = ["wecc_capacity_portfolio_hs_2030"]
+output_datasets = ["wecc_capacity_portfolio_hs_2030_qaqc_report"]
+logs = "/projects/pipes/grid_decarb/phase2_high_solar/reeds/logs/qaqc_capacity.log"
+notes = "Solar fraction reached 48% of installed capacity. Flagged for team review."
+
+[tasks.assignee]
+email = "marcus.chen@nrel.gov"
+first_name = "Marcus"
+last_name = "Chen"
+organization = "NREL"
+
+[tasks.source_code]
+location = "https://github.com/NREL/ReEDS-2.0"
+branch = "high-solar-scenarios"
+tag = "2025.1.0"
+
+[tasks.input_parameters]
+tolerance_gw = 0.05
+solar_fraction_alert_threshold = 0.45
+
+[tasks.output_values]
+total_capacity_gw = 1148.2
+solar_fraction = 0.48
+transmission_adequacy_ok = true
+
+[[tasks.steps]]
+name = "load_capacity_outputs"
+description = "Load ReEDS capacity expansion CSV outputs."
+
+[[tasks.steps]]
+name = "mass_balance_check"
+description = "Verify regional capacity sums match national totals."
+
+[[tasks.steps]]
+name = "technology_mix_check"
+description = "Flag solar fraction if it exceeds the alert threshold."
+
+[[tasks.steps]]
+name = "transmission_adequacy_check"
+description = "Confirm new transmission capacity satisfies inter-regional constraints."
+
+[[tasks.steps]]
+name = "write_qaqc_report"
+description = "Summarize all checks and write report CSV."
+
+# ---
+
+[[tasks]]
+name = "reeds_hs_emissions_accounting"
+label = "Transformation"
+description = "Compute annual CO2, SO2, and NOx emissions from the high-solar 2030 capacity portfolio using EPA eGRID emission factors."
+status = "SUCCESS"
+scheduled_start = "2026-02-04T08:00:00"
+scheduled_end = "2026-02-07T17:00:00"
+completion_date = "2026-02-06T16:30:00"
+input_datasets = ["wecc_capacity_portfolio_hs_2030", "wecc_dispatch_hs_2030"]
+output_datasets = ["wecc_emissions_hs_2030"]
+logs = "/projects/pipes/grid_decarb/phase2_high_solar/reeds/logs/emissions_accounting.log"
+
+[tasks.assignee]
+email = "aisha.okonkwo@nrel.gov"
+first_name = "Aisha"
+last_name = "Okonkwo"
+organization = "NREL"
+
+[tasks.source_code]
+location = "https://github.com/NREL/pipes-scripts"
+branch = "main"
+tag = "v1.3.0"
+
+[tasks.input_parameters]
+emission_factors_version = "egrid2023"
+pollutants = ["CO2", "SO2", "NOx"]
+
+[tasks.output_values]
+co2_million_tons = 142.3
+so2_thousand_tons = 18.7
+nox_thousand_tons = 31.2
+co2_reduction_vs_baseline_pct = 38.4
+
+[[tasks.steps]]
+name = "load_dispatch"
+description = "Load hourly dispatch by generator from model run outputs."
+
+[[tasks.steps]]
+name = "apply_emission_factors"
+description = "Multiply generation by eGRID emission factors per fuel type."
+
+[[tasks.steps]]
+name = "aggregate_annual"
+description = "Sum emissions to annual totals by pollutant and region."
+
+[[tasks.steps]]
+name = "compute_baseline_delta"
+description = "Compare against baseline run emissions and compute percentage reduction."
+
+[[tasks.steps]]
+name = "export_results"
+description = "Write emissions summary CSV and append to project output registry."
+
+# ---
+
+[[tasks]]
+name = "reeds_hs_scenario_comparison"
+label = "Visualization"
+description = "Generate comparison charts between baseline and high-solar scenarios for capacity, generation mix, curtailment, and emissions."
+status = "PENDING"
+scheduled_start = "2026-02-10T08:00:00"
+scheduled_end = "2026-02-14T17:00:00"
+input_datasets = [
+  "wecc_capacity_portfolio_hs_2030",
+  "wecc_capacity_portfolio_2025_baseline",
+  "wecc_emissions_hs_2030"
+]
+output_datasets = ["wecc_scenario_comparison_charts"]
+
+[tasks.assignee]
+email = "marcus.chen@nrel.gov"
+first_name = "Marcus"
+last_name = "Chen"
+organization = "NREL"
+
+[tasks.source_code]
+location = "https://github.com/NREL/pipes-scripts"
+branch = "main"
+tag = "v1.3.0"
+
+[tasks.input_parameters]
+scenarios = ["baseline_2025", "high_solar_2030"]
+chart_formats = ["pdf", "png"]
+
+[[tasks.steps]]
+name = "load_both_scenarios"
+description = "Load capacity and emissions datasets for both scenarios."
+
+[[tasks.steps]]
+name = "compute_deltas"
+description = "Calculate absolute and percentage differences per metric."
+
+[[tasks.steps]]
+name = "render_bar_charts"
+description = "Generate grouped bar charts for capacity mix and generation shares."
+
+[[tasks.steps]]
+name = "render_emissions_comparison"
+description = "Generate side-by-side emissions bar charts per pollutant."
+
+[[tasks.steps]]
+name = "export_figures"
+description = "Export all figures in PDF and PNG formats."

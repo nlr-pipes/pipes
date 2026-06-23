@@ -1,0 +1,162 @@
+{
+  "tasks": [
+    {
+      "name": "plexos_dispatch_visualization",
+      "label": "Visualization",
+      "description": "Generate stacked dispatch plots by technology for WECC at weekly, monthly, and annual resolution from PLEXOS production cost results.",
+      "status": "SUCCESS",
+      "scheduled_start": "2025-04-01T08:00:00",
+      "scheduled_end": "2025-04-05T17:00:00",
+      "completion_date": "2025-04-03T15:20:00",
+      "input_datasets": [
+        "wecc_dispatch_2025_baseline",
+        "wecc_generation_2025_baseline"
+      ],
+      "output_datasets": [
+        "wecc_dispatch_plots_2025_baseline"
+      ],
+      "logs": "/projects/pipes/solar_integration/run_1_baseline/plexos/logs/dispatch_viz.log",
+      "notes": "Used matplotlib 3.8 with NREL color palette. PDFs archived to SharePoint.",
+      "assignee": {
+        "email": "priya.sharma@nrel.gov",
+        "first_name": "Priya",
+        "last_name": "Sharma",
+        "organization": "NREL"
+      },
+      "source_code": {
+        "location": "https://github.com/NREL/pipes-scripts",
+        "branch": "main",
+        "tag": "v1.2.0"
+      },
+      "input_parameters": {
+        "resolutions": ["weekly", "monthly", "annual"],
+        "technologies": ["solar_pv", "wind", "natural_gas", "hydro", "coal", "nuclear", "storage"],
+        "region": "WECC"
+      },
+      "output_values": {
+        "plots_generated": 18,
+        "peak_solar_fraction": 0.31
+      },
+      "steps": [
+        {
+          "name": "load_dispatch_data",
+          "description": "Load PLEXOS interval generation output CSV files."
+        },
+        {
+          "name": "aggregate_by_technology",
+          "description": "Sum generation by technology at each time resolution."
+        },
+        {
+          "name": "render_stacked_plots",
+          "description": "Create stacked area charts for each resolution."
+        },
+        {
+          "name": "export_pdfs",
+          "description": "Export all figures as PDF and PNG to the outputs directory."
+        }
+      ]
+    },
+    {
+      "name": "plexos_curtailment_analysis",
+      "label": "QAQC",
+      "description": "Quantify renewable curtailment events and compute annual curtailment rates by technology and region.",
+      "status": "SUCCESS",
+      "scheduled_start": "2025-04-05T08:00:00",
+      "scheduled_end": "2025-04-08T17:00:00",
+      "completion_date": "2025-04-07T10:00:00",
+      "input_datasets": [
+        "wecc_dispatch_2025_baseline",
+        "wecc_generation_2025_baseline"
+      ],
+      "output_datasets": [
+        "wecc_curtailment_summary_2025_baseline"
+      ],
+      "logs": "/projects/pipes/solar_integration/run_1_baseline/plexos/logs/curtailment_analysis.log",
+      "assignee": {
+        "email": "priya.sharma@nrel.gov",
+        "first_name": "Priya",
+        "last_name": "Sharma",
+        "organization": "NREL"
+      },
+      "source_code": {
+        "location": "https://github.com/NREL/pipes-scripts",
+        "branch": "main",
+        "tag": "v1.2.0"
+      },
+      "input_parameters": {
+        "technologies": ["solar_pv", "wind"],
+        "curtailment_threshold_mw": 1.0
+      },
+      "output_values": {
+        "solar_curtailment_pct": 4.2,
+        "wind_curtailment_pct": 1.8,
+        "total_curtailed_twh": 12.3
+      },
+      "steps": [
+        {
+          "name": "compute_available_generation",
+          "description": "Derive available (uncurtailed) generation from resource profiles."
+        },
+        {
+          "name": "compute_curtailment",
+          "description": "Subtract actual dispatch from available generation to get curtailment."
+        },
+        {
+          "name": "summarize_by_region",
+          "description": "Aggregate curtailment statistics by balancing area and technology."
+        },
+        {
+          "name": "write_summary_csv",
+          "description": "Export curtailment summary table as CSV."
+        }
+      ]
+    },
+    {
+      "name": "plexos_lmp_heatmap",
+      "label": "Visualization",
+      "description": "Produce hourly LMP heatmaps for selected WECC nodes to identify price spikes and congestion patterns.",
+      "status": "PENDING",
+      "scheduled_start": "2025-04-08T08:00:00",
+      "scheduled_end": "2025-04-10T17:00:00",
+      "input_datasets": [
+        "wecc_lmp_2025_baseline"
+      ],
+      "output_datasets": [
+        "wecc_lmp_heatmaps_2025_baseline"
+      ],
+      "assignee": {
+        "email": "priya.sharma@nrel.gov",
+        "first_name": "Priya",
+        "last_name": "Sharma",
+        "organization": "NREL"
+      },
+      "source_code": {
+        "location": "https://github.com/NREL/pipes-scripts",
+        "branch": "main",
+        "tag": "v1.2.0"
+      },
+      "input_parameters": {
+        "nodes": ["CAISO_NP15", "CAISO_SP15", "PACW", "NEVP", "APS"],
+        "price_cap_usd_mwh": 1000
+      },
+      "steps": [
+        {
+          "name": "load_lmp_data",
+          "description": "Load LMP interval output from PLEXOS results database."
+        },
+        {
+          "name": "pivot_hourly_matrix",
+          "description": "Reshape LMP series into day-of-year × hour-of-day matrix per node."
+        },
+        {
+          "name": "render_heatmaps",
+          "description": "Generate seaborn heatmaps with diverging color scale."
+        },
+        {
+          "name": "export_figures",
+          "description": "Save figures as PNG and PDF to outputs directory."
+        }
+      ]
+    }
+  ]
+}

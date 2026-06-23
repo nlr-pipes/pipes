@@ -151,6 +151,9 @@ class DefaultValidator:
             'project':       None,
             'project_runs':  [],
             'models':        [],
+            'model_runs':    [],
+            'datasets':      [],
+            'tasks':         [],
             'teams':         [],
         }
 
@@ -194,14 +197,16 @@ Update-specific cross-kind rules are deferred to a future ADR.
 | `ProjectValidator` | `{}` |
 | `ProjectRunValidator` | `{'project': validated_data['project']}` |
 | `ModelValidator` | `{'project': validated_data['project'], 'project_run': <current_run>}` |
+| `ModelRunValidator` | `{}` (model context implicit via dispatch) |
+| `DatasetValidator` | `{}` (model_run context passed by `DefaultValidator`) |
+| `TaskValidator` | `{}` (dataset context passed by `DefaultValidator`) |
 | `TeamValidator` | `{}` |
 
 ---
 
 ### 6. Extensibility
 
-- **New kind:** add a new `<Kind>Validator.py`, export from `__init__.py`, add a
-  `_validate_<kind>()` call in `DefaultValidator.validate()`
+- **New kind:** add a new `<Kind>Validator.py`, export from `__init__.py`, add a `kind=='<kind>'` branch in `DefaultValidator.validate()` and a `_validate_<kind>()` method. Current dispatch: `project`, `project_run`, `model`, `model_run`, `dataset`, `task`.
 - **New intra-kind rule:** add a `_validate_*` method to the relevant sub-validator
 - **New cross-kind rule:** add a `_validate_*` method to `DefaultValidator` and one
   line in `validate()`

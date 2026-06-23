@@ -1,0 +1,96 @@
+# Tasks for a QAQC workflow on the ReEDS capacity portfolio dataset
+# Project: solar_integration_study
+# Project Run: run_1_baseline
+# Model: reeds
+# Model Run: reeds_baseline_2025
+# Dataset: wecc_capacity_portfolio_2025_baseline
+
+[[tasks]]
+name = "reeds_capacity_qaqc_mass_balance"
+label = "QAQC"
+description = "Verify that installed capacity totals are mass-balanced across regions and no unphysical negative values exist."
+status = "SUCCESS"
+scheduled_start = "2025-03-01T08:00:00"
+scheduled_end = "2025-03-03T17:00:00"
+completion_date = "2025-03-02T14:30:00"
+input_datasets = ["wecc_capacity_portfolio_2025_baseline"]
+output_datasets = ["wecc_capacity_portfolio_2025_baseline_qaqc_report"]
+logs = "/projects/pipes/solar_integration/run_1_baseline/reeds/logs/qaqc_mass_balance.log"
+notes = "All regions passed. Minor rounding differences (<0.01 GW) flagged and documented."
+
+[tasks.assignee]
+email = "carlos.rivera@nrel.gov"
+first_name = "Carlos"
+last_name = "Rivera"
+organization = "NREL"
+
+[tasks.source_code]
+location = "https://github.com/NREL/pipes-scripts"
+branch = "main"
+tag = "v1.2.0"
+
+[tasks.input_parameters]
+tolerance_gw = 0.01
+regions = ["WECC"]
+check_negative = true
+
+[tasks.output_values]
+total_capacity_gw = 612.4
+regions_checked = 36
+regions_failed = 0
+
+[[tasks.steps]]
+name = "load_dataset"
+description = "Load capacity portfolio HDF5 file into memory."
+
+[[tasks.steps]]
+name = "check_mass_balance"
+description = "Sum capacity by region and compare against expected totals."
+
+[[tasks.steps]]
+name = "flag_negatives"
+description = "Scan all columns for negative capacity values."
+
+[[tasks.steps]]
+name = "generate_report"
+description = "Write QA summary CSV and log file."
+
+# ---
+
+[[tasks]]
+name = "reeds_capacity_qaqc_temporal_consistency"
+label = "QAQC"
+description = "Check that capacity buildout timelines are monotonically non-decreasing across model years."
+status = "SUCCESS"
+scheduled_start = "2025-03-03T08:00:00"
+scheduled_end = "2025-03-05T17:00:00"
+completion_date = "2025-03-04T11:00:00"
+input_datasets = ["wecc_capacity_portfolio_2025_baseline"]
+logs = "/projects/pipes/solar_integration/run_1_baseline/reeds/logs/qaqc_temporal.log"
+
+[tasks.assignee]
+email = "carlos.rivera@nrel.gov"
+first_name = "Carlos"
+last_name = "Rivera"
+organization = "NREL"
+
+[tasks.source_code]
+location = "https://github.com/NREL/pipes-scripts"
+branch = "main"
+tag = "v1.2.0"
+
+[tasks.input_parameters]
+model_years = [2025, 2030, 2035, 2040, 2050]
+allow_retirement = true
+
+[[tasks.steps]]
+name = "load_dataset"
+description = "Load capacity portfolio dataset."
+
+[[tasks.steps]]
+name = "check_monotonic_increase"
+description = "For each technology and region, verify capacity does not decrease unless retirement flag is set."
+
+[[tasks.steps]]
+name = "generate_report"
+description = "Write temporal consistency check report."

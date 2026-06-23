@@ -295,12 +295,13 @@ drawing edges between entities of known kinds.
 | `team` | `affiliated` | `model` | A modeling team is affiliated with a model |
 | `model` | `performs` | `model_run` | A model executes one or more model runs |
 | `model_run` | `produced` | `dataset` | A model run produces output datasets |
+| `dataset` | `used` | `task` | A dataset is consumed/processed by a task (QAQC, transformation, visualization) |
 | `person` | `member` | `team` | A person is a member of a modeling team *(planned — requires `person` Entity kind)* |
 | `person` | `owns` | `project` | A person is the owner/POC of a project *(planned — requires `person` Entity kind)* |
 
 **Notes:**
 
-- `_contains` and labels 2–6 are created by the config submission path (both web and API). Labels 7–8
+- `_contains` and labels 2–7 are created by the config submission path (both web and API). Labels 8–9
   (`person` relationships) are planned — `person` is currently embedded metadata in
   `TeamSchemaV1.members` and `ProjectSchemaV1.owner`, not an Entity kind. When `person`
   is introduced as an Entity kind in a future ADR, these two relationship types will be

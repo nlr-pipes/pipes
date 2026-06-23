@@ -1,0 +1,88 @@
+# Transformation tasks applied to the dsgrid demand dataset before handoff to PLEXOS
+# Project: solar_integration_study
+# Project Run: run_1_baseline
+# Model: dsgrid
+# Model Run: dsgrid_baseline_2025
+# Dataset: wecc_demand_2025_baseline
+
+tasks:
+  - name: dsgrid_demand_temporal_aggregation
+    label: Transformation
+    description: >
+      Aggregate sub-hourly dsgrid demand profiles to hourly resolution
+      for compatibility with the PLEXOS production cost model.
+    status: SUCCESS
+    scheduled_start: "2025-02-15T08:00:00"
+    scheduled_end: "2025-02-18T17:00:00"
+    completion_date: "2025-02-17T09:45:00"
+    input_datasets:
+      - wecc_demand_2025_baseline
+    output_datasets:
+      - wecc_demand_2025_baseline_hourly
+    logs: /projects/pipes/solar_integration/run_1_baseline/dsgrid/logs/temporal_aggregation.log
+    notes: Used mean aggregation for demand; peak demand validated against EIA-930 actuals.
+    assignee:
+      email: nadia.osei@nrel.gov
+      first_name: Nadia
+      last_name: Osei
+      organization: NREL
+    source_code:
+      location: https://github.com/NREL/dsgrid
+      branch: main
+      tag: v3.0.0
+    input_parameters:
+      source_resolution: 15min
+      target_resolution: hourly
+      aggregation_method: mean
+    output_values:
+      hours_produced: 8760
+      balancing_areas: 38
+      peak_demand_gw: 218.7
+    steps:
+      - name: load_profiles
+        description: Load all sub-hourly parquet files for the WECC region.
+      - name: resample_to_hourly
+        description: Resample each balancing area load profile to hourly mean values.
+      - name: validate_peak
+        description: Compare resulting hourly peaks against EIA-930 WECC-level peak demand.
+      - name: write_output
+        description: Write aggregated parquet output to HPC scratch directory.
+
+  - name: dsgrid_demand_spatial_mapping
+    label: Transformation
+    description: >
+      Map dsgrid balancing area demand to PLEXOS node-level load objects
+      using the WECC regional mapping table.
+    status: SUCCESS
+    scheduled_start: "2025-02-18T08:00:00"
+    scheduled_end: "2025-02-20T17:00:00"
+    completion_date: "2025-02-19T16:00:00"
+    input_datasets:
+      - wecc_demand_2025_baseline_hourly
+    output_datasets:
+      - wecc_demand_2025_baseline_plexos_ready
+    logs: /projects/pipes/solar_integration/run_1_baseline/dsgrid/logs/spatial_mapping.log
+    assignee:
+      email: nadia.osei@nrel.gov
+      first_name: Nadia
+      last_name: Osei
+      organization: NREL
+    source_code:
+      location: https://github.com/NREL/dsgrid
+      branch: main
+      tag: v3.0.0
+    input_parameters:
+      mapping_table: wecc_ba_to_plexos_node_v2.csv
+      allocation_method: proportional_peak
+    output_values:
+      nodes_mapped: 94
+      unmapped_nodes: 0
+    steps:
+      - name: load_mapping_table
+        description: Load the BA-to-node mapping CSV.
+      - name: allocate_load
+        description: Distribute BA-level hourly load to nodes by proportional peak share.
+      - name: validate_node_totals
+        description: Confirm summed node loads equal original BA totals within 0.1%.
+      - name: export_plexos_csv
+        description: Write PLEXOS-formatted load CSV per node.

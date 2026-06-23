@@ -301,7 +301,7 @@ All project/run/team/model listing tables include a leading "Kind" column using
 
 **Entity relationship hierarchy:**
 ```
-project  →(runs)→  project_run  →(requires)→  model  →(performs)→  model_run  →(produced)→  dataset
+project  →(runs)→  project_run  →(requires)→  model  →(performs)→  model_run  →(produced)→  dataset  →(used)→  task
 ```
 
 **Model Run Detail:** `GET /project/<project_pk>/models/<model_pk>/runs/<run_pk>/` also shows
@@ -331,11 +331,19 @@ then all descendant entities then the model itself inside `transaction.atomic()`
 **Dataset List:** `GET /project/<pk>/datasets/` — `pipes.family.views.ProjectDatasetListView`,
 URL name `project_dataset_list`. Fetches project with `family=active_session_family` (404 if family mismatch), then lists datasets via `downstream(project).filter(kind='dataset')`. Resolves each dataset's ancestry (model_run, model, project_run) via four bulk queries (`produced`→`performs`→`requires`). Table: Kind/Name/Version/Format/ProjectRun/Model/ModelRun/Created. Name links to `project_dataset_detail` (requires all 5 ancestry PKs). Left sidebar Datasets item active on both list and detail URL names. RBAC: Viewer (min_level=1).
 
-**Dataset Detail:** `GET /project/<project_pk>/runs/<run_pk>/models/<model_pk>/model-runs/<model_run_pk>/datasets/<ds_pk>/` — `pipes.family.views.ProjectDatasetDetailView`, URL name `project_dataset_detail`. Loads full ancestry chain from URL kwargs. Shows all `DatasetSchemaV1` fields (name, version, format, author, source_code, location, temporal_info, spatial_info, scenarios, etc.) plus context table linking back to project_run/model/model_run. Header has "+ Tasks" dropdown (From Config `?anchor=<ds_pk>&kind=task`, From Diagram — task validator deferred) and Actions dropdown with Delete, both gated behind `{% if is_admin %}` for delete UI. RBAC: Viewer (min_level=1); `is_admin` = min_level=4 on project.
+**Dataset Detail:** `GET /project/<project_pk>/runs/<run_pk>/models/<model_pk>/model-runs/<model_run_pk>/datasets/<ds_pk>/` — `pipes.family.views.ProjectDatasetDetailView`, URL name `project_dataset_detail`. Loads full ancestry chain from URL kwargs. Shows all `DatasetSchemaV1` fields (name, version, format, author, source_code, location, temporal_info, spatial_info, scenarios, etc.) plus context table linking back to project_run/model/model_run. Header has "+ Tasks" dropdown (From Config `?anchor=<ds_pk>&kind=task`, From Diagram) and Actions dropdown with Delete, both gated behind `{% if is_admin %}` for delete UI. Inline tasks table at the bottom shows tasks linked via `dataset --used--> task` (Name/Label/Status/Created, links to `project_task_detail`). RBAC: Viewer (min_level=1); `is_admin` = min_level=4 on project.
 
 **Dataset entity family:** Dataset entities are created with `family=anchor_model_run.family` (not the config record's family) to ensure the dataset inherits the same family as its parent entities, keeping family-scoped queries consistent.
 
 **Dataset Delete:** `POST /project/<project_pk>/runs/<run_pk>/models/<model_pk>/model-runs/<model_run_pk>/datasets/<ds_pk>/delete/` — `pipes.family.views.ProjectDatasetDeleteView`, URL name `project_dataset_delete`. Admin (min_level=4) on project. Cascades via `downstream(dataset)`. Redirects to `project_dataset_list`.
+
+**Task List:** `GET /project/<pk>/tasks/` — `pipes.family.views.ProjectTaskListView`, URL name `project_task_list`. Fetches project with `family=active_session_family` (404 if family mismatch), then lists tasks via `downstream(project).filter(kind='task')`. Resolves each task's ancestry (dataset, model_run, model, project_run) via five bulk queries (`used`→`produced`→`performs`→`requires`). Table: Kind/Name/Label/Status/Dataset/ModelRun/Model/ProjectRun/Created. Status rendered as colored badge (SUCCESS=green, RUNNING=blue, PENDING=yellow, FAILURE=red). Left sidebar Tasks item active on both list and detail URL names. RBAC: Viewer (min_level=1).
+
+**Task Detail:** `GET /project/<project_pk>/tasks/<task_pk>/` — `pipes.family.views.ProjectTaskDetailView`, URL name `project_task_detail`. Short 2-pk URL — ancestry (dataset, model_run, model, project_run) resolved at query time by walking up the `used`/`produced`/`performs`/`requires` chain. IDOR guard: task verified via `downstream(project).filter(kind='task')`. Shows all `Task` schema fields (name, label, status, description, assignee, scheduled dates, completion date, source_code, input/output datasets, input parameters, output values, logs, notes, steps). Context table links to dataset/model_run/model/project_run detail pages. Actions dropdown (Editor+, min_level=3) with Delete modal. RBAC: Viewer (min_level=1); `can_delete` = min_level=3 on project.
+
+**Task Delete:** `POST /project/<project_pk>/tasks/<task_pk>/delete/` — `pipes.family.views.ProjectTaskDeleteView`, URL name `project_task_delete`. Editor+ (min_level=3) on project — intentionally more permissive than other entity deletes (Admin/4) since tasks are leaf-node workflow metadata. IDOR guard via `downstream(project)`. Tasks are leaf nodes: deletes entity + `Q(source=task)|Q(target=task)` relationships only, no `downstream()` walk needed. Redirects to `project_task_list`.
+
+**Task config intake:** `TaskValidator` wraps `Task` schema via `BaseValidator`. `DefaultValidator` dispatches on `kind='task'` requiring `context['dataset']`. Config submit path creates task entities linked to the anchor dataset via `dataset --used--> task`. Config create/update ancestry walk uses `('used', 'dataset')` for task→dataset parent lookup.
 
 **Project Access Groups:** `GET /project/<pk>/groups/` — `ProjectAccessGroupListView`, URL name `project_access_group_list`. Lists all `GroupResourceBinding`s for the project with their full member lists (bulk-fetched). Table: Group (rowspan) | Member email | Name | Role badge. RBAC: Viewer (min_level=1).
 
