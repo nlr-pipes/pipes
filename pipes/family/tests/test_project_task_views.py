@@ -233,3 +233,32 @@ class ProjectTaskViewsTest(TestCase):
             'task_pk': self.task.pk,
         })
         self.assertEqual(self.client.post(url).status_code, 404)
+
+    # --- Inline tasks on dataset detail ---
+
+    def test_dataset_detail_shows_inline_task(self):
+        url = reverse('project_dataset_detail', kwargs={
+            'project_pk': self.project.pk,
+            'run_pk': self.project_run.pk,
+            'model_pk': self.model.pk,
+            'model_run_pk': self.model_run.pk,
+            'ds_pk': self.dataset.pk,
+        })
+        self.assertContains(self.client.get(url), 'task1')
+
+    def test_dataset_detail_empty_tasks_message(self):
+        # dataset with no tasks
+        dataset2 = make_entity('default', 'dataset', 'ds2', self.user,
+            metadata={'name': 'ds2', 'version': '1.0', 'description': '',
+                      'scenarios': [], 'registration_author': {'email': 'a@b.com'},
+                      'source_code': {'location': ''}})
+        EntityRelationship.objects.create(
+            source=self.model_run, target=dataset2, label='produced', created_by=self.user)
+        url = reverse('project_dataset_detail', kwargs={
+            'project_pk': self.project.pk,
+            'run_pk': self.project_run.pk,
+            'model_pk': self.model.pk,
+            'model_run_pk': self.model_run.pk,
+            'ds_pk': dataset2.pk,
+        })
+        self.assertContains(self.client.get(url), 'No')

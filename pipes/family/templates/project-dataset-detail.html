@@ -197,5 +197,58 @@
     </table>
   </div>
 
+  <h6 class="fw-semibold text-uppercase text-muted small mb-2 mt-5">
+    <i class="fa-solid fa-list-ul me-1" style="color:#0079C2;"></i>{{ kind_labels.task|default:"Tasks" }}
+  </h6>
+  {% if tasks %}
+  <div class="table-responsive mb-2">
+    <table class="table table-sm k-table mb-0" style="table-layout:fixed;width:100%;">
+      <colgroup>
+        <col style="width:10%">
+        <col style="width:30%">
+        <col style="width:15%">
+        <col style="width:15%">
+        <col style="width:30%">
+      </colgroup>
+      <thead class="table-light">
+        <tr>
+          <th scope="col">Kind</th>
+          <th scope="col">Name</th>
+          <th scope="col">Label</th>
+          <th scope="col">Status</th>
+          <th scope="col">Created</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in tasks %}
+        <tr>
+          <td class="text-muted small">{{ kind_labels_singular.task|default:"Task" }}</td>
+          <td class="fw-medium text-truncate">
+            <a href="{% url 'project_task_detail' entity.pk t.entity.pk %}">{{ t.name }}</a>
+          </td>
+          <td class="text-muted small">{{ t.label|default:"—" }}</td>
+          <td class="small">
+            {% if t.status == "SUCCESS" %}
+              <span class="badge" style="background-color:#7DA544;">SUCCESS</span>
+            {% elif t.status == "RUNNING" %}
+              <span class="badge" style="background-color:#0079C2;">RUNNING</span>
+            {% elif t.status == "PENDING" %}
+              <span class="badge" style="background-color:#FFC423;color:#333;">PENDING</span>
+            {% elif t.status == "FAILURE" %}
+              <span class="badge" style="background-color:#dc3545;">FAILURE</span>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td class="text-muted small">{{ t.entity.created_at|date:"Y-m-d" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted small mb-4">No {{ kind_labels.task|default:"tasks" }} yet.</p>
+  {% endif %}
+
 </div>
 {% endblock %}

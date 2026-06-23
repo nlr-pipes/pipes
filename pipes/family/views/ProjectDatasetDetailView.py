@@ -42,6 +42,31 @@ class ProjectDatasetDetailView(LoginRequiredMixin, View):
 
         is_admin = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=4)
 
+        # Fetch tasks that require this dataset (dataset is source, task is target)
+        task_ids = dataset.outgoing_relationships.filter(
+            label='requires'
+        ).values_list('target_id', flat=True)
+        from django.db.models import Prefetch
+        from pipes.domain.models import EntityVersion
+        task_entities = list(
+            Entity.objects.filter(pk__in=task_ids, kind='task')
+            .prefetch_related(
+                Prefetch('versions',
+                    queryset=EntityVersion.objects.filter(is_current=True),
+                    to_attr='current_versions')
+            )
+        )
+        tasks = []
+        for t in task_entities:
+            tmeta = t.current_versions[0].metadata if t.current_versions else {}
+            tasks.append({
+                'entity': t,
+                'name': tmeta.get('name', t.name),
+                'label': tmeta.get('label', ''),
+                'status': tmeta.get('status', ''),
+            })
+        tasks.sort(key=lambda x: x['name'])
+
         return render(request, 'project-dataset-detail.html', {
             'entity': project,
             'run_entity': project_run,
@@ -49,6 +74,7 @@ class ProjectDatasetDetailView(LoginRequiredMixin, View):
             'model_run_entity': model_run,
             'ds_entity': dataset,
             'ds_meta': ds_meta,
+            'tasks': tasks,
             'list_url': reverse('project_list'),
             'family': project.family,
             'kind': project.kind,
