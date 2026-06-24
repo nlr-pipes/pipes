@@ -5,8 +5,8 @@ from pipes.myspace.apis.PipelineSaveAPI import PipelineSaveAPI
 from pipes.myspace.apis.PipelineMetadataAPI import PipelineMetadataAPI
 from pipes.myspace.apis.ProjectRunLoadAPI import ProjectRunLoadAPI
 from pipes.myspace.apis.ProjectRunSaveAPI import ProjectRunSaveAPI
-from pipes.family.views import (
-    SetFamilyView,
+from pipes.family.views import SetFamilyView
+from pipes.myspace.views import (
     ProjectAccessGroupListView,
     ProjectAccessRoleListView,
     ProjectDatasetDeleteView,
