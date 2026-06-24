@@ -22,7 +22,7 @@
 {% endblock left_sidebar %}
 
 {% block content %}
-  <div class="container-fluid">
+<div class="container-fluid">
 
     {# Hero #}
     <div class="catalog-hero m-3">
@@ -33,7 +33,7 @@
       <div class="hero-right">
         <div class="hero-stats">
           <div class="catalog-stat-card">
-            <div class="catalog-stat-icon bg-models">
+            <div class="catalog-stat-icon icon-models">
               <i class="fa-solid fa-cubes"></i>
             </div>
             <div>
@@ -42,7 +42,7 @@
             </div>
           </div>
           <div class="catalog-stat-card">
-            <div class="catalog-stat-icon bg-datasets">
+            <div class="catalog-stat-icon icon-datasets">
               <i class="fa-solid fa-database"></i>
             </div>
             <div>
@@ -51,7 +51,7 @@
             </div>
           </div>
           <div class="catalog-stat-card">
-            <div class="catalog-stat-icon bg-total">
+            <div class="catalog-stat-icon icon-total">
               <i class="fa-solid fa-layer-group"></i>
             </div>
             <div>
@@ -64,7 +64,7 @@
     </div>
 
     {# Recent entries #}
-    <section class="my-4 m-3">
+    <section class="my-5 m-3">
       <div class="mb-4">
         <h2 class="catalog-section-title">
           <i class="fa-solid fa-clock-rotate-left"></i>
@@ -84,7 +84,7 @@
                   <i class="fa-solid fa-cubes text-primary"></i>
                   Recent Catalog Models
                 </h3>
-                <a href="#" class="btn btn-sm btn-outline-primary">
+                <a href="{% url 'catalog_model_list' %}" class="btn btn-sm btn-outline-primary">
                   View all <i class="fa-solid fa-arrow-right"></i>
                 </a>
               </div>
@@ -200,5 +200,72 @@
       </div>
     </section>
 
-  </div>
+    {# Add Catalog Entry #}
+    <section class="my-5 m-3">
+      <div class="mb-4">
+        <h2 class="catalog-section-title">
+          <i class="fa-solid fa-circle-plus"></i>
+          <span>Add Catalog Entry</span>
+        </h2>
+        <p class="text-muted">Submit a catalog model or dataset directly from a config file.</p>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="card h-100 shadow-sm border-0">
+            <div class="card-body p-4">
+              <a href="{% url 'catalog_config_record_create' %}?kind=catalog_model" class="text-decoration-none">
+                <div class="catalog-option-icon mb-4">
+                  <i class="fa-solid fa-cubes"></i>
+                </div>
+              </a>
+              <h3 class="h4 mb-3">
+                <a href="{% url 'catalog_config_record_create' %}?kind=catalog_model" class="text-decoration-none text-dark">
+                  Catalog Model(s) from Config
+                </a>
+              </h3>
+              <p class="text-muted mb-4">
+                Define one or more catalog models in a TOML, JSON, or YAML config file and submit them directly to the catalog.
+              </p>
+              <div class="pt-3 border-top">
+                <a href="{% url 'catalog_config_record_create' %}?kind=catalog_model" class="catalog-action-link text-primary fw-semibold text-decoration-none">
+                  <i class="fa-solid fa-upload"></i>
+                  Add Catalog Model
+                  <i class="fa-solid fa-arrow-right"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card h-100 shadow-sm border-0">
+            <div class="card-body p-4">
+              <a href="{% url 'catalog_config_record_create' %}?kind=catalog_dataset" class="text-decoration-none">
+                <div class="catalog-option-icon catalog-option-icon-dataset mb-4">
+                  <i class="fa-solid fa-database"></i>
+                </div>
+              </a>
+              <h3 class="h4 mb-3">
+                <a href="{% url 'catalog_config_record_create' %}?kind=catalog_dataset" class="text-decoration-none text-dark">
+                  Catalog Dataset(s) from Config
+                </a>
+              </h3>
+              <p class="text-muted mb-4">
+                Define one or more catalog datasets in a TOML, JSON, or YAML config file and submit them directly to the catalog.
+              </p>
+              <div class="pt-3 border-top">
+                <a href="{% url 'catalog_config_record_create' %}?kind=catalog_dataset" class="catalog-action-link text-primary fw-semibold text-decoration-none">
+                  <i class="fa-solid fa-upload"></i>
+                  Add Catalog Dataset
+                  <i class="fa-solid fa-arrow-right"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+</div>
 {% endblock content %}

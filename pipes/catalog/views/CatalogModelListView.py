@@ -11,22 +11,27 @@ class CatalogModelListView(TemplateView):
         user = self.request.user
         active_type = self.request.GET.get('type', '').strip() or None
 
-        qs = get_visible_entries(user, 'catalog_model').select_related('entity_version')
+        items = list(
+            get_visible_entries(user, 'catalog_model').select_related('entity_version')
+        )
 
         all_types = sorted(set(
-            entry.entity_version.metadata.get('type', '')
-            for entry in qs
-            if entry.entity_version.metadata.get('type', '')
+            e.entity_version.metadata.get('type', '')
+            for e in items
+            if e.entity_version.metadata.get('type', '')
         ))
 
-        total_count = qs.count()
+        total_count = len(items)
 
         if active_type:
-            entries = [e for e in qs if e.entity_version.metadata.get('type') == active_type]
+            entries = [e for e in items if e.entity_version.metadata.get('type') == active_type]
         else:
-            entries = list(qs)
+            entries = items
 
-        entries.sort(key=lambda e: (e.entity_version.metadata.get('name') or '').lower())
+        entries = sorted(
+            entries,
+            key=lambda e: (e.entity_version.metadata.get('name') or '').lower()
+        )
 
         context['entries'] = entries
         context['all_types'] = all_types
