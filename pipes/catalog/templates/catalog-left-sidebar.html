@@ -9,7 +9,7 @@
       </a>
     </li>
     <li class="nav-item mb-1">
-      <a href="#" class="nav-link disabled" title="{{ kind_labels.dataset|default:'Datasets' }}" data-bs-toggle="tooltip" data-bs-placement="right">
+      <a href="{% url 'catalog_dataset_list' %}" class="nav-link {% if request.resolver_match.url_name == 'catalog_dataset_list' or request.resolver_match.url_name == 'catalog_dataset_detail' %}active{% endif %}" title="{{ kind_labels.dataset|default:'Datasets' }}" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-database"></i><span class="nav-label">{{ kind_labels.dataset|default:"Datasets" }}</span>
       </a>
     </li>

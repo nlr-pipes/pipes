@@ -1,3 +1,5 @@
 from .CatalogView import CatalogView
 from .CatalogModelListView import CatalogModelListView
 from .CatalogModelDetailView import CatalogModelDetailView
+from .CatalogDatasetListView import CatalogDatasetListView
+from .CatalogDatasetDetailView import CatalogDatasetDetailView

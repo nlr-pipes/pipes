@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Catalog Datasets | PIPES{% endblock title %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Datasets</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "catalog-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid">
+  <div class="m-3">
+
+    <div class="d-flex align-items-center justify-content-between mb-3">
+      <div>
+        <h1 class="h3 mb-1 fw-bold">Catalog Datasets</h1>
+        <p class="text-muted small mb-0">
+          {% if active_format %}
+            {{ filtered_count }} dataset{{ filtered_count|pluralize }} matching <strong>{{ active_format }}</strong>
+            &mdash; <a href="{% url 'catalog_dataset_list' %}">clear filter</a>
+          {% else %}
+            {{ total_count }} dataset{{ total_count|pluralize }} published
+          {% endif %}
+        </p>
+      </div>
+    </div>
+
+    {# Filter bar — horizontal, above the grid #}
+    {% if all_formats %}
+    <div class="catalog-filter-bar mb-4">
+      <span class="catalog-filter-bar-label">Filter by Format</span>
+      <a href="{% url 'catalog_dataset_list' %}"
+         class="catalog-filter-pill {% if not active_format %}active{% endif %}">
+        All
+      </a>
+      {% for fmt_val in all_formats %}
+        <a href="{% url 'catalog_dataset_list' %}?format={{ fmt_val|urlencode }}"
+           class="catalog-filter-pill {% if active_format == fmt_val %}active{% endif %}">
+          {{ fmt_val }}
+        </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {# Card grid #}
+    <div class="catalog-card-grid">
+      {% if entries %}
+        {% for entry in entries %}
+          {% with meta=entry.entity_version.metadata %}
+          {% with fmt_val=meta.data_format|default:"" %}
+          <a href="{% url 'catalog_dataset_detail' entry.pk %}" class="catalog-model-card">
+            <div class="catalog-card-avatar" style="background:#7DA544;">
+              <i class="fa-solid fa-database"></i>
+            </div>
+            <div>
+              <div class="catalog-card-name">
+                {{ meta.display_name|default:meta.name }}
+              </div>
+              {% if fmt_val %}
+                <span class="catalog-type-badge mt-1
+                  {% if fmt_val|lower == 'parquet' or fmt_val|lower == 'hdf5' %}badge-blue
+                  {% elif fmt_val|lower == 'csv' or fmt_val|lower == 'tsv' %}badge-green
+                  {% elif fmt_val|lower == 'netcdf' or fmt_val|lower == 'zarr' %}badge-orange
+                  {% else %}badge-gray{% endif %}">
+                  {{ fmt_val }}
+                </span>
+              {% endif %}
+            </div>
+            {% if meta.description %}
+              <div class="catalog-card-description">{{ meta.description }}</div>
+            {% endif %}
+            {% if meta.version %}
+              <div class="catalog-entry-meta">
+                <i class="fa-solid fa-code-branch"></i> v{{ meta.version }}
+              </div>
+            {% endif %}
+            {% if entry.is_public %}
+              <span class="catalog-public-badge">Public</span>
+            {% endif %}
+          </a>
+          {% endwith %}{% endwith %}
+        {% endfor %}
+      {% else %}
+        <div class="catalog-empty-state">
+          <i class="fa-solid fa-database" style="font-size:4rem; opacity:0.2;"></i>
+          <p class="fw-semibold mt-3 mb-1">No catalog datasets found</p>
+          <p class="small">
+            {% if active_format %}
+              No datasets match the format <strong>{{ active_format }}</strong>.
+              <a href="{% url 'catalog_dataset_list' %}">View all datasets</a>
+            {% else %}
+              No catalog datasets have been published yet.
+            {% endif %}
+          </p>
+        </div>
+      {% endif %}
+    </div>
+
+  </div>
+</div>
+{% endblock content %}
