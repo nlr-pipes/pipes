@@ -48,9 +48,9 @@
     <div class="px-3 py-2 d-flex align-items-center gap-2">
       <i class="fa-solid fa-circle-info" style="color:#0079C2; font-size:0.85rem;"></i>
       {% if context_kind == 'catalog_model' %}
-      <span class="fw-semibold text-dark" style="font-size:0.82rem;">Config for Catalog Models</span>
+      <span class="fw-semibold text-dark" style="font-size:0.82rem;">Config for Model Catalog</span>
       {% elif context_kind == 'catalog_dataset' %}
-      <span class="fw-semibold text-dark" style="font-size:0.82rem;">Config for Catalog Datasets</span>
+      <span class="fw-semibold text-dark" style="font-size:0.82rem;">Config for Dataset Catalog</span>
       {% elif anchor_entity and context_kind %}
       <span class="fw-semibold text-dark" style="font-size:0.82rem;">Config Context for {{ context_kind|kind_label:kind_labels }}</span>
       {% else %}

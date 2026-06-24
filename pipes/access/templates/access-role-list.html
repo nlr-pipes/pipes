@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}My {{ kind_labels_singular.project|default:"Project" }} Roles | PIPES{% endblock %}
+{% block title %}My Roles | PIPES{% endblock %}
 
 {% block extra_styles %}
 <style>
@@ -16,7 +16,7 @@
       {% elif section == 'catalog' %}
         <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
       {% endif %}
-      <li class="breadcrumb-item active" aria-current="page">My {{ kind_labels_singular.project|default:"Project" }} Roles</li>
+      <li class="breadcrumb-item active" aria-current="page">Access Roles</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
@@ -29,7 +29,7 @@
 <div class="container-fluid px-4 my-4">
 
   <div class="mb-4">
-    <h4 class="mb-1 fw-semibold">My {{ kind_labels_singular.project|default:"Project" }} Roles</h4>
+    <h4 class="mb-1 fw-semibold">My Roles</h4>
     <p class="text-muted small mb-0">{{ kind_labels.project|default:"Projects" }} you have access to and your role on each.</p>
   </div>
 

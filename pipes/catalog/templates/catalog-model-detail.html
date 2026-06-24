@@ -12,8 +12,8 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'catalog_model_list' %}">Models</a></li>
-      <li class="breadcrumb-item active" aria-current="page">{{ meta.display_name|default:meta.name }}</li>
+      <li class="breadcrumb-item"><a href="{% url 'catalog_model_list' %}">{{ kind_labels.catalog_model|default:"Models" }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ kind_labels_singular.catalog_model|default:"Model" }}[{{ entry.pk }}]</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
