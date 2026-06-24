@@ -7,6 +7,7 @@ from .views import (
     CatalogModelDeleteView,
     CatalogDatasetListView,
     CatalogDatasetDetailView,
+    CatalogDatasetDeleteView,
 )
 
 urlpatterns = [
@@ -16,4 +17,5 @@ urlpatterns = [
     path('catalog/models/<int:pk>/delete/', CatalogModelDeleteView.as_view(), name='catalog_model_delete'),
     path('catalog/datasets/', CatalogDatasetListView.as_view(), name='catalog_dataset_list'),
     path('catalog/datasets/<int:pk>/', CatalogDatasetDetailView.as_view(), name='catalog_dataset_detail'),
+    path('catalog/datasets/<int:pk>/delete/', CatalogDatasetDeleteView.as_view(), name='catalog_dataset_delete'),
 ]
