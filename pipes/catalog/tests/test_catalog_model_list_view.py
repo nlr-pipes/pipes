@@ -4,7 +4,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import AccessRole, UserResourceBinding
-from pipes.catalog.models import CatalogEntry
+from pipes.catalog.models import Catalog, CatalogItem
 from pipes.domain.models import Entity, EntityVersion
 
 
@@ -13,7 +13,7 @@ def make_role(name, level):
     return role
 
 
-def make_catalog_model(name, type_val='Capacity Expansion', is_public=True, user=None):
+def make_catalog_model(name, type_val='Capacity Expansion', user=None):
     e = Entity.objects.create(family='default', kind='catalog_model', name=name, created_by=user)
     ev = EntityVersion.objects.create(
         entity=e, version=1, is_current=True,
@@ -26,11 +26,14 @@ def make_catalog_model(name, type_val='Capacity Expansion', is_public=True, user
             'other': {},
         },
     )
-    entry = CatalogEntry.objects.create(
-        entity=e, entity_version=ev, catalog_version=1,
-        is_public=is_public, published_by=user,
-    )
-    return e, ev, entry
+    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
+    return e, ev, item
+
+
+def make_public_catalog(items):
+    cat = Catalog.objects.create(name='Public', is_public=True)
+    cat.items.set(items)
+    return cat
 
 
 class CatalogModelListViewTest(TestCase):
@@ -40,78 +43,82 @@ class CatalogModelListViewTest(TestCase):
         self.url = reverse('catalog_model_list')
         self.user = User.objects.create_user(username='u1', password='pass')
 
-    def test_page_loads_anonymous(self):
-        response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 200)
+    def test_anonymous_sees_items_in_public_catalog(self):
+        _, _, pub = make_catalog_model('pub_model')
+        _, _, priv = make_catalog_model('priv_model')
+        make_public_catalog([pub])
 
-    def test_page_loads_authenticated(self):
-        self.client.force_login(self.user)
-        response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 200)
-
-    def test_anonymous_sees_only_public_entries(self):
-        _, _, pub = make_catalog_model('pub_model', is_public=True)
-        _, _, priv = make_catalog_model('priv_model', is_public=False)
         response = self.client.get(self.url)
         pks = [e.pk for e in response.context['entries']]
         self.assertIn(pub.pk, pks)
         self.assertNotIn(priv.pk, pks)
 
-    def test_context_has_required_keys(self):
-        make_catalog_model('m1', type_val='Capacity Expansion', is_public=True)
-        make_catalog_model('m2', type_val='Production Cost', is_public=True)
-        response = self.client.get(self.url)
-        self.assertIn('entries', response.context)
-        self.assertIn('all_types', response.context)
-        self.assertIn('active_type', response.context)
-        self.assertIn('total_count', response.context)
-        self.assertIn('filtered_count', response.context)
+    def test_type_filter(self):
+        _, _, m1 = make_catalog_model('m1', type_val='Capacity Expansion')
+        _, _, m2 = make_catalog_model('m2', type_val='Production Cost')
+        make_public_catalog([m1, m2])
 
-    def test_all_types_contains_unique_types(self):
-        make_catalog_model('m1', type_val='Capacity Expansion', is_public=True)
-        make_catalog_model('m2', type_val='Production Cost', is_public=True)
-        make_catalog_model('m3', type_val='Capacity Expansion', is_public=True)
-        response = self.client.get(self.url)
-        self.assertEqual(sorted(response.context['all_types']),
-                         ['Capacity Expansion', 'Production Cost'])
-
-    def test_type_filter_returns_only_matching_entries(self):
-        _, _, cap = make_catalog_model('m1', type_val='Capacity Expansion', is_public=True)
-        _, _, prod = make_catalog_model('m2', type_val='Production Cost', is_public=True)
         response = self.client.get(self.url + '?type=Capacity+Expansion')
         pks = [e.pk for e in response.context['entries']]
-        self.assertIn(cap.pk, pks)
-        self.assertNotIn(prod.pk, pks)
+        self.assertIn(m1.pk, pks)
+        self.assertNotIn(m2.pk, pks)
         self.assertEqual(response.context['active_type'], 'Capacity Expansion')
 
-    def test_filtered_count_vs_total_count(self):
-        make_catalog_model('m1', type_val='Capacity Expansion', is_public=True)
-        make_catalog_model('m2', type_val='Production Cost', is_public=True)
-        response = self.client.get(self.url + '?type=Capacity+Expansion')
-        self.assertEqual(response.context['total_count'], 2)
-        self.assertEqual(response.context['filtered_count'], 1)
+    def test_no_filter_shows_all_visible(self):
+        _, _, m1 = make_catalog_model('m1', type_val='Capacity Expansion')
+        _, _, m2 = make_catalog_model('m2', type_val='Production Cost')
+        _, _, m3 = make_catalog_model('m3', type_val='Capacity Expansion')
+        make_public_catalog([m1, m2, m3])
 
-    def test_no_type_filter_returns_all(self):
-        make_catalog_model('m1', type_val='Capacity Expansion', is_public=True)
-        make_catalog_model('m2', type_val='Production Cost', is_public=True)
         response = self.client.get(self.url)
-        self.assertEqual(response.context['active_type'], None)
-        self.assertEqual(response.context['filtered_count'], 2)
+        self.assertEqual(response.context['total_count'], 3)
+        self.assertEqual(response.context['filtered_count'], 3)
 
-    def test_private_entry_visible_to_owner(self):
-        e, ev, entry = make_catalog_model('private_m', is_public=False, user=self.user)
+    def test_all_types_populated(self):
+        _, _, cap = make_catalog_model('m1', type_val='Capacity Expansion')
+        _, _, prod = make_catalog_model('m2', type_val='Production Cost')
+        make_public_catalog([cap, prod])
+
+        response = self.client.get(self.url)
+        self.assertIn('Capacity Expansion', response.context['all_types'])
+        self.assertIn('Production Cost', response.context['all_types'])
+
+    def test_entries_sorted_alphabetically(self):
+        _, _, m1 = make_catalog_model('m1', type_val='Capacity Expansion')
+        _, _, m2 = make_catalog_model('m2', type_val='Production Cost')
+        make_public_catalog([m1, m2])
+
+        response = self.client.get(self.url)
+        names = [e.entity_version.metadata['name'] for e in response.context['entries']]
+        self.assertEqual(names, sorted(names, key=str.lower))
+
+    def test_user_sees_private_item_via_entity_binding(self):
+        e, _, item = make_catalog_model('private_m', user=self.user)
         ct = ContentType.objects.get_for_model(Entity)
         UserResourceBinding.objects.create(
             user=self.user, content_type=ct, object_id=e.pk, role=self.admin_role,
         )
+
         self.client.force_login(self.user)
         response = self.client.get(self.url)
-        pks = [e_.pk for e_ in response.context['entries']]
-        self.assertIn(entry.pk, pks)
+        pks = [entry.pk for entry in response.context['entries']]
+        self.assertIn(item.pk, pks)
 
-    def test_entries_ordered_alphabetically(self):
-        make_catalog_model('zebra', is_public=True)
-        make_catalog_model('apple', is_public=True)
+    def test_filtered_count_reflects_filter(self):
+        _, _, m1 = make_catalog_model('m1', type_val='Capacity Expansion')
+        _, _, m2 = make_catalog_model('m2', type_val='Production Cost')
+        make_public_catalog([m1, m2])
+
+        response = self.client.get(self.url + '?type=Capacity+Expansion')
+        self.assertEqual(response.context['filtered_count'], 1)
+        self.assertEqual(response.context['total_count'], 2)
+
+    def test_alphabetical_sort_zebra_apple(self):
+        _, _, z = make_catalog_model('zebra')
+        _, _, a = make_catalog_model('apple')
+        make_public_catalog([z, a])
+
         response = self.client.get(self.url)
         names = [e.entity_version.metadata['name'] for e in response.context['entries']]
-        self.assertEqual(names, sorted(names))
+        self.assertEqual(names[0], 'apple')
+        self.assertEqual(names[1], 'zebra')

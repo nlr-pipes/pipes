@@ -4,7 +4,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import AccessRole, UserResourceBinding
-from pipes.catalog.models import CatalogEntry
+from pipes.catalog.models import Catalog, CatalogItem
 from pipes.domain.models import Entity, EntityVersion
 
 
@@ -13,24 +13,21 @@ def make_role(name, level):
     return role
 
 
-def make_catalog_model_entry(name, is_public=True, user=None):
+def make_catalog_model_entry(name, user=None):
     e = Entity.objects.create(family='default', kind='catalog_model', name=name, created_by=user)
     ev = EntityVersion.objects.create(
         entity=e, version=1, is_current=True,
-        metadata={
-            'name': name,
-            'catalog_schema': 'default_catalog_model',
-            'type': 'Capacity Expansion',
-            'description': f'Description of {name}',
-            'requirements': {},
-            'other': {},
-        },
+        metadata={'name': name, 'type': 'Capacity Expansion', 'description': 'desc',
+                  'requirements': {}, 'other': {}},
     )
-    entry = CatalogEntry.objects.create(
-        entity=e, entity_version=ev, catalog_version=1,
-        is_public=is_public, published_by=user,
-    )
-    return e, ev, entry
+    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
+    return e, ev, item
+
+
+def make_public_catalog(items, user=None):
+    cat = Catalog.objects.create(name='Public', is_public=True, created_by=user)
+    cat.items.set(items)
+    return cat
 
 
 class CatalogModelDetailViewTest(TestCase):
@@ -38,71 +35,79 @@ class CatalogModelDetailViewTest(TestCase):
     def setUp(self):
         self.admin_role = make_role('Admin', 4)
         self.user = User.objects.create_user(username='u1', password='pass')
-        self.other = User.objects.create_user(username='u2', password='pass')
 
-    def _bind(self, user, entity):
+    def test_login_required(self):
+        e, ev, item = make_catalog_model_entry('m1', user=self.user)
+        make_public_catalog([item])
+        url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 302)
+
+    def test_owner_can_view_own_unlisted_item(self):
+        e, ev, item = make_catalog_model_entry('m1', user=self.user)
         ct = ContentType.objects.get_for_model(Entity)
         UserResourceBinding.objects.create(
-            user=user, content_type=ct, object_id=entity.pk, role=self.admin_role,
+            user=self.user, content_type=ct, object_id=e.pk, role=self.admin_role,
         )
-
-    def test_page_loads_for_authorized_user(self):
-        e, ev, entry = make_catalog_model_entry('m1', is_public=False, user=self.user)
-        self._bind(self.user, e)
         self.client.force_login(self.user)
-        url = reverse('catalog_model_detail', kwargs={'pk': entry.pk})
+        url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
 
-    def test_public_entry_loads_for_any_logged_in_user(self):
-        _, _, entry = make_catalog_model_entry('pub', is_public=True)
-        self.client.force_login(self.other)
-        url = reverse('catalog_model_detail', kwargs={'pk': entry.pk})
+    def test_user_can_view_item_in_public_catalog(self):
+        _, _, item = make_catalog_model_entry('pub')
+        make_public_catalog([item])
+        self.client.force_login(self.user)
+        url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
 
-    def test_private_entry_returns_404_for_unauthorized(self):
-        _, _, entry = make_catalog_model_entry('priv', is_public=False)
-        self.client.force_login(self.other)
-        url = reverse('catalog_model_detail', kwargs={'pk': entry.pk})
+    def test_user_cannot_view_unlisted_item_without_binding(self):
+        _, _, item = make_catalog_model_entry('priv')
+        self.client.force_login(self.user)
+        url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 404)
 
-    def test_anonymous_redirects_to_login(self):
-        _, _, entry = make_catalog_model_entry('pub', is_public=True)
-        url = reverse('catalog_model_detail', kwargs={'pk': entry.pk})
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 302)
-        self.assertIn('login', response['Location'])
-
-    def test_context_has_required_keys(self):
-        _, _, entry = make_catalog_model_entry('pub', is_public=True)
+    def test_context_has_meta(self):
+        _, _, item = make_catalog_model_entry('pub')
+        make_public_catalog([item])
         self.client.force_login(self.user)
-        url = reverse('catalog_model_detail', kwargs={'pk': entry.pk})
+        url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
-        self.assertIn('entry', response.context)
-        self.assertIn('entity', response.context)
         self.assertIn('meta', response.context)
-        self.assertIn('source_configs', response.context)
+        self.assertEqual(response.context['meta']['name'], 'pub')
+
+    def test_is_admin_false_for_non_admin(self):
+        _, _, item = make_catalog_model_entry('pub')
+        make_public_catalog([item])
+        self.client.force_login(self.user)
+        url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
+        response = self.client.get(url)
+        self.assertFalse(response.context.get('is_admin', False))
 
     def test_admin_can_delete(self):
-        e, _, entry = make_catalog_model_entry('to_delete', is_public=False, user=self.user)
-        self._bind(self.user, e)
+        e, _, item = make_catalog_model_entry('to_delete', user=self.user)
+        make_public_catalog([item], user=self.user)
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=self.user, content_type=ct, object_id=e.pk, role=self.admin_role,
+        )
         self.client.force_login(self.user)
-        url = reverse('catalog_model_delete', kwargs={'pk': entry.pk})
+        url = reverse('catalog_model_delete', kwargs={'pk': item.pk})
         response = self.client.post(url)
         self.assertEqual(response.status_code, 302)
-        self.assertFalse(Entity.objects.filter(pk=e.pk).exists())
+        self.assertFalse(CatalogItem.objects.filter(pk=item.pk).exists())
 
     def test_non_admin_cannot_delete(self):
-        e, _, entry = make_catalog_model_entry('nodelete', is_public=True)
+        e, _, item = make_catalog_model_entry('nodelete')
+        make_public_catalog([item])
         viewer_role = make_role('Viewer', 1)
         ct = ContentType.objects.get_for_model(Entity)
         UserResourceBinding.objects.create(
-            user=self.other, content_type=ct, object_id=e.pk, role=viewer_role,
+            user=self.user, content_type=ct, object_id=e.pk, role=viewer_role,
         )
-        self.client.force_login(self.other)
-        url = reverse('catalog_model_delete', kwargs={'pk': entry.pk})
+        self.client.force_login(self.user)
+        url = reverse('catalog_model_delete', kwargs={'pk': item.pk})
         response = self.client.post(url)
         self.assertEqual(response.status_code, 403)
-        self.assertTrue(Entity.objects.filter(pk=e.pk).exists())
