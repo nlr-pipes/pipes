@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-23
+**Updated:** 2026-06-23 (×2)
 **Status:** Accepted
 
 ---
@@ -161,7 +161,7 @@ Catalog entries are submitted via the existing config intake flow (see ADR 0005)
 ### 9. Left Sidebar
 
 `catalog-left-sidebar.html` has three sections:
-- **My Catalog** — Models link (wired to `catalog_model_list`, active on `catalog_model_list` + `catalog_model_detail`), Datasets link (stub `#`)
+- **My Catalog** — Models link (wired to `catalog_model_list`, active on `catalog_model_list` + `catalog_model_detail`); Datasets link (wired to `catalog_dataset_list`, active on `catalog_dataset_list` + `catalog_dataset_detail`)
 - **My Sources** — Configs (links to `catalog_config_record_list`)
 - **Settings** — Access Groups, Access Roles
 
@@ -169,6 +169,18 @@ Catalog entries are submitted via the existing config intake flow (see ADR 0005)
 
 `example-data/catalog-models/` and `example-data/catalog-datasets/` contain four example
 config files demonstrating single and multiple entry submissions in TOML and YAML formats.
+
+### 10a. Catalog Dataset List (`/catalog/datasets/`)
+
+`CatalogDatasetListView` — direct mirror of `CatalogModelListView` for `catalog_dataset` kind:
+
+- **Filter:** `?format=` GET param filters by `entity_version.metadata['data_format']`; filter bar label "Filter by Format"
+- **Context keys:** `entries`, `all_formats`, `active_format`, `total_count`, `filtered_count`
+- **Card:** green avatar (`#7DA544`), `fa-database` icon, `display_name` or `name`, format badge, description (2-line clamp), version (`v<version>`), public badge
+- **Format badge colors:** parquet/hdf5 → blue, csv/tsv → green, netcdf/zarr → orange, else → gray
+- **CSS:** adds `.catalog-dataset-card` alongside `.catalog-model-card` for future dataset-specific overrides; avatar color managed via CSS (not inline style)
+
+`CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` — stub with visibility guard, redirects to `catalog_dataset_list`.
 
 ---
 
@@ -178,6 +190,8 @@ config files demonstrating single and multiple entry submissions in TOML and YAM
 GET  /catalog/                         → CatalogView (landing page)
 GET  /catalog/models/                  → CatalogModelListView (?type= filter)
 GET  /catalog/models/<pk>/             → CatalogModelDetailView (stub → redirects to list)
+GET  /catalog/datasets/                → CatalogDatasetListView (?format= filter)
+GET  /catalog/datasets/<pk>/           → CatalogDatasetDetailView (stub → redirects to list)
 GET  /catalog/configs/                 → Catalog ConfigRecord listing
 GET  /catalog/configs/create/          → Catalog config create (+ ?kind=catalog_model or ?kind=catalog_dataset)
 GET  /catalog/configs/<id>/            → Catalog config update/submit
@@ -198,4 +212,6 @@ GET  /catalog/configs/<id>/            → Catalog config update/submit
 - `CatalogModelListView` at `/catalog/models/` with `?type=` server-side filter; context: `entries`, `all_types`, `active_type`, `total_count`, `filtered_count`
 - `CatalogModelDetailView` at `/catalog/models/<pk>/` — stub redirect; uses `get_visible_entries` for 404 check so private entries are not pk-enumerable
 - Model list cards use `fa-cube` (single cube icon) with no border-radius (sharp corners); hover lifts card
-- Sidebar Models link wired to `catalog_model_list`; Datasets link remains stub pending dataset list implementation
+- Sidebar Models link wired to `catalog_model_list`; Datasets link wired to `catalog_dataset_list`
+- `CatalogDatasetListView` at `/catalog/datasets/` with `?format=` server-side filter; `CatalogDatasetDetailView` stub with visibility guard — same pattern as model list
+- "View all Datasets" button on catalog landing page wired to `catalog_dataset_list`

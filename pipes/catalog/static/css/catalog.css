@@ -225,58 +225,57 @@
 
 /* ── Catalog Model List ──────────────────────────────── */
 
-.catalog-list-layout {
+/* Horizontal filter bar above grid */
+.catalog-filter-bar {
     display: flex;
-    gap: 2rem;
-    align-items: flex-start;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
 }
 
-/* Filter sidebar */
-.catalog-filter-sidebar {
-    width: 210px;
-    flex-shrink: 0;
-}
-
-.catalog-filter-title {
-    font-size: 0.75rem;
+.catalog-filter-bar-label {
+    font-size: 0.7rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: #6c757d;
-    margin-bottom: 0.75rem;
+    margin-right: 0.25rem;
 }
 
-.catalog-filter-link {
-    display: block;
-    padding: 0.35rem 0.75rem;
-    border-radius: 6px;
-    font-size: 0.875rem;
+.catalog-filter-pill {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 0;
+    border: 1px solid #dee2e6;
     color: #495057;
     text-decoration: none;
-    margin-bottom: 0.2rem;
-    transition: background 0.1s;
+    background: white;
+    transition: background 0.1s, border-color 0.1s;
+    white-space: nowrap;
 }
 
-.catalog-filter-link:hover {
+.catalog-filter-pill:hover {
     background: #e9ecef;
+    border-color: #adb5bd;
     color: #212529;
     text-decoration: none;
 }
 
-.catalog-filter-link.active {
+.catalog-filter-pill.active {
     background: #0079C2;
+    border-color: #0079C2;
     color: white;
     font-weight: 600;
 }
 
-.catalog-filter-link.active:hover {
+.catalog-filter-pill.active:hover {
     background: #005f99;
+    border-color: #005f99;
     color: white;
 }
 
 /* Card grid */
 .catalog-card-grid {
-    flex: 1;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     gap: 1.25rem;
@@ -361,10 +360,12 @@
 
 /* Responsive */
 @media (max-width: 768px) {
-    .catalog-list-layout {
-        flex-direction: column;
+    .catalog-filter-bar {
+        gap: 0.3rem;
     }
-    .catalog-filter-sidebar {
-        width: 100%;
-    }
+}
+
+/* Dataset card — overrides for dataset-specific styling */
+.catalog-dataset-card .catalog-card-avatar {
+    background: #7DA544;
 }
