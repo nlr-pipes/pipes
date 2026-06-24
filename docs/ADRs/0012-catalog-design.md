@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-23 (×3)
+**Updated:** 2026-06-24
 **Status:** Accepted
 
 ---
@@ -90,7 +90,7 @@ Catalog entries are submitted via the existing config intake flow (see ADR 0005)
 - `context_kind='catalog_model'` or `context_kind='catalog_dataset'` is set at create time
   when the user arrives from `/catalog/` via `?kind=catalog_model` or `?kind=catalog_dataset`
 - No anchor entity — `_resolve_intake_context` returns `(None, kind)` for catalog kinds
-- The config context panel shows "Config for Catalog Models" / "Config for Catalog Datasets"
+- The config context panel shows "Config for Model Catalog" / "Config for Dataset Catalog"
   with a standalone message (no ancestry tree)
 - The submit button label changes to "Submit to Catalog"
 - On submit, `_ingest_catalog_entries()` creates entities and catalog entries, marks the
@@ -110,7 +110,7 @@ Catalog entries are submitted via the existing config intake flow (see ADR 0005)
 
 `CatalogView` (no `LoginRequiredMixin` — anonymous access allowed):
 
-**Visibility logic (`_visible_entries(user, kind)`):**
+**Visibility logic (`get_visible_catalog_entries(user, kind)` in `pipes/catalog/utils.py`):**
 
 | User type | Visible entries |
 |-----------|----------------|
@@ -132,10 +132,10 @@ Catalog entries are submitted via the existing config intake flow (see ADR 0005)
 
 ### 7. Template and Styles
 
-- `pipes/catalog/templates/catalog.html` — hero + stat cards + two-panel recent entries + "Add Catalog Entry" section
-- `pipes/catalog/static/css/catalog.css` — independent CSS file; no dependency on `myspace.css`
+- `pipes/catalog/templates/catalog.html` — hero (subtitle: "A shared registry of published models and datasets available across projects and teams.") + stat cards + two-panel recent entries (entries linked to detail pages) + "Add Catalog Entry" section
+- `pipes/catalog/static/css/catalog.css` — independent CSS file; includes `.k-detail-table` rules (shared with `myspace.css`)
 - Hero stat icons use `.catalog-stat-icon.icon-models` / `.icon-datasets` / `.icon-total` (not Bootstrap `.bg-*` classes, which use `!important` and would override the background colors)
-- "Add Catalog Entry" section links to `catalog_config_record_create?kind=catalog_model` and `catalog_config_record_create?kind=catalog_dataset`
+- "Add Catalog Entry" section links to `catalog_config_record_create?kind=catalog_model` and `catalog_config_record_create?kind=catalog_dataset`; labels use `kind_labels` so IFAC renders "Tool Catalog" / "Dataset Catalog"
 
 ### 8. Catalog Model List (`/catalog/models/`)
 
@@ -156,7 +156,7 @@ Catalog entries are submitted via the existing config intake flow (see ADR 0005)
 
 **Card style:** No border-radius — sharp corners. Hover lifts card (`translateY(-2px)`, deeper shadow).
 
-**`CatalogModelDetailView`** at `/catalog/models/<pk>/` — full two-column detail page (`LoginRequiredMixin`). Left col: metadata card with header (avatar + name + type badge), overview, details, requirements, other sections. Right col: Sources card (linked config records), Collaborators card, Record Info card (published by/at, catalog version, visibility badge). Admin-only delete button opens confirmation modal posting to `catalog_model_delete`.
+**`CatalogModelDetailView`** at `/catalog/models/<pk>/` — full two-column detail page (`LoginRequiredMixin`). Page header: avatar + `[kind] title` + visibility badge inline + Admin-only Actions dropdown (delete). Left col: `k-detail-table` with Details/Requirements/Other sections. Right col: Sources card, Collaborators card, Record Info card (published by/at, catalog version). Breadcrumb: Catalog / Models / Model[pk]. Admin-only delete via Actions dropdown triggers confirmation modal posting to `catalog_model_delete`.
 
 **`CatalogModelDeleteView`** at `/catalog/models/<pk>/delete/` — POST only, Admin (level 4) required, `transaction.atomic()` two-step delete (`entry.delete()` then `entity.delete()`) to release the `PROTECT` FK on `EntityVersion`, redirects to `catalog_model_list`.
 
@@ -182,7 +182,7 @@ config files demonstrating single and multiple entry submissions in TOML and YAM
 - **Format badge colors:** parquet/hdf5 → blue, csv/tsv → green, netcdf/zarr → orange, else → gray
 - **CSS:** adds `.catalog-dataset-card` alongside `.catalog-model-card` for future dataset-specific overrides; avatar color managed via CSS (not inline style)
 
-`CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` — full two-column detail page (`LoginRequiredMixin`). Left col: metadata card with header, overview, details, coverage, location, temporal/spatial, source code, schema_info, other sections (all conditional). Right col: Sources, Collaborators, Record Info with Admin-only delete.
+`CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` — full two-column detail page (`LoginRequiredMixin`). Same layout as model detail: page header with avatar + `[kind] title` + visibility badge + Admin-only Actions dropdown. Left col: `k-detail-table` with Details/Coverage/Location/Temporal-Spatial/Source Code/Schema Info/Other sections (all conditional). Right col: Sources, Collaborators, Record Info. Breadcrumb: Catalog / Datasets / Dataset[pk].
 
 `CatalogDatasetDeleteView` at `/catalog/datasets/<pk>/delete/` — POST only, Admin (level 4), same two-step atomic delete pattern as model delete, redirects to `catalog_dataset_list`.
 
