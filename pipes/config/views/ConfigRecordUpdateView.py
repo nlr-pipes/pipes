@@ -26,7 +26,7 @@ def _ingest_catalog_items(validator, record, kind, family, user, catalog=None):
     Returns list of created Entity PKs.
     """
     from pipes.access.models import AccessRole, UserResourceBinding
-    from pipes.catalog.models import CatalogItem, Catalog
+    from pipes.catalog.models import Catalog
     from django.contrib.contenttypes.models import ContentType
 
     vd = validator.validated_data
@@ -38,7 +38,6 @@ def _ingest_catalog_items(validator, record, kind, family, user, catalog=None):
     # Validate catalog access if provided
     if catalog is not None:
         from pipes.access.utils import user_has_role_on_object
-        ct_catalog = ContentType.objects.get_for_model(Catalog)
         if not user.is_superuser and not user_has_role_on_object(user, catalog, min_level=3):
             catalog = None  # silently drop — insufficient access
 

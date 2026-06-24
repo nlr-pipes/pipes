@@ -2,6 +2,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 
 from pipes.catalog.models import Catalog, CatalogItem
+from pipes.domain.models import Entity
 
 
 def get_visible_catalog_items(user, kind):
@@ -25,7 +26,6 @@ def get_visible_catalog_items(user, kind):
         return base_qs
 
     from pipes.access.models import GroupResourceBinding, UserResourceBinding
-    from pipes.domain.models import Entity
 
     ct_catalog = ContentType.objects.get_for_model(Catalog)
     ct_entity = ContentType.objects.get_for_model(Entity)
