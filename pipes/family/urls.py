@@ -1,10 +1,10 @@
 from django.urls import path
 
-from pipes.family.apis.PipelineLoadAPI import PipelineLoadAPI
-from pipes.family.apis.PipelineSaveAPI import PipelineSaveAPI
-from pipes.family.apis.PipelineMetadataAPI import PipelineMetadataAPI
-from pipes.family.apis.ProjectRunLoadAPI import ProjectRunLoadAPI
-from pipes.family.apis.ProjectRunSaveAPI import ProjectRunSaveAPI
+from pipes.myspace.apis.PipelineLoadAPI import PipelineLoadAPI
+from pipes.myspace.apis.PipelineSaveAPI import PipelineSaveAPI
+from pipes.myspace.apis.PipelineMetadataAPI import PipelineMetadataAPI
+from pipes.myspace.apis.ProjectRunLoadAPI import ProjectRunLoadAPI
+from pipes.myspace.apis.ProjectRunSaveAPI import ProjectRunSaveAPI
 from pipes.family.views import (
     SetFamilyView,
     ProjectAccessGroupListView,
