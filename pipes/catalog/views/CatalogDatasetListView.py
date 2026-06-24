@@ -1,6 +1,6 @@
 from django.views.generic import TemplateView
 
-from pipes.catalog.utils import get_visible_catalog_entries
+from pipes.catalog.utils import get_visible_catalog_items
 
 
 class CatalogDatasetListView(TemplateView):
@@ -12,7 +12,7 @@ class CatalogDatasetListView(TemplateView):
         active_format = self.request.GET.get('format', '').strip() or None
 
         items = list(
-            get_visible_catalog_entries(user, 'catalog_dataset').select_related('entity_version')
+            get_visible_catalog_items(user, 'catalog_dataset').select_related('entity_version')
         )
 
         all_formats = sorted(set(

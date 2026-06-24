@@ -3,13 +3,13 @@ from django.shortcuts import get_object_or_404, render
 from django.views import View
 
 from pipes.access.utils import collaborators_context
-from pipes.catalog.utils import get_visible_catalog_entries
+from pipes.catalog.utils import get_visible_catalog_items
 
 
 class CatalogModelDetailView(LoginRequiredMixin, View):
     def get(self, request, pk, *args, **kwargs):
         entry = get_object_or_404(
-            get_visible_catalog_entries(request.user, 'catalog_model').select_related(
+            get_visible_catalog_items(request.user, 'catalog_model').select_related(
                 'entity', 'entity_version', 'created_by'
             ),
             pk=pk,

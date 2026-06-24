@@ -55,11 +55,3 @@ def get_visible_catalog_items(user, kind):
         Q(entity__pk__in=direct_entity_ids)
     )
     return base_qs.filter(visible_q).distinct()
-
-
-def get_visible_catalog_entries(user, kind):
-    """Compatibility shim — delegates to get_visible_catalog_items.
-
-    Views still reference this name; Task 3 will rename the call sites.
-    """
-    return get_visible_catalog_items(user, kind)
