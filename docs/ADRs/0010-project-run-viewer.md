@@ -157,7 +157,7 @@ created or edited via the diagram UI (read-only in Phase 1).
 
 **URL:** `GET /project/<project_pk>/runs/<run_pk>/`
 **URL name:** `project_run_detail`
-**View:** `pipes.myspace.views.project.ProjectRunDetailView`
+**View:** `pipes.myspace.views.ProjectRunDetailView`
 **Template:** `project/project-run-detail.html`
 
 The view extends `LoginRequiredMixin, TemplateView`:

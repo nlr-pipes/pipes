@@ -63,8 +63,8 @@ Shared base types (`Person`, `SourceCode`) live in `pipes/family/common/schemas.
 ### 2. Project Listing Page
 
 **URL:** `GET /myspace/projects/`
-**View:** `pipes.myspace.views.project.ProjectListView`
-**Template:** `pipes/myspace/templates/project/project-list.html`
+**View:** `pipes.myspace.views.ProjectListView`
+**Template:** `pipes/myspace/templates/project-list.html`
 **URL name:** `project_list`
 
 The view is scoped to `family='default'` and `kind='project'` via `kwargs` in the URL
@@ -113,8 +113,8 @@ Both links use blue `#0079C2` with underline decoration.
 ### 3. Project Overview Page
 
 **URL:** `GET /project/<pk>/overview/`
-**View:** `pipes.myspace.views.project.ProjectOverviewView`
-**Template:** `pipes/myspace/templates/project/project-overview.html`
+**View:** `pipes.myspace.views.ProjectOverviewView`
+**Template:** `pipes/myspace/templates/project-overview.html`
 **URL name:** `project_overview`
 
 #### Breadcrumb
@@ -203,7 +203,7 @@ runs data. `descendants_by_kind` context is built for Admin users (delete confir
 
 ### 4. Project Left Sidebar
 
-**Template:** `pipes/myspace/templates/project/project-left-sidebar.html`
+**Template:** `pipes/myspace/templates/project-left-sidebar.html`
 
 The project left sidebar is a static template included in all project sub-pages. It renders
 three sections — **Project**, **Modeling**, and **Data** — each as a Bootstrap nav-pills list.
@@ -232,10 +232,10 @@ No `nav_items` context variable is passed from any view — the sidebar is self-
 
 ### 5. Additional Views
 
-**Pipeline:** `GET /project/<pk>/pipeline/` — `pipes.myspace.views.project.ProjectPipelineView`, template
+**Pipeline:** `GET /project/<pk>/pipeline/` — `pipes.myspace.views.ProjectPipelineView`, template
 `project/project-pipeline.html`, URL name `entity_pipeline`. Renders the project's DAG pipeline diagram.
 
-**Timeline:** `GET /project/<pk>/timeline/` — `pipes.myspace.views.project.ProjectTimelineView`, template
+**Timeline:** `GET /project/<pk>/timeline/` — `pipes.myspace.views.ProjectTimelineView`, template
 `project/project-timeline.html`, URL name `entity_timeline`. Renders a Frappe Gantt chart (vendored at
 `static/vendor/gantt/`) with four entity kinds as bars: Project (blue `#0079C2`), Project Milestone
 (orange `#EE9521`, diamond style), Project Run (green `#7DA544`), Model (bright blue `#00A3E4`). Milestones
@@ -246,17 +246,17 @@ project meta, runs via `label='runs'`, models via `label='requires'` — three b
 `progress: 0` (progress tracking is a future feature). RBAC: Viewer (min_level=1). Frappe Gantt library
 vendored at `static/vendor/gantt/frappe-gantt.umd.js` and `frappe-gantt.css`.
 
-**Milestone List:** `GET /myspace/milestones/` — `pipes.myspace.views.project.ProjectMilestoneListView`, template
+**Milestone List:** `GET /myspace/milestones/` — `pipes.myspace.views.ProjectMilestoneListView`, template
 `project/project-milestone-list.html`, URL name `project_milestone_list`. Lists all milestones across
 projects the user has access to, split into upcoming and completed.
 
-**Project Run List:** `GET /project/<pk>/runs/` — `pipes.myspace.views.project.ProjectRunListView`,
+**Project Run List:** `GET /project/<pk>/runs/` — `pipes.myspace.views.ProjectRunListView`,
 template `project/project-run-list.html`, URL name `project_run_list`. Lists all project runs
 linked via `EntityRelationship(source=project, label='runs')`. Table columns: Name (links to
 `project_run_detail`), Description, Models (count), Start, End, View button. Model counts computed
 in a single bulk `annotate` query — no N+1. RBAC: Viewer (min_level=1).
 
-**Project Run Detail:** `GET /project/<project_pk>/runs/<run_pk>/` — `pipes.myspace.views.project.ProjectRunDetailView`,
+**Project Run Detail:** `GET /project/<project_pk>/runs/<run_pk>/` — `pipes.myspace.views.ProjectRunDetailView`,
 URL name `project_run_detail`. ReactFlow diagram viewer showing model nodes and handoff edges for
 the run. See ADR 0010 for full specification. Page header shows the run name and two action controls:
 "+ [Models]" dropdown (From Config anchored to run entity with `kind=model`, From Diagram) and
@@ -268,24 +268,24 @@ URL name `project_run_delete`. Admin (min_level=4) on project. Uses `downstream(
 all descendants (models, model_runs, etc.), bulk-deletes all `EntityRelationship` rows then entity
 rows in `transaction.atomic()`. Redirects to `project_run_list`.
 
-**Team List:** `GET /project/<pk>/teams/` — `pipes.myspace.views.project.ProjectTeamListView`,
+**Team List:** `GET /project/<pk>/teams/` — `pipes.myspace.views.ProjectTeamListView`,
 template `project/project-team-list.html`, URL name `project_team_list`. Lists all teams owned
 by the project (via `downstream(project).filter(kind='team')`). Table columns: Name (links to
 team detail), # Members, Description, Affiliated Models (links to model detail). RBAC: Viewer (min_level=1).
 
-**Team Detail:** `GET /project/<project_pk>/teams/<team_pk>/` — `pipes.myspace.views.project.ProjectTeamDetailView`,
+**Team Detail:** `GET /project/<project_pk>/teams/<team_pk>/` — `pipes.myspace.views.ProjectTeamDetailView`,
 template `project/project-team-detail.html`, URL name `project_team_detail`. Shows full team
 detail: members table and affiliated models list (linked to `project_model_detail`).
 Security: team is scoped to the project via `downstream(project).filter(kind='team')` — 404 if
 team PK is not under the given project. RBAC: Viewer (min_level=1) on the project.
 
-**Model List:** `GET /project/<pk>/models/` — `pipes.myspace.views.project.ProjectModelListView`,
+**Model List:** `GET /project/<pk>/models/` — `pipes.myspace.views.ProjectModelListView`,
 template `project/project-model-list.html`, URL name `project_model_list`. Lists all models
 under the project (via `downstream(project).filter(kind='model')`). Table columns: Name (links to
 model detail), Type, #Model Runs (bulk count via `performs` aggregation), Project Run (links to `project_run_detail`), Schedule, Created.
 RBAC: Viewer (min_level=1).
 
-**Model Detail:** `GET /project/<project_pk>/models/<model_pk>/` — `pipes.myspace.views.project.ProjectModelDetailView`,
+**Model Detail:** `GET /project/<project_pk>/models/<model_pk>/` — `pipes.myspace.views.ProjectModelDetailView`,
 template `project-model-detail.html`, URL name `project_model_detail`. Shows all
 `ModelSchemaV1` fields plus Modeling Team (linked to team detail if affiliated team exists) and
 Affiliated Team section. Security: model scoped via `downstream(project).filter(kind='model')`.
@@ -349,7 +349,7 @@ URL name `project_dataset_list`. Fetches project with `family=active_session_fam
 
 **Project Access Roles:** `GET /project/<pk>/roles/` — `ProjectAccessRoleListView`, URL name `project_access_role_list`. Lists all users with access to the project — via `UserResourceBinding` (Direct) or `GroupResourceBinding` + `GroupMembership`. Table: User | Access Group | Role | Name. RBAC: Viewer (min_level=1).
 
-**Project Delete:** `POST /project/<pk>/delete/` — `pipes.myspace.views.project.ProjectDeleteView`,
+**Project Delete:** `POST /project/<pk>/delete/` — `pipes.myspace.views.ProjectDeleteView`,
 URL name `project_delete`. Admin only. Uses `downstream()` CTE to collect full subgraph,
 bulk-deletes all `EntityRelationship` rows first (PROTECT constraint), then descendants
 then root entity, all inside `transaction.atomic()`. The `pre_delete` signal on the project

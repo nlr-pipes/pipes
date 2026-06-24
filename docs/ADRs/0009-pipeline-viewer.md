@@ -137,7 +137,7 @@ record — there is no duplication.
 ### 3. Pipeline View
 
 **URL:** `GET /project/<pk>/pipeline/`
-**View:** `pipes.myspace.views.project.ProjectPipelineView`
+**View:** `pipes.myspace.views.ProjectPipelineView`
 **Template:** `project/project-pipeline.html`
 **URL name:** `entity_pipeline`
 
