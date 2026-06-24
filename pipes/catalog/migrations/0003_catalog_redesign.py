@@ -54,6 +54,23 @@ class Migration(migrations.Migration):
             old_name='published_by',
             new_name='created_by',
         ),
+        # Step 4b: update field definitions to match model (RenameField preserves old definitions)
+        migrations.AlterField(
+            model_name='catalogitem',
+            name='created_at',
+            field=models.DateTimeField(auto_now_add=True, verbose_name='Created At'),
+        ),
+        migrations.AlterField(
+            model_name='catalogitem',
+            name='created_by',
+            field=models.ForeignKey(
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name='+',
+                to=settings.AUTH_USER_MODEL,
+                verbose_name='Created By',
+            ),
+        ),
         # Step 5: update related_names on entity and entity_version FKs
         migrations.AlterField(
             model_name='catalogitem',
