@@ -218,5 +218,5 @@ GET  /catalog/configs/<id>/            → Catalog config update/submit
 - `CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` — full detail page; uses `get_visible_catalog_entries`; `CatalogDatasetDeleteView` (Admin only, two-step atomic delete)
 - Model list cards use `fa-cube` (single cube icon) with no border-radius (sharp corners); hover lifts card
 - Sidebar Models link wired to `catalog_model_list`; Datasets link wired to `catalog_dataset_list`
-- `CatalogDatasetListView` at `/catalog/datasets/` with `?format=` server-side filter; `CatalogDatasetDetailView` stub with visibility guard — same pattern as model list
+- `CatalogDatasetListView` at `/catalog/datasets/` with `?format=` server-side filter; `CatalogDatasetDetailView` full detail page with `CatalogDatasetDeleteView` (Admin only) — same pattern as model detail
 - "View all Datasets" button on catalog landing page wired to `catalog_dataset_list`
