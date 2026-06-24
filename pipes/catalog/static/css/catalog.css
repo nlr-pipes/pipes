@@ -304,15 +304,15 @@
 }
 
 .catalog-card-avatar {
-    width: 32px;
-    height: 32px;
-    border-radius: 4px;
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
     background: #0079C2;
     display: flex;
     align-items: center;
     justify-content: center;
     color: white;
-    font-size: 0.875rem;
+    font-size: 1.25rem;
     flex-shrink: 0;
 }
 
