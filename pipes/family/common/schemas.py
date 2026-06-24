@@ -55,3 +55,57 @@ class SourceCode(BaseModel):
         default="",
         description="The location of container image",
     )
+
+
+
+class TemporalInfo(BaseModel):
+    """Dataset temporal information.
+
+    Attributes:
+        extent: The temporal extent of the dataset.
+        fidelity: The fidelity of the dataset in time.
+        other: Other info about temporal characteristics of data.
+    """
+
+    extent: str = Field(
+        title="extent",
+        default="",
+        description="The temporal extent of the dataset",
+    )
+    fidelity: str = Field(
+        title="fidelity",
+        default="",
+        description="The fidelity of the dataset in time",
+    )
+    other: dict = Field(
+        title="other",
+        default={},
+        description="other info about temporal characteristics of data",
+    )
+
+
+class SpatialInfo(BaseModel):
+    """Dataset spatial information.
+
+    Attributes:
+        extent: The spatial extent of the dataset.
+        fidelity: The fidelity of the dataset in space.
+        other: Other info about spatial characteristics of data.
+    """
+
+    extent: str = Field(
+        title="extent",
+        default="",
+        description="The spatial extent of the dataset",
+    )
+    fidelity: str = Field(
+        title="fidelity",
+        default="",
+        description="The fidelity of the dataset in space",
+    )
+    other: dict = Field(
+        title="other",
+        default={},
+        description="other info about spatial characteristics of data",
+    )
+

@@ -8,6 +8,8 @@ from pipes.family.contrib.default.validators.ModelRunValidator import ModelRunVa
 from pipes.family.contrib.default.validators.DatasetValidator import DatasetValidator
 from pipes.family.contrib.default.validators.TaskValidator import TaskValidator
 from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
+from pipes.family.contrib.default.validators.CatalogModelValidator import CatalogModelValidator
+from pipes.family.contrib.default.validators.CatalogDatasetValidator import CatalogDatasetValidator
 
 
 class DefaultValidator:
@@ -19,13 +21,15 @@ class DefaultValidator:
         self.errors: List[str] = []
         self.operation_mode: str = 'update' if data.get('project_id') else 'create'
         self.validated_data: Dict[str, Any] = {
-            'project':      None,
-            'project_runs': [],
-            'models':       [],
-            'model_runs':   [],
-            'datasets':     [],
-            'tasks':        [],
-            'teams':        [],
+            'project':         None,
+            'project_runs':    [],
+            'models':          [],
+            'model_runs':      [],
+            'datasets':        [],
+            'tasks':           [],
+            'teams':           [],
+            'catalog_models':  [],
+            'catalog_datasets': [],
         }
         self._run_models: Dict[str, list] = {}
 
@@ -44,6 +48,10 @@ class DefaultValidator:
             return self._validate_dataset_kind()
         elif self.kind == 'task':
             return self._validate_task_kind()
+        elif self.kind == 'catalog_model':
+            return self._validate_catalog_model_kind()
+        elif self.kind == 'catalog_dataset':
+            return self._validate_catalog_dataset_kind()
         else:
             self.errors.append(f"Unsupported kind '{self.kind}' for default family.")
             return False
@@ -131,6 +139,32 @@ class DefaultValidator:
                 self.errors.extend(v.errors)
                 return False
             self.validated_data['tasks'].append(v.instance)
+        return True
+
+    def _validate_catalog_model_kind(self) -> bool:
+        items = self.data.get('catalog_models', [])
+        if not items:
+            self.errors.append("At least one entry is required under 'catalog_models'.")
+            return False
+        for item in items:
+            v = CatalogModelValidator(item)
+            if not v.validate():
+                self.errors.extend(v.errors)
+                return False
+            self.validated_data['catalog_models'].append(v.instance)
+        return True
+
+    def _validate_catalog_dataset_kind(self) -> bool:
+        items = self.data.get('catalog_datasets', [])
+        if not items:
+            self.errors.append("At least one entry is required under 'catalog_datasets'.")
+            return False
+        for item in items:
+            v = CatalogDatasetValidator(item)
+            if not v.validate():
+                self.errors.extend(v.errors)
+                return False
+            self.validated_data['catalog_datasets'].append(v.instance)
         return True
 
     def _validate_run_dates_within_project_meta(self, project_meta: dict) -> bool:

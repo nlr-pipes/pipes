@@ -35,4 +35,4 @@ class SyncFamiliesTest(TestCase):
         call_command('sync_families')
         call_command('sync_families')
         self.assertEqual(Family.objects.count(), 2)
-        self.assertEqual(FamilyKind.objects.filter(family='default').count(), 7)
+        self.assertEqual(FamilyKind.objects.filter(family='default').count(), 9)

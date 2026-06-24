@@ -219,13 +219,17 @@
             <button type="submit" name="action" value="submit" class="action-tile action-tile-submit w-100">
             {% endif %}
               <i class="fa-solid fa-paper-plane action-tile-icon"></i>
-              {% if context_kind == 'project_run' %}
+              {% if context_kind == 'catalog_model' or context_kind == 'catalog_dataset' %}
+              <span class="action-tile-label">Submit to Catalog</span>
+              {% elif context_kind == 'project_run' %}
               <span class="action-tile-label">Submit &amp; Add {{ kind_labels.project_run|default:"Project Runs" }}</span>
               {% else %}
               <span class="action-tile-label">Submit &amp; Create {{ kind_labels_singular.project|default:"Project" }}</span>
               {% endif %}
             </button>
-            {% if context_kind == 'project_run' %}
+            {% if context_kind == 'catalog_model' or context_kind == 'catalog_dataset' %}
+            <div class="action-tile-help">Validate and publish this config to the catalog</div>
+            {% elif context_kind == 'project_run' %}
             <div class="action-tile-help">Submit and add {{ kind_labels.project_run|default:"Project Runs" }} from this config</div>
             {% else %}
             <div class="action-tile-help">Submit and create a new {{ kind_labels_singular.project|default:"project" }} from this config</div>

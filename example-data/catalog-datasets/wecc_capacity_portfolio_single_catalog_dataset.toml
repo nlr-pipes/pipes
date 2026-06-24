@@ -1,0 +1,40 @@
+# Single catalog dataset entry
+# Standalone — no project context required
+
+[[catalog_datasets]]
+name = "wecc_capacity_portfolio_2030"
+display_name = "WECC Capacity Portfolio 2030 — High Solar Scenario"
+description = "Optimized generation and storage capacity portfolio for WECC in 2030 under the high solar penetration scenario. Produced by ReEDS capacity expansion runs. Includes installed capacity by technology type, balancing area, and ownership category."
+version = "2.1.0"
+data_format = "csv"
+weather_years = [2007, 2012]
+model_years = [2030]
+units = ["GW", "MW"]
+scenarios = ["high_solar_moderate_load"]
+sensitivities = ["carbon_price_low", "carbon_price_high"]
+resource_url = "https://data.openei.org/submissions/wecc-capacity-2030"
+relevant_links = [
+  "https://www.nrel.gov/analysis/reeds",
+  "https://github.com/NREL/ReEDS-2.0"
+]
+
+[catalog_datasets.location]
+system = "nrel_hpc"
+path = "/projects/pipes/catalog/reeds/wecc_capacity_portfolio_2030"
+
+[catalog_datasets.source_code]
+location = "https://github.com/NREL/ReEDS-2.0"
+branch = "main"
+tag = "v2.1.0"
+
+[catalog_datasets.temporal_info]
+extent = "2030 (annual snapshot)"
+fidelity = "annual"
+
+[catalog_datasets.spatial_info]
+extent = "WECC"
+fidelity = "balancing_area"
+
+[catalog_datasets.schema_info]
+columns = ["region", "technology", "capacity_gw", "ownership", "year"]
+primary_key = ["region", "technology", "year"]

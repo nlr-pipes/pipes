@@ -47,14 +47,22 @@
   <div class="mb-5" style="background:#f8f9fa; padding-bottom:1rem;">
     <div class="px-3 py-2 d-flex align-items-center gap-2">
       <i class="fa-solid fa-people-roof" style="color:#0079C2; font-size:0.85rem;"></i>
-      {% if anchor_entity and context_kind %}
+      {% if context_kind == 'catalog_model' %}
+      <span class="fw-semibold text-dark" style="font-size:0.82rem;">Config for Catalog Models</span>
+      {% elif context_kind == 'catalog_dataset' %}
+      <span class="fw-semibold text-dark" style="font-size:0.82rem;">Config for Catalog Datasets</span>
+      {% elif anchor_entity and context_kind %}
       <span class="fw-semibold text-dark" style="font-size:0.82rem;">Config Context for {{ context_kind|kind_label:kind_labels }}</span>
       {% else %}
       <span class="fw-semibold text-dark" style="font-size:0.82rem;">Config Context for {{ kind_labels_singular.project|default:"Project" }}</span>
       {% endif %}
     </div>
     <div class="px-3 pb-2">
-      {% if anchor_entity and context_kind %}
+      {% if context_kind == 'catalog_model' %}
+      <p class="text-muted small mb-0 py-1">This config will submit one or more catalog models to the catalog. No project context is needed — catalog entries are standalone.</p>
+      {% elif context_kind == 'catalog_dataset' %}
+      <p class="text-muted small mb-0 py-1">This config will submit one or more catalog datasets to the catalog. No project context is needed — catalog entries are standalone.</p>
+      {% elif anchor_entity and context_kind %}
       <dl class="mb-0 row g-0" style="font-size:0.82rem;">
         {% for a in anchor_ancestors %}
         <dt class="col-4 text-muted fw-normal py-1">{{ a.kind|kind_label:kind_labels_singular }}</dt>
@@ -84,6 +92,8 @@
     {% csrf_token %}
     {% if anchor_entity %}
     <input type="hidden" name="anchor_pk" value="{{ anchor_entity.pk }}">
+    {% endif %}
+    {% if context_kind %}
     <input type="hidden" name="context_kind" value="{{ context_kind }}">
     {% endif %}
 

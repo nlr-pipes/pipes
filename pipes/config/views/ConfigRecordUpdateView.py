@@ -20,6 +20,42 @@ from pipes.family.utils import get_validator_class
 VALID_FORMATS = ('TOML', 'JSON', 'YAML')
 
 
+def _ingest_catalog_entries(validator, record, kind, family, user):
+    """Create Entity + EntityVersion + CatalogEntry for each validated catalog item.
+
+    Returns list of created Entity PKs.
+    """
+    from pipes.access.models import AccessRole, UserResourceBinding
+    from django.contrib.contenttypes.models import ContentType
+
+    vd = validator.validated_data
+    items = vd['catalog_models'] if kind == 'catalog_model' else vd['catalog_datasets']
+    admin_role = AccessRole.objects.filter(name='Admin').first()
+    ct_entity = ContentType.objects.get_for_model(Entity)
+    entity_pks = []
+    for instance in items:
+        entity = Entity.objects.create(
+            family=family, kind=kind, name=instance.name, created_by=user,
+        )
+        ev = EntityVersion.objects.create(
+            entity=entity, version=1, schema_version='v1',
+            metadata=instance.model_dump(mode='json'),
+            is_current=True, created_by=user,
+        )
+        CatalogEntry.objects.create(
+            entity=entity, entity_version=ev,
+            catalog_version=1, is_public=False, published_by=user,
+        )
+        if admin_role:
+            UserResourceBinding.objects.get_or_create(
+                user=user, content_type=ct_entity, object_id=entity.pk,
+                defaults={'role': admin_role},
+            )
+        record.entities.add(entity)
+        entity_pks.append(entity.pk)
+    return entity_pks
+
+
 def _update_url(section, pk):
     name = 'catalog_config_record_update' if section == 'catalog' else 'myspace_config_record_update'
     return reverse(name, kwargs={'pk': pk})
@@ -731,6 +767,33 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
 
             except IntegrityError:
                 ctx['errors'] = [f'A config record named "{name}" already exists.']
+                ctx.update(collaborators_context(request, record,
+                    add_url_name='config_record_access_group_add',
+                    revoke_url_name='config_record_access_group_revoke',
+                ))
+                return render(request, 'config-record-update.html', ctx)
+            except Exception as e:
+                ctx['errors'] = [f'Unexpected error: {str(e)}']
+                ctx.update(collaborators_context(request, record,
+                    add_url_name='config_record_access_group_add',
+                    revoke_url_name='config_record_access_group_revoke',
+                ))
+                return render(request, 'config-record-update.html', ctx)
+
+        elif context_kind in ('catalog_model', 'catalog_dataset'):
+            try:
+                with transaction.atomic():
+                    entity_pks = _ingest_catalog_entries(validator, record, context_kind, family, request.user)
+                    record.status = ConfigRecord.Status.SUBMITTED
+                    record.save(update_fields=['status'])
+
+                total = len(entity_pks)
+                kind_label = 'model' if context_kind == 'catalog_model' else 'dataset'
+                messages.success(request, f'Config submitted and {total} catalog {kind_label}{"" if total == 1 else "s"} published.')
+                return redirect(reverse('catalog'))
+
+            except IntegrityError:
+                ctx['errors'] = [f'A catalog entry with that name already exists.']
                 ctx.update(collaborators_context(request, record,
                     add_url_name='config_record_access_group_add',
                     revoke_url_name='config_record_access_group_revoke',

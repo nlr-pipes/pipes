@@ -1,0 +1,59 @@
+# Multiple catalog model entries in a single config
+# Standalone — no project context required
+
+[[catalog_models]]
+catalog_schema = "default_catalog_model"
+schema_version = "1.0"
+name = "dsgrid"
+display_name = "dsgrid Demand-Side Grid Model"
+type = "Energy Demand"
+description = "Demand-side grid model that produces high-resolution hourly electricity load profiles by sector and geography. Supports scenario analysis for electrification, efficiency, and demand flexibility across residential, commercial, and industrial end uses."
+
+[catalog_models.requirements]
+geographic_extent = "WECC"
+temporal_resolution = "hourly"
+model_years = [2025, 2030, 2035]
+
+[catalog_models.other]
+primary_contact = "dsgrid@nrel.gov"
+documentation_url = "https://github.com/NREL/dsgrid"
+language = "Python"
+license = "BSD-3"
+
+[[catalog_models]]
+catalog_schema = "default_catalog_model"
+schema_version = "1.0"
+name = "plexos"
+display_name = "PLEXOS Production Cost Model"
+type = "Production Cost"
+description = "PLEXOS is a production cost simulation model that dispatches generation resources to meet hourly electricity demand at least cost, subject to transmission, fuel, and operational constraints. Used for short-run operational analysis and market simulation."
+
+[catalog_models.requirements]
+geographic_extent = "WECC"
+temporal_resolution = "hourly"
+model_years = [2025, 2030]
+
+[catalog_models.other]
+primary_contact = "plexos-team@nrel.gov"
+documentation_url = "https://www.energyexemplar.com/plexos"
+language = "C#"
+license = "commercial"
+
+[[catalog_models]]
+catalog_schema = "default_catalog_model"
+schema_version = "1.0"
+name = "tempo"
+display_name = "TEMPO Transportation Energy Model"
+type = "Transportation Demand"
+description = "Transportation Energy & Mobility Pathway Options (TEMPO) model simulates vehicle stock turnover, travel demand, and energy consumption across light-, medium-, and heavy-duty sectors. Provides flexible load profiles for grid integration studies."
+
+[catalog_models.requirements]
+geographic_extent = "contiguous United States"
+temporal_resolution = "annual with hourly charging profiles"
+model_years = [2025, 2030, 2035, 2040, 2050]
+
+[catalog_models.other]
+primary_contact = "tempo@nrel.gov"
+documentation_url = "https://www.nrel.gov/transportation/tempo.html"
+language = "Python"
+license = "open-source"

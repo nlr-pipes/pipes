@@ -1,7 +1,7 @@
 # ADR 0005 — Config and Diagram Intake
 
 **Date:** 2026-05-12
-**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2), 2026-06-15, 2026-06-18 (×4)
+**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2), 2026-06-15, 2026-06-18 (×4), 2026-06-23
 **Status:** Accepted
 
 ---
@@ -108,6 +108,8 @@ The UI uses two separate views:
 | `model` | project_run | `[[models]]` (flat list) | `context['project_run']` | model | `requires` | model listing |
 | `model_run` | model | `[[model_runs]]` | `context['model']` | model_run | `performs` | model detail page |
 | `dataset` | model_run | `[[datasets]]` (flat list) | `context['model_run']` | dataset | `produced` | model detail page |
+| `catalog_model` | none | `[[catalog_models]]` | none | catalog_model entity + CatalogEntry | none | `/catalog/` |
+| `catalog_dataset` | none | `[[catalog_datasets]]` | none | catalog_dataset entity + CatalogEntry | none | `/catalog/` |
 
 `ConfigRecord.effective_context_kind` is a model property that returns `context_kind` if set, or infers it from `anchor.kind` for legacy records (e.g. model anchor → `model_run`). Used in the config listing URL to ensure `?kind=` is always present.
 
@@ -116,6 +118,8 @@ The redirect URL includes both `?kind=<context_kind>&anchor=<anchor_pk>` for ful
 No AJAX; both views use standard Django form POST and redirect on success. The REST API is a separate code path used by external clients only (see REST API section below).
 
 #### Config Record Update Page — Actions and Note
+
+**Catalog context panel:** When `context_kind` is `catalog_model` or `catalog_dataset`, the config context panel shows "Config for Catalog Models" / "Config for Catalog Datasets" with the message "This config will submit one or more catalog models/datasets to the catalog. No project context is needed — catalog entries are standalone." The submit button label changes to "Submit to Catalog".
 
 The config record update page header shows:
 
@@ -148,6 +152,8 @@ Save and Submit are a single atomic operation. The caller posts raw config conte
 The submit operation is **fully atomic**: `SUBMITTED` status is only reachable if the entire
 operation — validation, `ConfigRecord` save, all entity creation, and M2M population —
 succeeds as one transaction.
+
+**Catalog ingestion via API:** The `POST /api/config/submit/` endpoint accepts `kind` (default `project`) and `family` (default `default`) params. When `kind` is `catalog_model` or `catalog_dataset`, the API skips the project hierarchy entirely — it validates the flat array, creates `Entity` + `EntityVersion` + `CatalogEntry` per item within one transaction, and returns `{"config_id": ..., "catalog_entries": [...], "message": "..."}` with `201`. The shared `_ingest_catalog_entries()` helper in `ConfigRecordUpdateView` is used by both the web view and the API to avoid duplicating ingestion logic.
 
 There is no API-only save-as-draft endpoint. Draft management is a UI concern.
 
@@ -443,7 +449,7 @@ POST /api/config/validate/           → Validate only, no persistence
   auto-created on save (creator gets Admin). Shared access via `GroupResourceBinding`.
 - The config listing query filters by `is_catalog` and explicit `UserResourceBinding` /
   `GroupResourceBinding`. Entity-based access inference is not applied to the config listing.
-- When `is_catalog=True` and submit succeeds, a `CatalogEntry` is created for the root
-  `project` entity only.
+- When `context_kind` is `catalog_model` or `catalog_dataset`, submit creates one `Entity` + `EntityVersion` + `CatalogEntry` per validated item. No anchor, no hierarchy, no relationships. Each entity receives a `UserResourceBinding` (Admin) for the submitting user so private entries appear in the catalog view. The `_ingest_catalog_entries()` helper in `ConfigRecordUpdateView` is shared by both the web submit path and `ConfigSubmitAPI`.
+- When `is_catalog=True` and submit succeeds for a project-kind config, a `CatalogEntry` is created for the root `project` entity only.
 - The `pre_delete` signal on `Entity` checks and writes deletion notes on affected source
   records — implementation in `pipes/config/signals.py` and `pipes/diagram/signals.py`.

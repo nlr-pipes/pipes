@@ -16,6 +16,7 @@ class CatalogEntry(models.Model):
         verbose_name='Entity Version',
     )
     catalog_version = models.PositiveIntegerField(verbose_name='Catalog Version')
+    is_public = models.BooleanField(default=False, verbose_name='Is Public')
     published_at = models.DateTimeField(auto_now_add=True, verbose_name='Published At')
     published_by = models.ForeignKey(
         User,
@@ -25,7 +26,6 @@ class CatalogEntry(models.Model):
         verbose_name='Published By',
     )
     note = models.TextField(blank=True, verbose_name='Note')
-    is_public = models.BooleanField(default=False, verbose_name='Is Public')
 
     class Meta:
         verbose_name = 'Catalog Entry'
@@ -35,4 +35,4 @@ class CatalogEntry(models.Model):
         ordering = ['entity', '-catalog_version']
 
     def __str__(self):
-        return f"{self.entity} (catalog v{self.catalog_version})"
+        return f"{self.entity} (catalog v{self.catalog_version}){' [Public]' if self.is_public else ''}"

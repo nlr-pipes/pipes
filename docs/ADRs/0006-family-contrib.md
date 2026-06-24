@@ -1,7 +1,7 @@
 # ADR 0006 — Family and Contrib Validators
 
 **Date:** 2026-05-19
-**Updated:** 2026-06-09, 2026-06-11, 2026-06-18
+**Updated:** 2026-06-09, 2026-06-11, 2026-06-18, 2026-06-23
 **Status:** Accepted
 
 ---
@@ -128,8 +128,10 @@ The `name` value is stable and must not be renamed once deployed.
       {"kind": "model",       "label": "Model",       "label_plural": "Models"},
       {"kind": "model_run",   "label": "Model Run",   "label_plural": "Model Runs"},
       {"kind": "dataset",     "label": "Dataset",     "label_plural": "Datasets"},
-      {"kind": "task",        "label": "Task",        "label_plural": "Tasks"},
-      {"kind": "team",        "label": "Team",        "label_plural": "Teams"}
+      {"kind": "task",           "label": "Task",        "label_plural": "Tasks"},
+      {"kind": "team",           "label": "Team",        "label_plural": "Teams"},
+      {"kind": "catalog_model",  "label": "Model",       "label_plural": "Models"},
+      {"kind": "catalog_dataset","label": "Dataset",     "label_plural": "Datasets"}
     ]
   },
   {
@@ -138,11 +140,13 @@ The `name` value is stable and must not be renamed once deployed.
     "validator": "pipes.family.contrib.ifac.validators.IfacValidator",
     "version": "0.1.0",
     "kinds": [
-      {"kind": "project",     "label": "Use Case",  "label_plural": "Use Cases"},
-      {"kind": "project_run", "label": "Scenario",  "label_plural": "Scenarios"},
-      {"kind": "model",       "label": "Tool",      "label_plural": "Tools"},
-      {"kind": "model_run",   "label": "Tool Run",  "label_plural": "Tool Runs"},
-      {"kind": "dataset",     "label": "Dataset",   "label_plural": "Datasets"}
+      {"kind": "project",        "label": "Use Case",  "label_plural": "Use Cases"},
+      {"kind": "project_run",    "label": "Scenario",  "label_plural": "Scenarios"},
+      {"kind": "model",          "label": "Tool",      "label_plural": "Tools"},
+      {"kind": "model_run",      "label": "Tool Run",  "label_plural": "Tool Runs"},
+      {"kind": "dataset",        "label": "Dataset",   "label_plural": "Datasets"},
+      {"kind": "catalog_model",  "label": "Model",     "label_plural": "Models"},
+      {"kind": "catalog_dataset","label": "Dataset",   "label_plural": "Datasets"}
     ]
   }
 ]

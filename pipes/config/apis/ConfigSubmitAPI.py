@@ -5,8 +5,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from pipes.catalog.models import CatalogEntry
 from pipes.config.models import ConfigRecord
 from pipes.config.parser import parse_config_content
+from pipes.config.views.ConfigRecordUpdateView import _ingest_catalog_entries
 from pipes.domain.models import Entity, EntityVersion, EntityRelationship
 from pipes.family.utils import get_validator_class
 
@@ -19,6 +21,8 @@ class ConfigSubmitAPI(APIView):
         content = (request.data.get('content') or '').strip()
         fmt = (request.data.get('format') or '').strip().upper()
         name = (request.data.get('name') or '').strip()
+        kind = (request.data.get('kind') or 'project').strip()
+        family = (request.data.get('family') or 'default').strip()
 
         if not content:
             return Response({'errors': ["'content' is required."]}, status=status.HTTP_400_BAD_REQUEST)
@@ -31,10 +35,30 @@ class ConfigSubmitAPI(APIView):
         if parse_errors:
             return Response({'errors': parse_errors}, status=status.HTTP_400_BAD_REQUEST)
 
-        ValidatorClass = get_validator_class('default')
-        validator = ValidatorClass(data, kind='project')
+        ValidatorClass = get_validator_class(family)
+        validator = ValidatorClass(data, kind=kind)
         if not validator.validate():
             return Response({'errors': validator.errors}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Catalog ingestion — no project hierarchy, just entity + catalog entry per item
+        if kind in ('catalog_model', 'catalog_dataset'):
+            try:
+                with transaction.atomic():
+                    config_record = ConfigRecord.objects.create(
+                        name=name, data=content, format=fmt, family=family,
+                        status=ConfigRecord.Status.SUBMITTED,
+                        created_by=request.user, updated_by=request.user,
+                        context_kind=kind,
+                    )
+                    entity_pks = _ingest_catalog_entries(validator, config_record, kind, family, request.user)
+                kind_label = 'model' if kind == 'catalog_model' else 'dataset'
+                return Response(
+                    {'config_id': config_record.pk, 'catalog_entries': entity_pks,
+                     'message': f'{len(entity_pks)} catalog {kind_label}{"" if len(entity_pks) == 1 else "s"} published.'},
+                    status=status.HTTP_201_CREATED,
+                )
+            except Exception as e:
+                return Response({'errors': [str(e)]}, status=status.HTTP_400_BAD_REQUEST)
 
         if validator.operation_mode == 'update':
             return Response(

@@ -1,6 +1,7 @@
 # ADR 0008 — Validator Design
 
 **Date:** 2026-06-10
+**Updated:** 2026-06-23
 **Status:** Accepted
 
 ---
@@ -32,7 +33,12 @@ pipes/family/contrib/default/validators/
 ├── ProjectValidator.py
 ├── ProjectRunValidator.py
 ├── ModelValidator.py
-└── TeamValidator.py
+├── ModelRunValidator.py
+├── DatasetValidator.py
+├── TaskValidator.py
+├── TeamValidator.py
+├── CatalogModelValidator.py
+└── CatalogDatasetValidator.py
 
 pipes/family/common/
 └── validators.py            # BaseValidator (updated)
@@ -201,12 +207,15 @@ Update-specific cross-kind rules are deferred to a future ADR.
 | `DatasetValidator` | `{}` (model_run context passed by `DefaultValidator`) |
 | `TaskValidator` | `{}` (dataset context passed by `DefaultValidator`) |
 | `TeamValidator` | `{}` |
+| `CatalogModelValidator` | `{}` (no context — catalog entries are standalone) |
+| `CatalogDatasetValidator` | `{}` (no context — catalog entries are standalone) |
 
 ---
 
 ### 6. Extensibility
 
-- **New kind:** add a new `<Kind>Validator.py`, export from `__init__.py`, add a `kind=='<kind>'` branch in `DefaultValidator.validate()` and a `_validate_<kind>()` method. Current dispatch: `project`, `project_run`, `model`, `model_run`, `dataset`, `task`.
+- **New kind:** add a new `<Kind>Validator.py`, export from `__init__.py`, add a `kind=='<kind>'` branch in `DefaultValidator.validate()` and a `_validate_<kind>()` method. Current dispatch: `project`, `project_run`, `model`, `model_run`, `dataset`, `task`, `catalog_model`, `catalog_dataset`.
+- **Catalog kinds** (`catalog_model`, `catalog_dataset`) require no context — `DefaultValidator._validate_catalog_model_kind()` and `_validate_catalog_dataset_kind()` iterate the flat array and validate each item independently. The config data key is `catalog_models` / `catalog_datasets` respectively. Validated instances are stored in `validated_data['catalog_models']` / `validated_data['catalog_datasets']`.
 - **New intra-kind rule:** add a `_validate_*` method to the relevant sub-validator
 - **New cross-kind rule:** add a `_validate_*` method to `DefaultValidator` and one
   line in `validate()`

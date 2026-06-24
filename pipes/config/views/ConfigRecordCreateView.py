@@ -57,6 +57,9 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         section = _section_from_request(request)
         anchor_entity, context_kind = _resolve_intake_context(request)
+        # For anchorless kinds (e.g. catalog_model, catalog_dataset), pass kind directly.
+        if not context_kind:
+            context_kind = request.GET.get('kind', '').strip() or None
         # Build ancestor breadcrumb by walking up the canonical kind hierarchy only.
         # Uses specific relationship labels to avoid following handoff edges between siblings.
         anchor_ancestors = []

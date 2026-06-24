@@ -10,8 +10,10 @@
       {"kind": "model",       "label": "Model",       "label_plural": "Models"},
       {"kind": "model_run",   "label": "Model Run",   "label_plural": "Model Runs"},
       {"kind": "dataset",     "label": "Dataset",     "label_plural": "Datasets"},
-      {"kind": "task",        "label": "Task",        "label_plural": "Tasks"},
-      {"kind": "team",        "label": "Team",        "label_plural": "Teams"}
+      {"kind": "task",          "label": "Task",            "label_plural": "Tasks"},
+      {"kind": "team",          "label": "Team",            "label_plural": "Teams"},
+      {"kind": "catalog_model",  "label": "Model",   "label_plural": "Models"},
+      {"kind": "catalog_dataset","label": "Dataset", "label_plural": "Datasets"}
     ]
   },
   {
@@ -24,7 +26,9 @@
       {"kind": "project_run", "label": "Scenario", "label_plural": "Scenarios"},
       {"kind": "model",       "label": "Tool",     "label_plural": "Tools"},
       {"kind": "model_run",   "label": "Tool Run",   "label_plural": "Tool Runs"},
-      {"kind": "dataset", "label": "Dataset",  "label_plural": "Datasets"}
+      {"kind": "dataset",        "label": "Dataset", "label_plural": "Datasets"},
+      {"kind": "catalog_model",  "label": "Model",   "label_plural": "Models"},
+      {"kind": "catalog_dataset","label": "Dataset", "label_plural": "Datasets"}
     ]
   }
 ]

@@ -6,6 +6,8 @@ from .ModelRunValidator import ModelRunValidator
 from .DatasetValidator import DatasetValidator
 from .TaskValidator import TaskValidator
 from .TeamValidator import TeamValidator
+from .CatalogModelValidator import CatalogModelValidator
+from .CatalogDatasetValidator import CatalogDatasetValidator
 
 __all__ = [
     'DefaultValidator',
@@ -16,4 +18,6 @@ __all__ = [
     'DatasetValidator',
     'TaskValidator',
     'TeamValidator',
+    'CatalogModelValidator',
+    'CatalogDatasetValidator',
 ]
