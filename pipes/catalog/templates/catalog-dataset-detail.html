@@ -11,7 +11,7 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'catalog_dataset_list' %}">Datasets</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'catalog_dataset_list' %}">{{ kind_labels.catalog_dataset|default:"Datasets" }}</a></li>
       <li class="breadcrumb-item active" aria-current="page">{{ meta.display_name|default:meta.name }}</li>
     </ol>
   </nav>
@@ -22,301 +22,293 @@
 {% endblock left_sidebar %}
 
 {% block content %}
-<div class="container-fluid">
-  <div class="m-3">
-    <div class="row g-4">
+<div class="container-fluid px-4 my-4">
 
-      {# Left column — metadata #}
-      <div class="col-lg-8">
-        <div class="card border-0 shadow-sm">
-          <div class="card-body">
+  {# Page header #}
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h4 class="mb-1 fw-semibold">
+        {{ meta.display_name|default:meta.name }}
+        {% if entry.is_public %}
+          <span class="badge ms-2" style="background-color:#0079C2; font-size:0.65rem; vertical-align:middle;">Public</span>
+        {% else %}
+          <span class="badge ms-2" style="background-color:#626D72; font-size:0.65rem; vertical-align:middle;">Private</span>
+        {% endif %}
+      </h4>
+      {% if meta.data_format %}
+        <p class="text-muted small mb-0">{{ meta.data_format }}{% if meta.version %} &middot; v{{ meta.version }}{% endif %}</p>
+      {% endif %}
+    </div>
+    {% if is_admin %}
+    <div class="dropdown">
+      <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:200px;font-size:0.82rem;">
+        <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
+        <li>
+          <a class="dropdown-item text-danger py-1" href="#"
+             data-bs-toggle="modal" data-bs-target="#deleteModal">
+            <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete Catalog Dataset
+          </a>
+        </li>
+      </ul>
+    </div>
+    {% endif %}
+  </div>
 
-            {# Header #}
-            <div class="d-flex align-items-center gap-3 mb-4">
-              <div class="catalog-card-avatar flex-shrink-0 catalog-dataset-card">
-                <i class="fa-solid fa-database"></i>
-              </div>
-              <div>
-                <h2 class="h4 mb-1 fw-bold">{{ meta.display_name|default:meta.name }}</h2>
-                {% if meta.data_format %}
-                  <span class="catalog-type-badge
-                    {% if meta.data_format|lower == 'parquet' or meta.data_format|lower == 'hdf5' %}badge-blue
-                    {% elif meta.data_format|lower == 'csv' or meta.data_format|lower == 'tsv' %}badge-green
-                    {% elif meta.data_format|lower == 'netcdf' or meta.data_format|lower == 'zarr' %}badge-orange
-                    {% else %}badge-gray{% endif %}">
-                    {{ meta.data_format }}
-                  </span>
-                {% endif %}
-              </div>
-            </div>
+  <div class="row g-4">
 
-            {# Overview #}
+    {# Left column — metadata table #}
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-0">
+          <table class="table table-bordered mb-0 proj-info-table">
+            <colgroup>
+              <col style="width:220px">
+              <col>
+            </colgroup>
+
             {% if meta.description %}
-            <div class="mb-4">
-              <h6 class="text-muted text-uppercase fw-semibold mb-2" style="font-size:0.7rem;">Overview</h6>
-              <p class="mb-0">{{ meta.description }}</p>
-            </div>
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-align-left me-2" style="color:#0079C2;"></i>Description
+              </td>
+            </tr>
+            <tr>
+              <td colspan="2" class="py-3">{{ meta.description }}</td>
+            </tr>
             {% endif %}
 
-            {# Details #}
-            <div class="mb-4">
-              <h6 class="text-muted text-uppercase fw-semibold mb-2" style="font-size:0.7rem;">Details</h6>
-              <dl class="row g-0 small mb-0">
-                {% if meta.version %}
-                <dt class="col-4 text-muted fw-normal py-1">Version</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ meta.version }}</dd>
-                {% endif %}
-                {% if meta.previous_version %}
-                <dt class="col-4 text-muted fw-normal py-1">Previous Version</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ meta.previous_version }}</dd>
-                {% endif %}
-                {% if meta.data_format %}
-                <dt class="col-4 text-muted fw-normal py-1">Format</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ meta.data_format }}</dd>
-                {% endif %}
-                {% if meta.resource_url %}
-                <dt class="col-4 text-muted fw-normal py-1">Resource URL</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3"><a href="{{ meta.resource_url }}" target="_blank">{{ meta.resource_url }}</a></dd>
-                {% endif %}
-                {% if meta.relevant_links %}
-                <dt class="col-4 text-muted fw-normal py-1">Links</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">
-                  {% for link in meta.relevant_links %}
-                    <a href="{{ link }}" target="_blank" class="d-block">{{ link }}</a>
-                  {% endfor %}
-                </dd>
-                {% endif %}
-              </dl>
-            </div>
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Details
+              </td>
+            </tr>
+            {% if meta.version %}
+            <tr>
+              <td class="text-muted py-3">Version</td>
+              <td class="py-3">{{ meta.version }}</td>
+            </tr>
+            {% endif %}
+            {% if meta.previous_version %}
+            <tr>
+              <td class="text-muted py-3">Previous Version</td>
+              <td class="py-3">{{ meta.previous_version }}</td>
+            </tr>
+            {% endif %}
+            {% if meta.data_format %}
+            <tr>
+              <td class="text-muted py-3">Format</td>
+              <td class="py-3">{{ meta.data_format }}</td>
+            </tr>
+            {% endif %}
+            {% if meta.resource_url %}
+            <tr>
+              <td class="text-muted py-3">Resource URL</td>
+              <td class="py-3"><a href="{{ meta.resource_url }}" target="_blank">{{ meta.resource_url }}</a></td>
+            </tr>
+            {% endif %}
+            {% if meta.relevant_links %}
+            <tr>
+              <td class="text-muted py-3">Links</td>
+              <td class="py-3">{% for link in meta.relevant_links %}<a href="{{ link }}" target="_blank" class="d-block">{{ link }}</a>{% endfor %}</td>
+            </tr>
+            {% endif %}
 
-            {# Coverage #}
             {% if meta.weather_years or meta.model_years or meta.units or meta.scenarios or meta.sensitivities %}
-            <div class="mb-4">
-              <h6 class="text-muted text-uppercase fw-semibold mb-2" style="font-size:0.7rem;">Coverage</h6>
-              <dl class="row g-0 small mb-0">
-                {% if meta.weather_years %}
-                <dt class="col-4 text-muted fw-normal py-1">Weather Years</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ meta.weather_years|join:", " }}</dd>
-                {% endif %}
-                {% if meta.model_years %}
-                <dt class="col-4 text-muted fw-normal py-1">Model Years</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ meta.model_years|join:", " }}</dd>
-                {% endif %}
-                {% if meta.units %}
-                <dt class="col-4 text-muted fw-normal py-1">Units</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ meta.units|join:", " }}</dd>
-                {% endif %}
-                {% if meta.scenarios %}
-                <dt class="col-4 text-muted fw-normal py-1">Scenarios</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ meta.scenarios|join:", " }}</dd>
-                {% endif %}
-                {% if meta.sensitivities %}
-                <dt class="col-4 text-muted fw-normal py-1">Sensitivities</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ meta.sensitivities|join:", " }}</dd>
-                {% endif %}
-              </dl>
-            </div>
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-globe me-2" style="color:#0079C2;"></i>Coverage
+              </td>
+            </tr>
+            {% if meta.weather_years %}
+            <tr>
+              <td class="text-muted py-3">Weather Years</td>
+              <td class="py-3">{{ meta.weather_years|join:", " }}</td>
+            </tr>
+            {% endif %}
+            {% if meta.model_years %}
+            <tr>
+              <td class="text-muted py-3">Model Years</td>
+              <td class="py-3">{{ meta.model_years|join:", " }}</td>
+            </tr>
+            {% endif %}
+            {% if meta.units %}
+            <tr>
+              <td class="text-muted py-3">Units</td>
+              <td class="py-3">{{ meta.units|join:", " }}</td>
+            </tr>
+            {% endif %}
+            {% if meta.scenarios %}
+            <tr>
+              <td class="text-muted py-3">Scenarios</td>
+              <td class="py-3">{{ meta.scenarios|join:", " }}</td>
+            </tr>
+            {% endif %}
+            {% if meta.sensitivities %}
+            <tr>
+              <td class="text-muted py-3">Sensitivities</td>
+              <td class="py-3">{{ meta.sensitivities|join:", " }}</td>
+            </tr>
+            {% endif %}
             {% endif %}
 
-            {# Location #}
             {% if meta.location %}
-            <div class="mb-4">
-              <h6 class="text-muted text-uppercase fw-semibold mb-2" style="font-size:0.7rem;">Location</h6>
-              <dl class="row g-0 small mb-0">
-                {% for k, v in meta.location.items %}
-                <dt class="col-4 text-muted fw-normal py-1">{{ k }}</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ v }}</dd>
-                {% endfor %}
-              </dl>
-            </div>
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-server me-2" style="color:#0079C2;"></i>Location
+              </td>
+            </tr>
+            {% for k, v in meta.location.items %}
+            <tr>
+              <td class="text-muted py-3">{{ k }}</td>
+              <td class="py-3">{{ v }}</td>
+            </tr>
+            {% endfor %}
             {% endif %}
 
-            {# Temporal / Spatial #}
-            {% if meta.temporal_info or meta.spatial_info %}
-            <div class="mb-4">
-              <h6 class="text-muted text-uppercase fw-semibold mb-2" style="font-size:0.7rem;">Temporal / Spatial</h6>
-              <dl class="row g-0 small mb-0">
-                {% if meta.temporal_info.extent %}
-                <dt class="col-4 text-muted fw-normal py-1">Temporal Extent</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ meta.temporal_info.extent }}</dd>
-                {% endif %}
-                {% if meta.temporal_info.fidelity %}
-                <dt class="col-4 text-muted fw-normal py-1">Temporal Fidelity</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ meta.temporal_info.fidelity }}</dd>
-                {% endif %}
-                {% if meta.spatial_info.extent %}
-                <dt class="col-4 text-muted fw-normal py-1">Spatial Extent</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ meta.spatial_info.extent }}</dd>
-                {% endif %}
-                {% if meta.spatial_info.fidelity %}
-                <dt class="col-4 text-muted fw-normal py-1">Spatial Fidelity</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ meta.spatial_info.fidelity }}</dd>
-                {% endif %}
-              </dl>
-            </div>
-            {% endif %}
-
-            {# Source Code #}
-            {% if meta.source_code %}
-            {% with sc=meta.source_code %}
-            {% if sc.location or sc.branch or sc.tag %}
-            <div class="mb-4">
-              <h6 class="text-muted text-uppercase fw-semibold mb-2" style="font-size:0.7rem;">Source Code</h6>
-              <dl class="row g-0 small mb-0">
-                {% if sc.location %}
-                <dt class="col-4 text-muted fw-normal py-1">Repository</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3"><a href="{{ sc.location }}" target="_blank">{{ sc.location }}</a></dd>
-                {% endif %}
-                {% if sc.branch %}
-                <dt class="col-4 text-muted fw-normal py-1">Branch</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ sc.branch }}</dd>
-                {% endif %}
-                {% if sc.tag %}
-                <dt class="col-4 text-muted fw-normal py-1">Tag</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ sc.tag }}</dd>
-                {% endif %}
-              </dl>
-            </div>
+            {% with ti=meta.temporal_info si=meta.spatial_info %}
+            {% if ti.extent or ti.fidelity or si.extent or si.fidelity %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-regular fa-calendar-days me-2" style="color:#0079C2;"></i>Temporal / Spatial
+              </td>
+            </tr>
+            {% if ti.extent %}<tr><td class="text-muted py-3">Temporal Extent</td><td class="py-3">{{ ti.extent }}</td></tr>{% endif %}
+            {% if ti.fidelity %}<tr><td class="text-muted py-3">Temporal Fidelity</td><td class="py-3">{{ ti.fidelity }}</td></tr>{% endif %}
+            {% if si.extent %}<tr><td class="text-muted py-3">Spatial Extent</td><td class="py-3">{{ si.extent }}</td></tr>{% endif %}
+            {% if si.fidelity %}<tr><td class="text-muted py-3">Spatial Fidelity</td><td class="py-3">{{ si.fidelity }}</td></tr>{% endif %}
             {% endif %}
             {% endwith %}
-            {% endif %}
 
-            {# Schema Info #}
+            {% with sc=meta.source_code %}
+            {% if sc.location or sc.branch or sc.tag %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-code-branch me-2" style="color:#0079C2;"></i>Source Code
+              </td>
+            </tr>
+            {% if sc.location %}<tr><td class="text-muted py-3">Repository</td><td class="py-3"><a href="{{ sc.location }}" target="_blank">{{ sc.location }}</a></td></tr>{% endif %}
+            {% if sc.branch %}<tr><td class="text-muted py-3">Branch</td><td class="py-3">{{ sc.branch }}</td></tr>{% endif %}
+            {% if sc.tag %}<tr><td class="text-muted py-3">Tag</td><td class="py-3">{{ sc.tag }}</td></tr>{% endif %}
+            {% endif %}
+            {% endwith %}
+
             {% if meta.schema_info %}
-            <div class="mb-4">
-              <h6 class="text-muted text-uppercase fw-semibold mb-2" style="font-size:0.7rem;">Schema Info</h6>
-              <dl class="row g-0 small mb-0">
-                {% for k, v in meta.schema_info.items %}
-                <dt class="col-4 text-muted fw-normal py-1">{{ k }}</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ v }}</dd>
-                {% endfor %}
-              </dl>
-            </div>
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-table me-2" style="color:#0079C2;"></i>Schema Info
+              </td>
+            </tr>
+            {% for k, v in meta.schema_info.items %}
+            <tr>
+              <td class="text-muted py-3">{{ k }}</td>
+              <td class="py-3">{{ v }}</td>
+            </tr>
+            {% endfor %}
             {% endif %}
 
-            {# Other #}
             {% if meta.other %}
-            <div class="mb-0">
-              <h6 class="text-muted text-uppercase fw-semibold mb-2" style="font-size:0.7rem;">Other</h6>
-              <dl class="row g-0 small mb-0">
-                {% for k, v in meta.other.items %}
-                <dt class="col-4 text-muted fw-normal py-1">{{ k }}</dt>
-                <dd class="col-8 fw-medium mb-0 py-1 ps-3">{{ v }}</dd>
-                {% endfor %}
-              </dl>
-            </div>
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-ellipsis me-2" style="color:#0079C2;"></i>Other
+              </td>
+            </tr>
+            {% for k, v in meta.other.items %}
+            <tr>
+              <td class="text-muted py-3">{{ k }}</td>
+              <td class="py-3">{{ v }}</td>
+            </tr>
+            {% endfor %}
             {% endif %}
 
-          </div>
+          </table>
         </div>
       </div>
+    </div>
 
-      {# Right column #}
-      <div class="col-lg-4">
+    {# Right column #}
+    <div class="col-lg-4">
 
-        {# Sources #}
-        <div class="card border-0 shadow-sm mb-4">
-          <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-            <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-file-import me-2" style="color:#0079C2;"></i>Sources</h6>
-            <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Config records that published this entry.</p>
-          </div>
-          <div class="card-body small">
-            {% if source_configs %}
-              {% for cfg in source_configs %}
-              <div class="d-flex justify-content-between align-items-start mb-2">
-                <div>
-                  <p class="mb-0 fw-medium"><a href="{% url 'catalog_config_record_update' cfg.pk %}?kind={{ cfg.context_kind }}">{{ cfg.name }}</a></p>
-                  <p class="text-muted mb-0">{{ cfg.format }}
-                    &middot;
-                    {% if cfg.status == 'SUBMITTED' %}
-                      <span class="badge" style="font-size:0.6rem;background-color:#0079C2;">Submitted</span>
-                    {% elif cfg.status == 'VALIDATED' %}
-                      <span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Validated</span>
-                    {% else %}
-                      <span class="badge bg-secondary" style="font-size:0.6rem;">Draft</span>
-                    {% endif %}
-                  </p>
-                </div>
-                <a href="{% url 'catalog_config_record_update' cfg.pk %}?kind={{ cfg.context_kind }}" class="btn btn-sm btn-outline-secondary ms-2" title="View config">
-                  <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                </a>
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-file-import me-2" style="color:#0079C2;"></i>Sources</h6>
+          <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Config records that published this entry.</p>
+        </div>
+        <div class="card-body small">
+          {% if source_configs %}
+            {% for cfg in source_configs %}
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <p class="mb-0 fw-medium"><a href="{% url 'catalog_config_record_update' cfg.pk %}?kind={{ cfg.context_kind }}">{{ cfg.name }}</a></p>
+                <p class="text-muted mb-0">{{ cfg.format }}
+                  &middot;
+                  {% if cfg.status == 'SUBMITTED' %}<span class="badge" style="font-size:0.6rem;background-color:#0079C2;">Submitted</span>
+                  {% elif cfg.status == 'VALIDATED' %}<span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Validated</span>
+                  {% else %}<span class="badge bg-secondary" style="font-size:0.6rem;">Draft</span>{% endif %}
+                </p>
               </div>
-              {% endfor %}
-            {% else %}
-              <p class="text-muted mb-0">—</p>
-            {% endif %}
-          </div>
-        </div>
-
-        {# Collaborators #}
-        <div class="card border-0 shadow-sm mb-4">
-          <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-            <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Collaborators</h6>
-            <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Users with access to this entry.</p>
-          </div>
-          {% if collaborator_rows %}
-          <div class="table-responsive ps-3">
-            <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
-              <thead><tr><th>Email</th><th>Full Name</th><th>Group</th><th>Role</th></tr></thead>
-              <tbody>
-                {% for row in collaborator_rows %}
-                <tr>
-                  <td>{{ row.user.email }}</td>
-                  <td>{{ row.user.get_full_name|default:"—" }}</td>
-                  <td>{{ row.group.name|default:"—" }}</td>
-                  <td>
-                    {% with rn=row.role.name %}
-                    <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">{{ rn }}</span>
-                    {% endwith %}
-                  </td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
+              <a href="{% url 'catalog_config_record_update' cfg.pk %}?kind={{ cfg.context_kind }}" class="btn btn-sm btn-outline-secondary ms-2">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              </a>
+            </div>
+            {% endfor %}
           {% else %}
-          <div class="card-body small">
-            <p class="text-muted mb-0">No collaborators yet.{% if not is_admin %} Contact an Admin to request access.{% endif %}</p>
-          </div>
+            <p class="text-muted mb-0">—</p>
           {% endif %}
         </div>
-
-        {# Record Info #}
-        <div class="card border-0 shadow-sm mb-4">
-          <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-            <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Info</h6>
-          </div>
-          <div class="card-body small">
-            <p class="text-muted mb-1">Published by</p>
-            <p class="mb-2">{% if entry.published_by %}{{ entry.published_by.get_full_name|default:entry.published_by.email }}{% else %}—{% endif %}</p>
-            <p class="text-muted mb-1">Published</p>
-            <p class="mb-2">{{ entry.published_at|date:"Y-m-d" }}</p>
-            <p class="text-muted mb-1">Catalog Version</p>
-            <p class="mb-2">{{ entry.catalog_version }}</p>
-            <p class="text-muted mb-1">Visibility</p>
-            <p class="mb-0">
-              {% if entry.is_public %}
-                <span class="catalog-public-badge">Public</span>
-              {% else %}
-                <span class="badge bg-secondary" style="font-size:0.7rem;">Private</span>
-              {% endif %}
-            </p>
-          </div>
-          {% if is_admin %}
-          <div class="card-footer bg-transparent border-top pt-3">
-            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteModal">
-              <i class="fa-solid fa-trash me-1"></i>Delete
-            </button>
-          </div>
-          {% endif %}
-        </div>
-
       </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Collaborators</h6>
+          <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Users with access to this entry.</p>
+        </div>
+        {% if collaborator_rows %}
+        <div class="table-responsive ps-3">
+          <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
+            <thead><tr><th>Email</th><th>Full Name</th><th>Group</th><th>Role</th></tr></thead>
+            <tbody>
+              {% for row in collaborator_rows %}
+              <tr>
+                <td>{{ row.user.email }}</td>
+                <td>{{ row.user.get_full_name|default:"—" }}</td>
+                <td>{{ row.group.name|default:"—" }}</td>
+                <td>{% with rn=row.role.name %}<span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">{{ rn }}</span>{% endwith %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="card-body small">
+          <p class="text-muted mb-0">No collaborators yet.{% if not is_admin %} Contact an Admin to request access.{% endif %}</p>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Info</h6>
+        </div>
+        <div class="card-body small">
+          {% if entry.published_by %}
+          <p class="text-muted mb-1">Published by</p>
+          <p class="mb-2">{{ entry.published_by.get_full_name|default:entry.published_by.email }}</p>
+          {% endif %}
+          <p class="text-muted mb-1">Published</p>
+          <p class="mb-2">{{ entry.published_at|date:"Y-m-d" }}</p>
+          <p class="text-muted mb-1">Catalog Version</p>
+          <p class="mb-0">{{ entry.catalog_version }}</p>
+        </div>
+      </div>
+
     </div>
   </div>
 </div>
 
-{# Delete modal #}
 {% if is_admin %}
 <div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">

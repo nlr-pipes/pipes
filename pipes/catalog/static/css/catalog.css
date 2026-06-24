@@ -304,15 +304,15 @@
 }
 
 .catalog-card-avatar {
-    width: 48px;
-    height: 48px;
-    border-radius: 8px;
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
     background: #0079C2;
     display: flex;
     align-items: center;
     justify-content: center;
     color: white;
-    font-size: 1.25rem;
+    font-size: 0.875rem;
     flex-shrink: 0;
 }
 
@@ -368,4 +368,17 @@
 /* Dataset card — overrides for dataset-specific styling */
 .catalog-dataset-card .catalog-card-avatar {
     background: #7DA544;
+}
+
+/* Project info table (migrated from family.css) */
+.proj-info-table td {
+  font-size: 0.875rem;
+  vertical-align: middle;
+  border-color: #dee2e6 !important;
+}
+
+.proj-info-table td.section-header {
+  height: 6rem;
+  vertical-align: bottom;
+  padding-bottom: 0.5rem;
 }
