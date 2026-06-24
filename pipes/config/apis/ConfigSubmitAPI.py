@@ -52,7 +52,7 @@ class ConfigSubmitAPI(APIView):
                     entity_pks = _ingest_catalog_items(validator, config_record, kind, family, request.user)
                 kind_label = 'model' if kind == 'catalog_model' else 'dataset'
                 return Response(
-                    {'config_id': config_record.pk, 'catalog_entries': entity_pks,
+                    {'config_id': config_record.pk, 'catalog_items': entity_pks,
                      'message': f'{len(entity_pks)} catalog {kind_label}{"" if len(entity_pks) == 1 else "s"} published.'},
                     status=status.HTTP_201_CREATED,
                 )

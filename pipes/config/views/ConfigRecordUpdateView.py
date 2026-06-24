@@ -792,7 +792,17 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
         elif context_kind in ('catalog_model', 'catalog_dataset'):
             try:
                 with transaction.atomic():
-                    entity_pks = _ingest_catalog_items(validator, record, context_kind, family, request.user)
+                    # Resolve optional catalog target
+                    catalog = None
+                    catalog_pk = request.POST.get('catalog', '').strip()
+                    if catalog_pk:
+                        from pipes.catalog.models import Catalog
+                        try:
+                            catalog = Catalog.objects.get(pk=int(catalog_pk))
+                        except (Catalog.DoesNotExist, ValueError):
+                            catalog = None
+
+                    entity_pks = _ingest_catalog_items(validator, record, context_kind, family, request.user, catalog=catalog)
                     record.status = ConfigRecord.Status.SUBMITTED
                     record.save(update_fields=['status'])
 
@@ -802,7 +812,7 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                 return redirect(reverse('catalog'))
 
             except IntegrityError:
-                ctx['errors'] = [f'A catalog entry with that name already exists.']
+                ctx['errors'] = [f'A catalog item with that name already exists.']
                 ctx.update(collaborators_context(request, record,
                     add_url_name='config_record_access_group_add',
                     revoke_url_name='config_record_access_group_revoke',
