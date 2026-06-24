@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from pipes.config.models import ConfigRecord
 from pipes.config.parser import parse_config_content
-from pipes.config.views.ConfigRecordUpdateView import _ingest_catalog_entries
+from pipes.config.views.ConfigRecordUpdateView import _ingest_catalog_items
 from pipes.domain.models import Entity, EntityVersion, EntityRelationship
 from pipes.family.utils import get_validator_class
 
@@ -49,7 +49,7 @@ class ConfigSubmitAPI(APIView):
                         created_by=request.user, updated_by=request.user,
                         context_kind=kind,
                     )
-                    entity_pks = _ingest_catalog_entries(validator, config_record, kind, family, request.user)
+                    entity_pks = _ingest_catalog_items(validator, config_record, kind, family, request.user)
                 kind_label = 'model' if kind == 'catalog_model' else 'dataset'
                 return Response(
                     {'config_id': config_record.pk, 'catalog_entries': entity_pks,

@@ -20,12 +20,13 @@ from pipes.family.utils import get_validator_class
 VALID_FORMATS = ('TOML', 'JSON', 'YAML')
 
 
-def _ingest_catalog_entries(validator, record, kind, family, user):
+def _ingest_catalog_items(validator, record, kind, family, user, catalog=None):
     """Create Entity + EntityVersion + CatalogItem for each validated catalog item.
 
     Returns list of created Entity PKs.
     """
     from pipes.access.models import AccessRole, UserResourceBinding
+    from pipes.catalog.models import CatalogItem, Catalog
     from django.contrib.contenttypes.models import ContentType
 
     vd = validator.validated_data
@@ -33,6 +34,14 @@ def _ingest_catalog_entries(validator, record, kind, family, user):
     admin_role = AccessRole.objects.filter(name='Admin').first()
     ct_entity = ContentType.objects.get_for_model(Entity)
     entity_pks = []
+
+    # Validate catalog access if provided
+    if catalog is not None:
+        from pipes.access.utils import user_has_role_on_object
+        ct_catalog = ContentType.objects.get_for_model(Catalog)
+        if not user.is_superuser and not user_has_role_on_object(user, catalog, min_level=3):
+            catalog = None  # silently drop — insufficient access
+
     for instance in items:
         entity = Entity.objects.create(
             family=family, kind=kind, name=instance.name, created_by=user,
@@ -42,7 +51,7 @@ def _ingest_catalog_entries(validator, record, kind, family, user):
             metadata=instance.model_dump(mode='json'),
             is_current=True, created_by=user,
         )
-        CatalogItem.objects.create(
+        item = CatalogItem.objects.create(
             entity=entity, entity_version=ev,
             created_by=user,
         )
@@ -51,6 +60,8 @@ def _ingest_catalog_entries(validator, record, kind, family, user):
                 user=user, content_type=ct_entity, object_id=entity.pk,
                 defaults={'role': admin_role},
             )
+        if catalog is not None:
+            catalog.items.add(item)
         record.entities.add(entity)
         entity_pks.append(entity.pk)
     return entity_pks
@@ -782,7 +793,7 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
         elif context_kind in ('catalog_model', 'catalog_dataset'):
             try:
                 with transaction.atomic():
-                    entity_pks = _ingest_catalog_entries(validator, record, context_kind, family, request.user)
+                    entity_pks = _ingest_catalog_items(validator, record, context_kind, family, request.user)
                     record.status = ConfigRecord.Status.SUBMITTED
                     record.save(update_fields=['status'])
 
