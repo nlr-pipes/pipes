@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-23 (×2)
+**Updated:** 2026-06-23 (×3)
 **Status:** Accepted
 
 ---
@@ -141,7 +141,7 @@ Catalog entries are submitted via the existing config intake flow (see ADR 0005)
 
 `CatalogModelListView` — landscape-style card grid (inspired by landscape.lfenergy.org):
 
-**Shared utility:** `get_visible_entries(user, kind)` in `pipes/catalog/utils.py` — used by both `CatalogView` and `CatalogModelListView`. Handles anonymous/authenticated/superuser visibility via `UserResourceBinding` + `GroupResourceBinding`.
+**Shared utility:** `get_visible_catalog_entries(user, kind)` in `pipes/catalog/utils.py` — used by all catalog views. Handles anonymous/authenticated/superuser visibility via `UserResourceBinding` + `GroupResourceBinding`.
 
 **Filter:** `?type=` GET param filters by `entity_version.metadata['type']` value. No JS — server-side filter link reload. Absent/empty = show all.
 
@@ -156,7 +156,9 @@ Catalog entries are submitted via the existing config intake flow (see ADR 0005)
 
 **Card style:** No border-radius — sharp corners. Hover lifts card (`translateY(-2px)`, deeper shadow).
 
-**`CatalogModelDetailView`** at `/catalog/models/<pk>/` — stub that redirects to `catalog_model_list`. Uses `get_visible_entries` for the `get_object_or_404` so private entries return 404 for unauthorized users.
+**`CatalogModelDetailView`** at `/catalog/models/<pk>/` — full two-column detail page (`LoginRequiredMixin`). Left col: metadata card with header (avatar + name + type badge), overview, details, requirements, other sections. Right col: Sources card (linked config records), Collaborators card, Record Info card (published by/at, catalog version, visibility badge). Admin-only delete button opens confirmation modal posting to `catalog_model_delete`.
+
+**`CatalogModelDeleteView`** at `/catalog/models/<pk>/delete/` — POST only, Admin (level 4) required, `transaction.atomic()` two-step delete (`entry.delete()` then `entity.delete()`) to release the `PROTECT` FK on `EntityVersion`, redirects to `catalog_model_list`.
 
 ### 9. Left Sidebar
 
@@ -180,7 +182,9 @@ config files demonstrating single and multiple entry submissions in TOML and YAM
 - **Format badge colors:** parquet/hdf5 → blue, csv/tsv → green, netcdf/zarr → orange, else → gray
 - **CSS:** adds `.catalog-dataset-card` alongside `.catalog-model-card` for future dataset-specific overrides; avatar color managed via CSS (not inline style)
 
-`CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` — stub with visibility guard, redirects to `catalog_dataset_list`.
+`CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` — full two-column detail page (`LoginRequiredMixin`). Left col: metadata card with header, overview, details, coverage, location, temporal/spatial, source code, schema_info, other sections (all conditional). Right col: Sources, Collaborators, Record Info with Admin-only delete.
+
+`CatalogDatasetDeleteView` at `/catalog/datasets/<pk>/delete/` — POST only, Admin (level 4), same two-step atomic delete pattern as model delete, redirects to `catalog_dataset_list`.
 
 ---
 
@@ -189,9 +193,9 @@ config files demonstrating single and multiple entry submissions in TOML and YAM
 ```
 GET  /catalog/                         → CatalogView (landing page)
 GET  /catalog/models/                  → CatalogModelListView (?type= filter)
-GET  /catalog/models/<pk>/             → CatalogModelDetailView (stub → redirects to list)
+GET  /catalog/models/<pk>/             → CatalogModelDetailView (two-column detail)
 GET  /catalog/datasets/                → CatalogDatasetListView (?format= filter)
-GET  /catalog/datasets/<pk>/           → CatalogDatasetDetailView (stub → redirects to list)
+GET  /catalog/datasets/<pk>/           → CatalogDatasetDetailView (two-column detail)
 GET  /catalog/configs/                 → Catalog ConfigRecord listing
 GET  /catalog/configs/create/          → Catalog config create (+ ?kind=catalog_model or ?kind=catalog_dataset)
 GET  /catalog/configs/<id>/            → Catalog config update/submit
@@ -208,9 +212,10 @@ GET  /catalog/configs/<id>/            → Catalog config update/submit
 - `ConfigSubmitAPI` now accepts `kind` and `family` params; default `kind='project'` preserves backward compatibility
 - `ConfigRecordCreateView._resolve_intake_context` was updated to pass `kind` to the template even when no anchor is present (catalog case)
 - The catalog landing page CSS uses `icon-models` / `icon-datasets` / `icon-total` modifier classes instead of Bootstrap `bg-*` to avoid specificity conflicts
-- `get_visible_entries(user, kind)` lives in `pipes/catalog/utils.py` — shared by `CatalogView` and `CatalogModelListView`; handles public/RBAC/superuser visibility in one place
+- `get_visible_catalog_entries(user, kind)` lives in `pipes/catalog/utils.py` — shared by all catalog views; handles public/RBAC/superuser visibility in one place
 - `CatalogModelListView` at `/catalog/models/` with `?type=` server-side filter; context: `entries`, `all_types`, `active_type`, `total_count`, `filtered_count`
-- `CatalogModelDetailView` at `/catalog/models/<pk>/` — stub redirect; uses `get_visible_entries` for 404 check so private entries are not pk-enumerable
+- `CatalogModelDetailView` at `/catalog/models/<pk>/` — full detail page; uses `get_visible_catalog_entries` for 404 guard; `CatalogModelDeleteView` (Admin only, two-step atomic delete)
+- `CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` — full detail page; uses `get_visible_catalog_entries`; `CatalogDatasetDeleteView` (Admin only, two-step atomic delete)
 - Model list cards use `fa-cube` (single cube icon) with no border-radius (sharp corners); hover lifts card
 - Sidebar Models link wired to `catalog_model_list`; Datasets link wired to `catalog_dataset_list`
 - `CatalogDatasetListView` at `/catalog/datasets/` with `?format=` server-side filter; `CatalogDatasetDetailView` stub with visibility guard — same pattern as model list

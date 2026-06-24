@@ -4,7 +4,6 @@ from django.views import View
 
 from pipes.access.utils import collaborators_context
 from pipes.catalog.utils import get_visible_catalog_entries
-from pipes.config.models import ConfigRecord
 
 
 class CatalogModelDetailView(LoginRequiredMixin, View):
