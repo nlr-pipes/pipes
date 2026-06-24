@@ -1,7 +1,7 @@
 # ADR 0009 — Pipeline Viewer
 
 **Date:** 2026-06-12
-**Updated:** 2026-06-15 (×2), 2026-06-16, 2026-06-17
+**Updated:** 2026-06-15 (×2), 2026-06-16, 2026-06-17, 2026-06-24
 **Status:** Accepted
 
 ---
@@ -137,7 +137,7 @@ record — there is no duplication.
 ### 3. Pipeline View
 
 **URL:** `GET /project/<pk>/pipeline/`
-**View:** `pipes.family.views.project.ProjectPipelineView`
+**View:** `pipes.myspace.views.project.ProjectPipelineView`
 **Template:** `project/project-pipeline.html`
 **URL name:** `entity_pipeline`
 
@@ -184,7 +184,7 @@ RBAC: Viewer (min_level=1) on the project entity.
 
 ### 4. Pipeline Data API
 
-Three endpoints, all in `pipes/family/apis/`:
+Three endpoints, all in `pipes/myspace/apis/`:
 
 ```
 GET  /api/pipeline/<project_pk>/
@@ -251,7 +251,7 @@ full `toObject()` result via `POST /api/pipeline/<project_pk>/save/`.
 `has_data: true` means `DiagramRecord.data` is populated — load directly into ReactFlow
 via `setNodes` / `setEdges` / `setViewport`.
 
-The API is in `pipes/family/apis/` because the data is driven by the project entity graph
+The API is in `pipes/myspace/apis/` because the data is driven by the project entity graph
 and family membership, not the generic diagram editor.
 
 RBAC: Viewer (min_level=1) on the project entity for GET; Contributor (min_level=2)
@@ -474,7 +474,7 @@ entity graph — only layout positions and metadata field values are writable.
 # Web
 GET  /project/<pk>/pipeline/                    → ProjectPipelineView
 
-# API (in pipes/family/apis/)
+# API (in pipes/myspace/apis/)
 GET  /api/pipeline/<project_pk>/                → Load nodes + edges + layout
 POST /api/pipeline/<project_pk>/save/            → Save full ReactFlow toObject() JSON
 POST /api/pipeline/metadata/<entity_pk>/        → Save entity metadata
@@ -540,7 +540,7 @@ class Meta:
 - Diagram state saves on explicit Save button click (canvas toolbar). An unsaved-changes
   indicator appears after any drag or interaction. Metadata edits in the attribute panel
   also save on explicit Save button click. Auto-save strategy is deferred to a future ADR.
-- `pipes/family/apis/` owns the pipeline API — not `pipes/diagram/apis/` — because the
+- `pipes/myspace/apis/` owns the pipeline API — not `pipes/diagram/apis/` — because the
   data is driven by the project entity graph.
 - A second Webpack entry point (`pipeline.js`) is added. Only the pipeline page loads it.
 - Phase 2 (edit mode: add/remove nodes and edges) is explicitly deferred to a future ADR.

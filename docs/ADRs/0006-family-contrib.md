@@ -1,7 +1,7 @@
 # ADR 0006 — Family and Contrib Validators
 
 **Date:** 2026-05-19
-**Updated:** 2026-06-09, 2026-06-11, 2026-06-18, 2026-06-23
+**Updated:** 2026-06-09, 2026-06-11, 2026-06-18, 2026-06-23 (×2), 2026-06-24
 **Status:** Accepted
 
 ---
@@ -145,7 +145,7 @@ The `name` value is stable and must not be renamed once deployed.
       {"kind": "model",          "label": "Tool",      "label_plural": "Tools"},
       {"kind": "model_run",      "label": "Tool Run",  "label_plural": "Tool Runs"},
       {"kind": "dataset",        "label": "Dataset",   "label_plural": "Datasets"},
-      {"kind": "catalog_model",  "label": "Model",     "label_plural": "Models"},
+      {"kind": "catalog_model",  "label": "Tool",      "label_plural": "Tools"},
       {"kind": "catalog_dataset","label": "Dataset",   "label_plural": "Datasets"}
     ]
   }

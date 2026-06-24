@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-06-18
-**Updated:** 2026-06-18
+**Updated:** 2026-06-18, 2026-06-24
 
 ---
 
@@ -41,8 +41,8 @@ The following views all read `self.request.session.get('active_family', 'default
 
 | View | Location | Filter applied to |
 |---|---|---|
-| `ProjectListView` | `pipes/family/views/project/` | `Entity` (family + kind='project') |
-| `ProjectMilestoneListView` | `pipes/family/views/project/` | `Entity` (family + kind='project') |
+| `ProjectListView` | `pipes/myspace/views/` | `Entity` (family + kind='project') |
+| `ProjectMilestoneListView` | `pipes/myspace/views/` | `Entity` (family + kind='project') |
 | `MyspaceView` | `pipes/myspace/views/` | `Entity` (family + kind='project') |
 | `ConfigRecordListView` | `pipes/config/views/` | `ConfigRecord.family` (MySpace section only) |
 | `DiagramRecordListView` | `pipes/diagram/views/` | `DiagramRecord.family` |

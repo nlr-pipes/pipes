@@ -1,7 +1,7 @@
 # ADR 0010 — Project Run Viewer
 
 **Date:** 2026-06-15
-**Updated:** 2026-06-16, 2026-06-17
+**Updated:** 2026-06-16, 2026-06-17, 2026-06-24
 **Status:** Accepted
 
 ---
@@ -157,7 +157,7 @@ created or edited via the diagram UI (read-only in Phase 1).
 
 **URL:** `GET /project/<project_pk>/runs/<run_pk>/`
 **URL name:** `project_run_detail`
-**View:** `pipes.family.views.project.ProjectRunDetailView`
+**View:** `pipes.myspace.views.project.ProjectRunDetailView`
 **Template:** `project/project-run-detail.html`
 
 The view extends `LoginRequiredMixin, TemplateView`:
@@ -200,7 +200,7 @@ panel with that model's metadata. Clicking the canvas background restores the ru
 
 ### 5. Project Run APIs
 
-Both APIs live in `pipes/family/apis/`, consistent with the pipeline API placement.
+Both APIs live in `pipes/myspace/apis/`, consistent with the pipeline API placement.
 
 #### `ProjectRunLoadAPI` — `GET /api/projectrun/<run_pk>/`
 
