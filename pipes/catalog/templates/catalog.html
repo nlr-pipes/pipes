@@ -102,9 +102,6 @@
                           <a href="{% url 'catalog_model_detail' entry.pk %}" class="catalog-entry-name text-decoration-none">
                             {{ entry.entity_version.metadata.name }}
                           </a>
-                          {% if entry.is_public %}
-                            <span class="catalog-public-badge">Public</span>
-                          {% endif %}
                         </div>
                         <div class="catalog-entry-meta d-flex gap-3 mt-1">
                           {% if entry.entity_version.metadata.type %}
@@ -115,7 +112,7 @@
                           {% endif %}
                           <span>
                             <i class="fa-regular fa-clock"></i>
-                            {{ entry.published_at|timesince }} ago
+                            {{ entry.created_at|timesince }} ago
                           </span>
                         </div>
                       </div>
@@ -160,9 +157,6 @@
                           <a href="{% url 'catalog_dataset_detail' entry.pk %}" class="catalog-entry-name text-decoration-none">
                             {{ entry.entity_version.metadata.name }}
                           </a>
-                          {% if entry.is_public %}
-                            <span class="catalog-public-badge">Public</span>
-                          {% endif %}
                         </div>
                         <div class="catalog-entry-meta d-flex gap-3 mt-1">
                           {% if entry.entity_version.metadata.version %}
@@ -179,7 +173,7 @@
                           {% endif %}
                           <span>
                             <i class="fa-regular fa-clock"></i>
-                            {{ entry.published_at|timesince }} ago
+                            {{ entry.created_at|timesince }} ago
                           </span>
                         </div>
                       </div>

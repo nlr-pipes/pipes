@@ -34,11 +34,6 @@
       <div>
         <div class="d-flex align-items-center gap-2 mb-1">
           <h4 class="mb-0 fw-semibold"><span class="text-muted fw-normal">[{{ kind_labels_singular.catalog_model|default:"Model" }}]</span> {{ meta.display_name|default:meta.name }}</h4>
-          {% if entry.is_public %}
-            <span class="catalog-public-badge">Public</span>
-          {% else %}
-            <span class="badge bg-secondary" style="font-size:0.7rem;">Private</span>
-          {% endif %}
         </div>
         {% if meta.description %}
           <p class="text-muted small mb-0">{{ meta.description }}</p>
@@ -199,12 +194,10 @@
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Info</h6>
         </div>
         <div class="card-body small">
-          <p class="text-muted mb-1">Published by</p>
-          <p class="mb-2">{% if entry.published_by %}{{ entry.published_by.get_full_name|default:entry.published_by.email }}{% else %}—{% endif %}</p>
-          <p class="text-muted mb-1">Published</p>
-          <p class="mb-2">{{ entry.published_at|date:"Y-m-d" }}</p>
-          <p class="text-muted mb-1">Catalog Version</p>
-          <p class="mb-0">{{ entry.catalog_version }}</p>
+          <p class="text-muted mb-1">Created by</p>
+          <p class="mb-2">{% if entry.created_by %}{{ entry.created_by.get_full_name|default:entry.created_by.email }}{% else %}—{% endif %}</p>
+          <p class="text-muted mb-1">Created</p>
+          <p class="mb-0">{{ entry.created_at|date:"Y-m-d" }}</p>
         </div>
       </div>
 
