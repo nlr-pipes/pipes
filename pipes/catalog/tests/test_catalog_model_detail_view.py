@@ -98,6 +98,7 @@ class CatalogModelDetailViewTest(TestCase):
         response = self.client.post(url)
         self.assertEqual(response.status_code, 302)
         self.assertFalse(CatalogItem.objects.filter(pk=item.pk).exists())
+        self.assertFalse(Entity.objects.filter(pk=e.pk).exists())
 
     def test_non_admin_cannot_delete(self):
         e, _, item = make_catalog_model_entry('nodelete')

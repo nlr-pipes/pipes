@@ -49,7 +49,16 @@ class ConfigSubmitAPI(APIView):
                         created_by=request.user, updated_by=request.user,
                         context_kind=kind,
                     )
-                    entity_pks = _ingest_catalog_items(validator, config_record, kind, family, request.user)
+                    # Resolve optional catalog target
+                    catalog = None
+                    catalog_pk = request.data.get('catalog', '')
+                    if catalog_pk:
+                        from pipes.catalog.models import Catalog
+                        try:
+                            catalog = Catalog.objects.get(pk=int(catalog_pk))
+                        except (Catalog.DoesNotExist, ValueError):
+                            catalog = None
+                    entity_pks = _ingest_catalog_items(validator, config_record, kind, family, request.user, catalog=catalog)
                 kind_label = 'model' if kind == 'catalog_model' else 'dataset'
                 return Response(
                     {'config_id': config_record.pk, 'catalog_items': entity_pks,

@@ -19,6 +19,7 @@ class CatalogModelDeleteView(LoginRequiredMixin, View):
         if not request.user.is_superuser and not user_has_role_on_object(request.user, entity, min_level=4):
             raise PermissionDenied
         with transaction.atomic():
+            # entry.delete() first to release the PROTECT FK on entity_version before entity.delete()
             entry.delete()
             entity.delete()
         return redirect(reverse('catalog_model_list'))
