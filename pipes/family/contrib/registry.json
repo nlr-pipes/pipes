@@ -27,7 +27,7 @@
       {"kind": "model",       "label": "Tool",     "label_plural": "Tools"},
       {"kind": "model_run",   "label": "Tool Run",   "label_plural": "Tool Runs"},
       {"kind": "dataset",        "label": "Dataset", "label_plural": "Datasets"},
-      {"kind": "catalog_model",  "label": "Model",   "label_plural": "Models"},
+      {"kind": "catalog_model",  "label": "Tool",   "label_plural": "Tools"},
       {"kind": "catalog_dataset","label": "Dataset", "label_plural": "Datasets"}
     ]
   }

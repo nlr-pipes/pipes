@@ -5,7 +5,7 @@ from pipes.catalog.models import CatalogEntry
 from pipes.domain.models import Entity
 
 
-def get_visible_entries(user, kind):
+def get_visible_catalog_entries(user, kind):
     """Return CatalogEntry queryset visible to user for the given entity kind."""
     public_q = Q(entity__kind=kind, is_public=True)
 

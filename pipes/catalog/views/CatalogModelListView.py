@@ -1,6 +1,6 @@
 from django.views.generic import TemplateView
 
-from pipes.catalog.utils import get_visible_entries
+from pipes.catalog.utils import get_visible_catalog_entries
 
 
 class CatalogModelListView(TemplateView):
@@ -12,7 +12,7 @@ class CatalogModelListView(TemplateView):
         active_type = self.request.GET.get('type', '').strip() or None
 
         items = list(
-            get_visible_entries(user, 'catalog_model').select_related('entity_version')
+            get_visible_catalog_entries(user, 'catalog_model').select_related('entity_version')
         )
 
         all_types = sorted(set(

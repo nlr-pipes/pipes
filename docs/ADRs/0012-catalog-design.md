@@ -220,3 +220,4 @@ GET  /catalog/configs/<id>/            → Catalog config update/submit
 - Sidebar Models link wired to `catalog_model_list`; Datasets link wired to `catalog_dataset_list`
 - `CatalogDatasetListView` at `/catalog/datasets/` with `?format=` server-side filter; `CatalogDatasetDetailView` full detail page with `CatalogDatasetDeleteView` (Admin only) — same pattern as model detail
 - "View all Datasets" button on catalog landing page wired to `catalog_dataset_list`
+- All catalog templates use `kind_labels.catalog_model` and `kind_labels.catalog_dataset` (not hardcoded strings) so labels adapt per family — on IFAC, `catalog_model` renders as "Tool"/"Tools"

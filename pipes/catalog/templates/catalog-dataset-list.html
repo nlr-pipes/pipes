@@ -11,7 +11,7 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
-      <li class="breadcrumb-item active" aria-current="page">Datasets</li>
+      <li class="breadcrumb-item active" aria-current="page">{{ kind_labels.catalog_dataset|default:"Datasets" }}</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
@@ -26,7 +26,7 @@
 
     <div class="d-flex align-items-center justify-content-between mb-3">
       <div>
-        <h1 class="h3 mb-1 fw-bold">Catalog Datasets</h1>
+        <h1 class="h3 mb-1 fw-bold">Catalog {{ kind_labels.catalog_dataset|default:"Datasets" }}</h1>
         <p class="text-muted small mb-0">
           {% if active_format %}
             {{ filtered_count }} dataset{{ filtered_count|pluralize }} matching <strong>{{ active_format }}</strong>
@@ -96,13 +96,13 @@
       {% else %}
         <div class="catalog-empty-state">
           <i class="fa-solid fa-database" style="font-size:4rem; opacity:0.2;"></i>
-          <p class="fw-semibold mt-3 mb-1">No catalog datasets found</p>
+          <p class="fw-semibold mt-3 mb-1">No catalog {{ kind_labels.catalog_dataset|default:"datasets" }} found</p>
           <p class="small">
             {% if active_format %}
-              No datasets match the format <strong>{{ active_format }}</strong>.
-              <a href="{% url 'catalog_dataset_list' %}">View all datasets</a>
+              No {{ kind_labels.catalog_dataset|default:"datasets" }} match the format <strong>{{ active_format }}</strong>.
+              <a href="{% url 'catalog_dataset_list' %}">View all {{ kind_labels.catalog_dataset|default:"datasets" }}</a>
             {% else %}
-              No catalog datasets have been published yet.
+              No catalog {{ kind_labels.catalog_dataset|default:"datasets" }} have been published yet.
             {% endif %}
           </p>
         </div>
