@@ -5,7 +5,6 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from pipes.catalog.models import CatalogEntry
 from pipes.config.models import ConfigRecord
 from pipes.config.parser import parse_config_content
 from pipes.config.views.ConfigRecordUpdateView import _ingest_catalog_entries

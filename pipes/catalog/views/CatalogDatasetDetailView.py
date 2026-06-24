@@ -10,7 +10,7 @@ class CatalogDatasetDetailView(LoginRequiredMixin, View):
     def get(self, request, pk, *args, **kwargs):
         entry = get_object_or_404(
             get_visible_catalog_entries(request.user, 'catalog_dataset').select_related(
-                'entity', 'entity_version', 'published_by'
+                'entity', 'entity_version', 'created_by'
             ),
             pk=pk,
         )

@@ -9,7 +9,7 @@ from django.views import View
 
 from pipes.access.models import AccessRole, UserResourceBinding
 from pipes.access.utils import collaborators_context, user_has_role_on_object
-from pipes.catalog.models import CatalogEntry
+from pipes.catalog.models import CatalogItem
 from pipes.config.models import ConfigRecord
 from pipes.config.parser import parse_config_content
 from pipes.config.views.ConfigRecordListView import _section_from_request
@@ -21,7 +21,7 @@ VALID_FORMATS = ('TOML', 'JSON', 'YAML')
 
 
 def _ingest_catalog_entries(validator, record, kind, family, user):
-    """Create Entity + EntityVersion + CatalogEntry for each validated catalog item.
+    """Create Entity + EntityVersion + CatalogItem for each validated catalog item.
 
     Returns list of created Entity PKs.
     """
@@ -42,9 +42,9 @@ def _ingest_catalog_entries(validator, record, kind, family, user):
             metadata=instance.model_dump(mode='json'),
             is_current=True, created_by=user,
         )
-        CatalogEntry.objects.create(
+        CatalogItem.objects.create(
             entity=entity, entity_version=ev,
-            catalog_version=1, is_public=False, published_by=user,
+            created_by=user,
         )
         if admin_role:
             UserResourceBinding.objects.get_or_create(
@@ -421,11 +421,10 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                     record.save(update_fields=['status'])
 
                     if record.is_catalog:
-                        CatalogEntry.objects.create(
+                        CatalogItem.objects.create(
                             entity=project_entity,
                             entity_version=EntityVersion.objects.get(entity=project_entity, is_current=True),
-                            catalog_version=1,
-                            published_by=request.user,
+                            created_by=request.user,
                         )
 
                     total = 1 + len(vd['project_runs']) + len(vd['models']) + len(vd['teams'])

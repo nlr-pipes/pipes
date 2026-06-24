@@ -2,37 +2,90 @@ from django.contrib.auth.models import User
 from django.db import models
 
 
-class CatalogEntry(models.Model):
+class CatalogItem(models.Model):
     entity = models.ForeignKey(
         'domain.Entity',
         on_delete=models.CASCADE,
-        related_name='catalog_entries',
+        related_name='catalog_items',
         verbose_name='Entity',
     )
     entity_version = models.ForeignKey(
         'domain.EntityVersion',
         on_delete=models.PROTECT,
-        related_name='catalog_entries',
+        related_name='catalog_items',
         verbose_name='Entity Version',
     )
-    catalog_version = models.PositiveIntegerField(verbose_name='Catalog Version')
-    is_public = models.BooleanField(default=False, verbose_name='Is Public')
-    published_at = models.DateTimeField(auto_now_add=True, verbose_name='Published At')
-    published_by = models.ForeignKey(
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Created At')
+    created_by = models.ForeignKey(
         User,
         null=True,
         on_delete=models.SET_NULL,
         related_name='+',
-        verbose_name='Published By',
+        verbose_name='Created By',
     )
     note = models.TextField(blank=True, verbose_name='Note')
 
     class Meta:
-        verbose_name = 'Catalog Entry'
-        verbose_name_plural = 'Catalog Entries'
-        db_table = 'pipes_catalog_entries'
-        unique_together = [('entity', 'catalog_version')]
-        ordering = ['entity', '-catalog_version']
+        verbose_name = 'Catalog Item'
+        verbose_name_plural = 'Catalog Items'
+        db_table = 'pipes_catalog_items'
+        ordering = ['-created_at']
 
     def __str__(self):
-        return f"{self.entity} (catalog v{self.catalog_version}){' [Public]' if self.is_public else ''}"
+        return str(self.entity)
+
+
+class Catalog(models.Model):
+    name = models.CharField(max_length=256, verbose_name='Name')
+    description = models.TextField(blank=True, verbose_name='Description')
+    is_public = models.BooleanField(default=False, verbose_name='Is Public')
+    items = models.ManyToManyField(
+        CatalogItem,
+        blank=True,
+        related_name='catalogs',
+        verbose_name='Items',
+    )
+    created_by = models.ForeignKey(
+        User,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name='Created By',
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Created At')
+
+    class Meta:
+        verbose_name = 'Catalog'
+        verbose_name_plural = 'Catalogs'
+        db_table = 'pipes_catalogs'
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+class CatalogGroup(models.Model):
+    catalog = models.ForeignKey(
+        Catalog,
+        on_delete=models.CASCADE,
+        related_name='groups',
+        verbose_name='Catalog',
+    )
+    name = models.CharField(max_length=256, verbose_name='Name')
+    description = models.TextField(blank=True, verbose_name='Description')
+    order = models.PositiveIntegerField(default=0, verbose_name='Order')
+    items = models.ManyToManyField(
+        CatalogItem,
+        blank=True,
+        related_name='catalog_groups',
+        verbose_name='Items',
+    )
+
+    class Meta:
+        verbose_name = 'Catalog Group'
+        verbose_name_plural = 'Catalog Groups'
+        db_table = 'pipes_catalog_groups'
+        ordering = ['catalog', 'order', 'name']
+
+    def __str__(self):
+        return f"{self.catalog.name} / {self.name}"
