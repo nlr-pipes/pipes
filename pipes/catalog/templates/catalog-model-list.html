@@ -1,2 +1,108 @@
 {% extends "base.html" %}
-{% block content %}Models list stub{% endblock %}
+{% load static %}
+
+{% block title %}Catalog Models | PIPES{% endblock title %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Models</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "catalog-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+  <div class="m-3">
+
+    <div class="d-flex align-items-center justify-content-between mb-4">
+      <div>
+        <h1 class="h3 mb-1 fw-bold">Catalog Models</h1>
+        <p class="text-muted small mb-0">
+          {% if active_type %}
+            {{ filtered_count }} model{{ filtered_count|pluralize }} matching <strong>{{ active_type }}</strong>
+            &mdash; <a href="{% url 'catalog_model_list' %}">clear filter</a>
+          {% else %}
+            {{ total_count }} model{{ total_count|pluralize }} published
+          {% endif %}
+        </p>
+      </div>
+    </div>
+
+    <div class="catalog-list-layout">
+
+      {# Filter sidebar #}
+      <div class="catalog-filter-sidebar">
+        <div class="catalog-filter-title">Filter by Type</div>
+        <a href="{% url 'catalog_model_list' %}"
+           class="catalog-filter-link {% if not active_type %}active{% endif %}">
+          All
+        </a>
+        {% for type_val in all_types %}
+          <a href="{% url 'catalog_model_list' %}?type={{ type_val|urlencode }}"
+             class="catalog-filter-link {% if active_type == type_val %}active{% endif %}">
+            {{ type_val }}
+          </a>
+        {% endfor %}
+      </div>
+
+      {# Card grid #}
+      <div class="catalog-card-grid">
+        {% if entries %}
+          {% for entry in entries %}
+            {% with meta=entry.entity_version.metadata %}
+            {% with type_val=meta.type|default:"" %}
+            <a href="{% url 'catalog_model_detail' entry.pk %}" class="catalog-model-card">
+              <div class="catalog-card-avatar">
+                <i class="fa-solid fa-cubes"></i>
+              </div>
+              <div>
+                <div class="catalog-card-name">
+                  {{ meta.display_name|default:meta.name }}
+                </div>
+                {% if type_val %}
+                  <span class="catalog-type-badge mt-1
+                    {% if 'capacity' in type_val|lower %}badge-blue
+                    {% elif 'demand' in type_val|lower or 'load' in type_val|lower %}badge-green
+                    {% elif 'production' in type_val|lower or 'cost' in type_val|lower %}badge-orange
+                    {% else %}badge-gray{% endif %}">
+                    {{ type_val }}
+                  </span>
+                {% endif %}
+              </div>
+              {% if meta.description %}
+                <div class="catalog-card-description">{{ meta.description }}</div>
+              {% endif %}
+              {% if entry.is_public %}
+                <span class="catalog-public-badge">Public</span>
+              {% endif %}
+            </a>
+            {% endwith %}{% endwith %}
+          {% endfor %}
+        {% else %}
+          <div class="catalog-empty-state">
+            <i class="fa-solid fa-cubes" style="font-size:4rem; opacity:0.2;"></i>
+            <p class="fw-semibold mt-3 mb-1">No catalog models found</p>
+            <p class="small">
+              {% if active_type %}
+                No models match the type <strong>{{ active_type }}</strong>.
+                <a href="{% url 'catalog_model_list' %}">View all models</a>
+              {% else %}
+                No catalog models have been published yet.
+              {% endif %}
+            </p>
+          </div>
+        {% endif %}
+      </div>
+
+    </div>
+  </div>
+{% endblock content %}

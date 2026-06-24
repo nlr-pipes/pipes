@@ -4,7 +4,7 @@
   </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
-      <a href="#" class="nav-link disabled" title="{{ kind_labels.model|default:'Models' }}" data-bs-toggle="tooltip" data-bs-placement="right">
+      <a href="{% url 'catalog_model_list' %}" class="nav-link {% if request.resolver_match.url_name == 'catalog_model_list' or request.resolver_match.url_name == 'catalog_model_detail' %}active{% endif %}" title="{{ kind_labels.model|default:'Models' }}" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-cubes"></i><span class="nav-label">{{ kind_labels.model|default:"Models" }}</span>
       </a>
     </li>
