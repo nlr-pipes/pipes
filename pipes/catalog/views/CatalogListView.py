@@ -1,4 +1,5 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db.models import Count
 from django.views.generic import TemplateView
 
 from pipes.catalog.utils import get_visible_catalogs
@@ -14,10 +15,11 @@ class CatalogListView(LoginRequiredMixin, TemplateView):
         if view_mode not in ('list', 'grid'):
             view_mode = 'list'
 
-        catalogs = list(get_visible_catalogs(user).prefetch_related('items', 'groups'))
-        for cat in catalogs:
-            cat.total_items = cat.items.count()
-            cat.total_groups = cat.groups.count()
+        catalogs = list(
+            get_visible_catalogs(user)
+            .annotate(total_items=Count('items', distinct=True), total_groups=Count('groups', distinct=True))
+            .select_related('created_by')
+        )
 
         context['catalogs'] = catalogs
         context['total_count'] = len(catalogs)
