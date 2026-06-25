@@ -31,7 +31,7 @@
         <p class="text-muted small mb-0">
           {% if active_type %}
             {{ filtered_count }} model{{ filtered_count|pluralize }} matching <strong>{{ active_type }}</strong>
-            &mdash; <a href="{% url 'catalog_model_list' %}">clear filter</a>
+            &mdash; <a href="{% url 'catalog_model_list' %}?view={{ view_mode }}">clear filter</a>
           {% else %}
             {{ total_count }} model{{ total_count|pluralize }} published
           {% endif %}
@@ -150,7 +150,7 @@
         <p class="small">
           {% if active_type %}
             No {{ kind_labels.catalog_model|default:"models" }} match the type <strong>{{ active_type }}</strong>.
-            <a href="{% url 'catalog_model_list' %}">View all {{ kind_labels.catalog_model|default:"models" }}</a>
+            <a href="{% url 'catalog_model_list' %}?view={{ view_mode }}">View all {{ kind_labels.catalog_model|default:"models" }}</a>
           {% else %}
             No catalog {{ kind_labels.catalog_model|default:"models" }} have been published yet.
           {% endif %}

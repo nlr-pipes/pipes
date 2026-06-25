@@ -31,7 +31,7 @@
         <p class="text-muted small mb-0">
           {% if active_format %}
             {{ filtered_count }} dataset{{ filtered_count|pluralize }} matching <strong>{{ active_format }}</strong>
-            &mdash; <a href="{% url 'catalog_dataset_list' %}">clear filter</a>
+            &mdash; <a href="{% url 'catalog_dataset_list' %}?view={{ view_mode }}">clear filter</a>
           {% else %}
             {{ total_count }} dataset{{ total_count|pluralize }} published
           {% endif %}
@@ -157,7 +157,7 @@
         <p class="small">
           {% if active_format %}
             No {{ kind_labels.catalog_dataset|default:"datasets" }} match the format <strong>{{ active_format }}</strong>.
-            <a href="{% url 'catalog_dataset_list' %}">View all {{ kind_labels.catalog_dataset|default:"datasets" }}</a>
+            <a href="{% url 'catalog_dataset_list' %}?view={{ view_mode }}">View all {{ kind_labels.catalog_dataset|default:"datasets" }}</a>
           {% else %}
             No catalog {{ kind_labels.catalog_dataset|default:"datasets" }} have been published yet.
           {% endif %}
