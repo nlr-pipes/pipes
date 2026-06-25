@@ -10,6 +10,9 @@ class CatalogModelListView(TemplateView):
         context = super().get_context_data(**kwargs)
         user = self.request.user
         active_type = self.request.GET.get('type', '').strip() or None
+        view_mode = self.request.GET.get('view', 'grid')
+        if view_mode not in ('list', 'grid'):
+            view_mode = 'grid'
 
         items = list(
             get_visible_catalog_items(user, 'catalog_model').select_related('entity_version')
@@ -38,4 +41,5 @@ class CatalogModelListView(TemplateView):
         context['active_type'] = active_type
         context['total_count'] = total_count
         context['filtered_count'] = len(entries)
+        context['view_mode'] = view_mode
         return context

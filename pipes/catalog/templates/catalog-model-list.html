@@ -5,6 +5,7 @@
 
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myspace.css' %}">
 {% endblock extra_styles %}
 
 {% block sub_nav %}
@@ -36,18 +37,30 @@
           {% endif %}
         </p>
       </div>
+      <div class="btn-group btn-group-sm" role="group" aria-label="View mode">
+        <a href="?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}view=grid"
+           class="btn {% if view_mode == 'grid' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+           title="Grid view">
+          <i class="fa-solid fa-table-cells"></i>
+        </a>
+        <a href="?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}view=list"
+           class="btn {% if view_mode == 'list' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+           title="List view">
+          <i class="fa-solid fa-list"></i>
+        </a>
+      </div>
     </div>
 
-    {# Filter bar — horizontal, above the grid #}
+    {# Filter bar #}
     {% if all_types %}
     <div class="catalog-filter-bar mb-4">
       <span class="catalog-filter-bar-label">Filter by Type</span>
-      <a href="{% url 'catalog_model_list' %}"
+      <a href="{% url 'catalog_model_list' %}?view={{ view_mode }}"
          class="catalog-filter-pill {% if not active_type %}active{% endif %}">
         All
       </a>
       {% for type_val in all_types %}
-        <a href="{% url 'catalog_model_list' %}?type={{ type_val|urlencode }}"
+        <a href="{% url 'catalog_model_list' %}?type={{ type_val|urlencode }}&view={{ view_mode }}"
            class="catalog-filter-pill {% if active_type == type_val %}active{% endif %}">
           {{ type_val }}
         </a>
@@ -55,9 +68,51 @@
     </div>
     {% endif %}
 
-    {# Card grid #}
-    <div class="catalog-card-grid">
-      {% if entries %}
+    {% if entries %}
+
+      {% if view_mode == 'list' %}
+      {# List view #}
+      <div class="table-responsive">
+        <table class="table k-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Type</th>
+              <th>Description</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for entry in entries %}
+            {% with meta=entry.entity_version.metadata %}
+            {% with type_val=meta.type|default:"" %}
+            <tr>
+              <td>
+                <a href="{% url 'catalog_model_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a>
+              </td>
+              <td>
+                {% if type_val %}
+                  <span class="catalog-type-badge
+                    {% if 'capacity' in type_val|lower %}badge-blue
+                    {% elif 'demand' in type_val|lower or 'load' in type_val|lower %}badge-green
+                    {% elif 'production' in type_val|lower or 'cost' in type_val|lower %}badge-orange
+                    {% else %}badge-gray{% endif %}">
+                    {{ type_val }}
+                  </span>
+                {% else %}—{% endif %}
+              </td>
+              <td class="text-muted">{{ meta.description|default:"—"|truncatechars:80 }}</td>
+              <td class="text-muted">{{ entry.created_at|date:"Y-m-d" }}</td>
+            </tr>
+            {% endwith %}{% endwith %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% else %}
+      {# Grid view (default) #}
+      <div class="catalog-card-grid">
         {% for entry in entries %}
           {% with meta=entry.entity_version.metadata %}
           {% with type_val=meta.type|default:"" %}
@@ -85,21 +140,23 @@
           </a>
           {% endwith %}{% endwith %}
         {% endfor %}
-      {% else %}
-        <div class="catalog-empty-state">
-          <i class="fa-solid fa-cube" style="font-size:4rem; opacity:0.2;"></i>
-          <p class="fw-semibold mt-3 mb-1">No catalog {{ kind_labels.catalog_model|default:"models" }} found</p>
-          <p class="small">
-            {% if active_type %}
-              No {{ kind_labels.catalog_model|default:"models" }} match the type <strong>{{ active_type }}</strong>.
-              <a href="{% url 'catalog_model_list' %}">View all {{ kind_labels.catalog_model|default:"models" }}</a>
-            {% else %}
-              No catalog {{ kind_labels.catalog_model|default:"models" }} have been published yet.
-            {% endif %}
-          </p>
-        </div>
+      </div>
       {% endif %}
-    </div>
+
+    {% else %}
+      <div class="catalog-empty-state">
+        <i class="fa-solid fa-cube" style="font-size:4rem; opacity:0.2;"></i>
+        <p class="fw-semibold mt-3 mb-1">No catalog {{ kind_labels.catalog_model|default:"models" }} found</p>
+        <p class="small">
+          {% if active_type %}
+            No {{ kind_labels.catalog_model|default:"models" }} match the type <strong>{{ active_type }}</strong>.
+            <a href="{% url 'catalog_model_list' %}">View all {{ kind_labels.catalog_model|default:"models" }}</a>
+          {% else %}
+            No catalog {{ kind_labels.catalog_model|default:"models" }} have been published yet.
+          {% endif %}
+        </p>
+      </div>
+    {% endif %}
 
   </div>
 </div>
