@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Catalog Datasets | PIPES{% endblock title %}
+{% block title %}Dataset Catalog | PIPES{% endblock title %}
 
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myspace.css' %}">
 {% endblock extra_styles %}
 
 {% block sub_nav %}
@@ -36,18 +37,30 @@
           {% endif %}
         </p>
       </div>
+      <div class="btn-group btn-group-sm" role="group" aria-label="View mode">
+        <a href="?{% if active_format %}format={{ active_format|urlencode }}&{% endif %}view=grid"
+           class="btn {% if view_mode == 'grid' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+           title="Grid view">
+          <i class="fa-solid fa-table-cells"></i>
+        </a>
+        <a href="?{% if active_format %}format={{ active_format|urlencode }}&{% endif %}view=list"
+           class="btn {% if view_mode == 'list' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+           title="List view">
+          <i class="fa-solid fa-list"></i>
+        </a>
+      </div>
     </div>
 
-    {# Filter bar — horizontal, above the grid #}
+    {# Filter bar #}
     {% if all_formats %}
     <div class="catalog-filter-bar mb-4">
       <span class="catalog-filter-bar-label">Filter by Format</span>
-      <a href="{% url 'catalog_dataset_list' %}"
+      <a href="{% url 'catalog_dataset_list' %}?view={{ view_mode }}"
          class="catalog-filter-pill {% if not active_format %}active{% endif %}">
         All
       </a>
       {% for fmt_val in all_formats %}
-        <a href="{% url 'catalog_dataset_list' %}?format={{ fmt_val|urlencode }}"
+        <a href="{% url 'catalog_dataset_list' %}?format={{ fmt_val|urlencode }}&view={{ view_mode }}"
            class="catalog-filter-pill {% if active_format == fmt_val %}active{% endif %}">
           {{ fmt_val }}
         </a>
@@ -55,9 +68,53 @@
     </div>
     {% endif %}
 
-    {# Card grid #}
-    <div class="catalog-card-grid">
-      {% if entries %}
+    {% if entries %}
+
+      {% if view_mode == 'list' %}
+      {# List view #}
+      <div class="table-responsive">
+        <table class="table k-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Format</th>
+              <th>Description</th>
+              <th>Version</th>
+              <th>Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for entry in entries %}
+            {% with meta=entry.entity_version.metadata %}
+            {% with fmt_val=meta.data_format|default:"" %}
+            <tr>
+              <td>
+                <a href="{% url 'catalog_dataset_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a>
+              </td>
+              <td>
+                {% if fmt_val %}
+                  <span class="catalog-type-badge
+                    {% if fmt_val|lower == 'parquet' or fmt_val|lower == 'hdf5' %}badge-blue
+                    {% elif fmt_val|lower == 'csv' or fmt_val|lower == 'tsv' %}badge-green
+                    {% elif fmt_val|lower == 'netcdf' or fmt_val|lower == 'zarr' %}badge-orange
+                    {% else %}badge-gray{% endif %}">
+                    {{ fmt_val }}
+                  </span>
+                {% else %}—{% endif %}
+              </td>
+              <td class="text-muted">{{ meta.description|default:"—"|truncatechars:80 }}</td>
+              <td class="text-muted">{% if meta.version %}v{{ meta.version }}{% else %}—{% endif %}</td>
+              <td class="text-muted">{{ entry.created_at|date:"Y-m-d" }}</td>
+            </tr>
+            {% endwith %}{% endwith %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% else %}
+      {# Grid view (default) #}
+      <div class="catalog-card-grid">
         {% for entry in entries %}
           {% with meta=entry.entity_version.metadata %}
           {% with fmt_val=meta.data_format|default:"" %}
@@ -90,21 +147,23 @@
           </a>
           {% endwith %}{% endwith %}
         {% endfor %}
-      {% else %}
-        <div class="catalog-empty-state">
-          <i class="fa-solid fa-database" style="font-size:4rem; opacity:0.2;"></i>
-          <p class="fw-semibold mt-3 mb-1">No catalog {{ kind_labels.catalog_dataset|default:"datasets" }} found</p>
-          <p class="small">
-            {% if active_format %}
-              No {{ kind_labels.catalog_dataset|default:"datasets" }} match the format <strong>{{ active_format }}</strong>.
-              <a href="{% url 'catalog_dataset_list' %}">View all {{ kind_labels.catalog_dataset|default:"datasets" }}</a>
-            {% else %}
-              No catalog {{ kind_labels.catalog_dataset|default:"datasets" }} have been published yet.
-            {% endif %}
-          </p>
-        </div>
+      </div>
       {% endif %}
-    </div>
+
+    {% else %}
+      <div class="catalog-empty-state">
+        <i class="fa-solid fa-database" style="font-size:4rem; opacity:0.2;"></i>
+        <p class="fw-semibold mt-3 mb-1">No catalog {{ kind_labels.catalog_dataset|default:"datasets" }} found</p>
+        <p class="small">
+          {% if active_format %}
+            No {{ kind_labels.catalog_dataset|default:"datasets" }} match the format <strong>{{ active_format }}</strong>.
+            <a href="{% url 'catalog_dataset_list' %}">View all {{ kind_labels.catalog_dataset|default:"datasets" }}</a>
+          {% else %}
+            No catalog {{ kind_labels.catalog_dataset|default:"datasets" }} have been published yet.
+          {% endif %}
+        </p>
+      </div>
+    {% endif %}
 
   </div>
 </div>
