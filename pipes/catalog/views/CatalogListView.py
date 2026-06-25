@@ -6,7 +6,7 @@ from pipes.catalog.utils import get_visible_catalogs
 
 
 class CatalogListView(LoginRequiredMixin, TemplateView):
-    template_name = "catalog-catalog-list.html"
+    template_name = "catalog-list.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

@@ -10,9 +10,9 @@ class CatalogDatasetListView(TemplateView):
         context = super().get_context_data(**kwargs)
         user = self.request.user
         active_format = self.request.GET.get('format', '').strip() or None
-        view_mode = self.request.GET.get('view', 'grid')
+        view_mode = self.request.GET.get('view', 'list')
         if view_mode not in ('list', 'grid'):
-            view_mode = 'grid'
+            view_mode = 'list'
 
         items = list(
             get_visible_catalog_items(user, 'catalog_dataset').select_related('entity_version')

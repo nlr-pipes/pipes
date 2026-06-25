@@ -10,9 +10,9 @@ class CatalogModelListView(TemplateView):
         context = super().get_context_data(**kwargs)
         user = self.request.user
         active_type = self.request.GET.get('type', '').strip() or None
-        view_mode = self.request.GET.get('view', 'grid')
+        view_mode = self.request.GET.get('view', 'list')
         if view_mode not in ('list', 'grid'):
-            view_mode = 'grid'
+            view_mode = 'list'
 
         items = list(
             get_visible_catalog_items(user, 'catalog_model').select_related('entity_version')

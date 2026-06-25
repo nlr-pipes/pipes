@@ -112,17 +112,17 @@ class CatalogDatasetListViewTest(TestCase):
         self.assertEqual(names[0], 'apple')
         self.assertEqual(names[1], 'zebra')
 
-    def test_default_view_mode_is_grid(self):
+    def test_default_view_mode_is_list(self):
         self.client.force_login(self.user)
         response = self.client.get(self.url)
-        self.assertEqual(response.context['view_mode'], 'grid')
+        self.assertEqual(response.context["view_mode"], "list")
 
     def test_list_view_mode_from_query_param(self):
         self.client.force_login(self.user)
         response = self.client.get(self.url + '?view=list')
         self.assertEqual(response.context['view_mode'], 'list')
 
-    def test_invalid_view_mode_defaults_to_grid(self):
+    def test_invalid_view_mode_defaults_to_list(self):
         self.client.force_login(self.user)
         response = self.client.get(self.url + '?view=table')
-        self.assertEqual(response.context['view_mode'], 'grid')
+        self.assertEqual(response.context["view_mode"], "list")
