@@ -55,3 +55,34 @@ def get_visible_catalog_items(user, kind):
         Q(entity__pk__in=direct_entity_ids)
     )
     return base_qs.filter(visible_q).distinct()
+
+
+def get_visible_catalogs(user):
+    """Return Catalog queryset visible to user.
+
+    Visibility rules (OR):
+      1. Catalog.is_public=True
+      2. User has UserResourceBinding on the Catalog
+      3. User has GroupResourceBinding via group membership on the Catalog
+      4. User is superuser (sees all)
+    """
+    if user.is_superuser:
+        return Catalog.objects.all()
+
+    from pipes.access.models import GroupResourceBinding, UserResourceBinding
+
+    ct = ContentType.objects.get_for_model(Catalog)
+
+    direct_ids = UserResourceBinding.objects.filter(
+        user=user,
+        content_type=ct,
+    ).values_list('object_id', flat=True)
+
+    group_ids = GroupResourceBinding.objects.filter(
+        content_type=ct,
+        group__memberships__user=user,
+    ).values_list('object_id', flat=True)
+
+    return Catalog.objects.filter(
+        Q(is_public=True) | Q(pk__in=direct_ids) | Q(pk__in=group_ids)
+    ).distinct()

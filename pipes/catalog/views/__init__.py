@@ -1,4 +1,5 @@
 from .CatalogView import CatalogView
+from .CatalogListView import CatalogListView
 from .CatalogModelListView import CatalogModelListView
 from .CatalogModelDetailView import CatalogModelDetailView
 from .CatalogModelDeleteView import CatalogModelDeleteView

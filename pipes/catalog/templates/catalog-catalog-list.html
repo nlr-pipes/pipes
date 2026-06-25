@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Catalogs | PIPES{% endblock title %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item">
+        <a href="{% url 'catalog' %}">Catalog</a>
+      </li>
+      <li class="breadcrumb-item active" aria-current="page">Catalogs</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "catalog-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid">
+  <div class="d-flex justify-content-between align-items-center m-3 mb-4">
+    <div>
+      <h1 class="h3 mb-0">Catalogs</h1>
+      <p class="text-muted mb-0 small">{{ total_count }} catalog{{ total_count|pluralize }} visible to you</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+      <a href="?view=list" class="btn btn-sm {% if view_mode == 'list' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" title="List view">
+        <i class="fa-solid fa-list"></i>
+      </a>
+      <a href="?view=grid" class="btn btn-sm {% if view_mode == 'grid' %}btn-secondary{% else %}btn-outline-secondary{% endif %}" title="Grid view">
+        <i class="fa-solid fa-grid-2"></i>
+      </a>
+    </div>
+  </div>
+
+  {% if catalogs %}
+    {% if view_mode == 'grid' %}
+      <div class="row g-4 m-3">
+        {% for cat in catalogs %}
+          <div class="col-md-6 col-lg-4">
+            <div class="card h-100 shadow-sm border-0">
+              <div class="card-body">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                  <span class="catalog-entry-avatar avatar-model" style="width:2rem;height:2rem;font-size:0.85rem;">
+                    <i class="fa-solid fa-layer-group"></i>
+                  </span>
+                  <h5 class="mb-0 fw-semibold">{{ cat.name }}</h5>
+                  {% if cat.is_public %}
+                    <span class="badge bg-success ms-auto">Public</span>
+                  {% else %}
+                    <span class="badge bg-secondary ms-auto">Private</span>
+                  {% endif %}
+                </div>
+                {% if cat.description %}
+                  <p class="text-muted small mb-3">{{ cat.description }}</p>
+                {% endif %}
+                <div class="d-flex gap-3 small text-muted">
+                  <span><i class="fa-solid fa-box"></i> {{ cat.total_items }} item{{ cat.total_items|pluralize }}</span>
+                  <span><i class="fa-solid fa-folder"></i> {{ cat.total_groups }} group{{ cat.total_groups|pluralize }}</span>
+                </div>
+              </div>
+              <div class="card-footer bg-white border-0 pt-0">
+                <small class="text-muted">
+                  <i class="fa-regular fa-clock"></i> {{ cat.created_at|timesince }} ago
+                </small>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="m-3">
+        <div class="table-responsive">
+          <table class="table k-table">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Visibility</th>
+                <th scope="col">Items</th>
+                <th scope="col">Groups</th>
+                <th scope="col">Created</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for cat in catalogs %}
+                <tr>
+                  <td class="fw-semibold">{{ cat.name }}</td>
+                  <td>
+                    {% if cat.is_public %}
+                      <span class="badge bg-success">Public</span>
+                    {% else %}
+                      <span class="badge bg-secondary">Private</span>
+                    {% endif %}
+                  </td>
+                  <td>{{ cat.total_items }}</td>
+                  <td>{{ cat.total_groups }}</td>
+                  <td class="text-muted small">{{ cat.created_at|timesince }} ago</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="text-center py-5 m-3">
+      <i class="fa-solid fa-layer-group text-muted" style="font-size:4rem;"></i>
+      <p class="fw-semibold mt-3 mb-1">No catalogs available</p>
+      <p class="text-muted mb-0">Public catalogs and those shared with you will appear here.</p>
+    </div>
+  {% endif %}
+
+</div>
+{% endblock content %}
