@@ -1,35 +1,25 @@
 {% extends "base.html" %}
 
-{% block title %}
-  {{ page.title }} | PIPES
-{% endblock title %}
+{% block title %}{{ page.title }} | PIPES{% endblock title %}
 
 {% block left_sidebar %}
   {% include "docs-left-sidebar.html" %}
 {% endblock left_sidebar %}
 
 {% block content %}
-  <div class="container-fluid">
-    <div class="row">
-      <h1>
-        {{ page.title }}
-      </h1>
-
-      <!-- List of available schemas -->
-      <div class="schema-grid">
-        {% for schema in schema_info_list %}
-          <div class="schema-card">
-            <h3>
-              {{ schema.name }}
-            </h3>
-            <p>
-              {{ schema.description }}
-            </p>
-            <a href="{{ schema.url }}" class="btn-primary">View Schema</a>
-          </div>
+  <div class="container-fluid p-4">
+    <h1>{{ page.title }}</h1>
+    {{ page.content }}
+    {% for family, entries in schema_registry.items %}
+      <h3 class="mt-4">{{ family|title }}</h3>
+      <ul class="list-group mb-3">
+        {% for entry in entries %}
+          <li class="list-group-item">
+            <a href="{{ page.url }}{{ family }}/{{ entry.name }}/">{{ entry.name }}</a>
+            <span class="text-muted small ms-2">— {{ entry.file }}.py</span>
+          </li>
         {% endfor %}
-      </div>
-
-    </div>
+      </ul>
+    {% endfor %}
   </div>
 {% endblock content %}

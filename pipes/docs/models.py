@@ -7,15 +7,13 @@ from wagtail.blocks import RichTextBlock
 from wagtail.contrib.routable_page.models import RoutablePageMixin, path
 from wagtail.fields import StreamField
 from wagtail.models import Page, Orderable
-from wagtail.snippets.models import register_snippet
 from modelcluster.fields import ParentalKey
 from modelcluster.models import ClusterableModel
 
-from .registry import SCHEMA_REGISTRY
+from .schema_registry import SCHEMA_REGISTRY, get_schema_class
 from .utils import get_pydantic_model_schema_data
 
 
-@register_snippet
 class DocsMenu(ClusterableModel):
     name = models.CharField(max_length=120)
     slug = models.SlugField(unique=True, help_text="Unique identifier for this menu.")
@@ -143,13 +141,6 @@ class FullDoc(ContextMixin, Page):
 
 
 class SchemaDoc(RoutablePageMixin, ContextMixin, Page):
-    """
-    The main page for schema documentation.
-
-    Supporting routes include:
-    - /schemas/
-    - /schemas/<schema_name>/
-    """
     template = "schema-doc-index-page.html"
     max_count = 1
 
@@ -169,37 +160,17 @@ class SchemaDoc(RoutablePageMixin, ContextMixin, Page):
 
     def get_context(self, request, *args, **kwargs):
         context = super().get_context(request, *args, **kwargs)
-
-        # Schema index data
-        context['schema_info_list'] = [
-            {
-                'name': name,
-                'display_name': registry['display_name'],
-                'description': registry['description'],
-                'url': self.url + f'{name}/',
-            }
-            for name, registry in SCHEMA_REGISTRY.items()
-        ]
+        context['schema_registry'] = SCHEMA_REGISTRY
         return context
 
-    @path('project/')
-    def project_schema(self, request):
-        return self._render_schema_page(request, 'project')
-
-    @path('project_run/')
-    def project_run_schema(self, request):
-        return self._render_schema_page(request, 'project_run')
-
-    def _render_schema_page(self, request, schema_name):
-        if schema_name not in SCHEMA_REGISTRY:
+    @path('<str:family>/<str:class_name>/')
+    def schema_detail(self, request, family, class_name):
+        model_class = get_schema_class(family, class_name)
+        if model_class is None:
             raise Http404("Schema not found.")
-
-        registry = SCHEMA_REGISTRY[schema_name]
-        pydantic_model = registry['pydantic_model']
-
         context = self.get_context(request)
-        context['schema_name'] = schema_name
-        context['schema_data'] = get_pydantic_model_schema_data(pydantic_model)
-
+        context['family'] = family
+        context['class_name'] = class_name
+        context['schema_data'] = get_pydantic_model_schema_data(model_class)
         return render(request, 'schema-doc-detail-page.html', context)
 
