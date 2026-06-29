@@ -20,12 +20,12 @@ class SideDocContextProcessorTest(TestCase):
         request.resolver_match = match
         return request
 
-    def test_returns_empty_dict_when_no_resolver_match(self):
+    def test_returns_minimal_dict_when_no_resolver_match(self):
         request = self.factory.get('/')
         request.user = self.user
         request.resolver_match = None
         result = side_doc_context(request)
-        self.assertEqual(result, {})
+        self.assertEqual(result, {'side_doc_pages': []})
 
     def test_returns_none_side_doc_when_no_binding(self):
         request = self._make_request('project_overview')
