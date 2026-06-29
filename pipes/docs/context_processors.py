@@ -10,7 +10,7 @@ def side_doc_context(request):
     resolver_match = getattr(request, 'resolver_match', None)
     view_name = getattr(resolver_match, 'view_name', None)
     if not view_name:
-        return {}
+        return {'side_doc_pages': []}
 
     binding = (
         ViewSideDocBinding.objects
