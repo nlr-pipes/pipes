@@ -62,7 +62,7 @@ pipes/
 │   ├── diagram/                # DiagramRecord model + ReactFlow editor view
 │   │   ├── templates/          # diagram-create.html
 │   │   └── views/              # DiagramRecordCreateView
-│   ├── docs/                   # Wagtail CMS documentation pages (served at /docs/)
+│   ├── docs/                   # Wagtail CMS docs (served at /docs/); HomeDoc/FullDoc/SideDoc/SchemaDoc page types; schema_registry.py auto-discovers Pydantic models; ViewSideDocBinding maps URL names → SideDoc; side_doc_context processor; inline superuser sidebar management via HTMX
 │   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + domain DB layer
 │   │   └── static/css/         # domain.css
 │   ├── family/                 # Family + FamilyKind DB models; family contrib packages; SetFamilyView
