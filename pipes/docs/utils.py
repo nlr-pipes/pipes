@@ -45,3 +45,16 @@ def get_pydantic_model_schema_data(pydantic_model):
         schema_data.append(row)
 
     return schema_data
+
+
+from django.urls import reverse, NoReverseMatch
+
+
+def _is_orphaned(binding) -> bool:
+    if binding is None:
+        return False
+    try:
+        reverse(binding.view_name)
+        return False
+    except NoReverseMatch:
+        return True

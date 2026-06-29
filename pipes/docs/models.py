@@ -122,6 +122,22 @@ class SideDoc(Page):
         db_table = 'pipes_docs_side'
 
 
+class ViewSideDocBinding(models.Model):
+    view_name = models.CharField(max_length=200, unique=True)
+    page = models.ForeignKey(
+        "SideDoc",
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="bindings",
+    )
+
+    class Meta:
+        db_table = "pipes_docs_view_sidedoc_binding"
+
+    def __str__(self):
+        return f"{self.view_name} → {self.page}"
+
+
 class FullDoc(ContextMixin, Page):
     template = "full-doc-page.html"
 
