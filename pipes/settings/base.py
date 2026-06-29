@@ -80,6 +80,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "pipes.family.context_processors.active_family_context",
+                "pipes.docs.context_processors.side_doc_context",
             ],
         },
     },
