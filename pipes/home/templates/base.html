@@ -36,7 +36,7 @@
       .right-sidebar-pre-collapsed #resize-handle { display: none; }
     </style>
   </head>
-  <body>
+  <body {% if request.user.is_superuser %}data-superuser="1"{% endif %}>
     {% if user.is_authenticated %}
       <!-- Header -->
       <header class="container-fluid">
@@ -318,6 +318,32 @@
     <script src="{% static 'vendor/bootstrap/js/bootstrap.min.js' %}"></script>
     <script src="{% static 'vendor/alpine.min.js' %}"></script>
     <script src="{% static 'vendor/htmx.min.js' %}"></script>
+    <script src="{% static 'vendor/Sortable.min.js' %}"></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        const itemsList = document.getElementById('left-sidebar-items');
+        if (itemsList && document.body.dataset.superuser === '1') {
+          Sortable.create(itemsList, {
+            handle: '.drag-handle',
+            animation: 150,
+            onEnd: function (evt) {
+              const items = [...itemsList.querySelectorAll('[data-item-id]')];
+              const order = items.map(el => el.dataset.itemId);
+              fetch('{% url "docs:left_item_reorder" %}', {
+                method: 'PATCH',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-CSRFToken': document.cookie.match(/csrftoken=([^;]+)/)[1],
+                },
+                body: JSON.stringify({ order }),
+              }).then(r => r.text()).then(html => {
+                itemsList.innerHTML = html;
+              });
+            },
+          });
+        }
+      });
+    </script>
     <script>
       document.addEventListener('DOMContentLoaded', function() {
         // Highlight active navigation link

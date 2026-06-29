@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 from wagtail.models import Page
 
-from pipes.docs.models import SideDoc, ViewSideDocBinding
+from pipes.docs.models import DocsMenu, DocsMenuItem, FullDoc, SideDoc, ViewSideDocBinding
 
 
 def create_side_doc(title="Test SideDoc"):
@@ -61,3 +61,71 @@ class RightSidebarBindingViewTest(TestCase):
         resp = self.client.get(reverse('docs:right_pages'))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'Test SideDoc')
+
+
+def create_full_doc(title="Full Doc 1"):
+    root = Page.objects.filter(depth=1).first()
+    if root is None:
+        root = Page.add_root(title="Root", slug="root")
+    page = root.add_child(instance=FullDoc(
+        title=title,
+        slug=title.lower().replace(' ', '-'),
+        content='[]',
+    ))
+    page.save_revision().publish()
+    return FullDoc.objects.get(pk=page.pk)
+
+
+def get_or_create_menu():
+    menu, _ = DocsMenu.objects.get_or_create(name='Main', defaults={'slug': 'main'})
+    return menu
+
+
+class LeftSidebarViewTest(TestCase):
+
+    def setUp(self):
+        self.superuser = User.objects.create_superuser('admin2', 'b@b.com', 'pass')
+        self.user = User.objects.create_user('regular2', password='pass')
+        self.full_doc = create_full_doc()
+        self.menu = get_or_create_menu()
+
+    def test_left_pages_requires_superuser(self):
+        self.client.login(username='regular2', password='pass')
+        resp = self.client.get(reverse('docs:left_pages'))
+        self.assertEqual(resp.status_code, 403)
+
+    def test_left_pages_returns_full_docs(self):
+        self.client.login(username='admin2', password='pass')
+        resp = self.client.get(reverse('docs:left_pages'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Full Doc 1')
+
+    def test_create_item_requires_superuser(self):
+        self.client.login(username='regular2', password='pass')
+        resp = self.client.post(reverse('docs:left_item_create'), {
+            'name': 'My Link',
+            'page_id': self.full_doc.pk,
+        })
+        self.assertEqual(resp.status_code, 403)
+
+    def test_create_item_adds_menu_item(self):
+        self.client.login(username='admin2', password='pass')
+        resp = self.client.post(reverse('docs:left_item_create'), {
+            'name': 'My Link',
+            'page_id': self.full_doc.pk,
+        })
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(DocsMenuItem.objects.filter(name='My Link').exists())
+
+    def test_delete_item_requires_superuser(self):
+        item = DocsMenuItem.objects.create(name='X', link=self.full_doc, page=self.menu)
+        self.client.login(username='regular2', password='pass')
+        resp = self.client.delete(reverse('docs:left_item_delete', args=[item.pk]))
+        self.assertEqual(resp.status_code, 403)
+
+    def test_delete_item_removes_menu_item(self):
+        item = DocsMenuItem.objects.create(name='X', link=self.full_doc, page=self.menu)
+        self.client.login(username='admin2', password='pass')
+        resp = self.client.delete(reverse('docs:left_item_delete', args=[item.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(DocsMenuItem.objects.filter(pk=item.pk).exists())

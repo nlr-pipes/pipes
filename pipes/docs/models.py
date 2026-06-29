@@ -68,11 +68,15 @@ class ContextMixin:
         context = self._set_sidebar_context(request, context)
 
         menu = DocsMenu.objects.first()
-        menuitems = {}
-        if menu:
-            for item in menu.menuitems.all():
-                menuitems[item.name] = item.link
+        menuitems = list(menu.menuitems.select_related('link').order_by('sort_order')) if menu else []
         context['menuitems'] = menuitems
+        context['schema_registry'] = SCHEMA_REGISTRY
+
+        if request.user.is_authenticated and request.user.is_superuser:
+            context['full_doc_pages'] = list(FullDoc.objects.filter(live=True).order_by('title'))
+        else:
+            context['full_doc_pages'] = []
+
         return context
 
     def _set_sidebar_context(self, request, context):

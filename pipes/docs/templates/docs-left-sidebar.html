@@ -1,32 +1,67 @@
+{% load wagtailcore_tags %}
+
 <div class="p-2 small">
-  <ul class="nav nav-pills flex-column">
 
-    {% for name, link in menuitems.items %}
-      <li class="nav-item mb-1">
-        <a href="{{ link.url }}" class="nav-link {% if page.slug == link.slug %}active{% endif %}">
-          <i class="fa-regular fa-file-lines me-2"></i>{{ name }}
-        </a>
-      </li>
-    {% endfor %}
-
+  {# FullDoc Links #}
+  <ul class="nav nav-pills flex-column" id="left-sidebar-items">
+    {% include "partials/left-sidebar-items.html" with menuitems=menuitems %}
   </ul>
+
+  {% if request.user.is_superuser %}
+    <div class="mt-2" x-data="{ open: false }">
+      <button class="btn btn-link btn-sm p-0 text-secondary" @click="open = !open">
+        <i class="fa-solid fa-plus me-1"></i>Add Link
+      </button>
+      <form
+        x-show="open"
+        hx-post="{% url 'docs:left_item_create' %}"
+        hx-target="#left-sidebar-items"
+        hx-swap="innerHTML"
+        class="mt-2"
+        @htmx:after-request="open = false"
+      >
+        {% csrf_token %}
+        <input type="text" name="name" placeholder="Link name" class="form-control form-control-sm mb-1" required>
+        <select name="page_id" class="form-select form-select-sm mb-1" required>
+          <option value="">— select page —</option>
+          {% for p in full_doc_pages %}
+            <option value="{{ p.pk }}">{{ p.title }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm btn-primary w-100">Add</button>
+      </form>
+    </div>
+  {% endif %}
 
   <hr class="my-4">
 
-  <h5 class="ps-3 mb-3 left-sidebar-section-title">
-    Schemas
-  </h5>
-  <ul class="nav nav-pills flex-column">
-    <li class="nav-item mb-1">
-      <a href="/docs/schemas/project/" class="nav-link {% if request.path == '/docs/schemas/project/' %}active{% endif %}">
-        <i class="fa-regular fa-rectangle-list me-2"></i>Project
-      </a>
-    </li>
-    <li class="nav-item mb-1">
-      <a href="/docs/schemas/phase/" class="nav-link {% if request.path == '/docs/schemas/phase/' %}active{% endif %}">
-        <i class="fa-regular fa-rectangle-list me-2"></i>Phase
-      </a>
-    </li>
-  </ul>
+  {# Schemas — auto-discovered, always visible #}
+  <h5 class="ps-3 mb-3 left-sidebar-section-title">Schemas</h5>
+
+  {% for family, entries in schema_registry.items %}
+    <div class="mb-2">
+      <button
+        class="btn btn-link btn-sm p-0 ps-2 text-secondary w-100 text-start"
+        data-bs-toggle="collapse"
+        data-bs-target="#schema-family-{{ family }}"
+      >
+        <i class="fa-solid fa-chevron-down me-1 small"></i>{{ family|title }}
+      </button>
+      <div class="collapse show" id="schema-family-{{ family }}">
+        <ul class="nav nav-pills flex-column ms-2 mt-1">
+          {% for entry in entries %}
+            <li class="nav-item mb-1">
+              <a
+                href="/docs/schemas/{{ family }}/{{ entry.name }}/"
+                class="nav-link {% if request.path == '/docs/schemas/'|add:family|add:'/'|add:entry.name|add:'/' %}active{% endif %}"
+              >
+                <i class="fa-regular fa-rectangle-list me-2"></i>{{ entry.name }}
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  {% endfor %}
 
 </div>
