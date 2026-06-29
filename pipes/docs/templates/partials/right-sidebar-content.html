@@ -9,7 +9,7 @@
 
 {% if side_doc_page %}
   <div class="p-3 small side-doc-content">
-    {{ side_doc_page.content }}
+    {% include_block side_doc_page.content %}
   </div>
 {% endif %}
 
