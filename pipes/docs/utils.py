@@ -1,3 +1,4 @@
+from django.urls import reverse, NoReverseMatch
 
 
 def _format_default_value(value):
@@ -45,9 +46,6 @@ def get_pydantic_model_schema_data(pydantic_model):
         schema_data.append(row)
 
     return schema_data
-
-
-from django.urls import reverse, NoReverseMatch
 
 
 def _is_orphaned(binding) -> bool:

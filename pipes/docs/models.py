@@ -128,10 +128,13 @@ class ViewSideDocBinding(models.Model):
         "SideDoc",
         on_delete=models.SET_NULL,
         null=True,
+        blank=True,
         related_name="bindings",
     )
 
     class Meta:
+        verbose_name = 'View SideDoc Binding'
+        verbose_name_plural = 'View SideDoc Bindings'
         db_table = "pipes_docs_view_sidedoc_binding"
 
     def __str__(self):
