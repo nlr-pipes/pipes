@@ -197,8 +197,13 @@
               <i id="right-sidebar-close-icon" class="fa-solid fa-circle-question"></i>
             </button>
           </div>
-          {% block right_sidebar %}
-          {% endblock right_sidebar %}
+          <div id="right-sidebar-body">
+            {% block right_sidebar %}
+              {% if side_doc_page or request.user.is_superuser %}
+                {% include "partials/right-sidebar-content.html" with side_doc_pages=side_doc_pages %}
+              {% endif %}
+            {% endblock right_sidebar %}
+          </div>
         </div>
         {% endif %}
 

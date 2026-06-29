@@ -1,0 +1,48 @@
+{% load wagtailcore_tags %}
+
+{% if side_doc_binding_orphaned and request.user.is_superuser %}
+  <div class="alert alert-warning mx-2 mt-2 small">
+    <i class="fa-solid fa-triangle-exclamation me-1"></i>
+    Orphaned binding: <code>{{ side_doc_view_name }}</code> — URL name no longer exists. Detach and reattach to fix.
+  </div>
+{% endif %}
+
+{% if side_doc_page %}
+  <div class="p-3 small side-doc-content">
+    {{ side_doc_page.content }}
+  </div>
+{% endif %}
+
+{% if request.user.is_superuser %}
+  <div class="p-2 border-top mt-auto">
+    <div class="small text-muted mb-1">
+      <i class="fa-solid fa-circle-question me-1"></i>Attach help page
+    </div>
+    <form
+      hx-post="{% url 'docs:right_binding_upsert' %}"
+      hx-target="#right-sidebar-body"
+      hx-swap="innerHTML"
+    >
+      {% csrf_token %}
+      <input type="hidden" name="view_name" value="{{ side_doc_view_name }}">
+      <select name="page_id" class="form-select form-select-sm mb-2">
+        <option value="">— select a page —</option>
+        {% for p in side_doc_pages %}
+          <option value="{{ p.pk }}" {% if side_doc_page.pk == p.pk %}selected{% endif %}>{{ p.title }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-sm btn-primary w-100">Attach</button>
+    </form>
+    {% if side_doc_page %}
+      <form
+        hx-delete="{% url 'docs:right_binding_delete' side_doc_view_name %}"
+        hx-target="#right-sidebar-body"
+        hx-swap="innerHTML"
+        class="mt-1"
+      >
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-danger w-100">Detach</button>
+      </form>
+    {% endif %}
+  </div>
+{% endif %}
