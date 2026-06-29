@@ -1,7 +1,7 @@
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
-from wagtail.models import Page, Site
+from wagtail.models import Page
 
 from pipes.docs.models import SideDoc, ViewSideDocBinding
 

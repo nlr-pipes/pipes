@@ -28,7 +28,7 @@
       <select name="page_id" class="form-select form-select-sm mb-2">
         <option value="">— select a page —</option>
         {% for p in side_doc_pages %}
-          <option value="{{ p.pk }}" {% if side_doc_page.pk == p.pk %}selected{% endif %}>{{ p.title }}</option>
+          <option value="{{ p.pk }}" {% if side_doc_page and side_doc_page.pk == p.pk %}selected{% endif %}>{{ p.title }}</option>
         {% endfor %}
       </select>
       <button type="submit" class="btn btn-sm btn-primary w-100">Attach</button>

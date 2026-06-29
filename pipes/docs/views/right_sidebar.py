@@ -12,7 +12,6 @@ class RightPagesView(View):
         pages = SideDoc.objects.filter(live=True).order_by('title')
         return render(request, 'partials/right-sidebar-content.html', {
             'side_doc_pages': pages,
-            'chooser_only': True,
         })
 
 
