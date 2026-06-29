@@ -1,25 +1,83 @@
 {% extends "base.html" %}
+{% load wagtailcore_tags %}
 
 {% block title %}{{ page.title }} | PIPES{% endblock title %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item active" aria-current="page">Schemas</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
 
 {% block left_sidebar %}
   {% include "docs-left-sidebar.html" %}
 {% endblock left_sidebar %}
 
 {% block content %}
-  <div class="container-fluid p-4">
-    <h1>{{ page.title }}</h1>
-    {{ page.content }}
-    {% for family, entries in schema_registry.items %}
-      <h3 class="mt-4">{{ family|title }}</h3>
-      <ul class="list-group mb-3">
-        {% for entry in entries %}
-          <li class="list-group-item">
-            <a href="{{ page.url }}{{ family }}/{{ entry.name }}/">{{ entry.name }}</a>
-            <span class="text-muted small ms-2">— {{ entry.file }}.py</span>
-          </li>
-        {% endfor %}
-      </ul>
-    {% endfor %}
+<div class="container-fluid px-4 my-4">
+
+  {# Page header #}
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <div class="flex-shrink-0 d-flex align-items-center justify-content-center rounded"
+         style="width:48px;height:48px;background:#e8f0fb;">
+      <i class="fa-solid fa-layer-group" style="color:#0079C2;font-size:1.3rem;"></i>
+    </div>
+    <div>
+      <h4 class="mb-0 fw-semibold">{{ page.title }}</h4>
+      <p class="text-muted small mb-0">Pydantic schemas auto-discovered from all family contrib packages</p>
+    </div>
   </div>
+
+  {# Optional CMS intro content #}
+  {% if page.content %}
+    <div class="mb-4 text-secondary small">
+      {% include_block page.content %}
+    </div>
+  {% endif %}
+
+  {# Schema groups by family #}
+  {% for family, entries in schema_registry.items %}
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-3">
+        <i class="fa-solid fa-folder-open" style="color:#0079C2;"></i>
+        <span class="fw-semibold">{{ family|title }}</span>
+        <span class="badge bg-secondary ms-auto">{{ entries|length }}</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="row g-0">
+          {% for entry in entries %}
+            <div class="col-12 col-md-6 col-xl-4">
+              <a href="{{ page.url }}{{ family }}/{{ entry.name }}/"
+                 class="d-flex align-items-center gap-3 px-3 py-3 text-decoration-none border-bottom border-end-md text-reset hover-bg"
+                 style="transition:background 0.1s;">
+                <div class="flex-shrink-0 d-flex align-items-center justify-content-center rounded"
+                     style="width:34px;height:34px;background:#f0f4fa;">
+                  <i class="fa-regular fa-rectangle-list" style="color:#0079C2;font-size:0.85rem;"></i>
+                </div>
+                <div class="overflow-hidden">
+                  <div class="fw-semibold text-truncate" style="font-size:0.9rem;">{{ entry.name }}</div>
+                  <div class="text-muted" style="font-size:0.75rem;">{{ entry.file }}.py</div>
+                </div>
+                <i class="fa-solid fa-chevron-right text-muted ms-auto fa-xs"></i>
+              </a>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  {% empty %}
+    <div class="text-center text-muted py-5">
+      <i class="fa-solid fa-folder-open fa-2x mb-3 d-block"></i>
+      No schemas discovered. Check that family contrib packages are installed.
+    </div>
+  {% endfor %}
+
+</div>
+
+<style>
+  .hover-bg:hover { background: #f8f9fa; }
+</style>
+
 {% endblock content %}
