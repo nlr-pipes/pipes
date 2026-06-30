@@ -1,5 +1,4 @@
 {% if chooser_only %}
-  {# Used by LeftPagesView to return full_doc list for the add-link form #}
   {% for p in full_doc_pages %}
     <option value="{{ p.pk }}">{{ p.title }}</option>
   {% endfor %}
@@ -10,19 +9,24 @@
       data-item-id="{{ item.pk }}"
     >
       {% if request.user.is_superuser %}
-        <span class="drag-handle me-1" style="cursor:grab">
+        <span class="drag-handle me-1 nav-label" style="cursor:grab">
           <i class="fa-solid fa-grip-vertical text-muted small"></i>
         </span>
       {% endif %}
-      <a href="{{ item.link.url }}" class="nav-link flex-grow-1 {% if page.slug == item.link.slug %}active{% endif %}">
-        <i class="fa-regular fa-file-lines me-2"></i>{{ item.name }}
+      <a href="{{ item.link.url }}"
+         class="nav-link flex-grow-1 {% if page.slug == item.link.slug %}active{% endif %}"
+         title="{{ item.name }}"
+         data-bs-toggle="tooltip"
+         data-bs-placement="right">
+        <i class="fa-regular fa-file-lines"></i><span class="nav-label">{{ item.name }}</span>
       </a>
       {% if request.user.is_superuser %}
         <button
-          class="btn btn-link btn-sm text-danger p-0 ms-1"
+          class="btn btn-link btn-sm text-danger p-0 ms-1 nav-label"
           hx-delete="{% url 'docs:left_item_delete' item.pk %}"
           hx-target="#left-sidebar-items"
           hx-swap="innerHTML"
+          hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
           aria-label="Remove"
         >
           <i class="fa-solid fa-xmark"></i>

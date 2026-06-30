@@ -1,0 +1,30 @@
+{% load wagtailcore_tags %}
+{% if value.type == "info" %}
+  {% with icon="fa-circle-info" bg="#e8f4fd" border="#0079C2" color="#0c5460" %}
+  <div class="d-flex gap-3 my-3 p-3 rounded" style="background:{{ bg }};border-left:4px solid {{ border }};">
+    <i class="fa-solid {{ icon }} mt-1 flex-shrink-0" style="color:{{ border }};"></i>
+    <div class="small" style="color:{{ color }};">{% include_block value.body %}</div>
+  </div>
+  {% endwith %}
+{% elif value.type == "tip" %}
+  {% with icon="fa-lightbulb" bg="#f0fdf4" border="#16a34a" color="#14532d" %}
+  <div class="d-flex gap-3 my-3 p-3 rounded" style="background:{{ bg }};border-left:4px solid {{ border }};">
+    <i class="fa-solid {{ icon }} mt-1 flex-shrink-0" style="color:{{ border }};"></i>
+    <div class="small" style="color:{{ color }};">{% include_block value.body %}</div>
+  </div>
+  {% endwith %}
+{% elif value.type == "warning" %}
+  {% with icon="fa-triangle-exclamation" bg="#fffbeb" border="#d97706" color="#78350f" %}
+  <div class="d-flex gap-3 my-3 p-3 rounded" style="background:{{ bg }};border-left:4px solid {{ border }};">
+    <i class="fa-solid {{ icon }} mt-1 flex-shrink-0" style="color:{{ border }};"></i>
+    <div class="small" style="color:{{ color }};">{% include_block value.body %}</div>
+  </div>
+  {% endwith %}
+{% elif value.type == "danger" %}
+  {% with icon="fa-circle-xmark" bg="#fef2f2" border="#dc2626" color="#7f1d1d" %}
+  <div class="d-flex gap-3 my-3 p-3 rounded" style="background:{{ bg }};border-left:4px solid {{ border }};">
+    <i class="fa-solid {{ icon }} mt-1 flex-shrink-0" style="color:{{ border }};"></i>
+    <div class="small" style="color:{{ color }};">{% include_block value.body %}</div>
+  </div>
+  {% endwith %}
+{% endif %}

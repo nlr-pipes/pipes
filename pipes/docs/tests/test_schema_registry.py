@@ -1,5 +1,5 @@
 from django.test import TestCase
-from pipes.docs.schema_registry import build_schema_registry, get_schema_class
+from pipes.docs.registry import build_schema_registry, get_schema_class
 
 
 class SchemaRegistryTest(TestCase):

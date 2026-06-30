@@ -1,4 +1,4 @@
-{% load wagtailcore_tags %}
+{% load wagtailcore_tags static %}
 
 {% if side_doc_binding_orphaned and request.user.is_superuser %}
   <div class="alert alert-warning mx-2 mt-2 small">
@@ -8,8 +8,14 @@
 {% endif %}
 
 {% if side_doc_page %}
-  <div class="p-3 small side-doc-content">
-    {% include_block side_doc_page.content %}
+  <div class="side-doc-body">
+    <div class="side-doc-title px-3 pt-3 pb-2 border-bottom d-flex align-items-center gap-2">
+      <i class="fa-regular fa-circle-question" style="color:#0079C2;font-size:0.8rem;flex-shrink:0;"></i>
+      <span class="fw-semibold text-truncate" style="font-size:0.82rem;color:#111827;">{{ side_doc_page.title }}</span>
+    </div>
+    <div class="p-3 side-doc-content">
+      {% include_block side_doc_page.content %}
+    </div>
   </div>
 {% endif %}
 

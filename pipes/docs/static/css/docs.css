@@ -1,0 +1,212 @@
+/* ─── Docs page layout ─────────────────────────────────────── */
+
+.docs-page {
+  max-width: 1100px;
+}
+
+/* ─── Page header ───────────────────────────────────────────── */
+
+.docs-page-header {
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 1.25rem;
+  margin-bottom: 2.5rem;
+}
+
+.docs-page-header .docs-page-icon {
+  width: 48px;
+  height: 48px;
+  background: #e8f0fb;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.docs-page-header .docs-page-icon i {
+  color: #0079C2;
+  font-size: 1.25rem;
+}
+
+.docs-page-header h1 {
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #111827;
+  margin: 0 0 0.2rem 0;
+}
+
+.docs-page-header .docs-page-meta {
+  font-size: 0.82rem;
+  color: #6b7280;
+}
+
+/* ─── Prose content ─────────────────────────────────────────── */
+
+.docs-content {
+  font-size: 0.9375rem;
+  line-height: 1.75;
+  color: #1f2937;
+}
+
+.docs-content p {
+  margin-bottom: 1rem;
+}
+
+/* Headings inside content get anchor-style left border */
+.docs-content h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #111827;
+  margin: 2rem 0 0.75rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.docs-content h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #1f2937;
+  margin: 1.5rem 0 0.5rem;
+}
+
+.docs-content h4 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #374151;
+  margin: 1.25rem 0 0.4rem;
+}
+
+/* Inline code */
+.docs-content code {
+  font-size: 0.85em;
+  background: #f3f4f6;
+  color: #111827;
+  border: 1px solid #e5e7eb;
+  border-radius: 3px;
+  padding: 0.1em 0.35em;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+/* Don't double-style code inside pre blocks */
+.docs-content pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
+/* Lists */
+.docs-content ul,
+.docs-content ol {
+  padding-left: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.docs-content li {
+  margin-bottom: 0.3rem;
+}
+
+/* Blockquote */
+.docs-content blockquote {
+  border-left: 3px solid #0079C2;
+  padding: 0.5rem 1rem;
+  margin: 1rem 0;
+  background: #f0f7ff;
+  border-radius: 0 4px 4px 0;
+  color: #374151;
+}
+
+/* Tables inside rich text */
+.docs-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+}
+
+.docs-content th,
+.docs-content td {
+  border: 1px solid #e5e7eb;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+
+.docs-content th {
+  background: #f9fafb;
+  font-weight: 600;
+  color: #374151;
+}
+
+/* Links */
+.docs-content a {
+  color: #0079C2;
+  text-decoration: none;
+}
+
+.docs-content a:hover {
+  text-decoration: underline;
+}
+
+/* Horizontal rule */
+.docs-content hr {
+  border: none;
+  border-top: 1px solid #e5e7eb;
+  margin: 2rem 0;
+}
+
+/* ─── Schema index card hover ───────────────────────────────── */
+
+.hover-bg:hover { background: #f8f9fa; }
+
+/* ─── Side-doc (right sidebar) ──────────────────────────────── */
+
+.side-doc-content {
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: #1f2937;
+}
+
+.side-doc-content h2 { font-size: 0.9rem; font-weight: 600; margin: 1.25rem 0 0.4rem; color: #111827; }
+.side-doc-content h3 { font-size: 0.85rem; font-weight: 600; margin: 1rem 0 0.35rem; color: #1f2937; }
+.side-doc-content h4 { font-size: 0.82rem; font-weight: 600; margin: 0.75rem 0 0.3rem; }
+
+.side-doc-content p { margin-bottom: 0.65rem; }
+
+.side-doc-content code {
+  font-size: 0.8em;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  border-radius: 3px;
+  padding: 0.1em 0.3em;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  color: #111827;
+}
+
+.side-doc-content pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+}
+
+.side-doc-content ul,
+.side-doc-content ol {
+  padding-left: 1.25rem;
+  margin-bottom: 0.65rem;
+}
+
+.side-doc-content li { margin-bottom: 0.2rem; }
+
+.side-doc-content a { color: #0079C2; text-decoration: none; }
+.side-doc-content a:hover { text-decoration: underline; }
+
+.side-doc-content blockquote {
+  border-left: 3px solid #0079C2;
+  padding: 0.35rem 0.75rem;
+  margin: 0.75rem 0;
+  background: #f0f7ff;
+  border-radius: 0 3px 3px 0;
+  color: #374151;
+}

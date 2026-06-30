@@ -1,0 +1,7 @@
+{% load wagtailimages_tags %}
+<figure class="my-4 text-center">
+  {% image value.image max-900x600 class="img-fluid rounded shadow-sm" %}
+  {% if value.caption %}
+    <figcaption class="text-muted small mt-2">{{ value.caption }}</figcaption>
+  {% endif %}
+</figure>

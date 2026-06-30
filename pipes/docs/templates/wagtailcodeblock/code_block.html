@@ -1,0 +1,10 @@
+{% load static %}
+<div class="code-block-wrapper my-3 position-relative">
+  <button class="btn btn-sm position-absolute top-0 end-0 m-2 px-2 py-1"
+          style="font-size:0.7rem;background:rgba(255,255,255,0.1);color:#adb5bd;border:1px solid rgba(255,255,255,0.15);z-index:1;"
+          onclick="(function(btn){var code=btn.closest('.code-block-wrapper').querySelector('code');navigator.clipboard.writeText(code.innerText).then(function(){btn.textContent='Copied!';setTimeout(function(){btn.innerHTML='<i class=\'fa-regular fa-copy\'></i>';},1500);});})(this)"
+          title="Copy code">
+    <i class="fa-regular fa-copy"></i>
+  </button>
+  <pre class="rounded mb-0" style="font-size:0.82rem;"><code class="language-{% if self.language == 'toml' %}ini{% else %}{{ self.language }}{% endif %}">{{ self.code }}</code></pre>
+</div>

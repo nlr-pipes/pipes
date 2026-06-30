@@ -393,14 +393,23 @@ header .rounded.logo-img {
 
 #left-sidebar.collapsed .nav-link {
   justify-content: center;
-  padding-left: 0;
-  padding-right: 0;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
   width: 40px !important;
   max-width: 40px !important;
 }
 
 #left-sidebar.collapsed .nav-link i {
   margin-right: 0;
+}
+
+/* Keep schema-entry collapse containers visible at icon width when collapsed */
+#left-sidebar.collapsed .collapse,
+#left-sidebar.collapsed .collapse.show {
+  display: block !important;
+  width: 40px !important;
+  max-width: 40px !important;
+  overflow: hidden;
 }
 
 /* Label: slides out smoothly */
@@ -582,4 +591,15 @@ header .rounded.logo-img {
 #left-sidebar .nav-link.active {
   background-color: #0079C2;
   color: #fff;
+}
+
+#left-sidebar .nav-link.schema-family-toggle,
+#left-sidebar .nav-link.schema-family-toggle:hover {
+  background-color: #f1f3f5 !important;
+  color: #333 !important;
+}
+
+#left-sidebar .nav-link.schema-family-toggle:hover {
+  background-color: #e8edf2 !important;
+  color: #0079C2 !important;
 }

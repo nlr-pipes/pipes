@@ -9,55 +9,69 @@
 
   {% if request.user.is_superuser %}
     <div class="mt-2" x-data="{ open: false }">
-      <button class="btn btn-link btn-sm p-0 text-secondary" @click="open = !open">
-        <i class="fa-solid fa-plus me-1"></i>Add Link
+      <button class="nav-link w-100 text-start text-secondary bg-transparent border-0"
+              style="padding:0.5rem 0.75rem;"
+              @click="open = !open"
+              title="Add Link"
+              data-bs-toggle="tooltip"
+              data-bs-placement="right">
+        <i class="fa-solid fa-plus"></i><span class="nav-label">Add Link</span>
       </button>
-      <form
-        x-show="open"
-        hx-post="{% url 'docs:left_item_create' %}"
-        hx-target="#left-sidebar-items"
-        hx-swap="innerHTML"
-        class="mt-2"
-        @htmx:after-request="open = false"
-      >
-        {% csrf_token %}
-        <input type="text" name="name" placeholder="Link name" class="form-control form-control-sm mb-1" required>
-        <select name="page_id" class="form-select form-select-sm mb-1" required>
-          <option value="">— select page —</option>
-          {% for p in full_doc_pages %}
-            <option value="{{ p.pk }}">{{ p.title }}</option>
-          {% endfor %}
-        </select>
-        <button type="submit" class="btn btn-sm btn-primary w-100">Add</button>
-      </form>
+      <div x-show="open" class="nav-label mt-1">
+        <form
+          hx-post="{% url 'docs:left_item_create' %}"
+          hx-target="#left-sidebar-items"
+          hx-swap="innerHTML"
+          @htmx:after-request="open = false; $el.reset()"
+        >
+          {% csrf_token %}
+          <input type="text" name="name" placeholder="Link name" class="form-control form-control-sm mb-1" required>
+          <select name="page_id" class="form-select form-select-sm mb-1" required>
+            <option value="">— select page —</option>
+            {% for p in full_doc_pages %}
+              <option value="{{ p.pk }}">{{ p.title }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn btn-sm btn-primary w-100">Add</button>
+        </form>
+      </div>
     </div>
   {% endif %}
 
-  <hr class="my-4">
+  <hr class="my-3">
 
-  {# Schemas — auto-discovered, always visible #}
-  <h5 class="ps-3 mb-3 left-sidebar-section-title">Schemas</h5>
+  {# Schemas section title — hidden when collapsed via CSS #}
+  <h5 class="ps-3 mb-2 left-sidebar-section-title">Schemas</h5>
 
   {% for family, entries in schema_registry.items %}
-    <div class="mb-2">
-      <button
-        class="btn btn-link btn-sm p-0 ps-2 text-secondary w-100 text-start"
-        data-bs-toggle="collapse"
-        data-bs-target="#schema-family-{{ family }}"
-      >
-        <i class="fa-solid fa-chevron-down me-1 small"></i>{{ family|title }}
-      </button>
+    <div class="mb-1">
+      {# Family toggle — icon-only when collapsed #}
+      <a class="nav-link schema-family-toggle d-flex align-items-center"
+         style="cursor:pointer;background:#f1f3f5;border-radius:4px;"
+         data-bs-toggle="collapse"
+         data-bs-target="#schema-family-{{ family }}"
+         title="{{ family|title }}">
+        <i class="fa-solid fa-folder-open"></i>
+        <span class="nav-label d-flex align-items-center gap-1">
+          {{ family|title }}
+          <i class="fa-solid fa-chevron-down fa-xs ms-1 text-muted"></i>
+        </span>
+      </a>
       <div class="collapse show" id="schema-family-{{ family }}">
-        <ul class="nav nav-pills flex-column ms-2 mt-1">
+        <ul class="nav nav-pills flex-column mt-0" style="border-left:2px solid #dee2e6;">
           {% for entry in entries %}
+            {% if entry.is_top_level %}
             <li class="nav-item mb-1">
               <a
                 href="/docs/schemas/{{ family }}/{{ entry.name }}/"
                 class="nav-link {% if request.path == '/docs/schemas/'|add:family|add:'/'|add:entry.name|add:'/' %}active{% endif %}"
-              >
-                <i class="fa-regular fa-rectangle-list me-2"></i>{{ entry.name }}
+                title="{{ entry.name }}"
+                data-bs-toggle="tooltip"
+                data-bs-placement="right">
+                <i class="fa-regular fa-rectangle-list"></i><span class="nav-label">{{ entry.name }}</span>
               </a>
             </li>
+            {% endif %}
           {% endfor %}
         </ul>
       </div>

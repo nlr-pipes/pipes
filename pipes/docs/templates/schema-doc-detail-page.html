@@ -1,5 +1,10 @@
 {% extends "base.html" %}
-{% load wagtailcore_tags %}
+{% load wagtailcore_tags static %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/docs.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/highlight/styles/github.min.css' %}">
+{% endblock extra_styles %}
 
 {% block title %}{{ class_name }} — Schema | PIPES{% endblock title %}
 
@@ -21,90 +26,35 @@
 <div class="container-fluid px-4 my-4">
 
   {# Page header #}
-  <div class="d-flex align-items-center gap-3 mb-4">
-    <div class="flex-shrink-0 d-flex align-items-center justify-content-center rounded"
-         style="width:48px;height:48px;background:#e8f0fb;">
-      <i class="fa-solid fa-rectangle-list" style="color:#0079C2;font-size:1.3rem;"></i>
+  <div class="docs-page-header d-flex align-items-center gap-3">
+    <div class="docs-page-icon">
+      <i class="fa-solid fa-rectangle-list"></i>
     </div>
     <div>
       <div class="d-flex align-items-center gap-2 mb-1">
-        <h4 class="mb-0 fw-semibold">{{ class_name }}</h4>
+        <h1 style="font-size:1.4rem;">{{ class_name }}</h1>
         <span class="badge rounded-pill text-bg-light border small fw-normal" style="font-size:0.7rem;">{{ family|title }}</span>
       </div>
-      <p class="text-muted small mb-0">
+      <div class="docs-page-meta">
         Pydantic schema — {{ schema_data|length }} field{{ schema_data|length|pluralize }}
-        &middot; defined in <code>family/contrib/{{ family }}/schemas/</code>
-      </p>
+        &middot; defined in <code style="font-size:0.8rem;">family/contrib/{{ family }}/schemas/{{ class_name }}</code>
+      </div>
     </div>
   </div>
 
   {# Optional page content from Wagtail CMS #}
   {% if page.content %}
-    <div class="mb-4 text-secondary small">
+    <div class="docs-content mb-4">
       {% include_block page.content %}
     </div>
   {% endif %}
 
-  {# Field table #}
-  <div class="card border-0 shadow-sm">
-    <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-3">
-      <i class="fa-solid fa-table-list" style="color:#0079C2;"></i>
-      <span class="fw-semibold">Fields</span>
-      <span class="badge bg-secondary ms-auto">{{ schema_data|length }}</span>
-    </div>
-    <div class="card-body p-0">
-      <table class="table table-bordered mb-0" style="font-size:0.875rem;">
-        <colgroup>
-          <col style="width:220px;">
-          <col style="width:35%;">
-          <col style="width:110px;">
-          <col style="width:160px;">
-        </colgroup>
-        <thead class="table-light">
-          <tr>
-            <th class="px-3 py-2 text-muted fw-semibold" style="font-size:0.75rem;letter-spacing:0.04em;">FIELD</th>
-            <th class="px-3 py-2 text-muted fw-semibold" style="font-size:0.75rem;letter-spacing:0.04em;">DESCRIPTION</th>
-            <th class="px-3 py-2 text-muted fw-semibold" style="font-size:0.75rem;letter-spacing:0.04em;">REQUIRED</th>
-            <th class="px-3 py-2 text-muted fw-semibold" style="font-size:0.75rem;letter-spacing:0.04em;">DEFAULT</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for row in schema_data %}
-            <tr>
-              <td class="px-3 py-2 align-middle">
-                <code class="fw-semibold" style="font-size:0.85rem;color:#1a1a2e;">{{ row.field_name }}</code>
-              </td>
-              <td class="px-3 py-2 align-middle text-secondary">
-                {% if row.description and row.description != "-" %}
-                  {{ row.description }}
-                {% else %}
-                  <span class="text-muted fst-italic">—</span>
-                {% endif %}
-              </td>
-              <td class="px-3 py-2 align-middle">
-                {% if row.required %}
-                  <span class="badge rounded-pill text-bg-danger" style="font-size:0.7rem;">required</span>
-                {% else %}
-                  <span class="badge rounded-pill text-bg-light border text-muted" style="font-size:0.7rem;">optional</span>
-                {% endif %}
-              </td>
-              <td class="px-3 py-2 align-middle">
-                {% if row.required %}
-                  <span class="text-muted fst-italic small">—</span>
-                {% else %}
-                  <code class="small text-secondary">{{ row.default_value }}</code>
-                {% endif %}
-              </td>
-            </tr>
-          {% empty %}
-            <tr>
-              <td colspan="4" class="px-3 py-4 text-center text-muted">No fields defined.</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
+  {# Field table — nested schemas are inlined in the TYPE column #}
+  {% include "partials/schema-field-table.html" with title=class_name schema_data=schema_data %}
 
 </div>
 {% endblock content %}
+
+{% block extra_scripts %}
+  {% include "partials/highlightjs-scripts.html" %}
+{% endblock extra_scripts %}

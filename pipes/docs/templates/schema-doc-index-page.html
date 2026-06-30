@@ -1,7 +1,12 @@
 {% extends "base.html" %}
-{% load wagtailcore_tags %}
+{% load wagtailcore_tags static %}
 
 {% block title %}{{ page.title }} | PIPES{% endblock title %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/docs.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/highlight/styles/github.min.css' %}">
+{% endblock extra_styles %}
 
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
@@ -19,20 +24,19 @@
 <div class="container-fluid px-4 my-4">
 
   {# Page header #}
-  <div class="d-flex align-items-center gap-3 mb-4">
-    <div class="flex-shrink-0 d-flex align-items-center justify-content-center rounded"
-         style="width:48px;height:48px;background:#e8f0fb;">
-      <i class="fa-solid fa-layer-group" style="color:#0079C2;font-size:1.3rem;"></i>
+  <div class="docs-page-header d-flex align-items-center gap-3">
+    <div class="docs-page-icon">
+      <i class="fa-solid fa-layer-group"></i>
     </div>
     <div>
-      <h4 class="mb-0 fw-semibold">{{ page.title }}</h4>
-      <p class="text-muted small mb-0">Pydantic schemas auto-discovered from all family contrib packages</p>
+      <h1>{{ page.title }}</h1>
+      <div class="docs-page-meta">Pydantic schemas auto-discovered from all family contrib packages</div>
     </div>
   </div>
 
   {# Optional CMS intro content #}
   {% if page.content %}
-    <div class="mb-4 text-secondary small">
+    <div class="docs-content mb-4">
       {% include_block page.content %}
     </div>
   {% endif %}
@@ -76,8 +80,8 @@
 
 </div>
 
-<style>
-  .hover-bg:hover { background: #f8f9fa; }
-</style>
-
 {% endblock content %}
+
+{% block extra_scripts %}
+  {% include "partials/highlightjs-scripts.html" %}
+{% endblock extra_scripts %}

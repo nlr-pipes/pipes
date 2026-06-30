@@ -6,5 +6,5 @@ class DocsConfig(AppConfig):
     name = "pipes.docs"
 
     def ready(self):
-        from pipes.docs import schema_registry
-        schema_registry.SCHEMA_REGISTRY.update(schema_registry.build_schema_registry())
+        from pipes.docs import registry
+        registry.SCHEMA_REGISTRY.update(registry.build_schema_registry())

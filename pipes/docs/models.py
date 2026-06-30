@@ -3,14 +3,15 @@ from django.http import Http404
 from django.shortcuts import render
 
 from wagtail.admin.panels import FieldPanel, InlinePanel, MultiFieldPanel, PageChooserPanel
-from wagtail.blocks import RichTextBlock
 from wagtail.contrib.routable_page.models import RoutablePageMixin, path
 from wagtail.fields import StreamField
 from wagtail.models import Page, Orderable
+
+from .blocks import ContentBlock
 from modelcluster.fields import ParentalKey
 from modelcluster.models import ClusterableModel
 
-from .schema_registry import SCHEMA_REGISTRY, get_schema_class
+from .registry import SCHEMA_REGISTRY, get_schema_class
 from .utils import get_pydantic_model_schema_data
 
 
@@ -82,6 +83,7 @@ class ContextMixin:
     def _set_sidebar_context(self, request, context):
         context['right_sidebar_expanded'] = False
         context['right_sidebar_toggle_icon_hidden'] = True
+        context['right_sidebar_hidden'] = True
 
         # Left sidebar collapsed for unauthenticated users
         if not request.user.is_authenticated:
@@ -93,9 +95,7 @@ class HomeDoc(ContextMixin, Page):
     max_count = 1
     template = "home-doc-page.html"
 
-    content = StreamField([
-        ('section', RichTextBlock()),
-    ])
+    content = StreamField(ContentBlock(), blank=True, use_json_field=True)
 
     content_panels = Page.content_panels + [
         FieldPanel('content', heading="Content"),
@@ -111,9 +111,7 @@ class HomeDoc(ContextMixin, Page):
 class SideDoc(Page):
     template = "side-doc-page.html"
 
-    content = StreamField([
-        ('section', RichTextBlock()),
-    ])
+    content = StreamField(ContentBlock(), blank=True, use_json_field=True)
 
     content_panels = Page.content_panels + [
         FieldPanel('content', heading="Content"),
@@ -148,9 +146,7 @@ class ViewSideDocBinding(models.Model):
 class FullDoc(ContextMixin, Page):
     template = "full-doc-page.html"
 
-    content = StreamField([
-        ('section', RichTextBlock()),
-    ])
+    content = StreamField(ContentBlock(), blank=True, use_json_field=True)
 
     content_panels = Page.content_panels + [
         FieldPanel('content', heading="Content"),
@@ -167,9 +163,7 @@ class SchemaDoc(RoutablePageMixin, ContextMixin, Page):
     template = "schema-doc-index-page.html"
     max_count = 1
 
-    content = StreamField([
-        ('section', RichTextBlock()),
-    ])
+    content = StreamField(ContentBlock(), blank=True, use_json_field=True)
 
     content_panels = Page.content_panels + [
         FieldPanel('content', heading="Content"),

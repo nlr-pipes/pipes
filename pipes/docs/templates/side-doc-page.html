@@ -1,10 +1,48 @@
-{% load wagtailcore_tags wagtailimages_tags %}
+{% extends "base.html" %}
+{% load wagtailcore_tags static %}
 
-<div>
-  <h1>
-    {{ page.title }}
-  </h1>
-  <div>
-    {{ page.content }}
+{% block title %}{{ page.title }} | PIPES Docs{% endblock title %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/docs.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/highlight/styles/github.min.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="/docs/">Docs</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ page.title }}</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "docs-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid px-4 my-4">
+  <div class="docs-page">
+
+    <div class="docs-page-header d-flex align-items-center gap-3">
+      <div class="docs-page-icon">
+        <i class="fa-regular fa-circle-question"></i>
+      </div>
+      <div>
+        <h1>{{ page.title }}</h1>
+        <div class="docs-page-meta">Help &amp; Reference</div>
+      </div>
+    </div>
+
+    <div class="docs-content">
+      {% include_block page.content %}
+    </div>
+
   </div>
 </div>
+{% endblock content %}
+
+{% block extra_scripts %}
+  {% include "partials/highlightjs-scripts.html" %}
+{% endblock extra_scripts %}

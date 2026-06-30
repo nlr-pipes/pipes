@@ -1,0 +1,7 @@
+{% if value.level == "h2" %}
+  <h2 class="mt-4 mb-2 fw-semibold" style="font-size:1.35rem;">{{ value.text }}</h2>
+{% elif value.level == "h3" %}
+  <h3 class="mt-3 mb-2 fw-semibold" style="font-size:1.15rem;">{{ value.text }}</h3>
+{% elif value.level == "h4" %}
+  <h4 class="mt-3 mb-2 fw-semibold" style="font-size:1rem;">{{ value.text }}</h4>
+{% endif %}

@@ -1,0 +1,11 @@
+<div class="d-flex align-items-center gap-2 my-3 px-3 py-2 rounded"
+     style="background:#1e1e2e;font-size:0.875rem;">
+  <span style="color:#6c757d;user-select:none;">$</span>
+  <code style="color:#e2e8f0;font-family:monospace;word-break:break-all;">{{ value.command }}</code>
+  <button class="btn btn-sm ms-auto p-0"
+          style="color:#6c757d;background:none;border:none;font-size:0.75rem;"
+          onclick="navigator.clipboard.writeText('{{ value.command|escapejs }}').then(() => { this.innerHTML='<i class=\'fa-solid fa-check\'></i>'; setTimeout(() => this.innerHTML='<i class=\'fa-regular fa-copy\'></i>', 1500); })"
+          title="Copy">
+    <i class="fa-regular fa-copy"></i>
+  </button>
+</div>
