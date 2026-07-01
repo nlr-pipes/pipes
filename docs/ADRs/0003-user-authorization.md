@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15, 2026-06-11
+**Updated:** 2026-05-15, 2026-06-11, 2026-06-30
 **Status:** Accepted
 
 ---
@@ -218,16 +218,23 @@ Context from `AccessGroupListView.get_context_data`: `manageable_group_ids` (set
 
 Role badges are color-coded: Admin=`#0079C2`, Editor=`#7DA544`, Contributor=`#00A3E4`, Viewer=`#626D72`.
 
-#### My Project Roles (`/access/roles/`, `/myspace/roles/`)
+#### My Roles (`/access/roles/`, `/myspace/roles/`, `/catalog/roles/`)
 
-`AccessRoleListView` shows all projects the requesting user has access to — via direct
-`UserResourceBinding` or via `GroupResourceBinding` through a group they belong to.
+`AccessRoleListView` is section-aware via `_section_from_request`. When accessed from the
+catalog section (`/catalog/roles/`), it renders catalog-specific roles; otherwise it shows
+project roles.
 
-Table: Project (merged `rowspan` across all its binding rows) | Access Group (group name linked to detail, or "Direct" badge) | Role (color-coded badge) | Description.
+**Project roles** (`/myspace/roles/`): shows all projects the requesting user has access to —
+via direct `UserResourceBinding` or via `GroupResourceBinding` through a group they belong to.
+Table: Project (merged `rowspan`) | Access Group (linked or "Direct" badge) | Role (color-coded badge) | Description.
+Context key: `project_groups` — list of `{project, rowspan, rows[{group, group_label, role, role_description}]}`.
+Only the active session family's project entities are shown.
 
-Even-numbered project groups are striped (`#f8f9fa`). Context key: `project_groups` — list of
-`{project, rowspan, rows}` where each row has `{group, group_label, role, role_description}`.
-Only `family='default'` project entities are shown.
+**Catalog roles** (`/catalog/roles/`): shows one card per `Catalog` the user has any binding on.
+Each card has a table with four columns: Scope | Access Group | My Role | Description.
+- Catalog-level rows: scope label "Catalog", bound access group, user's membership role
+- CatalogGroup-level rows (indented): scope = group name, bound access group, user's membership role
+Context key: `catalog_role_groups` — list of `{catalog, catalog_rows[{group, role}], cg_section[{catalog_group, rows[{group, role}]}]}`.
 
 #### Breadcrumb convention
 
