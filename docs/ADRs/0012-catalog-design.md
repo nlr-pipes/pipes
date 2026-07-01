@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-25
+**Updated:** 2026-06-30
 **Status:** Accepted
 
 ---
@@ -70,9 +70,9 @@ On creation, the creating user receives an `Admin` `UserResourceBinding` on the 
 
 #### `CatalogGroup`
 
-`CatalogGroup` is a display/organization grouping within a `Catalog`. It has no access role —
-access is determined entirely by the parent `Catalog`. It exists solely to support grouped
-display on the catalog landing page.
+`CatalogGroup` is an organization grouping within a `Catalog`. It is an RBAC target via
+`GroupResourceBinding` — access groups can be bound to a `CatalogGroup` to grant edit
+permissions scoped to that group's items, independent of other groups in the same catalog.
 
 ```python
 class CatalogGroup(models.Model):
@@ -88,6 +88,10 @@ A `CatalogGroup` is scoped to exactly one `Catalog`. A `CatalogItem` can belong 
 be in the parent `Catalog.items` — enforced at the application layer.
 
 Items in `Catalog.items` but in no `CatalogGroup` are displayed as ungrouped.
+
+CatalogGroup-level RBAC affects **editability only**, not visibility. Visibility is still
+determined at the `Catalog` level (see § 7). Bindings on `CatalogGroup` are managed via
+Django Admin (`GroupResourceBinding` with `content_type=CatalogGroup`).
 
 ---
 
@@ -164,16 +168,26 @@ Catalog items are created via the existing config intake flow (see ADR 0005):
 
 ### 6. Access Control
 
-`Catalog` is the RBAC target, using the same `GroupResourceBinding` / `UserResourceBinding`
-pattern as projects:
+Both `Catalog` and `CatalogGroup` are RBAC targets via `GroupResourceBinding`. Role resolution
+for a `CatalogItem` is performed by `get_user_role_on_catalog_item(user, catalog_item)` in
+`pipes/catalog/utils.py`, which returns the highest `AccessRole` across all sources:
+
+1. `GroupResourceBinding` on any `CatalogGroup` containing the item (group-scoped edit)
+2. `GroupResourceBinding` on any parent `Catalog` containing the item (catalog-wide access)
+3. `UserResourceBinding` on the underlying `Entity` (publisher auto-binding)
 
 | Binding | Meaning |
 |---------|---------|
 | `UserResourceBinding(user, Catalog, role=Admin)` | Auto-created on catalog creation |
 | `GroupResourceBinding(group, Catalog)` | Grants group members access to all items in the catalog; role from `GroupMembership.role` |
+| `GroupResourceBinding(group, CatalogGroup)` | Grants group members edit access to items in that group only; does not affect visibility |
 
 Adding items to a catalog or catalog group requires **Editor (level 3) or Admin (level 4)**
-on that catalog.
+on that catalog or group. Deleting a catalog item requires **Admin (level 4)** on the item's
+group, parent catalog, or underlying entity.
+
+`CatalogGroup` bindings are managed via Django Admin (`GroupResourceBinding` with
+`content_type=cataloggroup`).
 
 ---
 
@@ -229,7 +243,7 @@ Items in `Catalog.items` but in no `CatalogGroup` appear in an "Ungrouped" secti
 
 ---
 
-### 10. Catalog Container List View (`/catalog/catalogs/`)
+### 10. Catalog Container List View (`/catalogs/`)
 
 `CatalogListView` — authenticated-only (`LoginRequiredMixin`). Template: `catalog-list.html`.
 
@@ -265,24 +279,62 @@ Datasets / Dataset[pk].
 ### 13. Left Sidebar
 
 `catalog-left-sidebar.html` sections:
-- **My Catalog** — Catalogs (→ `catalog_list`); divider; Models (→ `catalog_model_list`)<sup>items</sup>; Datasets (→ `catalog_dataset_list`)<sup>items</sup>
+- **My Catalog** — Catalogs (→ `catalog_list`)
+- **My Items** — Models (→ `catalog_model_list`); Datasets (→ `catalog_dataset_list`)
 - **My Sources** — Configs (→ `catalog_config_record_list`)
-- **Settings** — Access Groups, Access Roles
+- **Settings** — Access Groups (→ `catalog_access_group_list`), Access Roles (→ `catalog_access_role_list`)
+
+### 14. Catalog Access Roles Page (`/catalog/roles/`)
+
+`AccessRoleListView` detects `section='catalog'` from the URL prefix and renders
+`catalog_role_groups` instead of `project_groups`. One card per `Catalog` the user has
+any binding on, with a table showing:
+- Catalog-level rows: scope "Catalog", bound access group name, user's membership role, role description
+- CatalogGroup-level rows (indented under the same card): scope = catalog group name, bound access group, role, description
+
+See ADR 0003 § My Roles for the full context data structure.
+
+### 15. CatalogCreateView (`/catalogs/create/`)
+
+Any authenticated user can create a catalog. Fields: `name` (required), `description`, `is_public`
+(checkbox, default False). On POST success: creates `Catalog`, creates
+`UserResourceBinding(user, catalog, role=Admin)` for creator, redirects to `catalog_detail/<pk>/`.
+Breadcrumb: `Catalogs / New Catalog`.
+
+### 16. CatalogDetailView (`/catalogs/<pk>/`)
+
+Visible to users who can see the catalog via `get_visible_catalogs()`.
+Two-column layout. Left col: Catalog Info card (read-only) + Groups & Items card (editable for
+Admin, read-only for others). Right col: Visibility card (Admin toggle), Collaborators panel
+(HTMX, via `CatalogAccessGroupAddView` / `CatalogAccessGroupRevokeView`), Record Info.
+The item picker is a Bootstrap modal with client-side JS search over `all_visible_items` loaded
+at page load. Breadcrumb: `Catalogs / Catalog[pk]`.
+
+### 17. CatalogUpdateView (`POST /catalogs/<pk>/update/`)
+
+Admin-only (403 otherwise). Commits all edits in one transaction: catalog metadata update,
+group deletions (items moved to ungrouped), group renames, new group creation, item M2M
+reconciliation. Redirects to `catalog_detail/<pk>/` with success flash message.
 
 ---
 
 ## URL Structure
 
 ```
-GET  /catalog/                         → CatalogView (landing page)
-GET  /catalog/catalogs/                → CatalogListView (list/grid toggle, default list)
-GET  /catalog/models/                  → CatalogModelListView (?type= filter, list/grid toggle, default list)
-GET  /catalog/models/<pk>/             → CatalogModelDetailView
-GET  /catalog/datasets/                → CatalogDatasetListView (?format= filter, list/grid toggle, default list)
-GET  /catalog/datasets/<pk>/           → CatalogDatasetDetailView
-GET  /catalog/configs/                 → Catalog ConfigRecord listing
-GET  /catalog/configs/create/          → Catalog config create (?kind=catalog_model|catalog_dataset)
-GET  /catalog/configs/<id>/            → Catalog config update/submit
+GET       /catalog/                            → CatalogView (landing page)              (catalog)
+GET       /catalogs/                           → CatalogListView                         (catalog_list)
+GET/POST  /catalogs/create/                    → CatalogCreateView                       (catalog_create)
+GET       /catalogs/<pk>/                      → CatalogDetailView                       (catalog_detail)
+POST      /catalogs/<pk>/update/               → CatalogUpdateView                       (catalog_update)
+POST      /catalogs/<pk>/access/add/           → CatalogAccessGroupAddView               (catalog_access_group_add)
+POST      /catalogs/<pk>/access/<gid>/revoke/  → CatalogAccessGroupRevokeView            (catalog_access_group_revoke)
+GET       /catalog/models/                     → CatalogModelListView (?type= filter)    (catalog_model_list)
+GET       /catalog/models/<pk>/                → CatalogModelDetailView                  (catalog_model_detail)
+GET       /catalog/datasets/                   → CatalogDatasetListView (?format= filter) (catalog_dataset_list)
+GET       /catalog/datasets/<pk>/              → CatalogDatasetDetailView                (catalog_dataset_detail)
+GET       /catalog/configs/                    → Catalog ConfigRecord listing
+GET       /catalog/configs/create/             → Catalog config create (?kind=catalog_model|catalog_dataset)
+GET       /catalog/configs/<id>/               → Catalog config update/submit
 ```
 
 ---

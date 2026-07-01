@@ -53,7 +53,7 @@ pipes/
 │   │
 │   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; `sync_roles` command; access-left-sidebar.html
 │   ├── accounts/               # User model, login/logout/register views, email backend, Cognito backend
-│   ├── catalog/                # CatalogItem + Catalog + CatalogGroup models; CatalogView at /catalog/; CatalogListView at /catalog/catalogs/; catalog.css; catalog-list.html; catalog-left-sidebar.html
+│   ├── catalog/                # CatalogItem + Catalog + CatalogGroup models; CatalogView at /catalog/; CatalogListView at /catalogs/; catalog.css; catalog-list.html; catalog-left-sidebar.html
 │   ├── config/                 # ConfigRecord model; TOML/JSON/YAML intake; state machine (DRAFT→VALIDATED→SUBMITTED)
 │   │   ├── apis/               # REST: ConfigSubmitAPI, ConfigValidateAPI
 │   │   ├── templatetags/       # config_tags.py — kind_label filter
@@ -62,7 +62,7 @@ pipes/
 │   ├── diagram/                # DiagramRecord model + ReactFlow editor view
 │   │   ├── templates/          # diagram-create.html
 │   │   └── views/              # DiagramRecordCreateView
-│   ├── docs/                   # Wagtail CMS docs (served at /docs/); HomeDoc/FullDoc/SideDoc/SchemaDoc page types; schema_registry.py auto-discovers Pydantic models; ViewSideDocBinding maps URL names → SideDoc; side_doc_context processor; inline superuser sidebar management via HTMX
+│   ├── docs/                   # Wagtail CMS docs (served at /docs/); HomeDoc/FullDoc/SideDoc/SchemaDoc page types; ContentBlock StreamField; docs.css shared stylesheet; registry.py auto-discovers Pydantic models (is_top_level); ViewSideDocBinding maps URL name/path → SideDoc; side_doc_context processor; highlight.js code blocks (atom-one-light, #f6f8fa bg) via wagtailcodeblock template override (resolved via TEMPLATES['DIRS']); right sidebar hidden on all doc pages; unauthenticated layout: narrow container + inline .docs-inline-sidebar; ViewSideDocBinding in Django Admin; inline superuser sidebar management via HTMX; superuser admin areas in .docs-admin-panel; schema field table uses flat <tr> rows for nested fields with left-rail indent
 │   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + domain DB layer
 │   │   └── static/css/         # domain.css
 │   ├── family/                 # Family + FamilyKind DB models; family contrib packages; SetFamilyView
