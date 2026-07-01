@@ -12,7 +12,7 @@ urlpatterns = [
     # Right sidebar
     path('sidebar/right/pages/', RightPagesView.as_view(), name='right_pages'),
     path('sidebar/right/binding/', RightBindingUpsertView.as_view(), name='right_binding_upsert'),
-    path('sidebar/right/binding/<str:view_name>/', RightBindingDeleteView.as_view(), name='right_binding_delete'),
+    path('sidebar/right/binding/<path:view_name>/', RightBindingDeleteView.as_view(), name='right_binding_delete'),
     # Left sidebar
     path('sidebar/left/pages/', LeftPagesView.as_view(), name='left_pages'),
     path('sidebar/left/items/', LeftItemCreateView.as_view(), name='left_item_create'),

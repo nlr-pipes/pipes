@@ -5,98 +5,94 @@
     <span class="badge bg-secondary ms-auto">{{ schema_data|length }}</span>
   </div>
   <div class="card-body p-0">
-    <table class="table table-bordered mb-0" style="font-size:0.875rem;">
+    <table class="table mb-0 schema-field-table">
       <colgroup>
-        <col style="width:190px;">
-        <col style="width:28%;">
+        <col style="width:220px;">
         <col>
-        <col style="width:110px;">
-        <col style="width:155px;">
+        <col style="width:130px;">
       </colgroup>
-      <thead class="table-light">
-        <tr>
-          <th class="px-3 py-2 text-muted fw-semibold" style="font-size:0.75rem;letter-spacing:0.04em;">FIELD</th>
-          <th class="px-3 py-2 text-muted fw-semibold" style="font-size:0.75rem;letter-spacing:0.04em;">DESCRIPTION</th>
-          <th class="px-3 py-2 text-muted fw-semibold" style="font-size:0.75rem;letter-spacing:0.04em;">TYPE / NESTED SCHEMA</th>
-          <th class="px-3 py-2 text-muted fw-semibold" style="font-size:0.75rem;letter-spacing:0.04em;">REQUIRED</th>
-          <th class="px-3 py-2 text-muted fw-semibold" style="font-size:0.75rem;letter-spacing:0.04em;">DEFAULT</th>
+      <thead>
+        <tr class="schema-field-thead">
+          <th class="px-4 py-2">FIELD</th>
+          <th class="px-4 py-2">DESCRIPTION</th>
+          <th class="px-4 py-2">DEFAULT</th>
         </tr>
       </thead>
       <tbody>
         {% for row in schema_data %}
-          <tr {% if row.nested_schema_fields %}class="align-top"{% endif %}>
-            <td class="px-3 py-2 align-middle">
-              <code class="fw-semibold" style="font-size:0.85rem;color:#1a1a2e;">{{ row.field_name }}</code>
+          {# ── Parent row ── #}
+          <tr class="schema-field-row {% if row.nested_schema_fields %}schema-field-has-children{% endif %}">
+            <td class="px-4 py-3">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <code class="schema-field-name">{{ row.field_name }}</code>
+                {% if row.required %}
+                  <span class="schema-badge-required">required</span>
+                {% else %}
+                  <span class="schema-badge-optional">optional</span>
+                {% endif %}
+              </div>
+              <div class="schema-field-type mt-1">
+                {% if row.nested_schema_name %}
+                  <i class="fa-solid fa-circle-nodes me-1" style="font-size:0.6rem;color:#94a3b8;"></i>{{ row.nested_schema_name }}
+                {% elif row.field_type %}
+                  {{ row.field_type }}
+                {% endif %}
+              </div>
             </td>
-            <td class="px-3 py-2 align-middle text-secondary">
+            <td class="px-4 py-3 schema-field-desc">
               {% if row.description and row.description != "-" %}
                 {{ row.description }}
               {% else %}
-                <span class="text-muted fst-italic">—</span>
+                <span class="fst-italic text-muted">—</span>
               {% endif %}
             </td>
-            <td class="px-3 py-2">
-              {% if row.nested_schema_fields %}
-                {# Inline mini-table for nested schema #}
-                <div class="mb-1">
-                  <span class="badge text-bg-light border fw-semibold" style="font-size:0.72rem;color:#0079C2;">
-                    <i class="fa-solid fa-layer-group me-1" style="font-size:0.65rem;"></i>{{ row.nested_schema_name }}
-                  </span>
-                </div>
-                <table class="table table-sm table-bordered mb-0" style="font-size:0.78rem;background:#f8f9ff;">
-                  <thead>
-                    <tr style="background:#eef1fb;">
-                      <th class="px-2 py-1 text-muted fw-semibold" style="font-size:0.7rem;letter-spacing:0.03em;width:130px;">FIELD</th>
-                      <th class="px-2 py-1 text-muted fw-semibold" style="font-size:0.7rem;letter-spacing:0.03em;">DESCRIPTION</th>
-                      <th class="px-2 py-1 text-muted fw-semibold" style="font-size:0.7rem;letter-spacing:0.03em;width:80px;">REQUIRED</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {% for nf in row.nested_schema_fields %}
-                      <tr>
-                        <td class="px-2 py-1">
-                          <code style="font-size:0.78rem;color:#1a1a2e;">{{ nf.field_name }}</code>
-                        </td>
-                        <td class="px-2 py-1 text-secondary">
-                          {% if nf.description and nf.description != "-" %}
-                            {{ nf.description }}
-                          {% else %}
-                            <span class="fst-italic text-muted">—</span>
-                          {% endif %}
-                        </td>
-                        <td class="px-2 py-1">
-                          {% if nf.required %}
-                            <span class="badge rounded-pill text-bg-danger" style="font-size:0.65rem;">req</span>
-                          {% else %}
-                            <span class="badge rounded-pill text-bg-light border text-muted" style="font-size:0.65rem;">opt</span>
-                          {% endif %}
-                        </td>
-                      </tr>
-                    {% endfor %}
-                  </tbody>
-                </table>
+            <td class="px-4 py-3">
+              {% if row.default_value == "—" %}
+                <span class="text-muted fst-italic" style="font-size:0.82rem;">—</span>
               {% else %}
-                <span class="text-muted" style="font-size:0.82rem;">—</span>
-              {% endif %}
-            </td>
-            <td class="px-3 py-2 align-middle">
-              {% if row.required %}
-                <span class="badge rounded-pill text-bg-danger" style="font-size:0.7rem;">required</span>
-              {% else %}
-                <span class="badge rounded-pill text-bg-light border text-muted" style="font-size:0.7rem;">optional</span>
-              {% endif %}
-            </td>
-            <td class="px-3 py-2 align-middle">
-              {% if row.required %}
-                <span class="text-muted fst-italic small">—</span>
-              {% else %}
-                <code class="small text-secondary">{{ row.default_value }}</code>
+                <code class="schema-default-value">{{ row.default_value }}</code>
               {% endif %}
             </td>
           </tr>
+
+          {# ── Nested child rows ── #}
+          {% if row.nested_schema_fields %}
+            {% for nf in row.nested_schema_fields %}
+              <tr class="schema-nested-row {% if not forloop.last %}schema-nested-row-mid{% else %}schema-nested-row-last{% endif %}">
+                <td class="py-2 schema-nested-field-cell">
+                  <div class="d-flex align-items-center gap-2">
+                    <code class="schema-nested-field-name">{{ nf.field_name }}</code>
+                    {% if nf.required %}
+                      <span class="schema-badge-required">required</span>
+                    {% else %}
+                      <span class="schema-badge-optional">optional</span>
+                    {% endif %}
+                  </div>
+                  {% if nf.field_type %}
+                    <div class="schema-field-type mt-1">{{ nf.field_type }}</div>
+                  {% endif %}
+                </td>
+                <td class="px-4 py-2 schema-field-desc" style="font-size:0.82rem;">
+                  {% if nf.description and nf.description != "-" %}
+                    {{ nf.description }}
+                  {% else %}
+                    <span class="fst-italic text-muted">—</span>
+                  {% endif %}
+                </td>
+                <td class="px-4 py-2">
+                  {% if nf.default_value == "—" %}
+                    <span class="text-muted fst-italic" style="font-size:0.82rem;">—</span>
+                  {% else %}
+                    <code class="schema-default-value">{{ nf.default_value }}</code>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          {% endif %}
+
         {% empty %}
           <tr>
-            <td colspan="5" class="px-3 py-4 text-center text-muted">No fields defined.</td>
+            <td colspan="3" class="px-4 py-5 text-center text-muted">No fields defined.</td>
           </tr>
         {% endfor %}
       </tbody>

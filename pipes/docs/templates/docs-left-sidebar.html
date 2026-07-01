@@ -8,16 +8,15 @@
   </ul>
 
   {% if request.user.is_superuser %}
-    <div class="mt-2" x-data="{ open: false }">
-      <button class="nav-link w-100 text-start text-secondary bg-transparent border-0"
-              style="padding:0.5rem 0.75rem;"
-              @click="open = !open"
-              title="Add Link"
-              data-bs-toggle="tooltip"
-              data-bs-placement="right">
-        <i class="fa-solid fa-plus"></i><span class="nav-label">Add Link</span>
+    <div class="mt-2 docs-admin-panel" x-data="{ open: false }">
+      <div class="docs-admin-panel-header">
+        <i class="fa-solid fa-shield-halved"></i> Admin
+      </div>
+      <button class="nav-link w-100 text-start bg-transparent border-0 docs-admin-action"
+              @click="open = !open">
+        <i class="fa-solid fa-plus"></i><span class="nav-label ms-1">Add Link</span>
       </button>
-      <div x-show="open" class="nav-label mt-1">
+      <div x-show="open" class="mt-1 px-1">
         <form
           hx-post="{% url 'docs:left_item_create' %}"
           hx-target="#left-sidebar-items"
@@ -40,8 +39,7 @@
 
   <hr class="my-3">
 
-  {# Schemas section title — hidden when collapsed via CSS #}
-  <h5 class="ps-3 mb-2 left-sidebar-section-title">Schemas</h5>
+  <h5 class="ps-3 mb-2 left-sidebar-section-title">Schema Reference</h5>
 
   {% for family, entries in schema_registry.items %}
     <div class="mb-1">
@@ -58,7 +56,7 @@
         </span>
       </a>
       <div class="collapse show" id="schema-family-{{ family }}">
-        <ul class="nav nav-pills flex-column mt-0" style="border-left:2px solid #dee2e6;">
+        <ul class="nav nav-pills flex-column mt-0">
           {% for entry in entries %}
             {% if entry.is_top_level %}
             <li class="nav-item mb-1">

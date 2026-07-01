@@ -5,7 +5,7 @@
 
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/docs.css' %}">
-  <link rel="stylesheet" href="{% static 'vendor/highlight/styles/github.min.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/highlight/styles/atom-one-light.min.css' %}">
 {% endblock extra_styles %}
 
 {% block sub_nav %}
@@ -18,13 +18,22 @@
 {% endblock sub_nav %}
 
 {% block left_sidebar %}
-  {% include "docs-left-sidebar.html" %}
+  {% if request.user.is_authenticated %}
+    {% include "docs-left-sidebar.html" %}
+  {% endif %}
 {% endblock left_sidebar %}
 
 {% block content %}
-<div class="container-fluid px-4 my-4">
-  <div class="docs-page">
+<div class="{{ docs_container_class }}">
+  {% if not request.user.is_authenticated %}
+  <div class="d-flex gap-4 align-items-start">
+    <div class="docs-inline-sidebar flex-shrink-0">
+      {% include "docs-left-sidebar.html" %}
+    </div>
+    <div class="flex-grow-1 min-width-0">
+  {% endif %}
 
+  <div class="docs-page">
     <div class="docs-page-header d-flex align-items-center gap-3">
       <div class="docs-page-icon">
         <i class="fa-regular fa-file-lines"></i>
@@ -40,12 +49,15 @@
         </div>
       </div>
     </div>
-
     <div class="docs-content">
       {% include_block page.content %}
     </div>
-
   </div>
+
+  {% if not request.user.is_authenticated %}
+    </div>
+  </div>
+  {% endif %}
 </div>
 {% endblock content %}
 

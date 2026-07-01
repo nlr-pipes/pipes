@@ -85,9 +85,11 @@ class ContextMixin:
         context['right_sidebar_toggle_icon_hidden'] = True
         context['right_sidebar_hidden'] = True
 
-        # Left sidebar collapsed for unauthenticated users
         if not request.user.is_authenticated:
-            context['left_sidebar_collapsed'] = True
+            context['left_sidebar_hidden'] = True
+            context['docs_container_class'] = 'container py-4'
+        else:
+            context['docs_container_class'] = 'container-fluid px-4 my-4'
         return context
 
 
