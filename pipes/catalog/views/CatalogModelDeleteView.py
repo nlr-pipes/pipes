@@ -5,19 +5,21 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views import View
 
-from pipes.access.utils import user_has_role_on_object
-from pipes.catalog.utils import get_visible_catalog_items
+from pipes.catalog.utils import get_user_role_on_catalog_item, get_visible_catalog_items
 
 
 class CatalogModelDeleteView(LoginRequiredMixin, View):
     def post(self, request, pk, *args, **kwargs):
         entry = get_object_or_404(
-            get_visible_catalog_items(request.user, 'catalog_model').select_related('entity'),
+            get_visible_catalog_items(request.user, 'catalog_model').select_related('entity')
+            .prefetch_related('catalog_groups', 'catalogs'),
             pk=pk,
         )
+        if not request.user.is_superuser:
+            role = get_user_role_on_catalog_item(request.user, entry)
+            if role is None or role.level < 4:
+                raise PermissionDenied
         entity = entry.entity
-        if not request.user.is_superuser and not user_has_role_on_object(request.user, entity, min_level=4):
-            raise PermissionDenied
         with transaction.atomic():
             # entry.delete() first to release the PROTECT FK on entity_version before entity.delete()
             entry.delete()
