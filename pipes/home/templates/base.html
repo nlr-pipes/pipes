@@ -15,8 +15,9 @@
     <link rel="icon" href="{% static 'favicon.ico' %}?v=1" type="image/x-icon" />
     <link href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet" />
     <link href="{% static 'vendor/fontawesome/css/all.min.css' %}" rel="stylesheet" />
-    <link href="{% static 'css/base.css' %}?v=11" rel="stylesheet" />
+    <link href="{% static 'css/base.css' %}?v=12" rel="stylesheet" />
     <link href="{% static 'css/docs.css' %}" rel="stylesheet" />
+    <link href="{% static 'vendor/highlight/styles/atom-one-light.min.css' %}" rel="stylesheet" />
     {% block extra_styles %}
     {% endblock extra_styles %}
     <script>
@@ -175,7 +176,7 @@
         <!-- main content -->
         <div class="col" id="main-content">
           {% if messages %}
-          <div class="px-3 pt-3">
+          <div class="{% if not request.user.is_authenticated %}container {% endif %}px-3 pt-3">
             {% for message in messages %}
             <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show small d-flex align-items-center py-3" role="alert">
               <i class="fa-solid fa-circle-check me-2"></i>{{ message }}
@@ -319,6 +320,12 @@
     <script src="{% static 'vendor/bootstrap/js/bootstrap.min.js' %}"></script>
     <script src="{% static 'vendor/alpine.min.js' %}"></script>
     <script src="{% static 'vendor/htmx.min.js' %}"></script>
+    <script>
+      document.body.addEventListener('htmx:configRequest', function(evt) {
+        const token = document.cookie.match(/csrftoken=([^;]+)/);
+        if (token) evt.detail.headers['X-CSRFToken'] = token[1];
+      });
+    </script>
     <script src="{% static 'vendor/Sortable.min.js' %}"></script>
     <script>
       document.addEventListener('DOMContentLoaded', function () {
@@ -622,6 +629,16 @@
                   document.body.style.cursor = '';
                   document.body.style.userSelect = '';
               }
+          });
+        }
+      });
+    </script>
+    {% include "partials/highlightjs-scripts.html" %}
+    <script>
+      document.body.addEventListener('htmx:afterSwap', function(evt) {
+        if (evt.target && evt.target.id === 'right-sidebar-body') {
+          evt.target.querySelectorAll('pre code').forEach(function(block) {
+            hljs.highlightElement(block);
           });
         }
       });

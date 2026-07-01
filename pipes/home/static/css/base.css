@@ -334,6 +334,10 @@ header .rounded.logo-img {
   overflow: hidden;
 }
 
+#left-sidebar.collapsed .docs-admin-panel {
+  display: none;
+}
+
 #left-sidebar.collapsed > div > hr {
   width: 100% !important;
   margin-left: 0 !important;
@@ -349,7 +353,8 @@ header .rounded.logo-img {
 
 
 /* Section titles: fade + collapse height */
-#left-sidebar .left-sidebar-section-title {
+#left-sidebar .left-sidebar-section-title,
+.docs-inline-sidebar .left-sidebar-section-title {
   font-size: 1.1rem;
   font-weight: 400;
   color: #0079C2;
@@ -364,14 +369,16 @@ header .rounded.logo-img {
 }
 
 /* Dividers: keep space, just fade */
-#left-sidebar hr {
+#left-sidebar hr,
+.docs-inline-sidebar hr {
   opacity: 0.4;
   transition: opacity 0.2s ease-in-out;
 }
 
 
 /* Nav links: always flex, left-aligned, consistent padding */
-#left-sidebar .nav-link {
+#left-sidebar .nav-link,
+.docs-inline-sidebar .nav-link {
   display: flex;
   align-items: center;
   padding: 0.5rem 0.75rem;
@@ -383,7 +390,8 @@ header .rounded.logo-img {
 }
 
 /* Icon: fixed width, no shrink, margin transitions out */
-#left-sidebar .nav-link i {
+#left-sidebar .nav-link i,
+.docs-inline-sidebar .nav-link i {
   flex-shrink: 0;
   width: 1rem;
   text-align: center;
@@ -413,7 +421,8 @@ header .rounded.logo-img {
 }
 
 /* Label: slides out smoothly */
-#left-sidebar .nav-label {
+#left-sidebar .nav-label,
+.docs-inline-sidebar .nav-label {
   overflow: hidden;
   white-space: nowrap;
   max-width: 160px;
@@ -583,23 +592,28 @@ header .rounded.logo-img {
 }
 
 /* Left Sidebar Navigation Styles */
-#left-sidebar .nav-link:hover {
+#left-sidebar .nav-link:hover,
+.docs-inline-sidebar .nav-link:hover {
   background-color: #0079C2;
   color: #fff;
 }
 
-#left-sidebar .nav-link.active {
+#left-sidebar .nav-link.active,
+.docs-inline-sidebar .nav-link.active {
   background-color: #0079C2;
   color: #fff;
 }
 
 #left-sidebar .nav-link.schema-family-toggle,
-#left-sidebar .nav-link.schema-family-toggle:hover {
+#left-sidebar .nav-link.schema-family-toggle:hover,
+.docs-inline-sidebar .nav-link.schema-family-toggle,
+.docs-inline-sidebar .nav-link.schema-family-toggle:hover {
   background-color: #f1f3f5 !important;
   color: #333 !important;
 }
 
-#left-sidebar .nav-link.schema-family-toggle:hover {
+#left-sidebar .nav-link.schema-family-toggle:hover,
+.docs-inline-sidebar .nav-link.schema-family-toggle:hover {
   background-color: #e8edf2 !important;
   color: #0079C2 !important;
 }
