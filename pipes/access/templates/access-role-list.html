@@ -30,62 +30,121 @@
 
   <div class="mb-4">
     <h4 class="mb-1 fw-semibold">My Roles</h4>
-    <p class="text-muted small mb-0">{{ kind_labels.project|default:"Projects" }} you have access to and your role on each.</p>
+    {% if section == 'catalog' %}
+      <p class="text-muted small mb-0">Catalogs and catalog groups you have access to, and your role on each.</p>
+    {% else %}
+      <p class="text-muted small mb-0">{{ kind_labels.project|default:"Projects" }} you have access to and your role on each.</p>
+    {% endif %}
   </div>
 
-  {% if project_groups %}
-  <div class="table-responsive">
-    <table class="table k-table" style="table-layout:fixed;width:100%;">
-      <colgroup>
-        <col style="width:25%">
-        <col style="width:25%">
-        <col style="width:15%">
-        <col style="width:35%">
-      </colgroup>
-      <thead>
-        <tr>
-          <th scope="col">{{ kind_labels_singular.project|default:"Project" }}</th>
-          <th scope="col">Access Group</th>
-          <th scope="col">Role</th>
-          <th scope="col">Description</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for pg in project_groups %}
-          {% for row in pg.rows %}
-          <tr {% if forloop.parentloop.counter|divisibleby:2 %}class="project-stripe"{% endif %}>
-            {% if forloop.first %}
-            <td class="fw-medium align-middle" rowspan="{{ pg.rowspan }}">
-              <a href="{% url 'project_overview' pg.project.pk %}">{{ pg.project.name }}</a>
-            </td>
-            {% endif %}
-            <td class="small">
-              {% if row.group_label == 'Direct' %}
-                <span class="badge rounded-pill" style="background:#dee2e6;color:#212529;">Direct</span>
-              {% else %}
-                <a href="{% url group_detail_url_name row.group.pk %}">{{ row.group_label }}</a>
-              {% endif %}
-            </td>
-            <td>
-              {% if row.role.name == 'Admin' %}
-                <span class="badge rounded-pill" style="background:#0079C2;color:#fff;">{{ row.role.name }}</span>
-              {% elif row.role.name == 'Editor' %}
-                <span class="badge rounded-pill" style="background:#7DA544;color:#fff;">{{ row.role.name }}</span>
-              {% elif row.role.name == 'Contributor' %}
-                <span class="badge rounded-pill" style="background:#00A3E4;color:#fff;">{{ row.role.name }}</span>
-              {% else %}
-                <span class="badge rounded-pill" style="background:#626D72;color:#fff;">{{ row.role.name }}</span>
-              {% endif %}
-            </td>
-            <td class="text-muted small">{{ row.role_description }}</td>
-          </tr>
-          {% endfor %}
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  {% if section == 'catalog' %}
+
+    {% if catalog_role_groups %}
+      {% for cg in catalog_role_groups %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+          <h6 class="mb-0 fw-semibold">
+            <i class="fa-solid fa-layer-group me-2" style="color:#0079C2;"></i>{{ cg.catalog.name }}
+          </h6>
+          {% if cg.catalog.description %}<p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">{{ cg.catalog.description }}</p>{% endif %}
+        </div>
+        <div class="card-body p-0">
+          <table class="table k-table mb-0">
+            <thead>
+              <tr>
+                <th style="width:30%">Scope</th>
+                <th style="width:25%">Access Group</th>
+                <th style="width:15%">My Role</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in cg.catalog_rows %}
+              <tr>
+                <td class="fw-medium"><i class="fa-solid fa-layer-group me-1 text-muted fa-sm"></i>Catalog</td>
+                <td class="small"><a href="{% url group_detail_url_name row.group.pk %}">{{ row.group.name }}</a></td>
+                <td><span class="badge rounded-pill" style="background:{% if row.role.name == 'Admin' %}#0079C2{% elif row.role.name == 'Editor' %}#7DA544{% elif row.role.name == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};color:#fff;">{{ row.role.name }}</span></td>
+                <td class="text-muted small">{{ row.role.description|default:"—" }}</td>
+              </tr>
+              {% endfor %}
+              {% for cgs in cg.cg_section %}
+                {% for row in cgs.rows %}
+                <tr>
+                  <td class="text-muted small ps-4">
+                    <i class="fa-solid fa-folder me-1 fa-sm"></i>{{ cgs.catalog_group.name }}
+                  </td>
+                  <td class="small"><a href="{% url group_detail_url_name row.group.pk %}">{{ row.group.name }}</a></td>
+                  <td><span class="badge rounded-pill" style="background:{% if row.role.name == 'Admin' %}#0079C2{% elif row.role.name == 'Editor' %}#7DA544{% elif row.role.name == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};color:#fff;">{{ row.role.name }}</span></td>
+                  <td class="text-muted small">{{ row.role.description|default:"—" }}</td>
+                </tr>
+                {% endfor %}
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="text-muted small">You have no catalog roles yet.</p>
+    {% endif %}
+
   {% else %}
-  <p class="text-muted small">You have no {{ kind_labels_singular.project|default:"project" }} roles yet.</p>
+
+    {% if project_groups %}
+    <div class="table-responsive">
+      <table class="table k-table" style="table-layout:fixed;width:100%;">
+        <colgroup>
+          <col style="width:25%">
+          <col style="width:25%">
+          <col style="width:15%">
+          <col style="width:35%">
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">{{ kind_labels_singular.project|default:"Project" }}</th>
+            <th scope="col">Access Group</th>
+            <th scope="col">Role</th>
+            <th scope="col">Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for pg in project_groups %}
+            {% for row in pg.rows %}
+            <tr {% if forloop.parentloop.counter|divisibleby:2 %}class="project-stripe"{% endif %}>
+              {% if forloop.first %}
+              <td class="fw-medium align-middle" rowspan="{{ pg.rowspan }}">
+                <a href="{% url 'project_overview' pg.project.pk %}">{{ pg.project.name }}</a>
+              </td>
+              {% endif %}
+              <td class="small">
+                {% if row.group_label == 'Direct' %}
+                  <span class="badge rounded-pill" style="background:#dee2e6;color:#212529;">Direct</span>
+                {% else %}
+                  <a href="{% url group_detail_url_name row.group.pk %}">{{ row.group_label }}</a>
+                {% endif %}
+              </td>
+              <td>
+                {% if row.role.name == 'Admin' %}
+                  <span class="badge rounded-pill" style="background:#0079C2;color:#fff;">{{ row.role.name }}</span>
+                {% elif row.role.name == 'Editor' %}
+                  <span class="badge rounded-pill" style="background:#7DA544;color:#fff;">{{ row.role.name }}</span>
+                {% elif row.role.name == 'Contributor' %}
+                  <span class="badge rounded-pill" style="background:#00A3E4;color:#fff;">{{ row.role.name }}</span>
+                {% else %}
+                  <span class="badge rounded-pill" style="background:#626D72;color:#fff;">{{ row.role.name }}</span>
+                {% endif %}
+              </td>
+              <td class="text-muted small">{{ row.role_description }}</td>
+            </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-muted small">You have no {{ kind_labels_singular.project|default:"project" }} roles yet.</p>
+    {% endif %}
+
   {% endif %}
 
 </div>
