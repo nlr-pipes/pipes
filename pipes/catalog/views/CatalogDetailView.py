@@ -1,0 +1,55 @@
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.shortcuts import get_object_or_404, render
+from django.views import View
+
+from pipes.access.utils import collaborators_context, user_has_role_on_object
+from pipes.catalog.models import Catalog, CatalogGroup
+from pipes.catalog.utils import get_visible_catalog_items, get_visible_catalogs
+
+
+class CatalogDetailView(LoginRequiredMixin, View):
+
+    def get(self, request, pk, *args, **kwargs):
+        catalog = get_object_or_404(get_visible_catalogs(request.user), pk=pk)
+
+        groups = list(
+            CatalogGroup.objects.filter(catalog=catalog)
+            .prefetch_related('items__entity_version')
+            .order_by('order', 'name')
+        )
+
+        grouped_item_ids = set()
+        groups_with_items = []
+        for group in groups:
+            items = list(group.items.select_related('entity_version', 'entity').all())
+            for item in items:
+                grouped_item_ids.add(item.pk)
+            groups_with_items.append({'group': group, 'items': items})
+
+        ungrouped_items = list(
+            catalog.items.select_related('entity_version', 'entity')
+            .exclude(pk__in=grouped_item_ids)
+        )
+
+        all_visible_items = list(
+            (
+                get_visible_catalog_items(request.user, 'catalog_model') |
+                get_visible_catalog_items(request.user, 'catalog_dataset')
+            ).select_related('entity_version', 'entity').distinct()
+        )
+
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=4)
+
+        ctx = {
+            'catalog': catalog,
+            'is_admin': is_admin,
+            'groups_with_items': groups_with_items,
+            'ungrouped_items': ungrouped_items,
+            'all_visible_items': all_visible_items,
+        }
+        ctx.update(collaborators_context(
+            request, catalog,
+            add_url_name='catalog_access_group_add',
+            revoke_url_name='catalog_access_group_revoke',
+        ))
+        return render(request, 'catalog-detail.html', ctx)
