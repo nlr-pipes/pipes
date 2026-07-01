@@ -44,7 +44,7 @@
           </a>
         </div>
         {# +Catalog placeholder #}
-        <a href="#" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
+        <a href="{% url 'catalog_create' %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
           <i class="fa-solid fa-plus me-1"></i>Catalog
         </a>
       </div>
@@ -56,7 +56,7 @@
       {# Grid view #}
       <div class="catalog-card-grid">
         {% for cat in catalogs %}
-        <a href="#" class="catalog-model-card">
+        <a href="{% url 'catalog_detail' cat.pk %}" class="catalog-model-card">
           <div class="catalog-card-avatar">
             <i class="fa-solid fa-layer-group"></i>
           </div>
@@ -100,7 +100,7 @@
           <tbody>
             {% for cat in catalogs %}
             <tr>
-              <td><a href="#">{{ cat.name }}</a></td>
+              <td><a href="{% url 'catalog_detail' cat.pk %}">{{ cat.name }}</a></td>
               <td class="text-muted">{{ cat.description|truncatechars:80|default:"—" }}</td>
               <td>
                 {% if cat.is_public %}
@@ -129,7 +129,7 @@
     <div class="text-center py-5">
       <i class="fa-solid fa-layer-group text-muted" style="font-size:4rem;opacity:0.2;"></i>
       <p class="fw-semibold mt-3 mb-1">No catalogs yet</p>
-      <p class="text-muted small mb-0">Create one with <strong>+ Catalog</strong>.</p>
+      <p class="text-muted small mb-0"><a href="{% url 'catalog_create' %}">+ Catalog</a> to get started.</p>
     </div>
     {% endif %}
 
