@@ -10,12 +10,11 @@ from .CatalogDatasetListView import CatalogDatasetListView
 from .CatalogDatasetDetailView import CatalogDatasetDetailView
 from .CatalogDatasetDeleteView import CatalogDatasetDeleteView
 
+from .CatalogAccessGroupAddView import CatalogAccessGroupAddView
+from .CatalogAccessGroupRevokeView import CatalogAccessGroupRevokeView
+
 # Stubs — implemented in later tasks
 class CatalogDetailView(View):
     pass
 class CatalogUpdateView(View):
-    pass
-class CatalogAccessGroupAddView(View):
-    pass
-class CatalogAccessGroupRevokeView(View):
     pass
