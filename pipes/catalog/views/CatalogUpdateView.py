@@ -9,6 +9,7 @@ from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
+from pipes.catalog.utils import get_visible_catalog_items
 
 
 class CatalogUpdateView(LoginRequiredMixin, View):
@@ -28,6 +29,27 @@ class CatalogUpdateView(LoginRequiredMixin, View):
         kept_group_ids = request.POST.getlist('group_ids')
         kept_group_names = request.POST.getlist('group_names')
         new_group_names = request.POST.getlist('new_group_names')
+
+        # IDOR guard: build the set of item PKs this user is actually allowed to see.
+        # Without this check, an Admin on Catalog A could smuggle in PKs from a private
+        # Catalog B that they cannot access, leaking that catalog's item metadata.
+        # We allow:
+        #   1. Items the user can already see via normal visibility rules (public catalogs,
+        #      catalogs they have bindings for, or via their own entity URB).
+        #   2. Items already in this catalog (user has Admin here, so no new leakage).
+        #   3. Items that belong to no catalog at all (no leakage — they are un-published).
+        visible_item_ids = set(
+            get_visible_catalog_items(request.user, 'catalog_model')
+            .union(get_visible_catalog_items(request.user, 'catalog_dataset'))
+            .values_list('pk', flat=True)
+        )
+        # Items already in this catalog are safe to retain — user has Admin on it.
+        visible_item_ids.update(catalog.items.values_list('pk', flat=True))
+        # Items with no catalog membership pose no leakage risk.
+        orphan_item_ids = set(
+            CatalogItem.objects.filter(catalogs__isnull=True).values_list('pk', flat=True)
+        )
+        visible_item_ids.update(orphan_item_ids)
 
         with transaction.atomic():
             # Update catalog metadata
@@ -60,7 +82,9 @@ class CatalogUpdateView(LoginRequiredMixin, View):
                         group.name = new_name
                         group.save()
                 item_pks = request.POST.getlist(f'group_{gid}_items')
-                items = list(CatalogItem.objects.filter(pk__in=[p for p in item_pks if p.isdigit()]))
+                items = list(CatalogItem.objects.filter(
+                    pk__in=[p for p in item_pks if p.isdigit() and int(p) in visible_item_ids]
+                ))
                 group.items.set(items)
 
             # Create new groups and assign their items
@@ -74,12 +98,16 @@ class CatalogUpdateView(LoginRequiredMixin, View):
                     catalog=catalog, name=new_name, order=max_order,
                 )
                 item_pks = request.POST.getlist(f'new_group_{idx}_items')
-                items = list(CatalogItem.objects.filter(pk__in=[p for p in item_pks if p.isdigit()]))
+                items = list(CatalogItem.objects.filter(
+                    pk__in=[p for p in item_pks if p.isdigit() and int(p) in visible_item_ids]
+                ))
                 new_group.items.set(items)
 
             # Reconcile catalog.items: union of all group items + ungrouped items + items from deleted groups
             ungrouped_pks = request.POST.getlist('ungrouped_items')
-            ungrouped_items = list(CatalogItem.objects.filter(pk__in=[p for p in ungrouped_pks if p.isdigit()]))
+            ungrouped_items = list(CatalogItem.objects.filter(
+                pk__in=[p for p in ungrouped_pks if p.isdigit() and int(p) in visible_item_ids]
+            ))
             all_groups = list(CatalogGroup.objects.filter(catalog=catalog).prefetch_related('items'))
             all_item_ids = set(i.pk for g in all_groups for i in g.items.all())
             all_item_ids.update(i.pk for i in ungrouped_items)

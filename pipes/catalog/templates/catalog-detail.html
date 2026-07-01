@@ -56,16 +56,9 @@
             <i class="fa-solid fa-pen me-2 fa-sm"></i>Edit Groups &amp; Items
           </a>
         </li>
-        <li><hr class="dropdown-divider my-1"></li>
-        <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
-        <li>
-          <a class="dropdown-item text-danger py-1" href="#"
-             data-bs-toggle="modal" data-bs-target="#deleteModal">
-            <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete Catalog
-          </a>
-        </li>
       </ul>
     </div>
+    {# Delete Catalog — not yet implemented #}
     {% endif %}
   </div>
 
@@ -319,29 +312,6 @@ const ALL_ITEMS = [
   </div>
 </div>
 
-{# Delete confirm modal #}
-<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h6 class="modal-title fw-semibold"><i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>Delete Catalog</h6>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-      </div>
-      <div class="modal-body small">
-        This will permanently delete <strong>{{ catalog.name }}</strong> and remove all group assignments. This action cannot be undone.
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-        {# Delete view not yet implemented — placeholder POST #}
-        <form method="post" action="#">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-        </form>
-      </div>
-    </div>
-  </div>
-</div>
-
 <script>
 (function () {
   'use strict';
@@ -490,6 +460,28 @@ const ALL_ITEMS = [
       }
     });
     pickerModal.hide();
+  });
+
+  // ---- Renumber new-group item inputs at submit time ----
+  // Fix: if user adds group A (idx=0), group B (idx=1), then removes A, the DOM has
+  // only group B whose hidden inputs are still named new_group_1_items. The server
+  // iterates enumerate(new_group_names) so group B becomes idx=0 and looks for
+  // new_group_0_items — finding nothing. We fix this by renaming all hidden inputs
+  // for new groups to match their current DOM position just before submission.
+  document.getElementById('catalog-edit-form').addEventListener('submit', function () {
+    document.querySelectorAll('.new-group-section').forEach(function (section, newIdx) {
+      section.querySelectorAll('input[type=hidden]').forEach(function (input) {
+        if (input.name && input.name.startsWith('new_group_') && input.name.endsWith('_items')) {
+          input.name = 'new_group_' + newIdx + '_items';
+        }
+      });
+      // Also fix the data-target attribute on the Add Items button so that any
+      // items added after a renumber are correctly named during the same submit.
+      const addBtn = section.querySelector('.add-items-btn');
+      if (addBtn) {
+        addBtn.dataset.target = 'new_group_' + newIdx + '_items';
+      }
+    });
   });
 
 })();

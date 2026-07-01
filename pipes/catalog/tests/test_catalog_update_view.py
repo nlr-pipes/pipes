@@ -135,3 +135,14 @@ class CatalogUpdateViewTest(TestCase):
         self.client.post(self.url, {'name': 'Cat'})
         self.assertFalse(CatalogGroup.objects.filter(pk=group.pk).exists())
         self.assertIn(item, self.catalog.items.all())
+
+    def test_cannot_add_invisible_item(self):
+        """IDOR guard: an Admin on one catalog cannot smuggle in PKs from a private catalog they cannot see."""
+        # Create a private catalog with no binding for self.user
+        private_cat = make_catalog('Private', user=None)
+        item = make_item('HiddenItem')
+        private_cat.items.add(item)
+        self.client.force_login(self.user)
+        self.client.post(self.url, {'name': 'Cat', 'ungrouped_items': [str(item.pk)]})
+        self.catalog.refresh_from_db()
+        self.assertNotIn(item, self.catalog.items.all())

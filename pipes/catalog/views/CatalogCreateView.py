@@ -1,10 +1,8 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.contrib.contenttypes.models import ContentType
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views import View
 
-from pipes.access.models import AccessRole, UserResourceBinding
 from pipes.catalog.models import Catalog
 
 
@@ -25,21 +23,13 @@ class CatalogCreateView(LoginRequiredMixin, View):
         if errors:
             return render(request, 'catalog-create.html', {'errors': errors, 'post': request.POST})
 
+        # The post_save signal in signals.py (bind_catalog_creator) automatically
+        # creates the Admin UserResourceBinding for the catalog creator.
         catalog = Catalog.objects.create(
             name=name,
             description=description,
             is_public=is_public,
             created_by=request.user,
         )
-
-        admin_role = AccessRole.objects.filter(level=4).order_by('level').first()
-        if admin_role:
-            ct = ContentType.objects.get_for_model(Catalog)
-            UserResourceBinding.objects.get_or_create(
-                user=request.user,
-                content_type=ct,
-                object_id=catalog.pk,
-                defaults={'role': admin_role},
-            )
 
         return redirect(reverse('catalog_detail', args=[catalog.pk]))
