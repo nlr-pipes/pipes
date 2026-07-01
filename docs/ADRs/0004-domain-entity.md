@@ -1,7 +1,7 @@
 # ADR 0004 — Domain Entity Graph
 
 **Date:** 2026-05-20
-**Updated:** 2026-05-21, 2026-06-09, 2026-06-11 (×3)
+**Updated:** 2026-05-21, 2026-06-09, 2026-06-11 (×3), 2026-06-30
 **Status:** Accepted
 
 ---
@@ -25,7 +25,7 @@ Key design goals:
    in the diagram and vice versa.
 
 3. **Unified catalog.** Any entity kind can be published to the catalog as a versioned,
-   immutable `CatalogEntry` snapshot.
+   immutable `CatalogItem` snapshot.
 
 ---
 
@@ -263,7 +263,7 @@ ConfigRecord (read)            DiagramRecord (read)
    can replace temporary IDs in its local state.
 7. Nodes present in the previous save but absent from the new payload are permanently deleted —
    the `Entity` and all its `EntityVersion` rows are removed from the domain. This is subject
-   to the PROTECT rules in §12: if the entity has downstream entities or a `CatalogEntry`,
+   to the PROTECT rules in §12: if the entity has downstream entities or a `CatalogItem`,
    deletion is blocked and the backend returns an error identifying which nodes could not be
    removed. The diagram save is otherwise committed; only the blocked deletions are reported.
 8. Layout (positions, styles) is stored in `DiagramRecord.layout`. No domain data in `DiagramRecord`.
@@ -474,7 +474,7 @@ Catalog entries are versioned, immutable snapshots of a specific `EntityVersion`
 moment of publication. They live in `pipes/catalog`.
 
 ```python
-class CatalogEntry(models.Model):
+class CatalogItem(models.Model):
     entity_version = ForeignKey(
         "domain.EntityVersion",
         on_delete=models.PROTECT,
@@ -510,8 +510,8 @@ class CatalogEntry(models.Model):
 **Publication rules:**
 - Publishing snapshots a specific `EntityVersion` — the `Entity` and `EntityVersion`
   rows are never modified.
-- `CatalogEntry` rows are immutable after creation.
-- Deleting an `EntityVersion` is blocked (`PROTECT`) if a `CatalogEntry` references it.
+- `CatalogItem` rows are immutable after creation.
+- Deleting an `EntityVersion` is blocked (`PROTECT`) if a `CatalogItem` references it.
 - Catalog listing filters by `entity_version__entity__family` and
   `entity_version__entity__kind`. Latest catalog version per entity is the default view.
 
@@ -564,7 +564,7 @@ deletion of `SUBMITTED` records — see ADR 0005 §10.
 Deletion of an `Entity` is blocked in two cases:
 
 - **Related entities exist** — `EntityRelationship.source` and `EntityRelationship.target` are both `PROTECT`. Deletion is blocked if the entity appears as either a source or target in any relationship. All relationships involving the entity must be removed first.
-- **CatalogEntry exists** — if any `CatalogEntry` references an `EntityVersion` of this entity, deletion is blocked (`PROTECT`). Published catalog entries are immutable anchors.
+- **CatalogItem exists** — if any `CatalogItem` references an `EntityVersion` of this entity, deletion is blocked (`PROTECT`). Published catalog entries are immutable anchors.
 
 When an `Entity` is deleted (after all blocks are cleared), Django auto-removes it from
 `ConfigRecord.entities` and `DiagramRecord.entities` M2M. A `post_delete` signal then
@@ -593,6 +593,6 @@ written. The source record remains as a historical artifact.
 - New domain concepts require no Django model changes — only a new family directory under
   `pipes/family/contrib/` (see ADR 0006).
 - Provenance is tracked via `ConfigRecord.entities` M2M and `DiagramRecord.entities` M2M.
-- `pipes/catalog` holds `CatalogEntry` which links to a specific `EntityVersion`.
+- `pipes/catalog` holds `CatalogItem` which links to a specific `EntityVersion`.
 - Update validation (DAG traversal for impact analysis, ReactFlow highlighting) is
   deferred to a future ADR.
