@@ -1,5 +1,3 @@
-from django.views import View
-
 from .CatalogView import CatalogView
 from .CatalogListView import CatalogListView
 from .CatalogCreateView import CatalogCreateView
@@ -14,6 +12,4 @@ from .CatalogAccessGroupAddView import CatalogAccessGroupAddView
 from .CatalogAccessGroupRevokeView import CatalogAccessGroupRevokeView
 from .CatalogDetailView import CatalogDetailView
 
-# Stubs — implemented in later tasks
-class CatalogUpdateView(View):
-    pass
+from .CatalogUpdateView import CatalogUpdateView
