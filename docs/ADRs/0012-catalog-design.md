@@ -252,7 +252,6 @@ Items in `Catalog.items` but in no `CatalogGroup` appear in an "Ungrouped" secti
 - List/grid toggle via `?view=` param; default `'list'`
 - List view: `k-table` with Name, Description, Visibility, Items, Groups, Created by, Created columns
 - Grid view: `.catalog-card-grid` with `fa-layer-group` avatar, name, description, visibility badge, footer stats
-- `+Catalog` button: placeholder `href="#"` (create view not yet implemented)
 
 ### 11. Model and Dataset List Views
 
@@ -350,7 +349,7 @@ GET       /catalog/configs/<id>/               → Catalog config update/submit
 - `_ingest_catalog_entries()` renamed to `_ingest_catalog_items()`; gains optional `catalog` param
 - `get_visible_catalog_entries()` renamed to `get_visible_catalog_items()`; visibility query joins through `Catalog`
 - Items in no `Catalog` are unlisted — visible only to publisher and superusers
-- `CatalogGroup` is display-only; no access role; enforced at application layer that group items are a subset of catalog items
+- `CatalogGroup` is an RBAC target via `GroupResourceBinding`; group-level bindings grant edit access to items in that group; enforced at application layer that group items are a subset of catalog items
 - `catalog_model` and `catalog_dataset` kinds registered in `registry.json` for both `default` and `ifac` families; run `sync_families` at deploy time
 - `ConfigSubmitAPI` accepts optional `catalog` param; backward compatible (default: no catalog)
 - All catalog templates use `kind_labels.catalog_model` / `kind_labels.catalog_dataset` for family-aware labels

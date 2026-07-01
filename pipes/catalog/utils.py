@@ -1,7 +1,7 @@
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 
-from pipes.catalog.models import Catalog, CatalogItem
+from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
 from pipes.domain.models import Entity
 
 
@@ -57,6 +57,62 @@ def get_visible_catalog_items(user, kind):
     return base_qs.filter(visible_q).distinct()
 
 
+def get_user_role_on_catalog_item(user, catalog_item):
+    """Return the highest AccessRole the user holds over a CatalogItem.
+
+    Resolution order (highest level wins across all sources):
+      1. GroupResourceBinding on any CatalogGroup containing the item
+      2. GroupResourceBinding on any parent Catalog containing the item
+      3. UserResourceBinding on the underlying Entity (publisher auto-binding)
+
+    Returns None if the user has no access binding.
+    """
+    if not getattr(user, 'pk', None):
+        return None
+    if user.is_superuser:
+        from pipes.access.models import AccessRole
+        return AccessRole.objects.order_by('-level').first()
+
+    from pipes.access.models import AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
+
+    ct_group = ContentType.objects.get_for_model(CatalogGroup)
+    ct_catalog = ContentType.objects.get_for_model(Catalog)
+    ct_entity = ContentType.objects.get_for_model(Entity)
+
+    group_ids = catalog_item.catalog_groups.values_list('id', flat=True)
+    catalog_ids = catalog_item.catalogs.values_list('id', flat=True)
+    entity_pk = catalog_item.entity_id
+
+    candidates = []
+
+    # Role from CatalogGroup bindings
+    for level, name, pk in GroupMembership.objects.filter(
+        user=user,
+        group__resource_bindings__content_type=ct_group,
+        group__resource_bindings__object_id__in=group_ids,
+    ).select_related('role').values_list('role__level', 'role__name', 'role__pk'):
+        candidates.append(AccessRole(pk=pk, name=name, level=level))
+
+    # Role from parent Catalog bindings
+    for level, name, pk in GroupMembership.objects.filter(
+        user=user,
+        group__resource_bindings__content_type=ct_catalog,
+        group__resource_bindings__object_id__in=catalog_ids,
+    ).select_related('role').values_list('role__level', 'role__name', 'role__pk'):
+        candidates.append(AccessRole(pk=pk, name=name, level=level))
+
+    # Role from direct UserResourceBinding on the underlying entity
+    direct = UserResourceBinding.objects.filter(
+        user=user, content_type=ct_entity, object_id=entity_pk,
+    ).select_related('role').first()
+    if direct:
+        candidates.append(direct.role)
+
+    if not candidates:
+        return None
+    return max(candidates, key=lambda r: r.level)
+
+
 def get_visible_catalogs(user):
     """Return Catalog queryset visible to user.
 
@@ -66,6 +122,9 @@ def get_visible_catalogs(user):
       3. User has GroupResourceBinding via group membership on the Catalog
       4. User is superuser (sees all)
     """
+    if not user.is_authenticated:
+        return Catalog.objects.filter(is_public=True)
+
     if user.is_superuser:
         return Catalog.objects.all()
 
