@@ -37,17 +37,23 @@
           {% endif %}
         </p>
       </div>
-      <div class="btn-group btn-group-sm" role="group" aria-label="View mode">
-        <a href="?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}view=list"
-           class="btn {% if view_mode == 'list' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
-           title="List view">
-          <i class="fa-solid fa-list"></i>
+      <div class="d-flex align-items-center gap-2">
+        <a href="{% url 'catalog_config_record_create' %}?kind=catalog_model"
+           class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
+          <i class="fa-solid fa-plus me-1"></i>{{ kind_labels.catalog_model|default:"Models" }}
         </a>
-        <a href="?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}view=grid"
-           class="btn {% if view_mode == 'grid' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
-           title="Grid view">
-          <i class="fa-solid fa-table-cells"></i>
-        </a>
+        <div class="btn-group btn-group-sm" role="group" aria-label="View mode">
+          <a href="?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}view=list"
+             class="btn {% if view_mode == 'list' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+             title="List view">
+            <i class="fa-solid fa-list"></i>
+          </a>
+          <a href="?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}view=grid"
+             class="btn {% if view_mode == 'grid' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+             title="Grid view">
+            <i class="fa-solid fa-table-cells"></i>
+          </a>
+        </div>
       </div>
     </div>
 
