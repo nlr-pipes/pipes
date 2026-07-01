@@ -111,6 +111,20 @@ class CatalogUpdateViewTest(TestCase):
         response = self.client.post(self.url, {'name': 'Cat'})
         self.assertRedirects(response, reverse('catalog_detail', args=[self.catalog.pk]))
 
+    def test_empty_name_returns_400(self):
+        self.client.force_login(self.user)
+        response = self.client.post(self.url, {'name': '', 'description': 'Desc'})
+        self.assertEqual(response.status_code, 400)
+        self.catalog.refresh_from_db()
+        self.assertEqual(self.catalog.name, 'Cat')  # Name unchanged
+
+    def test_whitespace_only_name_returns_400(self):
+        self.client.force_login(self.user)
+        response = self.client.post(self.url, {'name': '   ', 'description': 'Desc'})
+        self.assertEqual(response.status_code, 400)
+        self.catalog.refresh_from_db()
+        self.assertEqual(self.catalog.name, 'Cat')  # Name unchanged
+
     def test_deleted_group_items_move_to_ungrouped(self):
         item = make_item('ModelC')
         self.catalog.items.add(item)

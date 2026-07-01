@@ -2,6 +2,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.messages import success
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views import View
@@ -18,6 +19,8 @@ class CatalogUpdateView(LoginRequiredMixin, View):
             raise PermissionDenied
 
         name = request.POST.get('name', '').strip()
+        if not name:
+            return HttpResponseBadRequest('Name is required.')
         description = request.POST.get('description', '').strip()
         is_public = request.POST.get('is_public') == 'on'
 
@@ -28,8 +31,7 @@ class CatalogUpdateView(LoginRequiredMixin, View):
 
         with transaction.atomic():
             # Update catalog metadata
-            if name:
-                catalog.name = name
+            catalog.name = name
             catalog.description = description
             catalog.is_public = is_public
             catalog.save()
