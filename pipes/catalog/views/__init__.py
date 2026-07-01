@@ -2,6 +2,7 @@ from django.views import View
 
 from .CatalogView import CatalogView
 from .CatalogListView import CatalogListView
+from .CatalogCreateView import CatalogCreateView
 from .CatalogModelListView import CatalogModelListView
 from .CatalogModelDetailView import CatalogModelDetailView
 from .CatalogModelDeleteView import CatalogModelDeleteView
@@ -10,8 +11,6 @@ from .CatalogDatasetDetailView import CatalogDatasetDetailView
 from .CatalogDatasetDeleteView import CatalogDatasetDeleteView
 
 # Stubs — implemented in later tasks
-class CatalogCreateView(View):
-    pass
 class CatalogDetailView(View):
     pass
 class CatalogUpdateView(View):
