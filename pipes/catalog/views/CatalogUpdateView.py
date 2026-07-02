@@ -114,5 +114,9 @@ class CatalogUpdateView(LoginRequiredMixin, View):
             all_item_ids.update(deleted_group_item_ids)
             catalog.items.set(list(CatalogItem.objects.filter(pk__in=all_item_ids)))
 
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            from django.http import JsonResponse
+            return JsonResponse({'ok': True})
+
         success(request, f'Catalog "{catalog.name}" updated successfully.')
         return redirect(reverse('catalog_detail', args=[catalog.pk]))

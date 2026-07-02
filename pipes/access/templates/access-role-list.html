@@ -40,50 +40,55 @@
   {% if section == 'catalog' %}
 
     {% if catalog_role_groups %}
-      {% for cg in catalog_role_groups %}
-      <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-          <h6 class="mb-0 fw-semibold">
-            <i class="fa-solid fa-layer-group me-2" style="color:#0079C2;"></i>{{ cg.catalog.name }}
-          </h6>
-          {% if cg.catalog.description %}<p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">{{ cg.catalog.description }}</p>{% endif %}
-        </div>
-        <div class="card-body p-0">
-          <table class="table k-table mb-0">
-            <thead>
-              <tr>
-                <th style="width:30%">Scope</th>
-                <th style="width:25%">Access Group</th>
-                <th style="width:15%">My Role</th>
-                <th>Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for row in cg.catalog_rows %}
-              <tr>
-                <td class="fw-medium"><i class="fa-solid fa-layer-group me-1 text-muted fa-sm"></i>Catalog</td>
-                <td class="small"><a href="{% url group_detail_url_name row.group.pk %}">{{ row.group.name }}</a></td>
-                <td><span class="badge rounded-pill" style="background:{% if row.role.name == 'Admin' %}#0079C2{% elif row.role.name == 'Editor' %}#7DA544{% elif row.role.name == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};color:#fff;">{{ row.role.name }}</span></td>
-                <td class="text-muted small">{{ row.role.description|default:"—" }}</td>
-              </tr>
-              {% endfor %}
-              {% for cgs in cg.cg_section %}
-                {% for row in cgs.rows %}
-                <tr>
-                  <td class="text-muted small ps-4">
-                    <i class="fa-solid fa-folder me-1 fa-sm"></i>{{ cgs.catalog_group.name }}
-                  </td>
-                  <td class="small"><a href="{% url group_detail_url_name row.group.pk %}">{{ row.group.name }}</a></td>
-                  <td><span class="badge rounded-pill" style="background:{% if row.role.name == 'Admin' %}#0079C2{% elif row.role.name == 'Editor' %}#7DA544{% elif row.role.name == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};color:#fff;">{{ row.role.name }}</span></td>
-                  <td class="text-muted small">{{ row.role.description|default:"—" }}</td>
-                </tr>
-                {% endfor %}
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      {% endfor %}
+    <div class="table-responsive">
+      <table class="table k-table mb-0" style="table-layout:fixed;width:100%;">
+        <colgroup>
+          <col style="width:18%">
+          <col style="width:22%">
+          <col style="width:22%">
+          <col style="width:13%">
+          <col>
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">Catalog</th>
+            <th scope="col">Catalog Group</th>
+            <th scope="col">Access Group</th>
+            <th scope="col">My Role</th>
+            <th scope="col">Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cg in catalog_role_groups %}
+            {% for row in cg.rows %}
+            <tr>
+              {% if forloop.first %}
+              <td class="fw-medium align-middle" rowspan="{{ cg.total_rows }}">
+                <i class="fa-solid fa-layer-group me-1 fa-sm" style="color:#0079C2;"></i>{{ cg.catalog.name }}
+              </td>
+              {% endif %}
+              <td class="small">
+                {% if row.catalog_group %}
+                  <i class="fa-solid fa-folder me-1 text-muted fa-sm"></i>{{ row.catalog_group.name }}
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td class="small">
+                {% if row.group %}
+                  <a href="{% url group_detail_url_name row.group.pk %}">{{ row.group.name }}</a>
+                {% else %}
+                  <span class="badge rounded-pill" style="background:#dee2e6;color:#212529;">Direct</span>
+                {% endif %}
+              </td>
+              <td><span class="badge rounded-pill" style="background:{% if row.role.name == 'Admin' %}#0079C2{% elif row.role.name == 'Editor' %}#7DA544{% elif row.role.name == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};color:#fff;">{{ row.role.name }}</span></td>
+              <td class="text-muted small">{{ row.role.description|default:"—" }}</td>
+            </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
     {% else %}
       <p class="text-muted small">You have no catalog roles yet.</p>
     {% endif %}
@@ -103,7 +108,7 @@
           <tr>
             <th scope="col">{{ kind_labels_singular.project|default:"Project" }}</th>
             <th scope="col">Access Group</th>
-            <th scope="col">Role</th>
+            <th scope="col">My Role</th>
             <th scope="col">Description</th>
           </tr>
         </thead>

@@ -45,7 +45,7 @@ def user_level_in_group(user, group):
     return membership.role.level if membership else 0
 
 
-def collaborators_context(request, resource, add_url_name=None, revoke_url_name=None):
+def collaborators_context(request, resource, add_url_name=None, revoke_url_name=None, revoke_url_prefix_args=None, add_url_prefix_args=None):
     """Return template context dict for the collaborators panel on any resource."""
     from django.urls import reverse
     ct = ContentType.objects.get_for_model(resource)
@@ -80,14 +80,18 @@ def collaborators_context(request, resource, add_url_name=None, revoke_url_name=
         'group_bindings': group_bindings,
         'collaborator_rows': collaborator_rows,
         'user_groups': AccessGroup.objects.filter(memberships__user=request.user).distinct(),
-        'is_admin': user_has_role_on_object(request.user, resource, min_level=4),
-        'creator': resource.created_by,
+        'is_admin': request.user.is_superuser or user_has_role_on_object(request.user, resource, min_level=4),
+        'creator': getattr(resource, 'created_by', None),
         'resource': resource,
     }
     if add_url_name:
-        ctx['add_url'] = reverse(add_url_name, args=[resource.pk])
+        add_prefix = list(add_url_prefix_args) if add_url_prefix_args else []
+        ctx['add_url'] = reverse(add_url_name, args=add_prefix + [resource.pk])
     if revoke_url_name:
         ctx['revoke_url_name'] = revoke_url_name
+        prefix = list(revoke_url_prefix_args) if revoke_url_prefix_args else []
+        for gb in group_bindings:
+            gb.revoke_url = reverse(revoke_url_name, args=prefix + [resource.pk, gb.group_id])
     return ctx
 
 
@@ -110,7 +114,11 @@ def last_admin_check(resource, exclude_grb_pk=None):
     ).exists()
 
 
-def render_collaborators_partial(request, resource, add_url_name, revoke_url_name, error=None):
-    ctx = collaborators_context(request, resource, add_url_name, revoke_url_name)
+def render_collaborators_partial(request, resource, add_url_name, revoke_url_name, error=None, revoke_url_prefix_args=None, add_url_prefix_args=None):
+    ctx = collaborators_context(
+        request, resource, add_url_name, revoke_url_name,
+        revoke_url_prefix_args=revoke_url_prefix_args,
+        add_url_prefix_args=add_url_prefix_args,
+    )
     ctx['error'] = error
     return render(request, 'partials/collaborators.html', ctx)

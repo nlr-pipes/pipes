@@ -45,6 +45,19 @@ class CatalogDetailView(LoginRequiredMixin, View):
 
         is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=4)
 
+        # Embed per-group access context for "Manage Access" modals.
+        # is_admin is inherited from the parent catalog (CatalogGroup has no own bindings for ownership).
+        for gw in groups_with_items:
+            cg = gw['group']
+            gw['access'] = collaborators_context(
+                request, cg,
+                add_url_name='catalog_group_access_group_add',
+                revoke_url_name='catalog_group_access_group_revoke',
+                add_url_prefix_args=[catalog.pk],
+                revoke_url_prefix_args=[catalog.pk],
+            )
+            gw['access']['is_admin'] = is_admin
+
         ctx = {
             'catalog': catalog,
             'is_admin': is_admin,

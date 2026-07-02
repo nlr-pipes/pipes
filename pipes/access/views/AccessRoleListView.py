@@ -33,19 +33,42 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
         return ctx
 
     def _build_catalog_roles(self, user):
+        from pipes.access.models import AccessRole
         from pipes.catalog.models import Catalog, CatalogGroup
 
         ct_catalog = ContentType.objects.get_for_model(Catalog)
         ct_catgroup = ContentType.objects.get_for_model(CatalogGroup)
 
-        # Collect all catalog PKs the user has group access to
+        # Superusers see all catalogs with implicit Admin role
+        if user.is_superuser:
+            admin_role = AccessRole.objects.filter(level=4).first()
+            catalogs = {c.pk: c for c in Catalog.objects.all().order_by('name')}
+            catalog_groups_by_catalog = {}
+            for cg in CatalogGroup.objects.filter(catalog_id__in=catalogs).order_by('order', 'name'):
+                catalog_groups_by_catalog.setdefault(cg.catalog_id, []).append(cg)
+            result = []
+            for catalog in catalogs.values():
+                flat_rows = [{'catalog_group': None, 'group': None, 'role': admin_role}]
+                for cg in catalog_groups_by_catalog.get(catalog.pk, []):
+                    flat_rows.append({'catalog_group': cg, 'group': None, 'role': admin_role})
+                result.append({'catalog': catalog, 'rows': flat_rows, 'total_rows': len(flat_rows)})
+            return result
+
+        # Collect catalog PKs via UserResourceBinding (creator auto-binding)
+        urb_bindings = list(
+            UserResourceBinding.objects.filter(user=user, content_type=ct_catalog)
+            .select_related('role')
+        )
+        urb_catalog_ids = {b.object_id: b.role for b in urb_bindings}
+
+        # Collect catalog PKs via GroupResourceBinding (group membership)
         catalog_bindings = list(
             GroupResourceBinding.objects.filter(
                 group__memberships__user=user,
                 content_type=ct_catalog,
             ).select_related('group').distinct()
         )
-        catalog_ids = list({b.object_id for b in catalog_bindings})
+        grb_catalog_ids = {b.object_id for b in catalog_bindings}
 
         # Also collect catalog PKs reachable via CatalogGroup bindings
         catgroup_bindings = list(
@@ -60,11 +83,12 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
                 CatalogGroup.objects.filter(pk__in=catgroup_ids)
                 .values_list('catalog_id', flat=True)
             )
-            catalog_ids = list(set(catalog_ids + extra_catalog_ids))
+            grb_catalog_ids.update(extra_catalog_ids)
 
-        catalogs = {c.pk: c for c in Catalog.objects.filter(pk__in=catalog_ids)}
+        all_catalog_ids = list(set(urb_catalog_ids) | grb_catalog_ids)
+        catalogs = {c.pk: c for c in Catalog.objects.filter(pk__in=all_catalog_ids)}
 
-        # Membership role lookup
+        # Membership role lookup for group bindings
         all_group_ids = list(
             {b.group_id for b in catalog_bindings} |
             {b.group_id for b in catgroup_bindings}
@@ -78,37 +102,59 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
 
         # CatalogGroup objects for each catalog
         catalog_groups_by_catalog = {}
-        for cg in CatalogGroup.objects.filter(catalog_id__in=catalog_ids).order_by('order', 'name'):
+        for cg in CatalogGroup.objects.filter(catalog_id__in=all_catalog_ids).order_by('order', 'name'):
             catalog_groups_by_catalog.setdefault(cg.catalog_id, []).append(cg)
 
-        # Build per-catalog rows
+        # Build per-catalog flat rows
         result = []
         for catalog in sorted(catalogs.values(), key=lambda c: c.name):
-            # Direct catalog-level access groups
-            catalog_rows = []
+            flat_rows = []
+
+            # URB row: creator/direct binding — no access group
+            urb_role = urb_catalog_ids.get(catalog.pk)
+            if urb_role:
+                flat_rows.append({
+                    'catalog_group': None,
+                    'group': None,
+                    'role': urb_role,
+                })
+
+            # Direct catalog-level access groups (catalog_group=None)
             for b in catalog_bindings:
                 if b.object_id == catalog.pk:
                     role = membership_role.get(b.group_id)
                     if role:
-                        catalog_rows.append({'group': b.group, 'role': role})
+                        flat_rows.append({
+                            'catalog_group': None,
+                            'group': b.group,
+                            'role': role,
+                        })
 
-            # CatalogGroup-level access groups
-            cg_section = []
+            # CatalogGroup rows — explicit GRB if present, otherwise inherit catalog-level role
+            inherited_role = urb_role or next(
+                (membership_role.get(b.group_id) for b in catalog_bindings if b.object_id == catalog.pk),
+                None,
+            )
             for cg in catalog_groups_by_catalog.get(catalog.pk, []):
-                cg_rows = []
-                for b in catgroup_bindings:
-                    if b.object_id == cg.pk:
-                        role = membership_role.get(b.group_id)
-                        if role:
-                            cg_rows.append({'group': b.group, 'role': role})
-                if cg_rows:
-                    cg_section.append({'catalog_group': cg, 'rows': cg_rows})
+                cg_grb_rows = [
+                    {'catalog_group': cg, 'group': b.group, 'role': membership_role.get(b.group_id)}
+                    for b in catgroup_bindings
+                    if b.object_id == cg.pk and membership_role.get(b.group_id)
+                ]
+                if cg_grb_rows:
+                    flat_rows.extend(cg_grb_rows)
+                elif inherited_role:
+                    flat_rows.append({
+                        'catalog_group': cg,
+                        'group': None,
+                        'role': inherited_role,
+                    })
 
-            if catalog_rows or cg_section:
+            if flat_rows:
                 result.append({
                     'catalog': catalog,
-                    'catalog_rows': catalog_rows,
-                    'cg_section': cg_section,
+                    'rows': flat_rows,
+                    'total_rows': len(flat_rows),
                 })
 
         return result

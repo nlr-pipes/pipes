@@ -17,7 +17,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         roles = [
-            ("Viewer",      1, "Read-only access to projects and their contents."),
+            ("Viewer",      1, "Read-only access to resources (projects, catalogs, catalog groups, and their contents)."),
             ("Contributor", 2, "Limited write access (e.g. dataset check-in). Cannot delete resources."),
             ("Editor",      3, "Full write access including delete. Cannot manage group membership."),
             ("Admin",       4, "Full write access plus group management: add/remove members, change roles, delete group."),

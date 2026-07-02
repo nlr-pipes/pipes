@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15, 2026-06-11, 2026-06-30
+**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02
 **Status:** Accepted
 
 ---
@@ -55,7 +55,7 @@ more privileges.
 
 | Role        | Level | Description                                      |
 |-------------|-------|--------------------------------------------------|
-| Viewer      | 1     | Read-only access                                 |
+| Viewer      | 1     | Read-only access to resources (projects, catalogs, catalog groups, and their contents) |
 | Contributor | 2     | Limited write (e.g. dataset check-in, no delete) |
 | Editor      | 3     | Full write including delete                      |
 | Admin       | 4     | Full write + group management (add/remove members, change roles, delete group) |
@@ -144,6 +144,26 @@ internal implementation details — showing them alongside group rows causes dup
 access check (`user_has_role_on_object(..., min_level=4)`) still reads `UserResourceBinding`
 rows — hiding them from display does not affect access enforcement.
 
+**`is_admin` in `collaborators_context`:** `collaborators_context` returns an `is_admin` key
+(`request.user.is_superuser or user_has_role_on_object(request.user, resource, min_level=4)`).
+Views that set their own `is_admin` in context and then call `ctx.update(collaborators_context(...))`
+must not set `is_admin` before the update — the `collaborators_context` value is authoritative
+and includes the superuser check. The superuser check is required here; omitting it causes
+superusers without explicit `GroupResourceBinding`s to lose admin UI access.
+
+**`collaborators_context` prefix args:** When the add/revoke URLs require extra path segments
+before `<resource_pk>` (e.g. CatalogGroup views which need `<catalog_pk>/<cgid>`), pass
+`add_url_prefix_args` and `revoke_url_prefix_args` lists. Each `GroupResourceBinding` object is
+annotated with a pre-built `.revoke_url` attribute, so the collaborators partial reads
+`{{ binding.revoke_url }}` directly — no template dict lookup needed. When used for a resource
+that does not control its own Admin (e.g. `CatalogGroup`, where Admin lives on the parent
+`Catalog`), override `is_admin` in context after calling `collaborators_context`.
+
+**`collaborators.html` partial:** Uses `class="collaborators-panel"` (not a fixed `id`) and
+`hx-target="closest .collaborators-panel"` on both the add and revoke forms, so the partial
+can safely be embedded multiple times on one page (e.g. per-group access modals on the catalog
+detail page) without ID collisions.
+
 ### Effective role resolution
 
 ```
@@ -226,15 +246,16 @@ project roles.
 
 **Project roles** (`/myspace/roles/`): shows all projects the requesting user has access to —
 via direct `UserResourceBinding` or via `GroupResourceBinding` through a group they belong to.
-Table: Project (merged `rowspan`) | Access Group (linked or "Direct" badge) | Role (color-coded badge) | Description.
+Table columns: Project (merged `rowspan`) | Access Group (linked or "Direct" badge) | My Role (color-coded badge) | Description.
 Context key: `project_groups` — list of `{project, rowspan, rows[{group, group_label, role, role_description}]}`.
 Only the active session family's project entities are shown.
 
 **Catalog roles** (`/catalog/roles/`): shows one card per `Catalog` the user has any binding on.
-Each card has a table with four columns: Scope | Access Group | My Role | Description.
-- Catalog-level rows: scope label "Catalog", bound access group, user's membership role
-- CatalogGroup-level rows (indented): scope = group name, bound access group, user's membership role
-Context key: `catalog_role_groups` — list of `{catalog, catalog_rows[{group, role}], cg_section[{catalog_group, rows[{group, role}]}]}`.
+Superusers see all catalogs with an implicit Admin role.
+Each card has a flat table with five columns: Catalog | Catalog Group | Access Group | My Role | Description.
+- Catalog-level rows: catalog name (`rowspan`), catalog group "—", bound access group (or "Direct" badge), user's membership role
+- CatalogGroup-level rows: catalog name (continued rowspan), group name, bound access group, role
+Context key: `catalog_role_groups` — list of `{catalog, rows[{catalog_group, group, role}], total_rows}`.
 
 #### Breadcrumb convention
 
