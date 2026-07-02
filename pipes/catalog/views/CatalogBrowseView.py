@@ -49,6 +49,5 @@ class CatalogBrowseView(LoginRequiredMixin, View):
             'has_items': bool(grouped_item_ids or ungrouped_items),
             'is_admin': is_admin,
             'view_mode': view_mode,
-            'left_sidebar_hidden': True,
             'right_sidebar_hidden': True,
         })

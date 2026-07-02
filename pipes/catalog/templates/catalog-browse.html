@@ -8,6 +8,10 @@
   <link rel="stylesheet" href="{% static 'css/myspace.css' %}">
 {% endblock extra_styles %}
 
+{% block left_sidebar %}
+  {% include "catalog-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">

@@ -67,7 +67,6 @@ class CatalogBrowseViewTests(TestCase):
         self.assertIn('ungrouped_items', resp.context)
         self.assertIn('is_admin', resp.context)
         self.assertIn('view_mode', resp.context)
-        self.assertTrue(resp.context['left_sidebar_hidden'])
         self.assertTrue(resp.context['right_sidebar_hidden'])
 
     def test_groups_with_items_structure(self):
