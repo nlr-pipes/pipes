@@ -82,16 +82,20 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
         is_catalog = (section == 'catalog')
         ct_config = ContentType.objects.get_for_model(ConfigRecord)
 
-        accessible_ids = UserResourceBinding.objects.filter(
-            user=user,
-            content_type=ct_config,
-        ).values_list('object_id', flat=True)
-
         family = self.request.session.get('active_family', 'default')
-        qs = ConfigRecord.objects.filter(
-            pk__in=accessible_ids,
-            is_catalog=is_catalog,
-        ).distinct().order_by('-created_at')
+
+        if user.is_superuser:
+            qs = ConfigRecord.objects.filter(is_catalog=is_catalog).distinct().order_by('-created_at')
+        else:
+            accessible_ids = UserResourceBinding.objects.filter(
+                user=user,
+                content_type=ct_config,
+            ).values_list('object_id', flat=True)
+            qs = ConfigRecord.objects.filter(
+                pk__in=accessible_ids,
+                is_catalog=is_catalog,
+            ).distinct().order_by('-created_at')
+
         if section == 'myspace':
             qs = qs.filter(family=family)
         return qs
