@@ -37,6 +37,8 @@ class ProjectOverviewView(LoginRequiredMixin, View):
             anchor__pk__in=subgraph_pks
         ).order_by('-created_at')
 
+        ctx['is_editor'] = request.user.is_superuser or user_has_role_on_object(request.user, entity, min_level=3)
+
         # Descendants by kind — for delete confirmation modal (admins only)
         if ctx.get('is_admin'):
             family_kinds = {

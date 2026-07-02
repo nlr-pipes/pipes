@@ -65,6 +65,7 @@
       {% endif %}
     </div>
     <div class="d-flex gap-2">
+      {% if is_contributor %}
       <div class="dropdown">
         <button class="btn btn-sm dropdown-toggle" style="background-color:#0079C2;color:#fff;"
                 data-bs-toggle="dropdown" aria-expanded="false">
@@ -85,6 +86,8 @@
           </li>
         </ul>
       </div>
+      {% endif %}
+      {% if is_admin %}
       <div class="dropdown">
         <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
                 data-bs-toggle="dropdown" aria-expanded="false">
@@ -100,9 +103,11 @@
           </li>
         </ul>
       </div>
+      {% endif %}
     </div>
   </div>
 
+  {% if is_admin %}
   <div class="modal fade" id="deleteRunModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -140,6 +145,7 @@
       </div>
     </div>
   </div>
+  {% endif %}
 
   <div id="projectrun-wrapper">
     <div id="projectrun-canvas-col">

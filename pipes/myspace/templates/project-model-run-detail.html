@@ -35,6 +35,7 @@
       {% endif %}
     </div>
     <div class="d-flex gap-2">
+      {% if is_contributor %}
       <div class="dropdown">
         <button class="btn btn-sm dropdown-toggle" style="background-color:#0079C2;color:#fff;"
                 data-bs-toggle="dropdown" aria-expanded="false">
@@ -55,24 +56,28 @@
           </li>
         </ul>
       </div>
+      {% endif %}
+      {% if is_admin %}
       <div class="dropdown">
         <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
                 data-bs-toggle="dropdown" aria-expanded="false">
           <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
         </button>
-      <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
-        <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
-        <li>
-          <a class="dropdown-item text-danger py-1" href="#"
-             data-bs-toggle="modal" data-bs-target="#deleteRunModal">
-            <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete {{ kind_labels_singular.model_run|default:"Model Run" }}
-          </a>
-        </li>
-      </ul>
-    </div>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
+          <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
+          <li>
+            <a class="dropdown-item text-danger py-1" href="#"
+               data-bs-toggle="modal" data-bs-target="#deleteRunModal">
+              <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete {{ kind_labels_singular.model_run|default:"Model Run" }}
+            </a>
+          </li>
+        </ul>
+      </div>
+      {% endif %}
     </div>
   </div>
 
+  {% if is_admin %}
   <div class="modal fade" id="deleteRunModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -97,6 +102,7 @@
       </div>
     </div>
   </div>
+  {% endif %}
 
   <h6 class="fw-semibold text-uppercase text-muted small mb-3">
     <i class="fa-solid fa-circle-info me-1" style="color:#0079C2;"></i>{{ kind_labels_singular.model_run|default:"Model Run" }} Details

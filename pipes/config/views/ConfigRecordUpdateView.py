@@ -170,10 +170,7 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
     def post(self, request, pk, *args, **kwargs):
         record = get_object_or_404(ConfigRecord, pk=pk)
         action = request.POST.get('action', 'save')
-        if action == 'submit':
-            required_level = 3
-        else:
-            required_level = 2
+        required_level = 2  # Contributor can save and submit
         if not request.user.is_superuser and not user_has_role_on_object(request.user, record, min_level=required_level):
             return HttpResponseForbidden('You do not have permission to edit this config record.')
         section = _section_from_request(request)

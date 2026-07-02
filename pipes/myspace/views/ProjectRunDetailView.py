@@ -55,4 +55,6 @@ class ProjectRunDetailView(LoginRequiredMixin, TemplateView):
         context['run_entity'] = run
         context['diagram'] = diagram
         context['downstream_by_kind'] = downstream_by_kind
+        context['is_contributor'] = self.request.user.is_superuser or user_has_role_on_object(self.request.user, project, min_level=2)
+        context['is_admin'] = self.request.user.is_superuser or user_has_role_on_object(self.request.user, project, min_level=4)
         return context

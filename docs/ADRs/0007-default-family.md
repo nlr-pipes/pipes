@@ -1,7 +1,7 @@
 # ADR 0007 — Default Family
 
 **Date:** 2026-06-04
-**Updated:** 2026-06-09, 2026-06-11 (×6), 2026-06-16 (×3), 2026-06-17, 2026-06-24
+**Updated:** 2026-06-09, 2026-06-11 (×6), 2026-06-16 (×3), 2026-06-17, 2026-06-24, 2026-07-02
 **Status:** Accepted
 
 ---
@@ -137,7 +137,7 @@ Main content: two-column grid (`col-lg-8` / `col-lg-4`).
   - `is_active`: green (`#7DA544`) **Active** / dark gray (`#626D72`) **Inactive**
   - `is_public`: blue (`#0079C2`) **Public** / dark gray (`#626D72`) **Private**
 - `metadata.title` as muted subtitle if present.
-- **"+ [Run]" dropdown** (top-right, always visible) — blue button using `kind_labels_singular.project_run`;
+- **"+ [Run]" dropdown** (top-right, Editor+ only — `{% if is_editor %}`) — blue button using `kind_labels_singular.project_run`;
   contains "From Config" (links to config create anchored to project with `kind=project_run`) and
   "From Diagram". Allows submitting project run configs directly from the project overview.
 - **Actions dropdown** (top-right, Admin only) — `btn-outline-secondary` with blue gear icon,
@@ -197,7 +197,8 @@ runs data. `descendants_by_kind` context is built for Admin users (delete confir
 
 - `LoginRequiredMixin` enforces authentication.
 - Non-superusers with no binding at level ≥ 1 receive `PermissionDenied` (HTTP 403).
-- `is_admin` context flag: `user_has_role_on_object(user, entity, min_level=4)`.
+- `is_admin` context flag (from `collaborators_context`): `is_superuser or user_has_role_on_object(user, entity, min_level=4)`.
+- `is_editor` context flag: `is_superuser or user_has_role_on_object(user, entity, min_level=3)` — gates "+ Run" dropdown.
 
 ---
 
@@ -254,14 +255,16 @@ projects the user has access to, split into upcoming and completed.
 template `project/project-run-list.html`, URL name `project_run_list`. Lists all project runs
 linked via `EntityRelationship(source=project, label='runs')`. Table columns: Name (links to
 `project_run_detail`), Description, Models (count), Start, End, View button. Model counts computed
-in a single bulk `annotate` query — no N+1. RBAC: Viewer (min_level=1).
+in a single bulk `annotate` query — no N+1. Header "+ From Config" and "+ From Diagram" buttons
+visible only to Editor+ (`is_editor`, min_level=3). RBAC: Viewer (min_level=1).
 
 **Project Run Detail:** `GET /project/<project_pk>/runs/<run_pk>/` — `pipes.myspace.views.ProjectRunDetailView`,
 URL name `project_run_detail`. ReactFlow diagram viewer showing model nodes and handoff edges for
-the run. See ADR 0010 for full specification. Page header shows the run name and two action controls:
-"+ [Models]" dropdown (From Config anchored to run entity with `kind=model`, From Diagram) and
-"Actions" dropdown (Delete [Run]). Delete confirmation modal lists all downstream entities grouped
-by kind (fetched via `downstream(run)` in the view and passed as `downstream_by_kind` dict).
+the run. See ADR 0010 for full specification. Page header shows the run name and action controls:
+"+ [Models]" dropdown (Contributor+, `is_contributor`, min_level=2) and "Actions" dropdown with
+Delete [Run] (Admin only, `is_admin`, min_level=4). Delete confirmation modal lists all downstream
+entities grouped by kind (fetched via `downstream(run)` and passed as `downstream_by_kind`). Modal
+rendered only when `is_admin` is true.
 
 **Project Run Delete:** `POST /project/<pk>/runs/<run_pk>/delete/` — `pipes.myspace.views.ProjectRunDeleteView`,
 URL name `project_run_delete`. Admin (min_level=4) on project. Uses `downstream(run)` CTE to collect
@@ -289,8 +292,9 @@ RBAC: Viewer (min_level=1).
 template `project-model-detail.html`, URL name `project_model_detail`. Shows all
 `ModelSchemaV1` fields plus Modeling Team (linked to team detail if affiliated team exists) and
 Affiliated Team section. Security: model scoped via `downstream(project).filter(kind='model')`.
-RBAC: Viewer (min_level=1) on the project. Header has two dropdowns: "+ [Model Run]" (From Config
-anchored to model entity with `kind=model_run`, From Diagram) and "Actions" (Delete [Model]).
+RBAC: Viewer (min_level=1) on the project. Header: "+ [Model Run]" dropdown (Contributor+, `is_contributor`)
+and "Actions" (Delete [Model], Admin only, `is_admin`). Delete modal rendered only when `is_admin` is true.
+Context flags `is_contributor` and `is_admin` set by view.
 The model detail page also shows an inline model runs table (name/version/description, linked to
 model run detail) fetched via direct `performs` relationships (not `downstream()`, to avoid
 showing runs from sibling models). `ProjectModelListView` includes a `#model_run` count column
@@ -307,8 +311,9 @@ project  →(runs)→  project_run  →(requires)→  model  →(performs)→  m
 **Model Run Detail:** `GET /project/<project_pk>/models/<model_pk>/runs/<run_pk>/` also shows
 an inline datasets table (Kind/Name/Version/Format/Description) fetched via direct `produced`
 relationships (`run.outgoing_relationships.filter(label='produced')`). Header has "+ [Dataset]"
-dropdown (From Config anchored to model_run with `kind=dataset`, From Diagram) and Actions
-(Delete). `DatasetValidator` wraps `DatasetSchemaV1`; `DefaultValidator` dispatches on
+dropdown (Contributor+, `is_contributor`) and Actions / Delete (Admin only, `is_admin`). Delete modal
+rendered only when `is_admin`. Context flags `is_contributor` and `is_admin` set by view.
+`DatasetValidator` wraps `DatasetSchemaV1`; `DefaultValidator` dispatches on
 `kind='dataset'` requiring `context['model_run']`; dataset entities linked via `produced`.
 
 **Model Run Detail:** `GET /project/<project_pk>/models/<model_pk>/runs/<run_pk>/` — `pipes.myspace.views.ProjectModelRunDetailView`,
@@ -331,7 +336,7 @@ then all descendant entities then the model itself inside `transaction.atomic()`
 **Dataset List:** `GET /project/<pk>/datasets/` — `pipes.myspace.views.ProjectDatasetListView`,
 URL name `project_dataset_list`. Fetches project with `family=active_session_family` (404 if family mismatch), then lists datasets via `downstream(project).filter(kind='dataset')`. Resolves each dataset's ancestry (model_run, model, project_run) via four bulk queries (`produced`→`performs`→`requires`). Table: Kind/Name/Version/Format/ProjectRun/Model/ModelRun/Created. Name links to `project_dataset_detail` (requires all 5 ancestry PKs). Left sidebar Datasets item active on both list and detail URL names. RBAC: Viewer (min_level=1).
 
-**Dataset Detail:** `GET /project/<project_pk>/runs/<run_pk>/models/<model_pk>/model-runs/<model_run_pk>/datasets/<ds_pk>/` — `pipes.myspace.views.ProjectDatasetDetailView`, URL name `project_dataset_detail`. Loads full ancestry chain from URL kwargs. Shows all `DatasetSchemaV1` fields (name, version, format, author, source_code, location, temporal_info, spatial_info, scenarios, etc.) plus context table linking back to project_run/model/model_run. Header has "+ Tasks" dropdown (From Config `?anchor=<ds_pk>&kind=task`, From Diagram) and Actions dropdown with Delete, both gated behind `{% if is_admin %}` for delete UI. Inline tasks table at the bottom shows tasks linked via `dataset --used--> task` (Name/Label/Status/Created, links to `project_task_detail`). RBAC: Viewer (min_level=1); `is_admin` = min_level=4 on project.
+**Dataset Detail:** `GET /project/<project_pk>/runs/<run_pk>/models/<model_pk>/model-runs/<model_run_pk>/datasets/<ds_pk>/` — `pipes.myspace.views.ProjectDatasetDetailView`, URL name `project_dataset_detail`. Loads full ancestry chain from URL kwargs. Shows all `DatasetSchemaV1` fields (name, version, format, author, source_code, location, temporal_info, spatial_info, scenarios, etc.) plus context table linking back to project_run/model/model_run. Header has "+ Tasks" dropdown (Contributor+, `is_contributor`) and Actions dropdown with Delete (Admin only, `is_admin`). Inline tasks table at the bottom shows tasks linked via `dataset --used--> task` (Name/Label/Status/Created, links to `project_task_detail`). RBAC: Viewer (min_level=1); `is_contributor` = min_level=2, `is_admin` = min_level=4 on project.
 
 **Dataset entity family:** Dataset entities are created with `family=anchor_model_run.family` (not the config record's family) to ensure the dataset inherits the same family as its parent entities, keeping family-scoped queries consistent.
 

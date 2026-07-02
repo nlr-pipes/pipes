@@ -1,7 +1,7 @@
 # ADR 0005 — Config and Diagram Intake
 
 **Date:** 2026-05-12
-**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2), 2026-06-15, 2026-06-18 (×4), 2026-06-23
+**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2), 2026-06-15, 2026-06-18 (×4), 2026-06-23, 2026-07-02
 **Status:** Accepted
 
 ---
@@ -98,7 +98,7 @@ Two distinct actions on the creation/edit page:
 The UI uses two separate views:
 
 - **`ConfigRecordCreateView`** (`GET/POST /myspace/configs/create/`) — minimal create-only form. Accepts name, format, optional content, and optional context params `?anchor=<entity_pk>&kind=<kind>`. On POST, creates a `ConfigRecord` with `status=DRAFT`, stores `anchor` FK and `context_kind` on the record, and redirects to `ConfigRecordUpdateView` with `?kind=<context_kind>` appended to the URL. No validation or submission happens here.
-- **`ConfigRecordUpdateView`** (`GET/POST /myspace/configs/<id>/`) — full editor for an existing record. Resolves `context_kind` from `record.context_kind` (authoritative, stored at create time), falling back to GET/POST params. Handles `action=save` (validate/draft) and `action=submit` (entity creation). The validator receives `kind=context_kind` and `context={'project': anchor.metadata}` for non-project kinds. Requires at least `Contributor` role for save, `Editor` role for submit. Returns 403 if the user lacks access (IDOR guard via `user_has_role_on_object`).
+- **`ConfigRecordUpdateView`** (`GET/POST /myspace/configs/<id>/`) — full editor for an existing record. Resolves `context_kind` from `record.context_kind` (authoritative, stored at create time), falling back to GET/POST params. Handles `action=save` (validate/draft) and `action=submit` (entity creation). The validator receives `kind=context_kind` and `context={'project': anchor.metadata}` for non-project kinds. Requires at least `Contributor` role for both save and submit. Returns 403 if the user lacks access (IDOR guard via `user_has_role_on_object`).
 
 **Context-aware intake:** When a user clicks "+ From Config" on a sub-entity page, the URL includes `?anchor=<entity_pk>&kind=<child_kind>`. The create view validates anchor access by walking up the entity hierarchy (model → project_run → project) since child entities have no direct `UserResourceBinding` — only the root project does. `context_kind` and `anchor` are stored on the record at create time. The update view shows a context banner with the full ancestry path and dispatches the correct validator. Supported intake paths:
 
@@ -331,9 +331,9 @@ The minimum role required for each action:
 | Action | Minimum role |
 |--------|--------------|
 | View `ConfigRecord` | Viewer (explicit or implied via `entities` M2M) |
-| Edit `ConfigRecord` (DRAFT or VALIDATED only) | Contributor (explicit binding) |
+| Edit `ConfigRecord` (DRAFT or VALIDATED only) | Contributor |
+| Submit `ConfigRecord` (create entities / catalog items) | Contributor |
 | Delete `ConfigRecord` (DRAFT/VALIDATED, or SUBMITTED with `note` set) | Admin |
-| Submit `ConfigRecord` | Editor |
 
 ### 9. Listing Pages and `is_catalog`
 

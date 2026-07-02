@@ -58,6 +58,9 @@ class ProjectModelRunDetailView(LoginRequiredMixin, View):
             })
         datasets.sort(key=lambda x: x['name'])
 
+        is_contributor = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=2)
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=4)
+
         return render(request, 'project-model-run-detail.html', {
             'entity': project,
             'model_entity': model,
@@ -68,4 +71,6 @@ class ProjectModelRunDetailView(LoginRequiredMixin, View):
             'list_url': reverse('project_list'),
             'family': project.family,
             'kind': project.kind,
+            'is_contributor': is_contributor,
+            'is_admin': is_admin,
         })

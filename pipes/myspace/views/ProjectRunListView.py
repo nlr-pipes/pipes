@@ -43,10 +43,13 @@ class ProjectRunListView(LoginRequiredMixin, View):
             for run in run_entities
         ]
 
+        is_editor = request.user.is_superuser or user_has_role_on_object(request.user, entity, min_level=3)
+
         return render(request, 'project-run-list.html', {
             'entity': entity,
             'family': entity.family,
             'kind': entity.kind,
             'list_url': reverse('project_list'),
             'project_runs': project_runs,
+            'is_editor': is_editor,
         })

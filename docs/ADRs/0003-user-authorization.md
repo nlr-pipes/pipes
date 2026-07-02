@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02
+**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02 (×2)
 **Status:** Accepted
 
 ---
@@ -55,10 +55,10 @@ more privileges.
 
 | Role        | Level | Description                                      |
 |-------------|-------|--------------------------------------------------|
-| Viewer      | 1     | Read-only access to resources (projects, catalogs, catalog groups, and their contents) |
-| Contributor | 2     | Limited write (e.g. dataset check-in, no delete) |
-| Editor      | 3     | Full write including delete                      |
-| Admin       | 4     | Full write + group management (add/remove members, change roles, delete group) |
+| Viewer      | 1     | Read-only access to resources (projects, catalogs, catalog groups, and their contents). No create, edit, or delete buttons shown in the UI. |
+| Contributor | 2     | Can create model, model_run, dataset, and task entities (and catalog_model/catalog_dataset in the catalog). Can create, save, and submit config records (including project and catalog item submissions). Cannot create project_run directly. Cannot delete. |
+| Editor      | 3     | Full CRUD on resources (including project_run creation) except managing collaborators/access groups and memberships. |
+| Admin       | 4     | Full CRUD + manage access groups, members, and memberships on resources they administer. |
 
 `Admin` is the highest role. Domain ownership (e.g. the PI of a project) is stored as metadata
 on the resource (`Project.metadata['owner']`), not as a PIPES access role.
@@ -163,6 +163,37 @@ that does not control its own Admin (e.g. `CatalogGroup`, where Admin lives on t
 `hx-target="closest .collaborators-panel"` on both the add and revoke forms, so the partial
 can safely be embedded multiple times on one page (e.g. per-group access modals on the catalog
 detail page) without ID collisions.
+
+### UI button visibility
+
+Templates gate action controls using three context boolean flags passed by each view:
+
+| Flag | Level | Where computed |
+|------|-------|----------------|
+| `is_contributor` | ≥ 2 | view sets explicitly |
+| `is_editor` | ≥ 3 | view sets explicitly |
+| `is_admin` | ≥ 4 | `collaborators_context` sets it, or view sets it directly |
+
+All three include `request.user.is_superuser` as the leading OR condition so Django superusers always see all controls.
+
+**Project pages — button gating:**
+
+| Button / control | Min role | Template check |
+|------------------|----------|----------------|
+| "+ Run" (create project_run) — overview and run list | Editor (3) | `{% if is_editor %}` |
+| "+ Models" (create model) — run detail | Contributor (2) | `{% if is_contributor %}` |
+| "+ Model Run" — model detail | Contributor (2) | `{% if is_contributor %}` |
+| "+ Dataset" — model run detail | Contributor (2) | `{% if is_contributor %}` |
+| "+ Tasks" — dataset detail | Contributor (2) | `{% if is_contributor %}` |
+| Actions / Delete dropdowns — run/model/model-run detail | Admin (4) | `{% if is_admin %}` |
+| Actions / Delete — dataset detail | Admin (4) | `{% if is_admin %}` (pre-existing) |
+| Actions / Delete — project overview | Admin (4) | `{% if is_admin %}` (pre-existing) |
+| Task Actions / Delete — task detail | Editor (3) | `{% if can_delete %}` (pre-existing) |
+| Collaborators management | Admin (4) | `{% if is_admin %}` |
+
+Delete confirmation modals are also wrapped in `{% if is_admin %}` (or `{% if can_delete %}` for tasks) so they are excluded from the DOM entirely for non-privileged users.
+
+**Catalog pages:** Actions (delete) on `catalog-model-detail.html` and `catalog-dataset-detail.html` are gated by `{% if is_admin %}` where `is_admin` is computed against the catalog item's effective role via `get_user_role_on_catalog_item`.
 
 ### Effective role resolution
 
