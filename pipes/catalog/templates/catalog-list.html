@@ -11,7 +11,6 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
       <li class="breadcrumb-item active" aria-current="page">Catalogs</li>
     </ol>
   </nav>
@@ -56,7 +55,7 @@
       {# Grid view #}
       <div class="catalog-card-grid">
         {% for cat in catalogs %}
-        <a href="{% url 'catalog_detail' cat.pk %}" class="catalog-model-card">
+        <a href="{% url 'catalog_browse' cat.pk %}" class="catalog-model-card">
           <div class="catalog-card-avatar">
             <i class="fa-solid fa-layer-group"></i>
           </div>
@@ -100,7 +99,7 @@
           <tbody>
             {% for cat in catalogs %}
             <tr>
-              <td><a href="{% url 'catalog_detail' cat.pk %}">{{ cat.name }}</a></td>
+              <td><a href="{% url 'catalog_browse' cat.pk %}">{{ cat.name }}</a></td>
               <td class="text-muted">{{ cat.description|truncatechars:80|default:"—" }}</td>
               <td>
                 {% if cat.is_public %}
