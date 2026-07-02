@@ -84,10 +84,10 @@ class CatalogBrowseViewTests(TestCase):
         self.assertIn(self.item2, ungrouped)
         self.assertNotIn(self.item1, ungrouped)
 
-    def test_view_mode_default_list(self):
+    def test_view_mode_default_grid(self):
         self.client.force_login(self.owner)
         resp = self.client.get(self.url)
-        self.assertEqual(resp.context['view_mode'], 'list')
+        self.assertEqual(resp.context['view_mode'], 'grid')
 
     def test_view_mode_grid(self):
         self.client.force_login(self.owner)

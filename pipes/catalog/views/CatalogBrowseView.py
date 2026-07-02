@@ -36,9 +36,9 @@ class CatalogBrowseView(LoginRequiredMixin, View):
             .exclude(pk__in=grouped_item_ids)
         )
 
-        view_mode = request.GET.get('view', 'list')
+        view_mode = request.GET.get('view', 'grid')
         if view_mode not in ('list', 'grid'):
-            view_mode = 'list'
+            view_mode = 'grid'
 
         is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=4)
 
