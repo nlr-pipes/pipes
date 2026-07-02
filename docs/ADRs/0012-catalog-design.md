@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-02
 **Status:** Accepted
 
 ---
@@ -90,8 +90,13 @@ be in the parent `Catalog.items` — enforced at the application layer.
 Items in `Catalog.items` but in no `CatalogGroup` are displayed as ungrouped.
 
 CatalogGroup-level RBAC affects **editability only**, not visibility. Visibility is still
-determined at the `Catalog` level (see § 7). Bindings on `CatalogGroup` are managed via
-Django Admin (`GroupResourceBinding` with `content_type=CatalogGroup`).
+determined at the `Catalog` level (see § 7). Bindings on `CatalogGroup` are managed via the
+**Group Access modal** on the catalog detail page — an "Access" button per group section opens a
+Bootstrap modal with the standard `collaborators.html` partial scoped to that `CatalogGroup`.
+`CatalogGroupAccessGroupAddView` (POST `/catalogs/<pk>/groups/<cgid>/access/add/`) and
+`CatalogGroupAccessGroupRevokeView` (POST `/catalogs/<pk>/groups/<cgid>/access/<gid>/revoke/`)
+handle the HTMX add/revoke flow. Admin check is against the parent `Catalog` (CatalogGroup has
+no independent ownership). `is_admin` is overridden in context post-`collaborators_context` call.
 
 ---
 
@@ -252,6 +257,8 @@ Items in `Catalog.items` but in no `CatalogGroup` appear in an "Ungrouped" secti
 - List/grid toggle via `?view=` param; default `'list'`
 - List view: `k-table` with Name, Description, Visibility, Items, Groups, Created by, Created columns
 - Grid view: `.catalog-card-grid` with `fa-layer-group` avatar, name, description, visibility badge, footer stats
+- Breadcrumb: single "Catalogs" active item (no parent link)
+- Catalog name/card links to `catalog_browse` (not `catalog_detail`)
 
 ### 11. Model and Dataset List Views
 
@@ -263,19 +270,57 @@ Both views use `get_visible_catalog_items(user, kind)` from `pipes/catalog/utils
 
 ---
 
-### 11. Detail Views
+### 11. CatalogBrowseView (`/catalogs/<pk>/browse/`)
+
+`CatalogBrowseView` — authenticated-only (`LoginRequiredMixin`), visibility gate via
+`get_visible_catalogs(request.user)`. Template: `catalog-browse.html`. Both right sidebar and
+(for anonymous users) left sidebar are hidden; the catalog left sidebar is shown for logged-in
+users.
+
+- **Context:** `catalog`, `groups_with_items` (list of `{group, items}` dicts ordered by
+  `order, name`), `ungrouped_items`, `has_items` (bool — true if any items exist across all
+  groups and ungrouped), `is_admin`, `view_mode`, `right_sidebar_hidden=True`
+- **`view_mode`:** `'grid'` default, `'list'` via `?view=list`; invalid values fall back to `'grid'`
+- **Breadcrumb:** `Catalogs → [catalog.name] → Browse`; catalog name links to `catalog_detail`
+  for admins only (plain text for non-admins)
+- **Page header:** `fa-layer-group` avatar + catalog name + Public/Private badge (left); list/grid
+  toggle + admin-only Actions dropdown with `fa-gear` icon (right); Actions dropdown contains
+  "Manage Catalog" item (links to `catalog_detail`) with `fa-pen-to-square` icon
+- **Groups:** each rendered with `border-left: 3px solid #0079C2` left rail; only groups with
+  items are shown (`{% if gd.items %}` guard); ungrouped items rendered last under "Other Items"
+  with a grey left rail; empty state ("This catalog has no items yet.") shown when `has_items` is
+  false
+- **List view:** `table table-sm k-table` per section; Name (linked), Kind badge, Description
+  (truncated 120 chars)
+- **Grid view:** `.catalog-card-grid`; per item: avatar (`fa-cube` / `fa-database`), name
+  (linked), kind badge, description snippet (truncated 100 chars)
+- **Item links:** `catalog_model_detail` and `catalog_dataset_detail` (both take `item.pk`)
+- No editing, access management, or collaborator UI
+
+### 12. Detail Views
 
 `CatalogModelDetailView` at `/catalog/models/<pk>/` — page header with avatar + `[kind] title`
-+ visibility badge (derived from any containing `Catalog`) + Admin-only Actions dropdown.
++ visibility badge (derived from any containing `Catalog`) + Back button (`history.back()` with
+fallback to `catalog_model_list`) + Admin-only Actions dropdown (delete).
 Left col: `k-detail-table` with Details/Requirements/Other. Right col: Sources/Collaborators/
 Record Info. Breadcrumb: Catalog / Models / Model[pk].
 
-`CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` — same layout. Breadcrumb: Catalog /
-Datasets / Dataset[pk].
+`CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` — same layout with Back button
+(fallback to `catalog_dataset_list`). Breadcrumb: Catalog / Datasets / Dataset[pk].
+
+**Back button pattern:** `<a href="#" onclick="history.length > 1 ? history.back() : location.href='<fallback>'; return false;">`. Returns user to whichever page they came from (catalog browse, model/dataset listing, catalog detail, etc.) without requiring any linking page to pass a `?back=` param.
 
 ---
 
-### 13. Left Sidebar
+### 13. CatalogDeleteView (`POST /catalogs/<pk>/delete/`)
+
+Admin-only (403 otherwise). Deletes the `Catalog` and redirects to `catalog_list`. The delete
+action is triggered from a confirmation modal on `catalog-detail.html` (Actions dropdown →
+"Delete Catalog").
+
+---
+
+### 14. Left Sidebar
 
 `catalog-left-sidebar.html` sections:
 - **My Catalog** — Catalogs (→ `catalog_list`)
@@ -283,7 +328,7 @@ Datasets / Dataset[pk].
 - **My Sources** — Configs (→ `catalog_config_record_list`)
 - **Settings** — Access Groups (→ `catalog_access_group_list`), Access Roles (→ `catalog_access_role_list`)
 
-### 14. Catalog Access Roles Page (`/catalog/roles/`)
+### 15. Catalog Access Roles Page (`/catalog/roles/`)
 
 `AccessRoleListView` detects `section='catalog'` from the URL prefix and renders
 `catalog_role_groups` instead of `project_groups`. One card per `Catalog` the user has
@@ -293,27 +338,40 @@ any binding on, with a table showing:
 
 See ADR 0003 § My Roles for the full context data structure.
 
-### 15. CatalogCreateView (`/catalogs/create/`)
+### 16. CatalogCreateView (`/catalogs/create/`)
 
 Any authenticated user can create a catalog. Fields: `name` (required), `description`, `is_public`
 (checkbox, default False). On POST success: creates `Catalog`, creates
 `UserResourceBinding(user, catalog, role=Admin)` for creator, redirects to `catalog_detail/<pk>/`.
 Breadcrumb: `Catalogs / New Catalog`.
 
-### 16. CatalogDetailView (`/catalogs/<pk>/`)
+### 17. CatalogDetailView (`/catalogs/<pk>/`)
 
 Visible to users who can see the catalog via `get_visible_catalogs()`.
-Two-column layout. Left col: Catalog Info card (read-only) + Groups & Items card (editable for
-Admin, read-only for others). Right col: Visibility card (Admin toggle), Collaborators panel
-(HTMX, via `CatalogAccessGroupAddView` / `CatalogAccessGroupRevokeView`), Record Info.
-The item picker is a Bootstrap modal with client-side JS search over `all_visible_items` loaded
-at page load. Breadcrumb: `Catalogs / Catalog[pk]`.
+Two-column layout. Left col: Catalog Info card (read-only) + **Items** card + **Groups** card
+(both editable for Admin, read-only for others). Right col: Visibility card (Admin toggle),
+Collaborators panel (HTMX, via `CatalogAccessGroupAddView` / `CatalogAccessGroupRevokeView`),
+Record Info. `is_admin` is set via `collaborators_context` (see ADR 0003) — which includes the
+superuser check. The item picker is a Bootstrap modal with client-side JS search over
+`all_visible_items` loaded at page load. Breadcrumb: `Catalogs / Catalog[pk]`.
 
-### 17. CatalogUpdateView (`POST /catalogs/<pk>/update/`)
+**Admin edit flow (Items & Groups cards):** A single `<form id="catalog-edit-form">` wraps both
+the Items card and the Groups card. Every edit action (add item, remove item, add group, remove
+group, group name blur) auto-saves via `fetch` (AJAX POST to `catalog_update`) immediately after
+the DOM change. There is no manual Save button. The form carries hidden inputs for catalog
+metadata so metadata is preserved through every auto-save.
+
+**Group section layout:** Each group is rendered as a left-rail section (`border-left: 3px solid #0079C2`, no border box). The group header row contains an editable group name input (auto-saves on blur) and two buttons: **Access** (opens per-group collaborators modal) and **Remove**. Per-group `CatalogGroupAccessGroupAddView` / `CatalogGroupAccessGroupRevokeView` are used for HTMX add/revoke inside the modal.
+
+**Left column card names:** "Ungrouped Items" (items not in any group) and "Grouped Items" (all groups and their items).
+
+### 18. CatalogUpdateView (`POST /catalogs/<pk>/update/`)
 
 Admin-only (403 otherwise). Commits all edits in one transaction: catalog metadata update,
 group deletions (items moved to ungrouped), group renames, new group creation, item M2M
-reconciliation. Redirects to `catalog_detail/<pk>/` with success flash message.
+reconciliation. When called via AJAX (`X-Requested-With: XMLHttpRequest`), returns
+`{"ok": true}` JSON instead of redirecting. When called via normal form POST, redirects to
+`catalog_detail/<pk>/` with success flash message.
 
 ---
 
@@ -324,9 +382,13 @@ GET       /catalog/                            → CatalogView (landing page)   
 GET       /catalogs/                           → CatalogListView                         (catalog_list)
 GET/POST  /catalogs/create/                    → CatalogCreateView                       (catalog_create)
 GET       /catalogs/<pk>/                      → CatalogDetailView                       (catalog_detail)
+GET       /catalogs/<pk>/browse/              → CatalogBrowseView                       (catalog_browse)
+POST      /catalogs/<pk>/delete/              → CatalogDeleteView                       (catalog_delete)
 POST      /catalogs/<pk>/update/               → CatalogUpdateView                       (catalog_update)
-POST      /catalogs/<pk>/access/add/           → CatalogAccessGroupAddView               (catalog_access_group_add)
-POST      /catalogs/<pk>/access/<gid>/revoke/  → CatalogAccessGroupRevokeView            (catalog_access_group_revoke)
+POST      /catalogs/<pk>/access/add/                        → CatalogAccessGroupAddView               (catalog_access_group_add)
+POST      /catalogs/<pk>/access/<gid>/revoke/               → CatalogAccessGroupRevokeView            (catalog_access_group_revoke)
+POST      /catalogs/<pk>/groups/<cgid>/access/add/          → CatalogGroupAccessGroupAddView          (catalog_group_access_group_add)
+POST      /catalogs/<pk>/groups/<cgid>/access/<gid>/revoke/ → CatalogGroupAccessGroupRevokeView       (catalog_group_access_group_revoke)
 GET       /catalog/models/                     → CatalogModelListView (?type= filter)    (catalog_model_list)
 GET       /catalog/models/<pk>/                → CatalogModelDetailView                  (catalog_model_detail)
 GET       /catalog/datasets/                   → CatalogDatasetListView (?format= filter) (catalog_dataset_list)
