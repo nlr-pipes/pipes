@@ -44,22 +44,28 @@
         {% endif %}
       </div>
     </div>
-    {% if is_admin %}
-    <div class="dropdown">
-      <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
-              data-bs-toggle="dropdown" aria-expanded="false">
-        <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
-      </button>
-      <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
-        <li>
-          <a class="dropdown-item py-1" href="#groups-items-card">
-            <i class="fa-solid fa-pen me-2 fa-sm"></i>Edit Groups &amp; Items
-          </a>
-        </li>
-      </ul>
+    <div class="d-flex align-items-center gap-2">
+      <a href="{% url 'catalog_browse' catalog.pk %}" class="btn btn-sm btn-outline-primary">
+        <i class="fa-solid fa-eye me-1 fa-sm"></i>Browse
+      </a>
+      {% if is_admin %}
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:200px;font-size:0.82rem;">
+          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Catalog</h6></li>
+          <li>
+            <a class="dropdown-item py-1 text-danger" href="#"
+               data-bs-toggle="modal" data-bs-target="#catalogDeleteModal">
+              <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete Catalog
+            </a>
+          </li>
+        </ul>
+      </div>
+      {% endif %}
     </div>
-    {# Delete Catalog — not yet implemented #}
-    {% endif %}
   </div>
 
   <div class="row g-4">
@@ -82,133 +88,210 @@
         </div>
       </div>
 
-      {# Groups & Items #}
-      <div class="card border-0 shadow-sm mb-4" id="groups-items-card">
+      {% if is_admin %}
+      <form method="post" action="{% url 'catalog_update' catalog.pk %}" id="catalog-edit-form">
+        {% csrf_token %}
+        <input type="hidden" name="name" value="{{ catalog.name }}">
+        <input type="hidden" name="description" value="{{ catalog.description }}">
+        {% if catalog.is_public %}<input type="hidden" name="is_public" value="on">{% endif %}
+      {% endif %}
+
+      {# Ungrouped Items #}
+      <div class="card border-0 shadow-sm mb-4" id="catalog-items-card">
         <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-object-group me-2" style="color:#0079C2;"></i>Groups &amp; Items</h6>
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-list me-2" style="color:#0079C2;"></i>Ungrouped Items</h6>
+        </div>
+        <div class="card-body pb-3">
+          {% if is_admin %}
+          <div class="table-responsive mb-3">
+            <table class="table table-sm mb-0" style="font-size:0.82rem;table-layout:fixed;width:100%;">
+              <colgroup><col style="width:45%"><col style="width:15%"><col><col style="width:36px"></colgroup>
+              <thead class="table-light">
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Kind</th>
+                  <th scope="col">Description</th>
+                  <th scope="col"></th>
+                </tr>
+              </thead>
+              <tbody id="ungrouped-items-list">
+                {% for item in ungrouped_items %}
+                <tr class="item-row" data-item-pk="{{ item.pk }}">
+                  <td class="fw-medium">{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}</td>
+                  <td><i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i><span class="badge" style="font-size:0.6rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}</span></td>
+                  <td class="text-muted">{{ item.entity_version.metadata.description|default:"—"|truncatechars:80 }}</td>
+                  <td class="text-end">
+                    <input type="hidden" name="ungrouped_items" value="{{ item.pk }}">
+                    <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-item-btn" title="Remove from catalog"><i class="fa-solid fa-xmark fa-sm"></i></button>
+                  </td>
+                </tr>
+                {% empty %}
+                <tr class="empty-row"><td colspan="4" class="text-muted small py-2">No items yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary add-items-btn"
+                  data-target="ungrouped_items"
+                  data-list-id="ungrouped-items-list"
+                  data-group-label="Items">
+            <i class="fa-solid fa-plus me-1"></i>Add Items
+          </button>
+          {% else %}
+          {% if ungrouped_items %}
+          <div class="table-responsive">
+            <table class="table table-sm mb-0" style="font-size:0.82rem;table-layout:fixed;width:100%;">
+              <colgroup><col style="width:45%"><col style="width:15%"><col></colgroup>
+              <thead class="table-light">
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Kind</th>
+                  <th scope="col">Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in ungrouped_items %}
+                <tr>
+                  <td class="fw-medium">{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}</td>
+                  <td><i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i><span class="badge" style="font-size:0.6rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}</span></td>
+                  <td class="text-muted">{{ item.entity_version.metadata.description|default:"—"|truncatechars:80 }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="text-muted small mb-0">No items in this catalog yet.</p>
+          {% endif %}
+          {% endif %}
+        </div>
+      </div>
+
+      {# Grouped Items #}
+      <div class="card border-0 shadow-sm mb-4" id="groups-card">
+        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-object-group me-2" style="color:#0079C2;"></i>Grouped Items</h6>
         </div>
         <div class="card-body">
-
           {% if is_admin %}
-          <form method="post" action="{% url 'catalog_update' catalog.pk %}" id="catalog-edit-form">
-            {% csrf_token %}
-            <input type="hidden" name="name" value="{{ catalog.name }}">
-            <input type="hidden" name="description" value="{{ catalog.description }}">
-            {% if catalog.is_public %}<input type="hidden" name="is_public" value="on">{% endif %}
 
-            {# Existing groups #}
-            <div id="groups-container">
-              {% for gd in groups_with_items %}
-              <div class="group-section border rounded p-3 mb-3" data-group-id="{{ gd.group.pk }}">
-                <input type="hidden" name="group_ids" value="{{ gd.group.pk }}">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                  <input type="text" class="form-control form-control-sm fw-semibold"
-                         name="group_names" value="{{ gd.group.name }}"
-                         style="max-width:300px;" placeholder="Group name" />
-                  <button type="button" class="btn btn-sm btn-outline-danger ms-2 remove-group-btn"
+          <div id="groups-container">
+            {% for gd in groups_with_items %}
+            <div class="group-section ps-3 mb-5" style="border-left:3px solid #0079C2;" data-group-id="{{ gd.group.pk }}">
+              <input type="hidden" name="group_ids" value="{{ gd.group.pk }}">
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <input type="text" class="form-control form-control-sm fw-semibold border-0 border-bottom rounded-0 ps-0"
+                       name="group_names" value="{{ gd.group.name }}"
+                       style="max-width:300px;font-size:0.9rem;background:transparent;" placeholder="Group name" />
+                <div class="d-flex align-items-center gap-2 ms-3">
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
+                          style="font-size:0.75rem;"
+                          data-bs-toggle="modal" data-bs-target="#groupAccessModal-{{ gd.group.pk }}">
+                    <i class="fa-solid fa-users fa-sm me-1"></i>Access
+                  </button>
+                  <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-group-btn"
                           data-group-id="{{ gd.group.pk }}"
-                          title="Remove group (items stay in catalog)">
-                    <i class="fa-solid fa-xmark fa-sm"></i> Remove Group
+                          title="Remove group (items stay in catalog)"
+                          style="font-size:0.8rem;">
+                    <i class="fa-solid fa-xmark fa-sm me-1"></i>Remove
                   </button>
                 </div>
-                <div class="group-items-list mb-2" id="group-items-{{ gd.group.pk }}">
-                  {% for item in gd.items %}
-                  <div class="d-flex align-items-center justify-content-between py-1 border-bottom item-row" data-item-pk="{{ item.pk }}">
-                    <span class="small">
-                      <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i>
-                      {{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}
-                    </span>
-                    <input type="hidden" name="group_{{ gd.group.pk }}_items" value="{{ item.pk }}">
-                    <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-item-btn" title="Remove from group">
-                      <i class="fa-solid fa-xmark fa-sm"></i>
-                    </button>
-                  </div>
-                  {% endfor %}
-                </div>
-                <button type="button" class="btn btn-sm btn-outline-secondary add-items-btn"
-                        data-target="group_{{ gd.group.pk }}_items"
-                        data-group-label="{{ gd.group.name }}"
-                        data-modal-id="picker-modal-group-{{ gd.group.pk }}">
-                  <i class="fa-solid fa-plus me-1"></i>Add Items
-                </button>
               </div>
-              {% endfor %}
-            </div>
-
-            {# Ungrouped items #}
-            <div class="border rounded p-3 mb-3 bg-light">
-              <p class="mb-2 fw-semibold small text-muted">Ungrouped Items</p>
-              <div class="group-items-list mb-2" id="ungrouped-items-list">
-                {% for item in ungrouped_items %}
-                <div class="d-flex align-items-center justify-content-between py-1 border-bottom item-row" data-item-pk="{{ item.pk }}">
-                  <span class="small">
-                    <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i>
-                    {{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}
-                  </span>
-                  <input type="hidden" name="ungrouped_items" value="{{ item.pk }}">
-                  <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-item-btn" title="Remove from catalog">
-                    <i class="fa-solid fa-xmark fa-sm"></i>
-                  </button>
-                </div>
-                {% endfor %}
+              <div class="table-responsive mb-2">
+                <table class="table table-sm mb-0" style="font-size:0.82rem;table-layout:fixed;width:100%;">
+                  <colgroup><col style="width:45%"><col style="width:15%"><col><col style="width:36px"></colgroup>
+                  <thead class="table-light">
+                    <tr>
+                      <th scope="col">Name</th>
+                      <th scope="col">Kind</th>
+                      <th scope="col">Description</th>
+                      <th scope="col"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="group-items-{{ gd.group.pk }}">
+                    {% for item in gd.items %}
+                    <tr class="item-row" data-item-pk="{{ item.pk }}">
+                      <td class="fw-medium">{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}</td>
+                      <td><i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i><span class="badge" style="font-size:0.6rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}</span></td>
+                      <td class="text-muted">{{ item.entity_version.metadata.description|default:"—"|truncatechars:80 }}</td>
+                      <td class="text-end">
+                        <input type="hidden" name="group_{{ gd.group.pk }}_items" value="{{ item.pk }}">
+                        <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-item-btn" title="Remove from group"><i class="fa-solid fa-xmark fa-sm"></i></button>
+                      </td>
+                    </tr>
+                    {% empty %}
+                    <tr class="empty-row"><td colspan="4" class="text-muted small py-2">No items yet.</td></tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
               </div>
               <button type="button" class="btn btn-sm btn-outline-secondary add-items-btn"
-                      data-target="ungrouped_items"
-                      data-group-label="Ungrouped"
-                      data-modal-id="picker-modal-ungrouped">
+                      data-target="group_{{ gd.group.pk }}_items"
+                      data-list-id="group-items-{{ gd.group.pk }}"
+                      data-group-label="{{ gd.group.name }}">
                 <i class="fa-solid fa-plus me-1"></i>Add Items
               </button>
             </div>
+            {% empty %}
+            <p class="text-muted small mb-3">No groups yet. Create one below to organize items.</p>
+            {% endfor %}
+          </div>
 
-            {# Add new group #}
-            <div class="d-flex align-items-center gap-2 mb-4" id="add-group-row">
-              <input type="text" id="new-group-name-input" class="form-control form-control-sm"
-                     placeholder="New group name..." style="max-width:260px;" />
-              <button type="button" class="btn btn-sm btn-outline-primary" id="add-group-btn">
-                <i class="fa-solid fa-plus me-1"></i>Add Group
-              </button>
-            </div>
+          <div class="d-flex align-items-center gap-2 mb-4" id="add-group-row">
+            <input type="text" id="new-group-name-input" class="form-control form-control-sm"
+                   placeholder="New group name..." style="max-width:260px;" />
+            <button type="button" class="btn btn-sm btn-outline-primary" id="add-group-btn">
+              <i class="fa-solid fa-plus me-1"></i>Add Group
+            </button>
+          </div>
 
-            <div class="d-flex justify-content-end">
-              <button type="submit" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
-                <i class="fa-solid fa-floppy-disk me-1"></i>Save
-              </button>
-            </div>
-          </form>
+          <div class="d-flex justify-content-end align-items-center">
+            <span id="save-status" class="small text-muted ms-2"></span>
+          </div>
 
           {% else %}
-          {# Read-only view #}
+          {% if groups_with_items %}
           {% for gd in groups_with_items %}
-          <div class="mb-3">
-            <p class="fw-semibold small mb-1">{{ gd.group.name }}</p>
-            {% for item in gd.items %}
-            <div class="py-1 border-bottom small text-muted">
-              <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 fa-sm"></i>
-              {{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}
+          <div class="ps-3 mb-5" style="border-left:3px solid #0079C2;">
+            <p class="fw-semibold mb-2" style="font-size:0.9rem;">{{ gd.group.name }}</p>
+            {% if gd.items %}
+            <div class="table-responsive">
+              <table class="table table-sm mb-0" style="font-size:0.82rem;table-layout:fixed;width:100%;">
+                <colgroup><col style="width:45%"><col style="width:15%"><col></colgroup>
+                <thead class="table-light">
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Kind</th>
+                    <th scope="col">Description</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for item in gd.items %}
+                  <tr>
+                    <td class="fw-medium">{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}</td>
+                    <td><i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i><span class="badge" style="font-size:0.6rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}</span></td>
+                    <td class="text-muted">{{ item.entity_version.metadata.description|default:"—"|truncatechars:80 }}</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
             </div>
-            {% empty %}
-            <p class="text-muted small">No items in this group.</p>
-            {% endfor %}
+            {% else %}
+            <p class="text-muted small mb-0">No items in this group.</p>
+            {% endif %}
           </div>
           {% endfor %}
-          {% if ungrouped_items %}
-          <div class="mb-3">
-            <p class="fw-semibold small mb-1 text-muted">Ungrouped</p>
-            {% for item in ungrouped_items %}
-            <div class="py-1 border-bottom small text-muted">
-              <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 fa-sm"></i>
-              {{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}
-            </div>
-            {% endfor %}
-          </div>
-          {% endif %}
-          {% if not groups_with_items and not ungrouped_items %}
-          <p class="text-muted small">No items in this catalog yet.</p>
+          {% else %}
+          <p class="text-muted small mb-0">No groups in this catalog yet.</p>
           {% endif %}
           {% endif %}
-
         </div>
       </div>
+
+      {% if is_admin %}
+      </form>
+      {% endif %}
+
     </div>
 
     {# Right column #}
@@ -252,8 +335,48 @@
       {% endif %}
 
       {# Collaborators #}
-      <div class="card border-0 shadow-sm mb-4" id="collaborators-panel-body">
-        {% include "partials/collaborators.html" %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header border-bottom d-flex justify-content-between align-items-center" style="background-color:#e8f4fb;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Collaborators</h6>
+          {% if is_admin %}
+          <button class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;"
+                  data-bs-toggle="modal" data-bs-target="#catalogAccessModal">
+            <i class="fa-solid fa-users fa-sm me-1"></i>Access
+          </button>
+          {% endif %}
+        </div>
+        <div class="card-body small">
+          {% if collaborator_rows %}
+          <div class="table-responsive mb-0">
+            <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
+              <thead>
+                <tr>
+                  <th scope="col">Email</th>
+                  <th scope="col">Group</th>
+                  <th scope="col">Role</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in collaborator_rows %}
+                <tr>
+                  <td>{{ row.user.email }}</td>
+                  <td>{{ row.group.name|default:"—" }}</td>
+                  <td>
+                    {% with rn=row.role.name %}
+                    <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">
+                      {{ rn }}
+                    </span>
+                    {% endwith %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <p class="text-muted mb-0">No collaborators yet.</p>
+          {% endif %}
+        </div>
       </div>
 
       {# Record Info #}
@@ -273,25 +396,31 @@
   </div>
 </div>
 
-{# Item picker modals — one per group + one for ungrouped #}
+{# Per-group access modals #}
 {% if is_admin %}
+{% for gd in groups_with_items %}
+<div class="modal fade" id="groupAccessModal-{{ gd.group.pk }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:520px;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold">
+          <i class="fa-solid fa-users me-2"></i>Group Access — {{ gd.group.name }}
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="group-collaborators-{{ gd.group.pk }}">
+        {% include "partials/collaborators.html" with group_bindings=gd.access.group_bindings collaborator_rows=gd.access.collaborator_rows user_groups=gd.access.user_groups is_admin=gd.access.is_admin add_url=gd.access.add_url resource=gd.group only %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
 
-{# All visible items as JSON for the picker #}
-<script>
-const ALL_ITEMS = [
-  {% for item in all_visible_items %}
-  {
-    pk: {{ item.pk }},
-    name: "{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name|escapejs }}",
-    kind: "{{ item.entity.kind }}"
-  }{% if not forloop.last %},{% endif %}
-  {% endfor %}
-];
-</script>
-
-{# Generic picker modal (reused by JS) #}
+{# Item picker modal #}
+{% if is_admin %}
 <div class="modal fade" id="item-picker-modal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-scrollable">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
     <div class="modal-content">
       <div class="modal-header">
         <h6 class="modal-title fw-semibold" id="picker-modal-title">Add Items</h6>
@@ -311,21 +440,139 @@ const ALL_ITEMS = [
     </div>
   </div>
 </div>
+{% endif %}
 
+{# Delete modal #}
+{% if is_admin %}
+<div class="modal fade" id="catalogDeleteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold"><i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>Delete Catalog</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body small">
+        This will permanently delete <strong>{{ catalog.name }}</strong> and all associated groups. Items in this catalog will not be deleted. This action cannot be undone.
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <form method="post" action="{% url 'catalog_delete' catalog.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# Access modal #}
+{% if is_admin %}
+<div class="modal fade" id="catalogAccessModal" tabindex="-1" aria-labelledby="catalogAccessModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:520px;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold" id="catalogAccessModalLabel">
+          <i class="fa-solid fa-users me-2"></i>Manage Access
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="collaborators-panel-body">
+        {% include "partials/collaborators.html" %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock content %}
+
+{% block extra_scripts %}
+{% if is_admin %}
+<script>
+const ALL_ITEMS = [
+  {% for item in all_visible_items %}
+  {
+    pk: {{ item.pk }},
+    name: "{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name|escapejs }}",
+    kind: "{{ item.entity.kind }}",
+    description: "{{ item.entity_version.metadata.description|default:""|truncatechars:80|escapejs }}"
+  }{% if not forloop.last %},{% endif %}
+  {% endfor %}
+];
+</script>
 <script>
 (function () {
   'use strict';
 
-  let currentTargetName = null;   // e.g. "group_3_items" or "ungrouped_items"
-  let currentTargetList = null;   // the items-list div
-  const pickerModal = new bootstrap.Modal(document.getElementById('item-picker-modal'));
+  const SAVE_URL = "{% url 'catalog_update' catalog.pk %}";
+  const CSRF = (document.querySelector('[name=csrfmiddlewaretoken]') || {}).value || '';
+  const saveStatus = document.getElementById('save-status');
 
-  // ---- Remove item from a list ----
+  function setSaveStatus(state) {
+    if (!saveStatus) return;
+    if (state === 'saving') {
+      saveStatus.textContent = 'Saving…';
+      saveStatus.className = 'small text-muted ms-2';
+    } else if (state === 'saved') {
+      saveStatus.textContent = 'Saved';
+      saveStatus.className = 'small text-success ms-2';
+    } else if (state === 'error') {
+      saveStatus.textContent = 'Save failed';
+      saveStatus.className = 'small text-danger ms-2';
+    }
+  }
+
+  function renumberNewGroups() {
+    document.querySelectorAll('.new-group-section').forEach(function (section, newIdx) {
+      section.querySelectorAll('input[type=hidden]').forEach(function (input) {
+        if (input.name && input.name.startsWith('new_group_') && input.name.endsWith('_items')) {
+          input.name = 'new_group_' + newIdx + '_items';
+        }
+      });
+      const addBtn = section.querySelector('.add-items-btn');
+      if (addBtn) {
+        addBtn.dataset.target = 'new_group_' + newIdx + '_items';
+        addBtn.dataset.listId = 'new-group-items-' + newIdx;
+      }
+    });
+  }
+
+  function autoSave() {
+    renumberNewGroups();
+    setSaveStatus('saving');
+    const form = document.getElementById('catalog-edit-form');
+    if (!form) return;
+    const data = new FormData(form);
+    fetch(SAVE_URL, {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRFToken': CSRF },
+      body: data,
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { setSaveStatus(j.ok ? 'saved' : 'error'); })
+    .catch(function () { setSaveStatus('error'); });
+  }
+
+  let currentTargetName = null;
+  let currentTargetList = null;
+  const pickerModalEl = document.getElementById('item-picker-modal');
+  const pickerModal = pickerModalEl ? new bootstrap.Modal(pickerModalEl) : null;
+
+  // ---- Remove item ----
   document.addEventListener('click', function (e) {
     const removeBtn = e.target.closest('.remove-item-btn');
     if (removeBtn) {
       e.preventDefault();
-      removeBtn.closest('.item-row').remove();
+      const row = removeBtn.closest('tr.item-row');
+      const tbody = row.closest('tbody');
+      row.remove();
+      // show empty placeholder if tbody is now empty
+      if (tbody && !tbody.querySelector('tr.item-row')) {
+        const cols = tbody.closest('table').querySelectorAll('thead th').length;
+        tbody.innerHTML = `<tr class="empty-row"><td colspan="${cols}" class="text-muted small py-2">No items yet.</td></tr>`;
+      }
+      autoSave();
     }
   });
 
@@ -335,52 +582,77 @@ const ALL_ITEMS = [
     if (removeGroupBtn) {
       e.preventDefault();
       const section = removeGroupBtn.closest('.group-section');
-      // Move hidden inputs for items to ungrouped before removing
       const ungroupedList = document.getElementById('ungrouped-items-list');
-      section.querySelectorAll('.item-row').forEach(function (row) {
+      section.querySelectorAll('tr.item-row').forEach(function (row) {
         const pk = row.dataset.itemPk;
-        // Add to ungrouped if not already there
         const exists = ungroupedList.querySelector(`[data-item-pk="${pk}"]`);
         if (!exists) {
           const clone = row.cloneNode(true);
-          // Fix the hidden input name to ungrouped_items
+          // Fix hidden input name to ungrouped_items
           const hiddenInput = clone.querySelector('input[type=hidden]');
           if (hiddenInput) { hiddenInput.name = 'ungrouped_items'; }
+          // Remove empty placeholder before appending
+          const emptyRow = ungroupedList.querySelector('tr.empty-row');
+          if (emptyRow) { emptyRow.remove(); }
           ungroupedList.appendChild(clone);
         }
       });
       section.remove();
+      autoSave();
     }
   });
 
-  // ---- Add Group button ----
-  document.getElementById('add-group-btn').addEventListener('click', function () {
+  // ---- Group name auto-save on blur ----
+  document.addEventListener('blur', function (e) {
+    if (e.target.matches('input[name="group_names"]')) {
+      autoSave();
+    }
+  }, true);
+
+  // ---- Add Group button (delegated) ----
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#add-group-btn')) return;
     const nameInput = document.getElementById('new-group-name-input');
+    if (!nameInput) return;
     const name = nameInput.value.trim();
     if (!name) return;
 
     const idx = document.querySelectorAll('.new-group-section').length;
     const container = document.getElementById('groups-container');
+    if (!container) return;
+
     const div = document.createElement('div');
-    div.className = 'group-section new-group-section border rounded p-3 mb-3';
+    div.className = 'group-section new-group-section ps-3 mb-5';
+    div.style.borderLeft = '3px solid #0079C2';
     div.innerHTML = `
       <input type="hidden" name="new_group_names" value="${name}">
       <div class="d-flex align-items-center justify-content-between mb-2">
-        <span class="fw-semibold small">${name}</span>
-        <button type="button" class="btn btn-sm btn-outline-danger ms-2 remove-group-btn">
-          <i class="fa-solid fa-xmark fa-sm"></i> Remove Group
+        <span class="fw-semibold" style="font-size:0.9rem;">${name}</span>
+        <button type="button" class="btn btn-sm btn-link text-danger p-0 ms-3 remove-group-btn" style="font-size:0.8rem;">
+          <i class="fa-solid fa-xmark fa-sm me-1"></i>Remove
         </button>
       </div>
-      <div class="group-items-list mb-2 new-group-items-list" id="new-group-items-${idx}"></div>
+      <div class="table-responsive mb-2">
+        <table class="table table-sm mb-0" style="font-size:0.82rem;table-layout:fixed;width:100%;">
+          <colgroup><col style="width:45%"><col style="width:15%"><col><col style="width:36px"></colgroup>
+          <thead class="table-light">
+            <tr><th>Name</th><th>Kind</th><th>Description</th><th></th></tr>
+          </thead>
+          <tbody id="new-group-items-${idx}">
+            <tr class="empty-row"><td colspan="4" class="text-muted small py-2">No items yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
       <button type="button" class="btn btn-sm btn-outline-secondary add-items-btn"
               data-target="new_group_${idx}_items"
-              data-group-label="${name}"
-              data-modal-id="new-group-${idx}">
+              data-list-id="new-group-items-${idx}"
+              data-group-label="${name}">
         <i class="fa-solid fa-plus me-1"></i>Add Items
       </button>
     `;
     container.appendChild(div);
     nameInput.value = '';
+    autoSave();
   });
 
   // ---- Open item picker modal ----
@@ -390,25 +662,24 @@ const ALL_ITEMS = [
     e.preventDefault();
 
     currentTargetName = addBtn.dataset.target;
-    const modalId = addBtn.dataset.modalId;
-    // find the nearest items list
-    const section = addBtn.closest('.group-section, .border.rounded.p-3.mb-3');
-    currentTargetList = section ? section.querySelector('.group-items-list') : null;
+    const listId = addBtn.dataset.listId;
+    currentTargetList = listId ? document.getElementById(listId) : null;
 
     document.getElementById('picker-modal-title').textContent = 'Add Items — ' + (addBtn.dataset.groupLabel || '');
     renderPickerList('');
     document.getElementById('picker-search').value = '';
-    pickerModal.show();
+    if (pickerModal) pickerModal.show();
   });
 
   // ---- Picker search ----
-  document.getElementById('picker-search').addEventListener('input', function () {
+  const pickerSearch = document.getElementById('picker-search');
+  if (pickerSearch) pickerSearch.addEventListener('input', function () {
     renderPickerList(this.value.trim().toLowerCase());
   });
 
   function getExistingPks() {
     const pks = new Set();
-    document.querySelectorAll('.item-row').forEach(function (row) {
+    document.querySelectorAll('tr.item-row').forEach(function (row) {
       pks.add(parseInt(row.dataset.itemPk));
     });
     return pks;
@@ -425,67 +696,69 @@ const ALL_ITEMS = [
       return;
     }
     list.innerHTML = filtered.map(function (item) {
-      const icon = item.kind === 'catalog_model' ? 'fa-cube' : 'fa-database';
-      return `<div class="form-check py-1 border-bottom">
+      const kindLabel = item.kind === 'catalog_model' ? 'Model' : 'Dataset';
+      const kindColor = item.kind === 'catalog_model' ? '#0079C2' : '#7DA544';
+      return `<div class="form-check py-2 border-bottom">
         <input class="form-check-input" type="checkbox" value="${item.pk}" id="pick-${item.pk}" data-name="${item.name}" data-kind="${item.kind}">
         <label class="form-check-label small" for="pick-${item.pk}">
-          <i class="fa-solid ${icon} me-1 text-muted fa-sm"></i>${item.name}
+          <span class="badge me-2" style="font-size:0.65rem;background-color:${kindColor};">${kindLabel}</span>${item.name}
         </label>
       </div>`;
     }).join('');
   }
 
-  // ---- Confirm picker selection ----
-  document.getElementById('picker-confirm').addEventListener('click', function () {
+  // ---- Confirm picker selection — add rows then auto-save ----
+  const pickerConfirm = document.getElementById('picker-confirm');
+  if (pickerConfirm) pickerConfirm.addEventListener('click', function () {
     const checked = document.querySelectorAll('#picker-list input[type=checkbox]:checked');
     checked.forEach(function (cb) {
       const pk = cb.value;
-      const name = cb.dataset.name;
-      const kind = cb.dataset.kind;
+      const itemData = ALL_ITEMS.find(function (i) { return i.pk === parseInt(pk); });
+      const name = itemData ? itemData.name : cb.dataset.name;
+      const kind = itemData ? itemData.kind : cb.dataset.kind;
+      const desc = itemData ? itemData.description : '';
+      const kindLabel = kind === 'catalog_model' ? 'Model' : 'Dataset';
+      const kindColor = kind === 'catalog_model' ? '#0079C2' : '#7DA544';
       const icon = kind === 'catalog_model' ? 'fa-cube' : 'fa-database';
-      const row = document.createElement('div');
-      row.className = 'd-flex align-items-center justify-content-between py-1 border-bottom item-row';
-      row.dataset.itemPk = pk;
-      row.innerHTML = `
-        <span class="small">
-          <i class="fa-solid ${icon} me-1 text-muted fa-sm"></i>${name}
-        </span>
-        <input type="hidden" name="${currentTargetName}" value="${pk}">
-        <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-item-btn" title="Remove">
-          <i class="fa-solid fa-xmark fa-sm"></i>
-        </button>
-      `;
       if (currentTargetList) {
-        currentTargetList.appendChild(row);
+        // Remove empty placeholder row if present
+        const emptyRow = currentTargetList.querySelector('tr.empty-row');
+        if (emptyRow) { emptyRow.remove(); }
+        const tr = document.createElement('tr');
+        tr.className = 'item-row';
+        tr.dataset.itemPk = pk;
+        tr.innerHTML = `
+          <td class="fw-medium">${name}</td>
+          <td><i class="fa-solid ${icon} me-1 text-muted fa-sm"></i><span class="badge" style="font-size:0.6rem;background-color:${kindColor};">${kindLabel}</span></td>
+          <td class="text-muted">${desc || '—'}</td>
+          <td class="text-end">
+            <input type="hidden" name="${currentTargetName}" value="${pk}">
+            <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-item-btn" title="Remove">
+              <i class="fa-solid fa-xmark fa-sm"></i>
+            </button>
+          </td>
+        `;
+        currentTargetList.appendChild(tr);
       }
     });
-    pickerModal.hide();
+    if (pickerModal) pickerModal.hide();
+    if (checked.length > 0) { autoSave(); }
   });
 
-  // ---- Renumber new-group item inputs at submit time ----
-  // Fix: if user adds group A (idx=0), group B (idx=1), then removes A, the DOM has
-  // only group B whose hidden inputs are still named new_group_1_items. The server
-  // iterates enumerate(new_group_names) so group B becomes idx=0 and looks for
-  // new_group_0_items — finding nothing. We fix this by renaming all hidden inputs
-  // for new groups to match their current DOM position just before submission.
-  document.getElementById('catalog-edit-form').addEventListener('submit', function () {
-    document.querySelectorAll('.new-group-section').forEach(function (section, newIdx) {
-      section.querySelectorAll('input[type=hidden]').forEach(function (input) {
-        if (input.name && input.name.startsWith('new_group_') && input.name.endsWith('_items')) {
-          input.name = 'new_group_' + newIdx + '_items';
-        }
-      });
-      // Also fix the data-target attribute on the Add Items button so that any
-      // items added after a renumber are correctly named during the same submit.
-      const addBtn = section.querySelector('.add-items-btn');
-      if (addBtn) {
-        addBtn.dataset.target = 'new_group_' + newIdx + '_items';
-      }
-    });
-  });
 
 })();
 </script>
+<script>
+  // Reload page when access modal closes after a change
+  document.querySelectorAll('#catalogAccessModal, [id^="groupAccessModal-"]').forEach(function (modal) {
+    modal.addEventListener('hidden.bs.modal', function () {
+      if (this.dataset.changed === 'true') { window.location.reload(); }
+    });
+    // Bubble HTMX events up from within the modal body
+    modal.addEventListener('htmx:afterRequest', function () {
+      this.dataset.changed = 'true';
+    });
+  });
+</script>
 {% endif %}
-
-{% endblock content %}
+{% endblock extra_scripts %}
