@@ -16,12 +16,12 @@ class ConfigRecordAccessGroupAddView(LoginRequiredMixin, View):
 
     def post(self, request, pk):
         record = get_object_or_404(ConfigRecord, pk=pk)
-        if not user_has_role_on_object(request.user, record, min_level=4):
+        if not request.user.is_superuser and not user_has_role_on_object(request.user, record, min_level=4):
             return HttpResponseForbidden()
 
         group_id = request.POST.get('group_id')
         group = get_object_or_404(AccessGroup, pk=group_id)
-        if not GroupMembership.objects.filter(user=request.user, group=group, role__level__gte=4).exists():
+        if not request.user.is_superuser and not GroupMembership.objects.filter(user=request.user, group=group, role__level__gte=4).exists():
             return HttpResponseForbidden()
 
         ct = ContentType.objects.get_for_model(ConfigRecord)
