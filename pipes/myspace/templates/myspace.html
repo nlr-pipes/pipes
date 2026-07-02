@@ -215,11 +215,11 @@
         <span>Start a New {{ kind_labels_singular.project|default:"Project" }}</span>
       </h2>
       <p class="text-muted">
-        Create a new {{ kind_labels_singular.project|default:"project" }} by uploading a structured config file or by designing your pipeline interactively with the visual diagram editor.
+        Create a new {{ kind_labels_singular.project|default:"project" }} by uploading a structured config file.
       </p>
     </div>
 
-    <div class="row g-4">
+    <div class="row g-4 justify-content-center">
       <!-- Create from Config -->
       <div class="col-lg-6">
         <div class="create-option card h-100 shadow-sm border-2">
@@ -260,45 +260,6 @@
         </div>
       </div>
 
-      <!-- Create from Diagram -->
-      <div class="col-lg-6">
-        <div class="create-option card h-100 shadow-sm border-2">
-          <div class="card-body p-4">
-            <a href="{% url 'diagram_record_create' %}" class="text-decoration-none">
-              <div class="option-icon option-icon-secondary mb-4">
-                <i class="fa-solid fa-diagram-project"></i>
-              </div>
-            </a>
-            <h3 class="h4 mb-3">
-              <a href="{% url 'diagram_record_create' %}" class="text-decoration-none text-dark">From Visual Diagram</a>
-            </h3>
-            <p class="text-muted mb-4">
-              Build your project pipeline graphically using the interactive diagram editor. Connect models, datasets, and handoffs on a canvas — great for exploring co-simulation workflows before committing to a config.
-            </p>
-            <div class="d-flex gap-2 flex-wrap mb-4">
-              <span class="badge bg-light text-dark border">
-                <i class="fa-regular fa-eye text-secondary"></i>
-                Visual design
-              </span>
-              <span class="badge bg-light text-dark border">
-                <i class="fa-solid fa-hand-pointer text-secondary"></i>
-                Drag-and-drop
-              </span>
-              <span class="badge bg-light text-dark border">
-                <i class="fa-solid fa-users text-secondary"></i>
-                Team collaboration
-              </span>
-            </div>
-            <div class="pt-3 border-top">
-              <a href="{% url 'diagram_record_create' %}" class="action-button text-secondary fw-semibold text-decoration-none">
-                <i class="fa-solid fa-pencil"></i>
-                Create Diagram
-                <i class="fa-solid fa-arrow-right"></i>
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   </section>
 {% endblock content %}
