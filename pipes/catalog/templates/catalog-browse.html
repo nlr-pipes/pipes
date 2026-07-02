@@ -52,11 +52,6 @@
       </div>
     </div>
     <div class="d-flex align-items-center gap-2">
-      {% if is_admin %}
-      <a href="{% url 'catalog_detail' catalog.pk %}" class="btn btn-sm btn-outline-secondary">
-        <i class="fa-solid fa-gear me-1 fa-sm"></i>Manage
-      </a>
-      {% endif %}
       <div class="btn-group btn-group-sm" role="group" aria-label="View mode">
         <a href="?view=list"
            class="btn {% if view_mode == 'list' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
@@ -69,6 +64,22 @@
           <i class="fa-solid fa-table-cells"></i>
         </a>
       </div>
+      {% if is_admin %}
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-pen-to-square me-1 fa-sm" style="color:#0079C2;"></i>Actions
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
+          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Catalog</h6></li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'catalog_detail' catalog.pk %}">
+              <i class="fa-solid fa-pen-to-square me-2 fa-sm"></i>Manage
+            </a>
+          </li>
+        </ul>
+      </div>
+      {% endif %}
     </div>
   </div>
 
