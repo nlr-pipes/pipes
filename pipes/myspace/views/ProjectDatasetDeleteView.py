@@ -18,7 +18,10 @@ class ProjectDatasetDeleteView(LoginRequiredMixin, View):
         if not request.user.is_superuser and not user_has_role_on_object(request.user, project, min_level=4):
             raise PermissionDenied
 
-        dataset = get_object_or_404(Entity, pk=kwargs['ds_pk'], kind='dataset')
+        dataset = get_object_or_404(
+            downstream(project).filter(kind='dataset'),
+            pk=kwargs['ds_pk'],
+        )
         name = dataset.current_version.metadata.get('name', dataset.name) if dataset.current_version else dataset.name
 
         with transaction.atomic():

@@ -1,7 +1,7 @@
 # ADR 0007 — Default Family
 
 **Date:** 2026-06-04
-**Updated:** 2026-06-09, 2026-06-11 (×6), 2026-06-16 (×3), 2026-06-17, 2026-06-24, 2026-07-02
+**Updated:** 2026-06-09, 2026-06-11 (×6), 2026-06-16 (×3), 2026-06-17, 2026-06-24, 2026-07-02 (×2)
 **Status:** Accepted
 
 ---
@@ -77,9 +77,8 @@ Left sidebar: `myspace-left-sidebar.html`.
 
 Main content:
 
-- Page header with title (`My <kind>s`) and two action buttons:
+- Page header with title (`My <kind>s`) and one action button:
   - **Create via Config** — blue (`#0079C2`), links to `config_record_create`
-  - **Create via Diagram** — outline secondary, links to `diagram_record_create`
 - Search box (`?q=`) above the table, hidden when no entities exist and no query is active.
 - Entities table with columns: Name (links to overview), Title, Owner, Scheduled Start, Scheduled End, Actions.
 - Pagination at 50 rows per page. `?q=` and `?page=` compose.
@@ -138,12 +137,11 @@ Main content: two-column grid (`col-lg-8` / `col-lg-4`).
   - `is_public`: blue (`#0079C2`) **Public** / dark gray (`#626D72`) **Private**
 - `metadata.title` as muted subtitle if present.
 - **"+ [Run]" dropdown** (top-right, Editor+ only — `{% if is_editor %}`) — blue button using `kind_labels_singular.project_run`;
-  contains "From Config" (links to config create anchored to project with `kind=project_run`) and
-  "From Diagram". Allows submitting project run configs directly from the project overview.
+  contains "From Config" (links to config create anchored to project with `kind=project_run`).
+  Allows submitting project run configs directly from the project overview.
 - **Actions dropdown** (top-right, Admin only) — `btn-outline-secondary` with blue gear icon,
   contains two sections:
   - **Project** — Update [Project] (disabled, coming soon; uses `kind_labels_singular.project`)
-  - **Access** — Manage Access (opens access groups modal)
   - **Danger Zone** — Delete [Project] (opens delete confirmation modal; uses `kind_labels_singular.project`)
 
 **Left column (`col-lg-8`) — Entity Information table:**
@@ -157,8 +155,8 @@ Scenarios, Sensitivities.
 
 | Card | Content |
 |------|---------|
-| Sources | Config and diagram records that created this entity. |
-| Collaborators | User / Role / Group table — shows only group-membership rows (not `UserResourceBinding` auto-bindings). |
+| Sources | Config records that created this entity. Long config names truncate with `text-truncate` to prevent overflow. |
+| Collaborators | User / Role / Group table — shows only group-membership rows (not `UserResourceBinding` auto-bindings). Card header has an **"Access" button** (Admin only) that opens the access groups modal directly. |
 | Record Info | Creator, created date, last updated date. |
 
 Project runs are listed on the dedicated `ProjectRunListView` (see §5).
@@ -178,7 +176,7 @@ gets Admin on resource creation). All user-visible access goes through group mem
 
 #### Access Groups Modal
 
-Accessible from the **Actions dropdown** (Admin only). Opens a Bootstrap modal
+Accessible from the **"Access" button in the Collaborators card header** (Admin only). Opens a Bootstrap modal
 (`#accessGroupsModal`) containing the HTMX collaborators partial (`partials/entity-collaborators.html`):
 
 - Lists current `GroupResourceBinding`s with a per-group revoke button.

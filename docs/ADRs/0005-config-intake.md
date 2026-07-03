@@ -1,7 +1,7 @@
 # ADR 0005 — Config and Diagram Intake
 
 **Date:** 2026-05-12
-**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2), 2026-06-15, 2026-06-18 (×4), 2026-06-23, 2026-07-02
+**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2), 2026-06-15, 2026-06-18 (×4), 2026-06-23, 2026-07-02 (×2)
 **Status:** Accepted
 
 ---
@@ -123,10 +123,12 @@ No AJAX; both views use standard Django form POST and redirect on success. The R
 
 The config record update page header shows:
 
+- **← Back** button (`history.back()`, fallback to `myspace_config_record_list`) — always visible, leftmost.
 - **Go to [Project]** button (shown when `linked_entity` exists; links to project overview; uses `kind_labels_singular.project` for family-aware label)
 - **Actions dropdown** with sections:
-  - **Access** — Manage Access (Admin only; opens collaborators modal)
   - **Danger Zone** — Delete Config (non-SUBMITTED records only; opens delete modal)
+
+The **Collaborators** section (below the config form) has an **"Access" button** in its heading (Admin only) that opens the collaborators modal directly — consistent with the CatalogDetailView pattern.
 
 `linked_entity` is resolved as `record.entities.filter(kind='project').first()` — always the project entity, not an arbitrary first entity.
 

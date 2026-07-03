@@ -74,15 +74,6 @@
         </li>
 
         <li><hr class="dropdown-divider"></li>
-        <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Access</h6></li>
-        <li>
-          <a class="dropdown-item py-1" href="#"
-             data-bs-toggle="modal" data-bs-target="#accessGroupsModal">
-            <i class="fa-solid fa-users me-2 fa-sm" style="color:#0079C2;"></i>Manage Access
-          </a>
-        </li>
-
-        <li><hr class="dropdown-divider"></li>
         <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
         <li>
           <a class="dropdown-item text-danger py-1" href="#"
@@ -241,8 +232,8 @@
           {% if source_configs %}
             {% for cfg in source_configs %}
             <div class="d-flex justify-content-between align-items-start mb-2">
-              <div>
-                <p class="mb-0 fw-medium"><a href="{% url 'myspace_config_record_update' cfg.pk %}{% if cfg.context_kind %}?kind={{ cfg.context_kind }}{% endif %}">{{ cfg.name }}</a></p>
+              <div class="text-truncate" style="min-width:0;">
+                <p class="mb-0 fw-medium text-truncate"><a href="{% url 'myspace_config_record_update' cfg.pk %}{% if cfg.context_kind %}?kind={{ cfg.context_kind }}{% endif %}">{{ cfg.name }}</a></p>
                 <p class="text-muted mb-0">{{ cfg.format }}
                   &middot;
                   {% if cfg.status == 'SUBMITTED' %}
@@ -269,9 +260,14 @@
 
       <!-- Collaborators -->
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+        <div class="card-header border-bottom d-flex justify-content-between align-items-center" style="background-color:#e8f4fb;">
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Collaborators</h6>
-          <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Users with access to this entity.</p>
+          {% if is_admin %}
+          <button class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;"
+                  data-bs-toggle="modal" data-bs-target="#accessGroupsModal">
+            <i class="fa-solid fa-users fa-sm me-1"></i>Access
+          </button>
+          {% endif %}
         </div>
         {% if collaborator_rows %}
         <div class="table-responsive ps-3">
@@ -332,7 +328,7 @@
       <div class="modal-content">
         <div class="modal-header">
           <h6 class="modal-title fw-semibold" id="accessGroupsModalLabel">
-            <i class="fa-solid fa-users me-2"></i>Manage Access
+            <i class="fa-solid fa-users me-2"></i>Access
           </h6>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>

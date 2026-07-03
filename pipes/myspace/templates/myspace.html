@@ -215,11 +215,11 @@
         <span>Start a New {{ kind_labels_singular.project|default:"Project" }}</span>
       </h2>
       <p class="text-muted">
-        Create a new {{ kind_labels_singular.project|default:"project" }} by uploading a structured config file.
+        Create a new {{ kind_labels_singular.project|default:"project" }} by uploading a structured config file or designing your pipeline interactively with the visual diagram editor.
       </p>
     </div>
 
-    <div class="row g-4 justify-content-center">
+    <div class="row g-4">
       <!-- Create from Config -->
       <div class="col-lg-6">
         <div class="create-option card h-100 shadow-sm border-2">
@@ -255,6 +255,45 @@
                 Create Config
                 <i class="fa-solid fa-arrow-right"></i>
               </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Create from Diagram (Coming Soon) -->
+      <div class="col-lg-6">
+        <div class="create-option card h-100 shadow-sm border-2" style="opacity:0.6;">
+          <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-start mb-4">
+              <div class="option-icon option-icon-secondary">
+                <i class="fa-solid fa-diagram-project"></i>
+              </div>
+              <span class="badge bg-secondary text-white">Coming soon</span>
+            </div>
+            <h3 class="h4 mb-3 text-dark">From Visual Diagram</h3>
+            <p class="text-muted mb-4">
+              Build your project pipeline graphically using the interactive diagram editor. Connect models, datasets, and handoffs on a canvas — great for exploring co-simulation workflows before committing to a config.
+            </p>
+            <div class="d-flex gap-2 flex-wrap mb-4">
+              <span class="badge bg-light text-dark border">
+                <i class="fa-regular fa-eye text-secondary"></i>
+                Visual design
+              </span>
+              <span class="badge bg-light text-dark border">
+                <i class="fa-solid fa-hand-pointer text-secondary"></i>
+                Drag-and-drop
+              </span>
+              <span class="badge bg-light text-dark border">
+                <i class="fa-solid fa-users text-secondary"></i>
+                Team collaboration
+              </span>
+            </div>
+            <div class="pt-3 border-top">
+              <span class="action-button text-secondary fw-semibold" style="cursor:not-allowed;">
+                <i class="fa-solid fa-pencil"></i>
+                Create Diagram
+                <i class="fa-solid fa-arrow-right"></i>
+              </span>
             </div>
           </div>
         </div>

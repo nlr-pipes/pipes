@@ -49,6 +49,10 @@
       <p class="text-muted small mb-0">View or edit this configuration record.</p>
     </div>
     <div class="d-flex gap-2 align-items-center">
+      <a href="#" class="btn btn-sm btn-outline-secondary" style="font-size:0.82rem;"
+         onclick="history.length > 1 ? history.back() : location.href='{% url 'myspace_config_record_list' %}'; return false;">
+        <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Back
+      </a>
       {% if linked_entity %}
       <a href="{% url 'project_overview' linked_entity.pk %}" class="btn btn-sm btn-outline-secondary">
         <i class="fa-solid fa-arrow-up-right-from-square me-1 fa-sm"></i>{{ kind_labels_singular.project|default:"Project" }}
@@ -61,21 +65,7 @@
         </button>
         <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:220px;font-size:0.82rem;">
 
-          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Access</h6></li>
-          <li>
-            {% if is_admin %}
-            <a class="dropdown-item py-1" href="#" data-bs-toggle="modal" data-bs-target="#collaboratorsModal">
-              <i class="fa-solid fa-users me-2 fa-sm" style="color:#0079C2;"></i>Manage Access
-            </a>
-            {% else %}
-            <a class="dropdown-item disabled text-muted py-1" href="#" tabindex="-1">
-              <i class="fa-solid fa-users me-2 fa-sm" style="color:#626D72;"></i>Manage Access
-            </a>
-            {% endif %}
-          </li>
-
           {% if record.status != 'SUBMITTED' or record.note %}
-          <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
           <li>
             <a class="dropdown-item text-danger py-1" href="#" data-bs-toggle="modal" data-bs-target="#deleteModal">
@@ -254,8 +244,14 @@
         </div>
 
         <hr class="my-5">
-        <div class="mb-1">
+        <div class="d-flex justify-content-between align-items-center mb-1">
           <h6 class="fw-semibold mb-0"><i class="fa-solid fa-users me-2"></i>Collaborators</h6>
+          {% if is_admin %}
+          <button class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;"
+                  data-bs-toggle="modal" data-bs-target="#collaboratorsModal">
+            <i class="fa-solid fa-users fa-sm me-1"></i>Access
+          </button>
+          {% endif %}
         </div>
         <p class="text-muted small mb-3">People granted access to view or edit this configuration record.</p>
         {% if collaborator_rows %}
