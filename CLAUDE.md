@@ -29,13 +29,20 @@ enhance collaboration, and ensure the quality and efficiency of data management 
 
 ```
 pipes/
-├── Dockerfile / Dockerfile.prod
+├── Dockerfile                  # Development container image
 ├── docker-compose.yaml         # Services: postgres, django, webpack
 ├── entrypoint.sh               # Runs manage.py runserver with local settings
 ├── manage.py                   # Django entry point
 ├── pyproject.toml              # CLI package definition (hatchling)
-├── requirements-dev.txt        # Dev-only dependencies (debug-toolbar, djlint)
-├── requirements.txt            # Web app runtime dependencies
+│
+├── requirements/               # Layered pip requirements
+│   ├── base.txt                # Shared runtime dependencies
+│   ├── local.txt               # Dev-only additions (debug-toolbar, djlint)
+│   └── production.txt          # Production-only additions
+│
+├── production/                 # Production container artefacts
+│   ├── Dockerfile              # Production container image
+│   └── entrypoint.sh           # Production entrypoint
 │
 ├── cli/                        # Standalone CLI tool
 │   ├── auth.py                 # Token-based auth helpers
@@ -48,7 +55,7 @@ pipes/
 │   ├── settings/
 │   │   ├── base.py             # Shared settings
 │   │   ├── local.py            # Development overrides (DEBUG=True, debug-toolbar)
-│   │   └── prod.py             # Production overrides
+│   │   └── production.py       # Production overrides
 │   ├── urls.py                 # Root URL configuration
 │   │
 │   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; `sync_roles` command; access-left-sidebar.html

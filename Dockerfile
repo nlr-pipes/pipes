@@ -8,10 +8,10 @@ ENV UV_COMPILE_BYTECODE=1
 ENV UV_LINK_MODE=copy
 
 # Create Python virtual environment
-COPY requirements.txt requirements-dev.txt ./
+COPY requirements ./requirements/
 RUN uv venv .venv \
     && uv pip install --upgrade pip \
-    && uv pip install -r requirements.txt -r requirements-dev.txt \
+    && uv pip install -r requirements/local.txt \
     && uv cache clean
 
 # Runtime stage - minimal runtime image

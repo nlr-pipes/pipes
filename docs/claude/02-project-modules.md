@@ -2,7 +2,7 @@
 
 All custom Django apps live under `pipes/` and are registered in `INSTALLED_APPS` as `pipes.<appname>`. Each app follows the standard layout: `models.py`, `views/`, `urls.py`, `templates/`, `migrations/`, and often `schemas/` (Pydantic) and `validator.py`.
 
-**Settings hierarchy:** `pipes/settings/base.py` → `pipes/settings/local.py` (dev) / `pipes/settings/prod.py` (prod). The entrypoint uses `local` settings; always pass `--settings pipes.settings.local` when running management commands manually.
+**Settings hierarchy:** `pipes/settings/base.py` → `pipes/settings/local.py` (local dev) / `pipes/settings/production.py` (production). The entrypoint uses `local` settings; always pass `--settings pipes.settings.local` when running management commands manually.
 
 **Metadata pattern:** `EntityVersion.metadata` is a `JSONField` storing structured data validated against a Pydantic schema in `pipes/family/contrib/<family>/schemas/`. This keeps the DB schema flexible while enforcing structure in Python.
 
