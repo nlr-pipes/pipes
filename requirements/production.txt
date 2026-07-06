@@ -1,1 +1,2 @@
+-r ./base.txt
 gunicorn==26.0.0
