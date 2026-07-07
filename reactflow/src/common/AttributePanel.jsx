@@ -215,7 +215,7 @@ function ReadOnlyFields({ nodeData }) {
 const IMPACT_ICON = { conflict: '●', warning: '▲' };
 const IMPACT_COLOR = { conflict: '#dc3545', warning: '#ffc107' };
 
-function ImpactPlanPanel({ plan, onBack, onApply, applying }) {
+function ImpactPlanPanel({ plan, onBack, onApply, applying, applyError }) {
   const sorted = [...plan.impacts].sort((a, b) => {
     const order = { conflict: 0, warning: 1 };
     return (order[a.impact] ?? 2) - (order[b.impact] ?? 2);
@@ -267,18 +267,25 @@ function ImpactPlanPanel({ plan, onBack, onApply, applying }) {
         )}
       </div>
 
-      <div className="p-3 border-top d-flex gap-2">
-        <button className="btn btn-sm btn-outline-secondary flex-shrink-0" onClick={onBack} disabled={applying}>
-          Back
-        </button>
-        <button
-          className="btn btn-sm flex-grow-1"
-          style={{ background: plan.can_apply ? '#0079C2' : '#dee2e6', color: plan.can_apply ? '#fff' : '#6c757d' }}
-          onClick={onApply}
-          disabled={!plan.can_apply || applying}
-        >
-          {applying ? 'Applying…' : 'Apply'}
-        </button>
+      <div className="p-3 border-top">
+        {applyError && (
+          <div className="alert alert-danger py-1 px-2 mb-2" style={{ fontSize: '0.75rem' }}>
+            {applyError}
+          </div>
+        )}
+        <div className="d-flex gap-2">
+          <button className="btn btn-sm btn-outline-secondary flex-shrink-0" onClick={onBack} disabled={applying}>
+            Back
+          </button>
+          <button
+            className="btn btn-sm flex-grow-1"
+            style={{ background: plan.can_apply ? '#0079C2' : '#dee2e6', color: plan.can_apply ? '#fff' : '#6c757d' }}
+            onClick={onApply}
+            disabled={!plan.can_apply || applying}
+          >
+            {applying ? 'Applying…' : 'Apply'}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -342,6 +349,7 @@ export default function AttributePanel({
   const [impactPlan, setImpactPlan] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState(null);
 
   // Reset to view mode whenever selected node changes
   useEffect(() => {
@@ -365,33 +373,37 @@ export default function AttributePanel({
   const handleSubmit = async () => {
     if (!selectedNode || !impactUrl) return;
     setSubmitting(true);
-    // Build proposed_changes: diff draft vs original
-    const proposedChanges = {};
-    for (const key of Object.keys(draft)) {
-      if (key.startsWith('_')) continue;
-      if (JSON.stringify(draft[key]) !== JSON.stringify(original[key])) {
-        proposedChanges[key] = draft[key];
+    try {
+      // Build proposed_changes: diff draft vs original
+      const proposedChanges = {};
+      for (const key of Object.keys(draft)) {
+        if (key.startsWith('_')) continue;
+        if (JSON.stringify(draft[key]) !== JSON.stringify(original[key])) {
+          proposedChanges[key] = draft[key];
+        }
       }
-    }
-    const url = impactUrl.replace('__entity_pk__', selectedNode.id);
-    const resp = await fetch(url, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-      body: JSON.stringify({ proposed_changes: proposedChanges }),
-    });
-    const plan = await resp.json();
-    if (!resp.ok) {
+      const url = impactUrl.replace('__entity_pk__', selectedNode.id);
+      const resp = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+        body: JSON.stringify({ proposed_changes: proposedChanges }),
+      });
+      const plan = await resp.json();
+      if (!resp.ok) {
+        setSubmitting(false);
+        return;
+      }
+      setImpactPlan(plan);
       setSubmitting(false);
-      return;
-    }
-    setImpactPlan(plan);
-    setSubmitting(false);
-    setMode('impact');
-    if (onHighlightsChange) {
-      const map = {};
-      (plan.impacts || []).forEach(row => { map[String(row.entity_id)] = row.impact; });
-      onHighlightsChange(map);
+      setMode('impact');
+      if (onHighlightsChange) {
+        const map = {};
+        (plan.impacts || []).forEach(row => { map[String(row.entity_id)] = row.impact; });
+        onHighlightsChange(map);
+      }
+    } catch (e) {
+      setSubmitting(false);
     }
   };
 
@@ -404,24 +416,33 @@ export default function AttributePanel({
   const handleApply = async () => {
     if (!selectedNode || !applyUrl) return;
     setApplying(true);
-    const url = applyUrl.replace('__entity_pk__', selectedNode.id);
-    const resp = await fetch(url, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-      body: JSON.stringify({ metadata: draft }),
-    });
-    const result = await resp.json();
-    setApplying(false);
-    if (resp.ok) {
-      if (onNodeDataUpdated) onNodeDataUpdated(selectedNode.id, result.metadata);
-      if (onHighlightsChange) onHighlightsChange({});
-      setMode('view');
-      setIsDirty(false);
-      setImpactPlan(null);
-      // Refresh draft with saved data
-      setDraft(deepClone(result.metadata));
-      setOriginal(deepClone(result.metadata));
+    setApplyError(null);
+    try {
+      const url = applyUrl.replace('__entity_pk__', selectedNode.id);
+      const resp = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+        body: JSON.stringify({ metadata: draft }),
+      });
+      const result = await resp.json();
+      setApplying(false);
+      if (resp.ok) {
+        if (onNodeDataUpdated) onNodeDataUpdated(selectedNode.id, result.metadata);
+        if (onHighlightsChange) onHighlightsChange({});
+        setMode('view');
+        setIsDirty(false);
+        setImpactPlan(null);
+        setApplyError(null);
+        setDraft(deepClone(result.metadata));
+        setOriginal(deepClone(result.metadata));
+      } else {
+        const msg = result.errors ? result.errors.join('; ') : result.error || 'Apply failed.';
+        setApplyError(msg);
+      }
+    } catch (e) {
+      setApplying(false);
+      setApplyError('Network error. Please try again.');
     }
   };
 
@@ -445,7 +466,7 @@ export default function AttributePanel({
 
   // Impact mode
   if (mode === 'impact' && impactPlan) {
-    return <ImpactPlanPanel plan={impactPlan} onBack={handleBack} onApply={handleApply} applying={applying} />;
+    return <ImpactPlanPanel plan={impactPlan} onBack={handleBack} onApply={handleApply} applying={applying} applyError={applyError} />;
   }
 
   return (
