@@ -1,13 +1,39 @@
 from django.test import TestCase
-from pipes.domain.impact import ImpactRow, ImpactPlan
-from pipes.domain.models import Entity, EntityVersion
+from pipes.domain.impact import ImpactRow, ImpactPlan, ImpactAnalyzer
+from pipes.domain.models import Entity, EntityVersion, EntityRelationship
 from pipes.family.common.policies import BaseUpdatePolicy
+from pipes.family.models import Family, FamilyKind
 
 
 def make_entity(kind='project', name='E'):
     e = Entity.objects.create(family='default', kind=kind, name=name)
     EntityVersion.objects.create(entity=e, version=1, metadata={'name': name}, is_current=True)
     return e
+
+
+def make_entity_with_version(kind='project', name='E', metadata=None):
+    e = Entity.objects.create(family='default', kind=kind, name=name)
+    EntityVersion.objects.create(
+        entity=e, version=1,
+        metadata=metadata or {'name': name},
+        is_current=True,
+    )
+    return e
+
+
+def make_rel(source, target, label='runs'):
+    return EntityRelationship.objects.create(source=source, target=target, label=label)
+
+
+def ensure_default_family():
+    family, _ = Family.objects.get_or_create(
+        name='default',
+        defaults={
+            'display_name': 'Default',
+            'validator': 'pipes.family.contrib.default.validators.DefaultValidator',
+        }
+    )
+    return family
 
 
 class ImpactRowTest(TestCase):
@@ -86,3 +112,76 @@ class BaseUpdatePolicyTest(TestCase):
         child = make_entity(kind='project_run', name='Chi')
         rows = policy.check_as_downstream(child, {}, parent, {})
         self.assertEqual(rows, [])
+
+
+class ImpactAnalyzerNoConflictTest(TestCase):
+    def setUp(self):
+        ensure_default_family()
+        self.project = make_entity_with_version(
+            kind='project', name='P',
+            metadata={'name': 'P', 'scheduled_start': '2026-01-01', 'scheduled_end': '2027-01-01'},
+        )
+        self.run = make_entity_with_version(
+            kind='project_run', name='R',
+            metadata={'name': 'R', 'scheduled_start': '2026-03-01', 'scheduled_end': '2026-12-01'},
+        )
+        make_rel(self.project, self.run, label='runs')
+
+    def test_no_impacts_when_expanding_window(self):
+        # Expanding scheduled_end — run is within new range, no warnings
+        analyzer = ImpactAnalyzer(self.project, {'scheduled_end': '2028-01-01'})
+        plan = analyzer.analyze()
+        self.assertEqual(plan.impacts, [])
+        self.assertTrue(plan.can_apply)
+
+    def test_change_summary_built_correctly(self):
+        analyzer = ImpactAnalyzer(self.project, {'scheduled_end': '2028-01-01'})
+        plan = analyzer.analyze()
+        self.assertEqual(len(plan.change_summary), 1)
+        self.assertEqual(plan.change_summary[0]['field'], 'scheduled_end')
+        self.assertEqual(plan.change_summary[0]['from'], '2027-01-01')
+        self.assertEqual(plan.change_summary[0]['to'], '2028-01-01')
+
+    def test_no_impacts_for_isolated_entity(self):
+        # Entity with no relationships
+        lone = make_entity_with_version(
+            kind='project', name='Lone',
+            metadata={'name': 'Lone', 'scheduled_start': '2026-01-01', 'scheduled_end': '2027-01-01'},
+        )
+        analyzer = ImpactAnalyzer(lone, {'scheduled_end': '2026-06-01'})
+        plan = analyzer.analyze()
+        self.assertEqual(plan.impacts, [])
+
+
+class ImpactAnalyzerWarningTest(TestCase):
+    def setUp(self):
+        ensure_default_family()
+        self.project = make_entity_with_version(
+            kind='project', name='P',
+            metadata={'name': 'P', 'scheduled_start': '2026-01-01', 'scheduled_end': '2027-01-01'},
+        )
+        # Run starts before proposed new project start
+        self.run = make_entity_with_version(
+            kind='project_run', name='R',
+            metadata={'name': 'R', 'scheduled_start': '2026-01-15', 'scheduled_end': '2026-12-01'},
+        )
+        make_rel(self.project, self.run, label='runs')
+
+    def test_shrinking_start_warns_child_before_new_start(self):
+        # Move project start to 2026-02-01 — run start (2026-01-15) is now before it
+        analyzer = ImpactAnalyzer(self.project, {'scheduled_start': '2026-02-01'})
+        plan = analyzer.analyze()
+        self.assertEqual(len(plan.impacts), 1)
+        self.assertEqual(plan.impacts[0].impact, 'warning')
+        self.assertEqual(plan.impacts[0].entity_id, self.run.pk)
+        self.assertEqual(plan.impacts[0].field, 'scheduled_start')
+        self.assertTrue(plan.can_apply)   # warning does not block
+
+    def test_shrinking_end_warns_child_after_new_end(self):
+        # Move project end to 2026-11-01 — run end (2026-12-01) is now after it
+        analyzer = ImpactAnalyzer(self.project, {'scheduled_end': '2026-11-01'})
+        plan = analyzer.analyze()
+        self.assertEqual(len(plan.impacts), 1)
+        self.assertEqual(plan.impacts[0].impact, 'warning')
+        self.assertEqual(plan.impacts[0].field, 'scheduled_end')
+        self.assertTrue(plan.can_apply)

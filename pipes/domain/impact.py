@@ -61,3 +61,49 @@ class FieldUpdatePolicy:
     ) -> list[ImpactRow]:
         """Called when `parent` is being changed and `entity` is upstream."""
         return []
+
+
+class ImpactAnalyzer:
+    def __init__(self, entity, proposed_changes: dict):
+        self.entity = entity
+        self.proposed = proposed_changes
+        self.merged = {**entity.current_version.metadata, **proposed_changes}
+
+    def analyze(self) -> ImpactPlan:
+        # Import inside method to avoid circular imports
+        from pipes.domain.utils import downstream, upstream
+        from pipes.family.utils import get_update_policy_class
+
+        rows = []
+        orchestrator = get_update_policy_class(self.entity.family)()
+        changed_policy = orchestrator.get_policy_for_kind(self.entity.kind)
+
+        for child in downstream(self.entity).select_related():
+            child_meta = child.current_version.metadata if child.current_version else {}
+            rows.extend(
+                changed_policy.check_as_upstream(self.entity, self.merged, child, child_meta)
+            )
+
+        for parent in upstream(self.entity).select_related():
+            entity_policy = orchestrator.get_policy_for_kind(self.entity.kind)
+            rows.extend(
+                entity_policy.check_as_downstream(
+                    self.entity, self.entity.current_version.metadata, parent, self.merged
+                )
+            )
+
+        can_apply = not any(r.impact == 'conflict' for r in rows)
+        return ImpactPlan(
+            entity=self.entity,
+            change_summary=self._build_change_summary(),
+            impacts=rows,
+            can_apply=can_apply,
+        )
+
+    def _build_change_summary(self) -> list[dict]:
+        current = self.entity.current_version.metadata
+        return [
+            {'field': k, 'from': current.get(k), 'to': v}
+            for k, v in self.proposed.items()
+            if current.get(k) != v
+        ]
