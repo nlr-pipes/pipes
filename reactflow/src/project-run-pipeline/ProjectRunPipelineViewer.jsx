@@ -25,6 +25,7 @@ function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelE
   const [selectedEdge, setSelectedEdge] = useState(null);
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [nodeHighlights, setNodeHighlights] = useState({});
   const attrRootRef = useRef(null);
   const toolbarRootRef = useRef(null);
   const { toObject, setViewport } = useReactFlow();
@@ -79,16 +80,39 @@ function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelE
     setIsDirty(false);
   };
 
-  const metadataSaveUrl = '/api/pipeline/metadata/__entity_pk__/';
+  const handleNodeDataUpdated = useCallback((entityId, newMetadata) => {
+    setNodes(prev => prev.map(n =>
+      n.id === String(entityId)
+        ? { ...n, data: { ...n.data, ...newMetadata } }
+        : n
+    ));
+    setSelectedNode(prev =>
+      prev && prev.id === String(entityId)
+        ? { ...prev, data: { ...prev.data, ...newMetadata } }
+        : prev
+    );
+  }, []);
+
+  const highlightedNodes = nodes.map(n => {
+    const status = nodeHighlights[n.id];
+    if (!status) return n;
+    return { ...n, data: { ...n.data, _highlight: status } };
+  });
 
   const defaultNode = runMeta ? { id: '__run__', type: 'project_run', data: { _kind_label: 'Project Run', ...runMeta } } : null;
+
+  const impactUrl = '/api/pipeline/impact/__entity_pk__/';
+  const applyUrl = '/api/pipeline/apply/__entity_pk__/';
 
   const panel = (
     <AttributePanel
       selectedNode={selectedNode || defaultNode}
       selectedEdge={selectedEdge}
-      saveUrl={metadataSaveUrl}
       csrfToken={csrfToken}
+      impactUrl={impactUrl}
+      applyUrl={applyUrl}
+      onHighlightsChange={setNodeHighlights}
+      onNodeDataUpdated={handleNodeDataUpdated}
     />
   );
 
@@ -98,7 +122,7 @@ function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelE
       attrRootRef.current = createRoot(attrPanelEl);
     }
     attrRootRef.current.render(panel);
-  }, [selectedNode, selectedEdge, attrPanelEl]);
+  }, [selectedNode, selectedEdge, nodeHighlights, attrPanelEl]);
 
   useEffect(() => {
     if (!toolbarEl) return;
@@ -120,7 +144,7 @@ function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelE
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
       <ReactFlow
-        nodes={nodes}
+        nodes={highlightedNodes}
         edges={edges}
         nodeTypes={nodeTypes}
         onNodesChange={handleNodesChange}

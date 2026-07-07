@@ -32,12 +32,14 @@ const nodeTypes = {
   task: TaskNode,
 };
 
-function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, toolbarEl }) {
+function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, toolbarEl, projectMeta }) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [selectedNode, setSelectedNode] = useState(null);
+  const [selectedEdge, setSelectedEdge] = useState(null);
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [nodeHighlights, setNodeHighlights] = useState({});
   const attrRootRef = useRef(null);
   const toolbarRootRef = useRef(null);
   const { toObject, setViewport } = useReactFlow();
@@ -61,10 +63,17 @@ function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, 
 
   const onNodeClick = useCallback((_, node) => {
     setSelectedNode(node);
+    setSelectedEdge(null);
+  }, []);
+
+  const onEdgeClick = useCallback((_, edge) => {
+    setSelectedEdge(edge);
+    setSelectedNode(null);
   }, []);
 
   const onPaneClick = useCallback(() => {
     setSelectedNode(null);
+    setSelectedEdge(null);
   }, []);
 
   const handleNodesChange = useCallback((changes) => {
@@ -85,23 +94,49 @@ function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, 
     setIsDirty(false);
   };
 
-  const metadataSaveUrl = saveUrl.replace('/save/', '/metadata/__entity_pk__/');
+  const handleNodeDataUpdated = useCallback((entityId, newMetadata) => {
+    setNodes(prev => prev.map(n =>
+      n.id === String(entityId)
+        ? { ...n, data: { ...n.data, ...newMetadata } }
+        : n
+    ));
+    setSelectedNode(prev =>
+      prev && prev.id === String(entityId)
+        ? { ...prev, data: { ...prev.data, ...newMetadata } }
+        : prev
+    );
+  }, []);
+
+  const highlightedNodes = nodes.map(n => {
+    const status = nodeHighlights[n.id];
+    if (!status) return n;
+    return { ...n, data: { ...n.data, _highlight: status } };
+  });
+
+  const defaultNode = projectMeta
+    ? { id: '__project__', type: 'project', data: { _kind_label: 'Project', ...projectMeta } }
+    : null;
+
+  const impactUrl = '/api/pipeline/impact/__entity_pk__/';
+  const applyUrl = '/api/pipeline/apply/__entity_pk__/';
 
   const panel = (
     <AttributePanel
-      selectedNode={selectedNode}
-      saveUrl={metadataSaveUrl}
+      selectedNode={selectedNode || defaultNode}
+      selectedEdge={selectedEdge}
       csrfToken={csrfToken}
+      impactUrl={impactUrl}
+      applyUrl={applyUrl}
+      onHighlightsChange={setNodeHighlights}
+      onNodeDataUpdated={handleNodeDataUpdated}
     />
   );
 
   useEffect(() => {
     if (!attrPanelEl) return;
-    if (!attrRootRef.current) {
-      attrRootRef.current = createRoot(attrPanelEl);
-    }
+    if (!attrRootRef.current) attrRootRef.current = createRoot(attrPanelEl);
     attrRootRef.current.render(panel);
-  }, [selectedNode, attrPanelEl]);
+  }, [selectedNode, selectedEdge, nodeHighlights, attrPanelEl]);
 
   useEffect(() => {
     if (!toolbarEl) return;
@@ -123,12 +158,13 @@ function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
       <ReactFlow
-        nodes={nodes}
+        nodes={highlightedNodes}
         edges={edges}
         nodeTypes={nodeTypes}
         onNodesChange={handleNodesChange}
         onEdgesChange={onEdgesChange}
         onNodeClick={onNodeClick}
+        onEdgeClick={onEdgeClick}
         onPaneClick={onPaneClick}
         fitView
       >
@@ -140,7 +176,7 @@ function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, 
   );
 }
 
-export default function ProjectPipelineViewer({ canvasEl, attrPanelEl, toolbarEl }) {
+export default function ProjectPipelineViewer({ canvasEl, attrPanelEl, toolbarEl, projectMeta }) {
   const loadUrl = canvasEl.dataset.loadUrl;
   const saveUrl = canvasEl.dataset.saveUrl;
   const csrfToken = canvasEl.dataset.csrfToken;
@@ -153,6 +189,7 @@ export default function ProjectPipelineViewer({ canvasEl, attrPanelEl, toolbarEl
         csrfToken={csrfToken}
         attrPanelEl={attrPanelEl}
         toolbarEl={toolbarEl}
+        projectMeta={projectMeta}
       />
     </ReactFlowProvider>
   );
