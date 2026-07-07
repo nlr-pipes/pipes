@@ -8,6 +8,11 @@ echo "Starting PIPES web application..."
 echo "Running database migrations..."
 python manage.py migrate
 
+# Run django commands
+echo "Running Django commands..."
+python manage.py sync_roles
+python manage.py sync_families
+
 # Collect static files
 echo "Collecting static files..."
 python manage.py collectstatic --noinput --clear
