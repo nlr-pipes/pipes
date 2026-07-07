@@ -192,7 +192,8 @@ passes a `context` dict with the validated parent, and on success appends the
 | `_validate_run_dates_within_project` | Each run's date range must fall within the project's date range |
 | `_validate_model_dates_within_run` | Each model's date range must fall within its run's date range |
 
-Update-specific cross-kind rules are deferred to a future ADR.
+Update-specific cross-kind rules are implemented in ADR 0015 via `DateContainmentWorkflow`
+in `pipes/domain/impact.py` — a DAG-walk impact analyzer separate from this validator.
 
 ---
 

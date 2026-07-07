@@ -384,7 +384,8 @@ export default function AttributePanel({
           proposedChanges[key] = draft[key];
         }
       }
-      const url = impactUrl.replace('__entity_pk__', selectedNode.id);
+      const entityPk = selectedNode.data._entity_pk || selectedNode.id;
+      const url = impactUrl.replace('__entity_pk__', entityPk);
       const resp = await fetch(url, {
         method: 'POST',
         credentials: 'same-origin',
@@ -423,7 +424,8 @@ export default function AttributePanel({
     setApplying(true);
     setApplyError(null);
     try {
-      const url = applyUrl.replace('__entity_pk__', selectedNode.id);
+      const entityPk = selectedNode.data._entity_pk || selectedNode.id;
+      const url = applyUrl.replace('__entity_pk__', entityPk);
       const resp = await fetch(url, {
         method: 'POST',
         credentials: 'same-origin',
@@ -467,7 +469,6 @@ export default function AttributePanel({
   }
 
   const { _kind_label, name } = selectedNode.data;
-  const isDefaultNode = selectedNode.id === '__project__' || selectedNode.id === '__run__';
 
   // Impact mode
   if (mode === 'impact' && impactPlan) {
@@ -484,7 +485,7 @@ export default function AttributePanel({
       </div>
 
       <div className="flex-grow-1 overflow-auto p-3">
-        {isDefaultNode || mode === 'view' ? (
+        {mode === 'view' ? (
           <ReadOnlyFields nodeData={draft || selectedNode.data} />
         ) : (
           <RecursiveFieldEditor
@@ -495,12 +496,11 @@ export default function AttributePanel({
         )}
       </div>
 
-      {!isDefaultNode && (
-        <div className="p-3 border-top">
+      <div className="p-3 border-top">
           {mode === 'view' ? (
             <button
-              className="btn btn-sm btn-outline-secondary w-100"
-              style={{ fontSize: '0.78rem' }}
+              className="btn btn-sm w-100"
+              style={{ fontSize: '0.78rem', background: '#0079C2', color: '#fff' }}
               onClick={() => setMode('edit')}
             >
               Edit
@@ -536,7 +536,6 @@ export default function AttributePanel({
             </>
           )}
         </div>
-      )}
     </div>
   );
 }

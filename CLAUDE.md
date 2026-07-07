@@ -96,7 +96,7 @@ pipes/
 │   │   ├── editor.jsx                    # ReactFlow diagram editor entry point
 │   │   ├── index.jsx                     # Secondary entry point
 │   │   ├── common/                       # Shared components imported by both viewer bundles
-│   │   │   ├── AttributePanel.jsx        # Handles node + edge selection; three states
+│   │   │   ├── AttributePanel.jsx        # Handles node + edge selection; defaults to root entity metadata when nothing selected
 │   │   │   ├── layout.js                 # ELK_OPTIONS, ARROW_MARKER, EDGE_DEFAULTS, applyElkLayout
 │   │   │   └── nodes/                    # BaseNode.jsx + per-kind node components (all 8)
 │   │   ├── project-pipeline/             # Project pipeline viewer bundle

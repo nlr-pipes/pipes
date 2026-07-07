@@ -71,12 +71,16 @@
     </div>
     <div id="pipeline-attr-panel"></div>
   </div>
+  {{ entity.current_version.metadata|default:'{}'|json_script:"project-metadata" }}
   <script src="{% static 'bundles/projectPipeline.js' %}"></script>
   <script>
+    const projectMeta = JSON.parse(document.getElementById('project-metadata').textContent);
+    projectMeta._entity_pk = {{ entity.pk }};
     window.initProjectPipelineViewer(
       document.getElementById('pipeline-canvas'),
       document.getElementById('pipeline-attr-panel'),
-      document.getElementById('pipeline-toolbar')
+      document.getElementById('pipeline-toolbar'),
+      projectMeta
     );
   </script>
 {% endblock content %}

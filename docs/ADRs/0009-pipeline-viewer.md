@@ -1,7 +1,7 @@
 # ADR 0009 — Pipeline Viewer
 
 **Date:** 2026-06-12
-**Updated:** 2026-06-15 (×2), 2026-06-16, 2026-06-17, 2026-06-24
+**Updated:** 2026-06-15 (×2), 2026-06-16, 2026-06-17, 2026-06-24, 2026-07-07
 **Status:** Accepted
 
 ---
@@ -398,14 +398,35 @@ auto-save. The save strategy (auto-save vs. manual) may be revisited in a future
 
 ### 9. Attribute Panel
 
-`AttributePanel.jsx` is always visible in the right 35% column. States:
+`AttributePanel.jsx` is always visible in the right 35% column. Both the project pipeline
+viewer and the project-run pipeline viewer default to showing the root entity's metadata
+on open; selecting a node or edge replaces that content; clicking the empty canvas reverts
+to the root entity's metadata.
 
-**No node selected:**
+States:
+
+**Default (nothing selected) — project pipeline:**
 
 ```
 ┌─────────────────────┐
-│  Select a node to   │
-│  view its details.  │
+│ Project             │
+│ My Project          │
+├─────────────────────┤
+│ field_1   value     │
+│ field_2   value     │
+│  ...                │
+└─────────────────────┘
+```
+
+**Default (nothing selected) — project-run pipeline:**
+
+```
+┌─────────────────────┐
+│ Project Run         │
+│ Run Name            │
+├─────────────────────┤
+│ field_1   value     │
+│  ...                │
 └─────────────────────┘
 ```
 
@@ -425,6 +446,10 @@ auto-save. The save strategy (auto-save vs. manual) may be revisited in a future
 └─────────────────────┘
 ```
 
+**Edge selected (project-run pipeline):**
+
+Shows the `HandoffPanel` — a table of all handoffs on that edge (description, start, end, notes).
+
 Content:
 - Header: kind label (e.g. `Model`) + entity name as title
 - Body: generic key-value table of all `EntityVersion.metadata` fields. Keys displayed as
@@ -432,11 +457,19 @@ Content:
   as Yes/No badges; arrays as comma-separated.
 - Footer: **Save** button (blue `#0079C2`). Clicking saves metadata via
   `POST /api/pipeline/metadata/<entity_pk>/`. Save button is disabled when no fields
-  have been changed.
+  have been changed. Save button is hidden for the root-entity default node (id `__project__`
+  or `__run__`) since those are display-only in the panel.
 
 The panel is read-only in display; individual fields become editable on click (inline edit).
 Saving writes to `EntityVersion.metadata` directly (mutates current version — no new
 `EntityVersion` row is created on panel save, per ADR 0004 §3).
+
+**Implementation:** Both viewer components receive the root entity metadata from the Django
+template via `json_script` + inline `<script>` parse, then pass it as `projectMeta` /
+`runMeta`. A synthetic `defaultNode` is constructed from this data (id `__project__` or
+`__run__`); it is passed as `selectedNode` when no real node is selected. Edge clicks
+set `selectedEdge` and clear `selectedNode`; pane clicks clear both, reverting to the
+default node.
 
 ---
 

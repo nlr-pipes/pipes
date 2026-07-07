@@ -146,8 +146,9 @@ the same position in the graph.
 
 **Version lifecycle:**
 - Creating an entity creates `EntityVersion(version=1, is_current=True)`.
-- **Saving metadata** (via diagram edit or config submission) mutates `EntityVersion.metadata`
-  directly on the current version. No new row is created on save.
+- **Saving metadata** (via diagram edit, config submission, or pipeline attribute panel Apply
+  per ADR 0015) mutates `EntityVersion.metadata` directly on the current version. No new row
+  is created on save. A future versioning ADR will introduce new-row-on-Apply behavior.
 - **Publishing a new version** (explicit user action on the entity detail page): sets
   `is_current=False` on all existing `EntityVersion` rows for that entity, creates
   `EntityVersion(version=N+1, is_current=True)` with a copy of the current metadata as a
