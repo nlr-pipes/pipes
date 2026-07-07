@@ -1,0 +1,542 @@
+# ADR 0015 — Entity Attribute Update with Impact Plan
+
+**Date:** 2026-07-07
+**Status:** Accepted
+
+---
+
+## Context
+
+The pipeline attribute panel (ADR 0009, ADR 0010) currently allows inline editing of
+`EntityVersion.metadata` fields and saves immediately on "Save." This bypasses all
+cross-entity constraint checks — for example, changing a project's `scheduled_end` to an
+earlier date can silently put downstream project runs and model runs out of range. Blind
+overwrites corrupt the constraint integrity of the entity graph.
+
+The solution must:
+
+1. Let users edit any metadata field (flat and nested) on any selected node in either pipeline viewer
+2. Before writing to the DB, walk the **full** upstream and downstream DAG to identify all
+   entities whose attributes conflict with or are warned by the proposed change
+3. Present an impact plan for the user to review — surfacing only entities with something
+   to say (`warning` or `conflict`) on both the attribute panel and the canvas
+4. Apply the change to `EntityVersion.metadata` in place only when the user confirms and
+   there are no blocking conflicts
+
+Decisions:
+- **UX:** same-page React state transition; no Django page navigation
+- **Scope:** one entity at a time (one Submit per selected node)
+- **Versioning:** mutate `EntityVersion.metadata` in place (versioning ADR is future work)
+- **Impact depth:** full upstream + downstream DAG walk
+- **Impact display:** only `warning` and `conflict` rows surfaced; unaffected entities omitted
+- **Conflict severity Phase 1:** all date containment violations are `warning`; `conflict`
+  reserved for future per-entity frozen/lock logic
+- **Directional rule:** shrinking a date window flags children; expanding never does
+- **Policy location:** `pipes/family/contrib/<family>/policies/` — mirrors validator structure
+
+---
+
+## Decision
+
+### 1. Attribute Panel — Three Modes
+
+`AttributePanel.jsx` gains an explicit `mode` state machine:
+
+```
+view ──(any field edit)──► edit ──(Submit)──► impact
+ ▲                           │                   │
+ └──────────(Back/Cancel)────┴───────────────────┘
+ ▲
+ └──────────(Apply success)──────────────────────
+```
+
+| Mode | Panel content | Canvas |
+|---|---|---|
+| `view` | Read-only field display. No Submit. | Normal — no highlights |
+| `edit` | All fields editable via `RecursiveFieldEditor`. Submit enabled when dirty. | Normal |
+| `impact` | `ImpactPlanPanel` (change summary + affected entity rows + Apply/Back). | Affected nodes highlighted by impact status |
+
+Root-entity default nodes (`id === '__project__'` or `id === '__run__'`) are permanently
+`view` — no editing, no Submit. This matches the synthetic node behavior from ADR 0009/0010.
+
+`mode` is local state inside `AttributePanel`. The viewer parent receives an
+`onHighlightsChange(map)` callback that the panel calls on every mode transition.
+
+---
+
+### 2. Field Editor — `RecursiveFieldEditor`
+
+A new `RecursiveFieldEditor` component replaces the current flat input/textarea pattern.
+It dispatches on value type:
+
+| Value type | Editor |
+|---|---|
+| ISO date string | `<input type="date">` |
+| `boolean` | `<select>` Yes / No |
+| `number` | `<input type="number">` |
+| `string` ≤ 60 chars | `<input type="text">` |
+| `string` > 60 chars or multiline | `<textarea>` |
+| `object` (nested) | Collapsible `<details>`, recurses one level deep |
+| `array` of primitives | `<textarea>` one item per line, parsed back on change |
+| `array` of objects | Read-only via `renderValue` — Phase 2 |
+
+Tracks `draftMetadata` (deep clone on node select) and `originalMetadata` (immutable
+reference for diffing on Submit). Any change → `isDirty=true` → Submit enabled.
+
+---
+
+### 3. Layer Architecture
+
+```
+pipes/domain/impact.py
+    FieldUpdatePolicy      Protocol (interface only — no family logic)
+    ImpactAnalyzer         walks DAG, dispatches to policies, collects ImpactRows
+    ImpactRow              dataclass
+    ImpactPlan             dataclass
+
+pipes/family/common/policies.py
+    BaseUpdatePolicy       concrete base — default no-op implementations
+
+pipes/family/contrib/default/policies/
+    __init__.py
+    DefaultUpdatePolicy.py     orchestrator: maps kind → policy class
+    ProjectUpdatePolicy.py
+    ProjectRunUpdatePolicy.py
+    ModelUpdatePolicy.py
+    ModelRunUpdatePolicy.py
+    DatasetUpdatePolicy.py
+    TaskUpdatePolicy.py
+
+pipes/family/utils.py
+    get_update_policy_class(family)    new helper, same pattern as get_validator_class()
+```
+
+**Dependency direction:**
+- `domain` defines `FieldUpdatePolicy` Protocol — no family imports in `domain`
+- `family/common` implements `BaseUpdatePolicy` — imports `ImpactRow` from `domain`
+- `family/contrib/default/policies/` implements per-kind logic — imports from `family/common`
+- `ImpactAnalyzer` calls `get_update_policy_class()` at runtime — no hardcoded family imports
+
+This mirrors the existing validator layer exactly (`BaseValidator` in `family/common`,
+per-kind validators in `family/contrib/default/validators/`, `DefaultValidator` as orchestrator).
+
+---
+
+### 4. `FieldUpdatePolicy` Protocol
+
+```python
+# pipes/domain/impact.py
+
+class FieldUpdatePolicy(Protocol):
+    def check_as_upstream(
+        self,
+        entity: Entity,
+        proposed: dict,
+        child: Entity,
+        child_metadata: dict,
+    ) -> list[ImpactRow]:
+        """
+        Called when `entity` is being changed and `child` is a downstream entity.
+        Return rows only for warnings or conflicts. Empty list = child unaffected.
+        """
+        ...
+
+    def check_as_downstream(
+        self,
+        entity: Entity,
+        entity_metadata: dict,
+        parent: Entity,
+        proposed: dict,
+    ) -> list[ImpactRow]:
+        """
+        Called when `parent` is being changed and `entity` is an upstream entity.
+        Return rows only for warnings or conflicts. Empty list = entity unaffected.
+        """
+        ...
+```
+
+`BaseUpdatePolicy` in `pipes/family/common/policies.py` implements both methods as no-ops
+returning `[]`. Per-kind policies override only the methods relevant to their kind:
+- Leaf nodes (e.g. `TaskUpdatePolicy`) only need `check_as_downstream`
+- Root nodes (e.g. `ProjectUpdatePolicy` in default family) only need `check_as_upstream`
+
+---
+
+### 5. `DefaultUpdatePolicy` Orchestrator
+
+```python
+# pipes/family/contrib/default/policies/DefaultUpdatePolicy.py
+
+KIND_POLICY_MAP = {
+    'project':     ProjectUpdatePolicy,
+    'project_run': ProjectRunUpdatePolicy,
+    'model':       ModelUpdatePolicy,
+    'model_run':   ModelRunUpdatePolicy,
+    'dataset':     DatasetUpdatePolicy,
+    'task':        TaskUpdatePolicy,
+}
+
+class DefaultUpdatePolicy:
+    def get_policy_for_kind(self, kind: str) -> BaseUpdatePolicy:
+        cls = KIND_POLICY_MAP.get(kind)
+        return cls() if cls else BaseUpdatePolicy()
+```
+
+`get_update_policy_class('default')` returns `DefaultUpdatePolicy`. Adding a new kind
+requires only a new policy file and one entry in `KIND_POLICY_MAP`. Adding a new family
+requires a new `<Family>UpdatePolicy` orchestrator registered in `pipes/family/utils.py`.
+
+---
+
+### 6. `ImpactAnalyzer`
+
+```python
+# pipes/domain/impact.py
+
+class ImpactAnalyzer:
+    def __init__(self, entity: Entity, proposed_changes: dict):
+        self.entity = entity
+        self.proposed = proposed_changes
+        self.merged = {**entity.current_version.metadata, **proposed_changes}
+
+    def analyze(self) -> ImpactPlan:
+        rows = []
+        orchestrator = get_update_policy_class(self.entity.family)()
+        changed_policy = orchestrator.get_policy_for_kind(self.entity.kind)
+
+        # Downstream: changed entity's policy checks each child
+        for child in downstream(self.entity):
+            rows.extend(
+                changed_policy.check_as_upstream(
+                    self.entity, self.merged, child, child.current_version.metadata
+                )
+            )
+
+        # Upstream: current entity's policy checks against each parent's proposed range
+        for parent in upstream(self.entity):
+            entity_policy = orchestrator.get_policy_for_kind(self.entity.kind)
+            rows.extend(
+                entity_policy.check_as_downstream(
+                    self.entity, self.entity.current_version.metadata,
+                    parent, self.merged
+                )
+            )
+
+        can_apply = not any(r.impact == 'conflict' for r in rows)
+        return ImpactPlan(
+            entity=self.entity,
+            change_summary=self._build_change_summary(),
+            impacts=rows,
+            can_apply=can_apply,
+        )
+
+    def _build_change_summary(self) -> list[dict]:
+        current = self.entity.current_version.metadata
+        return [
+            {'field': k, 'from': current.get(k), 'to': v}
+            for k, v in self.proposed.items()
+            if current.get(k) != v
+        ]
+```
+
+---
+
+### 7. Date Containment — Phase 1 Policy Implementation
+
+`DateContainmentWorkflow` from the original ADR sketch is replaced by per-policy methods.
+The logic lives in:
+- `ProjectUpdatePolicy.check_as_upstream` — checks children against proposed project range
+- `ProjectRunUpdatePolicy.check_as_upstream` — checks children against proposed run range
+- `ProjectRunUpdatePolicy.check_as_downstream` — checks run dates against parent project range
+- (and equivalently for model → model_run, model_run → dataset)
+
+**Directional shrink rule:**
+- `scheduled_start` increasing (later) AND child start < new start → `warning`
+- `scheduled_end` decreasing (earlier) AND child end > new end → `warning`
+- Expanding in any direction → no row emitted
+
+**All Phase 1 date violations are `warning`, never `conflict`.** `conflict` is reserved
+for when per-entity frozen/lock logic is introduced in a future ADR (e.g., an entity with
+a specific status value, or one locked by an external process).
+
+---
+
+### 8. `ImpactRow` and `ImpactPlan` Dataclasses
+
+```python
+@dataclass
+class ImpactRow:
+    entity_id:     int
+    entity_name:   str
+    kind:          str
+    direction:     Literal['upstream', 'downstream']
+    field:         str | None
+    current_value: Any
+    impact:        Literal['warning', 'conflict']
+    message:       str
+
+@dataclass
+class ImpactPlan:
+    entity:         Entity
+    change_summary: list[dict]   # [{"field": str, "from": Any, "to": Any}]
+    impacts:        list[ImpactRow]
+    can_apply:      bool
+
+    def to_dict(self) -> dict: ...
+```
+
+`ImpactRow.impact` is `'warning' | 'conflict'` only — rows are created only when there is
+something to say. Unaffected entities are not included in the response at all.
+
+---
+
+### 9. Impact Analysis API — `ImpactAnalyzeAPI`
+
+**Endpoint:** `POST /api/pipeline/impact/<entity_pk>/`
+
+**RBAC:** Editor (`min_level=3`) on the parent project entity
+
+**Request body:**
+
+```json
+{
+  "proposed_changes": {
+    "scheduled_start": "2026-03-01",
+    "scheduled_end":   "2027-06-30"
+  }
+}
+```
+
+`proposed_changes` is a **partial** dict — only the changed fields, not the full metadata.
+
+**Response shape:**
+
+```json
+{
+  "entity_id":      42,
+  "entity_kind":    "project",
+  "entity_name":    "PIPES Demo Project",
+  "change_summary": [
+    { "field": "scheduled_start", "from": "2026-01-01", "to": "2026-03-01" }
+  ],
+  "impacts": [
+    {
+      "entity_id":      55,
+      "entity_name":    "Phase 1 Run",
+      "kind":           "project_run",
+      "direction":      "downstream",
+      "field":          "scheduled_start",
+      "current_value":  "2026-02-15",
+      "impact":         "warning",
+      "message":        "project_run start 2026-02-15 falls before proposed start 2026-03-01."
+    }
+  ],
+  "can_apply": true
+}
+```
+
+Zero `impacts` rows = nothing to warn about; `can_apply: true`. `can_apply` is
+authoritative — the Apply endpoint re-checks on the server before writing.
+
+---
+
+### 10. Impact Apply API — `ImpactApplyAPI`
+
+**Endpoint:** `POST /api/pipeline/apply/<entity_pk>/`
+
+**RBAC:** Editor (`min_level=3`) on the parent project entity
+
+**Request body:**
+
+```json
+{
+  "metadata": { "...full proposed metadata..." }
+}
+```
+
+**Behavior:**
+1. Diff current metadata vs proposed → reconstruct `proposed_changes`
+2. Re-run `ImpactAnalyzer` — HTTP 409 if `can_apply=False` (server-side guard, prevents
+   client bypassing impact review)
+3. Run per-kind Pydantic schema validation on full proposed metadata — HTTP 422 on failure
+4. Mutate `EntityVersion.metadata` in place; sync `Entity.name` if name changed
+5. Return `{ "entity_id": ..., "entity_name": ..., "metadata": { ...updated... } }`
+
+On success, the frontend patches the matching node's `data` in the canvas nodes array
+and resets `AttributePanel` to `view` mode with the refreshed data.
+
+The existing `POST /api/pipeline/metadata/<entity_pk>/` endpoint is retained but no longer
+called from the pipeline viewers. The Apply endpoint supersedes it for this use case.
+
+---
+
+### 11. Canvas Highlighting
+
+When the panel transitions to `impact` mode, it calls:
+
+```js
+onHighlightsChange({ 55: 'warning', 77: 'conflict' })
+```
+
+The viewer holds `nodeHighlights` state (`{ [entityId]: 'warning' | 'conflict' }`).
+When non-empty, it merges highlight styles into nodes via `_highlight` prop before
+passing to ReactFlow. `BaseNode.jsx` applies border overrides:
+
+| Status | Border color | Shadow |
+|---|---|---|
+| `conflict` | `#dc3545` (red) | `0 0 0 2px #dc354540` |
+| `warning` | `#ffc107` (amber) | `0 0 0 2px #ffc10740` |
+
+Nodes not in `nodeHighlights` render normally — no green border, no visual noise on
+unaffected nodes. On mode exit (Back, Cancel, Apply success), `onHighlightsChange({})`
+clears all highlights.
+
+---
+
+### 12. Impact Plan Panel UI
+
+When `mode === 'impact'`:
+
+```
+┌─────────────────────────────────┐
+│  Impact Plan                    │
+│  Project · PIPES Demo Project   │
+├─────────────────────────────────┤
+│  CHANGES                        │
+│  scheduled_start  Jan 1 → Mar 1 │
+├─────────────────────────────────┤
+│  AFFECTED ENTITIES (2)          │
+│  ● conflict  RPM Model Run v2   │
+│    model_run · downstream       │
+│    scheduled_end after proposed │
+│                                 │
+│  ▲ warning   Phase 1 Run        │
+│    project_run · downstream     │
+│    scheduled_start before start │
+├─────────────────────────────────┤
+│  [Back]         [Apply]         │
+└─────────────────────────────────┘
+```
+
+- Sorted: `conflict` first, then `warning`
+- Zero rows: "No conflicts or warnings detected." + Apply enabled
+- Apply grayed (`disabled`) when any `conflict` present; blue `#0079C2` when `can_apply=true`
+- **Back** → returns to `edit` mode with `draftMetadata` restored
+- Icons: `●` red = conflict, `▲` amber = warning
+
+---
+
+### 13. Frontend Component Tree
+
+```
+AttributePanel (mode: view | edit | impact)
+├── RecursiveFieldEditor           (mode=edit)
+│   ├── PrimitiveFieldInput        input / textarea / date / number / boolean select
+│   ├── NestedObjectSection        collapsible <details>, one level deep
+│   └── ArrayPrimitiveInput        textarea one item per line
+├── ImpactPlanPanel                (mode=impact)
+│   ├── ChangeSummarySection
+│   ├── ImpactRowList              sorted conflict → warning
+│   └── ActionBar                  Back + Apply
+└── ActionBar                      (mode=edit) Submit only
+```
+
+New props added to `AttributePanel`:
+
+```jsx
+<AttributePanel
+  selectedNode={selectedNode || defaultNode}
+  selectedEdge={selectedEdge}
+  csrfToken={csrfToken}
+  impactUrl="/api/pipeline/impact/__entity_pk__/"
+  applyUrl="/api/pipeline/apply/__entity_pk__/"
+  onHighlightsChange={setNodeHighlights}
+  onNodeDataUpdated={handleNodeDataUpdated}
+/>
+```
+
+`handleNodeDataUpdated(entityId, newMetadata)` in the viewer patches the matching node's
+`data` in-place so the canvas immediately reflects applied changes.
+
+---
+
+## URL Structure
+
+```
+# API — all in pipes/myspace/apis/
+POST /api/pipeline/impact/<entity_pk>/    → ImpactAnalyzeAPI   Editor+
+POST /api/pipeline/apply/<entity_pk>/     → ImpactApplyAPI     Editor+
+```
+
+---
+
+## Files Changed
+
+No new Django models or migrations are required.
+
+| File | Change |
+|---|---|
+| `pipes/domain/impact.py` | New — `FieldUpdatePolicy` Protocol, `ImpactAnalyzer`, `ImpactRow`, `ImpactPlan` |
+| `pipes/family/common/policies.py` | New — `BaseUpdatePolicy` |
+| `pipes/family/contrib/default/policies/__init__.py` | New |
+| `pipes/family/contrib/default/policies/DefaultUpdatePolicy.py` | New — orchestrator |
+| `pipes/family/contrib/default/policies/ProjectUpdatePolicy.py` | New |
+| `pipes/family/contrib/default/policies/ProjectRunUpdatePolicy.py` | New |
+| `pipes/family/contrib/default/policies/ModelUpdatePolicy.py` | New |
+| `pipes/family/contrib/default/policies/ModelRunUpdatePolicy.py` | New |
+| `pipes/family/contrib/default/policies/DatasetUpdatePolicy.py` | New |
+| `pipes/family/contrib/default/policies/TaskUpdatePolicy.py` | New |
+| `pipes/family/utils.py` | Add `get_update_policy_class(family)` |
+| `pipes/myspace/apis/ImpactAnalyzeAPI.py` | New |
+| `pipes/myspace/apis/ImpactApplyAPI.py` | New |
+| `pipes/myspace/urls.py` | Two new URL patterns |
+| `reactflow/src/common/AttributePanel.jsx` | Three-mode state machine, `RecursiveFieldEditor`, `ImpactPlanPanel` |
+| `reactflow/src/common/nodes/BaseNode.jsx` | `_highlight` prop → border/shadow override |
+| `reactflow/src/project-pipeline/ProjectPipelineViewer.jsx` | `nodeHighlights` state, `onHighlightsChange`, `onNodeDataUpdated` |
+| `reactflow/src/project-run-pipeline/ProjectRunPipelineViewer.jsx` | Same additions |
+
+---
+
+## Phase 1 Scope
+
+**In scope:**
+- [x] `FieldUpdatePolicy` Protocol + `BaseUpdatePolicy`
+- [x] `DefaultUpdatePolicy` orchestrator + 6 per-kind policy classes
+- [x] `get_update_policy_class()` in `pipes/family/utils.py`
+- [x] `ImpactAnalyzer` + `ImpactRow` + `ImpactPlan`
+- [x] Date containment logic (shrink → `warning`) in `ProjectUpdatePolicy` and
+      `ProjectRunUpdatePolicy` (and model/model_run equivalents)
+- [x] `ImpactAnalyzeAPI` + `ImpactApplyAPI`
+- [x] `AttributePanel` three-mode state machine
+- [x] `RecursiveFieldEditor` (flat + nested object + primitive array)
+- [x] `ImpactPlanPanel` (change summary + impact rows + Apply/Back)
+- [x] Canvas highlighting (`warning` amber, `conflict` red; no green for unaffected)
+- [x] `onNodeDataUpdated` callback to refresh canvas node after Apply
+- [x] Works in both `ProjectPipelineViewer` and `ProjectRunPipelineViewer`
+
+**Deferred to Phase 2:**
+- [ ] `conflict` severity — per-entity frozen/lock logic (status field, external lock)
+- [ ] Editing arrays of objects (`topology`, `handoffs`, `members`) inline
+- [ ] Edge attribute editing (`EntityRelationship.metadata`)
+- [ ] `StatusTransitionWorkflow`, `OwnershipWorkflow`
+- [ ] Bulk multi-entity Submit
+- [ ] New `EntityVersion` row on Apply (versioning ADR)
+- [ ] Undo/redo after Apply
+
+---
+
+## Consequences
+
+- The pipeline viewers become the primary metadata editing surface, not a side-channel Save.
+- `ImpactAnalyzer` uses the existing `upstream()` / `downstream()` CTEs from
+  `pipes/domain/utils.py` — no new traversal infrastructure.
+- The policy layer (`pipes/family/contrib/<family>/policies/`) mirrors the validator layer
+  exactly — any developer familiar with ADR 0008 knows where to look and how to extend it.
+- Adding a new family's update policies requires only a new `policies/` directory and
+  registration in `pipes/family/utils.py`. No changes to `domain`.
+- Apply mutates `EntityVersion.metadata` in place, consistent with current Save behavior
+  (ADR 0004 §3). When a versioning ADR is implemented, Apply will create a new row instead.
+- Editor role (`min_level=3`) required for Submit and Apply — consistent with config
+  submission RBAC (ADR 0005).
+- `DateContainmentWorkflow` in the original draft is superseded by per-kind policy methods.
+  ADR 0008 §4 cross-reference updated accordingly.
