@@ -1,0 +1,153 @@
+import json
+from django.test import TestCase
+from django.urls import reverse
+from django.contrib.auth import get_user_model
+from pipes.access.models import AccessRole, UserResourceBinding
+from pipes.domain.models import Entity, EntityRelationship, EntityVersion
+from pipes.family.models import Family
+from django.contrib.contenttypes.models import ContentType
+
+User = get_user_model()
+
+
+def make_entity(kind='project', name='E', metadata=None):
+    e = Entity.objects.create(family='default', kind=kind, name=name)
+    EntityVersion.objects.create(
+        entity=e, version=1,
+        metadata=metadata or {'name': name},
+        is_current=True,
+    )
+    return e
+
+
+def bind_editor(user, entity):
+    role, _ = AccessRole.objects.get_or_create(name='Editor', defaults={'level': 3})
+    ct = ContentType.objects.get_for_model(Entity)
+    UserResourceBinding.objects.create(
+        user=user, content_type=ct, object_id=entity.pk, role=role
+    )
+
+
+def ensure_default_family():
+    Family.objects.get_or_create(
+        name='default',
+        defaults={
+            'display_name': 'Default',
+            'validator': 'pipes.family.contrib.default.validators.DefaultValidator',
+        }
+    )
+
+
+class ImpactAnalyzeAPITest(TestCase):
+    def setUp(self):
+        ensure_default_family()
+        self.user = User.objects.create_user(username='ed', password='pass', email='ed@x.com')
+        self.project = make_entity(
+            kind='project', name='P',
+            metadata={'name': 'P', 'scheduled_start': '2026-01-01', 'scheduled_end': '2027-01-01'},
+        )
+        bind_editor(self.user, self.project)
+        self.client.login(username='ed', password='pass')
+
+    def test_returns_200_with_no_impacts(self):
+        resp = self.client.post(
+            reverse('api_pipeline_impact', args=[self.project.pk]),
+            data=json.dumps({'proposed_changes': {'scheduled_end': '2028-01-01'}}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data['entity_id'], self.project.pk)
+        self.assertTrue(data['can_apply'])
+        self.assertEqual(data['impacts'], [])
+
+    def test_returns_403_for_viewer(self):
+        viewer = User.objects.create_user(username='v', password='pass', email='v@x.com')
+        role, _ = AccessRole.objects.get_or_create(name='Viewer', defaults={'level': 1})
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=viewer, content_type=ct, object_id=self.project.pk, role=role
+        )
+        self.client.login(username='v', password='pass')
+        resp = self.client.post(
+            reverse('api_pipeline_impact', args=[self.project.pk]),
+            data=json.dumps({'proposed_changes': {'scheduled_end': '2028-01-01'}}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 403)
+
+    def test_returns_warning_when_child_out_of_range(self):
+        run = make_entity(
+            kind='project_run', name='Run',
+            metadata={'name': 'Run', 'scheduled_start': '2026-03-01', 'scheduled_end': '2026-12-01'},
+        )
+        EntityRelationship.objects.create(source=self.project, target=run, label='runs')
+        resp = self.client.post(
+            reverse('api_pipeline_impact', args=[self.project.pk]),
+            data=json.dumps({'proposed_changes': {'scheduled_end': '2026-11-01'}}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(len(data['impacts']), 1)
+        self.assertEqual(data['impacts'][0]['impact'], 'warning')
+        self.assertTrue(data['can_apply'])  # warnings don't block
+
+
+class ImpactApplyAPITest(TestCase):
+    def setUp(self):
+        ensure_default_family()
+        self.user = User.objects.create_user(username='ed2', password='pass', email='ed2@x.com')
+        self.project = make_entity(
+            kind='project', name='Proj',
+            metadata={
+                'name': 'Proj', 'title': '', 'description': '',
+                'owner': {'name': 'Alice', 'email': 'alice@x.com', 'organization': 'NREL'},
+                'assumptions': [], 'requirements': [], 'scenarios': [],
+                'sensitivities': [], 'milestones': [],
+                'scheduled_start': '2026-01-01', 'scheduled_end': '2027-01-01',
+            },
+        )
+        bind_editor(self.user, self.project)
+        self.client.login(username='ed2', password='pass')
+
+    def test_apply_mutates_metadata_in_place(self):
+        new_meta = dict(self.project.current_version.metadata)
+        new_meta['scheduled_end'] = '2028-01-01'
+        resp = self.client.post(
+            reverse('api_pipeline_apply', args=[self.project.pk]),
+            data=json.dumps({'metadata': new_meta}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.project.refresh_from_db()
+        self.assertEqual(
+            self.project.current_version.metadata['scheduled_end'], '2028-01-01'
+        )
+
+    def test_apply_syncs_entity_name(self):
+        new_meta = dict(self.project.current_version.metadata)
+        new_meta['name'] = 'Proj Renamed'
+        resp = self.client.post(
+            reverse('api_pipeline_apply', args=[self.project.pk]),
+            data=json.dumps({'metadata': new_meta}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.project.refresh_from_db()
+        self.assertEqual(self.project.name, 'Proj Renamed')
+
+    def test_apply_returns_403_for_viewer(self):
+        viewer = User.objects.create_user(username='vv', password='pass', email='vv@x.com')
+        role, _ = AccessRole.objects.get_or_create(name='Viewer', defaults={'level': 1})
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=viewer, content_type=ct, object_id=self.project.pk, role=role
+        )
+        self.client.login(username='vv', password='pass')
+        resp = self.client.post(
+            reverse('api_pipeline_apply', args=[self.project.pk]),
+            data=json.dumps({'metadata': {}}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 403)

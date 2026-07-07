@@ -6,6 +6,8 @@ from pipes.myspace.apis.PipelineSaveAPI import PipelineSaveAPI
 from pipes.myspace.apis.PipelineMetadataAPI import PipelineMetadataAPI
 from pipes.myspace.apis.ProjectRunLoadAPI import ProjectRunLoadAPI
 from pipes.myspace.apis.ProjectRunSaveAPI import ProjectRunSaveAPI
+from pipes.myspace.apis.ImpactAnalyzeAPI import ImpactAnalyzeAPI
+from pipes.myspace.apis.ImpactApplyAPI import ImpactApplyAPI
 from pipes.myspace.views import (
     ProjectAccessGroupListView,
     ProjectAccessRoleListView,
@@ -42,6 +44,10 @@ urlpatterns = [
          PipelineSaveAPI.as_view(), name="api_pipeline_save"),
     path("api/pipeline/metadata/<int:entity_pk>/",
          PipelineMetadataAPI.as_view(), name="api_pipeline_metadata"),
+    path("api/pipeline/impact/<int:entity_pk>/",
+         ImpactAnalyzeAPI.as_view(), name="api_pipeline_impact"),
+    path("api/pipeline/apply/<int:entity_pk>/",
+         ImpactApplyAPI.as_view(), name="api_pipeline_apply"),
 
     path("api/projectrun/<int:run_pk>/",
          ProjectRunLoadAPI.as_view(), name="api_projectrun_load"),
