@@ -36,6 +36,8 @@ RUN apt-get update \
 # Copy the virtual environment
 COPY --from=builder /.venv /.venv
 
+VOLUME /static
+
 # Set working directory
 WORKDIR /app
 
