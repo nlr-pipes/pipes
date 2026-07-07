@@ -92,7 +92,10 @@ class ImpactAnalyzer:
             entity_policy = orchestrator.get_policy_for_kind(self.entity.kind)
             rows.extend(
                 entity_policy.check_as_downstream(
-                    self.entity, self.entity.current_version.metadata, parent, self.merged
+                    self.entity,
+                    self.entity.current_version.metadata if self.entity.current_version else {},
+                    parent,
+                    self.merged
                 )
             )
 

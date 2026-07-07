@@ -348,6 +348,7 @@ export default function AttributePanel({
   const [isDirty, setIsDirty] = useState(false);
   const [impactPlan, setImpactPlan] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
   const [applying, setApplying] = useState(false);
   const [applyError, setApplyError] = useState(null);
 
@@ -360,6 +361,7 @@ export default function AttributePanel({
       setIsDirty(false);
       setMode('view');
       setImpactPlan(null);
+      setSubmitError(null);
       if (onHighlightsChange) onHighlightsChange({});
     }
   }, [selectedNode?.id]);
@@ -394,6 +396,7 @@ export default function AttributePanel({
         setSubmitting(false);
         return;
       }
+      setSubmitError(null);
       setImpactPlan(plan);
       setSubmitting(false);
       setMode('impact');
@@ -404,12 +407,14 @@ export default function AttributePanel({
       }
     } catch (e) {
       setSubmitting(false);
+      setSubmitError('Failed to analyze impact. Please try again.');
     }
   };
 
   const handleBack = () => {
     setMode('edit');
     setImpactPlan(null);
+    setSubmitError(null);
     if (onHighlightsChange) onHighlightsChange({});
   };
 
@@ -501,27 +506,34 @@ export default function AttributePanel({
               Edit
             </button>
           ) : (
-            <div className="d-flex gap-2">
-              <button
-                className="btn btn-sm btn-outline-secondary flex-shrink-0"
-                onClick={() => {
-                  setDraft(deepClone(original));
-                  setIsDirty(false);
-                  setMode('view');
-                  if (onHighlightsChange) onHighlightsChange({});
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn btn-sm flex-grow-1"
-                style={{ background: isDirty ? '#0079C2' : '#dee2e6', color: isDirty ? '#fff' : '#6c757d' }}
-                onClick={handleSubmit}
-                disabled={!isDirty || submitting}
-              >
-                {submitting ? 'Checking…' : 'Submit'}
-              </button>
-            </div>
+            <>
+              {submitError && (
+                <div className="alert alert-danger py-1 px-2 mb-2" style={{ fontSize: '0.75rem' }}>
+                  {submitError}
+                </div>
+              )}
+              <div className="d-flex gap-2">
+                <button
+                  className="btn btn-sm btn-outline-secondary flex-shrink-0"
+                  onClick={() => {
+                    setDraft(deepClone(original));
+                    setIsDirty(false);
+                    setMode('view');
+                    if (onHighlightsChange) onHighlightsChange({});
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="btn btn-sm flex-grow-1"
+                  style={{ background: isDirty ? '#0079C2' : '#dee2e6', color: isDirty ? '#fff' : '#6c757d' }}
+                  onClick={handleSubmit}
+                  disabled={!isDirty || submitting}
+                >
+                  {submitting ? 'Checking…' : 'Submit'}
+                </button>
+              </div>
+            </>
           )}
         </div>
       )}

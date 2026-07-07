@@ -51,7 +51,6 @@ class ImpactApplyAPI(APIView):
                 f'pipes.family.contrib.{entity.family}.schemas.{entity.kind}'
             )
             # Find the schema class: class name is e.g. ProjectSchemaV1, ModelSchemaV1
-            kind_pascal = ''.join(w.capitalize() for w in entity.kind.split('_'))
             schema_cls = None
             for attr in dir(schema_module):
                 if attr.lower() == f'{entity.kind.replace("_", "")}schemav1':
