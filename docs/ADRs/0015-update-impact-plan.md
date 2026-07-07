@@ -1,6 +1,7 @@
 # ADR 0015 — Entity Attribute Update with Impact Plan
 
 **Date:** 2026-07-07
+**Updated:** 2026-07-07
 **Status:** Accepted
 
 ---
@@ -56,8 +57,12 @@ view ──(any field edit)──► edit ──(Submit)──► impact
 | `edit` | All fields editable via `RecursiveFieldEditor`. Submit enabled when dirty. | Normal |
 | `impact` | `ImpactPlanPanel` (change summary + affected entity rows + Apply/Back). | Affected nodes highlighted by impact status |
 
-Root-entity default nodes (`id === '__project__'` or `id === '__run__'`) are permanently
-`view` — no editing, no Submit. This matches the synthetic node behavior from ADR 0009/0010.
+Root-entity default nodes (`id === '__project__'` or `id === '__run__'`) are editable.
+The real entity PK is injected into `projectMeta._entity_pk` by the Django template so
+`AttributePanel` can build correct API URLs (`impactUrl`/`applyUrl` replace
+`__entity_pk__` with `selectedNode.data._entity_pk || selectedNode.id`). The
+`defaultNode` in each viewer spreads `projectMeta` into `data`, so `_entity_pk` flows
+through automatically.
 
 `mode` is local state inside `AttributePanel`. The viewer parent receives an
 `onHighlightsChange(map)` callback that the panel calls on every mode transition.
@@ -492,8 +497,9 @@ No new Django models or migrations are required.
 | `pipes/myspace/urls.py` | Two new URL patterns |
 | `reactflow/src/common/AttributePanel.jsx` | Three-mode state machine, `RecursiveFieldEditor`, `ImpactPlanPanel` |
 | `reactflow/src/common/nodes/BaseNode.jsx` | `_highlight` prop → border/shadow override |
-| `reactflow/src/project-pipeline/ProjectPipelineViewer.jsx` | `nodeHighlights` state, `onHighlightsChange`, `onNodeDataUpdated` |
+| `reactflow/src/project-pipeline/ProjectPipelineViewer.jsx` | `nodeHighlights` state, `onHighlightsChange`, `onNodeDataUpdated`, `defaultNode` with `_entity_pk` spread |
 | `reactflow/src/project-run-pipeline/ProjectRunPipelineViewer.jsx` | Same additions |
+| `pipes/myspace/templates/project-pipeline.html` | Injects `projectMeta._entity_pk = {{ entity.pk }}` so default node API URLs resolve correctly |
 
 ---
 
