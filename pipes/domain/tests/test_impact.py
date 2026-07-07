@@ -1,6 +1,7 @@
 from django.test import TestCase
 from pipes.domain.impact import ImpactRow, ImpactPlan
 from pipes.domain.models import Entity, EntityVersion
+from pipes.family.common.policies import BaseUpdatePolicy
 
 
 def make_entity(kind='project', name='E'):
@@ -68,3 +69,20 @@ class ImpactPlanTest(TestCase):
             can_apply=False,
         )
         self.assertFalse(plan.can_apply)
+
+
+class BaseUpdatePolicyTest(TestCase):
+    def test_check_as_upstream_returns_empty(self):
+        policy = BaseUpdatePolicy()
+        parent = make_entity(kind='project', name='Parent')
+        child = make_entity(kind='project_run', name='Child')
+        EntityVersion.objects.create(entity=child, version=2, metadata={'name': 'Child'}, is_current=False)
+        rows = policy.check_as_upstream(parent, {}, child, {})
+        self.assertEqual(rows, [])
+
+    def test_check_as_downstream_returns_empty(self):
+        policy = BaseUpdatePolicy()
+        parent = make_entity(kind='project', name='Par')
+        child = make_entity(kind='project_run', name='Chi')
+        rows = policy.check_as_downstream(child, {}, parent, {})
+        self.assertEqual(rows, [])
