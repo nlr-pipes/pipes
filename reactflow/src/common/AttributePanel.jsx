@@ -381,6 +381,10 @@ export default function AttributePanel({
       body: JSON.stringify({ proposed_changes: proposedChanges }),
     });
     const plan = await resp.json();
+    if (!resp.ok) {
+      setSubmitting(false);
+      return;
+    }
     setImpactPlan(plan);
     setSubmitting(false);
     setMode('impact');
@@ -483,6 +487,7 @@ export default function AttributePanel({
                   setDraft(deepClone(original));
                   setIsDirty(false);
                   setMode('view');
+                  if (onHighlightsChange) onHighlightsChange({});
                 }}
               >
                 Cancel
