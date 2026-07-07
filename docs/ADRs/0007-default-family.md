@@ -28,7 +28,7 @@ This ADR documents:
 
 ### 1. Default Family Registration
 
-The `default` family is defined in `pipes/family/contrib/default/registry.json` and
+The `default` family is defined in `pipes/family/registry.json` and
 synced to the DB via `python manage.py sync_families`. It produces one `Family` row
 and six `FamilyKind` rows:
 

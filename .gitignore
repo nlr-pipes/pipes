@@ -192,3 +192,6 @@ node_modules/
 
 # Static
 staticfiles/
+
+# Media
+media/

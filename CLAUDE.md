@@ -75,7 +75,7 @@ pipes/
 │   ├── family/                 # Family + FamilyKind DB models; family contrib packages; SetFamilyView
 │   │   ├── common/             # Shared base schemas and validators
 │   │   ├── contrib/
-│   │   │   ├── registry.json   # single registry listing ALL families as a JSON array
+│   ├── registry.json           # single registry listing ALL families as a JSON array
 │   │   │   ├── default/        # PIPES built-in family: schemas/, validators/
 │   │   │   └── ifac/           # IFAC contrib family: schemas/, validators/ (catalog_model label="Tool"/plural="Tools"; catalog_dataset label="Dataset")
 │   │   ├── management/commands/  # sync_families
@@ -87,7 +87,7 @@ pipes/
 │   └── myspace/                # User personal dashboard; all project views, APIs, and templates
 │       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, PipelineMetadataAPI, ProjectRunLoadAPI, ProjectRunSaveAPI
 │       ├── static/css/         # myspace.css (includes .k-detail-table rules)
-│       ├── templates/          # myspace.html, myspace-left-sidebar.html, myspace-right-sidebar.html, project-list.html, project-overview.html, project-pipeline.html, project-run-list.html, project-run-detail.html, project-timeline.html, project-milestone-list.html, project-team-list.html, project-team-detail.html, project-model-list.html, project-model-detail.html, project-model-run-detail.html, project-access-groups.html, project-access-roles.html, project-left-sidebar.html, project-dataset-list.html, project-dataset-detail.html, project-task-list.html, project-task-detail.html
+│       ├── templates/          # myspace.html, myspace-left-sidebar.html, project-list.html, project-overview.html, project-pipeline.html, project-run-list.html, project-run-detail.html, project-timeline.html, project-milestone-list.html, project-team-list.html, project-team-detail.html, project-model-list.html, project-model-detail.html, project-model-run-detail.html, project-access-groups.html, project-access-roles.html, project-left-sidebar.html, project-dataset-list.html, project-dataset-detail.html, project-task-list.html, project-task-detail.html
 │       ├── tests/              # test_project_list_view.py, test_project_overview_view.py, test_project_milestone_list_view.py, test_project_run_list_view.py, test_project_run_viewer.py, test_project_team_list_view.py, test_project_team_detail_view.py, test_project_model_list_view.py, test_project_model_detail_view.py, test_project_model_run_views.py, test_project_task_views.py, test_project_dataset_views.py, test_project_delete_view.py, test_entity_access_group_views.py, test_entity_pipeline_timeline_views.py, test_pipeline_api.py
 │       └── views/              # MyspaceView, ProjectListView, ProjectOverviewView, ProjectPipelineView, ProjectRunListView, ProjectRunDetailView, ProjectRunDeleteView, ProjectTimelineView, ProjectMilestoneListView, ProjectTeamListView, ProjectTeamDetailView, ProjectModelListView, ProjectModelDetailView, ProjectModelRunDetailView, ProjectModelRunDeleteView, ProjectDatasetListView, ProjectDatasetDetailView, ProjectDatasetDeleteView, ProjectTaskListView, ProjectTaskDetailView, ProjectTaskDeleteView, ProjectAccessGroupListView, ProjectAccessRoleListView, ProjectDeleteView, ProjectModelDeleteView
 │

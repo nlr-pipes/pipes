@@ -1,7 +1,7 @@
 # ADR 0006 — Family and Contrib Validators
 
 **Date:** 2026-05-19
-**Updated:** 2026-06-09, 2026-06-11, 2026-06-18, 2026-06-23 (×2), 2026-06-24
+**Updated:** 2026-06-09, 2026-06-11, 2026-06-18, 2026-06-23 (×2), 2026-06-24, 2026-07-07
 **Status:** Accepted
 
 ---
@@ -33,13 +33,13 @@ pipes/
 │   ├── migrations/
 │   ├── management/
 │   │   └── commands/
-│   │       └── sync_families.py  # reads contrib/registry.json → upserts Family + FamilyKind rows
+│   │       └── sync_families.py  # reads registry.json → upserts Family + FamilyKind rows
 │   ├── utils.py                  # get_validator_class(family), get_kind_label(family, kind)
 │   ├── common/
 │   │   ├── schemas.py            # Person, SourceCode (shared base types)
 │   │   └── validators.py         # BaseValidator (VALIDATE_PREFIX, context, instance)
 │   └── contrib/
-│       ├── registry.json         # single registry listing ALL families as a JSON array
+│   ├── registry.json             # single registry listing ALL families as a JSON array
 │       ├── default/              # PIPES built-in validator family
 │       │   ├── schemas/
 │       │   │   ├── project.py       # ProjectSchemaV1
@@ -112,7 +112,7 @@ class FamilyKind(models.Model):
 
 ### 3. `registry.json` Manifest
 
-A single `pipes/family/contrib/registry.json` file declares all families as a JSON array.
+A single `pipes/family/registry.json` file declares all families as a JSON array.
 The `name` value is stable and must not be renamed once deployed.
 
 ```json
@@ -156,7 +156,7 @@ To add a new family, append a new entry to this array and run `sync_families`.
 
 ### 4. `sync_families` Management Command
 
-Reads `pipes/family/contrib/registry.json` (the consolidated array) and upserts
+Reads `pipes/family/registry.json` (the consolidated array) and upserts
 `Family` and `FamilyKind` rows.
 
 | Situation | Action |
@@ -250,7 +250,7 @@ the only kind currently supported for config intake.
 - `FamilyKind` is the source of truth for valid `(family, kind)` pairs and their display labels.
   `get_kind_label(family, kind)` resolves display labels in views and templates.
 - `sync_families` runs at deploy time and is idempotent — safe to run multiple times.
-- Adding a new validator family requires: appending an entry to `pipes/family/contrib/registry.json`, creating a new subdirectory under `pipes/family/contrib/` with schemas and a validator class, and running `sync_families`. No changes to any other app.
+- Adding a new validator family requires: appending an entry to `pipes/family/registry.json`, creating a new subdirectory under `pipes/family/contrib/` with schemas and a validator class, and running `sync_families`. No changes to any other app.
 - The `kind` vocabulary for the default family: `project`, `project_run`, `model`, `model_run`, `dataset`, `task`, `team`.
 - The `kind` vocabulary for the ifac family: `project` (Use Case), `project_run` (Scenario), `model` (Tool), `model_run` (Tool Run), `dataset`.
-- `sync_families` now reads a single `contrib/registry.json` array instead of scanning subdirectories for individual `registry.json` files.
+- `sync_families` reads a single `pipes/family/registry.json` array instead of scanning subdirectories for individual per-family files.

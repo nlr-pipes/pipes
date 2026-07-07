@@ -28,6 +28,12 @@ POSTGRES_PORT=5432
 DJANGO_SECRET_KEY=abcefghijklmnopqrstvuwxyz123
 ```
 
+**Production-only environment variables** (not needed for local dev):
+
+| Variable | Description |
+|----------|-------------|
+| `AWS_STORAGE_BUCKET_NAME` | S3 bucket name for media file storage (see ADR 0014) |
+
 Build docker image,
 
 ```bash

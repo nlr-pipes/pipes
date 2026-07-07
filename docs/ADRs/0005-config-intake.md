@@ -74,7 +74,7 @@ schema and validator are used when the config is saved and submitted. This field
 `DiagramRecord.family`.
 
 The family value must match an active `Family` row in the database (synced from
-`pipes/family/contrib/<family>/registry.json` via the `sync_families` command). The UI
+`pipes/family/registry.json` via the `sync_families` command). The UI
 populates the family dropdown from active `Family` rows.
 
 ### 4. Save vs. Submit

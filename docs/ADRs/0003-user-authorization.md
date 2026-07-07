@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02 (×2)
+**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02 (×2), 2026-07-07
 **Status:** Accepted
 
 ---
@@ -277,13 +277,15 @@ project roles.
 
 **Project roles** (`/myspace/roles/`): shows all projects the requesting user has access to —
 via direct `UserResourceBinding` or via `GroupResourceBinding` through a group they belong to.
-Table columns: Project (merged `rowspan`) | Access Group (linked or "Direct" badge) | My Role (color-coded badge) | Description.
+Table columns: Project (merged `rowspan`) | Access Group (linked or "Direct" badge) | Description | My Role (color-coded badge).
+Description shows the access group's own description when the row is group-based; "Direct resource binding" when the row is a direct `UserResourceBinding`.
 Context key: `project_groups` — list of `{project, rowspan, rows[{group, group_label, role, role_description}]}`.
 Only the active session family's project entities are shown.
 
 **Catalog roles** (`/catalog/roles/`): shows one card per `Catalog` the user has any binding on.
 Superusers see all catalogs with an implicit Admin role.
-Each card has a flat table with five columns: Catalog | Catalog Group | Access Group | My Role | Description.
+Each card has a flat table with five columns: Catalog | Catalog Group | Access Group | Description | My Role.
+Description shows the access group's own description when group-based; "Direct resource binding" for direct bindings.
 - Catalog-level rows: catalog name (`rowspan`), catalog group "—", bound access group (or "Direct" badge), user's membership role
 - CatalogGroup-level rows: catalog name (continued rowspan), group name, bound access group, role
 Context key: `catalog_role_groups` — list of `{catalog, rows[{catalog_group, group, role}], total_rows}`.

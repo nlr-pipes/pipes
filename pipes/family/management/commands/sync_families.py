@@ -28,7 +28,6 @@ class Command(BaseCommand):
                     os.path.dirname(os.path.abspath(__file__))
                 )
             ),
-            'contrib',
             'registry.json',
         )
         total_families = total_kinds = 0
