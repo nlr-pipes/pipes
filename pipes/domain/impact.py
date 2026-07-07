@@ -67,7 +67,8 @@ class ImpactAnalyzer:
     def __init__(self, entity, proposed_changes: dict):
         self.entity = entity
         self.proposed = proposed_changes
-        self.merged = {**entity.current_version.metadata, **proposed_changes}
+        current = entity.current_version
+        self.merged = {**(current.metadata if current else {}), **proposed_changes}
 
     def analyze(self) -> ImpactPlan:
         # Import inside method to avoid circular imports
@@ -75,7 +76,10 @@ class ImpactAnalyzer:
         from pipes.family.utils import get_update_policy_class
 
         rows = []
-        orchestrator = get_update_policy_class(self.entity.family)()
+        policy_cls = get_update_policy_class(self.entity.family)
+        if policy_cls is None:
+            return ImpactPlan(entity=self.entity, change_summary=self._build_change_summary(), impacts=[], can_apply=True)
+        orchestrator = policy_cls()
         changed_policy = orchestrator.get_policy_for_kind(self.entity.kind)
 
         for child in downstream(self.entity).select_related():
@@ -101,7 +105,10 @@ class ImpactAnalyzer:
         )
 
     def _build_change_summary(self) -> list[dict]:
-        current = self.entity.current_version.metadata
+        current_version = self.entity.current_version
+        if not current_version:
+            return [{'field': k, 'from': None, 'to': v} for k, v in self.proposed.items()]
+        current = current_version.metadata
         return [
             {'field': k, 'from': current.get(k), 'to': v}
             for k, v in self.proposed.items()

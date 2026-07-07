@@ -102,7 +102,7 @@ class ImpactApplyAPITest(TestCase):
             kind='project', name='Proj',
             metadata={
                 'name': 'Proj', 'title': '', 'description': '',
-                'owner': {'name': 'Alice', 'email': 'alice@x.com', 'organization': 'NREL'},
+                'owner': {'first_name': 'Alice', 'last_name': 'Smith', 'email': 'alice@x.com', 'organization': 'NREL'},
                 'assumptions': [], 'requirements': [], 'scenarios': [],
                 'sensitivities': [], 'milestones': [],
                 'scheduled_start': '2026-01-01', 'scheduled_end': '2027-01-01',
@@ -151,3 +151,37 @@ class ImpactApplyAPITest(TestCase):
             content_type='application/json',
         )
         self.assertEqual(resp.status_code, 403)
+
+    def test_apply_returns_409_when_conflicts(self):
+        """Server-side guard: returns 409 if can_apply is False (conflict present)."""
+        run = make_entity(
+            kind='project_run', name='BlockingRun',
+            metadata={'name': 'BlockingRun', 'scheduled_start': '2026-01-01', 'scheduled_end': '2026-12-15'},
+        )
+        EntityRelationship.objects.create(source=self.project, target=run, label='runs')
+
+        # Since Phase 1 has no conflicts, mock the analyzer to test the 409 path
+        from unittest.mock import patch
+        from pipes.domain.impact import ImpactPlan
+        mock_plan = ImpactPlan(entity=self.project, change_summary=[], impacts=[], can_apply=False)
+        new_meta = dict(self.project.current_version.metadata)
+        new_meta['scheduled_end'] = '2026-11-01'
+        with patch('pipes.myspace.apis.ImpactApplyAPI.ImpactAnalyzer') as MockAnalyzer:
+            MockAnalyzer.return_value.analyze.return_value = mock_plan
+            resp = self.client.post(
+                reverse('api_pipeline_apply', args=[self.project.pk]),
+                data=json.dumps({'metadata': new_meta}),
+                content_type='application/json',
+            )
+        self.assertEqual(resp.status_code, 409)
+
+    def test_apply_returns_422_on_schema_validation_failure(self):
+        """ImpactApplyAPI returns 422 when proposed metadata fails Pydantic schema validation."""
+        # Send metadata missing required fields to trigger Pydantic validation error
+        invalid_meta = {'name': ''}  # missing all required fields for ProjectSchemaV1
+        resp = self.client.post(
+            reverse('api_pipeline_apply', args=[self.project.pk]),
+            data=json.dumps({'metadata': invalid_meta}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 422)

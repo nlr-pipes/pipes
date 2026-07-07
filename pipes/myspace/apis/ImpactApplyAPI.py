@@ -23,6 +23,9 @@ class ImpactApplyAPI(APIView):
         ):
             return Response({'error': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
 
+        if not entity.current_version:
+            return Response({'error': 'No current version found.'}, status=status.HTTP_404_NOT_FOUND)
+
         proposed_metadata = request.data.get('metadata')
         if not isinstance(proposed_metadata, dict):
             return Response(
@@ -40,6 +43,29 @@ class ImpactApplyAPI(APIView):
         plan = ImpactAnalyzer(entity, proposed_changes).analyze()
         if not plan.can_apply:
             return Response(plan.to_dict(), status=status.HTTP_409_CONFLICT)
+
+        # Pydantic schema validation
+        try:
+            import importlib
+            schema_module = importlib.import_module(
+                f'pipes.family.contrib.{entity.family}.schemas.{entity.kind}'
+            )
+            # Find the schema class: class name is e.g. ProjectSchemaV1, ModelSchemaV1
+            kind_pascal = ''.join(w.capitalize() for w in entity.kind.split('_'))
+            schema_cls = None
+            for attr in dir(schema_module):
+                if attr.lower() == f'{entity.kind.replace("_", "")}schemav1':
+                    schema_cls = getattr(schema_module, attr)
+                    break
+            if schema_cls:
+                schema_cls(**proposed_metadata)
+        except ImportError:
+            pass  # family has no schema module for this kind
+        except Exception as e:
+            return Response(
+                {'errors': [str(e)]},
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
 
         version = entity.current_version
         version.metadata = proposed_metadata
