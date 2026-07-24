@@ -86,6 +86,7 @@
               <th>Type</th>
               <th>Description</th>
               <th>Created</th>
+              {% if is_admin %}<th>Status</th>{% endif %}
             </tr>
           </thead>
           <tbody>
@@ -109,6 +110,17 @@
               </td>
               <td class="text-muted">{{ meta.description|default:"—"|truncatechars:80 }}</td>
               <td class="text-muted">{{ entry.created_at|date:"Y-m-d" }}</td>
+              {% if is_admin %}
+              <td>
+                {% if entry.status == 'curated' %}
+                  <span class="badge" style="font-size:0.65rem;background-color:#7DA544;">Curated</span>
+                {% elif entry.status == 'in_curation' %}
+                  <span class="badge" style="font-size:0.65rem;background-color:#0079C2;">In Curation</span>
+                {% else %}
+                  <span class="badge bg-secondary" style="font-size:0.65rem;">Uncurated</span>
+                {% endif %}
+              </td>
+              {% endif %}
             </tr>
             {% endwith %}{% endwith %}
             {% endfor %}

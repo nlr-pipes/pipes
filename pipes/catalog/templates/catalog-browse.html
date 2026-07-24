@@ -115,6 +115,15 @@
               <a href="{% if item.entity.kind == 'catalog_model' %}{% url 'catalog_model_detail' item.pk %}{% else %}{% url 'catalog_dataset_detail' item.pk %}{% endif %}">
                 {{ meta.display_name|default:meta.name }}
               </a>
+              {% if is_admin %}
+                {% if item.status == 'curated' %}
+                  <span class="badge ms-1" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
+                {% elif item.status == 'in_curation' %}
+                  <span class="badge ms-1" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
+                {% else %}
+                  <span class="badge ms-1 bg-secondary" style="font-size:0.6rem;">Uncurated</span>
+                {% endif %}
+              {% endif %}
             </td>
             <td>
               <span class="badge" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
@@ -142,6 +151,15 @@
           <span class="badge mt-1" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
             {% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}
           </span>
+          {% if is_admin %}
+            {% if item.status == 'curated' %}
+              <span class="badge ms-1" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
+            {% elif item.status == 'in_curation' %}
+              <span class="badge ms-1" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
+            {% else %}
+              <span class="badge ms-1 bg-secondary" style="font-size:0.6rem;">Uncurated</span>
+            {% endif %}
+          {% endif %}
         </div>
         {% if meta.description %}
           <div class="catalog-card-description">{{ meta.description|truncatechars:100 }}</div>
@@ -177,6 +195,15 @@
               <a href="{% if item.entity.kind == 'catalog_model' %}{% url 'catalog_model_detail' item.pk %}{% else %}{% url 'catalog_dataset_detail' item.pk %}{% endif %}">
                 {{ meta.display_name|default:meta.name }}
               </a>
+              {% if is_admin %}
+                {% if item.status == 'curated' %}
+                  <span class="badge ms-1" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
+                {% elif item.status == 'in_curation' %}
+                  <span class="badge ms-1" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
+                {% else %}
+                  <span class="badge ms-1 bg-secondary" style="font-size:0.6rem;">Uncurated</span>
+                {% endif %}
+              {% endif %}
             </td>
             <td>
               <span class="badge" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
@@ -204,6 +231,15 @@
           <span class="badge mt-1" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
             {% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}
           </span>
+          {% if is_admin %}
+            {% if item.status == 'curated' %}
+              <span class="badge ms-1" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
+            {% elif item.status == 'in_curation' %}
+              <span class="badge ms-1" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
+            {% else %}
+              <span class="badge ms-1 bg-secondary" style="font-size:0.6rem;">Uncurated</span>
+            {% endif %}
+          {% endif %}
         </div>
         {% if meta.description %}
           <div class="catalog-card-description">{{ meta.description|truncatechars:100 }}</div>
