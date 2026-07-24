@@ -172,6 +172,10 @@ Badge placement:
 Role resolution follows the existing `get_user_role_on_catalog_item()` hierarchy:
 CatalogGroup binding → Catalog binding → Entity `UserResourceBinding`.
 
+**Note:** On list views (`CatalogModelListView`, `CatalogDatasetListView`), `is_admin` is determined
+by `user.is_superuser` only. Role-based admins (level 4 via `GroupResourceBinding`) are treated as
+non-admins on list views because there is no single item to resolve the role against.
+
 ---
 
 ## Consequences

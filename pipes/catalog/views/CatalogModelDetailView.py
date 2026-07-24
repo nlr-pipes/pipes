@@ -37,7 +37,6 @@ class CatalogModelDetailView(LoginRequiredMixin, View):
             'entry': entry,
             'entity': entity,
             'meta': entry.entity_version.metadata,
-            'is_admin': is_admin,
         }
         ctx.update(collaborators_context(
             request, entity,

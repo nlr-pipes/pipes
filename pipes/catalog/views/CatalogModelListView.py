@@ -1,6 +1,6 @@
 from django.views.generic import TemplateView
 
-from pipes.catalog.utils import get_user_role_on_catalog_item, get_visible_catalog_items
+from pipes.catalog.utils import get_visible_catalog_items
 
 
 class CatalogModelListView(TemplateView):

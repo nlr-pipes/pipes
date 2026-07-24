@@ -36,14 +36,14 @@ class CatalogDetailView(LoginRequiredMixin, View):
             .exclude(pk__in=grouped_item_ids)
         )
 
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=4)
+
         all_visible_items = list(
             (
-                get_visible_catalog_items(request.user, 'catalog_model') |
-                get_visible_catalog_items(request.user, 'catalog_dataset')
+                get_visible_catalog_items(request.user, 'catalog_model', curated_only=not is_admin) |
+                get_visible_catalog_items(request.user, 'catalog_dataset', curated_only=not is_admin)
             ).select_related('entity_version', 'entity').distinct()
         )
-
-        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=4)
 
         # Embed per-group access context for "Manage Access" modals.
         # is_admin is inherited from the parent catalog (CatalogGroup has no own bindings for ownership).

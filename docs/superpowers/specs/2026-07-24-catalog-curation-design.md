@@ -50,8 +50,13 @@ event. The `version` counter and `is_current` flag are unchanged.
 
 ### `get_visible_catalog_items()` filter
 
-The existing helper in `pipes/catalog/utils.py` filters by `status='curated'` for non-admin
-users. Admins see items of all statuses.
+The existing helper in `pipes/catalog/utils.py` gains a `curated_only=True` keyword parameter.
+When `curated_only=True` (the default), the queryset adds `.filter(status='curated')`. Callers
+that need to show all statuses (admin views) pass `curated_only=False`.
+
+Each calling view computes `is_admin` locally (as it already does today) and passes
+`curated_only=not is_admin`. This keeps admin-check logic in the view layer rather than
+inside the utility function.
 
 Affected surfaces:
 

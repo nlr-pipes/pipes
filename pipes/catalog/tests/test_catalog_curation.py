@@ -81,6 +81,17 @@ class GetVisibleCatalogItemsCuratedOnlyTest(TestCase):
         self.assertIn(self.curated.pk, pks)
         self.assertNotIn(self.pending.pk, pks)
 
+    def test_non_admin_cannot_see_uncurated_in_browse(self):
+        """Non-admin authenticated users should only see curated items in CatalogBrowseView."""
+        from django.urls import reverse
+        catalog = make_public_catalog([self.curated, self.pending])
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('catalog_browse', kwargs={'pk': catalog.pk}))
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertIn(self.curated.entity_version.metadata['name'], content)
+        self.assertNotIn(self.pending.entity_version.metadata['name'], content)
+
 
 class CatalogItemEditViewTest(TestCase):
 
