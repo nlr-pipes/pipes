@@ -3,6 +3,11 @@ from django.db import models
 
 
 class CatalogItem(models.Model):
+    class Status(models.TextChoices):
+        UNCURATED   = 'uncurated',   'Uncurated'
+        IN_CURATION = 'in_curation', 'In Curation'
+        CURATED     = 'curated',     'Curated'
+
     entity = models.ForeignKey(
         'domain.Entity',
         on_delete=models.CASCADE,
@@ -14,6 +19,12 @@ class CatalogItem(models.Model):
         on_delete=models.PROTECT,
         related_name='catalog_items',
         verbose_name='Entity Version',
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.UNCURATED,
+        verbose_name='Status',
     )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='Created At')
     created_by = models.ForeignKey(
