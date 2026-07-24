@@ -17,3 +17,4 @@ from .CatalogDetailView import CatalogDetailView
 from .CatalogUpdateView import CatalogUpdateView
 from .CatalogDeleteView import CatalogDeleteView
 from .CatalogBrowseView import CatalogBrowseView
+from .CatalogItemEditView import CatalogItemEditView

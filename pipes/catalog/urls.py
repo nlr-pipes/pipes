@@ -18,6 +18,7 @@ from .views import (
     CatalogDatasetDetailView,
     CatalogDatasetDeleteView,
     CatalogBrowseView,
+    CatalogItemEditView,
 )
 
 urlpatterns = [
@@ -34,8 +35,10 @@ urlpatterns = [
     path('catalogs/<int:pk>/groups/<int:cgid>/access/<int:gid>/revoke/', CatalogGroupAccessGroupRevokeView.as_view(), name='catalog_group_access_group_revoke'),
     path('catalog/models/', CatalogModelListView.as_view(), name='catalog_model_list'),
     path('catalog/models/<int:pk>/', CatalogModelDetailView.as_view(), name='catalog_model_detail'),
+    path('catalog/models/<int:pk>/edit/', CatalogItemEditView.as_view(), {'kind': 'catalog_model'}, name='catalog_model_edit'),
     path('catalog/models/<int:pk>/delete/', CatalogModelDeleteView.as_view(), name='catalog_model_delete'),
     path('catalog/datasets/', CatalogDatasetListView.as_view(), name='catalog_dataset_list'),
     path('catalog/datasets/<int:pk>/', CatalogDatasetDetailView.as_view(), name='catalog_dataset_detail'),
+    path('catalog/datasets/<int:pk>/edit/', CatalogItemEditView.as_view(), {'kind': 'catalog_dataset'}, name='catalog_dataset_edit'),
     path('catalog/datasets/<int:pk>/delete/', CatalogDatasetDeleteView.as_view(), name='catalog_dataset_delete'),
 ]
