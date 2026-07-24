@@ -1,6 +1,6 @@
 from django.views.generic import TemplateView
 
-from pipes.catalog.utils import get_visible_catalog_items
+from pipes.catalog.utils import get_user_role_on_catalog_item, get_visible_catalog_items
 
 
 class CatalogModelListView(TemplateView):
@@ -14,8 +14,11 @@ class CatalogModelListView(TemplateView):
         if view_mode not in ('list', 'grid'):
             view_mode = 'list'
 
+        is_admin = user.is_superuser if hasattr(user, 'is_superuser') else False
+
         items = list(
-            get_visible_catalog_items(user, 'catalog_model').select_related('entity_version')
+            get_visible_catalog_items(user, 'catalog_model', curated_only=not is_admin)
+            .select_related('entity_version')
         )
 
         all_types = sorted(set(
@@ -42,4 +45,5 @@ class CatalogModelListView(TemplateView):
         context['total_count'] = total_count
         context['filtered_count'] = len(entries)
         context['view_mode'] = view_mode
+        context['is_admin'] = is_admin
         return context

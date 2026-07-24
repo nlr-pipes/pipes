@@ -1,5 +1,5 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404, render
 from django.views import View
 
@@ -12,10 +12,13 @@ class CatalogBrowseView(LoginRequiredMixin, View):
 
     def get(self, request, pk):
         catalog = get_object_or_404(get_visible_catalogs(request.user), pk=pk)
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=4)
+
+        status_filter = Q() if is_admin else Q(status=CatalogItem.Status.CURATED)
 
         items_prefetch = Prefetch(
             'items',
-            queryset=CatalogItem.objects.select_related('entity_version', 'entity'),
+            queryset=CatalogItem.objects.filter(status_filter).select_related('entity_version', 'entity'),
         )
         groups = list(
             CatalogGroup.objects.filter(catalog=catalog)
@@ -32,15 +35,13 @@ class CatalogBrowseView(LoginRequiredMixin, View):
             groups_with_items.append({'group': group, 'items': items})
 
         ungrouped_items = list(
-            catalog.items.select_related('entity_version', 'entity')
+            catalog.items.filter(status_filter).select_related('entity_version', 'entity')
             .exclude(pk__in=grouped_item_ids)
         )
 
         view_mode = request.GET.get('view', 'grid')
         if view_mode not in ('list', 'grid'):
             view_mode = 'grid'
-
-        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=4)
 
         return render(request, 'catalog-browse.html', {
             'catalog': catalog,

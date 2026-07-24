@@ -14,8 +14,11 @@ class CatalogDatasetListView(TemplateView):
         if view_mode not in ('list', 'grid'):
             view_mode = 'list'
 
+        is_admin = user.is_superuser if hasattr(user, 'is_superuser') else False
+
         items = list(
-            get_visible_catalog_items(user, 'catalog_dataset').select_related('entity_version')
+            get_visible_catalog_items(user, 'catalog_dataset', curated_only=not is_admin)
+            .select_related('entity_version')
         )
 
         all_formats = sorted(set(
@@ -42,4 +45,5 @@ class CatalogDatasetListView(TemplateView):
         context['total_count'] = total_count
         context['filtered_count'] = len(entries)
         context['view_mode'] = view_mode
+        context['is_admin'] = is_admin
         return context

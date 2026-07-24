@@ -8,17 +8,36 @@ from pipes.catalog.utils import get_user_role_on_catalog_item, get_visible_catal
 
 class CatalogModelDetailView(LoginRequiredMixin, View):
     def get(self, request, pk, *args, **kwargs):
-        entry = get_object_or_404(
-            get_visible_catalog_items(request.user, 'catalog_model').select_related(
-                'entity', 'entity_version', 'created_by'
-            ).prefetch_related('catalog_groups', 'catalogs'),
-            pk=pk,
-        )
+        role = None
+        # First attempt: curated_only=True (fast path for non-admins)
+        qs = get_visible_catalog_items(request.user, 'catalog_model', curated_only=True)
+        entry = qs.select_related('entity', 'entity_version', 'created_by').prefetch_related(
+            'catalog_groups', 'catalogs'
+        ).filter(pk=pk).first()
+
+        if entry is None:
+            # Item not found in curated set — check if user is admin and item exists uncurated
+            qs_all = get_visible_catalog_items(request.user, 'catalog_model', curated_only=False)
+            entry = get_object_or_404(
+                qs_all.select_related('entity', 'entity_version', 'created_by')
+                .prefetch_related('catalog_groups', 'catalogs'),
+                pk=pk,
+            )
+            role = get_user_role_on_catalog_item(request.user, entry)
+            if not request.user.is_superuser and (role is None or role.level < 4):
+                from django.http import Http404
+                raise Http404
+
         entity = entry.entity
+        if role is None:
+            role = get_user_role_on_catalog_item(request.user, entry)
+        is_admin = request.user.is_superuser or (role is not None and role.level >= 4)
+
         ctx = {
             'entry': entry,
             'entity': entity,
             'meta': entry.entity_version.metadata,
+            'is_admin': is_admin,
         }
         ctx.update(collaborators_context(
             request, entity,
@@ -28,6 +47,5 @@ class CatalogModelDetailView(LoginRequiredMixin, View):
         ctx['source_configs'] = entity.configs.filter(
             context_kind='catalog_model'
         ).order_by('-created_at')
-        role = get_user_role_on_catalog_item(request.user, entry)
         ctx['is_admin'] = request.user.is_superuser or (role is not None and role.level >= 4)
         return render(request, 'catalog-model-detail.html', ctx)
