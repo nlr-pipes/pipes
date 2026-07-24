@@ -5,7 +5,7 @@ from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
 from pipes.domain.models import Entity
 
 
-def get_visible_catalog_items(user, kind):
+def get_visible_catalog_items(user, kind, curated_only=True):
     """Return CatalogItem queryset visible to user for the given entity kind.
 
     Visibility rules (OR):
@@ -14,8 +14,14 @@ def get_visible_catalog_items(user, kind):
       3. User has a GroupResourceBinding (via group membership) on any Catalog containing the item
       4. User has a direct UserResourceBinding on the underlying Entity (publisher auto-binding)
       5. User is a superuser (sees everything)
+
+    If curated_only=True (default), further filters to status='curated' only.
+    Pass curated_only=False to include uncurated and in_curation items (admin use).
     """
+    from pipes.catalog.models import CatalogItem as _CatalogItem
     base_qs = CatalogItem.objects.filter(entity__kind=kind)
+    if curated_only:
+        base_qs = base_qs.filter(status=_CatalogItem.Status.CURATED)
 
     if not user.is_authenticated:
         # Anonymous users: only items in public catalogs
