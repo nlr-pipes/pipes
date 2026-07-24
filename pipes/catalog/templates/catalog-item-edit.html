@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Edit {{ entry }} | Catalog | PIPES{% endblock %}
+{% block title %}Edit {{ meta.display_name|default:meta.name }} | Catalog | PIPES{% endblock %}
 
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
@@ -19,7 +19,7 @@
         <li class="breadcrumb-item"><a href="{% url 'catalog_dataset_list' %}">{{ kind_labels.catalog_dataset|default:"Datasets" }}</a></li>
         <li class="breadcrumb-item"><a href="{% url 'catalog_dataset_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a></li>
       {% endif %}
-      <li class="breadcrumb-item active" aria-current="page">Edit</li>
+      <li class="breadcrumb-item active" aria-current="page">Edit &amp; Curate</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
@@ -31,15 +31,30 @@
 {% block content %}
 <div class="container-fluid px-4 my-4">
 
+  {# Page header #}
   <div class="d-flex justify-content-between align-items-start mb-4">
-    <div>
-      <h4 class="mb-0 fw-semibold">
-        <i class="fa-solid fa-pen me-2" style="color:#0079C2;"></i>Edit Catalog Entry
-      </h4>
-      <p class="text-muted small mb-0 mt-1">{{ meta.display_name|default:meta.name }}</p>
+    <div class="d-flex align-items-center gap-3">
+      <div class="catalog-card-avatar flex-shrink-0{% if kind == 'catalog_dataset' %} catalog-dataset-card{% endif %}">
+        <i class="fa-solid {% if kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %}"></i>
+      </div>
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <h4 class="mb-0 fw-semibold">
+            <span class="text-muted fw-normal">[Edit]</span> {{ meta.display_name|default:meta.name }}
+          </h4>
+          {# Current status badge — inline styles required #}
+          {% if entry.status == 'curated' %}
+            <span class="badge" style="font-size:0.7rem;background-color:#7DA544;">Curated</span>
+          {% elif entry.status == 'in_curation' %}
+            <span class="badge" style="font-size:0.7rem;background-color:#0079C2;">In Curation</span>
+          {% else %}
+            <span class="badge" style="font-size:0.7rem;background-color:#626D72;">Uncurated</span>
+          {% endif %}
+        </div>
+      </div>
     </div>
-    <a href="#" class="btn btn-sm btn-outline-secondary" style="font-size:0.82rem;"
-       onclick="history.length > 1 ? history.back() : location.href='{% if kind == 'catalog_model' %}{% url 'catalog_model_detail' entry.pk %}{% else %}{% url 'catalog_dataset_detail' entry.pk %}{% endif %}'; return false;">
+    <a href="{% if kind == 'catalog_model' %}{% url 'catalog_model_detail' entry.pk %}{% else %}{% url 'catalog_dataset_detail' entry.pk %}{% endif %}"
+       class="btn btn-sm btn-outline-secondary" style="font-size:0.82rem;">
       <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Back
     </a>
   </div>
@@ -50,97 +65,140 @@
   </div>
   {% endif %}
 
-  <div class="row g-4">
-    <div class="col-lg-8">
-      <form method="post">
-        {% csrf_token %}
+  <form method="post">
+    {% csrf_token %}
+    <div class="row g-4">
 
-        {# Status & Note #}
-        <div class="card border-0 shadow-sm mb-4">
-          <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-            <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-tag me-2" style="color:#0079C2;"></i>Curation Status</h6>
-          </div>
-          <div class="card-body">
-            <div class="mb-3">
-              <label for="id_status" class="form-label fw-medium">Status</label>
-              <select class="form-select form-select-sm" id="id_status" name="status">
-                {% for value, label in status_choices %}
-                  <option value="{{ value }}"{% if entry.status == value %} selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="mb-3">
-              <label for="id_note" class="form-label fw-medium">Note <span class="text-muted fw-normal">(optional)</span></label>
-              <textarea class="form-control form-control-sm" id="id_note" name="note" rows="3">{{ entry.note }}</textarea>
-            </div>
-          </div>
-        </div>
-
-        {# Metadata fields #}
+      {# Left column — metadata fields #}
+      <div class="col-lg-8">
         <div class="card border-0 shadow-sm mb-4">
           <div class="card-header border-bottom" style="background-color:#e8f4fb;">
             <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Metadata</h6>
           </div>
           <div class="card-body">
-            {% for field in field_names %}
+
             <div class="mb-3">
-              <label for="id_{{ field }}" class="form-label fw-medium">{{ field|capfirst|cut:"_" }}</label>
-              <input type="text" class="form-control form-control-sm" id="id_{{ field }}" name="{{ field }}"
-                     value="{{ meta|default_if_none:''}}">
-              {# Render value from meta dict #}
+              <label for="id_name" class="form-label fw-semibold small">Name <span class="text-danger">*</span></label>
+              <input type="text" id="id_name" name="name" class="form-control form-control-sm"
+                     value="{{ meta.name|default:'' }}" required>
+            </div>
+
+            <div class="mb-3">
+              <label for="id_display_name" class="form-label fw-semibold small">Display Name</label>
+              <input type="text" id="id_display_name" name="display_name" class="form-control form-control-sm"
+                     value="{{ meta.display_name|default:'' }}">
+            </div>
+
+            {% if kind == 'catalog_model' %}
+            <div class="mb-3">
+              <label for="id_type" class="form-label fw-semibold small">Type</label>
+              <input type="text" id="id_type" name="type" class="form-control form-control-sm"
+                     value="{{ meta.type|default:'' }}">
+            </div>
+            <div class="mb-3">
+              <label for="id_catalog_schema" class="form-label fw-semibold small">Schema</label>
+              <input type="text" id="id_catalog_schema" name="catalog_schema" class="form-control form-control-sm"
+                     value="{{ meta.catalog_schema|default:'' }}">
+            </div>
+            <div class="mb-3">
+              <label for="id_schema_version" class="form-label fw-semibold small">Schema Version</label>
+              <input type="text" id="id_schema_version" name="schema_version" class="form-control form-control-sm"
+                     value="{{ meta.schema_version|default:'' }}">
+            </div>
+            {% else %}
+            <div class="mb-3">
+              <label for="id_version" class="form-label fw-semibold small">Version</label>
+              <input type="text" id="id_version" name="version" class="form-control form-control-sm"
+                     value="{{ meta.version|default:'' }}">
+            </div>
+            <div class="mb-3">
+              <label for="id_previous_version" class="form-label fw-semibold small">Previous Version</label>
+              <input type="text" id="id_previous_version" name="previous_version" class="form-control form-control-sm"
+                     value="{{ meta.previous_version|default:'' }}">
+            </div>
+            <div class="mb-3">
+              <label for="id_data_format" class="form-label fw-semibold small">Data Format</label>
+              <input type="text" id="id_data_format" name="data_format" class="form-control form-control-sm"
+                     value="{{ meta.data_format|default:'' }}">
+            </div>
+            <div class="mb-3">
+              <label for="id_resource_url" class="form-label fw-semibold small">Resource URL</label>
+              <input type="text" id="id_resource_url" name="resource_url" class="form-control form-control-sm"
+                     value="{{ meta.resource_url|default:'' }}">
+            </div>
+            {% endif %}
+
+            <div class="mb-3">
+              <label for="id_description" class="form-label fw-semibold small">Description</label>
+              <textarea id="id_description" name="description" class="form-control form-control-sm" rows="4">{{ meta.description|default:'' }}</textarea>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      {# Right column — status + note + record info + save #}
+      <div class="col-lg-4">
+
+        {# Curation Status card — radio buttons with colored badges #}
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+            <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-check me-2" style="color:#0079C2;"></i>Curation Status</h6>
+          </div>
+          <div class="card-body">
+            {% for value, label in status_choices %}
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="radio" name="status"
+                     id="status_{{ value }}" value="{{ value }}"
+                     {% if entry.status == value %}checked{% endif %}>
+              <label class="form-check-label small" for="status_{{ value }}">
+                {% if value == 'curated' %}
+                  <span class="badge me-1" style="font-size:0.65rem;background-color:#7DA544;">Curated</span>
+                {% elif value == 'in_curation' %}
+                  <span class="badge me-1" style="font-size:0.65rem;background-color:#0079C2;">In Curation</span>
+                {% else %}
+                  <span class="badge me-1" style="font-size:0.65rem;background-color:#626D72;">Uncurated</span>
+                {% endif %}
+                {{ label }}
+              </label>
             </div>
             {% endfor %}
           </div>
         </div>
 
-        {# Render actual field values via a second pass — use template variables #}
-        {# We need to display existing values correctly. Use a JS-free approach: #}
-        <script>
-          (function() {
-            var meta = {{ meta|safe }};
-            {% for field in field_names %}
-            var el{{ forloop.counter }} = document.getElementById('id_{{ field }}');
-            if (el{{ forloop.counter }} && meta['{{ field }}'] !== undefined) {
-              el{{ forloop.counter }}.value = meta['{{ field }}'] || '';
-            }
-            {% endfor %}
-          })();
-        </script>
+        {# Curator Note card #}
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+            <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-note-sticky me-2" style="color:#0079C2;"></i>Curator Note</h6>
+          </div>
+          <div class="card-body">
+            <textarea name="note" id="id_note" class="form-control form-control-sm" rows="3"
+                      placeholder="Optional notes about curation decisions...">{{ entry.note }}</textarea>
+          </div>
+        </div>
 
-        <div class="d-flex gap-2">
-          <button type="submit" class="btn btn-sm btn-primary" style="font-size:0.82rem;">
-            <i class="fa-solid fa-floppy-disk me-1 fa-sm"></i>Save Changes
-          </button>
-          <a href="{% if kind == 'catalog_model' %}{% url 'catalog_model_detail' entry.pk %}{% else %}{% url 'catalog_dataset_detail' entry.pk %}{% endif %}"
-             class="btn btn-sm btn-outline-secondary" style="font-size:0.82rem;">Cancel</a>
+        {# Record Info card #}
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+            <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Info</h6>
+          </div>
+          <div class="card-body small">
+            <p class="text-muted mb-1">Submitted by</p>
+            <p class="mb-2">{% if entry.created_by %}{{ entry.created_by.get_full_name|default:entry.created_by.email }}{% else %}—{% endif %}</p>
+            <p class="text-muted mb-1">Submitted</p>
+            <p class="mb-0">{{ entry.created_at|date:"Y-m-d" }}</p>
+          </div>
         </div>
-      </form>
-    </div>
 
-    <div class="col-lg-4">
-      <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Info</h6>
-        </div>
-        <div class="card-body small">
-          <p class="text-muted mb-1">Current status</p>
-          <p class="mb-2">
-            {% if entry.status == 'curated' %}
-              <span class="badge" style="font-size:0.7rem;background-color:#7DA544;">Curated</span>
-            {% elif entry.status == 'in_curation' %}
-              <span class="badge" style="font-size:0.7rem;background-color:#0079C2;">In Curation</span>
-            {% else %}
-              <span class="badge bg-secondary" style="font-size:0.7rem;">Uncurated</span>
-            {% endif %}
-          </p>
-          <p class="text-muted mb-1">Created by</p>
-          <p class="mb-2">{% if entry.created_by %}{{ entry.created_by.get_full_name|default:entry.created_by.email }}{% else %}—{% endif %}</p>
-          <p class="text-muted mb-1">Created</p>
-          <p class="mb-0">{{ entry.created_at|date:"Y-m-d" }}</p>
-        </div>
+        {# Save button #}
+        <button type="submit" class="btn btn-sm w-100"
+                style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
+          <i class="fa-solid fa-floppy-disk me-1"></i>Save
+        </button>
+
       </div>
     </div>
-  </div>
+  </form>
 
 </div>
 {% endblock content %}
