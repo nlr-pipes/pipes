@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-02
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24
 **Status:** Accepted
 
 ---
@@ -397,6 +397,34 @@ GET       /catalog/configs/                    → Catalog ConfigRecord listing
 GET       /catalog/configs/create/             → Catalog config create (?kind=catalog_model|catalog_dataset)
 GET       /catalog/configs/<id>/               → Catalog config update/submit
 ```
+
+### 19. Curation Lifecycle
+
+`CatalogItem` carries a `status` field (`CharField`, max 20) with three states:
+
+| Value | Label | Meaning |
+|-------|-------|---------|
+| `uncurated` | Uncurated | Default on ingestion — not yet reviewed |
+| `in_curation` | In Curation | Admin has begun reviewing |
+| `curated` | Curated | Approved and visible to all eligible users |
+
+**Default:** `uncurated` — set automatically on ingestion via `_ingest_catalog_items()`.
+
+**Visibility:** `get_visible_catalog_items(user, kind, curated_only=True)` filters to
+`status='curated'` by default. Pass `curated_only=False` to see all statuses (admin use only).
+`CatalogView` (landing page) always uses `curated_only=True`.
+
+**Curation edit page:** `CatalogItemEditView` at `GET/POST /catalog/models/<pk>/edit/`
+(`catalog_model_edit`) and `/catalog/datasets/<pk>/edit/` (`catalog_dataset_edit`). Admin-only
+(403 otherwise). POST saves `EntityVersion.metadata` in place (no new version row) and updates
+`CatalogItem.status` + `CatalogItem.note` atomically. Entry point: "Edit & Curate" in the
+Actions dropdown on the detail pages (Admin only).
+
+**Rejection is implicit:** items that are not advanced to `curated` remain `uncurated` or
+`in_curation` and are not visible to non-admin users. No explicit rejected state.
+
+**Badge colors:** `uncurated` grey (`#626D72`), `in_curation` blue (`#0079C2`), `curated`
+green (`#7DA544`).
 
 ---
 
