@@ -19,7 +19,8 @@ def make_catalog_dataset_entry(name, user=None):
         entity=e, version=1, is_current=True,
         metadata={'name': name, 'description': 'desc', 'data_format': 'parquet', 'version': '1.0'},
     )
-    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
+    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user,
+                                      status=CatalogItem.Status.CURATED)
     return e, ev, item
 
 

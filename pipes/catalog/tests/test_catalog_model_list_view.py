@@ -26,7 +26,8 @@ def make_catalog_model(name, type_val='Capacity Expansion', user=None):
             'other': {},
         },
     )
-    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
+    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user,
+                                      status=CatalogItem.Status.CURATED)
     return e, ev, item
 
 

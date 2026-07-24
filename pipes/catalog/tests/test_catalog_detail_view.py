@@ -29,7 +29,8 @@ def bind_user_as_admin(user, catalog):
 def make_catalog_item(name, kind='catalog_model', user=None):
     e = Entity.objects.create(family='default', kind=kind, name=name, created_by=user)
     ev = EntityVersion.objects.create(entity=e, version=1, is_current=True, metadata={'name': name})
-    return CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
+    return CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user,
+                                      status=CatalogItem.Status.CURATED)
 
 
 class CatalogDetailViewTest(TestCase):

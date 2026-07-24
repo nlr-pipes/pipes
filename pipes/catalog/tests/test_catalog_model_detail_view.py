@@ -20,7 +20,8 @@ def make_catalog_model_entry(name, user=None):
         metadata={'name': name, 'type': 'Capacity Expansion', 'description': 'desc',
                   'requirements': {}, 'other': {}},
     )
-    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
+    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user,
+                                      status=CatalogItem.Status.CURATED)
     return e, ev, item
 
 

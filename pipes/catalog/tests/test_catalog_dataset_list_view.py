@@ -24,7 +24,8 @@ def make_catalog_dataset(name, data_format='parquet', user=None):
             'version': '1.0',
         },
     )
-    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
+    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user,
+                                      status=CatalogItem.Status.CURATED)
     return e, ev, item
 
 

@@ -28,6 +28,7 @@ def make_catalog_entity(kind, name, user=None):
 def make_item(entity, entity_version, user=None):
     return CatalogItem.objects.create(
         entity=entity, entity_version=entity_version, created_by=user,
+        status=CatalogItem.Status.CURATED,
     )
 
 
