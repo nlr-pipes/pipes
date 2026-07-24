@@ -400,6 +400,8 @@ GET       /catalog/configs/<id>/               → Catalog config update/submit
 
 ### 19. Curation Lifecycle
 
+See **ADR 0016** (`docs/ADRs/0016-catalog-curation.md`) for the full specification.
+
 `CatalogItem` carries a `status` field (`CharField`, max 20) with three states:
 
 | Value | Label | Meaning |
