@@ -2,6 +2,7 @@ wagtail==7.4.2
 wagtailcodeblock==1.30.0.0
 djangorestframework==3.17.1
 django-ses>=4.7.2
+boto3>=1.34.0
 django-storages[s3]==1.14.6
 drf-spectacular==0.29.0
 psycopg[binary]==3.3.4
