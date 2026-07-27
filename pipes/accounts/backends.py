@@ -1,7 +1,10 @@
+import boto3
+from botocore.exceptions import ClientError
+from django.conf import settings
 from django.contrib.auth.models import User
 
 
-class EmailBackend:
+class InternalAuthBackend:
     def authenticate(self, request, username=None, password=None, **kwargs):
         try:
             user = User.objects.get(email__iexact=username)
@@ -10,6 +13,43 @@ class EmailBackend:
         if user.check_password(password) and user.is_active:
             return user
         return None
+
+    def get_user(self, user_id):
+        try:
+            return User.objects.get(pk=user_id)
+        except User.DoesNotExist:
+            return None
+
+
+class CognitoAuthBackend:
+    def authenticate(self, request, username=None, password=None, **kwargs):
+        client = boto3.client("cognito-idp")
+        try:
+            response = client.initiate_auth(
+                AuthFlow="USER_PASSWORD_AUTH",
+                AuthParameters={
+                    "USERNAME": username,
+                    "PASSWORD": password,
+                },
+                ClientId=settings.AWS_COGNITO_APP_CLIENT_ID,
+            )
+        except ClientError:
+            return None
+
+        auth_result = response.get("AuthenticationResult")
+        if not auth_result:
+            return None
+
+        request.session["_cognito_access_token"] = auth_result["AccessToken"]
+
+        try:
+            user = User.objects.get(email__iexact=username)
+        except User.DoesNotExist:
+            user = User(username=username, email=username, is_active=True)
+            user.set_unusable_password()
+            user.save()
+
+        return user
 
     def get_user(self, user_id):
         try:

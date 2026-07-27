@@ -1,15 +1,17 @@
 import os
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
+from botocore.exceptions import ClientError
 
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.core import mail
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
+from pipes.accounts.backends import CognitoAuthBackend
 from pipes.accounts.forms import RegistrationForm
 from pipes.accounts.tokens import account_activation_token
 from pipes.accounts.models import Organization, UserProfile
@@ -545,3 +547,103 @@ class PasswordChangeViewTest(TestCase):
         response = self.client.get(reverse("account_password_change"))
         self.assertContains(response, 'name="new_password1"')
         self.assertContains(response, 'name="new_password2"')
+
+
+@override_settings(AWS_COGNITO_APP_CLIENT_ID="test-client-id")
+class CognitoAuthBackendTest(TestCase):
+    def setUp(self):
+        self.backend = CognitoAuthBackend()
+        self.request = MagicMock()
+        self.request.session = {}
+
+    @patch("pipes.accounts.backends.boto3.client")
+    def test_successful_login_returns_user(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.initiate_auth.return_value = {
+            "AuthenticationResult": {
+                "AccessToken": "test-access-token",
+                "IdToken": "test-id-token",
+                "RefreshToken": "test-refresh-token",
+            }
+        }
+        user = User.objects.create_user(
+            username="cognito@example.com",
+            email="cognito@example.com",
+            is_active=True,
+        )
+        user.set_unusable_password()
+        user.save()
+        result = self.backend.authenticate(
+            self.request, username="cognito@example.com", password="Password1!"
+        )
+        self.assertIsNotNone(result)
+        self.assertEqual(result.pk, user.pk)
+
+    @patch("pipes.accounts.backends.boto3.client")
+    def test_successful_login_stores_access_token_in_session(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.initiate_auth.return_value = {
+            "AuthenticationResult": {"AccessToken": "test-access-token"}
+        }
+        User.objects.create_user(
+            username="cognito@example.com", email="cognito@example.com", is_active=True
+        )
+        self.backend.authenticate(
+            self.request, username="cognito@example.com", password="Password1!"
+        )
+        self.assertEqual(self.request.session["_cognito_access_token"], "test-access-token")
+
+    @patch("pipes.accounts.backends.boto3.client")
+    def test_unknown_user_is_auto_provisioned(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.initiate_auth.return_value = {
+            "AuthenticationResult": {"AccessToken": "test-access-token"}
+        }
+        self.assertFalse(User.objects.filter(email="new@example.com").exists())
+        result = self.backend.authenticate(
+            self.request, username="new@example.com", password="Password1!"
+        )
+        self.assertIsNotNone(result)
+        user = User.objects.get(email="new@example.com")
+        self.assertTrue(user.is_active)
+        self.assertFalse(user.has_usable_password())
+
+    @patch("pipes.accounts.backends.boto3.client")
+    def test_wrong_password_returns_none(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.initiate_auth.side_effect = ClientError(
+            {"Error": {"Code": "NotAuthorizedException", "Message": "Incorrect username or password."}},
+            "InitiateAuth",
+        )
+        result = self.backend.authenticate(
+            self.request, username="cognito@example.com", password="WrongPass!"
+        )
+        self.assertIsNone(result)
+
+    @patch("pipes.accounts.backends.boto3.client")
+    def test_cognito_error_returns_none(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.initiate_auth.side_effect = ClientError(
+            {"Error": {"Code": "UserNotFoundException", "Message": "User does not exist."}},
+            "InitiateAuth",
+        )
+        result = self.backend.authenticate(
+            self.request, username="nobody@example.com", password="Password1!"
+        )
+        self.assertIsNone(result)
+
+    def test_get_user_returns_existing_user(self):
+        user = User.objects.create_user(
+            username="getuser@example.com", email="getuser@example.com"
+        )
+        result = self.backend.get_user(user.pk)
+        self.assertEqual(result.pk, user.pk)
+
+    def test_get_user_returns_none_for_missing_pk(self):
+        result = self.backend.get_user(99999)
+        self.assertIsNone(result)
