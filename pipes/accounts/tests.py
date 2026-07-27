@@ -1,3 +1,6 @@
+import os
+from unittest.mock import patch
+
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
@@ -18,14 +21,27 @@ class EmailSettingsTest(TestCase):
 
 
 class AuthBackendsSettingsTest(TestCase):
-    def test_email_backend_in_authentication_backends(self):
+    def test_internal_auth_backend_in_authentication_backends(self):
         self.assertIn(
-            "pipes.accounts.backends.EmailBackend",
+            "pipes.accounts.backends.InternalAuthBackend",
             settings.AUTHENTICATION_BACKENDS,
         )
 
 
-class EmailBackendTest(TestCase):
+class CognitoSettingsEnvVarTest(TestCase):
+    @patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "COGNITO",
+                              "AWS_COGNITO_USER_POOL_ID": "us-east-1_TESTPOOL",
+                              "AWS_COGNITO_APP_CLIENT_ID": "testclientid123"})
+    def test_cognito_settings_loaded_from_env(self):
+        # Re-import settings with patched env to verify the values are read
+        from importlib import reload
+        from pipes.settings import base as base_settings
+        reload(base_settings)
+        self.assertEqual(base_settings.AWS_COGNITO_USER_POOL_ID, "us-east-1_TESTPOOL")
+        self.assertEqual(base_settings.AWS_COGNITO_APP_CLIENT_ID, "testclientid123")
+
+
+class InternalAuthBackendTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
             username="test@example.com",

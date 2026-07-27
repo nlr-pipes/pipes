@@ -272,8 +272,18 @@ AWS_SES_REGION_NAME = os.environ.get("AWS_SES_REGION_NAME", "us-west-2")
 AWS_SES_REGION_ENDPOINT = f"email.{AWS_SES_REGION_NAME}.amazonaws.com"
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL")
 
-# Authentication backends — email-based login
-AUTHENTICATION_BACKENDS = [
-    "pipes.accounts.backends.EmailBackend",
-    "django.contrib.auth.backends.ModelBackend",
-]
+# Authentication backends
+_AUTH_BACKEND = os.environ.get("PIPES_AUTH_BACKEND", "DJANGO")
+
+if _AUTH_BACKEND == "COGNITO":
+    AUTHENTICATION_BACKENDS = [
+        "pipes.accounts.backends.CognitoAuthBackend",
+        "django.contrib.auth.backends.ModelBackend",
+    ]
+    AWS_COGNITO_USER_POOL_ID = os.environ["AWS_COGNITO_USER_POOL_ID"]
+    AWS_COGNITO_APP_CLIENT_ID = os.environ["AWS_COGNITO_APP_CLIENT_ID"]
+else:
+    AUTHENTICATION_BACKENDS = [
+        "pipes.accounts.backends.InternalAuthBackend",
+        "django.contrib.auth.backends.ModelBackend",
+    ]
