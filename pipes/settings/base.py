@@ -251,9 +251,17 @@ WAGTAILDOCS_EXTENSIONS = [
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
+    "formatters": {
+        "django_dev": {
+            "format": "[{asctime}] {message}",
+            "datefmt": "%d/%b/%Y %H:%M:%S",
+            "style": "{",
+        },
+    },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
+            "formatter": "django_dev",
         },
     },
     "loggers": {
