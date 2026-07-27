@@ -12,7 +12,7 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
 from pipes.accounts.backends import CognitoAuthBackend
-from pipes.accounts.forms import RegistrationForm
+from pipes.accounts.forms import CognitoPasswordChangeForm, RegistrationForm
 from pipes.accounts.tokens import account_activation_token
 from pipes.accounts.models import Organization, UserProfile
 
@@ -647,3 +647,30 @@ class CognitoAuthBackendTest(TestCase):
     def test_get_user_returns_none_for_missing_pk(self):
         result = self.backend.get_user(99999)
         self.assertIsNone(result)
+
+
+class CognitoPasswordChangeFormTest(TestCase):
+    def _valid_data(self):
+        return {
+            "old_password": "OldPass1!",
+            "new_password1": "NewPass2@",
+            "new_password2": "NewPass2@",
+        }
+
+    def test_valid_form_is_valid(self):
+        form = CognitoPasswordChangeForm(data=self._valid_data())
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_mismatched_passwords_invalid(self):
+        data = self._valid_data()
+        data["new_password2"] = "DifferentPass3#"
+        form = CognitoPasswordChangeForm(data=data)
+        self.assertFalse(form.is_valid())
+        self.assertIn("new_password2", form.errors)
+
+    def test_missing_old_password_invalid(self):
+        data = self._valid_data()
+        data["old_password"] = ""
+        form = CognitoPasswordChangeForm(data=data)
+        self.assertFalse(form.is_valid())
+        self.assertIn("old_password", form.errors)
