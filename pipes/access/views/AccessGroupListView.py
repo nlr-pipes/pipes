@@ -56,13 +56,18 @@ class AccessGroupListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         user = self.request.user
-        return AccessGroup.objects.filter(
+        qs = AccessGroup.objects.filter(
             memberships__user=user
         ).distinct().order_by('name')
+        q = self.request.GET.get('q', '').strip()
+        if q:
+            qs = qs.filter(name__icontains=q)
+        return qs
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx['right_sidebar_expanded'] = True
+        ctx['q'] = self.request.GET.get('q', '').strip()
         section = _section_from_request(self.request)
         ctx['section'] = section
         ctx['group_create_url'] = _group_create_url(section)

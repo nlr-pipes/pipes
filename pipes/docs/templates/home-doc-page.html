@@ -8,6 +8,14 @@
   <link rel="stylesheet" href="{% static 'vendor/highlight/styles/atom-one-light.min.css' %}">
 {% endblock extra_styles %}
 
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item active" aria-current="page">Docs</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
 {% block left_sidebar %}
   {% if request.user.is_authenticated %}
     {% include "docs-left-sidebar.html" %}

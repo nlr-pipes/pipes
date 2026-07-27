@@ -76,7 +76,7 @@
       <nav class="navbar navbar-expand-lg navbar-light bg-white py-1 border-top border-bottom" style="height: 45px;">
         <div class="container-fluid">
           {% block sub_nav %}{% endblock sub_nav %}
-          {% if request.user.is_authenticated %}
+          {% if request.user.is_authenticated and not hide_family_switcher %}
           <div class="ms-auto d-flex align-items-center">
             <div class="dropdown">
               <button class="btn btn-sm d-flex align-items-center gap-2 px-2 py-1"

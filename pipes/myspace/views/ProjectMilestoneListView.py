@@ -37,6 +37,16 @@ class ProjectMilestoneListView(LoginRequiredMixin, TemplateView):
                     'date': _normalize_date(m.get('date', '')),
                 })
 
+        q = self.request.GET.get('q', '').strip()
+        if q:
+            q_lower = q.lower()
+            milestones = [
+                m for m in milestones
+                if q_lower in m['name'].lower()
+                or q_lower in m['entity_name'].lower()
+                or q_lower in m['description'].lower()
+            ]
+
         milestones.sort(key=lambda x: (x['date'], x['entity_name']))
         today = date.today().isoformat()
         ctx['upcoming'] = [m for m in milestones if m['date'] >= today]
@@ -45,6 +55,8 @@ class ProjectMilestoneListView(LoginRequiredMixin, TemplateView):
             key=lambda x: (x['date'], x['entity_name']),
             reverse=True,
         )
+        ctx['q'] = q
+        ctx['has_milestones'] = bool(milestones) or bool(q)
         ctx['family'] = family
         ctx['kind'] = 'project'
         ctx['entity'] = None

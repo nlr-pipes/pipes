@@ -74,6 +74,7 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
                     anchor.kind.replace('_', ' ').title(),
                 )
 
+        ctx['q'] = self.request.GET.get('q', '').strip()
         return ctx
 
     def get_queryset(self):
@@ -98,4 +99,8 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
 
         if section == 'myspace':
             qs = qs.filter(family=family)
+
+        q = self.request.GET.get('q', '').strip()
+        if q:
+            qs = qs.filter(name__icontains=q)
         return qs

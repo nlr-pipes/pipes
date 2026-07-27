@@ -15,13 +15,24 @@ class CatalogListView(LoginRequiredMixin, TemplateView):
         if view_mode not in ('list', 'grid'):
             view_mode = 'list'
 
+        q = self.request.GET.get('q', '').strip()
+
         catalogs = list(
             get_visible_catalogs(user)
             .annotate(total_items=Count('items', distinct=True), total_groups=Count('groups', distinct=True))
             .select_related('created_by')
         )
 
+        if q:
+            q_lower = q.lower()
+            catalogs = [
+                c for c in catalogs
+                if q_lower in c.name.lower()
+                or q_lower in (c.description or '').lower()
+            ]
+
         context['catalogs'] = catalogs
         context['total_count'] = len(catalogs)
         context['view_mode'] = view_mode
+        context['q'] = q
         return context

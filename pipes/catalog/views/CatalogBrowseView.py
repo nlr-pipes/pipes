@@ -43,12 +43,36 @@ class CatalogBrowseView(LoginRequiredMixin, View):
         if view_mode not in ('list', 'grid'):
             view_mode = 'grid'
 
+        q = request.GET.get('q', '').strip()
+        has_items = bool(grouped_item_ids or ungrouped_items)
+
+        if q:
+            q_lower = q.lower()
+
+            def _matches(item):
+                meta = item.entity_version.metadata
+                return (
+                    q_lower in (meta.get('name') or '').lower()
+                    or q_lower in (meta.get('display_name') or '').lower()
+                    or q_lower in (meta.get('description') or '').lower()
+                )
+
+            groups_with_items = [
+                {'group': gd['group'], 'items': [i for i in gd['items'] if _matches(i)]}
+                for gd in groups_with_items
+            ]
+            ungrouped_items = [i for i in ungrouped_items if _matches(i)]
+
+        has_search_results = any(gd['items'] for gd in groups_with_items) or bool(ungrouped_items)
+
         return render(request, 'catalog-browse.html', {
             'catalog': catalog,
             'groups_with_items': groups_with_items,
             'ungrouped_items': ungrouped_items,
-            'has_items': bool(grouped_item_ids or ungrouped_items),
+            'has_items': has_items,
+            'has_search_results': has_search_results,
             'is_admin': is_admin,
             'view_mode': view_mode,
+            'q': q,
             'right_sidebar_hidden': True,
         })

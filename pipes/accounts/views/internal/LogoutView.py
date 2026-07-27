@@ -20,9 +20,7 @@ class LogoutView(DjangoLogoutView):
         return super().dispatch(request, *args, **kwargs)
 
     def get_layout_context(self, context):
-        context['left_sidebar_collapsed'] = True
-        context['left_sidebar_toggle_icon_hidden'] = True
-
-        context['right_sidebar_expanded'] = False
-        context['right_sidebar_toggle_icon_hidden'] = True
+        context['left_sidebar_hidden'] = True
+        context['right_sidebar_hidden'] = True
+        context['hide_family_switcher'] = True
         return context

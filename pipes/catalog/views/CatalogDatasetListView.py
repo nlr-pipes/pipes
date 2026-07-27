@@ -14,6 +14,7 @@ class CatalogDatasetListView(TemplateView):
         if view_mode not in ('list', 'grid'):
             view_mode = 'list'
 
+        q = self.request.GET.get('q', '').strip()
         is_admin = user.is_superuser if hasattr(user, 'is_superuser') else False
 
         items = list(
@@ -34,6 +35,15 @@ class CatalogDatasetListView(TemplateView):
         else:
             entries = items
 
+        if q:
+            q_lower = q.lower()
+            entries = [
+                e for e in entries
+                if q_lower in (e.entity_version.metadata.get('name') or '').lower()
+                or q_lower in (e.entity_version.metadata.get('display_name') or '').lower()
+                or q_lower in (e.entity_version.metadata.get('description') or '').lower()
+            ]
+
         entries = sorted(
             entries,
             key=lambda e: (e.entity_version.metadata.get('name') or '').lower()
@@ -46,4 +56,5 @@ class CatalogDatasetListView(TemplateView):
         context['filtered_count'] = len(entries)
         context['view_mode'] = view_mode
         context['is_admin'] = is_admin
+        context['q'] = q
         return context

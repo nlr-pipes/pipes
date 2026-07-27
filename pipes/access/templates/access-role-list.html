@@ -28,12 +28,29 @@
 {% block content %}
 <div class="container-fluid px-4 my-4">
 
-  <div class="mb-4">
-    <h4 class="mb-1 fw-semibold">My Roles</h4>
-    {% if section == 'catalog' %}
-      <p class="text-muted small mb-0">Catalogs and catalog groups you have access to, and your role on each.</p>
-    {% else %}
-      <p class="text-muted small mb-0">{{ kind_labels.project|default:"Projects" }} you have access to and your role on each.</p>
+  <div class="d-flex align-items-center gap-3 mb-4 flex-wrap">
+    <div class="me-auto">
+      <h4 class="mb-1 fw-semibold">My Roles</h4>
+      {% if section == 'catalog' %}
+        <p class="text-muted small mb-0">Catalogs and catalog groups you have access to, and your role on each.</p>
+      {% else %}
+        <p class="text-muted small mb-0">{{ kind_labels.project|default:"Projects" }} you have access to and your role on each.</p>
+      {% endif %}
+    </div>
+    {% if catalog_role_groups or project_groups or q %}
+    <form method="get">
+      <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
+        <input type="text" name="q" class="form-control"
+               placeholder="Search {% if section == 'catalog' %}catalog{% else %}{{ kind_labels_singular.project|default:"project" }}{% endif %} name…"
+               value="{{ q }}">
+        <button class="btn" style="border-color:#ced4da;background-color:#fff;" type="submit">
+          <i class="fa-solid fa-magnifying-glass text-muted"></i>
+        </button>
+        {% if q %}
+          <a href="." class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
+        {% endif %}
+      </div>
+    </form>
     {% endif %}
   </div>
 
@@ -90,7 +107,7 @@
       </table>
     </div>
     {% else %}
-      <p class="text-muted small">You have no catalog roles yet.</p>
+      <p class="text-muted small">{% if q %}No catalogs match "<strong>{{ q }}</strong>". <a href=".">Clear search</a>{% else %}You have no catalog roles yet.{% endif %}</p>
     {% endif %}
 
   {% else %}
@@ -147,7 +164,7 @@
       </table>
     </div>
     {% else %}
-    <p class="text-muted small">You have no {{ kind_labels_singular.project|default:"project" }} roles yet.</p>
+    <p class="text-muted small">{% if q %}No {{ kind_labels_singular.project|default:"projects" }} match "<strong>{{ q }}</strong>". <a href=".">Clear search</a>{% else %}You have no {{ kind_labels_singular.project|default:"project" }} roles yet.{% endif %}</p>
     {% endif %}
 
   {% endif %}

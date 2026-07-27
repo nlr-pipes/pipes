@@ -19,9 +19,24 @@
 {% block content %}
 <div class="container-fluid px-4 my-4">
 
-  <div class="mb-4">
-    <h4 class="mb-1 fw-semibold">Milestones</h4>
-    <p class="text-muted small mb-0">Key milestones across all your projects.</p>
+  <div class="d-flex align-items-center gap-3 mb-4 flex-wrap">
+    <div class="me-auto">
+      <h4 class="mb-1 fw-semibold">Milestones</h4>
+      <p class="text-muted small mb-0">Key milestones across all your projects.</p>
+    </div>
+    {% if has_milestones %}
+    <form method="get">
+      <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
+        <input type="text" name="q" class="form-control" placeholder="Search…" value="{{ q }}">
+        <button class="btn" style="border-color:#ced4da;background-color:#fff;" type="submit">
+          <i class="fa-solid fa-magnifying-glass text-muted"></i>
+        </button>
+        {% if q %}
+          <a href="{% url 'project_milestone_list' %}" class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
+        {% endif %}
+      </div>
+    </form>
+    {% endif %}
   </div>
 
   <h6 class="fw-semibold text-uppercase text-muted small mb-2">
@@ -60,7 +75,7 @@
     </table>
   </div>
   {% else %}
-  <p class="text-muted small mb-5">No upcoming milestones.</p>
+  <p class="text-muted small mb-5">{% if q %}No upcoming milestones match "{{ q }}".{% else %}No upcoming milestones.{% endif %}</p>
   {% endif %}
 
   <h6 class="fw-semibold text-uppercase text-muted small mb-2">
@@ -99,7 +114,7 @@
     </table>
   </div>
   {% else %}
-  <p class="text-muted small">No completed milestones.</p>
+  <p class="text-muted small">{% if q %}No completed milestones match "{{ q }}".{% else %}No completed milestones.{% endif %}</p>
   {% endif %}
 
 </div>
