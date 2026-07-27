@@ -1,7 +1,11 @@
+import logging
+
 import boto3
 from botocore.exceptions import ClientError
 from django.conf import settings
 from django.contrib.auth.models import User
+
+logger = logging.getLogger(__name__)
 
 
 class InternalAuthBackend:
@@ -11,6 +15,7 @@ class InternalAuthBackend:
         except (User.DoesNotExist, User.MultipleObjectsReturned):
             return None
         if user.check_password(password) and user.is_active:
+            logger.info("User %s logged in via InternalAuthBackend", user.email)
             return user
         return None
 
@@ -48,6 +53,9 @@ class CognitoAuthBackend:
             user = User(username=username, email=username, is_active=True)
             user.set_unusable_password()
             user.save()
+            logger.info("User %s auto-provisioned and logged in via CognitoAuthBackend", username)
+        else:
+            logger.info("User %s logged in via CognitoAuthBackend", user.email)
 
         return user
 
