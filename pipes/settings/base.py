@@ -253,7 +253,7 @@ LOGGING = {
     "disable_existing_loggers": False,
     "formatters": {
         "django_dev": {
-            "format": "[{asctime}] {message}",
+            "format": '[{asctime}] "{message}"',
             "datefmt": "%d/%b/%Y %H:%M:%S",
             "style": "{",
         },
