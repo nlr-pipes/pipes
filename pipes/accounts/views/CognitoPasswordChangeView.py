@@ -1,5 +1,6 @@
 import boto3
 from botocore.exceptions import ClientError
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.urls import reverse_lazy
@@ -15,7 +16,7 @@ class CognitoPasswordChangeView(LoginRequiredMixin, FormView):
 
     def form_valid(self, form):
         access_token = self.request.session.get("_cognito_access_token")
-        client = boto3.client("cognito-idp")
+        client = boto3.client("cognito-idp", region_name=settings.AWS_COGNITO_REGION)
         try:
             client.change_password(
                 AccessToken=access_token,

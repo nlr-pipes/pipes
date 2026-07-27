@@ -282,6 +282,7 @@ if _AUTH_BACKEND == "COGNITO":
     ]
     AWS_COGNITO_USER_POOL_ID = os.environ["AWS_COGNITO_USER_POOL_ID"]
     AWS_COGNITO_APP_CLIENT_ID = os.environ["AWS_COGNITO_APP_CLIENT_ID"]
+    AWS_COGNITO_REGION = os.environ["AWS_COGNITO_REGION"]
 else:
     AUTHENTICATION_BACKENDS = [
         "pipes.accounts.backends.InternalAuthBackend",

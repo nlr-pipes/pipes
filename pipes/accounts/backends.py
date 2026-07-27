@@ -23,7 +23,7 @@ class InternalAuthBackend:
 
 class CognitoAuthBackend:
     def authenticate(self, request, username=None, password=None, **kwargs):
-        client = boto3.client("cognito-idp")
+        client = boto3.client("cognito-idp", region_name=settings.AWS_COGNITO_REGION)
         try:
             response = client.initiate_auth(
                 AuthFlow="USER_PASSWORD_AUTH",
