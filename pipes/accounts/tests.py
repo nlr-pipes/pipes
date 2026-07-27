@@ -677,6 +677,7 @@ class CognitoPasswordChangeFormTest(TestCase):
         self.assertIn("old_password", form.errors)
 
 
+@patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "COGNITO"})
 class CognitoPasswordChangeViewTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
@@ -771,6 +772,7 @@ class CognitoPasswordChangeViewTest(TestCase):
         self.assertEqual(response.status_code, 302)
 
 
+@patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "COGNITO"})
 class CognitoLogoutViewTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
