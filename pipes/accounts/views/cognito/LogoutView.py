@@ -1,7 +1,7 @@
 import boto3
 from django.conf import settings
 
-from pipes.accounts.views.LogoutView import LogoutView
+from pipes.accounts.views.internal.LogoutView import LogoutView
 
 
 class CognitoLogoutView(LogoutView):

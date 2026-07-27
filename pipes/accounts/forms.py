@@ -57,6 +57,14 @@ class RegistrationForm(forms.Form):
         return user
 
 
+class CognitoConfirmationCodeForm(forms.Form):
+    code = forms.CharField(
+        max_length=10,
+        label="Verification Code",
+        widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "numeric"}),
+    )
+
+
 class CognitoPasswordChangeForm(forms.Form):
     old_password = forms.CharField(
         label="Current Password",

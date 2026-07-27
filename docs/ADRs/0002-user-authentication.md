@@ -24,8 +24,12 @@ that manage identity externally. Both backends use email as the login identifier
 
 The active backend is selected at deployment time via the `PIPES_AUTH_BACKEND` environment
 variable (default: `DJANGO`). `settings/base.py` builds `AUTHENTICATION_BACKENDS` dynamically
-based on this value. `django.contrib.auth.backends.ModelBackend` is always included as a
-fallback so Django admin and management commands continue to work regardless of the active mode.
+based on this value.
+
+In `DJANGO` mode, `django.contrib.auth.backends.ModelBackend` is included alongside
+`InternalAuthBackend` so Django admin and management commands work. In `COGNITO` mode,
+`ModelBackend` is intentionally excluded — only `CognitoAuthBackend` is active, preventing
+local-password users from bypassing Cognito.
 
 Two backends are available:
 
@@ -81,17 +85,41 @@ session.
 parent `LogoutView` to clear the Django session. Any Cognito error is swallowed — session
 clearance always proceeds. The `account_logout` URL name is unchanged.
 
-### Registration flow: email activation
+### Registration flow
 
-Applies to `InternalAuthBackend` deployments only. New accounts are created with
-`is_active=False`. An activation link containing a `uidb64` + `token` is emailed to the
-registrant. Clicking the link sets `is_active=True`.
+#### InternalAuthBackend — email activation
+
+New accounts are created with `is_active=False`. An activation link containing a `uidb64` +
+`token` is emailed to the registrant. Clicking the link sets `is_active=True`.
 
 Token invalidation is handled by `AccountActivationTokenGenerator`
 (`pipes/accounts/tokens.py`), which hashes `user.pk`, `user.is_active`, and
 `user.date_joined`. The token becomes invalid the moment `is_active` flips to `True`.
 
 URL pattern: `/account/activate/<uidb64>/<token>/`
+
+#### CognitoAuthBackend — self-signup with email verification
+
+`CognitoRegisterView` uses the same `RegistrationForm` but invokes Cognito's `sign_up` API
+instead of creating a Django user directly. Cognito emails a verification code to the
+registrant. The pending registration details (email, name, organization) are stashed in the
+session under `_cognito_pending_registration`; no Django `User` is created yet.
+
+The user is redirected to `CognitoRegisterConfirmView` where they enter the code. On valid
+submission, `confirm_sign_up` is called; on success, the Django `User` is created with
+`is_active=True` and an unusable password (same as auto-provisioning on first login), the
+`UserProfile` is created, the session key is cleared, and the user is redirected to login.
+
+Accessing `/account/register/confirm/` without a pending session key redirects back to
+`/account/register/`. A "Resend code" button calls `resend_confirmation_code`.
+
+`CodeMismatchException` and `ExpiredCodeException` from Cognito map to a field error on
+`code`. `UsernameExistsException` from `sign_up` maps to a field error on `email`. The
+`RegistrationForm` also checks for a duplicate Django email before calling Cognito, so
+re-registration of a confirmed user is caught immediately.
+
+Self-registration must be enabled on the Cognito User Pool app client for `sign_up` to
+succeed.
 
 ### Email backend: AWS SES in production, console in development
 
@@ -100,12 +128,18 @@ URL pattern: `/account/activate/<uidb64>/<token>/`
 `console.EmailBackend` so activation emails print to stdout — no SES credentials required
 locally.
 
+In `COGNITO` mode, Cognito itself sends the verification code email directly via SES (not
+via Django's email backend). The Cognito User Pool must be configured to use Amazon SES as
+its email provider with an SES-verified sender identity. The SES identity's resource-based
+policy must grant `cognito-idp.amazonaws.com` permission to call `ses:SendEmail` and
+`ses:SendRawEmail`, scoped to the User Pool ARN.
+
 ### Views and URLs
 
 | URL | View | Name |
 |-----|------|------|
-| `/account/register/` | `RegisterView` | `account_register` |
-| `/account/register/confirm/` | `RegisterConfirmView` | `account_register_confirm` |
+| `/account/register/` | `RegisterView` / `CognitoRegisterView` | `account_register` |
+| `/account/register/confirm/` | `RegisterConfirmView` / `CognitoRegisterConfirmView` | `account_register_confirm` |
 | `/account/activate/<uidb64>/<token>/` | `ActivateView` | `account_activate` |
 | `/account/login/` | `LoginView` | `account_login` |
 | `/account/logout/` | `LogoutView` / `CognitoLogoutView` | `account_logout` |
@@ -127,11 +161,14 @@ The following must be configured on the AWS Cognito User Pool before enabling
 - Client secret: must be **disabled** — boto3's `initiate_auth` with `USER_PASSWORD_AUTH`
   does not support secret hashing without additional HMAC signing; a public client (no
   secret) is the correct configuration for this flow
+- Self-registration: must be **enabled** (`sign_up` is called during registration; if
+  disabled, only admin-created users can exist in the pool)
 
 **IAM / boto3 credentials:**
 - The AWS credentials available to the PIPES process must have permission to call
-  `cognito-idp:InitiateAuth`, `cognito-idp:ChangePassword`, and
-  `cognito-idp:GlobalSignOut` on the User Pool
+  `cognito-idp:InitiateAuth`, `cognito-idp:ChangePassword`, and `cognito-idp:GlobalSignOut`
+  on the User Pool. `sign_up`, `confirm_sign_up`, and `resend_confirmation_code` are
+  unauthenticated public Cognito operations that require no IAM permissions.
 
 ### Django app
 
@@ -162,7 +199,7 @@ All auth code lives in `pipes/accounts`. No separate app for registration.
 - `AWS_COGNITO_USER_POOL_ID`, `AWS_COGNITO_APP_CLIENT_ID`, and `AWS_COGNITO_REGION_NAME` must
   be set when `PIPES_AUTH_BACKEND=COGNITO`.
 - Inactive users cannot log in via `InternalAuthBackend` — `authenticate` checks `user.is_active`.
-- Cognito users are auto-provisioned in the local Django DB on first login.
+- Cognito users are provisioned in the local Django DB after email confirmation (via `CognitoRegisterConfirmView`) or auto-provisioned on first login if they pre-exist in the pool.
 - The login template uses `type="email"` input with `name="username"` (Django form contract).
 - Cognito access tokens (~1 hour lifetime) are stored in the Django session; users must
   re-login to change their password after token expiry.

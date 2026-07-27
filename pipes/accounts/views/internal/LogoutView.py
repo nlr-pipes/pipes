@@ -1,7 +1,6 @@
 
 from django.contrib import messages
 from django.contrib.auth.views import LogoutView as DjangoLogoutView
-from django.views.generic import TemplateView
 
 
 class LogoutView(DjangoLogoutView):

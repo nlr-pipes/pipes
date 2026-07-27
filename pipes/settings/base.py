@@ -265,7 +265,7 @@ LOGGING = {
         },
     },
     "loggers": {
-        "pipes.accounts.backends": {
+        "pipes.accounts": {
             "handlers": ["console"],
             "level": "INFO",
         },

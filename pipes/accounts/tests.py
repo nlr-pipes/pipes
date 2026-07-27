@@ -12,7 +12,7 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
 from pipes.accounts.backends import CognitoAuthBackend
-from pipes.accounts.forms import CognitoPasswordChangeForm, RegistrationForm
+from pipes.accounts.forms import CognitoConfirmationCodeForm, CognitoPasswordChangeForm, RegistrationForm
 from pipes.accounts.views import CognitoLogoutView, CognitoPasswordChangeView
 from pipes.accounts.tokens import account_activation_token
 from pipes.accounts.models import Organization, UserProfile
@@ -207,6 +207,7 @@ class RegistrationFormTest(TestCase):
         self.assertNotIn("password2", form.errors)
 
 
+@patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "DJANGO"})
 class RegisterViewTest(TestCase):
     def setUp(self):
         mail.outbox = []
@@ -300,6 +301,7 @@ class ActivateViewTest(TestCase):
         self.assertTrue(self.user.is_active)
 
 
+@patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "DJANGO"})
 class RegisterTemplateTest(TestCase):
     def test_register_page_has_email_input(self):
         response = self.client.get(reverse("account_register"))
@@ -705,7 +707,7 @@ class CognitoPasswordChangeViewTest(TestCase):
         session["_cognito_access_token"] = "valid-access-token"
         session.save()
 
-    @patch("pipes.accounts.views.CognitoPasswordChangeView.boto3.client")
+    @patch("pipes.accounts.views.cognito.PasswordChangeView.boto3.client")
     def test_valid_post_redirects_to_password_change(self, mock_boto_client):
         mock_cognito = MagicMock()
         mock_boto_client.return_value = mock_cognito
@@ -720,7 +722,7 @@ class CognitoPasswordChangeViewTest(TestCase):
         )
         self.assertRedirects(response, reverse("account_password_change"))
 
-    @patch("pipes.accounts.views.CognitoPasswordChangeView.boto3.client")
+    @patch("pipes.accounts.views.cognito.PasswordChangeView.boto3.client")
     def test_valid_post_shows_success_message(self, mock_boto_client):
         mock_cognito = MagicMock()
         mock_boto_client.return_value = mock_cognito
@@ -737,7 +739,7 @@ class CognitoPasswordChangeViewTest(TestCase):
         msgs = list(response.context["messages"])
         self.assertTrue(any("success" in str(m.tags) for m in msgs))
 
-    @patch("pipes.accounts.views.CognitoPasswordChangeView.boto3.client")
+    @patch("pipes.accounts.views.cognito.PasswordChangeView.boto3.client")
     def test_wrong_old_password_shows_form_error(self, mock_boto_client):
         mock_cognito = MagicMock()
         mock_boto_client.return_value = mock_cognito
@@ -760,7 +762,7 @@ class CognitoPasswordChangeViewTest(TestCase):
             "Incorrect password, or your session has expired — please log out and log in again.",
         )
 
-    @patch("pipes.accounts.views.CognitoPasswordChangeView.boto3.client")
+    @patch("pipes.accounts.views.cognito.PasswordChangeView.boto3.client")
     def test_other_cognito_error_shows_generic_form_error(self, mock_boto_client):
         mock_cognito = MagicMock()
         mock_boto_client.return_value = mock_cognito
@@ -779,7 +781,7 @@ class CognitoPasswordChangeViewTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("__all__", response.context["form"].errors)
 
-    @patch("pipes.accounts.views.CognitoPasswordChangeView.boto3.client")
+    @patch("pipes.accounts.views.cognito.PasswordChangeView.boto3.client")
     def test_missing_session_token_shows_form_error(self, mock_boto_client):
         mock_cognito = MagicMock()
         mock_boto_client.return_value = mock_cognito
@@ -824,14 +826,14 @@ class CognitoLogoutViewTest(TestCase):
         session["_cognito_access_token"] = "valid-access-token"
         session.save()
 
-    @patch("pipes.accounts.views.CognitoLogoutView.boto3.client")
+    @patch("pipes.accounts.views.cognito.LogoutView.boto3.client")
     def test_logout_calls_global_sign_out(self, mock_boto_client):
         mock_cognito = MagicMock()
         mock_boto_client.return_value = mock_cognito
         self.client.post(reverse("account_logout"))
         mock_cognito.global_sign_out.assert_called_once_with(AccessToken="valid-access-token")
 
-    @patch("pipes.accounts.views.CognitoLogoutView.boto3.client")
+    @patch("pipes.accounts.views.cognito.LogoutView.boto3.client")
     def test_logout_clears_django_session_even_if_cognito_fails(self, mock_boto_client):
         mock_cognito = MagicMock()
         mock_boto_client.return_value = mock_cognito
@@ -842,7 +844,7 @@ class CognitoLogoutViewTest(TestCase):
         response = self.client.post(reverse("account_logout"))
         self.assertFalse(response.wsgi_request.user.is_authenticated)
 
-    @patch("pipes.accounts.views.CognitoLogoutView.boto3.client")
+    @patch("pipes.accounts.views.cognito.LogoutView.boto3.client")
     def test_logout_without_token_does_not_call_cognito(self, mock_boto_client):
         mock_cognito = MagicMock()
         mock_boto_client.return_value = mock_cognito
@@ -851,3 +853,239 @@ class CognitoLogoutViewTest(TestCase):
         session.save()
         self.client.post(reverse("account_logout"))
         mock_cognito.global_sign_out.assert_not_called()
+
+
+@patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "COGNITO"})
+@override_settings(
+    AWS_COGNITO_USER_POOL_ID="us-east-1_TESTPOOL",
+    AWS_COGNITO_APP_CLIENT_ID="test-client-id",
+    AWS_COGNITO_REGION="us-east-1",
+)
+class CognitoRegisterViewTest(TestCase):
+    def _valid_post_data(self, email="newuser@example.com"):
+        return {
+            "first_name": "Alice",
+            "last_name": "Smith",
+            "email": email,
+            "organization": "NLR",
+            "password1": "StrongPass1!",
+            "password2": "StrongPass1!",
+        }
+
+    def test_get_register_page_returns_200(self):
+        response = self.client.get(reverse("account_register"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Register")
+
+    @patch("pipes.accounts.views.cognito.RegisterView.boto3.client")
+    def test_valid_registration_calls_sign_up(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.sign_up.return_value = {}
+
+        self.client.post(reverse("account_register"), self._valid_post_data())
+
+        mock_cognito.sign_up.assert_called_once()
+        call_kwargs = mock_cognito.sign_up.call_args[1]
+        self.assertEqual(call_kwargs["Username"], "newuser@example.com")
+        self.assertEqual(call_kwargs["ClientId"], "test-client-id")
+
+    @patch("pipes.accounts.views.cognito.RegisterView.boto3.client")
+    def test_valid_registration_stores_pending_in_session(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.sign_up.return_value = {}
+
+        self.client.post(reverse("account_register"), self._valid_post_data())
+
+        session = self.client.session
+        pending = session["_cognito_pending_registration"]
+        self.assertEqual(pending["email"], "newuser@example.com")
+        self.assertEqual(pending["first_name"], "Alice")
+        self.assertEqual(pending["organization"], "NLR")
+
+    @patch("pipes.accounts.views.cognito.RegisterView.boto3.client")
+    def test_valid_registration_does_not_create_django_user_yet(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.sign_up.return_value = {}
+
+        self.client.post(reverse("account_register"), self._valid_post_data())
+
+        self.assertFalse(User.objects.filter(email="newuser@example.com").exists())
+
+    @patch("pipes.accounts.views.cognito.RegisterView.boto3.client")
+    def test_valid_registration_redirects_to_confirm(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.sign_up.return_value = {}
+
+        response = self.client.post(reverse("account_register"), self._valid_post_data())
+
+        self.assertRedirects(response, reverse("account_register_confirm"))
+
+    @patch("pipes.accounts.views.cognito.RegisterView.boto3.client")
+    def test_duplicate_cognito_user_shows_email_error(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.sign_up.side_effect = ClientError(
+            {"Error": {"Code": "UsernameExistsException", "Message": "User already exists."}},
+            "SignUp",
+        )
+
+        response = self.client.post(reverse("account_register"), self._valid_post_data())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(response.context["form"], "email", "This email is already registered.")
+        self.assertFalse(User.objects.filter(email="newuser@example.com").exists())
+
+    @patch("pipes.accounts.views.cognito.RegisterView.boto3.client")
+    def test_cognito_error_shows_error_message(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.sign_up.side_effect = ClientError(
+            {"Error": {"Code": "InternalErrorException", "Message": "Internal error."}},
+            "SignUp",
+        )
+
+        response = self.client.post(reverse("account_register"), self._valid_post_data())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("__all__", response.context["form"].errors)
+
+    @patch("pipes.accounts.views.cognito.RegisterView.boto3.client")
+    def test_duplicate_django_email_shows_email_error_without_calling_cognito(self, mock_boto_client):
+        User.objects.create_user(
+            username="dup@example.com", email="dup@example.com", password="pass"
+        )
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+
+        response = self.client.post(
+            reverse("account_register"), self._valid_post_data(email="dup@example.com")
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(
+            response.context["form"],
+            "email",
+            "An account with this email address already exists.",
+        )
+        mock_cognito.sign_up.assert_not_called()
+
+
+@patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "COGNITO"})
+@override_settings(
+    AWS_COGNITO_USER_POOL_ID="us-east-1_TESTPOOL",
+    AWS_COGNITO_APP_CLIENT_ID="test-client-id",
+    AWS_COGNITO_REGION="us-east-1",
+)
+class CognitoRegisterConfirmViewTest(TestCase):
+    def setUp(self):
+        session = self.client.session
+        session["_cognito_pending_registration"] = {
+            "email": "newuser@example.com",
+            "first_name": "Alice",
+            "last_name": "Smith",
+            "organization": "NLR",
+        }
+        session.save()
+
+    def test_get_confirm_page_returns_200(self):
+        response = self.client.get(reverse("account_register_confirm"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Verify Your Email")
+        self.assertContains(response, "newuser@example.com")
+
+    def test_get_confirm_page_without_pending_redirects_to_register(self):
+        session = self.client.session
+        del session["_cognito_pending_registration"]
+        session.save()
+        response = self.client.get(reverse("account_register_confirm"))
+        self.assertRedirects(response, reverse("account_register"))
+
+    @patch("pipes.accounts.views.cognito.RegisterConfirmView.boto3.client")
+    def test_valid_code_creates_active_django_user(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.confirm_sign_up.return_value = {}
+
+        self.client.post(reverse("account_register_confirm"), {"code": "123456"})
+
+        user = User.objects.get(email="newuser@example.com")
+        self.assertTrue(user.is_active)
+        self.assertFalse(user.has_usable_password())
+
+    @patch("pipes.accounts.views.cognito.RegisterConfirmView.boto3.client")
+    def test_valid_code_creates_user_profile(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.confirm_sign_up.return_value = {}
+
+        self.client.post(reverse("account_register_confirm"), {"code": "123456"})
+
+        user = User.objects.get(email="newuser@example.com")
+        profile = UserProfile.objects.get(user=user)
+        self.assertEqual(profile.organization.name, "NLR")
+
+    @patch("pipes.accounts.views.cognito.RegisterConfirmView.boto3.client")
+    def test_valid_code_redirects_to_login(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.confirm_sign_up.return_value = {}
+
+        response = self.client.post(reverse("account_register_confirm"), {"code": "123456"})
+
+        self.assertRedirects(response, reverse("account_login"))
+
+    @patch("pipes.accounts.views.cognito.RegisterConfirmView.boto3.client")
+    def test_valid_code_clears_pending_session(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.confirm_sign_up.return_value = {}
+
+        self.client.post(reverse("account_register_confirm"), {"code": "123456"})
+
+        self.assertNotIn("_cognito_pending_registration", self.client.session)
+
+    @patch("pipes.accounts.views.cognito.RegisterConfirmView.boto3.client")
+    def test_wrong_code_shows_error(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.confirm_sign_up.side_effect = ClientError(
+            {"Error": {"Code": "CodeMismatchException", "Message": "Invalid verification code."}},
+            "ConfirmSignUp",
+        )
+
+        response = self.client.post(reverse("account_register_confirm"), {"code": "000000"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(response.context["form"], "code", "Invalid verification code.")
+        self.assertFalse(User.objects.filter(email="newuser@example.com").exists())
+
+    @patch("pipes.accounts.views.cognito.RegisterConfirmView.boto3.client")
+    def test_expired_code_shows_error(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.confirm_sign_up.side_effect = ClientError(
+            {"Error": {"Code": "ExpiredCodeException", "Message": "Your confirmation code has expired."}},
+            "ConfirmSignUp",
+        )
+
+        response = self.client.post(reverse("account_register_confirm"), {"code": "123456"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(response.context["form"], "code", "Your confirmation code has expired.")
+
+    @patch("pipes.accounts.views.cognito.RegisterConfirmView.boto3.client")
+    def test_resend_code_calls_resend_confirmation_code(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.resend_confirmation_code.return_value = {}
+
+        response = self.client.post(reverse("account_register_confirm"), {"resend": "1"})
+
+        mock_cognito.resend_confirmation_code.assert_called_once()
+        call_kwargs = mock_cognito.resend_confirmation_code.call_args[1]
+        self.assertEqual(call_kwargs["Username"], "newuser@example.com")
+        self.assertRedirects(response, reverse("account_register_confirm"))

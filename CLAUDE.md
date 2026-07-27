@@ -59,7 +59,10 @@ pipes/
 │   ├── urls.py                 # Root URL configuration
 │   │
 │   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; `sync_roles` command; access-left-sidebar.html
-│   ├── accounts/               # User model, login/logout/register views, email backend, Cognito backend
+│   ├── accounts/               # User model, login/logout/register views, email backend, InternalAuthBackend + CognitoAuthBackend; Cognito views: CognitoRegisterView (sign_up), CognitoRegisterConfirmView (confirm_sign_up + resend), CognitoPasswordChangeView, CognitoLogoutView; URL router functions dispatch to Cognito or Django view based on PIPES_AUTH_BACKEND at request time
+│   │   └── views/
+│   │       ├── cognito/        # CognitoRegisterView, CognitoRegisterConfirmView, CognitoPasswordChangeView, CognitoLogoutView
+│   │       └── internal/       # LogoutView, PasswordChangeView, RegisterView, RegisterConfirmView (LoginView stays at views/ root — shared by both backends)
 │   ├── catalog/                # CatalogItem (status: uncurated/in_curation/curated) + Catalog + CatalogGroup models; CatalogView at /catalog/; CatalogListView at /catalogs/; CatalogItemEditView at /catalog/models/<pk>/edit/ and /catalog/datasets/<pk>/edit/; catalog.css; catalog-list.html; catalog-item-edit.html; catalog-left-sidebar.html
 │   ├── config/                 # ConfigRecord model; TOML/JSON/YAML intake; state machine (DRAFT→VALIDATED→SUBMITTED)
 │   │   ├── apis/               # REST: ConfigSubmitAPI, ConfigValidateAPI

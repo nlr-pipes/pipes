@@ -11,9 +11,11 @@
           <h3 class="mb-0">Create an Account</h3>
         </div>
         <div class="card-body">
-          {% if messages %}
-            {% for message in messages %}
-              <div class="alert alert-{{ message.tags }}" role="alert">{{ message }}</div>
+          {% if form.non_field_errors %}
+            {% for error in form.non_field_errors %}
+              <div class="alert alert-danger" role="alert">
+                <i class="fa-solid fa-circle-exclamation me-1"></i>{{ error }}
+              </div>
             {% endfor %}
           {% endif %}
           <form method="post" autocomplete="off">
