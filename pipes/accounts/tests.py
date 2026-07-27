@@ -13,6 +13,7 @@ from django.utils.http import urlsafe_base64_encode
 
 from pipes.accounts.backends import CognitoAuthBackend
 from pipes.accounts.forms import CognitoPasswordChangeForm, RegistrationForm
+from pipes.accounts.views import CognitoPasswordChangeView
 from pipes.accounts.tokens import account_activation_token
 from pipes.accounts.models import Organization, UserProfile
 
@@ -674,3 +675,97 @@ class CognitoPasswordChangeFormTest(TestCase):
         form = CognitoPasswordChangeForm(data=data)
         self.assertFalse(form.is_valid())
         self.assertIn("old_password", form.errors)
+
+
+class CognitoPasswordChangeViewTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="cogpwchange@example.com",
+            email="cogpwchange@example.com",
+            is_active=True,
+        )
+        self.user.set_unusable_password()
+        self.user.save()
+        self.client.force_login(self.user)
+        session = self.client.session
+        session["_cognito_access_token"] = "valid-access-token"
+        session.save()
+
+    @patch("pipes.accounts.views.CognitoPasswordChangeView.boto3.client")
+    def test_valid_post_redirects_to_password_change(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.change_password.return_value = {}
+        response = self.client.post(
+            reverse("account_password_change"),
+            {
+                "old_password": "OldPass1!",
+                "new_password1": "NewPass2@",
+                "new_password2": "NewPass2@",
+            },
+        )
+        self.assertRedirects(response, reverse("account_password_change"))
+
+    @patch("pipes.accounts.views.CognitoPasswordChangeView.boto3.client")
+    def test_valid_post_shows_success_message(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.change_password.return_value = {}
+        response = self.client.post(
+            reverse("account_password_change"),
+            {
+                "old_password": "OldPass1!",
+                "new_password1": "NewPass2@",
+                "new_password2": "NewPass2@",
+            },
+            follow=True,
+        )
+        msgs = list(response.context["messages"])
+        self.assertTrue(any("success" in str(m.tags) for m in msgs))
+
+    @patch("pipes.accounts.views.CognitoPasswordChangeView.boto3.client")
+    def test_wrong_old_password_shows_form_error(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.change_password.side_effect = ClientError(
+            {"Error": {"Code": "NotAuthorizedException", "Message": "Incorrect username or password."}},
+            "ChangePassword",
+        )
+        response = self.client.post(
+            reverse("account_password_change"),
+            {
+                "old_password": "WrongOldPass!",
+                "new_password1": "NewPass2@",
+                "new_password2": "NewPass2@",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(
+            response.context["form"],
+            "old_password",
+            "Incorrect password, or your session has expired — please log out and log in again.",
+        )
+
+    @patch("pipes.accounts.views.CognitoPasswordChangeView.boto3.client")
+    def test_other_cognito_error_shows_generic_form_error(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.change_password.side_effect = ClientError(
+            {"Error": {"Code": "InternalErrorException", "Message": "Internal error."}},
+            "ChangePassword",
+        )
+        response = self.client.post(
+            reverse("account_password_change"),
+            {
+                "old_password": "OldPass1!",
+                "new_password1": "NewPass2@",
+                "new_password2": "NewPass2@",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("__all__", response.context["form"].errors)
+
+    def test_unauthenticated_user_is_redirected(self):
+        self.client.logout()
+        response = self.client.get(reverse("account_password_change"))
+        self.assertEqual(response.status_code, 302)
