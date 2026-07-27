@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27
 **Status:** Accepted
 
 ---
@@ -262,9 +262,9 @@ Items in `Catalog.items` but in no `CatalogGroup` appear in an "Ungrouped" secti
 
 ### 11. Model and Dataset List Views
 
-`CatalogModelListView` at `/catalog/models/` — "Model Catalog" heading, list/grid toggle (default list), `?type=` server-side filter, `fa-cube` icon. List view columns: Name, Type badge, Description, Created. Grid view: sharp-corner cards.
+`CatalogModelListView` at `/catalog/models/` — "Model Catalog" heading, list/grid toggle (default list), `?type=` server-side filter, `fa-cube` icon. List view columns: Name, Type badge, Status, Description, Created. Grid view: sharp-corner cards with status badge.
 
-`CatalogDatasetListView` at `/catalog/datasets/` — "Dataset Catalog" heading, list/grid toggle (default list), `?format=` filter by `data_format`, green `fa-database` avatar. List view columns: Name, Format badge, Description, Version, Created.
+`CatalogDatasetListView` at `/catalog/datasets/` — "Dataset Catalog" heading, list/grid toggle (default list), `?format=` filter by `data_format`, green `fa-database` avatar. List view columns: Name, Format badge, Status, Description, Version, Created.
 
 Both views use `get_visible_catalog_items(user, kind)` from `pipes/catalog/utils.py`. View mode preserved across filter, clear-filter, and empty-state navigation links.
 
@@ -363,7 +363,7 @@ metadata so metadata is preserved through every auto-save.
 
 **Group section layout:** Each group is rendered as a left-rail section (`border-left: 3px solid #0079C2`, no border box). The group header row contains an editable group name input (auto-saves on blur) and two buttons: **Access** (opens per-group collaborators modal) and **Remove**. Per-group `CatalogGroupAccessGroupAddView` / `CatalogGroupAccessGroupRevokeView` are used for HTMX add/revoke inside the modal.
 
-**Left column card names:** "Ungrouped Items" (items not in any group) and "Grouped Items" (all groups and their items).
+**Left column card names:** "Ungrouped Items" (items not in any group) and "Grouped Items" (all groups and their items). Both tables use columns: Name, Kind, Status, Description (+ action button for admins). Column widths: Name 35%, Kind 12%, Status 90px, Description fills remainder.
 
 ### 18. CatalogUpdateView (`POST /catalogs/<pk>/update/`)
 

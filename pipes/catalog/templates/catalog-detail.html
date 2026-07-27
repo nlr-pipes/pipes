@@ -106,11 +106,12 @@
           {% if is_admin %}
           <div class="table-responsive mb-3">
             <table class="table table-sm mb-0" style="font-size:0.82rem;table-layout:fixed;width:100%;">
-              <colgroup><col style="width:45%"><col style="width:15%"><col><col style="width:36px"></colgroup>
+              <colgroup><col style="width:35%"><col style="width:12%"><col style="width:90px"><col><col style="width:36px"></colgroup>
               <thead class="table-light">
                 <tr>
                   <th scope="col">Name</th>
                   <th scope="col">Kind</th>
+                  <th scope="col">Status</th>
                   <th scope="col">Description</th>
                   <th scope="col"></th>
                 </tr>
@@ -120,6 +121,7 @@
                 <tr class="item-row" data-item-pk="{{ item.pk }}">
                   <td class="fw-medium">{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}</td>
                   <td><i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i><span class="badge" style="font-size:0.6rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}</span></td>
+                  <td>{% if item.status == 'curated' %}<span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>{% elif item.status == 'in_curation' %}<span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>{% else %}<span class="badge" style="font-size:0.6rem;background-color:#626D72;color:white;">Uncurated</span>{% endif %}</td>
                   <td class="text-muted">{{ item.entity_version.metadata.description|default:"—"|truncatechars:80 }}</td>
                   <td class="text-end">
                     <input type="hidden" name="ungrouped_items" value="{{ item.pk }}">
@@ -127,7 +129,7 @@
                   </td>
                 </tr>
                 {% empty %}
-                <tr class="empty-row"><td colspan="4" class="text-muted small py-2">No items yet.</td></tr>
+                <tr class="empty-row"><td colspan="5" class="text-muted small py-2">No items yet.</td></tr>
                 {% endfor %}
               </tbody>
             </table>
@@ -142,11 +144,12 @@
           {% if ungrouped_items %}
           <div class="table-responsive">
             <table class="table table-sm mb-0" style="font-size:0.82rem;table-layout:fixed;width:100%;">
-              <colgroup><col style="width:45%"><col style="width:15%"><col></colgroup>
+              <colgroup><col style="width:35%"><col style="width:12%"><col style="width:90px"><col></colgroup>
               <thead class="table-light">
                 <tr>
                   <th scope="col">Name</th>
                   <th scope="col">Kind</th>
+                  <th scope="col">Status</th>
                   <th scope="col">Description</th>
                 </tr>
               </thead>
@@ -155,6 +158,7 @@
                 <tr>
                   <td class="fw-medium">{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}</td>
                   <td><i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i><span class="badge" style="font-size:0.6rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}</span></td>
+                  <td>{% if item.status == 'curated' %}<span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>{% elif item.status == 'in_curation' %}<span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>{% else %}<span class="badge" style="font-size:0.6rem;background-color:#626D72;color:white;">Uncurated</span>{% endif %}</td>
                   <td class="text-muted">{{ item.entity_version.metadata.description|default:"—"|truncatechars:80 }}</td>
                 </tr>
                 {% endfor %}
@@ -200,11 +204,12 @@
               </div>
               <div class="table-responsive mb-2">
                 <table class="table table-sm mb-0" style="font-size:0.82rem;table-layout:fixed;width:100%;">
-                  <colgroup><col style="width:45%"><col style="width:15%"><col><col style="width:36px"></colgroup>
+                  <colgroup><col style="width:35%"><col style="width:12%"><col style="width:90px"><col><col style="width:36px"></colgroup>
                   <thead class="table-light">
                     <tr>
                       <th scope="col">Name</th>
                       <th scope="col">Kind</th>
+                      <th scope="col">Status</th>
                       <th scope="col">Description</th>
                       <th scope="col"></th>
                     </tr>
@@ -214,6 +219,7 @@
                     <tr class="item-row" data-item-pk="{{ item.pk }}">
                       <td class="fw-medium">{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}</td>
                       <td><i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i><span class="badge" style="font-size:0.6rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}</span></td>
+                      <td>{% if item.status == 'curated' %}<span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>{% elif item.status == 'in_curation' %}<span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>{% else %}<span class="badge" style="font-size:0.6rem;background-color:#626D72;color:white;">Uncurated</span>{% endif %}</td>
                       <td class="text-muted">{{ item.entity_version.metadata.description|default:"—"|truncatechars:80 }}</td>
                       <td class="text-end">
                         <input type="hidden" name="group_{{ gd.group.pk }}_items" value="{{ item.pk }}">
@@ -221,7 +227,7 @@
                       </td>
                     </tr>
                     {% empty %}
-                    <tr class="empty-row"><td colspan="4" class="text-muted small py-2">No items yet.</td></tr>
+                    <tr class="empty-row"><td colspan="5" class="text-muted small py-2">No items yet.</td></tr>
                     {% endfor %}
                   </tbody>
                 </table>
@@ -258,11 +264,12 @@
             {% if gd.items %}
             <div class="table-responsive">
               <table class="table table-sm mb-0" style="font-size:0.82rem;table-layout:fixed;width:100%;">
-                <colgroup><col style="width:45%"><col style="width:15%"><col></colgroup>
+                <colgroup><col style="width:35%"><col style="width:12%"><col style="width:90px"><col></colgroup>
                 <thead class="table-light">
                   <tr>
                     <th scope="col">Name</th>
                     <th scope="col">Kind</th>
+                    <th scope="col">Status</th>
                     <th scope="col">Description</th>
                   </tr>
                 </thead>
@@ -271,6 +278,7 @@
                   <tr>
                     <td class="fw-medium">{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}</td>
                     <td><i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i><span class="badge" style="font-size:0.6rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}</span></td>
+                    <td>{% if item.status == 'curated' %}<span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>{% elif item.status == 'in_curation' %}<span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>{% else %}<span class="badge" style="font-size:0.6rem;background-color:#626D72;color:white;">Uncurated</span>{% endif %}</td>
                     <td class="text-muted">{{ item.entity_version.metadata.description|default:"—"|truncatechars:80 }}</td>
                   </tr>
                   {% endfor %}
@@ -497,7 +505,8 @@ const ALL_ITEMS = [
     pk: {{ item.pk }},
     name: "{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name|escapejs }}",
     kind: "{{ item.entity.kind }}",
-    description: "{{ item.entity_version.metadata.description|default:""|truncatechars:80|escapejs }}"
+    description: "{{ item.entity_version.metadata.description|default:""|truncatechars:80|escapejs }}",
+    status: "{{ item.status }}"
   }{% if not forloop.last %},{% endif %}
   {% endfor %}
 ];
@@ -635,12 +644,12 @@ const ALL_ITEMS = [
       </div>
       <div class="table-responsive mb-2">
         <table class="table table-sm mb-0" style="font-size:0.82rem;table-layout:fixed;width:100%;">
-          <colgroup><col style="width:45%"><col style="width:15%"><col><col style="width:36px"></colgroup>
+          <colgroup><col style="width:35%"><col style="width:12%"><col style="width:90px"><col><col style="width:36px"></colgroup>
           <thead class="table-light">
-            <tr><th>Name</th><th>Kind</th><th>Description</th><th></th></tr>
+            <tr><th>Name</th><th>Kind</th><th>Status</th><th>Description</th><th></th></tr>
           </thead>
           <tbody id="new-group-items-${idx}">
-            <tr class="empty-row"><td colspan="4" class="text-muted small py-2">No items yet.</td></tr>
+            <tr class="empty-row"><td colspan="5" class="text-muted small py-2">No items yet.</td></tr>
           </tbody>
         </table>
       </div>
@@ -725,12 +734,18 @@ const ALL_ITEMS = [
         // Remove empty placeholder row if present
         const emptyRow = currentTargetList.querySelector('tr.empty-row');
         if (emptyRow) { emptyRow.remove(); }
+        const statusBadge = (function(s) {
+          if (s === 'curated') return '<span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>';
+          if (s === 'in_curation') return '<span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>';
+          return '<span class="badge" style="font-size:0.6rem;background-color:#626D72;color:white;">Uncurated</span>';
+        })(itemData ? itemData.status : '');
         const tr = document.createElement('tr');
         tr.className = 'item-row';
         tr.dataset.itemPk = pk;
         tr.innerHTML = `
           <td class="fw-medium">${name}</td>
           <td><i class="fa-solid ${icon} me-1 text-muted fa-sm"></i><span class="badge" style="font-size:0.6rem;background-color:${kindColor};">${kindLabel}</span></td>
+          <td>${statusBadge}</td>
           <td class="text-muted">${desc || '—'}</td>
           <td class="text-end">
             <input type="hidden" name="${currentTargetName}" value="${pk}">

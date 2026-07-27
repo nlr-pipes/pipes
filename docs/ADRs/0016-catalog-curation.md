@@ -1,6 +1,7 @@
 # ADR 0016 — Catalog Curation Lifecycle
 
 **Date:** 2026-07-24
+**Updated:** 2026-07-27
 **Status:** Accepted
 
 ---
@@ -153,10 +154,15 @@ Badge placement:
 - **Detail pages** (`catalog-model-detail.html`, `catalog-dataset-detail.html`): next to the
   item title in the page header — visible to all users who can see the item (non-admins only
   ever see `curated` items so the badge is for admin context only in practice)
-- **List views** (`catalog-model-list.html`, `catalog-dataset-list.html`): a Status column added
-  to the list table, shown only when `is_admin` is `True` in context
+- **List views** (`catalog-model-list.html`, `catalog-dataset-list.html`): a Status column
+  visible to all users, positioned before the Description column. Non-admin users only ever see
+  `curated` items so the column will always show "Curated" for them. Grid view also shows the
+  status badge on each card.
 - **Browse view** (`catalog-browse.html`): a small badge after the item name in both list and
   grid modes, shown only when `is_admin` is `True`
+- **Catalog detail page** (`catalog-detail.html`): a Status column in the Ungrouped Items and
+  Grouped Items tables (both admin and non-admin variants), positioned before the Description
+  column
 
 ---
 
