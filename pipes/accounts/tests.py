@@ -44,7 +44,7 @@ class CognitoSettingsEnvVarTest(TestCase):
     @patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "COGNITO",
                               "AWS_COGNITO_USER_POOL_ID": "us-east-1_TESTPOOL",
                               "AWS_COGNITO_APP_CLIENT_ID": "testclientid123",
-                              "AWS_COGNITO_REGION": "us-east-1"})
+                              "AWS_COGNITO_REGION_NAME": "us-east-1"})
     def test_cognito_settings_loaded_from_env(self):
         # Re-import settings with patched env to verify the values are read
         from importlib import reload
@@ -55,6 +55,7 @@ class CognitoSettingsEnvVarTest(TestCase):
         self.assertEqual(base_settings.AWS_COGNITO_REGION, "us-east-1")
 
 
+@override_settings(AUTHENTICATION_BACKENDS=["pipes.accounts.backends.InternalAuthBackend"])
 class InternalAuthBackendTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
@@ -399,7 +400,7 @@ class AccountViewTest(TestCase):
         )
         org = Organization.objects.create(name="NLR Energy")
         UserProfile.objects.create(user=self.user, organization=org)
-        self.client.login(username="profile@example.com", password="StrongPass1!")
+        self.client.force_login(self.user)
 
     def test_profile_page_returns_200(self):
         response = self.client.get(reverse("account_detail"))
@@ -447,7 +448,7 @@ class PasswordChangeViewTest(TestCase):
         )
         org = Organization.objects.create(name="Test Org")
         UserProfile.objects.create(user=self.user, organization=org)
-        self.client.login(username="changer@example.com", password="OldPass1!")
+        self.client.force_login(self.user)
 
     def test_password_change_page_returns_200(self):
         response = self.client.get(reverse("account_password_change"))
@@ -562,7 +563,7 @@ class PasswordChangeViewTest(TestCase):
         self.assertContains(response, 'name="new_password2"')
 
 
-@override_settings(AWS_COGNITO_APP_CLIENT_ID="test-client-id", AWS_COGNITO_REGION="us-east-1")
+@override_settings(AWS_COGNITO_APP_CLIENT_ID="test-client-id", AWS_COGNITO_REGION_NAME="us-east-1", AWS_COGNITO_REGION="us-east-1")
 class CognitoAuthBackendTest(TestCase):
     def setUp(self):
         self.backend = CognitoAuthBackend()

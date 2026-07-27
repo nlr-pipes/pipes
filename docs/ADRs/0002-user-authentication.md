@@ -56,7 +56,7 @@ Two additional environment variables are required when `PIPES_AUTH_BACKEND=COGNI
 |----------|---------|
 | `AWS_COGNITO_USER_POOL_ID` | Identifies the User Pool |
 | `AWS_COGNITO_APP_CLIENT_ID` | App client with USER_PASSWORD_AUTH enabled |
-| `AWS_COGNITO_REGION` | AWS region of the User Pool (e.g. `us-east-1`) |
+| `AWS_COGNITO_REGION_NAME` | AWS region of the User Pool (e.g. `us-west-2`) |
 
 Both are required at startup — missing values raise `KeyError` immediately rather than at
 first login.
@@ -159,8 +159,8 @@ All auth code lives in `pipes/accounts`. No separate app for registration.
 
 - `django-ses>=4.7.2` and `boto3` are production dependencies.
 - `AWS_SES_REGION_NAME` and `DEFAULT_FROM_EMAIL` env vars must be set in production.
-- `AWS_COGNITO_USER_POOL_ID`, `AWS_COGNITO_APP_CLIENT_ID`, and `AWS_COGNITO_REGION` must be
-  set when `PIPES_AUTH_BACKEND=COGNITO`.
+- `AWS_COGNITO_USER_POOL_ID`, `AWS_COGNITO_APP_CLIENT_ID`, and `AWS_COGNITO_REGION_NAME` must
+  be set when `PIPES_AUTH_BACKEND=COGNITO`.
 - Inactive users cannot log in via `InternalAuthBackend` — `authenticate` checks `user.is_active`.
 - Cognito users are auto-provisioned in the local Django DB on first login.
 - The login template uses `type="email"` input with `name="username"` (Django form contract).
