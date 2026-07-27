@@ -13,7 +13,7 @@ from django.utils.http import urlsafe_base64_encode
 
 from pipes.accounts.backends import CognitoAuthBackend
 from pipes.accounts.forms import CognitoPasswordChangeForm, RegistrationForm
-from pipes.accounts.views import CognitoPasswordChangeView
+from pipes.accounts.views import CognitoLogoutView, CognitoPasswordChangeView
 from pipes.accounts.tokens import account_activation_token
 from pipes.accounts.models import Organization, UserProfile
 
@@ -769,3 +769,46 @@ class CognitoPasswordChangeViewTest(TestCase):
         self.client.logout()
         response = self.client.get(reverse("account_password_change"))
         self.assertEqual(response.status_code, 302)
+
+
+class CognitoLogoutViewTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="coglogout@example.com",
+            email="coglogout@example.com",
+            is_active=True,
+        )
+        self.user.set_unusable_password()
+        self.user.save()
+        self.client.force_login(self.user)
+        session = self.client.session
+        session["_cognito_access_token"] = "valid-access-token"
+        session.save()
+
+    @patch("pipes.accounts.views.CognitoLogoutView.boto3.client")
+    def test_logout_calls_global_sign_out(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        self.client.post(reverse("account_logout"))
+        mock_cognito.global_sign_out.assert_called_once_with(AccessToken="valid-access-token")
+
+    @patch("pipes.accounts.views.CognitoLogoutView.boto3.client")
+    def test_logout_clears_django_session_even_if_cognito_fails(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.global_sign_out.side_effect = ClientError(
+            {"Error": {"Code": "NotAuthorizedException", "Message": "Token expired."}},
+            "GlobalSignOut",
+        )
+        response = self.client.post(reverse("account_logout"))
+        self.assertFalse(response.wsgi_request.user.is_authenticated)
+
+    @patch("pipes.accounts.views.CognitoLogoutView.boto3.client")
+    def test_logout_without_token_does_not_call_cognito(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        session = self.client.session
+        del session["_cognito_access_token"]
+        session.save()
+        self.client.post(reverse("account_logout"))
+        mock_cognito.global_sign_out.assert_not_called()

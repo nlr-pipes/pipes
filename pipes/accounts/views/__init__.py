@@ -1,5 +1,6 @@
 from .AccountView import AccountView
 from .ActivateView import ActivateView
+from .CognitoLogoutView import CognitoLogoutView
 from .CognitoPasswordChangeView import CognitoPasswordChangeView
 from .LoginView import LoginView
 from .LogoutView import LogoutView
