@@ -11,6 +11,6 @@ class CognitoLogoutView(LogoutView):
             client = boto3.client("cognito-idp")
             try:
                 client.global_sign_out(AccessToken=access_token)
-            except ClientError:
+            except Exception:
                 pass
         return super().dispatch(request, *args, **kwargs)

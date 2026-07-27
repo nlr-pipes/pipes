@@ -32,6 +32,11 @@ class AuthBackendsSettingsTest(TestCase):
 
 
 class CognitoSettingsEnvVarTest(TestCase):
+    def tearDown(self):
+        from importlib import reload
+        from pipes.settings import base as base_settings
+        reload(base_settings)
+
     @patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "COGNITO",
                               "AWS_COGNITO_USER_POOL_ID": "us-east-1_TESTPOOL",
                               "AWS_COGNITO_APP_CLIENT_ID": "testclientid123"})
@@ -765,6 +770,30 @@ class CognitoPasswordChangeViewTest(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertIn("__all__", response.context["form"].errors)
+
+    @patch("pipes.accounts.views.CognitoPasswordChangeView.boto3.client")
+    def test_missing_session_token_shows_form_error(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.change_password.side_effect = ClientError(
+            {"Error": {"Code": "NotAuthorizedException", "Message": "Invalid access token."}},
+            "ChangePassword",
+        )
+        # Remove the access token from session
+        session = self.client.session
+        del session["_cognito_access_token"]
+        session.save()
+        response = self.client.post(
+            reverse("account_password_change"),
+            {
+                "old_password": "OldPass1!",
+                "new_password1": "NewPass2@",
+                "new_password2": "NewPass2@",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        form = response.context["form"]
+        self.assertTrue(form.errors)
 
     def test_unauthenticated_user_is_redirected(self):
         self.client.logout()

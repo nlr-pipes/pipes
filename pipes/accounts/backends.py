@@ -33,7 +33,7 @@ class CognitoAuthBackend:
                 },
                 ClientId=settings.AWS_COGNITO_APP_CLIENT_ID,
             )
-        except ClientError:
+        except Exception:
             return None
 
         auth_result = response.get("AuthenticationResult")
@@ -44,7 +44,7 @@ class CognitoAuthBackend:
 
         try:
             user = User.objects.get(email__iexact=username)
-        except User.DoesNotExist:
+        except (User.DoesNotExist, User.MultipleObjectsReturned):
             user = User(username=username, email=username, is_active=True)
             user.set_unusable_password()
             user.save()
