@@ -52,11 +52,22 @@ Receives `{"message": "..."}`, runs a stateless LangChain agent, and streams bac
 Authentication is resolved from `self.scope["user"]` via Django Channels auth middleware.
 Unauthenticated connections receive a 403 at the handshake.
 
+### LLM backend factory (`pipes/assistant/backends/`)
+
+The active LLM backend is selected by `PIPES_ASSISTANT_BACKEND` env var (default: `AZURE_OPENAI`),
+mirroring the `PIPES_AUTH_BACKEND` pattern. Each backend module exposes a single `get_llm()`
+function returning a LangChain `BaseChatModel`. The consumer calls `get_llm()` without
+knowing which provider is active. Adding a new backend (Anthropic, Gemini, etc.) requires
+only a new module under `backends/` — the consumer and tools are unchanged.
+
+`PIPES_ASSISTANT_BACKEND=AZURE_OPENAI` (only supported backend in v1) uses `AzureChatOpenAI`
+configured via: `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`,
+`AZURE_OPENAI_DEPLOYMENT_NAME`, `AZURE_OPENAI_API_VERSION`.
+
 ### LangChain agent
 
-`AgentExecutor` with `AzureChatOpenAI`. Stateless per message — no `ConversationBufferMemory`.
-Configured via env vars: `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`,
-`AZURE_OPENAI_DEPLOYMENT_NAME`, `AZURE_OPENAI_API_VERSION`.
+`AgentExecutor` built with the LLM from the backend factory. Stateless per message — no
+`ConversationBufferMemory`.
 
 ### Tools (`pipes/assistant/tools/`)
 
@@ -80,8 +91,9 @@ Redis channel layer via `CHANNEL_LAYERS` Django setting — no code change requi
 
 ## Consequences
 
-- The `pipes/assistant` app owns the WebSocket consumer, tools, views, templates, and CSS.
-- `AZURE_OPENAI_*` env vars must be added to `.env.example` and production config.
+- The `pipes/assistant` app owns the WebSocket consumer, backend factory, tools, views, templates, and CSS.
+- `PIPES_ASSISTANT_BACKEND` and `AZURE_OPENAI_*` env vars must be added to `.env.example` and production config.
+- Adding a new LLM provider requires only a new `backends/<name>.py` module exposing `get_llm()` — no consumer or tool changes.
 - Write actions (entity creation, config submission) are deferred to a future iteration.
 - Conversation history is deferred to a future iteration.
 - Redis channel layer configuration is an infrastructure concern; no application code change

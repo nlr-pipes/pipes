@@ -55,7 +55,11 @@ navigates the page normally — no special route required.
 
 ### LangChain agent
 
-`AgentExecutor` with `AzureChatOpenAI`. Configured from env vars:
+`AgentExecutor` built by a **backend factory** (`pipes/assistant/backends/`). The active
+backend is selected via the `PIPES_ASSISTANT_BACKEND` env var (default: `AZURE_OPENAI`).
+Only `AZURE_OPENAI` is implemented in v1; the pattern mirrors `PIPES_AUTH_BACKEND`.
+
+`PIPES_ASSISTANT_BACKEND=AZURE_OPENAI` requires:
 
 | Variable | Purpose |
 |---|---|
@@ -63,6 +67,10 @@ navigates the page normally — no special route required.
 | `AZURE_OPENAI_API_KEY` | API key |
 | `AZURE_OPENAI_DEPLOYMENT_NAME` | Model deployment name |
 | `AZURE_OPENAI_API_VERSION` | API version |
+
+The consumer calls `get_llm()` from the active backend module to obtain a configured
+`BaseChatModel`. Future backends (Anthropic, Gemini) add a new module under `backends/`
+and a new branch in the factory — no changes to the consumer or tools.
 
 Stateless per message — each WebSocket message is an independent agent invocation.
 

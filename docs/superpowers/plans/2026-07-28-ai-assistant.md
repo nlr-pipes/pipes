@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add a full-page-height AI assistant side panel to PIPES that streams answers from Azure OpenAI via LangChain, with five RBAC-scoped read-only tools (projects, catalog, docs, config records) and client-side navigation links.
+**Goal:** Add a full-page-height AI assistant side panel to PIPES that streams answers from a pluggable LLM backend via LangChain, with five RBAC-scoped read-only tools (projects, catalog, docs, config records) and client-side navigation links.
 
-**Architecture:** Django Channels WebSocket consumer receives a user message, runs a stateless LangChain `AgentExecutor` with `AzureChatOpenAI`, and streams tokens back as `{"type": "token", "content": "..."}` frames. The panel is a fixed drawer in `base.html` toggled by a robot icon in the navbar; Alpine.js manages open/close state.
+**Architecture:** Django Channels WebSocket consumer receives a user message, builds a stateless LangChain `AgentExecutor` using a backend factory selected by `PIPES_ASSISTANT_BACKEND`, and streams tokens back as `{"type": "token", "content": "..."}` frames. Only `AZURE_OPENAI` is implemented in v1. The panel is a fixed drawer in `base.html` toggled by a robot icon in the navbar; Alpine.js manages open/close state.
 
 **Tech Stack:** Django Channels 4.3, LangChain 1.3, `langchain-openai` (AzureChatOpenAI), Alpine.js, vanilla JS WebSocket API.
 
@@ -14,7 +14,7 @@
 - No virtual environment — do not use `.venv` or `pyenv`
 - All new app code lives under `pipes/assistant/`
 - All tools receive `user` (Django `User` instance) and apply RBAC — no superuser bypass unless explicitly required
-- `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT_NAME`, `AZURE_OPENAI_API_VERSION` loaded from env via `os.environ.get()`
+- `PIPES_ASSISTANT_BACKEND` defaults to `AZURE_OPENAI`; `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT_NAME`, `AZURE_OPENAI_API_VERSION` loaded from env via `os.environ.get()`
 - Follow existing test patterns: `django.test.TestCase`, `make_entity()` helpers, `AccessRole`/`GroupResourceBinding` for RBAC fixtures
 - Commit after every task
 
@@ -24,25 +24,27 @@
 
 | File | Action | Responsibility |
 |---|---|---|
+| `pipes/assistant/backends/__init__.py` | Create | Package marker |
+| `pipes/assistant/backends/azure_openai.py` | Create | `get_llm()` → `AzureChatOpenAI` |
+| `pipes/assistant/backends/factory.py` | Create | `get_llm_for_backend(backend_name)` dispatcher |
 | `pipes/assistant/tools/__init__.py` | Create | Package marker |
 | `pipes/assistant/tools/projects.py` | Create | `search_projects`, `get_project_detail` tools |
 | `pipes/assistant/tools/catalog.py` | Create | `search_catalog` tool |
 | `pipes/assistant/tools/docs.py` | Create | `search_docs` tool |
 | `pipes/assistant/tools/config_records.py` | Create | `search_config_records` tool |
-| `pipes/assistant/consumers/ChatbotWebsocketConsumer.py` | Modify | Full streaming agent consumer |
+| `pipes/assistant/consumers/ChatbotWebsocketConsumer.py` | Modify | Full streaming agent consumer (calls factory) |
 | `pipes/assistant/tests/__init__.py` | Create | Package marker |
 | `pipes/assistant/tests/test_tools.py` | Create | Unit tests for all five tools |
 | `pipes/assistant/tests/test_consumer.py` | Create | WebSocket consumer framing tests |
-| `pipes/assistant/templates/chatbot.html` | Modify | Panel HTML injected into page (unused, see Task 6) |
 | `pipes/home/templates/base.html` | Modify | Robot icon toggle + `#assistant-panel` drawer |
 | `pipes/assistant/static/assistant.css` | Modify | Panel styles |
-| `pipes/settings/base.py` | Modify | Azure OpenAI env vars + in-memory channel layer |
+| `pipes/settings/base.py` | Modify | `PIPES_ASSISTANT_BACKEND` + Azure OpenAI env vars + in-memory channel layer |
 | `requirements/base.txt` | Modify | Add `langchain-openai` |
-| `.env.example` | Modify | Document four Azure OpenAI env vars |
+| `.env.example` | Modify | Document `PIPES_ASSISTANT_BACKEND` + four Azure OpenAI env vars |
 
 ---
 
-## Task 1: Add `langchain-openai` dependency and Azure settings
+## Task 1: Add `langchain-openai` dependency and settings
 
 **Files:**
 - Modify: `requirements/base.txt`
@@ -50,7 +52,7 @@
 - Modify: `.env.example`
 
 **Interfaces:**
-- Produces: `AzureChatOpenAI` importable; `settings.AZURE_OPENAI_*` available to consumer
+- Produces: `AzureChatOpenAI` importable; `settings.PIPES_ASSISTANT_BACKEND` and `settings.AZURE_OPENAI_*` available to the backend factory
 
 - [ ] **Step 1: Add `langchain-openai` to requirements**
 
@@ -68,12 +70,15 @@
 
   Expected: installs without error.
 
-- [ ] **Step 3: Add Azure OpenAI settings to `pipes/settings/base.py`**
+- [ ] **Step 3: Add assistant settings to `pipes/settings/base.py`**
 
   Add these lines near the bottom of `base.py`, after the AWS/SES block:
 
   ```python
-  # Azure OpenAI (AI Assistant)
+  # AI Assistant
+  PIPES_ASSISTANT_BACKEND = os.environ.get("PIPES_ASSISTANT_BACKEND", "AZURE_OPENAI")
+
+  # Azure OpenAI backend (used when PIPES_ASSISTANT_BACKEND=AZURE_OPENAI)
   AZURE_OPENAI_ENDPOINT = os.environ.get("AZURE_OPENAI_ENDPOINT", "")
   AZURE_OPENAI_API_KEY = os.environ.get("AZURE_OPENAI_API_KEY", "")
   AZURE_OPENAI_DEPLOYMENT_NAME = os.environ.get("AZURE_OPENAI_DEPLOYMENT_NAME", "")
@@ -98,7 +103,10 @@
   Open `.env.example` and add a section:
 
   ```
-  # Azure OpenAI (AI Assistant)
+  # AI Assistant
+  PIPES_ASSISTANT_BACKEND=AZURE_OPENAI
+
+  # Azure OpenAI backend (required when PIPES_ASSISTANT_BACKEND=AZURE_OPENAI)
   AZURE_OPENAI_ENDPOINT=
   AZURE_OPENAI_API_KEY=
   AZURE_OPENAI_DEPLOYMENT_NAME=
@@ -117,12 +125,122 @@
 
   ```bash
   git add requirements/base.txt pipes/settings/base.py .env.example
-  git commit -m "feat: add langchain-openai dependency and Azure OpenAI settings"
+  git commit -m "feat: add langchain-openai dependency and assistant backend settings"
   ```
 
 ---
 
-## Task 2: `search_projects` and `get_project_detail` tools
+## Task 2: LLM backend factory
+
+**Files:**
+- Create: `pipes/assistant/backends/__init__.py`
+- Create: `pipes/assistant/backends/azure_openai.py`
+- Create: `pipes/assistant/backends/factory.py`
+
+**Interfaces:**
+- Consumes: `settings.PIPES_ASSISTANT_BACKEND`, `settings.AZURE_OPENAI_*` from Task 1
+- Produces:
+  - `get_llm_for_backend(backend_name: str) -> BaseChatModel` — used by the consumer in Task 5
+  - Adding a new provider = add `backends/<name>.py` with `get_llm() -> BaseChatModel` and a branch in `factory.py`
+
+- [ ] **Step 1: Create `pipes/assistant/backends/__init__.py`** (empty file)
+
+- [ ] **Step 2: Write a failing test for the factory**
+
+  Add a new file `pipes/assistant/tests/test_backends.py`:
+
+  ```python
+  from unittest.mock import patch
+
+  from django.test import TestCase, override_settings
+
+
+  class BackendFactoryTest(TestCase):
+
+      @override_settings(
+          PIPES_ASSISTANT_BACKEND='AZURE_OPENAI',
+          AZURE_OPENAI_ENDPOINT='https://fake.openai.azure.com/',
+          AZURE_OPENAI_API_KEY='fake-key',
+          AZURE_OPENAI_DEPLOYMENT_NAME='gpt-4o',
+          AZURE_OPENAI_API_VERSION='2024-02-01',
+      )
+      def test_azure_openai_backend_returns_llm(self):
+          from pipes.assistant.backends.factory import get_llm_for_backend
+          llm = get_llm_for_backend('AZURE_OPENAI')
+          # AzureChatOpenAI is a BaseChatModel subclass
+          from langchain_core.language_models import BaseChatModel
+          self.assertIsInstance(llm, BaseChatModel)
+
+      def test_unknown_backend_raises(self):
+          from pipes.assistant.backends.factory import get_llm_for_backend
+          with self.assertRaises(ValueError):
+              get_llm_for_backend('UNKNOWN_BACKEND')
+  ```
+
+- [ ] **Step 3: Run tests to verify they fail**
+
+  ```bash
+  docker compose exec app python manage.py test pipes.assistant.tests.test_backends --settings pipes.settings.local
+  ```
+
+  Expected: `ImportError` — factory module does not exist yet.
+
+- [ ] **Step 4: Implement `pipes/assistant/backends/azure_openai.py`**
+
+  ```python
+  from django.conf import settings
+  from langchain_openai import AzureChatOpenAI
+
+
+  def get_llm():
+      return AzureChatOpenAI(
+          azure_endpoint=settings.AZURE_OPENAI_ENDPOINT,
+          api_key=settings.AZURE_OPENAI_API_KEY,
+          azure_deployment=settings.AZURE_OPENAI_DEPLOYMENT_NAME,
+          api_version=settings.AZURE_OPENAI_API_VERSION,
+          streaming=True,
+      )
+  ```
+
+- [ ] **Step 5: Implement `pipes/assistant/backends/factory.py`**
+
+  ```python
+  from langchain_core.language_models import BaseChatModel
+
+
+  def get_llm_for_backend(backend_name: str) -> BaseChatModel:
+      """Return a configured LangChain LLM for the given backend name.
+
+      To add a new backend, create pipes/assistant/backends/<name>.py
+      exposing get_llm() -> BaseChatModel, then add a branch here.
+      """
+      if backend_name == 'AZURE_OPENAI':
+          from pipes.assistant.backends.azure_openai import get_llm
+          return get_llm()
+      raise ValueError(
+          f"Unknown PIPES_ASSISTANT_BACKEND: '{backend_name}'. "
+          "Supported: AZURE_OPENAI"
+      )
+  ```
+
+- [ ] **Step 6: Run tests to verify they pass**
+
+  ```bash
+  docker compose exec app python manage.py test pipes.assistant.tests.test_backends --settings pipes.settings.local
+  ```
+
+  Expected: all pass.
+
+- [ ] **Step 7: Commit**
+
+  ```bash
+  git add pipes/assistant/backends/ pipes/assistant/tests/test_backends.py
+  git commit -m "feat: add LLM backend factory with PIPES_ASSISTANT_BACKEND dispatch"
+  ```
+
+---
+
+## Task 3: `search_projects` and `get_project_detail` tools
 
 **Files:**
 - Create: `pipes/assistant/tools/__init__.py`
@@ -322,7 +440,7 @@
 
 ---
 
-## Task 3: `search_catalog`, `search_docs`, `search_config_records` tools
+## Task 4: `search_catalog`, `search_docs`, `search_config_records` tools
 
 **Files:**
 - Create: `pipes/assistant/tools/catalog.py`
@@ -519,14 +637,14 @@
 
 ---
 
-## Task 4: WebSocket consumer with streaming LangChain agent
+## Task 5: WebSocket consumer with streaming LangChain agent
 
 **Files:**
 - Modify: `pipes/assistant/consumers/ChatbotWebsocketConsumer.py`
 - Create: `pipes/assistant/tests/test_consumer.py`
 
 **Interfaces:**
-- Consumes: all five tool functions from Tasks 2–3; `AzureChatOpenAI` from `langchain_openai`; `AgentExecutor`, `Tool` from `langchain`; Django settings `AZURE_OPENAI_*`
+- Consumes: all five tool functions from Tasks 3–4; `get_llm_for_backend` from `pipes.assistant.backends.factory` (Task 2); `settings.PIPES_ASSISTANT_BACKEND`
 - Produces: WebSocket frames `{"type": "token", "content": "..."}`, `{"type": "done"}`, `{"type": "error", "content": "..."}`
 
 - [ ] **Step 1: Write failing consumer tests**
@@ -624,8 +742,8 @@
   from langchain.agents import AgentExecutor, create_tool_calling_agent
   from langchain.tools import Tool
   from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
-  from langchain_openai import AzureChatOpenAI
 
+  from pipes.assistant.backends.factory import get_llm_for_backend
   from pipes.assistant.tools.catalog import search_catalog
   from pipes.assistant.tools.config_records import search_config_records
   from pipes.assistant.tools.docs import search_docs
@@ -678,13 +796,7 @@
           await self.send(text_data=json.dumps({"type": "error", "content": message}))
 
       def _get_executor(self, user):
-          llm = AzureChatOpenAI(
-              azure_endpoint=settings.AZURE_OPENAI_ENDPOINT,
-              api_key=settings.AZURE_OPENAI_API_KEY,
-              azure_deployment=settings.AZURE_OPENAI_DEPLOYMENT_NAME,
-              api_version=settings.AZURE_OPENAI_API_VERSION,
-              streaming=True,
-          )
+          llm = get_llm_for_backend(settings.PIPES_ASSISTANT_BACKEND)
           tools = [
               Tool(
                   name="search_projects",
@@ -744,7 +856,7 @@
 
 ---
 
-## Task 5: Run all assistant tests together
+## Task 6: Run all assistant tests together
 
 **Files:** (no new files)
 
@@ -754,7 +866,7 @@
   docker compose exec app python manage.py test pipes.assistant --settings pipes.settings.local
   ```
 
-  Expected: all tests pass.
+  Expected: all tests pass (tools, backends, consumer).
 
 - [ ] **Step 2: Run existing myspace tests to catch regressions**
 
@@ -766,7 +878,7 @@
 
 ---
 
-## Task 6: Assistant panel UI in `base.html` and `assistant.css`
+## Task 7: Assistant panel UI in `base.html` and `assistant.css`
 
 **Files:**
 - Modify: `pipes/home/templates/base.html`
@@ -1075,7 +1187,7 @@
 
 ---
 
-## Task 7: Final integration smoke test
+## Task 8: Final integration smoke test
 
 **Files:** (no new files)
 
