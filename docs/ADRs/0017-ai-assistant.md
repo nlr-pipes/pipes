@@ -60,7 +60,7 @@ function returning a LangChain `BaseChatModel`. The consumer calls `get_llm()` w
 knowing which provider is active. Adding a new backend (Anthropic, Gemini, etc.) requires
 only a new module under `backends/` — the consumer and tools are unchanged.
 
-`PIPES_ASSISTANT_BACKEND=AZURE_OPENAI` (only supported backend in v1) uses `AzureChatOpenAI`
+`PIPES_ASSISTANT_BACKEND=AZURE_OPENAI` (the only supported backend currently) uses `AzureChatOpenAI`
 configured via: `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`,
 `AZURE_OPENAI_DEPLOYMENT_NAME`, `AZURE_OPENAI_API_VERSION`.
 

@@ -57,7 +57,7 @@ navigates the page normally — no special route required.
 
 `AgentExecutor` built by a **backend factory** (`pipes/assistant/backends/`). The active
 backend is selected via the `PIPES_ASSISTANT_BACKEND` env var (default: `AZURE_OPENAI`).
-Only `AZURE_OPENAI` is implemented in v1; the pattern mirrors `PIPES_AUTH_BACKEND`.
+Only `AZURE_OPENAI` is implemented initially; the pattern mirrors `PIPES_AUTH_BACKEND`.
 
 `PIPES_ASSISTANT_BACKEND=AZURE_OPENAI` requires:
 
@@ -129,7 +129,7 @@ Returns: kind, state, anchor name, created date.
 
 ---
 
-## Out of Scope (v1)
+## Out of Scope (initial release)
 
 - Conversation history / memory
 - Write actions (create/update entities, submit configs)
