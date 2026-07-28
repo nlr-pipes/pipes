@@ -1,2 +1,2 @@
 -r ./base.txt
-gunicorn==26.0.0
+channels-redis==4.2.1

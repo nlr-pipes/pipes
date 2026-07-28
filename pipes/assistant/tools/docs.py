@@ -10,5 +10,5 @@ def search_docs(user, query):
         return "No documentation pages found for that query."
     lines = []
     for page in results:
-        lines.append(f"- {page.title} — /docs/{page.slug}/")
+        lines.append(f"- {page.title} — {page.url}")
     return "\n".join(lines)

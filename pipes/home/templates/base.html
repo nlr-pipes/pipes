@@ -727,8 +727,12 @@
         <div id="assistant-messages" x-ref="messages">
           <template x-for="(msg, idx) in messages" :key="idx">
             <div :class="'assistant-msg assistant-msg--' + msg.role">
-              <span x-if="msg.role === 'assistant'" x-html="msg.text.replace(/(https?:\/\/[^\s]+|\/[\w\-\/]+\/)/g, '<a href=&quot;$1&quot;>$1</a>')"></span>
-              <span x-if="msg.role !== 'assistant'" x-text="msg.text"></span>
+              <template x-if="msg.role === 'assistant'">
+                <span x-html="msg.text.replace(/(https?:\/\/[^\s]+|\/[\w\-\/]+\/)/g, '<a href=&quot;$1&quot;>$1</a>')"></span>
+              </template>
+              <template x-if="msg.role !== 'assistant'">
+                <span x-text="msg.text"></span>
+              </template>
             </div>
           </template>
           <div x-show="messages.length === 0" class="assistant-empty">

@@ -23,6 +23,19 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL")
 
 # Security
 # ------------------------------------------------------------------------------
+# CSRF
+CSRF_TRUSTED_ORIGINS = os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
+CSRF_COOKIE_HTTPONLY = True
+
+# X-XSS-Protection
+SECURE_BROWSER_XSS_FILTER = True
+
+# SECURE EXPECT CT
+SECURE_EXPECT_CT = True
+SECURE_EXPECT_CT_ENFORCE = True
+SECURE_EXPECT_CT_MAX_AGE = 63072000
+SECURE_EXPECT_CT_REPORT_URI = None
+
 # https://docs.djangoproject.com/en/dev/ref/settings/#secure-proxy-ssl-header
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # https://docs.djangoproject.com/en/dev/ref/settings/#secure-ssl-redirect
@@ -51,3 +64,13 @@ STORAGES["staticfiles"]["BACKEND"] = "django.contrib.staticfiles.storage.Manifes
 # Set a secure Cross-Origin-Opener-Policy for production
 # See https://docs.djangoproject.com/en/stable/ref/settings/#secure-cross-origin-opener-policy
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
+
+# Django Channels — Redis required in production (InMemoryChannelLayer is single-process only)
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {
+            "hosts": [os.environ.get("REDIS_URL", "redis://redis:6379")],
+        },
+    }
+}
