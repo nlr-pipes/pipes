@@ -119,7 +119,7 @@
             <button
               id="assistant-toggle"
               aria-label="Toggle AI Assistant"
-              @click="$dispatch('assistant:toggle')"
+              onclick="window.dispatchEvent(new CustomEvent('assistant:toggle'))"
               title="AI Assistant">
               <i class="fa-solid fa-robot"></i>
             </button>
