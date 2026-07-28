@@ -664,6 +664,19 @@
         ws: null,
         currentBuffer: '',
         init() {
+          const setTop = () => {
+            const subnav = document.querySelector('nav.navbar.bg-white');
+            if (subnav) {
+              const bottom = subnav.getBoundingClientRect().bottom + window.scrollY;
+              const panel = document.getElementById('assistant-panel');
+              if (panel) {
+                panel.style.top = bottom + 'px';
+                panel.style.height = 'calc(100vh - ' + bottom + 'px)';
+              }
+            }
+          };
+          setTop();
+          window.addEventListener('resize', setTop);
           window.addEventListener('assistant:toggle', () => {
             this.open = !this.open;
             if (this.open) this.$nextTick(() => this.connect());

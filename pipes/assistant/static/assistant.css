@@ -9,9 +9,9 @@
 
 #assistant-panel {
   position: fixed;
-  top: 187px;
+  top: 0;
   right: 0;
-  height: calc(100vh - 187px);
+  height: 100vh;
   width: 380px;
   background: #fff;
   border-left: 1px solid #dee2e6;
