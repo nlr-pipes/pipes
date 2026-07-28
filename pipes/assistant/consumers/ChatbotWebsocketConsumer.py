@@ -83,7 +83,12 @@ class ChatbotWebsocketConsumer(AsyncWebsocketConsumer):
             return
         if not message:
             return
-        executor = _get_executor(user)
+        try:
+            executor = _get_executor(user)
+        except Exception as exc:
+            logger.error("Assistant setup error: %s", exc)
+            await self._send_error("The AI assistant is not available. Please contact your administrator.")
+            return
         try:
             async for event in executor.astream_events(
                 {"messages": [("human", message)]}, version="v2"
