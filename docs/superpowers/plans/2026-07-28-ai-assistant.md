@@ -653,7 +653,7 @@
 
   ```python
   import json
-  from unittest.mock import AsyncMock, MagicMock, patch
+  from unittest.mock import MagicMock, patch
 
   from channels.testing import WebsocketCommunicator
   from django.contrib.auth.models import AnonymousUser, User
@@ -666,10 +666,7 @@
 
       async def _make_communicator(self, user=None):
           communicator = WebsocketCommunicator(application, "/ws/chatbot/")
-          if user:
-              communicator.scope["user"] = user
-          else:
-              communicator.scope["user"] = AnonymousUser()
+          communicator.scope["user"] = user if user else AnonymousUser()
           return communicator
 
       async def test_anonymous_user_rejected(self):
@@ -681,15 +678,17 @@
           user = await User.objects.acreate(username='ws_user', password='pass')
           communicator = await self._make_communicator(user=user)
 
-          async def fake_astream_events(input_, config=None, version=None):
-              yield {"event": "on_chat_model_stream", "data": {"chunk": MagicMock(content="Hello")}}
+          async def fake_astream_events(input_, config=None, **kwargs):
+              chunk = MagicMock()
+              chunk.content = "Hello"
+              yield {"event": "on_chat_model_stream", "data": {"chunk": chunk}}
 
           with patch(
-              'pipes.assistant.consumers.ChatbotWebsocketConsumer._get_executor',
-          ) as mock_get:
-              mock_executor = MagicMock()
-              mock_executor.astream_events = fake_astream_events
-              mock_get.return_value = mock_executor
+              'pipes.assistant.consumers.ChatbotWebsocketConsumer._build_agent',
+          ) as mock_build:
+              mock_agent = MagicMock()
+              mock_agent.astream_events = fake_astream_events
+              mock_build.return_value = mock_agent
               connected, _ = await communicator.connect()
               self.assertTrue(connected)
               await communicator.send_json_to({"message": "hi"})
@@ -704,16 +703,16 @@
           user = await User.objects.acreate(username='ws_err_user', password='pass')
           communicator = await self._make_communicator(user=user)
 
-          async def failing_astream_events(input_, config=None, version=None):
+          async def failing_astream_events(input_, config=None, **kwargs):
               raise RuntimeError("LLM unavailable")
-              yield  # make it a generator
+              yield  # make it an async generator
 
           with patch(
-              'pipes.assistant.consumers.ChatbotWebsocketConsumer._get_executor',
-          ) as mock_get:
-              mock_executor = MagicMock()
-              mock_executor.astream_events = failing_astream_events
-              mock_get.return_value = mock_executor
+              'pipes.assistant.consumers.ChatbotWebsocketConsumer._build_agent',
+          ) as mock_build:
+              mock_agent = MagicMock()
+              mock_agent.astream_events = failing_astream_events
+              mock_build.return_value = mock_agent
               connected, _ = await communicator.connect()
               await communicator.send_json_to({"message": "hi"})
               frame = await communicator.receive_json_from()
@@ -727,9 +726,14 @@
   docker compose exec app python manage.py test pipes.assistant.tests.test_consumer --settings pipes.settings.local
   ```
 
-  Expected: tests fail (consumer is empty, `_get_executor` doesn't exist).
+  Expected: tests fail (`_build_agent` doesn't exist yet).
 
 - [ ] **Step 3: Implement `ChatbotWebsocketConsumer`**
+
+  LangChain 1.3 uses `create_agent(model, tools, system_prompt)` (from `langchain.agents`) and
+  `@tool`-decorated functions. The agent returns a `CompiledStateGraph`; stream via
+  `agent.astream_events({"messages": [("human", text)]}, version="v2")`.
+  The token event name is `"on_chat_model_stream"` and content is in `event["data"]["chunk"].content`.
 
   Replace the contents of `pipes/assistant/consumers/ChatbotWebsocketConsumer.py`:
 
@@ -739,17 +743,25 @@
 
   from channels.generic.websocket import AsyncWebsocketConsumer
   from django.conf import settings
-  from langchain.agents import AgentExecutor, create_tool_calling_agent
-  from langchain.tools import Tool
-  from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+  from langchain.agents import create_agent
+  from langchain.tools import tool
 
   from pipes.assistant.backends.factory import get_llm_for_backend
-  from pipes.assistant.tools.catalog import search_catalog
-  from pipes.assistant.tools.config_records import search_config_records
-  from pipes.assistant.tools.docs import search_docs
-  from pipes.assistant.tools.projects import get_project_detail, search_projects
+  from pipes.assistant.tools.catalog import search_catalog as _search_catalog
+  from pipes.assistant.tools.config_records import search_config_records as _search_config_records
+  from pipes.assistant.tools.docs import search_docs as _search_docs
+  from pipes.assistant.tools.projects import get_project_detail as _get_project_detail
+  from pipes.assistant.tools.projects import search_projects as _search_projects
 
   logger = logging.getLogger(__name__)
+
+  SYSTEM_PROMPT = (
+      "You are the PIPES AI Assistant. PIPES is a pipeline management platform "
+      "for integrated modeling teams. Help users find information about their "
+      "projects, runs, models, datasets, catalog entries, docs, and config records. "
+      "When you reference a page, include its relative URL (e.g. /project/42/overview/) "
+      "so users can click through. Be concise."
+  )
 
 
   class ChatbotWebsocketConsumer(AsyncWebsocketConsumer):
@@ -774,10 +786,10 @@
               return
           if not message:
               return
-          executor = self._get_executor(user)
+          agent = self._build_agent(user)
           try:
-              async for event in executor.astream_events(
-                  {"input": message}, version="v1"
+              async for event in agent.astream_events(
+                  {"messages": [("human", message)]}, version="v2"
               ):
                   if event["event"] == "on_chat_model_stream":
                       chunk = event["data"]["chunk"]
@@ -795,48 +807,39 @@
       async def _send_error(self, message):
           await self.send(text_data=json.dumps({"type": "error", "content": message}))
 
-      def _get_executor(self, user):
+      def _build_agent(self, user):
           llm = get_llm_for_backend(settings.PIPES_ASSISTANT_BACKEND)
-          tools = [
-              Tool(
-                  name="search_projects",
-                  func=lambda q: search_projects(user, q),
-                  description="Search projects the user has access to. Input: search query string.",
-              ),
-              Tool(
-                  name="get_project_detail",
-                  func=lambda name_or_pk: get_project_detail(user, name_or_pk),
-                  description="Get full details and hierarchy of a project. Input: project name or pk.",
-              ),
-              Tool(
-                  name="search_catalog",
-                  func=lambda q: search_catalog(user, q),
-                  description="Search the curated model catalog. Input: search query string.",
-              ),
-              Tool(
-                  name="search_docs",
-                  func=lambda q: search_docs(user, q),
-                  description="Search PIPES documentation pages. Input: search query string.",
-              ),
-              Tool(
-                  name="search_config_records",
-                  func=lambda q: search_config_records(user, q),
-                  description="Search config records the user has access to. Input: search query string.",
-              ),
-          ]
-          prompt = ChatPromptTemplate.from_messages([
-              ("system", (
-                  "You are the PIPES AI Assistant. PIPES is a pipeline management platform "
-                  "for integrated modeling teams. Help users find information about their "
-                  "projects, runs, models, datasets, catalog entries, docs, and config records. "
-                  "When you reference a page, include its relative URL (e.g. /project/42/overview/) "
-                  "so users can click through. Be concise."
-              )),
-              ("human", "{input}"),
-              MessagesPlaceholder(variable_name="agent_scratchpad"),
-          ])
-          agent = create_tool_calling_agent(llm, tools, prompt)
-          return AgentExecutor(agent=agent, tools=tools, verbose=False)
+
+          @tool
+          def search_projects(query: str) -> str:
+              """Search projects the user has access to by name or keyword."""
+              return _search_projects(user, query)
+
+          @tool
+          def get_project_detail(project_name_or_pk: str) -> str:
+              """Get full details and hierarchy of a project by name or pk."""
+              return _get_project_detail(user, project_name_or_pk)
+
+          @tool
+          def search_catalog(query: str) -> str:
+              """Search the curated model catalog by name or keyword."""
+              return _search_catalog(user, query)
+
+          @tool
+          def search_docs(query: str) -> str:
+              """Search PIPES documentation pages by keyword."""
+              return _search_docs(user, query)
+
+          @tool
+          def search_config_records(query: str) -> str:
+              """Search config records the user has access to by name."""
+              return _search_config_records(user, query)
+
+          return create_agent(
+              model=llm,
+              tools=[search_projects, get_project_detail, search_catalog, search_docs, search_config_records],
+              system_prompt=SYSTEM_PROMPT,
+          )
   ```
 
 - [ ] **Step 4: Run consumer tests**

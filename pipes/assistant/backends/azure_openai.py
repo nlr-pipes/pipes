@@ -8,5 +8,4 @@ def get_llm():
         api_key=settings.AZURE_OPENAI_API_KEY,
         azure_deployment=settings.AZURE_OPENAI_DEPLOYMENT_NAME,
         api_version=settings.AZURE_OPENAI_API_VERSION,
-        streaming=True,
     )
