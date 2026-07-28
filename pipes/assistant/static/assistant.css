@@ -162,13 +162,13 @@
 
 #assistant-input:focus {
   outline: none;
-  border-color: #86b7fe;
-  box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+  border-color: #0079C2;
+  box-shadow: 0 0 0 0.2rem rgba(0, 121, 194, 0.25);
 }
 
 #assistant-send {
   align-self: flex-end;
-  background: #0d6efd;
+  background: #0079C2;
   color: #fff;
   border: none;
   border-radius: 6px;
@@ -182,5 +182,5 @@
 }
 
 #assistant-send:hover {
-  background: #0b5ed7;
+  background: #005f99;
 }
