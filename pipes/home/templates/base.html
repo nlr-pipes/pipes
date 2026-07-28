@@ -757,41 +757,49 @@
 
     <script>
       (function () {
-        const handle = document.getElementById('assistant-resize-handle');
-        const panel = document.getElementById('assistant-panel');
+        var handle = document.getElementById('assistant-resize-handle');
+        var panel = document.getElementById('assistant-panel');
         if (!handle || !panel) return;
-        let isResizing = false;
-        let startX = 0;
-        let startWidth = 0;
+
+        var dragging = false;
+        var startX, startY, startW, startH, startTop;
 
         handle.addEventListener('mousedown', function (e) {
-          isResizing = true;
-          startX = e.clientX;
-          startWidth = panel.offsetWidth;
+          dragging = true;
+          startX   = e.clientX;
+          startY   = e.clientY;
+          startW   = panel.offsetWidth;
+          startH   = panel.offsetHeight;
+          startTop = parseInt(panel.style.top || getComputedStyle(panel).top, 10);
           handle.classList.add('resizing');
-          panel.classList.add('resizing');
-          document.body.style.cursor = 'col-resize';
+          document.body.style.cursor = 'nwse-resize';
           document.body.style.userSelect = 'none';
           e.preventDefault();
+          e.stopPropagation();
         });
 
         document.addEventListener('mousemove', function (e) {
-          if (!isResizing) return;
-          // Panel is right-anchored: dragging left increases width
-          const newWidth = startWidth + (startX - e.clientX);
-          if (newWidth >= 280 && newWidth <= 800) {
-            panel.style.width = newWidth + 'px';
+          if (!dragging) return;
+          var dx = startX - e.clientX;   /* positive = dragged left  → wider  */
+          var dy = startY - e.clientY;   /* positive = dragged up    → taller */
+          var newW = startW + dx;
+          var newH = startH + dy;
+          var newTop = startTop - dy;
+          if (newW >= 300 && newW <= 900) {
+            panel.style.width = newW + 'px';
+          }
+          if (newH >= 200 && newTop >= 60) {
+            panel.style.height = newH + 'px';
+            panel.style.top = newTop + 'px';
           }
         });
 
         document.addEventListener('mouseup', function () {
-          if (isResizing) {
-            isResizing = false;
-            handle.classList.remove('resizing');
-            panel.classList.remove('resizing');
-            document.body.style.cursor = '';
-            document.body.style.userSelect = '';
-          }
+          if (!dragging) return;
+          dragging = false;
+          handle.classList.remove('resizing');
+          document.body.style.cursor = '';
+          document.body.style.userSelect = '';
         });
       })();
     </script>
