@@ -43,3 +43,16 @@ WAGTAILADMIN_BASE_URL = "http://127.0.0.1:8000"
 # Disable Cross-Origin-Opener-Policy header for development
 # See https://docs.djangoproject.com/en/stable/ref/settings/#secure-cross-origin-opener-policy
 SECURE_CROSS_ORIGIN_OPENER_POLICY = None
+
+# Use plain (non-manifest) static storage locally so static file edits are served
+# immediately without needing to re-run collectstatic or restart the server.
+STORAGES["default"]["BACKEND"] = "django.core.files.storage.FileSystemStorage"
+STORAGES["staticfiles"]["BACKEND"] = "django.contrib.staticfiles.storage.StaticFilesStorage"
+
+# Disable the cached template loader so HTML/template edits are visible on the
+# next browser refresh without a server restart.
+TEMPLATES[0]["APP_DIRS"] = False
+TEMPLATES[0]["OPTIONS"]["loaders"] = [
+    "django.template.loaders.filesystem.Loader",
+    "django.template.loaders.app_directories.Loader",
+]
