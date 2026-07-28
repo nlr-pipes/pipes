@@ -18,6 +18,7 @@
     <link href="{% static 'css/base.css' %}?v=12" rel="stylesheet" />
     <link href="{% static 'css/docs.css' %}" rel="stylesheet" />
     <link href="{% static 'vendor/highlight/styles/atom-one-light.min.css' %}" rel="stylesheet" />
+    <link rel="stylesheet" href="{% static 'assistant.css' %}">
     {% block extra_styles %}
     {% endblock extra_styles %}
     <script>
@@ -77,7 +78,7 @@
         <div class="container-fluid">
           {% block sub_nav %}{% endblock sub_nav %}
           {% if request.user.is_authenticated and not hide_family_switcher %}
-          <div class="ms-auto d-flex align-items-center">
+          <div class="ms-auto d-flex align-items-center gap-1">
             <div class="dropdown">
               <button class="btn btn-sm d-flex align-items-center gap-2 px-2 py-1"
                       style="font-size:0.8rem; background:transparent;"
@@ -115,6 +116,13 @@
                 {% endfor %}
               </ul>
             </div>
+            <button
+              id="assistant-toggle"
+              aria-label="Toggle AI Assistant"
+              @click="$dispatch('assistant:toggle')"
+              title="AI Assistant">
+              <i class="fa-solid fa-robot"></i>
+            </button>
           </div>
           {% endif %}
         </div>
@@ -645,5 +653,101 @@
     </script>
     {% block extra_scripts %}
     {% endblock extra_scripts %}
+
+    <!-- AI Assistant Panel -->
+    <div
+      id="assistant-panel"
+      x-data="{
+        open: false,
+        messages: [],
+        input: '',
+        ws: null,
+        currentBuffer: '',
+        init() {
+          window.addEventListener('assistant:toggle', () => {
+            this.open = !this.open;
+            if (this.open) this.$nextTick(() => this.connect());
+          });
+        },
+        connect() {
+          if (this.ws && this.ws.readyState === WebSocket.OPEN) return;
+          const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+          this.ws = new WebSocket(proto + '://' + location.host + '/ws/chatbot/');
+          this.ws.onmessage = (e) => {
+            const frame = JSON.parse(e.data);
+            if (frame.type === 'token') {
+              this.currentBuffer += frame.content;
+              if (this.messages.length && this.messages[this.messages.length-1].role === 'assistant') {
+                this.messages[this.messages.length-1].text = this.currentBuffer;
+              } else {
+                this.messages.push({ role: 'assistant', text: this.currentBuffer });
+              }
+              this.$nextTick(() => {
+                const el = this.$refs.messages;
+                if (el) el.scrollTop = el.scrollHeight;
+              });
+            } else if (frame.type === 'done') {
+              this.currentBuffer = '';
+            } else if (frame.type === 'error') {
+              this.messages.push({ role: 'error', text: frame.content });
+              this.currentBuffer = '';
+            }
+          };
+          this.ws.onerror = () => {
+            this.messages.push({ role: 'error', text: 'Connection error. Please try again.' });
+          };
+        },
+        send() {
+          const msg = this.input.trim();
+          if (!msg) return;
+          this.messages.push({ role: 'user', text: msg });
+          this.input = '';
+          this.$nextTick(() => {
+            const el = this.$refs.messages;
+            if (el) el.scrollTop = el.scrollHeight;
+          });
+          this.connect();
+          if (this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({ message: msg }));
+          } else {
+            this.ws.addEventListener('open', () => {
+              this.ws.send(JSON.stringify({ message: msg }));
+            }, { once: true });
+          }
+        }
+      }"
+      :class="{ 'assistant-panel-open': open }"
+      x-show="true">
+      <div id="assistant-panel-inner">
+        <div id="assistant-header">
+          <span>AI Assistant</span>
+          <button @click="open = false" aria-label="Close AI Assistant">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div id="assistant-messages" x-ref="messages">
+          <template x-for="(msg, idx) in messages" :key="idx">
+            <div :class="'assistant-msg assistant-msg--' + msg.role">
+              <span x-html="msg.text.replace(/(https?:\/\/[^\s]+|\/[\w\-\/]+\/)/g, '<a href=&quot;$1&quot;>$1</a>')"></span>
+            </div>
+          </template>
+          <div x-show="messages.length === 0" class="assistant-empty">
+            Ask me anything about your projects, catalog, or docs.
+          </div>
+        </div>
+        <div id="assistant-input-row">
+          <textarea
+            id="assistant-input"
+            x-model="input"
+            placeholder="Ask a question..."
+            rows="2"
+            @keydown.enter.prevent="$event.shiftKey ? input += '\n' : send()">
+          </textarea>
+          <button id="assistant-send" @click="send()">
+            <i class="fa-solid fa-paper-plane"></i>
+          </button>
+        </div>
+      </div>
+    </div>
   </body>
 </html>
