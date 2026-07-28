@@ -64,13 +64,3 @@ STORAGES["staticfiles"]["BACKEND"] = "django.contrib.staticfiles.storage.Manifes
 # Set a secure Cross-Origin-Opener-Policy for production
 # See https://docs.djangoproject.com/en/stable/ref/settings/#secure-cross-origin-opener-policy
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
-
-# Django Channels — Redis required in production (InMemoryChannelLayer is single-process only)
-CHANNEL_LAYERS = {
-    "default": {
-        "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {
-            "hosts": [os.environ.get("REDIS_URL", "redis://redis:6379")],
-        },
-    }
-}

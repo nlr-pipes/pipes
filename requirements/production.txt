@@ -1,2 +1,1 @@
 -r ./base.txt
-channels-redis==4.2.1
