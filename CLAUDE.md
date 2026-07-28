@@ -60,6 +60,14 @@ pipes/
 │   │
 │   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; `sync_roles` command; access-left-sidebar.html
 │   ├── accounts/               # User model, login/logout/register views, email backend, InternalAuthBackend + CognitoAuthBackend; Cognito views: CognitoRegisterView (sign_up), CognitoRegisterConfirmView (confirm_sign_up + resend), CognitoPasswordChangeView, CognitoLogoutView; URL router functions dispatch to Cognito or Django view based on PIPES_AUTH_BACKEND at request time
+│   ├── assistant/              # AI assistant: WebSocket consumer, LangChain agent, RBAC-scoped tools
+│   │   ├── backends/           # LLM backend factory (PIPES_ASSISTANT_BACKEND); azure_openai.py
+│   │   ├── consumers/          # ChatbotWebsocketConsumer (AsyncWebsocketConsumer, LangChain 1.3 streaming)
+│   │   ├── static/css/         # assistant.css
+│   │   ├── templates/          # chatbot.html
+│   │   ├── tests/              # test_backends.py, test_tools.py, test_consumer.py
+│   │   ├── tools/              # search_projects, get_project_detail, search_catalog, search_docs, search_config_records
+│   │   └── urls.py             # HTTP URL patterns
 │   │   └── views/
 │   │       ├── cognito/        # CognitoRegisterView, CognitoRegisterConfirmView, CognitoPasswordChangeView, CognitoLogoutView
 │   │       └── internal/       # LogoutView, PasswordChangeView, RegisterView, RegisterConfirmView (LoginView stays at views/ root — shared by both backends)

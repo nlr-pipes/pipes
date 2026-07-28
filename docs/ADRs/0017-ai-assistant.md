@@ -21,7 +21,7 @@ Add an AI assistant to PIPES as a full-page-height side panel independent of the
 docs right sidebar. The assistant uses:
 
 - **Django Channels WebSocket** for real-time token streaming
-- **LangChain `AgentExecutor`** with `AzureChatOpenAI` as the LLM
+- **LangChain `create_agent`** with `AzureChatOpenAI` as the LLM
 - **Five RBAC-scoped read-only tools** (projects, catalog, docs, config records, project detail)
 - **Alpine.js** for panel open/close state in `base.html`
 
@@ -66,7 +66,7 @@ configured via: `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`,
 
 ### LangChain agent
 
-`AgentExecutor` built with the LLM from the backend factory. Stateless per message — no
+Agent built with `create_agent(model, tools, system_prompt)` from the backend factory. Stateless per message — no
 `ConversationBufferMemory`.
 
 ### Tools (`pipes/assistant/tools/`)
