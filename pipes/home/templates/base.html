@@ -670,7 +670,7 @@
           });
         },
         connect() {
-          if (this.ws && this.ws.readyState === WebSocket.OPEN) return;
+          if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) return;
           const proto = location.protocol === 'https:' ? 'wss' : 'ws';
           this.ws = new WebSocket(proto + '://' + location.host + '/ws/chatbot/');
           this.ws.onmessage = (e) => {
@@ -716,8 +716,7 @@
           }
         }
       }"
-      :class="{ 'assistant-panel-open': open }"
-      x-show="true">
+      :class="{ 'assistant-panel-open': open }">
       <div id="assistant-panel-inner">
         <div id="assistant-header">
           <span>AI Assistant</span>
@@ -728,7 +727,8 @@
         <div id="assistant-messages" x-ref="messages">
           <template x-for="(msg, idx) in messages" :key="idx">
             <div :class="'assistant-msg assistant-msg--' + msg.role">
-              <span x-html="msg.text.replace(/(https?:\/\/[^\s]+|\/[\w\-\/]+\/)/g, '<a href=&quot;$1&quot;>$1</a>')"></span>
+              <span x-if="msg.role === 'assistant'" x-html="msg.text.replace(/(https?:\/\/[^\s]+|\/[\w\-\/]+\/)/g, '<a href=&quot;$1&quot;>$1</a>')"></span>
+              <span x-if="msg.role !== 'assistant'" x-text="msg.text"></span>
             </div>
           </template>
           <div x-show="messages.length === 0" class="assistant-empty">
