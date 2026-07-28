@@ -745,7 +745,7 @@
             id="assistant-input"
             x-model="input"
             placeholder="Ask a question..."
-            rows="2"
+            rows="4"
             @keydown.enter.prevent="$event.shiftKey ? input += '\n' : send()">
           </textarea>
           <button id="assistant-send" @click="send()">
