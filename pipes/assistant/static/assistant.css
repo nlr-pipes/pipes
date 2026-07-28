@@ -11,7 +11,7 @@
   position: fixed;
   top: 130px;
   right: 0;
-  height: calc(100vh - 130px);
+  height: calc(100vh - 300px);
   width: 380px;
   background: #fff;
   border-left: 1px solid #dee2e6;
