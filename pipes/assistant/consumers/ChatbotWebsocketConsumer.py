@@ -7,11 +7,6 @@ from langchain.agents import create_agent
 from langchain.tools import tool
 
 from pipes.assistant.backends.factory import get_llm_for_backend
-from pipes.assistant.tools.catalog import search_catalog as _search_catalog
-from pipes.assistant.tools.config_records import search_config_records as _search_config_records
-from pipes.assistant.tools.docs import search_docs as _search_docs
-from pipes.assistant.tools.projects import get_project_detail as _get_project_detail
-from pipes.assistant.tools.projects import search_projects as _search_projects
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +21,12 @@ SYSTEM_PROMPT = (
 
 def _get_executor(user):
     """Build and return a LangChain agent for the given user (stateless, per-request)."""
+    from pipes.assistant.tools.catalog import search_catalog as _search_catalog
+    from pipes.assistant.tools.config_records import search_config_records as _search_config_records
+    from pipes.assistant.tools.docs import search_docs as _search_docs
+    from pipes.assistant.tools.projects import get_project_detail as _get_project_detail
+    from pipes.assistant.tools.projects import search_projects as _search_projects
+
     llm = get_llm_for_backend(settings.PIPES_ASSISTANT_BACKEND)
 
     @tool

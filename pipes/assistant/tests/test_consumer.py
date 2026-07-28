@@ -1,67 +1,68 @@
 import json
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
-from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import AnonymousUser, User
-from django.test import TransactionTestCase
-
-from pipes.asgi import application
+from django.test import TestCase
 
 
-class ChatbotConsumerTest(TransactionTestCase):
+def make_consumer(user):
+    from pipes.assistant.consumers.ChatbotWebsocketConsumer import ChatbotWebsocketConsumer
+    consumer = ChatbotWebsocketConsumer()
+    consumer.scope = {"user": user}
+    consumer.send = AsyncMock()
+    consumer.accept = AsyncMock()
+    consumer.close = AsyncMock()
+    return consumer
 
-    async def _make_communicator(self, user=None):
-        communicator = WebsocketCommunicator(application, "/ws/chatbot/")
-        if user:
-            communicator.scope["user"] = user
-        else:
-            communicator.scope["user"] = AnonymousUser()
-        return communicator
+
+class ChatbotConsumerTest(TestCase):
 
     async def test_anonymous_user_rejected(self):
-        communicator = await self._make_communicator(user=None)
-        connected, _ = await communicator.connect()
-        self.assertFalse(connected)
+        consumer = make_consumer(AnonymousUser())
+        await consumer.connect()
+        consumer.close.assert_awaited_once_with(code=4003)
+        consumer.accept.assert_not_awaited()
+
+    async def test_authenticated_user_accepted(self):
+        user = await User.objects.acreate(username='ws_user', password='pass')
+        consumer = make_consumer(user)
+        await consumer.connect()
+        consumer.accept.assert_awaited_once()
 
     async def test_sends_token_and_done_frames(self):
-        user = await User.objects.acreate(username='ws_user', password='pass')
-        communicator = await self._make_communicator(user=user)
+        user = await User.objects.acreate(username='ws_user2', password='pass')
+        consumer = make_consumer(user)
+        await consumer.connect()
 
-        async def fake_astream_events(input_, config=None, version=None):
-            yield {"event": "on_chat_model_stream", "data": {"chunk": MagicMock(content="Hello")}}
+        async def fake_astream_events(input_, version=None):
+            chunk = MagicMock()
+            chunk.content = "Hello"
+            yield {"event": "on_chat_model_stream", "data": {"chunk": chunk}}
 
-        with patch(
-            'pipes.assistant.consumers.ChatbotWebsocketConsumer._get_executor',
-        ) as mock_get:
-            mock_executor = MagicMock()
-            mock_executor.astream_events = fake_astream_events
-            mock_get.return_value = mock_executor
-            connected, _ = await communicator.connect()
-            self.assertTrue(connected)
-            await communicator.send_json_to({"message": "hi"})
-            token_frame = await communicator.receive_json_from()
-            self.assertEqual(token_frame["type"], "token")
-            self.assertEqual(token_frame["content"], "Hello")
-            done_frame = await communicator.receive_json_from()
-            self.assertEqual(done_frame["type"], "done")
-        await communicator.disconnect()
+        mock_agent = MagicMock()
+        mock_agent.astream_events = fake_astream_events
+
+        with patch('pipes.assistant.consumers.ChatbotWebsocketConsumer._get_executor', return_value=mock_agent):
+            await consumer.receive(text_data=json.dumps({"message": "hi"}))
+
+        sent = [json.loads(call.kwargs['text_data']) for call in consumer.send.call_args_list]
+        self.assertEqual(sent[0], {"type": "token", "content": "Hello"})
+        self.assertEqual(sent[1], {"type": "done"})
 
     async def test_sends_error_frame_on_exception(self):
         user = await User.objects.acreate(username='ws_err_user', password='pass')
-        communicator = await self._make_communicator(user=user)
+        consumer = make_consumer(user)
+        await consumer.connect()
 
-        async def failing_astream_events(input_, config=None, version=None):
+        async def failing_astream_events(input_, version=None):
             raise RuntimeError("LLM unavailable")
-            yield  # make it a generator
+            yield
 
-        with patch(
-            'pipes.assistant.consumers.ChatbotWebsocketConsumer._get_executor',
-        ) as mock_get:
-            mock_executor = MagicMock()
-            mock_executor.astream_events = failing_astream_events
-            mock_get.return_value = mock_executor
-            connected, _ = await communicator.connect()
-            await communicator.send_json_to({"message": "hi"})
-            frame = await communicator.receive_json_from()
-            self.assertEqual(frame["type"], "error")
-        await communicator.disconnect()
+        mock_agent = MagicMock()
+        mock_agent.astream_events = failing_astream_events
+
+        with patch('pipes.assistant.consumers.ChatbotWebsocketConsumer._get_executor', return_value=mock_agent):
+            await consumer.receive(text_data=json.dumps({"message": "hi"}))
+
+        sent = [json.loads(call.kwargs['text_data']) for call in consumer.send.call_args_list]
+        self.assertEqual(sent[0]["type"], "error")
