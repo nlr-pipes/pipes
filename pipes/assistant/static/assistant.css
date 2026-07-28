@@ -27,6 +27,21 @@
   transform: translateX(0);
 }
 
+#assistant-resize-handle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 5px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 10;
+}
+
+#assistant-resize-handle:hover,
+#assistant-resize-handle.resizing {
+  background: rgba(13, 110, 253, 0.15);
+}
+
 #assistant-panel-inner {
   display: flex;
   flex-direction: column;

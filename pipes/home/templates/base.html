@@ -664,12 +664,6 @@
         ws: null,
         currentBuffer: '',
         init() {
-          const subNav = document.querySelector('nav.navbar + nav.navbar');
-          if (subNav) {
-            const bottom = subNav.getBoundingClientRect().bottom + window.scrollY;
-            this.$el.style.top = bottom + 'px';
-            this.$el.style.height = 'calc(100vh - ' + bottom + 'px)';
-          }
           window.addEventListener('assistant:toggle', () => {
             this.open = !this.open;
             if (this.open) this.$nextTick(() => this.connect());
@@ -723,6 +717,7 @@
         }
       }"
       :class="{ 'assistant-panel-open': open }">
+      <div id="assistant-resize-handle"></div>
       <div id="assistant-panel-inner">
         <div id="assistant-header">
           <span>AI Assistant</span>
@@ -759,5 +754,40 @@
         </div>
       </div>
     </div>
+
+    <script>
+      (function () {
+        const handle = document.getElementById('assistant-resize-handle');
+        const panel = document.getElementById('assistant-panel');
+        if (!handle || !panel) return;
+        let isResizing = false;
+        let startX = 0;
+        let startWidth = 0;
+        handle.addEventListener('mousedown', function (e) {
+          isResizing = true;
+          startX = e.clientX;
+          startWidth = panel.offsetWidth;
+          handle.classList.add('resizing');
+          document.body.style.cursor = 'col-resize';
+          document.body.style.userSelect = 'none';
+          e.preventDefault();
+        });
+        document.addEventListener('mousemove', function (e) {
+          if (!isResizing) return;
+          const newWidth = startWidth + (startX - e.clientX);
+          if (newWidth >= 280 && newWidth <= 800) {
+            panel.style.width = newWidth + 'px';
+          }
+        });
+        document.addEventListener('mouseup', function () {
+          if (isResizing) {
+            isResizing = false;
+            handle.classList.remove('resizing');
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+          }
+        });
+      })();
+    </script>
   </body>
 </html>
