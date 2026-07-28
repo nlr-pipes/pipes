@@ -27,54 +27,34 @@
   transform: translateX(0);
 }
 
-/* Corner drag handle — top-left corner */
+/* Corner drag handle — top-left 20×20px, nwse-resize cursor */
 #assistant-resize-handle {
   position: absolute;
   top: 0;
   left: 0;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   cursor: nwse-resize;
   z-index: 10;
-  background: #e9ecef;
-  border-bottom-right-radius: 6px;
+  background: transparent;
 }
 
-#assistant-resize-handle::before,
 #assistant-resize-handle::after {
   content: '';
   position: absolute;
-  background: #6c757d;
-  border-radius: 2px;
-  transition: background 0.15s;
+  top: 4px;
+  left: 4px;
+  width: 10px;
+  height: 10px;
+  border-top: 2px solid #ced4da;
+  border-left: 2px solid #ced4da;
+  border-radius: 1px;
+  transition: border-color 0.15s;
 }
 
-/* Horizontal bar of the L-bracket */
-#assistant-resize-handle::before {
-  top: 5px;
-  left: 5px;
-  width: 12px;
-  height: 3px;
-}
-
-/* Vertical bar of the L-bracket */
-#assistant-resize-handle::after {
-  top: 5px;
-  left: 5px;
-  width: 3px;
-  height: 12px;
-}
-
-#assistant-resize-handle:hover,
-#assistant-resize-handle.resizing {
-  background: #0d6efd;
-}
-
-#assistant-resize-handle:hover::before,
 #assistant-resize-handle:hover::after,
-#assistant-resize-handle.resizing::before,
 #assistant-resize-handle.resizing::after {
-  background: #fff;
+  border-color: #0d6efd;
 }
 
 #assistant-panel-inner {
@@ -161,7 +141,8 @@
 
 #assistant-input-row {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   padding: 10px 12px;
   border-top: 1px solid #dee2e6;
   background: #f8f9fa;
@@ -169,13 +150,14 @@
 }
 
 #assistant-input {
-  flex: 1;
+  width: 100%;
   resize: none;
   border: 1px solid #ced4da;
   border-radius: 6px;
-  padding: 6px 10px;
+  padding: 8px 10px;
   font-size: 0.875rem;
-  line-height: 1.4;
+  line-height: 1.5;
+  box-sizing: border-box;
 }
 
 #assistant-input:focus {
@@ -185,14 +167,18 @@
 }
 
 #assistant-send {
+  align-self: flex-end;
   background: #0d6efd;
   color: #fff;
   border: none;
   border-radius: 6px;
-  padding: 6px 12px;
+  padding: 6px 16px;
   cursor: pointer;
   font-size: 0.875rem;
-  align-self: flex-end;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 #assistant-send:hover {
