@@ -14,14 +14,12 @@
   height: calc(100vh - 200px);
   width: 480px;
   background: #fff;
-  border-left: 1px solid #dee2e6;
   box-shadow: -2px 0 12px rgba(0,0,0,0.12);
   z-index: 1050;
   display: flex;
   flex-direction: row;
   transform: translateX(100%);
   transition: transform 0.25s ease;
-  overflow: visible;
 }
 
 #assistant-panel.assistant-panel-open {
@@ -29,39 +27,41 @@
 }
 
 #assistant-resize-handle {
-  position: absolute;
-  left: -8px;
-  top: 0;
+  flex-shrink: 0;
   width: 8px;
-  height: 100%;
   cursor: col-resize;
-  background: transparent;
-  z-index: 1060;
+  background: #f0f0f0;
+  border-left: 1px solid #dee2e6;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: background 0.15s;
 }
 
 #assistant-resize-handle::before {
   content: '';
   display: block;
-  width: 3px;
+  width: 2px;
   height: 40px;
-  background: #d0d0d0;
+  background: #b0b0b0;
   border-radius: 2px;
-  transition: background 0.2s;
+}
+
+#assistant-resize-handle:hover,
+#assistant-resize-handle.resizing {
+  background: #dde8ff;
 }
 
 #assistant-resize-handle:hover::before,
 #assistant-resize-handle.resizing::before {
   background: #0d6efd;
-  height: 60px;
 }
 
 #assistant-panel-inner {
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-width: 0;
   overflow: hidden;
 }
 
