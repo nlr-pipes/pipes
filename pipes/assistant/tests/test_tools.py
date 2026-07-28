@@ -79,3 +79,68 @@ class GetProjectDetailToolTest(TestCase):
         EntityRelationship.objects.create(source=self.project, target=run, label='runs')
         result = get_project_detail(self.user, 'Beta Project')
         self.assertIn('Run 1', result)
+
+
+from pipes.catalog.models import Catalog, CatalogItem
+
+
+class SearchCatalogToolTest(TestCase):
+    def setUp(self):
+        Family.objects.get_or_create(name='default', defaults={'display_name': 'Default'})
+        self.user = User.objects.create_user(username='cu', password='pass')
+        self.entity = make_entity('default', 'catalog_model', 'ToolA', self.user)
+        self.catalog = Catalog.objects.create(name='Main', is_public=True)
+        self.item = CatalogItem.objects.create(
+            entity=self.entity,
+            entity_version=self.entity.current_version,
+            status='curated',
+        )
+        self.catalog.items.add(self.item)
+
+    def test_returns_curated_item(self):
+        from pipes.assistant.tools.catalog import search_catalog
+        result = search_catalog(self.user, 'ToolA', kind='catalog_model')
+        self.assertIn('ToolA', result)
+
+    def test_empty_when_no_results(self):
+        from pipes.assistant.tools.catalog import search_catalog
+        result = search_catalog(self.user, 'NoSuchTool', kind='catalog_model')
+        self.assertIn('No', result)
+
+
+class SearchDocsToolTest(TestCase):
+    def test_empty_when_no_pages(self):
+        from pipes.assistant.tools.docs import search_docs
+        user = User.objects.create_user(username='du', password='pass')
+        result = search_docs(user, 'nonexistent topic xyz')
+        self.assertIn('No', result)
+
+
+class SearchConfigRecordsToolTest(TestCase):
+    def setUp(self):
+        Family.objects.get_or_create(name='default', defaults={'display_name': 'Default'})
+        self.user = User.objects.create_user(username='cr_user', password='pass')
+        self.project = make_entity('default', 'project', 'Config Project', self.user)
+        bind_user(self.user, self.project)
+
+    def test_returns_accessible_config(self):
+        from pipes.assistant.tools.config_records import search_config_records
+        from pipes.config.models import ConfigRecord
+        cfg = ConfigRecord.objects.create(
+            family='default', name='my-config',
+            status='DRAFT', format='TOML', anchor=self.project,
+        )
+        result = search_config_records(self.user, 'my-config')
+        self.assertIn('my-config', result)
+
+    def test_excludes_inaccessible_config(self):
+        from pipes.assistant.tools.config_records import search_config_records
+        from pipes.config.models import ConfigRecord
+        other_project = make_entity('default', 'project', 'Other Project')
+        ConfigRecord.objects.create(
+            family='default', name='other-config',
+            status='DRAFT', format='TOML', anchor=other_project,
+        )
+        other_user = User.objects.create_user(username='nobody', password='pass')
+        result = search_config_records(other_user, 'other-config')
+        self.assertIn('No', result)
