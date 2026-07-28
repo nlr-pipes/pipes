@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     # Custom apps
     "pipes.access",
     "pipes.accounts",
+    "pipes.assistant",
     "pipes.catalog",
     "pipes.config",
     "pipes.docs",
@@ -90,8 +91,8 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "pipes.wsgi.application"
-# ASGI_APPLICATION = "pipes.asgi.application"
+# WSGI_APPLICATION = "pipes.wsgi.application"
+ASGI_APPLICATION = "pipes.asgi.application"
 
 
 # Database
@@ -295,6 +296,22 @@ EMAIL_BACKEND = "django_ses.SESBackend"
 AWS_SES_REGION_NAME = os.environ.get("AWS_SES_REGION_NAME", "us-west-2")
 AWS_SES_REGION_ENDPOINT = f"email.{AWS_SES_REGION_NAME}.amazonaws.com"
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL")
+
+# AI Assistant
+PIPES_ASSISTANT_BACKEND = os.environ.get("PIPES_ASSISTANT_BACKEND", "AZURE_OPENAI")
+
+# Azure OpenAI backend (used when PIPES_ASSISTANT_BACKEND=AZURE_OPENAI)
+AZURE_OPENAI_ENDPOINT = os.environ.get("AZURE_OPENAI_ENDPOINT", "")
+AZURE_OPENAI_API_KEY = os.environ.get("AZURE_OPENAI_API_KEY", "")
+AZURE_OPENAI_DEPLOYMENT_NAME = os.environ.get("AZURE_OPENAI_DEPLOYMENT_NAME", "")
+AZURE_OPENAI_API_VERSION = os.environ.get("AZURE_OPENAI_API_VERSION", "2024-02-01")
+
+# Django Channels — in-memory layer for dev; swap for Redis in production
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels.layers.InMemoryChannelLayer",
+    }
+}
 
 # Authentication backends
 _AUTH_BACKEND = os.environ.get("PIPES_AUTH_BACKEND", "DJANGO")
