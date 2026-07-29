@@ -619,6 +619,7 @@ footer.gov-site-footer hr {
 
 #right-sidebar-collapse {
   display: none;
+  font-size: 0.875rem;
 }
 
 #right-sidebar.collapsed #right-sidebar-header {
