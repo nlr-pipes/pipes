@@ -12,9 +12,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function rightSidebarUpdateCloseIcon(collapsed) {
     if (!rightSidebarCloseIcon) return;
-    rightSidebarCloseIcon.className = collapsed
-      ? 'fa-solid fa-circle-question'
-      : 'fa-solid fa-angles-right';
+    rightSidebarCloseIcon.className = 'fa-solid fa-circle-question';
   }
 
   function rightSidebarUpdateResizeHandleVisibility() {
