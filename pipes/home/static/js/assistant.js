@@ -36,7 +36,7 @@
 
   function assistantClampPanelToViewport() {
     var top = parseInt(assistantPanel.style.top || getComputedStyle(assistantPanel).top, 10);
-    var minTop = 88;
+    var minTop = 85;
     var maxTop = window.innerHeight - 200;
     top = Math.min(Math.max(top, minTop), maxTop);
     assistantPanel.style.top = top + 'px';
@@ -89,7 +89,7 @@
     if (assistantNewWidth >= 300 && assistantNewWidth <= 1096) {
       assistantPanel.style.width = assistantNewWidth + 'px';
     }
-    if (assistantNewTop >= 88 && assistantNewTop <= window.innerHeight - 200) {
+    if (assistantNewTop >= 85 && assistantNewTop <= window.innerHeight - 200) {
       assistantPanel.style.top    = assistantNewTop + 'px';
       assistantPanel.style.height = (window.innerHeight - assistantNewTop) + 'px';
     }
