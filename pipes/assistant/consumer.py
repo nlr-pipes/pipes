@@ -33,7 +33,9 @@ def _get_agent_executor(user, family='default', family_display='Default', family
     from pipes.assistant.tools.catalog import search_catalog as _search_catalog
     from pipes.assistant.tools.config import search_config_records as _search_config_records
     from pipes.assistant.tools.docs import search_docs as _search_docs
+    from pipes.assistant.tools.myspace import get_model_detail as _get_model_detail
     from pipes.assistant.tools.myspace import get_project_detail as _get_project_detail
+    from pipes.assistant.tools.myspace import get_project_run_detail as _get_project_run_detail
     from pipes.assistant.tools.myspace import search_projects as _search_projects
 
     llm = get_llm_for_backend(settings.PIPES_ASSISTANT_BACKEND)
@@ -57,13 +59,39 @@ def _get_agent_executor(user, family='default', family_display='Default', family
         return _search_projects(user, query, family=family)
 
     @tool(description=(
-        f"Get the full structure of a specific {project_label}: its {project_run_label}s and {model_label}s. "
-        f"Use when the user names a specific {project_label} and wants to explore it (e.g. "
-        f"'show me {project_label} X', 'what {project_run_label}s does X have', 'tell me about X'). "
+        f"Get the full details of a specific {project_label}: its metadata (owner, description, dates, "
+        f"assumptions, requirements, scenarios, milestones) plus its {project_run_label}s and {model_label}s "
+        f"with their own metadata. "
+        f"Use whenever the user asks anything about a specific {project_label} — who owns it, what it is about, "
+        f"its schedule, its structure, its {project_run_label}s, or its {model_label}s "
+        f"(e.g. 'tell me about {project_label} X', 'who owns X', 'describe X', "
+        f"'what {project_run_label}s does X have', 'what {model_label}s are in X'). "
         f"Pass the {project_label} name or its identifier."
     ))
     def get_project_detail(project_name_or_pk: str) -> str:
         return _get_project_detail(user, project_name_or_pk, family=family)
+
+    @tool(description=(
+        f"Get the full details of a specific {project_run_label}: its metadata (description, dates, "
+        f"assumptions, requirements, scenarios, topology) plus its {model_label}s with their own metadata. "
+        f"Use when the user asks anything about a specific {project_run_label} — what it is, its schedule, "
+        f"its {model_label}s, or its configuration "
+        f"(e.g. 'tell me about run X', 'what {model_label}s are in run X', 'describe run X'). "
+        f"Pass the {project_run_label} name or its identifier."
+    ))
+    def get_project_run_detail(run_name_or_pk: str) -> str:
+        return _get_project_run_detail(user, run_name_or_pk, family=family)
+
+    @tool(description=(
+        f"Get the full details of a specific {model_label}: its metadata (type, description, team, "
+        f"dates, assumptions, requirements, scenarios) plus its {model_run_label}s with their metadata. "
+        f"Use when the user asks anything about a specific {model_label} — what it does, who owns it, "
+        f"its schedule, its {model_run_label}s, or its configuration "
+        f"(e.g. 'tell me about model X', 'describe model X', 'what runs does model X have'). "
+        f"Pass the {model_label} name or its identifier."
+    ))
+    def get_model_detail(model_name_or_pk: str) -> str:
+        return _get_model_detail(user, model_name_or_pk, family=family)
 
     @tool(description=(
         f"Search the curated {cat_model_label} catalog by name or keyword. "
@@ -107,6 +135,7 @@ def _get_agent_executor(user, family='default', family_display='Default', family
         model=llm,
         tools=[
             search_projects, get_project_detail,
+            get_project_run_detail, get_model_detail,
             search_catalog_models, search_catalog_datasets,
             search_docs, search_config_records,
         ],
