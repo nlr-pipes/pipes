@@ -165,7 +165,10 @@
         {% if not left_sidebar_hidden %}
         <div id="left-sidebar" class="{% if left_sidebar_collapsed %}collapsed{% endif %}" style="min-height: calc(100vh - 470px);">
           <div id="left-sidebar-header">
-            <button id="left-sidebar-close" aria-label="Toggle sidebar">
+            <button id="left-sidebar-menu" aria-label="Toggle sidebar">
+              <i class="fa-solid fa-bars"></i>
+            </button>
+            <button id="left-sidebar-close" aria-label="Collapse sidebar">
               <i id="left-sidebar-close-icon" class="fa-solid fa-angles-left"></i>
             </button>
           </div>

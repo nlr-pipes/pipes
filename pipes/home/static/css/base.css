@@ -379,10 +379,10 @@ footer.gov-site-footer hr {
 #left-sidebar-header {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   width: 100%;
   border: none;
-  padding: 0 0.5rem;
+  padding: 0;
   margin: 0;
   height: 2.5rem;
   box-sizing: border-box;
@@ -390,6 +390,28 @@ footer.gov-site-footer hr {
   top: 0;
   background: #fff;
   z-index: 10;
+}
+
+/* Pin fa-bars to the left edge so it never slides during width transition. */
+#left-sidebar-menu {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  width: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* fa-angles-left hidden when collapsed; shown when expanded. */
+#left-sidebar-header #left-sidebar-close {
+  font-size: 0.875rem;
+}
+
+#left-sidebar.collapsed #left-sidebar-menu {
+  position: static;
+  width: 100%;
 }
 
 #left-sidebar-header button {

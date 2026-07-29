@@ -25,6 +25,7 @@ document.addEventListener('DOMContentLoaded', function () {
   const leftSidebar = document.getElementById('left-sidebar');
   const leftSidebarClose = document.getElementById('left-sidebar-close');
   const leftSidebarCloseIcon = document.getElementById('left-sidebar-close-icon');
+  const leftSidebarMenu = document.getElementById('left-sidebar-menu');
 
   let leftSidebarTooltips = [];
 
@@ -39,14 +40,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function leftSidebarUpdateCloseIcon(collapsed) {
-    if (!leftSidebarCloseIcon) return;
-    if (collapsed) {
-      leftSidebarCloseIcon.classList.remove('fa-angles-left');
-      leftSidebarCloseIcon.classList.add('fa-bars');
-    } else {
-      leftSidebarCloseIcon.classList.remove('fa-bars');
-      leftSidebarCloseIcon.classList.add('fa-angles-left');
-    }
+    if (leftSidebarClose) leftSidebarClose.style.display = collapsed ? 'none' : 'flex';
   }
 
   function setLeftSidebarCollapsed(collapsed) {
@@ -75,10 +69,17 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  if (leftSidebarMenu && leftSidebar) {
+    leftSidebarMenu.addEventListener('click', function (e) {
+      e.preventDefault();
+      setLeftSidebarCollapsed(!leftSidebar.classList.contains('collapsed'));
+    });
+  }
+
   if (leftSidebarClose && leftSidebar) {
     leftSidebarClose.addEventListener('click', function (e) {
       e.preventDefault();
-      setLeftSidebarCollapsed(!leftSidebar.classList.contains('collapsed'));
+      setLeftSidebarCollapsed(true);
     });
   }
 
