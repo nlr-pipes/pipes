@@ -43,13 +43,17 @@
     assistantPanel.style.height = (window.innerHeight - top) + 'px';
   }
 
+  // Expose so Alpine toggle handler can re-clamp every time the panel opens.
+  window.assistantClampPanelToViewport = assistantClampPanelToViewport;
+
   try {
     var assistantSavedGeometry = sessionStorage.getItem('assistant_geometry');
     if (assistantSavedGeometry) {
       var assistantGeometry = JSON.parse(assistantSavedGeometry);
       if (assistantGeometry.width) assistantPanel.style.width = assistantGeometry.width;
+      // Restore top position only — do NOT set height here.
+      // Height will be computed correctly when the panel opens via assistantClampPanelToViewport().
       if (assistantGeometry.top)   assistantPanel.style.top   = assistantGeometry.top;
-      assistantClampPanelToViewport();
     }
   } catch (e) {}
 

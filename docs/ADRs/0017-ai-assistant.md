@@ -1,7 +1,7 @@
 # ADR 0017 — AI Assistant
 
 **Status:** Accepted
-**Updated:** 2026-07-29 (header styling, FAB, sessionStorage, JS split)
+**Updated:** 2026-07-29 (geometry persistence fix — height not saved, re-clamped on open)
 
 ---
 
@@ -45,8 +45,11 @@ FAB vertical position is adjusted by `assistant.js` when the page footer scrolls
 so it never overlaps the footer. The FAB is hidden when the panel is open.
 
 The panel supports drag-resize from the top-left corner handle (`#assistant-resize-handle`);
-width (300–1096 px) and height/top-offset are draggable. Panel geometry (width, height, top)
-is persisted to `sessionStorage` key `assistant_geometry` and restored on the next page load.
+width (300–1096 px) and top-offset are draggable. Panel geometry (width, top) is persisted to
+`sessionStorage` key `assistant_geometry` and restored on the next page load. Height is never
+persisted — it is always computed as `window.innerHeight - top` via `assistantClampPanelToViewport()`
+called each time the panel opens, so it tracks the current viewport even after DevTools open/close,
+window resize, or zoom changes between sessions.
 
 Conversation messages are persisted to `sessionStorage` key `assistant_messages` and restored
 when the panel re-opens on any page. Bot responses are rendered as HTML via `marked.js`

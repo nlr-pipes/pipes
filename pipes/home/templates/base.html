@@ -394,6 +394,7 @@
             );
             if (this.open) {
               this.$nextTick(() => {
+                if (window.assistantClampPanelToViewport) window.assistantClampPanelToViewport();
                 this.connect();
                 const el = this.$refs.messages;
                 if (el) el.scrollTop = el.scrollHeight;
