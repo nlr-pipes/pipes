@@ -1,10 +1,32 @@
-#assistant-toggle {
-  background: none;
+#assistant-fab {
+  position: fixed;
+  bottom: 32px; /* updated by assistant.js when footer is visible */
+  right: 56px;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 24px;
+  background: #0079C2;
+  color: #fff;
   border: none;
   cursor: pointer;
-  padding: 4px 8px;
-  color: inherit;
-  font-size: 1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.22);
+  z-index: 1040;
+  transition: background 0.15s, transform 0.15s;
+  white-space: nowrap;
+}
+
+#assistant-fab i {
+  font-size: 1.1rem;
+}
+
+#assistant-fab:hover {
+  background: #005f99;
+  transform: translateY(-2px);
 }
 
 #assistant-panel {
@@ -72,7 +94,8 @@
   border-bottom: 1px solid #dee2e6;
   font-weight: 600;
   font-size: 0.95rem;
-  background: #f8f9fa;
+  background: #dee2e6;
+  color: #212529;
   flex-shrink: 0;
 }
 
@@ -80,9 +103,29 @@
   background: none;
   border: none;
   cursor: pointer;
-  color: #6c757d;
+  color: #495057;
   font-size: 1rem;
   padding: 2px 4px;
+}
+
+#assistant-close-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #fff !important;
+  color: #495057 !important;
+  border: 1px solid #ced4da !important;
+  border-radius: 6px;
+  padding: 4px 10px !important;
+  font-size: 0.8rem;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+}
+
+#assistant-close-btn:hover {
+  background: #495057 !important;
+  color: #fff !important;
+  border-color: #495057 !important;
 }
 
 #assistant-messages {
@@ -91,7 +134,7 @@
   padding: 12px 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
 }
 
 .assistant-empty {
@@ -102,41 +145,104 @@
 }
 
 .assistant-msg {
-  max-width: 90%;
-  padding: 8px 12px;
-  border-radius: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
   font-size: 0.875rem;
   line-height: 1.5;
-  white-space: pre-wrap;
-  word-break: break-word;
+  width: 100%;
 }
 
-.assistant-msg--user {
-  align-self: flex-end;
-  background: #0d6efd;
+.assistant-msg-icon {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  margin-top: 1px;
+}
+
+.assistant-msg--user .assistant-msg-icon {
+  background: #0079C2;
   color: #fff;
 }
 
-.assistant-msg--assistant {
-  align-self: flex-start;
-  background: #f1f3f5;
+.assistant-msg--assistant .assistant-msg-icon {
+  background: #d1e7dd;
+  color: #0f5132;
+}
+
+.assistant-msg--error .assistant-msg-icon {
+  background: #ffc107;
+  color: #856404;
+}
+
+.assistant-msg-text {
+  flex: 1;
+  padding: 12px 14px;
+  border-radius: 8px;
+  word-break: break-word;
+}
+
+.assistant-msg-text span {
+  white-space: pre-wrap;
+  display: block;
+}
+
+.assistant-msg--user .assistant-msg-text {
+  background: #f8f9fa;
+  color: #212529;
+  border: 1px solid #dee2e6;
+}
+
+.assistant-msg--assistant .assistant-msg-text {
+  background: #f0faf4;
   color: #212529;
 }
 
-.assistant-msg--error {
-  align-self: flex-start;
+.assistant-msg--error .assistant-msg-text {
   background: #fff3cd;
   color: #856404;
   border: 1px solid #ffc107;
 }
 
 .assistant-msg a {
-  color: #0d6efd;
+  color: #0079C2;
   text-decoration: underline;
 }
 
-.assistant-msg--user a {
-  color: #cfe2ff;
+.assistant-msg-text p { margin: 0 0 6px; }
+.assistant-msg-text p:last-child { margin-bottom: 0; }
+.assistant-msg-text ul, .assistant-msg-text ol { margin: 0 0 6px; padding-left: 1.25rem; }
+.assistant-msg-text li { margin-bottom: 2px; }
+.assistant-msg-text code { background: #e9ecef; border-radius: 3px; padding: 1px 4px; font-size: 0.8rem; }
+.assistant-msg-text pre { background: #e9ecef; border-radius: 4px; padding: 8px; overflow-x: auto; margin: 4px 0; }
+
+.assistant-thinking {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 14px;
+}
+
+.assistant-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #0f5132;
+  opacity: 0.4;
+  animation: assistant-bounce 1.2s infinite ease-in-out;
+}
+
+.assistant-dot:nth-child(2) { animation-delay: 0.2s; }
+.assistant-dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes assistant-bounce {
+  0%, 80%, 100% { transform: scale(0.7); opacity: 0.4; }
+  40%            { transform: scale(1.1); opacity: 1; }
 }
 
 #assistant-input-row {

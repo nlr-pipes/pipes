@@ -14,18 +14,19 @@ SYSTEM_PROMPT = (
     "You are the PIPES AI Assistant. PIPES is a pipeline management platform "
     "for integrated modeling teams. Help users find information about their "
     "projects, runs, models, datasets, catalog entries, docs, and config records. "
-    "When you reference a page, include its relative URL (e.g. /project/42/overview/) "
-    "so users can click through. Be concise."
+    "When tools return HTML <a> tags, reproduce them verbatim — do not reformat "
+    "them as markdown links or plain text. Do not include (pk N) in your responses. "
+    "Be concise."
 )
 
 
-def _get_executor(user):
+def _get_agent_executor(user):
     """Build and return a LangChain agent for the given user (stateless, per-request)."""
     from pipes.assistant.tools.catalog import search_catalog as _search_catalog
-    from pipes.assistant.tools.config_records import search_config_records as _search_config_records
+    from pipes.assistant.tools.config import search_config_records as _search_config_records
     from pipes.assistant.tools.docs import search_docs as _search_docs
-    from pipes.assistant.tools.projects import get_project_detail as _get_project_detail
-    from pipes.assistant.tools.projects import search_projects as _search_projects
+    from pipes.assistant.tools.myspace import get_project_detail as _get_project_detail
+    from pipes.assistant.tools.myspace import search_projects as _search_projects
 
     llm = get_llm_for_backend(settings.PIPES_ASSISTANT_BACKEND)
 
@@ -71,7 +72,7 @@ class ChatbotWebsocketConsumer(AsyncWebsocketConsumer):
         await self.accept()
 
     async def disconnect(self, close_code):
-        pass
+        logger.info("AI assistant connection closed")
 
     async def receive(self, text_data):
         user = self.scope["user"]
@@ -84,13 +85,13 @@ class ChatbotWebsocketConsumer(AsyncWebsocketConsumer):
         if not message:
             return
         try:
-            executor = _get_executor(user)
+            agent = _get_agent_executor(user)
         except Exception as exc:
             logger.error("Assistant setup error: %s", exc)
             await self._send_error("The AI assistant is not available. Please contact the system admin.")
             return
         try:
-            async for event in executor.astream_events(
+            async for event in agent.astream_events(
                 {"messages": [("human", message)]}, version="v2"
             ):
                 if event["event"] == "on_chat_model_stream":

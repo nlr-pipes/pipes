@@ -6,7 +6,7 @@ from django.test import TestCase
 
 
 def make_consumer(user):
-    from pipes.assistant.consumers.ChatbotWebsocketConsumer import ChatbotWebsocketConsumer
+    from pipes.assistant.consumers import ChatbotWebsocketConsumer
     consumer = ChatbotWebsocketConsumer()
     consumer.scope = {"user": user}
     consumer.send = AsyncMock()
@@ -42,7 +42,7 @@ class ChatbotConsumerTest(TestCase):
         mock_agent = MagicMock()
         mock_agent.astream_events = fake_astream_events
 
-        with patch('pipes.assistant.consumers.ChatbotWebsocketConsumer._get_executor', return_value=mock_agent):
+        with patch('pipes.assistant.consumers.ChatbotWebsocketConsumer._get_agent_executor', return_value=mock_agent):
             await consumer.receive(text_data=json.dumps({"message": "hi"}))
 
         sent = [json.loads(call.kwargs['text_data']) for call in consumer.send.call_args_list]
@@ -61,7 +61,7 @@ class ChatbotConsumerTest(TestCase):
         mock_agent = MagicMock()
         mock_agent.astream_events = failing_astream_events
 
-        with patch('pipes.assistant.consumers.ChatbotWebsocketConsumer._get_executor', return_value=mock_agent):
+        with patch('pipes.assistant.consumers.ChatbotWebsocketConsumer._get_agent_executor', return_value=mock_agent):
             await consumer.receive(text_data=json.dumps({"message": "hi"}))
 
         sent = [json.loads(call.kwargs['text_data']) for call in consumer.send.call_args_list]

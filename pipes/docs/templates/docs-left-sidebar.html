@@ -3,7 +3,7 @@
 <div class="p-2 small">
 
   {# FullDoc Links #}
-  <ul class="nav nav-pills flex-column" id="left-sidebar-items">
+  <ul class="nav nav-pills flex-column" id="left-sidebar-items" data-reorder-url="{% url 'docs:left_item_reorder' %}">
     {% include "partials/left-sidebar-items.html" with menuitems=menuitems %}
   </ul>
 

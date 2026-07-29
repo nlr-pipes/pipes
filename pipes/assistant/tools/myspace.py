@@ -32,7 +32,8 @@ def search_projects(user, query=""):
         return "No accessible projects found."
     lines = []
     for p in qs[:20]:
-        lines.append(f"- {p.name} (pk={p.pk}, created={p.created_at.date()})")
+        url = f"/project/{p.pk}/overview/"
+        lines.append(f'- <a href="{url}">{p.name}</a>')
     return "\n".join(lines)
 
 
@@ -46,18 +47,18 @@ def get_project_detail(user, project_name_or_pk):
         project = qs.filter(name__icontains=project_name_or_pk).first()
     if not project:
         return f"Project '{project_name_or_pk}' not found or not accessible."
-    lines = [f"Project: {project.name} (pk={project.pk})"]
+    url = f"/project/{project.pk}/overview/"
+    lines = [f'Project: <a href="{url}">{project.name}</a>']
     runs = EntityRelationship.objects.filter(
         source=project, label='runs'
     ).select_related('target')
     for rel in runs[:10]:
         run = rel.target
-        lines.append(f"  Run: {run.name} (pk={run.pk})")
+        run_url = f"/project/{project.pk}/runs/"
+        lines.append(f'  Run: <a href="{run_url}">{run.name}</a>')
         models_ = EntityRelationship.objects.filter(
             source=run, label='requires'
         ).select_related('target')
         for mrel in models_[:5]:
-            lines.append(f"    Model: {mrel.target.name} (pk={mrel.target.pk})")
-    url = f"/project/{project.pk}/overview/"
-    lines.append(f"URL: {url}")
+            lines.append(f"    Model: {mrel.target.name}")
     return "\n".join(lines)

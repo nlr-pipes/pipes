@@ -1,7 +1,7 @@
 # ADR 0017 — AI Assistant
 
 **Status:** Accepted
-**Updated:** 2026-07-28
+**Updated:** 2026-07-29 (header styling, FAB, sessionStorage, JS split)
 
 ---
 
@@ -32,17 +32,31 @@ element (`#assistant-panel`) that does not affect `#right-sidebar` or its SideDo
 
 ## Architecture
 
-### Panel (`base.html` + `assistant.css` + Alpine.js)
+### Panel (`base.html` + `assistant.css` + `assistant.js` + Alpine.js)
 
 `#assistant-panel` is a fixed full-height drawer on the right edge, hidden off-screen by
 default (`transform: translateX(100%)`). Alpine.js manages the `open` state. The panel
-contains: header ("AI Assistant" + close button), scrollable message list, and input row
-(textarea + Send).
+contains: header (`#dee2e6` bg, dark text, "AI Assistant" label + close button), scrollable
+message list, and input row (textarea + Send).
 
-Navigation links in assistant responses are rendered as `<a>` tags; clicking navigates
-the browser normally.
+The panel is toggled by a floating action button (`#assistant-fab`) fixed to the bottom-right
+corner (outside the Alpine scope). The FAB hides when the panel opens and reappears on close.
+FAB vertical position is adjusted by `assistant.js` when the page footer scrolls into view,
+so it never overlaps the footer. The FAB is hidden when the panel is open.
 
-### WebSocket consumer (`pipes/assistant/consumers/ChatbotWebsocketConsumer.py`)
+The panel supports drag-resize from the top-left corner handle (`#assistant-resize-handle`);
+width (300–1096 px) and height/top-offset are draggable. Panel geometry (width, height, top)
+is persisted to `sessionStorage` key `assistant_geometry` and restored on the next page load.
+
+Conversation messages are persisted to `sessionStorage` key `assistant_messages` and restored
+when the panel re-opens on any page. Bot responses are rendered as HTML via `marked.js`
+(breaks + GFM enabled in `base.js`). Navigation links in assistant responses are rendered as
+`<a>` tags; clicking navigates the browser normally.
+
+A "thinking" animation (three bouncing dots) appears while awaiting the first token from the
+backend and is removed when the first token arrives or on error.
+
+### WebSocket consumer (`pipes/assistant/consumers.py`)
 
 Receives `{"message": "..."}`, runs a stateless LangChain agent, and streams back:
 - `{"type": "token", "content": "..."}` — per-token as they arrive
@@ -73,11 +87,11 @@ Agent built with `create_agent(model, tools, system_prompt)` from the backend fa
 
 | Tool | Source | RBAC filter |
 |---|---|---|
-| `search_projects` | `Entity` ORM query | User's access groups + family |
-| `get_project_detail` | Entity hierarchy walk | Same as project RBAC |
-| `search_catalog` | `get_visible_catalog_items(user)` | Existing catalog helper |
-| `search_docs` | Wagtail page query | Public pages only |
-| `search_config_records` | `ConfigRecord` ORM query | Anchor entity RBAC walk |
+| `search_projects` | `tools/myspace.py` — `Entity` ORM query | User's access groups + family |
+| `get_project_detail` | `tools/myspace.py` — entity hierarchy walk | Same as project RBAC |
+| `search_catalog` | `tools/catalog.py` — `get_visible_catalog_items(user)` | Existing catalog helper |
+| `search_docs` | `tools/docs.py` — Wagtail page query | Public pages only |
+| `search_config_records` | `tools/config.py` — `ConfigRecord` ORM query | Anchor entity RBAC walk |
 
 All tools return plain text or structured strings. Tool ORM errors are caught and returned as
 descriptive strings so the agent can handle them gracefully.
@@ -94,7 +108,8 @@ Redis channel layer via `CHANNEL_LAYERS` Django setting — no code change requi
 - The `pipes/assistant` app owns the WebSocket consumer, backend factory, tools, views, templates, and CSS.
 - `PIPES_ASSISTANT_BACKEND` and `AZURE_OPENAI_*` env vars must be added to `.env.example` and production config.
 - Adding a new LLM provider requires only a new `backends/<name>.py` module exposing `get_llm()` — no consumer or tool changes.
+- JavaScript is split into feature files loaded from `base.html`: `base.js` (HTMX CSRF, marked init), `left-sidebar.js` (left sidebar toggle + sortable docs menu), `right-sidebar.js` (right sidebar toggle/resize/responsive collapse), `assistant.js` (FAB positioning + panel resize/geometry persistence). Alpine.js assistant logic remains inline in `base.html`.
 - Write actions (entity creation, config submission) are deferred to a future iteration.
-- Conversation history is deferred to a future iteration.
+- Conversation history (server-side) is deferred; client-side `sessionStorage` persistence covers single-browser-session continuity.
 - Redis channel layer configuration is an infrastructure concern; no application code change
   is needed when it is introduced.

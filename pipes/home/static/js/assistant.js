@@ -1,0 +1,89 @@
+(function () {
+  var assistantFab = document.getElementById('assistant-fab');
+  var assistantFooter = document.querySelector('footer');
+
+  function assistantUpdateFabPosition() {
+    if (!assistantFab || !assistantFooter) return;
+    var footerRect = assistantFooter.getBoundingClientRect();
+    var viewportHeight = window.innerHeight;
+    var footerVisible = footerRect.top < viewportHeight;
+    if (footerVisible) {
+      var overlap = viewportHeight - footerRect.top;
+      assistantFab.style.bottom = (overlap + 16) + 'px';
+    } else {
+      assistantFab.style.bottom = '32px';
+    }
+  }
+
+  if (assistantFab && assistantFooter) {
+    assistantUpdateFabPosition();
+    window.addEventListener('scroll', assistantUpdateFabPosition, { passive: true });
+    window.addEventListener('resize', assistantUpdateFabPosition, { passive: true });
+  }
+
+  var assistantResizeHandle = document.getElementById('assistant-resize-handle');
+  var assistantPanel = document.getElementById('assistant-panel');
+  if (!assistantResizeHandle || !assistantPanel) return;
+
+  function assistantSavePanelGeometry() {
+    try {
+      sessionStorage.setItem('assistant_geometry', JSON.stringify({
+        width: assistantPanel.style.width,
+        height: assistantPanel.style.height,
+        top: assistantPanel.style.top,
+      }));
+    } catch (e) {}
+  }
+
+  try {
+    var assistantSavedGeometry = sessionStorage.getItem('assistant_geometry');
+    if (assistantSavedGeometry) {
+      var assistantGeometry = JSON.parse(assistantSavedGeometry);
+      if (assistantGeometry.width)  assistantPanel.style.width  = assistantGeometry.width;
+      if (assistantGeometry.height) assistantPanel.style.height = assistantGeometry.height;
+      if (assistantGeometry.top)    assistantPanel.style.top    = assistantGeometry.top;
+    }
+  } catch (e) {}
+
+  var assistantResizeDragging = false;
+  var assistantResizeStartX, assistantResizeStartY, assistantResizeStartW, assistantResizeStartH, assistantResizeStartTop;
+
+  assistantResizeHandle.addEventListener('mousedown', function (e) {
+    assistantResizeDragging = true;
+    assistantResizeStartX   = e.clientX;
+    assistantResizeStartY   = e.clientY;
+    assistantResizeStartW   = assistantPanel.offsetWidth;
+    assistantResizeStartH   = assistantPanel.offsetHeight;
+    assistantResizeStartTop = parseInt(assistantPanel.style.top || getComputedStyle(assistantPanel).top, 10);
+    assistantResizeHandle.classList.add('resizing');
+    document.body.style.cursor = 'nwse-resize';
+    document.body.style.userSelect = 'none';
+    e.preventDefault();
+    e.stopPropagation();
+  });
+
+  document.addEventListener('mousemove', function (e) {
+    if (!assistantResizeDragging) return;
+    var assistantResizeDx = assistantResizeStartX - e.clientX;
+    var assistantResizeDy = assistantResizeStartY - e.clientY;
+    var assistantNewWidth  = assistantResizeStartW + assistantResizeDx;
+    var assistantNewHeight = assistantResizeStartH + assistantResizeDy;
+    var assistantNewTop    = assistantResizeStartTop - assistantResizeDy;
+    if (assistantNewWidth >= 300 && assistantNewWidth <= 1096) {
+      assistantPanel.style.width = assistantNewWidth + 'px';
+    }
+    if (assistantNewHeight >= 200 && assistantNewTop >= 60) {
+      assistantPanel.style.height = assistantNewHeight + 'px';
+      assistantPanel.style.top    = assistantNewTop + 'px';
+    }
+  });
+
+  document.addEventListener('mouseup', function () {
+    if (!assistantResizeDragging) return;
+    assistantResizeDragging = false;
+    assistantResizeHandle.classList.remove('resizing');
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+    assistantSavePanelGeometry();
+  });
+})();

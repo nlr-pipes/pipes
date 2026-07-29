@@ -38,18 +38,18 @@ class SearchProjectsToolTest(TestCase):
         self.project = make_entity('default', 'project', 'Alpha Project', self.user)
 
     def test_returns_accessible_project(self):
-        from pipes.assistant.tools.projects import search_projects
+        from pipes.assistant.tools.myspace import search_projects
         bind_user(self.user, self.project)
         result = search_projects(self.user, 'Alpha')
         self.assertIn('Alpha Project', result)
 
     def test_excludes_inaccessible_project(self):
-        from pipes.assistant.tools.projects import search_projects
+        from pipes.assistant.tools.myspace import search_projects
         result = search_projects(self.user, '')
         self.assertNotIn('Alpha Project', result)
 
     def test_superuser_sees_all(self):
-        from pipes.assistant.tools.projects import search_projects
+        from pipes.assistant.tools.myspace import search_projects
         su = User.objects.create_superuser(username='su', password='pass')
         result = search_projects(su, '')
         self.assertIn('Alpha Project', result)
@@ -63,18 +63,18 @@ class GetProjectDetailToolTest(TestCase):
         bind_user(self.user, self.project)
 
     def test_returns_project_detail(self):
-        from pipes.assistant.tools.projects import get_project_detail
+        from pipes.assistant.tools.myspace import get_project_detail
         result = get_project_detail(self.user, 'Beta Project')
         self.assertIn('Beta Project', result)
 
     def test_returns_not_found_for_inaccessible(self):
-        from pipes.assistant.tools.projects import get_project_detail
+        from pipes.assistant.tools.myspace import get_project_detail
         other = User.objects.create_user(username='u2', password='pass')
         result = get_project_detail(other, 'Beta Project')
         self.assertIn('not found', result.lower())
 
     def test_includes_run_count(self):
-        from pipes.assistant.tools.projects import get_project_detail
+        from pipes.assistant.tools.myspace import get_project_detail
         run = make_entity('default', 'project_run', 'Run 1', self.user)
         EntityRelationship.objects.create(source=self.project, target=run, label='runs')
         result = get_project_detail(self.user, 'Beta Project')
@@ -124,7 +124,7 @@ class SearchConfigRecordsToolTest(TestCase):
         bind_user(self.user, self.project)
 
     def test_returns_accessible_config(self):
-        from pipes.assistant.tools.config_records import search_config_records
+        from pipes.assistant.tools.config import search_config_records
         from pipes.config.models import ConfigRecord
         cfg = ConfigRecord.objects.create(
             family='default', name='my-config',
@@ -134,7 +134,7 @@ class SearchConfigRecordsToolTest(TestCase):
         self.assertIn('my-config', result)
 
     def test_excludes_inaccessible_config(self):
-        from pipes.assistant.tools.config_records import search_config_records
+        from pipes.assistant.tools.config import search_config_records
         from pipes.config.models import ConfigRecord
         other_project = make_entity('default', 'project', 'Other Project')
         ConfigRecord.objects.create(

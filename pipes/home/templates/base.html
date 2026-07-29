@@ -116,13 +116,6 @@
                 {% endfor %}
               </ul>
             </div>
-            <button
-              id="assistant-toggle"
-              aria-label="Toggle AI Assistant"
-              onclick="window.dispatchEvent(new CustomEvent('assistant:toggle'))"
-              title="AI Assistant">
-              <i class="fa-solid fa-robot"></i>
-            </button>
           </div>
           {% endif %}
         </div>
@@ -328,331 +321,26 @@
     <script src="{% static 'vendor/bootstrap/js/bootstrap.min.js' %}"></script>
     <script src="{% static 'vendor/alpine.min.js' %}"></script>
     <script src="{% static 'vendor/htmx.min.js' %}"></script>
-    <script>
-      document.body.addEventListener('htmx:configRequest', function(evt) {
-        const token = document.cookie.match(/csrftoken=([^;]+)/);
-        if (token) evt.detail.headers['X-CSRFToken'] = token[1];
-      });
-    </script>
     <script src="{% static 'vendor/Sortable.min.js' %}"></script>
-    <script>
-      document.addEventListener('DOMContentLoaded', function () {
-        const itemsList = document.getElementById('left-sidebar-items');
-        if (itemsList && document.body.dataset.superuser === '1') {
-          Sortable.create(itemsList, {
-            handle: '.drag-handle',
-            animation: 150,
-            onEnd: function (evt) {
-              const items = [...itemsList.querySelectorAll('[data-item-id]')];
-              const order = items.map(el => el.dataset.itemId);
-              fetch('{% url "docs:left_item_reorder" %}', {
-                method: 'PATCH',
-                headers: {
-                  'Content-Type': 'application/json',
-                  'X-CSRFToken': document.cookie.match(/csrftoken=([^;]+)/)[1],
-                },
-                body: JSON.stringify({ order }),
-              }).then(r => r.text()).then(html => {
-                itemsList.innerHTML = html;
-              });
-            },
-          });
-        }
-      });
-    </script>
-    <script>
-      document.addEventListener('DOMContentLoaded', function() {
-        // Highlight active navigation link
-        const currentPath = window.location.pathname;
-        const topNavLinks = document.querySelectorAll('#top-navbar .nav-link, .navbar-light.bg-light .nav-link');
-
-        topNavLinks.forEach(link => link.classList.remove('active'));
-
-        let bestMatch = null;
-        let bestMatchLength = 0;
-
-        topNavLinks.forEach(link => {
-          const href = link.getAttribute('href');
-          if (href && href !== '#') {
-            // Exact match has highest priority
-            if (currentPath === href) {
-              if (href.length > bestMatchLength) {
-                bestMatch = link;
-                bestMatchLength = href.length;
-              }
-            }
-            // Path starts with href (but not for root path unless exact match)
-            else if (href !== '/' && currentPath.startsWith(href)) {
-              if (href.length > bestMatchLength) {
-                bestMatch = link;
-                bestMatchLength = href.length;
-              }
-            }
-          }
-        });
-
-        if (bestMatch) {
-          bestMatch.classList.add('active');
-        }
-
-        // Left sidebar toggle functionality
-        const leftSidebarToggle = document.getElementById('left-sidebar-toggle');
-        const leftSidebar = document.getElementById('left-sidebar');
-        const leftSidebarClose = document.getElementById('left-sidebar-close');
-
-        let sidebarTooltips = [];
-
-        function updateSidebarTooltips() {
-          sidebarTooltips.forEach(t => t.dispose());
-          sidebarTooltips = [];
-          if (leftSidebar && leftSidebar.classList.contains('collapsed')) {
-            leftSidebar.querySelectorAll('a[data-bs-toggle="tooltip"]').forEach(el => {
-              sidebarTooltips.push(new bootstrap.Tooltip(el, { trigger: 'hover' }));
-            });
-          }
-        }
-
-        const leftSidebarCloseIcon = document.getElementById('left-sidebar-close-icon');
-
-        function updateCloseIcon(collapsed) {
-          if (!leftSidebarCloseIcon) return;
-          if (collapsed) {
-            leftSidebarCloseIcon.classList.remove('fa-angles-left');
-            leftSidebarCloseIcon.classList.add('fa-bars');
-          } else {
-            leftSidebarCloseIcon.classList.remove('fa-bars');
-            leftSidebarCloseIcon.classList.add('fa-angles-left');
-          }
-        }
-
-        function setLeftSidebarCollapsed(collapsed) {
-          if (collapsed) {
-            leftSidebar.classList.add('collapsed');
-            localStorage.setItem('leftSidebarCollapsed', '1');
-          } else {
-            leftSidebar.classList.remove('collapsed');
-            localStorage.setItem('leftSidebarCollapsed', '0');
-          }
-          updateCloseIcon(collapsed);
-          updateSidebarTooltips();
-        }
-
-        // Remove pre-collapsed classes now that JS is running (re-enables transitions)
-        document.documentElement.classList.remove('sidebar-pre-collapsed');
-        document.documentElement.classList.remove('right-sidebar-pre-collapsed');
-
-        // Restore collapsed state from localStorage
-        if (leftSidebar && localStorage.getItem('leftSidebarCollapsed') === '1') {
-          leftSidebar.classList.add('collapsed');
-          updateCloseIcon(true);
-        }
-
-        if (leftSidebarToggle && leftSidebar) {
-          leftSidebarToggle.addEventListener('click', function(e) {
-            e.preventDefault();
-            setLeftSidebarCollapsed(!leftSidebar.classList.contains('collapsed'));
-          });
-        }
-
-        if (leftSidebarClose && leftSidebar) {
-          leftSidebarClose.addEventListener('click', function(e) {
-            e.preventDefault();
-            setLeftSidebarCollapsed(!leftSidebar.classList.contains('collapsed'));
-          });
-        }
-
-        // Initialize tooltips based on current state
-        updateSidebarTooltips();
-
-        const rightSidebarToggle = document.getElementById('right-sidebar-toggle');
-        const rightSidebar = document.getElementById('right-sidebar');
-        const rightSidebarClose = document.getElementById('right-sidebar-close');
-        const rightSidebarCloseIcon = document.getElementById('right-sidebar-close-icon');
-        const resizeHandle = document.getElementById('resize-handle');
-        let rightSidebarWidth = null;
-
-        function updateRightCloseIcon(collapsed) {
-          if (!rightSidebarCloseIcon) return;
-          if (collapsed) {
-            rightSidebarCloseIcon.className = 'fa-solid fa-circle-question';
-          } else {
-            rightSidebarCloseIcon.className = 'fa-solid fa-angles-right';
-          }
-        }
-
-        function updateResizeHandleVisibility() {
-          if (resizeHandle && rightSidebar) {
-            resizeHandle.style.display = rightSidebar.classList.contains('collapsed') ? 'none' : 'flex';
-          }
-        }
-
-        function setRightSidebarCollapsed(collapsed) {
-          if (collapsed) {
-            if (rightSidebar.style.flexBasis) {
-              rightSidebarWidth = rightSidebar.style.flexBasis;
-            }
-            rightSidebar.style.flexBasis = '';
-            rightSidebar.style.maxWidth = '';
-            rightSidebar.classList.add('collapsed');
-            localStorage.setItem('rightSidebarCollapsed', '1');
-          } else {
-            if (rightSidebarWidth) {
-              rightSidebar.style.flexBasis = rightSidebarWidth;
-              rightSidebar.style.maxWidth = rightSidebarWidth;
-            }
-            rightSidebar.classList.remove('collapsed');
-            localStorage.setItem('rightSidebarCollapsed', '0');
-          }
-          updateRightCloseIcon(collapsed);
-          updateResizeHandleVisibility();
-        }
-
-        // Responsive breakpoints
-        const NARROW_BREAKPOINT = 992;   // below: collapse both sidebars
-
-        // Restore right sidebar: always respect localStorage preference
-        if (rightSidebar) {
-          if (localStorage.getItem('rightSidebarCollapsed') === '1') {
-            rightSidebar.classList.add('collapsed');
-          }
-          updateRightCloseIcon(rightSidebar.classList.contains('collapsed'));
-          updateResizeHandleVisibility();
-        }
-
-        if (rightSidebarToggle && rightSidebar) {
-          rightSidebarToggle.addEventListener('click', function(e) {
-            e.preventDefault();
-            setRightSidebarCollapsed(!rightSidebar.classList.contains('collapsed'));
-          });
-        }
-
-        if (rightSidebarClose && rightSidebar) {
-          rightSidebarClose.addEventListener('click', function(e) {
-            e.preventDefault();
-            setRightSidebarCollapsed(!rightSidebar.classList.contains('collapsed'));
-          });
-        }
-
-        // Right sidebar resize functionality
-        const mainContent = document.getElementById('main-content');
-
-        function updateRightSidebarHeight() {
-            if (rightSidebar && mainContent) {
-                const mainContentHeight = mainContent.offsetHeight;
-                rightSidebar.style.maxHeight = mainContentHeight + 'px';
-            }
-        }
-
-        // Initial height update
-        updateRightSidebarHeight();
-
-        let wasNarrow = window.innerWidth < NARROW_BREAKPOINT;
-
-        function applyResponsiveCollapse() {
-          const narrow = window.innerWidth < NARROW_BREAKPOINT;
-
-          // --- Narrow threshold (992px): collapse/restore both sidebars ---
-          if (narrow && !wasNarrow) {
-            // Just crossed below 992 — collapse both sidebars
-            if (leftSidebar && !leftSidebar.classList.contains('collapsed')) {
-              leftSidebar.dataset.autoCollapsed = '1';
-              setLeftSidebarCollapsed(true);
-            }
-            if (rightSidebar && !rightSidebar.classList.contains('collapsed')) {
-              rightSidebar.dataset.autoCollapsed = '1';
-              setRightSidebarCollapsed(true);
-            }
-          } else if (!narrow && wasNarrow) {
-            // Just crossed above 992 — restore sidebars we auto-collapsed
-            if (leftSidebar && leftSidebar.dataset.autoCollapsed === '1') {
-              delete leftSidebar.dataset.autoCollapsed;
-              setLeftSidebarCollapsed(false);
-            }
-            if (rightSidebar && rightSidebar.dataset.autoCollapsed === '1') {
-              delete rightSidebar.dataset.autoCollapsed;
-              setRightSidebarCollapsed(false);
-            }
-          }
-
-          wasNarrow = narrow;
-        }
-
-        // Apply on load: collapse both if narrow; right sidebar already handled above
-        if (window.innerWidth < NARROW_BREAKPOINT) {
-          if (leftSidebar) setLeftSidebarCollapsed(true);
-          if (rightSidebar) setRightSidebarCollapsed(true);
-          wasNarrow = true;
-        }
-
-        // Update height on window resize
-        window.addEventListener('resize', updateRightSidebarHeight);
-        window.addEventListener('resize', applyResponsiveCollapse);
-
-        // Update height when content changes (use MutationObserver)
-        if (mainContent) {
-          const observer = new MutationObserver(updateRightSidebarHeight);
-          observer.observe(mainContent, {
-              childList: true,
-              subtree: true,
-              attributes: true
-          });
-        }
-
-        if (resizeHandle && rightSidebar && mainContent) {
-          let isResizing = false;
-          let startX = 0;
-          let startWidth = 0;
-
-          resizeHandle.addEventListener('mousedown', function(e) {
-              isResizing = true;
-              startX = e.clientX;
-              startWidth = rightSidebar.offsetWidth;
-
-              resizeHandle.classList.add('resizing');
-              rightSidebar.classList.add('resizing');
-              document.body.style.cursor = 'col-resize';
-              document.body.style.userSelect = 'none';
-
-              e.preventDefault();
-          });
-
-          document.addEventListener('mousemove', function(e) {
-              if (!isResizing) return;
-
-              const deltaX = startX - e.clientX;
-              const newWidth = startWidth + deltaX;
-
-              // Enforce min and max width
-              if (newWidth >= 300 && newWidth <= 1096) {
-                  rightSidebar.style.flexBasis = newWidth + 'px';
-                  rightSidebar.style.maxWidth = newWidth + 'px';
-              }
-          });
-
-          document.addEventListener('mouseup', function() {
-              if (isResizing) {
-                  isResizing = false;
-                  resizeHandle.classList.remove('resizing');
-                  rightSidebar.classList.remove('resizing');
-                  document.body.style.cursor = '';
-                  document.body.style.userSelect = '';
-              }
-          });
-        }
-      });
-    </script>
+    <script src="{% static 'vendor/marked.min.js' %}"></script>
+    <script src="{% static 'js/base.js' %}"></script>
+    <script src="{% static 'js/left-sidebar.js' %}"></script>
+    <script src="{% static 'js/right-sidebar.js' %}"></script>
     {% include "partials/highlightjs-scripts.html" %}
-    <script>
-      document.body.addEventListener('htmx:afterSwap', function(evt) {
-        if (evt.target && evt.target.id === 'right-sidebar-body') {
-          evt.target.querySelectorAll('pre code').forEach(function(block) {
-            hljs.highlightElement(block);
-          });
-        }
-      });
-    </script>
     {% block extra_scripts %}
     {% endblock extra_scripts %}
+
+    <!-- AI Assistant floating trigger -->
+    {% if request.user.is_authenticated %}
+    <button
+      id="assistant-fab"
+      aria-label="Open AI Assistant"
+      title="AI Assistant"
+      onclick="window.dispatchEvent(new CustomEvent('assistant:toggle'))">
+      <i class="fa-solid fa-comments"></i>
+      <span>AI Assistant</span>
+    </button>
+    {% endif %}
 
     <!-- AI Assistant Panel -->
     <div
@@ -663,11 +351,36 @@
         input: '',
         ws: null,
         currentBuffer: '',
+        thinking: false,
+        _saveMessages() {
+          try { sessionStorage.setItem('assistant_messages', JSON.stringify(this.messages)); } catch(e) {}
+        },
         init() {
+          try {
+            const saved = sessionStorage.getItem('assistant_messages');
+            if (saved) this.messages = JSON.parse(saved);
+          } catch(e) {}
           window.addEventListener('assistant:toggle', () => {
             this.open = !this.open;
-            if (this.open) this.$nextTick(() => this.connect());
+            document.getElementById('assistant-fab') && (
+              document.getElementById('assistant-fab').style.display = this.open ? 'none' : 'flex'
+            );
+            if (this.open) {
+              this.$nextTick(() => {
+                this.connect();
+                const el = this.$refs.messages;
+                if (el) el.scrollTop = el.scrollHeight;
+              });
+            } else {
+              this.disconnect();
+            }
           });
+        },
+        disconnect() {
+          if (this.ws) {
+            this.ws.close();
+            this.ws = null;
+          }
         },
         connect() {
           if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) return;
@@ -676,32 +389,42 @@
           this.ws.onmessage = (e) => {
             const frame = JSON.parse(e.data);
             if (frame.type === 'token') {
+              this.thinking = false;
               this.currentBuffer += frame.content;
               if (this.messages.length && this.messages[this.messages.length-1].role === 'assistant') {
                 this.messages[this.messages.length-1].text = this.currentBuffer;
               } else {
                 this.messages.push({ role: 'assistant', text: this.currentBuffer });
               }
+              this._saveMessages();
               this.$nextTick(() => {
                 const el = this.$refs.messages;
                 if (el) el.scrollTop = el.scrollHeight;
               });
             } else if (frame.type === 'done') {
+              this.thinking = false;
               this.currentBuffer = '';
+              this._saveMessages();
             } else if (frame.type === 'error') {
+              this.thinking = false;
               this.messages.push({ role: 'error', text: frame.content });
               this.currentBuffer = '';
+              this._saveMessages();
             }
           };
           this.ws.onerror = () => {
+            this.thinking = false;
             this.messages.push({ role: 'error', text: 'Connection error. Please try again.' });
+            this._saveMessages();
           };
         },
         send() {
           const msg = this.input.trim();
           if (!msg) return;
           this.messages.push({ role: 'user', text: msg });
+          this._saveMessages();
           this.input = '';
+          this.thinking = true;
           this.$nextTick(() => {
             const el = this.$refs.messages;
             if (el) el.scrollTop = el.scrollHeight;
@@ -721,23 +444,43 @@
       <div id="assistant-panel-inner">
         <div id="assistant-header">
           <span>AI Assistant</span>
-          <button @click="open = false" aria-label="Close AI Assistant">
-            <i class="fa-solid fa-xmark"></i>
+          <button @click="disconnect(); open = false; $nextTick(() => { const fab = document.getElementById('assistant-fab'); if (fab) fab.style.display = 'flex'; })" aria-label="Close AI Assistant" id="assistant-close-btn">
+            <i class="fa-solid fa-xmark"></i> Close
           </button>
         </div>
         <div id="assistant-messages" x-ref="messages">
           <template x-for="(msg, idx) in messages" :key="idx">
             <div :class="'assistant-msg assistant-msg--' + msg.role">
-              <template x-if="msg.role === 'assistant'">
-                <span x-html="msg.text.replace(/(https?:\/\/[^\s]+|\/[\w\-\/]+\/)/g, '<a href=&quot;$1&quot;>$1</a>')"></span>
-              </template>
-              <template x-if="msg.role !== 'assistant'">
-                <span x-text="msg.text"></span>
-              </template>
+              <div class="assistant-msg-icon">
+                <template x-if="msg.role === 'assistant' || msg.role === 'error'">
+                  <i class="fa-solid fa-robot"></i>
+                </template>
+                <template x-if="msg.role === 'user'">
+                  <i class="fa-solid fa-user"></i>
+                </template>
+              </div>
+              <div class="assistant-msg-text">
+                <template x-if="msg.role === 'assistant'">
+                  <span x-html="marked.parse(msg.text)"></span>
+                </template>
+                <template x-if="msg.role !== 'assistant'">
+                  <span x-text="msg.text"></span>
+                </template>
+              </div>
             </div>
           </template>
-          <div x-show="messages.length === 0" class="assistant-empty">
+          <div x-show="messages.length === 0 && !thinking" class="assistant-empty">
             Ask me anything about your projects, catalog, or docs.
+          </div>
+          <div x-show="thinking" class="assistant-msg assistant-msg--assistant">
+            <div class="assistant-msg-icon">
+              <i class="fa-solid fa-robot"></i>
+            </div>
+            <div class="assistant-msg-text assistant-thinking">
+              <span class="assistant-dot"></span>
+              <span class="assistant-dot"></span>
+              <span class="assistant-dot"></span>
+            </div>
           </div>
         </div>
         <div id="assistant-input-row">
@@ -755,53 +498,6 @@
       </div>
     </div>
 
-    <script>
-      (function () {
-        var handle = document.getElementById('assistant-resize-handle');
-        var panel = document.getElementById('assistant-panel');
-        if (!handle || !panel) return;
-
-        var dragging = false;
-        var startX, startY, startW, startH, startTop;
-
-        handle.addEventListener('mousedown', function (e) {
-          dragging = true;
-          startX   = e.clientX;
-          startY   = e.clientY;
-          startW   = panel.offsetWidth;
-          startH   = panel.offsetHeight;
-          startTop = parseInt(panel.style.top || getComputedStyle(panel).top, 10);
-          handle.classList.add('resizing');
-          document.body.style.cursor = 'nwse-resize';
-          document.body.style.userSelect = 'none';
-          e.preventDefault();
-          e.stopPropagation();
-        });
-
-        document.addEventListener('mousemove', function (e) {
-          if (!dragging) return;
-          var dx = startX - e.clientX;   /* positive = dragged left  → wider  */
-          var dy = startY - e.clientY;   /* positive = dragged up    → taller */
-          var newW = startW + dx;
-          var newH = startH + dy;
-          var newTop = startTop - dy;
-          if (newW >= 300 && newW <= 1096) {
-            panel.style.width = newW + 'px';
-          }
-          if (newH >= 200 && newTop >= 60) {
-            panel.style.height = newH + 'px';
-            panel.style.top = newTop + 'px';
-          }
-        });
-
-        document.addEventListener('mouseup', function () {
-          if (!dragging) return;
-          dragging = false;
-          handle.classList.remove('resizing');
-          document.body.style.cursor = '';
-          document.body.style.userSelect = '';
-        });
-      })();
-    </script>
+    <script src="{% static 'js/assistant.js' %}"></script>
   </body>
 </html>

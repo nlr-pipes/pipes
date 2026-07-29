@@ -1,3 +1,3 @@
 #!/bin/bash
 
-python manage.py runserver 0.0.0.0:8000 --settings pipes.settings.local
+uvicorn pipes.asgi:application --host 0.0.0.0 --port 8000 --reload

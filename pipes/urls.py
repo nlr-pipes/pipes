@@ -25,6 +25,8 @@ urlpatterns = [
     path("", include("pipes.access.urls")),
     path("", include("pipes.accounts.urls")),
     ##
+    path("", include("pipes.assistant.urls")),
+    ##
     path("", include("pipes.catalog.urls")),
     ##
     path("", include("pipes.domain.urls")),
