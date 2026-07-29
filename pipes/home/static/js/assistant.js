@@ -29,21 +29,35 @@
     try {
       sessionStorage.setItem('assistant_geometry', JSON.stringify({
         width: assistantPanel.style.width,
-        height: assistantPanel.style.height,
         top: assistantPanel.style.top,
       }));
     } catch (e) {}
+  }
+
+  function assistantClampPanelToViewport() {
+    var top = parseInt(assistantPanel.style.top || getComputedStyle(assistantPanel).top, 10);
+    var minTop = 88;
+    var maxTop = window.innerHeight - 200;
+    top = Math.min(Math.max(top, minTop), maxTop);
+    assistantPanel.style.top = top + 'px';
+    assistantPanel.style.height = (window.innerHeight - top) + 'px';
   }
 
   try {
     var assistantSavedGeometry = sessionStorage.getItem('assistant_geometry');
     if (assistantSavedGeometry) {
       var assistantGeometry = JSON.parse(assistantSavedGeometry);
-      if (assistantGeometry.width)  assistantPanel.style.width  = assistantGeometry.width;
-      if (assistantGeometry.height) assistantPanel.style.height = assistantGeometry.height;
-      if (assistantGeometry.top)    assistantPanel.style.top    = assistantGeometry.top;
+      if (assistantGeometry.width) assistantPanel.style.width = assistantGeometry.width;
+      if (assistantGeometry.top)   assistantPanel.style.top   = assistantGeometry.top;
+      assistantClampPanelToViewport();
     }
   } catch (e) {}
+
+  window.addEventListener('resize', function () {
+    if (assistantPanel.classList.contains('assistant-panel-open')) {
+      assistantClampPanelToViewport();
+    }
+  }, { passive: true });
 
   var assistantResizeDragging = false;
   var assistantResizeStartX, assistantResizeStartY, assistantResizeStartW, assistantResizeStartH, assistantResizeStartTop;
@@ -66,15 +80,14 @@
     if (!assistantResizeDragging) return;
     var assistantResizeDx = assistantResizeStartX - e.clientX;
     var assistantResizeDy = assistantResizeStartY - e.clientY;
-    var assistantNewWidth  = assistantResizeStartW + assistantResizeDx;
-    var assistantNewHeight = assistantResizeStartH + assistantResizeDy;
-    var assistantNewTop    = assistantResizeStartTop - assistantResizeDy;
+    var assistantNewWidth = assistantResizeStartW + assistantResizeDx;
+    var assistantNewTop   = assistantResizeStartTop - assistantResizeDy;
     if (assistantNewWidth >= 300 && assistantNewWidth <= 1096) {
       assistantPanel.style.width = assistantNewWidth + 'px';
     }
-    if (assistantNewHeight >= 200 && assistantNewTop >= 60) {
-      assistantPanel.style.height = assistantNewHeight + 'px';
+    if (assistantNewTop >= 88 && assistantNewTop <= window.innerHeight - 200) {
       assistantPanel.style.top    = assistantNewTop + 'px';
+      assistantPanel.style.height = (window.innerHeight - assistantNewTop) + 'px';
     }
   });
 
