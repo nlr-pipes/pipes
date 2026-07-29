@@ -90,6 +90,7 @@ class ChatbotWebsocketConsumer(AsyncWebsocketConsumer):
         try:
             data = json.loads(text_data)
             message = data.get("message", "").strip()
+            history = data.get("history", [])
         except (json.JSONDecodeError, AttributeError):
             await self._send_error("Invalid message format.")
             return
@@ -106,9 +107,16 @@ class ChatbotWebsocketConsumer(AsyncWebsocketConsumer):
             logger.error("Assistant setup error: %s", exc)
             await self._send_error("The AI assistant is not available. Please contact the system admin.")
             return
+        # Build message list: prior turns (human/assistant) then current message.
+        messages = [
+            ("human" if h["role"] == "user" else "assistant", h["text"])
+            for h in history
+            if h.get("role") in ("user", "assistant") and h.get("text")
+        ]
+        messages.append(("human", message))
         try:
             async for event in agent.astream_events(
-                {"messages": [("human", message)]}, version="v2"
+                {"messages": messages}, version="v2"
             ):
                 if event["event"] == "on_chat_model_stream":
                     chunk = event["data"]["chunk"]

@@ -430,11 +430,15 @@
             if (el) el.scrollTop = el.scrollHeight;
           });
           this.connect();
+          const history = this.messages.slice(-11, -1)
+            .filter(m => m.role === 'user' || m.role === 'assistant')
+            .map(m => ({ role: m.role, text: m.text }));
+          const payload = JSON.stringify({ message: msg, history });
           if (this.ws.readyState === WebSocket.OPEN) {
-            this.ws.send(JSON.stringify({ message: msg }));
+            this.ws.send(payload);
           } else {
             this.ws.addEventListener('open', () => {
-              this.ws.send(JSON.stringify({ message: msg }));
+              this.ws.send(payload);
             }, { once: true });
           }
         }
