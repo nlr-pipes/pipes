@@ -39,9 +39,7 @@ class CatalogModelListView(TemplateView):
             q_lower = q.lower()
             entries = [
                 e for e in entries
-                if q_lower in (e.entity_version.metadata.get('name') or '').lower()
-                or q_lower in (e.entity_version.metadata.get('display_name') or '').lower()
-                or q_lower in (e.entity_version.metadata.get('description') or '').lower()
+                if q_lower in str(e.entity_version.metadata).lower()
             ]
 
         entries = sorted(

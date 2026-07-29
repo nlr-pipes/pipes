@@ -102,5 +102,8 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
 
         q = self.request.GET.get('q', '').strip()
         if q:
-            qs = qs.filter(name__icontains=q)
+            from django.db.models import Q as _Q
+            qs = qs.filter(
+                _Q(name__icontains=q) | _Q(data__icontains=q)
+            ).distinct()
         return qs
