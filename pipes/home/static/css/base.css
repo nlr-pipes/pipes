@@ -566,7 +566,7 @@ footer.gov-site-footer hr {
 #right-sidebar-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   width: 100%;
   border: none;
   padding: 0;
@@ -577,6 +577,19 @@ footer.gov-site-footer hr {
   top: 0;
   background: #fff;
   z-index: 10;
+}
+
+/* Pin the question-mark button to the right edge of the header so it
+   never slides during the sidebar width transition. */
+#right-sidebar-close {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 #right-sidebar-header button {
@@ -617,7 +630,7 @@ footer.gov-site-footer hr {
   transition: none;
 }
 
-#right-sidebar-collapse {
+#right-sidebar-header #right-sidebar-collapse {
   display: none;
   font-size: 0.875rem;
 }
@@ -632,6 +645,11 @@ footer.gov-site-footer hr {
   font-size: 1.1rem;
   width: 100%;
   justify-content: center;
+}
+
+#right-sidebar.collapsed #right-sidebar-close {
+  position: static;
+  width: 100%;
 }
 
 /* Sidebar Close Button */
