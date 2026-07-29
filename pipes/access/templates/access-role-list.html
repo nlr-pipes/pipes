@@ -41,7 +41,7 @@
     <form method="get">
       <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
         <input type="text" name="q" class="form-control"
-               placeholder="search {% if section == 'catalog' %}catalog name, description{% else %}{{ kind_labels_singular.project|default:"project" }} name, metadata{% endif %}…"
+               placeholder="Search {% if section == 'catalog' %}catalog name, description{% else %}{{ kind_labels_singular.project|default:"project" }} name, metadata{% endif %}…"
                value="{{ q }}">
         <button class="btn" style="border-color:#ced4da;background-color:#fff;" type="submit">
           <i class="fa-solid fa-magnifying-glass text-muted"></i>
