@@ -20,10 +20,10 @@ def _accessible_anchor_pks(user):
     return list(set(list(direct) + list(via_group)))
 
 
-def search_config_records(user, query=""):
-    """Return ConfigRecords whose anchor entity the user can access."""
+def search_config_records(user, query="", family='default'):
+    """Return ConfigRecords whose anchor entity the user can access, scoped to family."""
     anchor_pks = _accessible_anchor_pks(user)
-    qs = ConfigRecord.objects.filter(anchor_id__in=anchor_pks)
+    qs = ConfigRecord.objects.filter(anchor_id__in=anchor_pks, family=family)
     if query:
         qs = qs.filter(name__icontains=query)
     if not qs.exists():

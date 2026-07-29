@@ -444,9 +444,14 @@
       <div id="assistant-panel-inner">
         <div id="assistant-header">
           <span>AI Assistant</span>
-          <button @click="disconnect(); open = false; $nextTick(() => { const fab = document.getElementById('assistant-fab'); if (fab) fab.style.display = 'flex'; })" aria-label="Close AI Assistant" id="assistant-close-btn">
-            <i class="fa-solid fa-xmark"></i> Close
-          </button>
+          <div id="assistant-header-actions">
+            <button @click="disconnect(); messages = []; input = ''; thinking = false; try { sessionStorage.removeItem('assistant_messages'); } catch(e) {}" aria-label="New conversation" id="assistant-clear-btn">
+              <i class="fa-solid fa-rotate-left"></i> New Chat
+            </button>
+            <button @click="disconnect(); open = false; $nextTick(() => { const fab = document.getElementById('assistant-fab'); if (fab) fab.style.display = 'flex'; })" aria-label="Close AI Assistant" id="assistant-close-btn">
+              <i class="fa-solid fa-xmark"></i> Close
+            </button>
+          </div>
         </div>
         <div id="assistant-messages" x-ref="messages">
           <template x-for="(msg, idx) in messages" :key="idx">
