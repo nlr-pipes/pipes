@@ -77,7 +77,7 @@ Access groups are managed under **Settings → My Groups** in the top navigation
 
 1. **Find {project}s** — search by name or keyword across the {project}s you have access to.
 2. **Explore a {project}** — show its {project_run}s, {model}s, and overall structure.
-3. **Search the catalog** — look up curated {catalog_model}s or {catalog_dataset}s by name or keyword.
+3. **Search the catalog** — look up curated {catalog_model}s or {catalog_dataset}s by name or keyword (two separate searches).
 4. **Find config records** — locate configuration files by name; show their state and anchor.
 5. **Search documentation** — find relevant PIPES help pages by keyword.
 

@@ -39,34 +39,77 @@ def _get_agent_executor(user, family='default', family_display='Default', family
     llm = get_llm_for_backend(settings.PIPES_ASSISTANT_BACKEND)
     system_prompt = build_system_prompt(family_display, family_labels or {})
 
-    @tool
+    project_label       = family_labels.get('project',          'Project')
+    project_run_label   = family_labels.get('project_run',      'Project Run')
+    model_label         = family_labels.get('model',            'Model')
+    model_run_label     = family_labels.get('model_run',        'Model Run')
+    cat_model_label     = family_labels.get('catalog_model',    'Model')
+    cat_dataset_label   = family_labels.get('catalog_dataset',  'Dataset')
+
+    @tool(description=(
+        f"List {project_label}s the user has access to, filtered by name or keyword. "
+        f"Use when the user asks to list, find, or browse their {project_label}s (e.g. 'list my "
+        f"{project_label}s', 'find {project_label}s about X', 'what {project_label}s do I have'). "
+        f"Pass an empty string to list all accessible {project_label}s. "
+        f"Returns a linked list; call get_project_detail for a specific {project_label}'s structure."
+    ))
     def search_projects(query: str) -> str:
-        """Search projects the user has access to by name or keyword."""
         return _search_projects(user, query, family=family)
 
-    @tool
+    @tool(description=(
+        f"Get the full structure of a specific {project_label}: its {project_run_label}s and {model_label}s. "
+        f"Use when the user names a specific {project_label} and wants to explore it (e.g. "
+        f"'show me {project_label} X', 'what {project_run_label}s does X have', 'tell me about X'). "
+        f"Pass the {project_label} name or its identifier."
+    ))
     def get_project_detail(project_name_or_pk: str) -> str:
-        """Get full details and hierarchy of a project by name or pk."""
         return _get_project_detail(user, project_name_or_pk, family=family)
 
-    @tool
-    def search_catalog(query: str) -> str:
-        """Search the curated model and dataset catalog by name or keyword."""
-        return _search_catalog(user, query, family=family)
+    @tool(description=(
+        f"Search the curated {cat_model_label} catalog by name or keyword. "
+        f"Use when the user asks about catalog {cat_model_label}s, modeling tools, or published "
+        f"{cat_model_label} entries (e.g. 'find {cat_model_label}s for X', 'what {cat_model_label}s "
+        f"are in the catalog', 'search catalog for X'). "
+        f"Pass an empty string to list all visible {cat_model_label} catalog entries."
+    ))
+    def search_catalog_models(query: str) -> str:
+        return _search_catalog(user, query, kind='catalog_model', family=family)
 
-    @tool
+    @tool(description=(
+        f"Search the curated {cat_dataset_label} catalog by name or keyword. "
+        f"Use when the user asks about catalog datasets or published data entries (e.g. "
+        f"'find datasets for X', 'what datasets are available', 'search catalog datasets'). "
+        f"Pass an empty string to list all visible {cat_dataset_label} catalog entries."
+    ))
+    def search_catalog_datasets(query: str) -> str:
+        return _search_catalog(user, query, kind='catalog_dataset', family=family)
+
+    @tool(description=(
+        "Search PIPES documentation pages by keyword. "
+        "Use when the user asks how to do something, wants instructions or guidance, or asks "
+        "about PIPES features (e.g. 'how do I submit a config', 'what is a catalog group', "
+        "'how does access control work'). Pass the topic or question as the query."
+    ))
     def search_docs(query: str) -> str:
-        """Search PIPES documentation pages by keyword."""
         return _search_docs(user, query)
 
-    @tool
+    @tool(description=(
+        f"Search config records (TOML/JSON/YAML intake files) the user has access to. "
+        f"Use when the user asks about config files or intake records (e.g. 'find my config for X', "
+        f"'show configs for {project_label} Y', 'what configs do I have', 'config status for X'). "
+        f"Returns each record's name, status (Draft/Validated/Submitted), target kind, and anchor "
+        f"{project_label}. Pass an empty string to list all accessible config records."
+    ))
     def search_config_records(query: str) -> str:
-        """Search config records the user has access to by name."""
         return _search_config_records(user, query, family=family)
 
     return create_agent(
         model=llm,
-        tools=[search_projects, get_project_detail, search_catalog, search_docs, search_config_records],
+        tools=[
+            search_projects, get_project_detail,
+            search_catalog_models, search_catalog_datasets,
+            search_docs, search_config_records,
+        ],
         system_prompt=system_prompt,
     )
 
