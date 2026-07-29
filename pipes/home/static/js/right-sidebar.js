@@ -3,6 +3,7 @@ document.addEventListener('DOMContentLoaded', function () {
   const rightSidebar = document.getElementById('right-sidebar');
   const rightSidebarClose = document.getElementById('right-sidebar-close');
   const rightSidebarCloseIcon = document.getElementById('right-sidebar-close-icon');
+  const rightSidebarCollapse = document.getElementById('right-sidebar-collapse');
   const rightSidebarResizeHandle = document.getElementById('resize-handle');
   const mainContent = document.getElementById('main-content');
   let rightSidebarSavedWidth = null;
@@ -11,8 +12,7 @@ document.addEventListener('DOMContentLoaded', function () {
   let wasNarrow = window.innerWidth < NARROW_BREAKPOINT;
 
   function rightSidebarUpdateCloseIcon(collapsed) {
-    if (!rightSidebarCloseIcon) return;
-    rightSidebarCloseIcon.className = 'fa-solid fa-circle-question';
+    if (rightSidebarCollapse) rightSidebarCollapse.style.display = collapsed ? 'none' : 'flex';
   }
 
   function rightSidebarUpdateResizeHandleVisibility() {
@@ -67,6 +67,13 @@ document.addEventListener('DOMContentLoaded', function () {
     rightSidebarClose.addEventListener('click', function (e) {
       e.preventDefault();
       setRightSidebarCollapsed(!rightSidebar.classList.contains('collapsed'));
+    });
+  }
+
+  if (rightSidebarCollapse && rightSidebar) {
+    rightSidebarCollapse.addEventListener('click', function (e) {
+      e.preventDefault();
+      setRightSidebarCollapsed(true);
     });
   }
 
