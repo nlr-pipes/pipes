@@ -67,7 +67,7 @@ pipes/
 │   │   ├── static/css/         # assistant.css (FAB, panel, message layout, thinking dots, resize handle)
 │   │   ├── templates/          # chatbot.html
 │   │   ├── tests/              # test_backends.py, test_tools.py, test_consumer.py
-│   │   ├── tools/              # myspace.py (search_projects, get_project_detail), catalog.py, docs.py, config.py (search_config_records)
+│   │   ├── tools/              # myspace.py (search_projects, get_project_detail, get_project_run_detail, get_model_detail), catalog.py, docs.py, config.py (search_config_records)
 │   │   └── urls.py             # HTTP URL patterns
 │   ├── catalog/                # CatalogItem (status: uncurated/in_curation/curated) + Catalog + CatalogGroup models; CatalogView at /catalog/; CatalogListView at /catalogs/; CatalogItemEditView at /catalog/models/<pk>/edit/ and /catalog/datasets/<pk>/edit/; catalog.css; catalog-list.html; catalog-item-edit.html; catalog-left-sidebar.html
 │   ├── config/                 # ConfigRecord model; TOML/JSON/YAML intake; state machine (DRAFT→VALIDATED→SUBMITTED)
@@ -92,7 +92,7 @@ pipes/
 │   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_default_validator.py, test_set_family_view.py, test_sync_families.py
 │   │   ├── views/              # SetFamilyView only
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind) — dynamic validator loading via Family.validator
-│   ├── home/                   # Landing/home page; shared JS in static/js/: base.js (HTMX CSRF + marked init), left-sidebar.js (toggle + sortable docs menu), right-sidebar.js (toggle/resize/responsive collapse), assistant.js (FAB positioning + panel resize/geometry persistence)
+│   ├── home/                   # Landing/home page; shared JS in static/js/: base.js (HTMX CSRF + marked init), left-sidebar.js (toggle + sortable docs menu), right-sidebar.js (toggle/resize/responsive collapse), assistant.js (FAB positioning + panel resize/geometry persistence); left sidebar header has fa-bars (pinned left, always visible, toggles) + fa-angles-left (far right, expanded only, collapses); right sidebar header has fa-angles-right (far left, expanded only, collapses) + fa-circle-question (pinned right via position:absolute, always visible, toggles)
 │   └── myspace/                # User personal dashboard; all project views, APIs, and templates
 │       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, PipelineMetadataAPI, ProjectRunLoadAPI, ProjectRunSaveAPI
 │       ├── static/css/         # myspace.css (includes .k-detail-table rules)

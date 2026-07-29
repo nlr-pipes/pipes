@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search)
 **Status:** Accepted
 
 ---
@@ -262,9 +262,9 @@ Items in `Catalog.items` but in no `CatalogGroup` appear in an "Ungrouped" secti
 
 ### 11. Model and Dataset List Views
 
-`CatalogModelListView` at `/catalog/models/` — "Model Catalog" heading, list/grid toggle (default list), `?type=` server-side filter, `fa-cube` icon. List view columns: Name, Type badge, Status, Description, Created. Grid view: sharp-corner cards with status badge.
+`CatalogModelListView` at `/catalog/models/` — "Model Catalog" heading, list/grid toggle (default list), `?type=` server-side filter, `fa-cube` icon. List view columns: Name, Type badge, Status, Description, Created. Grid view: sharp-corner cards with status badge. `?q=` searches the full `entity_version.metadata` dict stringified (matches any field).
 
-`CatalogDatasetListView` at `/catalog/datasets/` — "Dataset Catalog" heading, list/grid toggle (default list), `?format=` filter by `data_format`, green `fa-database` avatar. List view columns: Name, Format badge, Status, Description, Version, Created.
+`CatalogDatasetListView` at `/catalog/datasets/` — "Dataset Catalog" heading, list/grid toggle (default list), `?format=` filter by `data_format`, green `fa-database` avatar. List view columns: Name, Format badge, Status, Description, Version, Created. `?q=` searches the full `entity_version.metadata` dict stringified (matches any field).
 
 Both views use `get_visible_catalog_items(user, kind)` from `pipes/catalog/utils.py`. View mode preserved across filter, clear-filter, and empty-state navigation links.
 
@@ -281,6 +281,7 @@ users.
   `order, name`), `ungrouped_items`, `has_items` (bool — true if any items exist across all
   groups and ungrouped), `is_admin`, `view_mode`, `right_sidebar_hidden=True`
 - **`view_mode`:** `'grid'` default, `'list'` via `?view=list`; invalid values fall back to `'grid'`
+- **`?q=`:** filters items in-memory by `str(entity_version.metadata).lower()` — matches any metadata field across both grouped and ungrouped items
 - **Breadcrumb:** `Catalogs → [catalog.name] → Browse`; catalog name links to `catalog_detail`
   for admins only (plain text for non-admins)
 - **Page header:** `fa-layer-group` avatar + catalog name + Public/Private badge (left); list/grid

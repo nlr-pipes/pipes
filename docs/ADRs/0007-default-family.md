@@ -1,7 +1,7 @@
 # ADR 0007 — Default Family
 
 **Date:** 2026-06-04
-**Updated:** 2026-06-09, 2026-06-11 (×6), 2026-06-16 (×3), 2026-06-17, 2026-06-24, 2026-07-02 (×2)
+**Updated:** 2026-06-09, 2026-06-11 (×6), 2026-06-16 (×3), 2026-06-17, 2026-06-24, 2026-07-02 (×2), 2026-07-29 (full-metadata search)
 **Status:** Accepted
 
 ---
@@ -104,8 +104,7 @@ Both links use blue `#0079C2` with underline decoration.
 
 #### Search
 
-`?q=` filters case-insensitively across `versions__metadata__name`, `title`,
-`owner__first_name`, `owner__last_name` (OR'd, `.distinct()`).
+`?q=` filters case-insensitively across `Entity.name` and the entire `versions__metadata` JSONField cast to text (`Q(name__icontains=q) | Q(versions__metadata__icontains=q)`, `.distinct()`). This matches any field in the metadata blob — name, title, description, owner, assumptions, scenarios, etc.
 
 ---
 
