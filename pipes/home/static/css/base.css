@@ -552,7 +552,7 @@ footer.gov-site-footer hr {
 
 /* Collapsible Right Sidebar */
 #right-sidebar {
-  transition: all 0.3s ease-in-out;
+  transition: flex-basis 0.3s ease-in-out, max-width 0.3s ease-in-out, min-width 0.3s ease-in-out;
   overflow-x: hidden;
   overflow-y: auto;
   border-left: 1px solid #ced4da;
