@@ -42,7 +42,14 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
             groups = self._build_project_roles(user, family)
             if q:
                 q_lower = q.lower()
-                groups = [g for g in groups if q_lower in g['project'].name.lower()]
+                groups = [
+                    g for g in groups
+                    if q_lower in g['project'].name.lower()
+                    or q_lower in (
+                        (g['project'].current_version.metadata.get('description') or '')
+                        if g['project'].current_version else ''
+                    ).lower()
+                ]
             ctx['project_groups'] = groups
 
         return ctx
