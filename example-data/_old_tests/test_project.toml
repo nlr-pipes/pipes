@@ -9,7 +9,7 @@
     "No effects of climate change on power system outside of increased demand for cooling are measured.",
     "LADWP will need to achieve a 100% clean energy by 2030 or 2045 completely on its own (e.g., no other utilities will be trading energy).",
     "Path to 100% is based off today's technology options.",
-    "https://maps.nrel.gov/la100/la100-study/topics/renewable-energy-pathways#renewable-energy-pathways-assumptions"
+    "https://maps.nlr.gov/la100/la100-study/topics/renewable-energy-pathways#renewable-energy-pathways-assumptions"
   ]
   scheduled_start = "2022-09-27"
   scheduled_end = "2024-01-01"
@@ -27,7 +27,7 @@
   [project.owner] # who will be the main POC for the project?
     first_name = "Joe"
     last_name = "Shmo"
-    email = "joe.shmo@nrel.gov"
+    email = "joe.shmo@nlr.gov"
     username = "jshmo"
 
   [project.requirements] # these are default requirements to be used unless otherwise specified at a project run level or for individual models
@@ -318,13 +318,13 @@
   [[model_teams.members]]
   first_name = "Sam"
   last_name = "Molnar"
-  email = "sam.molnar@nrel.gov"
+  email = "sam.molnar@nlr.gov"
   username = "smolnar"
 
   [[model_teams.members]]
   first_name = "Meghan"
   last_name = "Mooney"
-  email = "Meghan.Mooney@nrel.gov"
+  email = "Meghan.Mooney@nlr.gov"
   username = "mmooney"
 
 [[model_teams]]
@@ -333,13 +333,13 @@
   [[model_teams.members]]
   first_name = "Jianli"
   last_name = "Gu"
-  email = "Jianli.Gu@nrel.gov"
+  email = "Jianli.Gu@nlr.gov"
   username = "jgu2"
 
   [[model_teams.members]]
   first_name = "Jacob"
   last_name = "Nunemaker"
-  email = "Jacob.Nunemaker@nrel.gov"
+  email = "Jacob.Nunemaker@nlr.gov"
   username = "jnunemak"
 
 [[model_teams]]
@@ -348,18 +348,18 @@
   [[model_teams.members]]
   first_name = "Kenny"
   last_name = "Gruchalla"
-  email = "Kenny.Gruchalla@nrel.gov"
+  email = "Kenny.Gruchalla@nlr.gov"
   username = "kgruchal"
 
   [[model_teams.members]]
   first_name = "David"
   last_name = "Rager"
-  email = "David.Rager@nrel.gov"
+  email = "David.Rager@nlr.gov"
   username = "drager"
 
 
   [[model_teams.members]]
   first_name = "Jordan"
   last_name = "Eisenman"
-  email = "Jordan.Eisenman@nrel.gov"
+  email = "Jordan.Eisenman@nlr.gov"
   username = "jeisenman"

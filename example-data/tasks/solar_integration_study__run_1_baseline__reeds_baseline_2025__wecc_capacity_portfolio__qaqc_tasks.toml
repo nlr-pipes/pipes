@@ -19,13 +19,13 @@ logs = "/projects/pipes/solar_integration/run_1_baseline/reeds/logs/qaqc_mass_ba
 notes = "All regions passed. Minor rounding differences (<0.01 GW) flagged and documented."
 
 [tasks.assignee]
-email = "carlos.rivera@nrel.gov"
+email = "carlos.rivera@nlr.gov"
 first_name = "Carlos"
 last_name = "Rivera"
-organization = "NREL"
+organization = "NLR"
 
 [tasks.source_code]
-location = "https://github.com/NREL/pipes-scripts"
+location = "https://github.com/NLR/pipes-scripts"
 branch = "main"
 tag = "v1.2.0"
 
@@ -69,13 +69,13 @@ input_datasets = ["wecc_capacity_portfolio_2025_baseline"]
 logs = "/projects/pipes/solar_integration/run_1_baseline/reeds/logs/qaqc_temporal.log"
 
 [tasks.assignee]
-email = "carlos.rivera@nrel.gov"
+email = "carlos.rivera@nlr.gov"
 first_name = "Carlos"
 last_name = "Rivera"
-organization = "NREL"
+organization = "NLR"
 
 [tasks.source_code]
-location = "https://github.com/NREL/pipes-scripts"
+location = "https://github.com/NLR/pipes-scripts"
 branch = "main"
 tag = "v1.2.0"
 

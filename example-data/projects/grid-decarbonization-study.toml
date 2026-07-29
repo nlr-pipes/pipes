@@ -158,7 +158,7 @@ model_years = [2025, 2030]
   [[project_runs.models]]
   name = "rpm"
   type = "Production Cost"
-  description = "NREL RPM production cost model simulating 8760 hourly dispatch and quantifying curtailment, storage utilization, and ancillary service provision."
+  description = "NLR RPM production cost model simulating 8760 hourly dispatch and quantifying curtailment, storage utilization, and ancillary service provision."
   modeling_team = "production_cost_team"
   assumptions = ["Unit commitment constraints applied at hourly resolution."]
   expected_scenarios = ["co_reference", "co_clean_2040"]

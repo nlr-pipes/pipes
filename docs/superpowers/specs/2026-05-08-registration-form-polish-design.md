@@ -1,6 +1,6 @@
 # Registration Form Polish — Design Spec
 
-**Date:** 2026-05-08  
+**Date:** 2026-05-08
 **Status:** Approved
 
 ---
@@ -13,14 +13,14 @@ Three small improvements to the registration form and codebase-wide label consis
 
 ## Changes
 
-### 1. Rename NREL → NLR
+### 1. Rename NLR → NLR
 
 | File | Location | Change |
 |------|----------|--------|
-| `pipes/account/templates/register.html` | Organization placeholder | `"e.g. NREL"` → `"e.g. NLR"` |
-| `pipes/account/tests.py` | Test organization strings (4 occurrences) | `"NREL"` → `"NLR"` |
-| `pipes/base/templates/base.html` | YouTube `aria-label` | `"NREL"` → `"NLR"` |
-| `docs/superpowers/specs/2026-05-08-registration-improvement-design.md` | Example text | `"NREL"` → `"NLR"` |
+| `pipes/account/templates/register.html` | Organization placeholder | `"e.g. NLR"` → `"e.g. NLR"` |
+| `pipes/account/tests.py` | Test organization strings (4 occurrences) | `"NLR"` → `"NLR"` |
+| `pipes/base/templates/base.html` | YouTube `aria-label` | `"NLR"` → `"NLR"` |
+| `docs/superpowers/specs/2026-05-08-registration-improvement-design.md` | Example text | `"NLR"` → `"NLR"` |
 
 External URLs (e.g. `youtube.com/user/NRELPR/`) are not changed — they are third-party URLs outside our control.
 
@@ -43,12 +43,12 @@ Updated in both `register.html` (visual order) and `forms.py` (field declaration
 |------|--------|
 | `pipes/account/forms.py` | Reorder field declarations: email first |
 | `pipes/account/templates/register.html` | Reorder fields; add `*` to all labels |
-| `pipes/account/tests.py` | Replace `"NREL"` → `"NLR"` |
-| `pipes/base/templates/base.html` | Replace `"NREL"` → `"NLR"` in aria-label |
-| `docs/superpowers/specs/2026-05-08-registration-improvement-design.md` | Replace example `"NREL"` → `"NLR"` |
+| `pipes/account/tests.py` | Replace `"NLR"` → `"NLR"` |
+| `pipes/base/templates/base.html` | Replace `"NLR"` → `"NLR"` in aria-label |
+| `docs/superpowers/specs/2026-05-08-registration-improvement-design.md` | Replace example `"NLR"` → `"NLR"` |
 
 ---
 
 ## Testing
 
-No new tests needed. Existing tests cover form validity and template rendering. Update test organization strings from `"NREL"` to `"NLR"` so tests remain green.
+No new tests needed. Existing tests cover form validity and template rendering. Update test organization strings from `"NLR"` to `"NLR"` so tests remain green.

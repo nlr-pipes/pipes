@@ -11,7 +11,7 @@
       ],
       "notes": "Baseline run to establish reference capacity mix before high-solar scenarios.",
       "source_code": {
-        "repo": "https://github.com/NREL/ReEDS-2.0",
+        "repo": "https://github.com/NLR/ReEDS-2.0",
         "branch": "main",
         "commit": "b7e42d9"
       },

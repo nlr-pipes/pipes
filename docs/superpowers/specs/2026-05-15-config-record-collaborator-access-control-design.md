@@ -104,7 +104,7 @@ A collapsible "Collaborators" panel in the **right sidebar** of the `ConfigRecor
 Collaborators
 ─────────────────────────────
 Groups
-  [NREL Modeling Team]  [Editor]   [Revoke]
+  [NLR Modeling Team]  [Editor]   [Revoke]
   [External Partners]   [Viewer]   [Revoke]
 
 Users

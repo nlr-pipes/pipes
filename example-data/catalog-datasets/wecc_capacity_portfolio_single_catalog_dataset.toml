@@ -14,8 +14,8 @@ scenarios = ["high_solar_moderate_load"]
 sensitivities = ["carbon_price_low", "carbon_price_high"]
 resource_url = "https://data.openei.org/submissions/wecc-capacity-2030"
 relevant_links = [
-  "https://www.nrel.gov/analysis/reeds",
-  "https://github.com/NREL/ReEDS-2.0"
+  "https://www.nlr.gov/analysis/reeds",
+  "https://github.com/NLR/ReEDS-2.0"
 ]
 
 [catalog_datasets.location]
@@ -23,7 +23,7 @@ system = "nrel_hpc"
 path = "/projects/pipes/catalog/reeds/wecc_capacity_portfolio_2030"
 
 [catalog_datasets.source_code]
-location = "https://github.com/NREL/ReEDS-2.0"
+location = "https://github.com/NLR/ReEDS-2.0"
 branch = "main"
 tag = "v2.1.0"
 

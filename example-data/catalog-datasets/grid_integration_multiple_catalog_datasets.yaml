@@ -18,14 +18,14 @@ catalog_datasets:
     sensitivities: []
     resource_url: "https://data.openei.org/submissions/wecc-demand-2025"
     relevant_links:
-      - "https://github.com/NREL/dsgrid"
+      - "https://github.com/NLR/dsgrid"
 
     location:
       system: nrel_hpc
       path: /projects/pipes/catalog/dsgrid/wecc_demand_2025_baseline
 
     source_code:
-      location: "https://github.com/NREL/dsgrid"
+      location: "https://github.com/NLR/dsgrid"
       branch: main
       tag: "v3.0.0"
 
@@ -60,7 +60,7 @@ catalog_datasets:
       path: /projects/pipes/catalog/plexos/wecc_generation_dispatch_2025
 
     source_code:
-      location: "https://github.com/NREL/plexos-pipelines"
+      location: "https://github.com/NLR/plexos-pipelines"
       branch: main
       tag: ""
 
@@ -88,14 +88,14 @@ catalog_datasets:
     sensitivities: ["unmanaged_charging"]
     resource_url: "https://data.openei.org/submissions/ev-charging-2030"
     relevant_links:
-      - "https://www.nrel.gov/transportation/tempo.html"
+      - "https://www.nlr.gov/transportation/tempo.html"
 
     location:
       system: nrel_hpc
       path: /projects/pipes/catalog/tempo/us_ev_charging_load_2030
 
     source_code:
-      location: "https://github.com/NREL/TEMPO"
+      location: "https://github.com/NLR/TEMPO"
       branch: main
       tag: "v1.2.0"
 

@@ -8,12 +8,12 @@
       "data_format": "csv, hdf5",
       "scenarios": ["low_solar_moderate_load"],
       "registration_author": {
-        "email": "carlos.rivera@nrel.gov",
+        "email": "carlos.rivera@nlr.gov",
         "first_name": "Carlos",
         "last_name": "Rivera"
       },
       "source_code": {
-        "location": "https://github.com/NREL/ReEDS-2.0",
+        "location": "https://github.com/NLR/ReEDS-2.0",
         "branch": "main",
         "tag": "2024.0.1"
       },

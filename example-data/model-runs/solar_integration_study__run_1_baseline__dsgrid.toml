@@ -11,7 +11,7 @@ assumptions = [
 notes = "Baseline calibration run — results feed into ReEDS capacity expansion."
 
 [model_runs.source_code]
-repo = "https://github.com/NREL/dsgrid"
+repo = "https://github.com/NLR/dsgrid"
 branch = "main"
 commit = "a3f91c2"
 

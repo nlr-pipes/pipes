@@ -15,8 +15,8 @@ temporal_resolution = "hourly"
 model_years = [2025, 2030, 2035]
 
 [catalog_models.other]
-primary_contact = "dsgrid@nrel.gov"
-documentation_url = "https://github.com/NREL/dsgrid"
+primary_contact = "dsgrid@nlr.gov"
+documentation_url = "https://github.com/NLR/dsgrid"
 language = "Python"
 license = "BSD-3"
 
@@ -34,7 +34,7 @@ temporal_resolution = "hourly"
 model_years = [2025, 2030]
 
 [catalog_models.other]
-primary_contact = "plexos-team@nrel.gov"
+primary_contact = "plexos-team@nlr.gov"
 documentation_url = "https://www.energyexemplar.com/plexos"
 language = "C#"
 license = "commercial"
@@ -53,7 +53,7 @@ temporal_resolution = "annual with hourly charging profiles"
 model_years = [2025, 2030, 2035, 2040, 2050]
 
 [catalog_models.other]
-primary_contact = "tempo@nrel.gov"
-documentation_url = "https://www.nrel.gov/transportation/tempo.html"
+primary_contact = "tempo@nlr.gov"
+documentation_url = "https://www.nlr.gov/transportation/tempo.html"
 language = "Python"
 license = "open-source"

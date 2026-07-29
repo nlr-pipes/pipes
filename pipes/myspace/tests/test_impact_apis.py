@@ -102,7 +102,7 @@ class ImpactApplyAPITest(TestCase):
             kind='project', name='Proj',
             metadata={
                 'name': 'Proj', 'title': '', 'description': '',
-                'owner': {'first_name': 'Alice', 'last_name': 'Smith', 'email': 'alice@x.com', 'organization': 'NREL'},
+                'owner': {'first_name': 'Alice', 'last_name': 'Smith', 'email': 'alice@x.com', 'organization': 'NLR'},
                 'assumptions': [], 'requirements': [], 'scenarios': [],
                 'sensitivities': [], 'milestones': [],
                 'scheduled_start': '2026-01-01', 'scheduled_end': '2027-01-01',

@@ -332,7 +332,7 @@ class RegisterTemplateTest(TestCase):
     def test_register_page_organization_placeholder_says_nlr(self):
         response = self.client.get(reverse("account_register"))
         self.assertContains(response, 'placeholder="e.g. NLR"')
-        self.assertNotContains(response, 'placeholder="e.g. NREL"')
+        self.assertNotContains(response, 'placeholder="e.g. NLR"')
 
     def test_login_page_shows_email_label_not_username(self):
         response = self.client.get(reverse("account_login"))

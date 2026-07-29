@@ -19,13 +19,13 @@ logs = "/projects/pipes/grid_decarb/phase2_high_solar/reeds/logs/qaqc_capacity.l
 notes = "Solar fraction reached 48% of installed capacity. Flagged for team review."
 
 [tasks.assignee]
-email = "marcus.chen@nrel.gov"
+email = "marcus.chen@nlr.gov"
 first_name = "Marcus"
 last_name = "Chen"
-organization = "NREL"
+organization = "NLR"
 
 [tasks.source_code]
-location = "https://github.com/NREL/ReEDS-2.0"
+location = "https://github.com/NLR/ReEDS-2.0"
 branch = "high-solar-scenarios"
 tag = "2025.1.0"
 
@@ -73,13 +73,13 @@ output_datasets = ["wecc_emissions_hs_2030"]
 logs = "/projects/pipes/grid_decarb/phase2_high_solar/reeds/logs/emissions_accounting.log"
 
 [tasks.assignee]
-email = "aisha.okonkwo@nrel.gov"
+email = "aisha.okonkwo@nlr.gov"
 first_name = "Aisha"
 last_name = "Okonkwo"
-organization = "NREL"
+organization = "NLR"
 
 [tasks.source_code]
-location = "https://github.com/NREL/pipes-scripts"
+location = "https://github.com/NLR/pipes-scripts"
 branch = "main"
 tag = "v1.3.0"
 
@@ -130,13 +130,13 @@ input_datasets = [
 output_datasets = ["wecc_scenario_comparison_charts"]
 
 [tasks.assignee]
-email = "marcus.chen@nrel.gov"
+email = "marcus.chen@nlr.gov"
 first_name = "Marcus"
 last_name = "Chen"
-organization = "NREL"
+organization = "NLR"
 
 [tasks.source_code]
-location = "https://github.com/NREL/pipes-scripts"
+location = "https://github.com/NLR/pipes-scripts"
 branch = "main"
 tag = "v1.3.0"
 

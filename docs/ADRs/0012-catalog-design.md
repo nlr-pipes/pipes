@@ -231,7 +231,7 @@ Items belonging to no `Catalog` are unlisted (only conditions 4 and 5 apply).
 A `Catalog` detail page (`/catalog/<pk>/`) renders items organized by `CatalogGroup`:
 
 ```
-[Catalog: NREL Energy Models]
+[Catalog: NLR Energy Models]
 
 Group: Capacity Expansion Models    (order=1)
   - ReEDS
