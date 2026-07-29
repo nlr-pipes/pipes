@@ -21,10 +21,8 @@ class ProjectListView(LoginRequiredMixin, ListView):
         q = self.request.GET.get('q', '').strip()
         if q:
             qs = qs.filter(
-                Q(versions__metadata__name__icontains=q)
-                | Q(versions__metadata__title__icontains=q)
-                | Q(versions__metadata__owner__first_name__icontains=q)
-                | Q(versions__metadata__owner__last_name__icontains=q)
+                Q(name__icontains=q)
+                | Q(versions__metadata__icontains=q)
             ).distinct()
         return qs
 

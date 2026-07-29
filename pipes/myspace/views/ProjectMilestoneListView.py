@@ -42,9 +42,7 @@ class ProjectMilestoneListView(LoginRequiredMixin, TemplateView):
             q_lower = q.lower()
             milestones = [
                 m for m in milestones
-                if q_lower in m['name'].lower()
-                or q_lower in m['entity_name'].lower()
-                or q_lower in m['description'].lower()
+                if q_lower in str(m).lower()
             ]
 
         milestones.sort(key=lambda x: (x['date'], x['entity_name']))
