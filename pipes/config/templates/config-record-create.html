@@ -34,35 +34,6 @@
 {% block content %}
 <div class="container-fluid px-4 my-4">
 
-  <!-- Input method modal: static backdrop, cannot dismiss without choosing -->
-  <div class="modal fade" id="inputMethodModal" tabindex="-1"
-       data-bs-backdrop="static" data-bs-keyboard="false"
-       aria-labelledby="inputMethodModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header border-0 pb-0">
-          <h6 class="modal-title fw-semibold" id="inputMethodModalLabel">
-            <i class="fa-solid fa-file-code me-2" style="color:#0079C2;"></i>How would you like to create this config?
-          </h6>
-        </div>
-        <div class="modal-body pt-3 pb-4">
-          <div class="d-flex gap-3 justify-content-center">
-            <div class="method-card" id="method-upload" role="button" tabindex="0">
-              <i class="fa-solid fa-arrow-up-from-bracket method-card-icon"></i>
-              <span class="method-card-label">Upload File</span>
-              <span class="text-muted" style="font-size:0.75rem;">TOML, JSON, or YAML</span>
-            </div>
-            <div class="method-card" id="method-manual" role="button" tabindex="0">
-              <i class="fa-solid fa-keyboard method-card-icon"></i>
-              <span class="method-card-label">Manual Input</span>
-              <span class="text-muted" style="font-size:0.75rem;">Type directly in editor</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
       <h4 class="mb-1 fw-semibold">New Config</h4>
@@ -155,15 +126,26 @@
           </div>
         </div>
 
-        <!-- Editor with overlay -->
-        <div id="editor-wrapper">
-          <div id="editor-overlay">
-            <span class="text-muted small"><i class="fa-solid fa-lock me-1"></i>Choose an input method above</span>
+        <!-- Method chooser — shown until user picks a method -->
+        <div id="method-chooser" class="d-flex gap-3 mb-3">
+          <div class="method-card flex-grow-1" id="method-upload" role="button" tabindex="0">
+            <i class="fa-solid fa-arrow-up-from-bracket method-card-icon"></i>
+            <span class="method-card-label">Upload File</span>
+            <span class="text-muted" style="font-size:0.75rem;">TOML, JSON, or YAML</span>
           </div>
+          <div class="method-card flex-grow-1" id="method-manual" role="button" tabindex="0">
+            <i class="fa-solid fa-keyboard method-card-icon"></i>
+            <span class="method-card-label">Manual Input</span>
+            <span class="text-muted" style="font-size:0.75rem;">Type directly in editor</span>
+          </div>
+        </div>
+
+        <!-- Editor — hidden until a method is chosen -->
+        <div id="editor-wrapper" style="display:none;">
           <textarea id="id_content" name="content" class="form-control" style="display:none;">{{ content|default:'' }}</textarea>
           <div id="codemirror-editor"></div>
+          <div class="form-text mt-1">Paste your config here, or upload a file.</div>
         </div>
-        <div class="form-text mt-1">Paste your config here, or upload a file.</div>
 
         <!-- Action buttons -->
         <div class="d-flex align-items-start gap-3 mt-3">
@@ -201,8 +183,9 @@
   <script>
     const textarea = document.getElementById('id_content');
     const modeMap = { TOML: 'toml', JSON: 'application/json', YAML: 'yaml' };
-    const overlay = document.getElementById('editor-overlay');
     const fileInput = document.getElementById('id_config_file');
+    const methodChooser = document.getElementById('method-chooser');
+    const editorWrapper = document.getElementById('editor-wrapper');
 
     function getSelectedFormat() {
       const checked = document.querySelector('input[name="format"]:checked');
@@ -217,7 +200,6 @@
       tabSize: 2,
       lineWrapping: true,
       theme: 'default',
-      readOnly: true,
     });
 
     function fitEditorToFooter() {
@@ -230,7 +212,6 @@
       cmEl.style.height = height + 'px';
       editor.setSize(null, height);
     }
-    fitEditorToFooter();
     window.addEventListener('resize', fitEditorToFooter);
 
     document.querySelectorAll('input[name="format"]').forEach(function(radio) {
@@ -243,58 +224,32 @@
       textarea.value = editor.getValue();
     });
 
-    function unlockEditor() {
-      overlay.style.display = 'none';
-      editor.setOption('readOnly', false);
+    function showEditor() {
+      methodChooser.style.display = 'none';
+      editorWrapper.style.display = '';
+      fitEditorToFooter();
+      editor.refresh();
       editor.focus();
     }
 
-    function showMethodModal() {
-      bootstrap.Modal.getInstance(document.getElementById('inputMethodModal')).show();
-    }
-
-    // Manual input: unlock editor directly
+    // Manual input: hide chooser, show editor
     document.getElementById('method-manual').addEventListener('click', function() {
-      bootstrap.Modal.getInstance(document.getElementById('inputMethodModal')).hide();
-      document.getElementById('inputMethodModal').addEventListener('hidden.bs.modal', unlockEditor, { once: true });
+      showEditor();
     });
 
-    // Upload file: close modal, open file picker; reopen modal if cancelled
+    // Upload file: open picker; show editor only after a file is chosen
     document.getElementById('method-upload').addEventListener('click', function() {
-      bootstrap.Modal.getInstance(document.getElementById('inputMethodModal')).hide();
-      document.getElementById('inputMethodModal').addEventListener('hidden.bs.modal', function() {
-        fileInput._expectingFile = true;
-        fileInput.click();
-      }, { once: true });
+      fileInput.click();
     });
-
-    // Reopen modal when file picker is dismissed without a selection
-    fileInput.addEventListener('cancel', function() {
-      showMethodModal();
-    });
-    // Fallback for browsers that don't fire 'cancel' (Firefox < 91, Safari < 15.4):
-    // if focus returns to the window and no file was selected, reopen the modal.
-    window.addEventListener('focus', function onWindowFocus() {
-      if (fileInput._expectingFile) {
-        fileInput._expectingFile = false;
-        if (!fileInput.files || !fileInput.files[0]) {
-          showMethodModal();
-        }
-      }
-    }, { capture: true });
 
     fileInput.addEventListener('change', function() {
-      fileInput._expectingFile = false;
-      if (!this.files || !this.files[0]) {
-        return;
-      }
+      if (!this.files || !this.files[0]) return;
       const file = this.files[0];
       const ext = file.name.split('.').pop().toLowerCase();
       const extMap = { toml: 'TOML', json: 'JSON', yaml: 'YAML', yml: 'YAML' };
       if (extMap[ext]) {
         const radio = document.querySelector(`input[name="format"][value="${extMap[ext]}"]`);
         if (radio) radio.checked = true;
-        editor.setOption('mode', modeMap[extMap[ext]] || 'toml');
       }
       const nameInput = document.getElementById('id_name');
       if (!nameInput.value) {
@@ -302,7 +257,7 @@
       }
       const reader = new FileReader();
       reader.onload = function(e) {
-        unlockEditor();
+        showEditor();
         editor.setValue(e.target.result);
         editor.setOption('mode', modeMap[getSelectedFormat()] || 'toml');
       };
@@ -315,9 +270,5 @@
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.click(); }
       });
     });
-
-    // Show modal on page load
-    const methodModal = new bootstrap.Modal(document.getElementById('inputMethodModal'));
-    methodModal.show();
   </script>
 {% endblock extra_scripts %}

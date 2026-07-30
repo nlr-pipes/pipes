@@ -203,20 +203,3 @@
   color: #212529;
 }
 
-/* Editor overlay — covers the editor until a method is chosen */
-#editor-overlay {
-  position: absolute;
-  inset: 0;
-  background: rgba(248, 249, 250, 0.85);
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.375rem;
-  pointer-events: all;
-  cursor: not-allowed;
-}
-
-#editor-wrapper {
-  position: relative;
-}
