@@ -1,1 +1,58 @@
-{# Stub: replaced in Task 2 #}
+<div id="comments-panel">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h6 class="fw-semibold mb-0"><i class="fa-regular fa-comment me-2"></i>Comments</h6>
+    <span class="badge bg-secondary" style="font-size:0.65rem;">{{ comments|length }}</span>
+  </div>
+  <p class="text-muted small mb-3">Leave notes for collaborators on this configuration.</p>
+
+  {% if comments %}
+  <div class="mb-3" style="max-height:360px; overflow-y:auto;">
+    {% for comment in comments %}
+    <div class="d-flex gap-2 mb-3">
+      <div class="flex-shrink-0 rounded-circle bg-secondary d-flex align-items-center justify-content-center"
+           style="width:28px;height:28px;font-size:0.7rem;color:#fff;font-weight:600;">
+        {{ comment.user.first_name|first|upper }}{{ comment.user.last_name|first|upper }}
+      </div>
+      <div class="flex-grow-1" style="min-width:0;">
+        <div class="d-flex justify-content-between align-items-start">
+          <span class="fw-semibold small">{{ comment.user.get_full_name|default:comment.user.email }}</span>
+          <span class="text-muted" style="font-size:0.7rem; white-space:nowrap; margin-left:0.5rem;">
+            {{ comment.created_at|date:"M j, Y g:i A" }}
+          </span>
+        </div>
+        <div class="small mt-1" style="word-break:break-word;">{{ comment.content }}</div>
+        {% if comment.user == request.user or is_admin %}
+        <form hx-post="{% url 'config_comment_delete' comment.pk %}"
+              hx-target="#comments-panel"
+              hx-swap="outerHTML"
+              class="d-inline">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-link btn-sm p-0 text-danger mt-1"
+                  style="font-size:0.7rem; text-decoration:none;"
+                  onclick="return confirm('Delete this comment?')">
+            <i class="fa-solid fa-trash fa-xs me-1"></i>Delete
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="text-muted small mb-3">No comments yet.</p>
+  {% endif %}
+
+  <form hx-post="{% url 'config_comment_add' record.pk %}"
+        hx-target="#comments-panel"
+        hx-swap="outerHTML"
+        hx-on::after-request="this.querySelector('textarea').value=''"
+        class="mt-2">
+    {% csrf_token %}
+    <textarea name="content" class="form-control mb-2"
+              rows="3" placeholder="Add a comment…"
+              style="font-size:0.82rem; resize:vertical;"></textarea>
+    <button type="submit" class="btn btn-sm btn-outline-primary" style="font-size:0.8rem;">
+      <i class="fa-solid fa-paper-plane me-1 fa-sm"></i>Post Comment
+    </button>
+  </form>
+</div>
