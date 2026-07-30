@@ -8,6 +8,8 @@ from .views import (
     ConfigRecordDeleteView,
     ConfigRecordListView,
     ConfigRecordUpdateView,
+    ConfigCommentAddView,
+    ConfigCommentDeleteView,
 )
 
 apipatterns = [
@@ -26,4 +28,6 @@ urlpatterns = [
     path('catalog/configs/<int:pk>/delete/', ConfigRecordDeleteView.as_view(), name='catalog_config_record_delete'),
     path('configs/<int:pk>/access/group/add/', ConfigRecordAccessGroupAddView.as_view(), name='config_record_access_group_add'),
     path('configs/<int:pk>/access/group/<int:gid>/revoke/', ConfigRecordAccessGroupRevokeView.as_view(), name='config_record_access_group_revoke'),
+    path('configs/<int:pk>/comments/add/', ConfigCommentAddView.as_view(), name='config_comment_add'),
+    path('configs/comments/<int:comment_pk>/delete/', ConfigCommentDeleteView.as_view(), name='config_comment_delete'),
 ] + apipatterns
