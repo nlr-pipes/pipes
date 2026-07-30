@@ -263,6 +263,7 @@
     document.getElementById('method-upload').addEventListener('click', function() {
       bootstrap.Modal.getInstance(document.getElementById('inputMethodModal')).hide();
       document.getElementById('inputMethodModal').addEventListener('hidden.bs.modal', function() {
+        fileInput._expectingFile = true;
         fileInput.click();
       }, { once: true });
     });
@@ -271,8 +272,19 @@
     fileInput.addEventListener('cancel', function() {
       showMethodModal();
     });
+    // Fallback for browsers that don't fire 'cancel' (Firefox < 91, Safari < 15.4):
+    // if focus returns to the window and no file was selected, reopen the modal.
+    window.addEventListener('focus', function onWindowFocus() {
+      if (fileInput._expectingFile) {
+        fileInput._expectingFile = false;
+        if (!fileInput.files || !fileInput.files[0]) {
+          showMethodModal();
+        }
+      }
+    }, { capture: true });
 
     fileInput.addEventListener('change', function() {
+      fileInput._expectingFile = false;
       if (!this.files || !this.files[0]) {
         return;
       }

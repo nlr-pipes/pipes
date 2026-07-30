@@ -27,6 +27,8 @@ class ConfigCommentAddView(LoginRequiredMixin, View):
         if not request.user.is_superuser and not user_has_role_on_object(request.user, record, min_level=2):
             return HttpResponseForbidden()
         content = request.POST.get('content', '').strip()
+        if len(content) > 300:
+            return HttpResponseBadRequest()
         if content:
             ct = ContentType.objects.get_for_model(ConfigRecord)
             Comment.objects.create(

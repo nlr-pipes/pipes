@@ -20,7 +20,7 @@
             {{ comment.created_at|date:"M j, Y g:i A" }}
           </span>
         </div>
-        <div class="small mt-1" style="word-break:break-word;">{{ comment.content }}</div>
+        <div class="small mt-1" style="word-break:break-word;">{# Plain text — do not add |safe; would enable stored XSS #}{{ comment.content }}</div>
         {% if comment.user == request.user or is_admin %}
         <form hx-post="{% url 'config_comment_delete' comment.pk %}"
               hx-target="#comments-panel"
@@ -45,7 +45,7 @@
   <form hx-post="{% url 'config_comment_add' record.pk %}"
         hx-target="#comments-panel"
         hx-swap="outerHTML"
-        hx-on::after-request="this.querySelector('textarea').value=''"
+        hx-on::after-request="if(event.detail.successful) this.querySelector('textarea').value=''"
         class="mt-2">
     {% csrf_token %}
     <textarea name="content" class="form-control mb-2"
