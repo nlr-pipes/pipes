@@ -103,10 +103,10 @@
 
     <div class="row g-4">
 
-      <!-- Left column: name+format row, editor, buttons -->
+      <!-- Left column: toolbar row, editor, save button -->
       <div class="col-lg-8">
 
-        <!-- Name + Format in one row -->
+        <!-- Toolbar: Name + Format + Upload in one row -->
         <div class="d-flex align-items-end gap-3 mb-3">
           <div class="flex-grow-1">
             <label for="id_name" class="form-label fw-medium small">Name <span class="text-danger">*</span></label>
@@ -124,30 +124,20 @@
               <label class="fmt-tile" for="fmt_yaml"><i class="fa-solid fa-check fmt-check"></i>YAML</label>
             </div>
           </div>
-        </div>
-
-        <!-- Method chooser — shown until user picks a method -->
-        <div id="method-chooser" class="d-flex gap-3 mb-3">
-          <div class="method-card flex-grow-1" id="method-upload" role="button" tabindex="0">
-            <i class="fa-solid fa-arrow-up-from-bracket method-card-icon"></i>
-            <span class="method-card-label">Upload File</span>
-            <span class="text-muted" style="font-size:0.75rem;">TOML, JSON, or YAML</span>
-          </div>
-          <div class="method-card flex-grow-1" id="method-manual" role="button" tabindex="0">
-            <i class="fa-solid fa-keyboard method-card-icon"></i>
-            <span class="method-card-label">Manual Input</span>
-            <span class="text-muted" style="font-size:0.75rem;">Type directly in editor</span>
+          <div class="flex-shrink-0 pb-1">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="upload-btn"
+                    onclick="document.getElementById('id_config_file').click()">
+              <i class="fa-solid fa-arrow-up-from-bracket me-1 fa-sm"></i>Upload File
+            </button>
           </div>
         </div>
 
-        <!-- Editor — hidden until a method is chosen -->
-        <div id="editor-wrapper" style="display:none;">
-          <textarea id="id_content" name="content" class="form-control" style="display:none;">{{ content|default:'' }}</textarea>
-          <div id="codemirror-editor"></div>
-          <div class="form-text mt-1">Paste your config here, or upload a file.</div>
-        </div>
+        <!-- Editor — always visible -->
+        <textarea id="id_content" name="content" class="form-control" style="display:none;">{{ content|default:'' }}</textarea>
+        <div id="codemirror-editor"></div>
+        <div class="form-text mt-1">Type your config, or click Upload File to load from disk.</div>
 
-        <!-- Action buttons -->
+        <!-- Save button -->
         <div class="d-flex align-items-start gap-3 mt-3">
           <div>
             <button type="submit" class="action-tile">
@@ -160,13 +150,8 @@
 
       </div>
 
-      <!-- Right column: empty on create (no record pk yet) -->
-      <div class="col-lg-4">
-        <div class="card text-center py-5" style="border-style:dashed; color:#adb5bd;">
-          <i class="fa-regular fa-comment fa-2x mb-2"></i>
-          <p class="small mb-0">Comments available after saving</p>
-        </div>
-      </div>
+      <!-- Right column: empty (content available on edit page after saving) -->
+      <div class="col-lg-4"></div>
 
     </div>
   </form>
@@ -184,8 +169,6 @@
     const textarea = document.getElementById('id_content');
     const modeMap = { TOML: 'toml', JSON: 'application/json', YAML: 'yaml' };
     const fileInput = document.getElementById('id_config_file');
-    const methodChooser = document.getElementById('method-chooser');
-    const editorWrapper = document.getElementById('editor-wrapper');
 
     function getSelectedFormat() {
       const checked = document.querySelector('input[name="format"]:checked');
@@ -212,6 +195,7 @@
       cmEl.style.height = height + 'px';
       editor.setSize(null, height);
     }
+    fitEditorToFooter();
     window.addEventListener('resize', fitEditorToFooter);
 
     document.querySelectorAll('input[name="format"]').forEach(function(radio) {
@@ -224,24 +208,6 @@
       textarea.value = editor.getValue();
     });
 
-    function showEditor() {
-      methodChooser.style.display = 'none';
-      editorWrapper.style.display = '';
-      fitEditorToFooter();
-      editor.refresh();
-      editor.focus();
-    }
-
-    // Manual input: hide chooser, show editor
-    document.getElementById('method-manual').addEventListener('click', function() {
-      showEditor();
-    });
-
-    // Upload file: open picker; show editor only after a file is chosen
-    document.getElementById('method-upload').addEventListener('click', function() {
-      fileInput.click();
-    });
-
     fileInput.addEventListener('change', function() {
       if (!this.files || !this.files[0]) return;
       const file = this.files[0];
@@ -249,26 +215,17 @@
       const extMap = { toml: 'TOML', json: 'JSON', yaml: 'YAML', yml: 'YAML' };
       if (extMap[ext]) {
         const radio = document.querySelector(`input[name="format"][value="${extMap[ext]}"]`);
-        if (radio) radio.checked = true;
+        if (radio) { radio.checked = true; editor.setOption('mode', modeMap[extMap[ext]] || 'toml'); }
       }
       const nameInput = document.getElementById('id_name');
-      if (!nameInput.value) {
-        nameInput.value = file.name.replace(/\.[^/.]+$/, '');
-      }
+      if (!nameInput.value) nameInput.value = file.name.replace(/\.[^/.]+$/, '');
       const reader = new FileReader();
       reader.onload = function(e) {
-        showEditor();
         editor.setValue(e.target.result);
         editor.setOption('mode', modeMap[getSelectedFormat()] || 'toml');
+        editor.focus();
       };
       reader.readAsText(file);
-    });
-
-    // Keyboard activation for method cards (Enter/Space)
-    ['method-upload', 'method-manual'].forEach(function(id) {
-      document.getElementById(id).addEventListener('keydown', function(e) {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.click(); }
-      });
     });
   </script>
 {% endblock extra_scripts %}
