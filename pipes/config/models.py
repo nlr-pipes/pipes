@@ -1,5 +1,8 @@
 from django.contrib.auth.models import User
+from django.contrib.contenttypes.fields import GenericRelation
 from django.db import models
+
+from pipes.comments.models import Comment
 
 
 class ConfigRecord(models.Model):
@@ -60,6 +63,9 @@ class ConfigRecord(models.Model):
         help_text="The entity kind this config targets (e.g. 'project', 'project_run'). Null means project-level.",
     )
     note = models.TextField(verbose_name='Note', null=True, blank=True)
+
+    # Comments for collaboration and discussion
+    comments = GenericRelation(Comment)
 
     # Audit fields
     created_at = models.DateTimeField(verbose_name='Created At', auto_now_add=True)

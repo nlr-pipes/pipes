@@ -30,6 +30,7 @@ BASE_DIR = os.path.dirname(APPS_DIR)
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 
+SILENCED_SYSTEM_CHECKS = ["treebeard.E001"]
 
 # Application definition
 INSTALLED_APPS = [
@@ -61,12 +62,14 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "wagtailcodeblock",
+    "tinymce",
     # Custom apps
     "pipes.access",
     "pipes.accounts",
     "pipes.assistant",
     "pipes.catalog",
     "pipes.config",
+    "pipes.comments",
     "pipes.docs",
     "pipes.diagram",
     "pipes.domain",
