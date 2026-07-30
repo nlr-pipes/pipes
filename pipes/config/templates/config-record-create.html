@@ -267,10 +267,13 @@
       }, { once: true });
     });
 
+    // Reopen modal when file picker is dismissed without a selection
+    fileInput.addEventListener('cancel', function() {
+      showMethodModal();
+    });
+
     fileInput.addEventListener('change', function() {
       if (!this.files || !this.files[0]) {
-        // User cancelled — reopen modal
-        showMethodModal();
         return;
       }
       const file = this.files[0];
@@ -292,6 +295,13 @@
         editor.setOption('mode', modeMap[getSelectedFormat()] || 'toml');
       };
       reader.readAsText(file);
+    });
+
+    // Keyboard activation for method cards (Enter/Space)
+    ['method-upload', 'method-manual'].forEach(function(id) {
+      document.getElementById(id).addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.click(); }
+      });
     });
 
     // Show modal on page load
