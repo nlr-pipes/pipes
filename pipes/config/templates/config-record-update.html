@@ -167,54 +167,53 @@
 
     <div class="row g-4">
 
-      <div class="col-lg-4">
+      <!-- Left column: name+format row, editor, action buttons -->
+      <div class="col-lg-8">
 
-        <div class="mb-4">
-          <label class="form-label fw-medium small">Upload File</label>
-          <input type="file" class="d-none" id="id_config_file" name="config_file" accept=".toml,.json,.yaml,.yml">
-          <div class="file-upload-btn" id="file-upload-btn" onclick="document.getElementById('id_config_file').click()">
-            <i class="fa-solid fa-arrow-up-from-bracket me-2"></i>
-            <span id="file-upload-label">Choose a file&hellip;</span>
+        <!-- Name + Format in one row -->
+        <div class="d-flex align-items-end gap-3 mb-3">
+          <div class="flex-grow-1">
+            <label for="id_name" class="form-label fw-medium small">Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="id_name" name="name"
+                   value="{{ name|default:'' }}" placeholder="e.g. Solar Integration Study" required
+                   {% if record.status == 'SUBMITTED' %}disabled{% endif %}>
           </div>
-          <div class="form-text">TOML, JSON, or YAML — auto-fills the editor.</div>
-        </div>
-
-        <div class="mb-4">
-          <label class="form-label fw-medium small">Format <span class="text-danger">*</span></label>
-          <div class="d-flex gap-2">
-            <input type="radio" class="fmt-radio" name="format" id="fmt_toml" value="TOML" {% if fmt == 'TOML' %}checked{% endif %} autocomplete="off">
-            <label class="fmt-tile" for="fmt_toml">
-              <i class="fa-solid fa-check fmt-check"></i>
-              <span {% if record.format == 'TOML' %}class="fmt-origin-text" title="Original format"{% endif %}>TOML</span>
-            </label>
-            <input type="radio" class="fmt-radio" name="format" id="fmt_json" value="JSON" {% if fmt == 'JSON' %}checked{% endif %} autocomplete="off">
-            <label class="fmt-tile" for="fmt_json">
-              <i class="fa-solid fa-check fmt-check"></i>
-              <span {% if record.format == 'JSON' %}class="fmt-origin-text" title="Original format"{% endif %}>JSON</span>
-            </label>
-            <input type="radio" class="fmt-radio" name="format" id="fmt_yaml" value="YAML" {% if fmt == 'YAML' %}checked{% endif %} autocomplete="off">
-            <label class="fmt-tile" for="fmt_yaml">
-              <i class="fa-solid fa-check fmt-check"></i>
-              <span {% if record.format == 'YAML' %}class="fmt-origin-text" title="Original format"{% endif %}>YAML</span>
-            </label>
+          <div class="flex-shrink-0 pb-1">
+            <label class="form-label fw-medium small d-block">Format <span class="text-danger">*</span></label>
+            <div class="d-flex gap-2">
+              <input type="radio" class="fmt-radio" name="format" id="fmt_toml" value="TOML" {% if fmt == 'TOML' %}checked{% endif %} autocomplete="off">
+              <label class="fmt-tile" for="fmt_toml">
+                <i class="fa-solid fa-check fmt-check"></i>
+                <span {% if record.format == 'TOML' %}class="fmt-origin-text" title="Original format"{% endif %}>TOML</span>
+              </label>
+              <input type="radio" class="fmt-radio" name="format" id="fmt_json" value="JSON" {% if fmt == 'JSON' %}checked{% endif %} autocomplete="off">
+              <label class="fmt-tile" for="fmt_json">
+                <i class="fa-solid fa-check fmt-check"></i>
+                <span {% if record.format == 'JSON' %}class="fmt-origin-text" title="Original format"{% endif %}>JSON</span>
+              </label>
+              <input type="radio" class="fmt-radio" name="format" id="fmt_yaml" value="YAML" {% if fmt == 'YAML' %}checked{% endif %} autocomplete="off">
+              <label class="fmt-tile" for="fmt_yaml">
+                <i class="fa-solid fa-check fmt-check"></i>
+                <span {% if record.format == 'YAML' %}class="fmt-origin-text" title="Original format"{% endif %}>YAML</span>
+              </label>
+            </div>
           </div>
         </div>
 
-        <div class="mb-4">
-          <label for="id_name" class="form-label fw-medium small">Name <span class="text-danger">*</span></label>
-          <input type="text" class="form-control" id="id_name" name="name"
-                 value="{{ name|default:'' }}" placeholder="e.g. Solar Integration Study" required
-                 {% if record.status == 'SUBMITTED' %}disabled{% endif %}>
-        </div>
+        <!-- Editor -->
+        <textarea id="id_content" name="content" class="form-control" style="display:none;">{{ content|default:'' }}</textarea>
+        <div id="codemirror-editor"></div>
+        <div class="form-text mt-1">Paste your config here, or replace it by uploading a file below.</div>
 
-        <div class="row g-2 text-center mt-5">
+        <!-- Action buttons below editor -->
+        <div class="d-flex align-items-center gap-2 mt-3 flex-wrap">
           <div class="col-6">
             <button type="submit" name="action" value="save" class="action-tile w-100"
                     {% if record.status == 'SUBMITTED' %}disabled{% endif %}>
               <i class="fa-solid fa-floppy-disk action-tile-icon"></i>
-              <span class="action-tile-label">Validate &amp; Save Config</span>
+              <span class="action-tile-label">Validate &amp; Save</span>
             </button>
-            <div class="action-tile-help">Save and validate project configuration data</div>
+            <div class="action-tile-help">Save and validate configuration data</div>
           </div>
           <div class="col-6">
             {% if record.status == 'SUBMITTED' %}
@@ -236,65 +235,84 @@
             {% if context_kind == 'catalog_model' or context_kind == 'catalog_dataset' %}
             <div class="action-tile-help">Validate and publish this config to the catalog</div>
             {% elif context_kind == 'project_run' %}
-            <div class="action-tile-help">Submit and add {{ kind_labels.project_run|default:"Project Runs" }} from this config</div>
+            <div class="action-tile-help">Submit and add {{ kind_labels.project_run|default:"Project Runs" }}</div>
             {% else %}
-            <div class="action-tile-help">Submit and create a new {{ kind_labels_singular.project|default:"project" }} from this config</div>
+            <div class="action-tile-help">Submit and create a new {{ kind_labels_singular.project|default:"project" }}</div>
             {% endif %}
           </div>
         </div>
 
-        <hr class="my-5">
-        <div class="d-flex justify-content-between align-items-center mb-1">
-          <h6 class="fw-semibold mb-0"><i class="fa-solid fa-users me-2"></i>Collaborators</h6>
-          {% if is_admin %}
-          <button class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;"
-                  data-bs-toggle="modal" data-bs-target="#collaboratorsModal">
-            <i class="fa-solid fa-users fa-sm me-1"></i>Access
+        <!-- Upload file (secondary) -->
+        <div class="mt-3">
+          <input type="file" class="d-none" id="id_config_file" name="config_file" accept=".toml,.json,.yaml,.yml">
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="file-upload-btn"
+                  onclick="document.getElementById('id_config_file').click()"
+                  {% if record.status == 'SUBMITTED' %}disabled{% endif %}>
+            <i class="fa-solid fa-arrow-up-from-bracket me-1 fa-sm"></i>
+            <span id="file-upload-label">Replace with file&hellip;</span>
           </button>
-          {% endif %}
+          <span class="form-text ms-1">TOML, JSON, or YAML — replaces editor content.</span>
         </div>
-        <p class="text-muted small mb-3">People granted access to view or edit this configuration record.</p>
-        {% if collaborator_rows %}
-        <div class="table-responsive">
-          <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
-            <thead>
-              <tr>
-                <th scope="col">Email</th>
-                <th scope="col">Full Name</th>
-                <th scope="col">Group</th>
-                <th scope="col">Role</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for row in collaborator_rows %}
-              <tr>
-                <td>{{ row.user.email }}</td>
-                <td>{{ row.user.get_full_name|default:"—" }}</td>
-                <td>{{ row.group.name|default:"—" }}</td>
-                <td>
-                  {% with rn=row.role.name %}
-                  <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Owner' or rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">{{ rn }}</span>
-                  {% endwith %}
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-        {% else %}
-        <p class="text-muted small mb-0">No collaborators yet.</p>
-        {% endif %}
-        {% if not is_admin %}
-        <p class="text-muted small mt-2 mb-0">Only Admins can manage collaborators.</p>
-        {% endif %}
 
       </div>
 
-      <div class="col-lg-8">
-        <label class="form-label fw-medium small">Configuration Content <span class="text-danger">*</span></label>
-        <textarea id="id_content" name="content" class="form-control" style="display:none;">{{ content|default:'' }}</textarea>
-        <div id="codemirror-editor"></div>
-        <div class="form-text mt-1">Paste your config here, or upload a file on the left to populate this editor.</div>
+      <!-- Right column: collaborators + comments -->
+      <div class="col-lg-4">
+
+        <!-- Collaborators card -->
+        <div class="card mb-3" style="font-size:0.82rem;">
+          <div class="card-header d-flex justify-content-between align-items-center py-2">
+            <span class="fw-semibold"><i class="fa-solid fa-users me-2"></i>Collaborators</span>
+            {% if is_admin %}
+            <button class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;"
+                    data-bs-toggle="modal" data-bs-target="#collaboratorsModal">
+              <i class="fa-solid fa-users fa-sm me-1"></i>Access
+            </button>
+            {% endif %}
+          </div>
+          <div class="card-body py-2">
+            <p class="text-muted small mb-2">People granted access to view or edit this config.</p>
+            {% if collaborator_rows %}
+            <div class="table-responsive">
+              <table class="table table-sm k-table mb-0" style="font-size:0.78rem;">
+                <thead>
+                  <tr>
+                    <th>Email</th>
+                    <th>Group</th>
+                    <th>Role</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in collaborator_rows %}
+                  <tr>
+                    <td style="word-break:break-all;">{{ row.user.email }}</td>
+                    <td>{{ row.group.name|default:"—" }}</td>
+                    <td>
+                      {% with rn=row.role.name %}
+                      <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Owner' or rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">{{ rn }}</span>
+                      {% endwith %}
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% else %}
+            <p class="text-muted small mb-0">No collaborators yet.</p>
+            {% endif %}
+            {% if not is_admin %}
+            <p class="text-muted small mt-2 mb-0">Only Admins can manage collaborators.</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Comments card -->
+        <div class="card">
+          <div class="card-body py-3 px-3">
+            {% include "partials/_comments_panel.html" %}
+          </div>
+        </div>
+
       </div>
 
     </div>
@@ -393,7 +411,7 @@
         label.textContent = this.files[0].name;
         btn.classList.add('file-upload-btn-selected');
       } else {
-        label.innerHTML = 'Choose a file&hellip;';
+        label.innerHTML = 'Replace with file&hellip;';
         btn.classList.remove('file-upload-btn-selected');
       }
       const file = this.files[0];
