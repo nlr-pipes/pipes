@@ -34,17 +34,46 @@
 {% block content %}
 <div class="container-fluid px-4 my-4">
 
+  <!-- Input method modal: static backdrop, cannot dismiss without choosing -->
+  <div class="modal fade" id="inputMethodModal" tabindex="-1"
+       data-bs-backdrop="static" data-bs-keyboard="false"
+       aria-labelledby="inputMethodModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-0 pb-0">
+          <h6 class="modal-title fw-semibold" id="inputMethodModalLabel">
+            <i class="fa-solid fa-file-code me-2" style="color:#0079C2;"></i>How would you like to create this config?
+          </h6>
+        </div>
+        <div class="modal-body pt-3 pb-4">
+          <div class="d-flex gap-3 justify-content-center">
+            <div class="method-card" id="method-upload" role="button" tabindex="0">
+              <i class="fa-solid fa-arrow-up-from-bracket method-card-icon"></i>
+              <span class="method-card-label">Upload File</span>
+              <span class="text-muted" style="font-size:0.75rem;">TOML, JSON, or YAML</span>
+            </div>
+            <div class="method-card" id="method-manual" role="button" tabindex="0">
+              <i class="fa-solid fa-keyboard method-card-icon"></i>
+              <span class="method-card-label">Manual Input</span>
+              <span class="text-muted" style="font-size:0.75rem;">Type directly in editor</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
       <h4 class="mb-1 fw-semibold">New Config</h4>
-      <p class="text-muted small mb-0">Upload or paste a TOML, JSON, or YAML configuration file.</p>
+      <p class="text-muted small mb-0">Create a TOML, JSON, or YAML configuration record.</p>
     </div>
     <a href="{% url 'project_list' %}" class="btn btn-sm btn-outline-secondary">
       <i class="fa-solid fa-xmark me-1"></i>Cancel
     </a>
   </div>
 
-  <div class="mb-5" style="background:#f8f9fa; padding-bottom:1rem;">
+  <div class="mb-4" style="background:#f8f9fa; padding-bottom:1rem;">
     <div class="px-3 py-2 d-flex align-items-center gap-2">
       <i class="fa-solid fa-circle-info" style="color:#0079C2; font-size:0.85rem;"></i>
       {% if context_kind == 'catalog_model' %}
@@ -97,45 +126,49 @@
     <input type="hidden" name="context_kind" value="{{ context_kind }}">
     {% endif %}
 
+    <!-- Hidden file input — triggered programmatically -->
+    <input type="file" class="d-none" id="id_config_file" name="config_file"
+           accept=".toml,.json,.yaml,.yml">
+
     <div class="row g-4">
 
-      <!-- Left column: form fields -->
-      <div class="col-lg-4">
+      <!-- Left column: name+format row, editor, buttons -->
+      <div class="col-lg-8">
 
-        <div class="mb-4">
-          <label class="form-label fw-medium small">Upload File</label>
-          <input type="file" class="d-none" id="id_config_file" name="config_file"
-                 accept=".toml,.json,.yaml,.yml">
-          <div class="file-upload-btn" id="file-upload-btn" onclick="document.getElementById('id_config_file').click()">
-            <i class="fa-solid fa-arrow-up-from-bracket me-2"></i>
-            <span id="file-upload-label">Choose a file&hellip;</span>
+        <!-- Name + Format in one row -->
+        <div class="d-flex align-items-end gap-3 mb-3">
+          <div class="flex-grow-1">
+            <label for="id_name" class="form-label fw-medium small">Name <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="id_name" name="name"
+                   value="{{ name|default:'' }}" placeholder="e.g. Solar Integration Study" required>
           </div>
-          <div class="form-text">TOML, JSON, or YAML — auto-fills the editor.</div>
-        </div>
-
-        <div class="mb-4">
-          <label class="form-label fw-medium small">Format <span class="text-danger">*</span></label>
-          <div class="d-flex gap-2">
-            <input type="radio" class="fmt-radio" name="format" id="fmt_toml" value="TOML" {% if fmt == 'TOML' %}checked{% endif %} autocomplete="off">
-            <label class="fmt-tile" for="fmt_toml"><i class="fa-solid fa-check fmt-check"></i>TOML</label>
-
-            <input type="radio" class="fmt-radio" name="format" id="fmt_json" value="JSON" {% if fmt == 'JSON' %}checked{% endif %} autocomplete="off">
-            <label class="fmt-tile" for="fmt_json"><i class="fa-solid fa-check fmt-check"></i>JSON</label>
-
-            <input type="radio" class="fmt-radio" name="format" id="fmt_yaml" value="YAML" {% if fmt == 'YAML' %}checked{% endif %} autocomplete="off">
-            <label class="fmt-tile" for="fmt_yaml"><i class="fa-solid fa-check fmt-check"></i>YAML</label>
+          <div class="flex-shrink-0 pb-1">
+            <label class="form-label fw-medium small d-block">Format <span class="text-danger">*</span></label>
+            <div class="d-flex gap-2">
+              <input type="radio" class="fmt-radio" name="format" id="fmt_toml" value="TOML" {% if fmt == 'TOML' %}checked{% endif %} autocomplete="off">
+              <label class="fmt-tile" for="fmt_toml"><i class="fa-solid fa-check fmt-check"></i>TOML</label>
+              <input type="radio" class="fmt-radio" name="format" id="fmt_json" value="JSON" {% if fmt == 'JSON' %}checked{% endif %} autocomplete="off">
+              <label class="fmt-tile" for="fmt_json"><i class="fa-solid fa-check fmt-check"></i>JSON</label>
+              <input type="radio" class="fmt-radio" name="format" id="fmt_yaml" value="YAML" {% if fmt == 'YAML' %}checked{% endif %} autocomplete="off">
+              <label class="fmt-tile" for="fmt_yaml"><i class="fa-solid fa-check fmt-check"></i>YAML</label>
+            </div>
           </div>
         </div>
 
-        <div class="mb-4">
-          <label for="id_name" class="form-label fw-medium small">Name <span class="text-danger">*</span></label>
-          <input type="text" class="form-control" id="id_name" name="name"
-                 value="{{ name|default:'' }}" placeholder="e.g. Solar Integration Study" required>
+        <!-- Editor with overlay -->
+        <div id="editor-wrapper">
+          <div id="editor-overlay">
+            <span class="text-muted small"><i class="fa-solid fa-lock me-1"></i>Choose an input method above</span>
+          </div>
+          <textarea id="id_content" name="content" class="form-control" style="display:none;">{{ content|default:'' }}</textarea>
+          <div id="codemirror-editor"></div>
         </div>
+        <div class="form-text mt-1">Paste your config here, or upload a file.</div>
 
-        <div class="row g-2 text-center mt-5">
-          <div class="col-12">
-            <button type="submit" class="action-tile w-100">
+        <!-- Action buttons -->
+        <div class="d-flex align-items-start gap-3 mt-3">
+          <div>
+            <button type="submit" class="action-tile">
               <i class="fa-solid fa-floppy-disk action-tile-icon"></i>
               <span class="action-tile-label">Save Config</span>
             </button>
@@ -145,12 +178,12 @@
 
       </div>
 
-      <!-- Right column: editor -->
-      <div class="col-lg-8">
-        <label class="form-label fw-medium small">Configuration Content</label>
-        <textarea id="id_content" name="content" class="form-control" style="display:none;">{{ content|default:'' }}</textarea>
-        <div id="codemirror-editor"></div>
-        <div class="form-text mt-1">Paste your config here, or upload a file on the left to populate this editor.</div>
+      <!-- Right column: empty on create (no record pk yet) -->
+      <div class="col-lg-4">
+        <div class="card text-center py-5" style="border-style:dashed; color:#adb5bd;">
+          <i class="fa-regular fa-comment fa-2x mb-2"></i>
+          <p class="small mb-0">Comments available after saving</p>
+        </div>
       </div>
 
     </div>
@@ -168,10 +201,14 @@
   <script>
     const textarea = document.getElementById('id_content');
     const modeMap = { TOML: 'toml', JSON: 'application/json', YAML: 'yaml' };
+    const overlay = document.getElementById('editor-overlay');
+    const fileInput = document.getElementById('id_config_file');
+
     function getSelectedFormat() {
       const checked = document.querySelector('input[name="format"]:checked');
       return checked ? checked.value : 'TOML';
     }
+
     const editor = CodeMirror(document.getElementById('codemirror-editor'), {
       value: "{{ content|default:''|escapejs }}",
       mode: modeMap[getSelectedFormat()] || 'toml',
@@ -180,44 +217,69 @@
       tabSize: 2,
       lineWrapping: true,
       theme: 'default',
+      readOnly: true,
     });
+
     function fitEditorToFooter() {
       const cmEl = document.querySelector('#codemirror-editor .CodeMirror');
       const footer = document.querySelector('footer');
       if (!cmEl || !footer) return;
       const top = cmEl.getBoundingClientRect().top + window.scrollY;
       const footerTop = footer.getBoundingClientRect().top + window.scrollY;
-      const height = Math.max(200, footerTop - top - 24);
+      const height = Math.max(200, footerTop - top - 120);
       cmEl.style.height = height + 'px';
       editor.setSize(null, height);
     }
     fitEditorToFooter();
     window.addEventListener('resize', fitEditorToFooter);
+
     document.querySelectorAll('input[name="format"]').forEach(function(radio) {
       radio.addEventListener('change', function() {
         editor.setOption('mode', modeMap[this.value] || 'toml');
       });
     });
+
     document.getElementById('config-form').addEventListener('submit', function() {
       textarea.value = editor.getValue();
     });
-    document.getElementById('id_config_file').addEventListener('change', function() {
-      const label = document.getElementById('file-upload-label');
-      const btn = document.getElementById('file-upload-btn');
-      if (this.files[0]) {
-        label.textContent = this.files[0].name;
-        btn.classList.add('file-upload-btn-selected');
-      } else {
-        label.innerHTML = 'Choose a file&hellip;';
-        btn.classList.remove('file-upload-btn-selected');
+
+    function unlockEditor() {
+      overlay.style.display = 'none';
+      editor.setOption('readOnly', false);
+      editor.focus();
+    }
+
+    function showMethodModal() {
+      bootstrap.Modal.getInstance(document.getElementById('inputMethodModal')).show();
+    }
+
+    // Manual input: unlock editor directly
+    document.getElementById('method-manual').addEventListener('click', function() {
+      bootstrap.Modal.getInstance(document.getElementById('inputMethodModal')).hide();
+      document.getElementById('inputMethodModal').addEventListener('hidden.bs.modal', unlockEditor, { once: true });
+    });
+
+    // Upload file: close modal, open file picker; reopen modal if cancelled
+    document.getElementById('method-upload').addEventListener('click', function() {
+      bootstrap.Modal.getInstance(document.getElementById('inputMethodModal')).hide();
+      document.getElementById('inputMethodModal').addEventListener('hidden.bs.modal', function() {
+        fileInput.click();
+      }, { once: true });
+    });
+
+    fileInput.addEventListener('change', function() {
+      if (!this.files || !this.files[0]) {
+        // User cancelled — reopen modal
+        showMethodModal();
+        return;
       }
       const file = this.files[0];
-      if (!file) return;
       const ext = file.name.split('.').pop().toLowerCase();
       const extMap = { toml: 'TOML', json: 'JSON', yaml: 'YAML', yml: 'YAML' };
       if (extMap[ext]) {
         const radio = document.querySelector(`input[name="format"][value="${extMap[ext]}"]`);
         if (radio) radio.checked = true;
+        editor.setOption('mode', modeMap[extMap[ext]] || 'toml');
       }
       const nameInput = document.getElementById('id_name');
       if (!nameInput.value) {
@@ -225,10 +287,15 @@
       }
       const reader = new FileReader();
       reader.onload = function(e) {
+        unlockEditor();
         editor.setValue(e.target.result);
         editor.setOption('mode', modeMap[getSelectedFormat()] || 'toml');
       };
       reader.readAsText(file);
     });
+
+    // Show modal on page load
+    const methodModal = new bootstrap.Modal(document.getElementById('inputMethodModal'));
+    methodModal.show();
   </script>
 {% endblock extra_scripts %}
