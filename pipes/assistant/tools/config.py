@@ -1,29 +1,34 @@
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 
-from pipes.access.models import GroupResourceBinding, UserResourceBinding
+from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.config.models import ConfigRecord
-from pipes.domain.models import Entity
 
 
-def _accessible_anchor_pks(user):
+def _accessible_config_pks(user):
     if user.is_superuser:
-        return Entity.objects.values_list('pk', flat=True)
-    ct = ContentType.objects.get_for_model(Entity)
-    direct = UserResourceBinding.objects.filter(
+        return None  # no filter needed
+    ct = ContentType.objects.get_for_model(ConfigRecord)
+    urb_ids = UserResourceBinding.objects.filter(
         user=user, content_type=ct,
     ).values_list('object_id', flat=True)
-    via_group = GroupResourceBinding.objects.filter(
+    user_group_ids = GroupMembership.objects.filter(
+        user=user,
+    ).values_list('group_id', flat=True)
+    grb_ids = GroupResourceBinding.objects.filter(
+        group_id__in=user_group_ids,
         content_type=ct,
-        group__memberships__user=user,
     ).values_list('object_id', flat=True)
-    return list(set(list(direct) + list(via_group)))
+    return set(list(urb_ids) + list(grb_ids))
 
 
 def search_config_records(user, query="", family='default'):
-    """Return ConfigRecords whose anchor entity the user can access, scoped to family."""
-    anchor_pks = _accessible_anchor_pks(user)
-    qs = ConfigRecord.objects.filter(anchor_id__in=anchor_pks, family=family)
+    """Return ConfigRecords the user can access (via URB or group GRB), scoped to family."""
+    accessible_pks = _accessible_config_pks(user)
+    if accessible_pks is None:
+        qs = ConfigRecord.objects.filter(family=family)
+    else:
+        qs = ConfigRecord.objects.filter(pk__in=accessible_pks, family=family)
     if query:
         qs = qs.filter(name__icontains=query)
     if not qs.exists():

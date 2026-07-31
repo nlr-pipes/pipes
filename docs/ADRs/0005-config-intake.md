@@ -1,7 +1,7 @@
 # ADR 0005 — Config and Diagram Intake
 
 **Date:** 2026-05-12
-**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2), 2026-06-15, 2026-06-18 (×4), 2026-06-23, 2026-07-02 (×2)
+**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2), 2026-06-15, 2026-06-18 (×4), 2026-06-23, 2026-07-02 (×2), 2026-07-31
 **Status:** Accepted
 
 ---
@@ -39,7 +39,7 @@ ADR 0004). Provenance is tracked directly on the source records via the `entitie
 Default status on creation: `DRAFT`.
 
 Transitions:
-- `DRAFT → VALIDATED` — triggered by the "Save & Validate" action when the config parses and passes the family validator. Reverts to `DRAFT` on subsequent save if validation fails.
+- `DRAFT → VALIDATED` — triggered by the `validate` action when the config parses and passes the family validator. Reverts to `DRAFT` on subsequent save if validation fails.
 - `VALIDATED → DRAFT` — triggered by re-saving a record whose content no longer passes validation.
 - `VALIDATED → SUBMITTED` — triggered by the Submit action. Irreversible. A `SUBMITTED` record may become deletable once all its entities have been deleted — see Section 10.
 
@@ -81,13 +81,13 @@ populates the family dropdown from active `Family` rows.
 
 #### Web UI
 
-Two distinct actions on the creation/edit page:
+Three distinct actions on the creation/edit page:
 
-- **Save & Validate**: always persists the record first, then attempts full validation via
-  the family's validator (loaded via `get_validator_class(family)` from `pipes/family/utils.py`).
-  If validation passes, status is set to `VALIDATED`; if it fails, status is set (or kept)
-  as `DRAFT`. A success or warning message is shown to the user in either case. This is the
-  only way to reach `VALIDATED` status from the UI.
+- **Save**: persists the record without running validation. Status remains `DRAFT` (or stays at its current state). No validation errors shown.
+- **Validate**: persists the record first, then attempts full validation via the family's validator
+  (loaded via `get_validator_class(family)` from `pipes/family/utils.py`). If validation passes,
+  status is set to `VALIDATED`; if it fails, status is set (or kept) as `DRAFT`. A success or
+  warning message is shown in either case. This is the only way to reach `VALIDATED` status from the UI.
 - **Submit**: only enabled when the record is in `VALIDATED` status. Re-submission is blocked
   if the record is already `SUBMITTED` — update via config re-submission is deferred to a
   future ADR. Re-runs parse and validation, then within a single database transaction
@@ -95,10 +95,12 @@ Two distinct actions on the creation/edit page:
   **redirects directly to the new project's overview page** (`/project/<pk>/overview/`).
   On failure, returns inline errors and the record remains `VALIDATED`.
 
+Role gates are enforced in the UI: a user with `Viewer` role sees all fields read-only (Name field disabled, Format tiles disabled, Replace-with-file disabled, CodeMirror `readOnly:true`) and Save/Validate/Submit buttons are disabled. `Contributor+` can edit and save. The backend POST guard remains at `min_level=2` (Contributor).
+
 The UI uses two separate views:
 
 - **`ConfigRecordCreateView`** (`GET/POST /myspace/configs/create/`) — minimal create-only form. Accepts name, format, optional content, and optional context params `?anchor=<entity_pk>&kind=<kind>`. On POST, creates a `ConfigRecord` with `status=DRAFT`, stores `anchor` FK and `context_kind` on the record, and redirects to `ConfigRecordUpdateView` with `?kind=<context_kind>` appended to the URL. No validation or submission happens here.
-- **`ConfigRecordUpdateView`** (`GET/POST /myspace/configs/<id>/`) — full editor for an existing record. Resolves `context_kind` from `record.context_kind` (authoritative, stored at create time), falling back to GET/POST params. Handles `action=save` (validate/draft) and `action=submit` (entity creation). The validator receives `kind=context_kind` and `context={'project': anchor.metadata}` for non-project kinds. Requires at least `Contributor` role for both save and submit. Returns 403 if the user lacks access (IDOR guard via `user_has_role_on_object`).
+- **`ConfigRecordUpdateView`** (`GET/POST /myspace/configs/<id>/`) — full editor for an existing record. Resolves `context_kind` from `record.context_kind` (authoritative, stored at create time), falling back to GET/POST params. Handles `action=save` (plain save), `action=validate` (validate/draft), and `action=submit` (entity creation). The validator receives `kind=context_kind` and `context={'project': anchor.metadata}` for non-project kinds. Requires at least `Contributor` role for save, validate, and submit. Returns 403 if the user lacks access (IDOR guard via `user_has_role_on_object`).
 
 **Context-aware intake:** When a user clicks "+ From Config" on a sub-entity page, the URL includes `?anchor=<entity_pk>&kind=<child_kind>`. The create view validates anchor access by walking up the entity hierarchy (model → project_run → project) since child entities have no direct `UserResourceBinding` — only the root project does. `context_kind` and `anchor` are stored on the record at create time. The update view shows a context banner with the full ancestry path and dispatches the correct validator. Supported intake paths:
 
@@ -334,8 +336,11 @@ The minimum role required for each action:
 |--------|--------------|
 | View `ConfigRecord` | Viewer (explicit or implied via `entities` M2M) |
 | Edit `ConfigRecord` (DRAFT or VALIDATED only) | Contributor |
+| Save / Validate `ConfigRecord` | Contributor |
 | Submit `ConfigRecord` (create entities / catalog items) | Contributor |
 | Delete `ConfigRecord` (DRAFT/VALIDATED, or SUBMITTED with `note` set) | Admin |
+
+`Viewer` role is enforced in the UI: Name field, Format tiles, Replace-with-file, and the CodeMirror editor are all rendered read-only; Save, Validate, and Submit buttons are disabled. The backend still rejects POST requests below `min_level=2`.
 
 ### 9. Listing Pages and `is_catalog`
 
@@ -347,13 +352,11 @@ config content.
 
 1. **Myspace config list** at `/myspace/config/` — shows `ConfigRecord`s where:
    - `is_catalog=False`, AND
-   - The requesting user has an explicit `UserResourceBinding` or `GroupResourceBinding`
-     on the `ConfigRecord`
+   - The requesting user has an explicit `UserResourceBinding` on the `ConfigRecord`, **OR** is a member of any `AccessGroup` that has a `GroupResourceBinding` on the `ConfigRecord` (both are OR-combined). Superusers see all records.
 
 2. **Catalog config list** at `/catalog/config/` — shows `ConfigRecord`s where:
    - `is_catalog=True`, AND
-   - The requesting user has an explicit `UserResourceBinding` or `GroupResourceBinding`
-     on the `ConfigRecord`
+   - The requesting user has an explicit `UserResourceBinding` on the `ConfigRecord`, **OR** is a member of any `AccessGroup` that has a `GroupResourceBinding` on the `ConfigRecord`. Superusers see all records.
 
 3. **Entity detail page** — read-only reference listing all `ConfigRecord`s and
    `DiagramRecord`s that have this entity in their `entities` M2M.
@@ -407,7 +410,7 @@ GET  /myspace/configs/             → ConfigRecord listing (ConfigRecordListVie
 GET  /myspace/configs/create/      → Create page — name/format/content only (ConfigRecordCreateView)
 POST /myspace/configs/create/      → Create ConfigRecord, redirect to update view
 GET  /myspace/configs/<id>/        → Update page — full editor (ConfigRecordUpdateView)
-POST /myspace/configs/<id>/        → Save & Validate (action=save) or Submit (action=submit)
+POST /myspace/configs/<id>/        → Save (action=save), Validate (action=validate), or Submit (action=submit)
 GET  /catalog/configs/             → Catalog ConfigRecord listing
 GET  /catalog/configs/create/      → Catalog create page
 GET  /catalog/configs/<id>/        → Catalog update page
@@ -438,6 +441,7 @@ POST /api/config/validate/           → Validate only, no persistence
   and `context_kind` on the new record; appends `?kind=<context_kind>` to the redirect URL.
 - `ConfigRecordUpdateView` resolves context from `record.context_kind` → POST/GET fallback;
   passes `kind=context_kind` and `context={'project': anchor.metadata}` to the validator;
+  handles `action=save` (plain save, no validation), `action=validate` (validate/draft), and `action=submit` (entity creation);
   `project_run` submit creates runs + models linked to anchor project and redirects to run listing.
 - `DefaultValidator` accepts optional `context` dict param; dispatches on `kind='project_run'`
   (validates without `[project]` section, uses `context['project']` for date containment).
@@ -449,9 +453,11 @@ POST /api/config/validate/           → Validate only, no persistence
   state — diagram saves write directly to the entity graph.
 - `ConfigRecord` and `DiagramRecord` are full RBAC resources: `UserResourceBinding`
   auto-created on save (creator gets Admin). Shared access via `GroupResourceBinding`.
-- The config listing query filters by `is_catalog` and explicit `UserResourceBinding` /
-  `GroupResourceBinding`. Entity-based access inference is not applied to the config listing.
+- The config listing query (`ConfigRecordListView.get_queryset()`) filters by `is_catalog` and combines `UserResourceBinding` (direct) with `GroupResourceBinding` (via user's `GroupMembership`) using OR for non-superusers. Superusers see all records. Entity-based access inference is not applied to the config listing.
 - When `context_kind` is `catalog_model` or `catalog_dataset`, submit creates one `Entity` + `EntityVersion` + `CatalogEntry` per validated item. No anchor, no hierarchy, no relationships. Each entity receives a `UserResourceBinding` (Admin) for the submitting user so private entries appear in the catalog view. The `_ingest_catalog_entries()` helper in `ConfigRecordUpdateView` is shared by both the web submit path and `ConfigSubmitAPI`.
 - When `is_catalog=True` and submit succeeds for a project-kind config, a `CatalogEntry` is created for the root `project` entity only.
 - The `pre_delete` signal on `Entity` checks and writes deletion notes on affected source
   records — implementation in `pipes/config/signals.py` and `pipes/diagram/signals.py`.
+- **Comments system:** `Comment.max_length` is 2000 characters. The comment form is hidden for `Viewer` role (requires `Contributor+`); a lock message is shown instead. `ConfigCommentAddView` returns an inline error (preserving draft text) when content exceeds 2000 chars rather than returning `HttpResponseBadRequest`. Selecting text in the CodeMirror editor surfaces a floating quote-reply popup (mouseup + 400 ms delay); clicking it prefixes the comment textarea with `> quoted lines`. Comment bodies render `> `‑prefixed lines as styled blockquote blocks (gray left border, rounded corners, gray background); a `**author** wrote:` line before a quote is rendered as an author attribution header. The comments panel has `max-height: 2400px` with `overflow-y: auto`.
+- **Collaborators panel:** The table "Email" column is replaced by a "Name" column showing `get_full_name` (fallback to email) plus an "Org: <name>" sub-line (fallback "—"). The manage modal adds an Organization column (after Full Name, fallback "—"). `collaborators_context` uses `select_related('user__profile__organization')`. The collaborators modal uses `modal-xl` size.
+- **AI assistant `search_config_records` tool:** Access is checked via `UserResourceBinding` and `GroupResourceBinding` on the `ConfigRecord` itself (consistent with `ConfigRecordListView`). Previously checked anchor entity bindings.

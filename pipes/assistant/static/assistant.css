@@ -1,6 +1,6 @@
 #assistant-fab {
   position: fixed;
-  bottom: 32px; /* updated by assistant.js when footer is visible */
+  bottom: 16px;
   right: 56px;
   height: 48px;
   padding: 0 20px;

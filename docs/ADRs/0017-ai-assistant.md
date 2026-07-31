@@ -1,7 +1,7 @@
 # ADR 0017 — AI Assistant
 
 **Status:** Accepted
-**Updated:** 2026-07-29 (geometry persistence fix — height not saved, re-clamped on open)
+**Updated:** 2026-07-29, 2026-07-31
 
 ---
 
@@ -41,8 +41,9 @@ message list, and input row (textarea + Send).
 
 The panel is toggled by a floating action button (`#assistant-fab`) fixed to the bottom-right
 corner (outside the Alpine scope). The FAB hides when the panel opens and reappears on close.
-FAB vertical position is adjusted by `assistant.js` when the page footer scrolls into view,
-so it never overlaps the footer. The FAB is hidden when the panel is open.
+FAB default position is `bottom: 16px`. When the page footer's `.footer-top` div scrolls into
+view, `assistant.js` vertically centres the FAB within the visible portion of `.footer-top`,
+tracking it on scroll and resize. The FAB is hidden when the panel is open.
 
 The panel supports drag-resize from the top-left corner handle (`#assistant-resize-handle`);
 width (300–1096 px) and top-offset are draggable. Panel geometry (width, top) is persisted to

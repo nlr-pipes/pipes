@@ -34,14 +34,9 @@
 {% block content %}
 <div class="container-fluid px-4 my-4">
 
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-      <h4 class="mb-1 fw-semibold">New Config</h4>
-      <p class="text-muted small mb-0">Create a TOML, JSON, or YAML configuration record.</p>
-    </div>
-    <a href="{% url 'project_list' %}" class="btn btn-sm btn-outline-secondary">
-      <i class="fa-solid fa-xmark me-1"></i>Cancel
-    </a>
+  <div class="mb-4">
+    <h4 class="mb-1 fw-semibold">New Config</h4>
+    <p class="text-muted small mb-0">Create a TOML, JSON, or YAML configuration record.</p>
   </div>
 
   <div class="mb-4" style="background:#f8f9fa; padding-bottom:1rem;">
@@ -106,14 +101,16 @@
       <!-- Left column: toolbar row, editor, save button -->
       <div class="col-lg-8">
 
-        <!-- Toolbar: Name + Format + Upload in one row -->
-        <div class="d-flex align-items-end gap-3 mb-3">
-          <div class="flex-grow-1">
-            <label for="id_name" class="form-label fw-medium small">Name <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" id="id_name" name="name"
-                   value="{{ name|default:'' }}" placeholder="e.g. Solar Integration Study" required>
-          </div>
-          <div class="flex-shrink-0 pb-1">
+        <!-- Row 1: Name -->
+        <div class="mb-3">
+          <label for="id_name" class="form-label fw-medium small">Name <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="id_name" name="name"
+                 value="{{ name|default:'' }}" placeholder="e.g. Solar Integration Study" required>
+        </div>
+
+        <!-- Row 2: Format + Upload -->
+        <div class="d-flex align-items-end justify-content-between mb-3">
+          <div>
             <label class="form-label fw-medium small d-block">Format <span class="text-danger">*</span></label>
             <div class="d-flex gap-2">
               <input type="radio" class="fmt-radio" name="format" id="fmt_toml" value="TOML" {% if fmt == 'TOML' %}checked{% endif %} autocomplete="off">
@@ -124,12 +121,10 @@
               <label class="fmt-tile" for="fmt_yaml"><i class="fa-solid fa-check fmt-check"></i>YAML</label>
             </div>
           </div>
-          <div class="flex-shrink-0 pb-1">
-            <button type="button" class="btn btn-sm btn-outline-secondary" id="upload-btn"
-                    onclick="document.getElementById('id_config_file').click()">
-              <i class="fa-solid fa-arrow-up-from-bracket me-1 fa-sm"></i>Upload File
-            </button>
-          </div>
+          <button type="button" class="btn" id="upload-btn" style="height:40px; border-color:#0079C2; color:#0079C2;"
+                  onclick="document.getElementById('id_config_file').click()">
+            <i class="fa-solid fa-arrow-up-from-bracket me-1"></i>Upload File
+          </button>
         </div>
 
         <!-- Editor — always visible -->
@@ -137,15 +132,15 @@
         <div id="codemirror-editor"></div>
         <div class="form-text mt-1">Type your config, or click Upload File to load from disk.</div>
 
-        <!-- Save button -->
-        <div class="d-flex align-items-start gap-3 mt-3">
-          <div>
-            <button type="submit" class="action-tile">
-              <i class="fa-solid fa-floppy-disk action-tile-icon"></i>
-              <span class="action-tile-label">Save Config</span>
-            </button>
-            <div class="action-tile-help">Save a new configuration record</div>
-          </div>
+        <!-- Save / Cancel buttons -->
+        <div class="d-flex gap-2 mt-3">
+          <button type="submit" class="btn btn-primary" style="height:40px; width:110px;">
+            <i class="fa-solid fa-floppy-disk me-1"></i>Save
+          </button>
+          <a href="#" class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center" style="height:40px; width:110px;"
+             id="cancel-btn">
+            <i class="fa-solid fa-xmark me-1"></i>Cancel
+          </a>
         </div>
 
       </div>
@@ -155,6 +150,31 @@
 
     </div>
   </form>
+
+  <!-- Cancel confirmation modal -->
+  <div class="modal fade" id="cancelModal" tabindex="-1" aria-labelledby="cancelModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title" id="cancelModalLabel">
+            <i class="fa-solid fa-triangle-exclamation me-2 text-warning"></i>Discard unsaved changes?
+          </h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small">
+          You have unsaved changes. If you leave now, your config content and name will be lost.
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+            <i class="fa-solid fa-pen me-1"></i>Keep editing
+          </button>
+          <button type="button" class="btn btn-danger btn-sm" id="cancel-confirm-btn">
+            <i class="fa-solid fa-xmark me-1"></i>Discard &amp; leave
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
 </div>
 {% endblock content %}
@@ -204,8 +224,35 @@
       });
     });
 
+    let _isDirty = false;
+    let _saved = false;
+
+    editor.on('change', function() { _isDirty = true; });
+    document.getElementById('id_name').addEventListener('input', function() { _isDirty = true; });
+
     document.getElementById('config-form').addEventListener('submit', function() {
       textarea.value = editor.getValue();
+      _saved = true;
+    });
+
+    function _cancelDestination() {
+      return history.length > 1 ? null : '{% url 'myspace_config_record_list' %}';
+    }
+
+    document.getElementById('cancel-btn').addEventListener('click', function(e) {
+      e.preventDefault();
+      if (!_isDirty || _saved) {
+        const dest = _cancelDestination();
+        dest ? location.href = dest : history.back();
+        return;
+      }
+      const modal = new bootstrap.Modal(document.getElementById('cancelModal'));
+      modal.show();
+    });
+
+    document.getElementById('cancel-confirm-btn').addEventListener('click', function() {
+      const dest = _cancelDestination();
+      dest ? location.href = dest : history.back();
     });
 
     fileInput.addEventListener('change', function() {

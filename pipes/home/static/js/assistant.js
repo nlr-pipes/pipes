@@ -1,21 +1,24 @@
 (function () {
   var assistantFab = document.getElementById('assistant-fab');
-  var assistantFooter = document.querySelector('footer');
+  var assistantFooterTop = document.querySelector('footer .footer-top');
 
   function assistantUpdateFabPosition() {
-    if (!assistantFab || !assistantFooter) return;
-    var footerRect = assistantFooter.getBoundingClientRect();
+    if (!assistantFab || !assistantFooterTop) return;
+    var rect = assistantFooterTop.getBoundingClientRect();
     var viewportHeight = window.innerHeight;
-    var footerVisible = footerRect.top < viewportHeight;
-    if (footerVisible) {
-      var overlap = viewportHeight - footerRect.top;
-      assistantFab.style.bottom = (overlap + 16) + 'px';
+    if (rect.top < viewportHeight) {
+      // footer-top is visible — vertically centre the FAB within it
+      var fabHeight = assistantFab.offsetHeight;
+      var visibleTop = Math.max(rect.top, 0);
+      var visibleBottom = Math.min(rect.bottom, viewportHeight);
+      var centre = (visibleTop + visibleBottom) / 2;
+      assistantFab.style.bottom = (viewportHeight - centre - fabHeight / 2) + 'px';
     } else {
-      assistantFab.style.bottom = '32px';
+      assistantFab.style.bottom = '16px';
     }
   }
 
-  if (assistantFab && assistantFooter) {
+  if (assistantFab && assistantFooterTop) {
     assistantUpdateFabPosition();
     window.addEventListener('scroll', assistantUpdateFabPosition, { passive: true });
     window.addEventListener('resize', assistantUpdateFabPosition, { passive: true });

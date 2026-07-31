@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search)
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI)
 **Status:** Accepted
 
 ---
@@ -91,10 +91,10 @@ Items in `Catalog.items` but in no `CatalogGroup` are displayed as ungrouped.
 
 CatalogGroup-level RBAC affects **editability only**, not visibility. Visibility is still
 determined at the `Catalog` level (see § 7). Bindings on `CatalogGroup` are managed via the
-**Group Access modal** on the catalog detail page — an "Access" button per group section opens a
-Bootstrap modal with the standard `collaborators.html` partial scoped to that `CatalogGroup`.
-`CatalogGroupAccessGroupAddView` (POST `/catalogs/<pk>/groups/<cgid>/access/add/`) and
-`CatalogGroupAccessGroupRevokeView` (POST `/catalogs/<pk>/groups/<cgid>/access/<gid>/revoke/`)
+**Collaborators modal** on the catalog detail page — a "Collaborators" button per group section
+opens a Bootstrap modal with the standard `collaborators.html` partial scoped to that
+`CatalogGroup`. `CatalogGroupAccessGroupAddView` (POST `/catalogs/<pk>/groups/<cgid>/access/add/`)
+and `CatalogGroupAccessGroupRevokeView` (POST `/catalogs/<pk>/groups/<cgid>/access/<gid>/revoke/`)
 handle the HTMX add/revoke flow. Admin check is against the parent `Catalog` (CatalogGroup has
 no independent ownership). `is_admin` is overridden in context post-`collaborators_context` call.
 
@@ -351,10 +351,13 @@ Breadcrumb: `Catalogs / New Catalog`.
 Visible to users who can see the catalog via `get_visible_catalogs()`.
 Two-column layout. Left col: Catalog Info card (read-only) + **Items** card + **Groups** card
 (both editable for Admin, read-only for others). Right col: Visibility card (Admin toggle),
-Collaborators panel (HTMX, via `CatalogAccessGroupAddView` / `CatalogAccessGroupRevokeView`),
-Record Info. `is_admin` is set via `collaborators_context` (see ADR 0003) — which includes the
-superuser check. The item picker is a Bootstrap modal with client-side JS search over
-`all_visible_items` loaded at page load. Breadcrumb: `Catalogs / Catalog[pk]`.
+Collaborators card (HTMX, via `CatalogAccessGroupAddView` / `CatalogAccessGroupRevokeView`),
+Comments card, Record Info card. All right-column card headers use `background-color:#f8f9fa`
+(light gray) with `py-2` padding for visual consistency.
+
+`is_admin` is set via `collaborators_context` (see ADR 0003) — which includes the superuser
+check. The item picker is a Bootstrap modal with client-side JS search over `all_visible_items`
+loaded at page load. Breadcrumb: `Catalogs / Catalog[pk]`.
 
 **Admin edit flow (Items & Groups cards):** A single `<form id="catalog-edit-form">` wraps both
 the Items card and the Groups card. Every edit action (add item, remove item, add group, remove
@@ -362,9 +365,13 @@ group, group name blur) auto-saves via `fetch` (AJAX POST to `catalog_update`) i
 the DOM change. There is no manual Save button. The form carries hidden inputs for catalog
 metadata so metadata is preserved through every auto-save.
 
-**Group section layout:** Each group is rendered as a left-rail section (`border-left: 3px solid #0079C2`, no border box). The group header row contains an editable group name input (auto-saves on blur) and two buttons: **Access** (opens per-group collaborators modal) and **Remove**. Per-group `CatalogGroupAccessGroupAddView` / `CatalogGroupAccessGroupRevokeView` are used for HTMX add/revoke inside the modal.
+**Group section layout:** Each group is rendered as a left-rail section (`border-left: 3px solid #0079C2`, no border box). The group header row contains an editable group name input (auto-saves on blur) and two buttons: **Collaborators** (opens per-group collaborators modal) and **Remove**. Per-group `CatalogGroupAccessGroupAddView` / `CatalogGroupAccessGroupRevokeView` are used for HTMX add/revoke inside the modal.
 
 **Left column card names:** "Ungrouped Items" (items not in any group) and "Grouped Items" (all groups and their items). Both tables use columns: Name, Kind, Status, Description (+ action button for admins). Column widths: Name 35%, Kind 12%, Status 90px, Description fills remainder.
+
+**Collaborators card:** Displays grouped collaborator table (Group | Name+Org | Role) identical to the config-record-update page pattern (see ADR 0003). Creator row pinned first with a Creator badge. "Manage" button (Admin only) opens `#catalogAccessModal` (`modal-xl`). On modal close, Alpine.js `changed` flag triggers `window.location.reload()`. `collaboratorGranted` custom event auto-closes the modal after a successful grant. `CatalogDetailView.get()` calls `collaborators_context(request, catalog)` and merges the result into the page context.
+
+**Comments card:** Shows catalog-level discussion comments via `_catalog_comments_context()`. The card header (icon + "Comments" title, `#f8f9fa` background) wraps the `partials/_catalog_comments_panel.html` partial. The partial renders `id="catalog-comments-panel"` — HTMX swaps this entire `div` on add/delete. Contributor+ can post; Viewer role sees a lock message. Superuser sees a delete (soft) action per comment. Max `Comment.content` length is 2000 characters. The template includes quote-reply buttons, blockquote rendering (gray left-border blocks), and a delete confirmation modal (`#deleteCatalogCommentModal`). `{{ comment.content }}` is NEVER rendered with `|safe` — all rendering goes through JavaScript `escapeHtml()` and `innerHTML` assignment.
 
 ### 18. CatalogUpdateView (`POST /catalogs/<pk>/update/`)
 
@@ -390,6 +397,8 @@ POST      /catalogs/<pk>/access/add/                        → CatalogAccessGro
 POST      /catalogs/<pk>/access/<gid>/revoke/               → CatalogAccessGroupRevokeView            (catalog_access_group_revoke)
 POST      /catalogs/<pk>/groups/<cgid>/access/add/          → CatalogGroupAccessGroupAddView          (catalog_group_access_group_add)
 POST      /catalogs/<pk>/groups/<cgid>/access/<gid>/revoke/ → CatalogGroupAccessGroupRevokeView       (catalog_group_access_group_revoke)
+POST      /catalogs/<pk>/comments/add/                     → CatalogCommentAddView                  (catalog_comment_add)
+POST      /catalogs/comments/<comment_pk>/delete/          → CatalogCommentDeleteView               (catalog_comment_delete)
 GET       /catalog/models/                     → CatalogModelListView (?type= filter)    (catalog_model_list)
 GET       /catalog/models/<pk>/                → CatalogModelDetailView                  (catalog_model_detail)
 GET       /catalog/datasets/                   → CatalogDatasetListView (?format= filter) (catalog_dataset_list)
@@ -399,7 +408,36 @@ GET       /catalog/configs/create/             → Catalog config create (?kind=
 GET       /catalog/configs/<id>/               → Catalog config update/submit
 ```
 
-### 19. Curation Lifecycle
+### 19. Catalog Comments
+
+Catalog-level comments use the same `Comment` model (via `ContentType` + `object_id`) as config
+comments. The `Catalog` model carries a `GenericRelation(Comment)` field for cascade-delete only
+— no migration needed.
+
+**`_catalog_comments_context(catalog, user)`** (in `pipes/catalog/views/CatalogCommentAddView.py`):
+Queries `Comment` objects filtered by `ContentType(Catalog)` + `object_id=catalog.pk` +
+`is_removed=False`, ordered by `created_at`. Returns `{catalog, comments, is_admin, is_contributor}`.
+`CatalogDetailView.get()` imports and calls this helper, merging the result into context.
+
+**`CatalogCommentAddView`** (POST `/catalogs/<pk>/comments/add/`, `catalog_comment_add`):
+- Requires login (`LoginRequiredMixin`) and Contributor+ role (`min_level=2`)
+- Validates `comment_content` is non-empty and `≤ 2000` characters
+- On success: creates `Comment(user, catalog, content)`, responds with
+  `HX-Trigger: {"commentAdded": true}` and re-renders `_catalog_comments_panel.html` via HTMX swap
+- On error: re-renders the panel with `comment_error` and `comment_draft` in context (preserves draft text)
+
+**`CatalogCommentDeleteView`** (POST `/catalogs/comments/<pk>/delete/`, `catalog_comment_delete`):
+- Requires login; soft-deletes (`is_removed=True`); Admin only (`min_level=4`)
+- Fetches parent `Catalog` via `comment.object_id`, checks admin against it
+- Re-renders `_catalog_comments_panel.html` via HTMX swap
+
+**Template partial** (`pipes/catalog/templates/partials/_catalog_comments_panel.html`):
+`id="catalog-comments-panel"` is the HTMX swap target. The modal `#deleteCatalogCommentModal` uses
+JS to set `hx-post` on the form based on `data-comment-pk` passed from the trigger button.
+`renderCommentBodies()` runs on every partial render to convert plain-text `> ` quote lines to
+styled blockquote blocks and `**author** wrote:` lines to attribution headers.
+
+### 20. Curation Lifecycle
 
 See **ADR 0016** (`docs/ADRs/0016-catalog-curation.md`) for the full specification.
 

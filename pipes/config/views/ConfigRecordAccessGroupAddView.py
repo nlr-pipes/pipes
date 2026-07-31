@@ -19,7 +19,9 @@ class ConfigRecordAccessGroupAddView(LoginRequiredMixin, View):
         if not request.user.is_superuser and not user_has_role_on_object(request.user, record, min_level=4):
             return HttpResponseForbidden()
 
-        group_id = request.POST.get('group_id')
+        group_id = request.POST.get('group_id', '').strip()
+        if not group_id:
+            return render_collaborators_partial(request, record, _ADD_URL, _REVOKE_URL, error='Please select a group.')
         group = get_object_or_404(AccessGroup, pk=group_id)
         if not request.user.is_superuser and not GroupMembership.objects.filter(user=request.user, group=group, role__level__gte=4).exists():
             return HttpResponseForbidden()

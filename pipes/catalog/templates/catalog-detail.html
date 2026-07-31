@@ -192,7 +192,7 @@
                   <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
                           style="font-size:0.75rem;"
                           data-bs-toggle="modal" data-bs-target="#groupAccessModal-{{ gd.group.pk }}">
-                    <i class="fa-solid fa-users fa-sm me-1"></i>Access
+                    <i class="fa-solid fa-users fa-sm me-1"></i>Collaborators
                   </button>
                   <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-group-btn"
                           data-group-id="{{ gd.group.pk }}"
@@ -309,7 +309,7 @@
       {# Visibility card #}
       {% if is_admin %}
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+        <div class="card-header border-bottom py-2" style="background-color:#f8f9fa;">
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-eye me-2" style="color:#0079C2;"></i>Visibility</h6>
         </div>
         <div class="card-body small">
@@ -345,52 +345,70 @@
 
       {# Collaborators #}
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom d-flex justify-content-between align-items-center" style="background-color:#e8f4fb;">
+        <div class="card-header border-bottom d-flex justify-content-between align-items-center py-2" style="background-color:#f8f9fa;">
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Collaborators</h6>
           {% if is_admin %}
-          <button class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;"
+          <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
                   data-bs-toggle="modal" data-bs-target="#catalogAccessModal">
-            <i class="fa-solid fa-users fa-sm me-1"></i>Access
+            <i class="fa-solid fa-users fa-sm me-1"></i>Manage
           </button>
           {% endif %}
         </div>
-        <div class="card-body small">
-          {% if collaborator_rows %}
-          <div class="table-responsive mb-0">
-            <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
+        <div class="card-body py-2" style="font-size:0.875rem;">
+          <p class="text-muted small mb-2">People granted access to view or edit this catalog.</p>
+          {% regroup collaborator_rows by group as catalog_collab_grouped %}
+          <div class="table-responsive">
+            <table class="table table-sm k-table mb-0">
               <thead>
                 <tr>
-                  <th scope="col">Email</th>
-                  <th scope="col">Group</th>
-                  <th scope="col">Role</th>
+                  <th>Group</th>
+                  <th>Name</th>
+                  <th>Role</th>
                 </tr>
               </thead>
               <tbody>
-                {% for row in collaborator_rows %}
+                {% if creator %}
                 <tr>
-                  <td>{{ row.user.email }}</td>
-                  <td>{{ row.group.name|default:"—" }}</td>
+                  <td>—</td>
                   <td>
-                    {% with rn=row.role.name %}
-                    <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">
-                      {{ rn }}
-                    </span>
-                    {% endwith %}
+                    <div>{{ creator.get_full_name|default:creator.email }}</div>
+                    <div class="text-muted" style="font-size:0.7rem;">Org: {{ creator.profile.organization.name|default:"—" }}</div>
                   </td>
+                  <td><span class="badge rounded-pill" style="font-size:0.65rem;background-color:#0079C2;">Creator</span></td>
                 </tr>
+                {% endif %}
+                {% for group_entry in catalog_collab_grouped %}
+                  {% for row in group_entry.list %}
+                  <tr>
+                    {% if forloop.first %}
+                    <td rowspan="{{ group_entry.list|length }}" class="align-middle fw-medium" style="border-right:2px solid #dee2e6;">
+                      {{ group_entry.grouper.name|default:"—" }}
+                    </td>
+                    {% endif %}
+                    <td>
+                      <div>{{ row.user.get_full_name|default:row.user.email }}</div>
+                      <div class="text-muted" style="font-size:0.7rem;">Org: {{ row.user.profile.organization.name|default:"—" }}</div>
+                    </td>
+                    <td>
+                      {% with rn=row.role.name %}
+                      <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Owner' or rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">{{ rn }}</span>
+                      {% endwith %}
+                    </td>
+                  </tr>
+                  {% endfor %}
                 {% endfor %}
               </tbody>
             </table>
           </div>
-          {% else %}
-          <p class="text-muted mb-0">No collaborators yet.</p>
+          {% if not is_admin %}
+          <p class="text-muted small mt-2 mb-0">Only Admins can manage collaborators.</p>
           {% endif %}
         </div>
       </div>
 
       {# Record Info #}
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+        <div class="card-header border-bottom py-2" style="background-color:#f8f9fa;">
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Info</h6>
         </div>
         <div class="card-body small">
@@ -398,6 +416,16 @@
           <p class="mb-2">{% if catalog.created_by %}{{ catalog.created_by.get_full_name|default:catalog.created_by.email }}{% else %}—{% endif %}</p>
           <p class="text-muted mb-1">Created</p>
           <p class="mb-0">{{ catalog.created_at|date:"Y-m-d" }}</p>
+        </div>
+      </div>
+
+      {# Comments #}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header border-bottom py-2" style="background-color:#f8f9fa;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-regular fa-comment me-2"></i>Comments</h6>
+        </div>
+        <div class="card-body py-3 px-3" style="font-size:0.875rem;">
+          {% include "partials/_catalog_comments_panel.html" %}
         </div>
       </div>
 
@@ -409,11 +437,11 @@
 {% if is_admin %}
 {% for gd in groups_with_items %}
 <div class="modal fade" id="groupAccessModal-{{ gd.group.pk }}" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:520px;">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
     <div class="modal-content">
       <div class="modal-header">
         <h6 class="modal-title fw-semibold">
-          <i class="fa-solid fa-users me-2"></i>Group Access — {{ gd.group.name }}
+          <i class="fa-solid fa-users me-2"></i>Collaborators — {{ gd.group.name }}
         </h6>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
@@ -477,12 +505,14 @@
 
 {# Access modal #}
 {% if is_admin %}
-<div class="modal fade" id="catalogAccessModal" tabindex="-1" aria-labelledby="catalogAccessModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:520px;">
+<div class="modal fade" id="catalogAccessModal" tabindex="-1" aria-labelledby="catalogAccessModalLabel" aria-hidden="true"
+     x-data="{ changed: false }"
+     @htmx:after-request.window="changed = true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
     <div class="modal-content">
       <div class="modal-header">
         <h6 class="modal-title fw-semibold" id="catalogAccessModalLabel">
-          <i class="fa-solid fa-users me-2"></i>Access
+          <i class="fa-solid fa-users me-2"></i>Collaborators
         </h6>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
@@ -492,6 +522,17 @@
     </div>
   </div>
 </div>
+<script>
+  const _catalogCollabModal = document.getElementById('catalogAccessModal');
+  _catalogCollabModal.addEventListener('hidden.bs.modal', function () {
+    if (this._x_dataStack && this._x_dataStack[0].changed) {
+      window.location.reload();
+    }
+  });
+  _catalogCollabModal.addEventListener('collaboratorGranted', function () {
+    bootstrap.Modal.getInstance(this)?.hide();
+  });
+</script>
 {% endif %}
 
 {% endblock content %}
@@ -765,14 +806,16 @@ const ALL_ITEMS = [
 })();
 </script>
 <script>
-  // Reload page when access modal closes after a change
-  document.querySelectorAll('#catalogAccessModal, [id^="groupAccessModal-"]').forEach(function (modal) {
+  // Reload page when per-group access modal closes after a change
+  document.querySelectorAll('[id^="groupAccessModal-"]').forEach(function (modal) {
     modal.addEventListener('hidden.bs.modal', function () {
       if (this.dataset.changed === 'true') { window.location.reload(); }
     });
-    // Bubble HTMX events up from within the modal body
     modal.addEventListener('htmx:afterRequest', function () {
       this.dataset.changed = 'true';
+    });
+    modal.addEventListener('collaboratorGranted', function () {
+      bootstrap.Modal.getInstance(this)?.hide();
     });
   });
 </script>

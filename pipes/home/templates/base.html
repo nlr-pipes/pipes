@@ -67,7 +67,7 @@
             <a href="/docs/" class="nav-link px-2 small"><i class="fa-solid fa-book me-1"></i>Documentation</a>
           </div>
           <div class="navbar-nav ms-auto flex-row">
-            <a href="{% url 'account_detail' %}" class="nav-link px-2 small"><i class="fa-solid fa-user me-1"></i> {{ request.user.get_full_name|default:request.user.email }}{% if request.user.is_superuser %} <small class="text-muted">(Admin)</small>{% endif %}</a>
+            <a href="{% url 'account_detail' %}" class="nav-link px-2 small"><i class="fa-solid fa-user me-1"></i> {{ request.user.get_full_name|default:request.user.email }}{% if request.user.is_superuser %} <small class="text-muted">(Superuser)</small>{% endif %}</a>
             <a href="{% url 'account_logout' %}" class="nav-link px-2 small"><i class="fa-solid fa-right-from-bracket me-1"></i> Logout</a>
           </div>
         </div>

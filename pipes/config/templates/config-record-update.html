@@ -158,135 +158,145 @@
   </div>
   {% endif %}
 
-  <form method="post" enctype="multipart/form-data" id="config-form">
-    {% csrf_token %}
-    {% if anchor_entity and context_kind %}
-    <input type="hidden" name="anchor_pk" value="{{ anchor_entity.pk }}">
-    <input type="hidden" name="context_kind" value="{{ context_kind }}">
-    {% endif %}
+  <div class="row g-4">
 
-    <div class="row g-4">
+    <!-- Left column: config form -->
+    <div class="col-lg-8">
+      <form method="post" enctype="multipart/form-data" id="config-form">
+        {% csrf_token %}
+        {% if anchor_entity and context_kind %}
+        <input type="hidden" name="anchor_pk" value="{{ anchor_entity.pk }}">
+        <input type="hidden" name="context_kind" value="{{ context_kind }}">
+        {% endif %}
 
-      <!-- Left column: name+format row, editor, action buttons -->
-      <div class="col-lg-8">
+        <!-- Row 1: Name -->
+        <div class="mb-3">
+          <label for="id_name" class="form-label fw-medium small">Name <span class="text-danger">*</span></label>
+          <input type="text" class="form-control" id="id_name" name="name"
+                 value="{{ name|default:'' }}" placeholder="e.g. Solar Integration Study" required
+                 {% if record.status == 'SUBMITTED' or not is_contributor %}disabled{% endif %}>
+        </div>
 
-        <!-- Name + Format in one row -->
-        <div class="d-flex align-items-end gap-3 mb-3">
-          <div class="flex-grow-1">
-            <label for="id_name" class="form-label fw-medium small">Name <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" id="id_name" name="name"
-                   value="{{ name|default:'' }}" placeholder="e.g. Solar Integration Study" required
-                   {% if record.status == 'SUBMITTED' %}disabled{% endif %}>
-          </div>
-          <div class="flex-shrink-0 pb-1">
+        <!-- Row 2: Format + Replace with file -->
+        <div class="d-flex align-items-end justify-content-between mb-3">
+          <div>
             <label class="form-label fw-medium small d-block">Format <span class="text-danger">*</span></label>
             <div class="d-flex gap-2">
-              <input type="radio" class="fmt-radio" name="format" id="fmt_toml" value="TOML" {% if fmt == 'TOML' %}checked{% endif %} autocomplete="off">
+              <input type="radio" class="fmt-radio" name="format" id="fmt_toml" value="TOML" {% if fmt == 'TOML' %}checked{% endif %} autocomplete="off" {% if not is_contributor %}disabled{% endif %}>
               <label class="fmt-tile" for="fmt_toml">
                 <i class="fa-solid fa-check fmt-check"></i>
                 <span {% if record.format == 'TOML' %}class="fmt-origin-text" title="Original format"{% endif %}>TOML</span>
               </label>
-              <input type="radio" class="fmt-radio" name="format" id="fmt_json" value="JSON" {% if fmt == 'JSON' %}checked{% endif %} autocomplete="off">
+              <input type="radio" class="fmt-radio" name="format" id="fmt_json" value="JSON" {% if fmt == 'JSON' %}checked{% endif %} autocomplete="off" {% if not is_contributor %}disabled{% endif %}>
               <label class="fmt-tile" for="fmt_json">
                 <i class="fa-solid fa-check fmt-check"></i>
                 <span {% if record.format == 'JSON' %}class="fmt-origin-text" title="Original format"{% endif %}>JSON</span>
               </label>
-              <input type="radio" class="fmt-radio" name="format" id="fmt_yaml" value="YAML" {% if fmt == 'YAML' %}checked{% endif %} autocomplete="off">
+              <input type="radio" class="fmt-radio" name="format" id="fmt_yaml" value="YAML" {% if fmt == 'YAML' %}checked{% endif %} autocomplete="off" {% if not is_contributor %}disabled{% endif %}>
               <label class="fmt-tile" for="fmt_yaml">
                 <i class="fa-solid fa-check fmt-check"></i>
                 <span {% if record.format == 'YAML' %}class="fmt-origin-text" title="Original format"{% endif %}>YAML</span>
               </label>
             </div>
           </div>
+          <input type="file" class="d-none" id="id_config_file" name="config_file" accept=".toml,.json,.yaml,.yml">
+          <button type="button" class="btn" id="file-upload-btn" style="height:40px; border-color:#0079C2; color:#0079C2;"
+                  onclick="document.getElementById('id_config_file').click()"
+                  {% if record.status == 'SUBMITTED' or not is_contributor %}disabled{% endif %}>
+            <i class="fa-solid fa-arrow-up-from-bracket me-1"></i>
+            <span id="file-upload-label">Replace with file&hellip;</span>
+          </button>
         </div>
 
         <!-- Editor -->
         <textarea id="id_content" name="content" class="form-control" style="display:none;">{{ content|default:'' }}</textarea>
         <div id="codemirror-editor"></div>
-        <div class="form-text mt-1">Paste your config here, or replace it by uploading a file below.</div>
 
         <!-- Action buttons below editor -->
-        <div class="d-flex align-items-center gap-2 mt-3 flex-wrap">
-          <div class="col-6">
-            <button type="submit" name="action" value="save" class="action-tile w-100"
-                    {% if record.status == 'SUBMITTED' %}disabled{% endif %}>
-              <i class="fa-solid fa-floppy-disk action-tile-icon"></i>
-              <span class="action-tile-label">Validate &amp; Save</span>
+        <div class="d-flex align-items-center justify-content-between mt-3 gap-2">
+          <!-- Left: Save + Cancel -->
+          <div class="d-flex gap-2">
+            <button type="submit" name="action" value="save" class="btn btn-primary" style="height:40px; width:110px;"
+                    {% if record.status == 'SUBMITTED' or not is_contributor %}disabled{% endif %}>
+              <i class="fa-solid fa-floppy-disk me-1"></i>Save
             </button>
-            <div class="action-tile-help">Save and validate configuration data</div>
+            <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_list' %}{% else %}{% url 'myspace_config_record_list' %}{% endif %}"
+               class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center" style="height:40px; width:110px;">
+              <i class="fa-solid fa-xmark me-1"></i>Cancel
+            </a>
           </div>
-          <div class="col-6">
+          <!-- Right: Validate + Submit -->
+          <div class="d-flex gap-2">
+            <button type="submit" name="action" value="validate" class="btn btn-primary" style="height:40px; width:110px;"
+                    {% if record.status == 'SUBMITTED' or not is_contributor %}disabled{% endif %}>
+              <i class="fa-solid fa-clipboard-check me-1"></i>Validate
+            </button>
             {% if record.status == 'SUBMITTED' %}
-            <button type="submit" name="action" value="submit" class="action-tile action-tile-submit w-100" disabled title="Already submitted">
+            <button type="submit" name="action" value="submit" class="btn btn-success" style="height:40px; width:110px;" disabled title="Already submitted">
+            {% elif not is_contributor %}
+            <button type="submit" name="action" value="submit" class="btn btn-success" style="height:40px; width:110px;" disabled title="Insufficient permissions">
             {% elif record.status != 'VALIDATED' %}
-            <button type="submit" name="action" value="submit" class="action-tile action-tile-submit w-100" disabled title="Save and validate first">
+            <button type="submit" name="action" value="submit" class="btn btn-success" style="height:40px; width:110px;" disabled title="Validate first">
             {% else %}
-            <button type="submit" name="action" value="submit" class="action-tile action-tile-submit w-100">
+            <button type="submit" name="action" value="submit" class="btn btn-success" style="height:40px; width:110px;">
             {% endif %}
-              <i class="fa-solid fa-paper-plane action-tile-icon"></i>
-              {% if context_kind == 'catalog_model' or context_kind == 'catalog_dataset' %}
-              <span class="action-tile-label">Submit to Catalog</span>
-              {% elif context_kind == 'project_run' %}
-              <span class="action-tile-label">Submit &amp; Add {{ kind_labels.project_run|default:"Project Runs" }}</span>
-              {% else %}
-              <span class="action-tile-label">Submit &amp; Create {{ kind_labels_singular.project|default:"Project" }}</span>
-              {% endif %}
+              <i class="fa-solid fa-paper-plane me-1"></i>Submit
             </button>
-            {% if context_kind == 'catalog_model' or context_kind == 'catalog_dataset' %}
-            <div class="action-tile-help">Validate and publish this config to the catalog</div>
-            {% elif context_kind == 'project_run' %}
-            <div class="action-tile-help">Submit and add {{ kind_labels.project_run|default:"Project Runs" }}</div>
-            {% else %}
-            <div class="action-tile-help">Submit and create a new {{ kind_labels_singular.project|default:"project" }}</div>
-            {% endif %}
           </div>
         </div>
 
-        <!-- Upload file (secondary) -->
-        <div class="mt-3">
-          <input type="file" class="d-none" id="id_config_file" name="config_file" accept=".toml,.json,.yaml,.yml">
-          <button type="button" class="btn btn-sm btn-outline-secondary" id="file-upload-btn"
-                  onclick="document.getElementById('id_config_file').click()"
-                  {% if record.status == 'SUBMITTED' %}disabled{% endif %}>
-            <i class="fa-solid fa-arrow-up-from-bracket me-1 fa-sm"></i>
-            <span id="file-upload-label">Replace with file&hellip;</span>
+      </form>
+    </div>
+
+    <!-- Right column: collaborators + comments (outside config form) -->
+    <div class="col-lg-4" style="font-size:0.875rem;">
+
+      <!-- Collaborators card -->
+      <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center py-2">
+          <span class="fw-semibold"><i class="fa-solid fa-users me-2"></i>Collaborators</span>
+          {% if is_admin %}
+          <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
+                  data-bs-toggle="modal" data-bs-target="#collaboratorsModal">
+            <i class="fa-solid fa-users fa-sm me-1"></i>Manage
           </button>
-          <span class="form-text ms-1">TOML, JSON, or YAML — replaces editor content.</span>
+          {% endif %}
         </div>
-
-      </div>
-
-      <!-- Right column: collaborators + comments -->
-      <div class="col-lg-4">
-
-        <!-- Collaborators card -->
-        <div class="card mb-3" style="font-size:0.82rem;">
-          <div class="card-header d-flex justify-content-between align-items-center py-2">
-            <span class="fw-semibold"><i class="fa-solid fa-users me-2"></i>Collaborators</span>
-            {% if is_admin %}
-            <button class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:0.75rem;"
-                    data-bs-toggle="modal" data-bs-target="#collaboratorsModal">
-              <i class="fa-solid fa-users fa-sm me-1"></i>Access
-            </button>
-            {% endif %}
-          </div>
-          <div class="card-body py-2">
-            <p class="text-muted small mb-2">People granted access to view or edit this config.</p>
-            {% if collaborator_rows %}
-            <div class="table-responsive">
-              <table class="table table-sm k-table mb-0" style="font-size:0.78rem;">
-                <thead>
+        <div class="card-body py-2">
+          <p class="text-muted small mb-2">People granted access to view or edit this config.</p>
+          {% regroup collaborator_rows by group as grouped_rows %}
+          <div class="table-responsive">
+            <table class="table table-sm k-table mb-0">
+              <thead>
+                <tr>
+                  <th>Group</th>
+                  <th>Name</th>
+                  <th>Role</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% if creator %}
+                <tr>
+                  <td>—</td>
+                  <td>
+                    <div>{{ creator.get_full_name|default:creator.email }}</div>
+                    <div class="text-muted" style="font-size:0.7rem;">Org: {{ creator.profile.organization.name|default:"—" }}</div>
+                  </td>
+                  <td><span class="badge rounded-pill" style="font-size:0.65rem;background-color:#0079C2;">Creator</span></td>
+                </tr>
+                {% endif %}
+                {% for group_entry in grouped_rows %}
+                  {% for row in group_entry.list %}
                   <tr>
-                    <th>Email</th>
-                    <th>Group</th>
-                    <th>Role</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for row in collaborator_rows %}
-                  <tr>
-                    <td style="word-break:break-all;">{{ row.user.email }}</td>
-                    <td>{{ row.group.name|default:"—" }}</td>
+                    {% if forloop.first %}
+                    <td rowspan="{{ group_entry.list|length }}" class="align-middle fw-medium" style="border-right:2px solid #dee2e6;">
+                      {{ group_entry.grouper.name|default:"—" }}
+                    </td>
+                    {% endif %}
+                    <td>
+                      <div>{{ row.user.get_full_name|default:row.user.email }}</div>
+                      <div class="text-muted" style="font-size:0.7rem;">Org: {{ row.user.profile.organization.name|default:"—" }}</div>
+                    </td>
                     <td>
                       {% with rn=row.role.name %}
                       <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Owner' or rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">{{ rn }}</span>
@@ -294,35 +304,32 @@
                     </td>
                   </tr>
                   {% endfor %}
-                </tbody>
-              </table>
-            </div>
-            {% else %}
-            <p class="text-muted small mb-0">No collaborators yet.</p>
-            {% endif %}
-            {% if not is_admin %}
-            <p class="text-muted small mt-2 mb-0">Only Admins can manage collaborators.</p>
-            {% endif %}
+                {% endfor %}
+              </tbody>
+            </table>
           </div>
+          {% if not is_admin %}
+          <p class="text-muted small mt-2 mb-0">Only Admins can manage collaborators.</p>
+          {% endif %}
         </div>
+      </div>
 
-        <!-- Comments card -->
-        <div class="card">
-          <div class="card-body py-3 px-3">
-            {% include "partials/_comments_panel.html" %}
-          </div>
+      <!-- Comments card -->
+      <div class="card mt-5">
+        <div class="card-body py-3 px-3">
+          {% include "partials/_comments_panel.html" %}
         </div>
-
       </div>
 
     </div>
-  </form>
+
+  </div>
 
   {% if is_admin %}
   <div class="modal fade" id="collaboratorsModal" tabindex="-1" aria-labelledby="collaboratorsModalLabel" aria-hidden="true"
        x-data="{ changed: false }"
        @htmx:after-request.window="changed = true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:520px;">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
       <div class="modal-content">
         <div class="modal-header">
           <h6 class="modal-title fw-semibold" id="collaboratorsModalLabel">
@@ -337,11 +344,14 @@
     </div>
   </div>
   <script>
-    document.getElementById('collaboratorsModal').addEventListener('hidden.bs.modal', function () {
-      const el = this;
-      if (el._x_dataStack && el._x_dataStack[0].changed) {
+    const _collabModal = document.getElementById('collaboratorsModal');
+    _collabModal.addEventListener('hidden.bs.modal', function () {
+      if (this._x_dataStack && this._x_dataStack[0].changed) {
         window.location.reload();
       }
+    });
+    _collabModal.addEventListener('collaboratorGranted', function () {
+      bootstrap.Modal.getInstance(this)?.hide();
     });
   </script>
   {% endif %}
@@ -374,6 +384,7 @@
       return contentMatchesFormat(content, fmt) ? (modeMap[fmt] || 'toml') : 'null';
     }
     const isSubmitted = {% if record.status == 'SUBMITTED' %}true{% else %}false{% endif %};
+    const isReadOnly = isSubmitted || {% if not is_contributor %}true{% else %}false{% endif %};
     const editor = CodeMirror(document.getElementById('codemirror-editor'), {
       value: "{{ content|default:''|escapejs }}",
       mode: resolveMode(getSelectedFormat(), "{{ content|default:''|escapejs }}"),
@@ -382,20 +393,27 @@
       tabSize: 2,
       lineWrapping: true,
       theme: 'default',
-      readOnly: isSubmitted,
+      readOnly: isReadOnly,
     });
-    function fitEditorToFooter() {
+    function fitEditorToContent() {
       const cmEl = document.querySelector('#codemirror-editor .CodeMirror');
       const footer = document.querySelector('footer');
+      const rightCol = document.querySelector('.col-lg-4');
       if (!cmEl || !footer) return;
-      const top = cmEl.getBoundingClientRect().top + window.scrollY;
+      // Temporarily shrink editor so it doesn't inflate footer position
+      editor.setSize(null, 200);
+      cmEl.style.height = '200px';
+      const editorTop = cmEl.getBoundingClientRect().top + window.scrollY;
       const footerTop = footer.getBoundingClientRect().top + window.scrollY;
-      const height = Math.max(200, footerTop - top - 24);
+      const rightColBottom = rightCol ? (rightCol.getBoundingClientRect().bottom + window.scrollY) : 0;
+      // Use right column bottom only if it exceeds footer-based height
+      const target = Math.max(footerTop, rightColBottom);
+      const height = Math.max(200, target - editorTop - 24);
       cmEl.style.height = height + 'px';
       editor.setSize(null, height);
     }
-    fitEditorToFooter();
-    window.addEventListener('resize', fitEditorToFooter);
+    fitEditorToContent();
+    window.addEventListener('resize', fitEditorToContent);
     document.querySelectorAll('input[name="format"]').forEach(function(radio) {
       radio.addEventListener('change', function() {
         editor.setOption('mode', resolveMode(this.value, editor.getValue()));
@@ -404,6 +422,83 @@
     document.getElementById('config-form').addEventListener('submit', function() {
       textarea.value = editor.getValue();
     });
+    // Re-fit editor after comments panel is updated by HTMX
+    document.body.addEventListener('htmx:afterSettle', function(e) {
+      if (e.detail && e.detail.target && e.detail.target.id === 'comments-panel') {
+        fitEditorToContent();
+      }
+    });
+    {% if is_contributor %}
+    // Quote-reply: floating popup on editor text selection (fires on mouseup, not during drag)
+    (function() {
+      const popup = document.createElement('div');
+      popup.className = 'editor-quote-popup';
+      popup.innerHTML = [
+        '<div class="editor-quote-popup__preview" id="editor-quote-preview"></div>',
+        '<button type="button" id="editor-quote-btn" class="editor-quote-btn">',
+        '  <i class="fa-solid fa-reply editor-quote-btn__icon"></i>',
+        '  <span class="editor-quote-btn__label">Quote &amp; Comment</span>',
+        '</button>',
+        '<div class="editor-quote-popup__caret-border"></div>',
+        '<div class="editor-quote-popup__caret-fill"></div>',
+      ].join('');
+      document.body.appendChild(popup);
+
+      let _showTimer = null;
+      function showPopup() {
+        if (!editor.somethingSelected() || !editor.getSelection().trim()) {
+          popup.style.display = 'none';
+          return;
+        }
+        const sel = editor.getSelection();
+        const preview = document.getElementById('editor-quote-preview');
+        const normalized = sel.replace(/\s+/g, ' ').trim();
+        const short = normalized.slice(0, 60);
+        preview.textContent = '“' + short + (normalized.length > 60 ? '…' : '') + '”';
+        const to = editor.getCursor('to');
+        const coords = editor.charCoords(to, 'window');
+        popup.style.left = coords.left + 'px';
+        popup.style.top = (coords.bottom + 10) + 'px';
+        popup.style.display = 'block';
+      }
+
+      // Only trigger on mouseup so popup waits until selection is complete
+      editor.getWrapperElement().addEventListener('mouseup', function() {
+        clearTimeout(_showTimer);
+        _showTimer = setTimeout(showPopup, 400);
+      });
+
+      editor.on('cursorActivity', function() {
+        // Hide immediately if selection is cleared (e.g. click elsewhere in editor)
+        if (!editor.somethingSelected()) {
+          clearTimeout(_showTimer);
+          popup.style.display = 'none';
+        }
+      });
+
+      document.getElementById('editor-quote-btn').addEventListener('mousedown', function(e) {
+        e.preventDefault(); // prevent editor losing selection
+        const sel = editor.getSelection();
+        if (!sel.trim()) return;
+        const lines = sel.split('\n').map(function(l) { return '> ' + l; }).join('\n');
+        const input = document.getElementById('comment-input');
+        if (!input) return;
+        input.value = lines + '\n\n';
+        popup.style.display = 'none';
+        editor.setSelection(editor.getCursor('to'), editor.getCursor('to'));
+        input.focus();
+        input.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+
+      document.addEventListener('mousedown', function(e) {
+        if (!popup.contains(e.target)) {
+          clearTimeout(_showTimer);
+          popup.style.display = 'none';
+        }
+      });
+    })();
+    {% endif %}
+
     document.getElementById('id_config_file').addEventListener('change', function() {
       const label = document.getElementById('file-upload-label');
       const btn = document.getElementById('file-upload-btn');

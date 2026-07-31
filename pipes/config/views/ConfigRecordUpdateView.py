@@ -149,6 +149,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
         section = _section_from_request(request)
         context_kind = _resolve_context_kind(request, record)
         anchor_entity = record.anchor if (context_kind != 'project' and record.anchor) else None
+        is_contributor = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=2)
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=4)
         ctx = {
             'record': record,
             'section': section,
@@ -159,6 +161,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             'right_sidebar_expanded': True,
             'context_kind': context_kind,
             'anchor_entity': anchor_entity,
+            'is_contributor': is_contributor,
+            'is_admin': is_admin,
         }
         if record.status == ConfigRecord.Status.SUBMITTED:
             ctx['linked_entity'] = record.entities.filter(kind='project').first()
@@ -169,12 +173,12 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
         ct = ContentType.objects.get_for_model(ConfigRecord)
         ctx['comments'] = Comment.objects.filter(
             content_type=ct, object_id=record.pk, is_removed=False
-        ).select_related('user').order_by('-created_at')
+        ).select_related('user').order_by('created_at')
         return render(request, 'config-record-update.html', ctx)
 
     def post(self, request, pk, *args, **kwargs):
         record = get_object_or_404(ConfigRecord, pk=pk)
-        action = request.POST.get('action', 'save')
+        action = request.POST.get('action', 'validate')
         required_level = 2  # Contributor can save and submit
         if not request.user.is_superuser and not user_has_role_on_object(request.user, record, min_level=required_level):
             return HttpResponseForbidden('You do not have permission to edit this config record.')
@@ -221,6 +225,34 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             return render(request, 'config-record-update.html', ctx)
 
         if action == 'save':
+            try:
+                with transaction.atomic():
+                    content_changed = (content != (record.data or '')) or (fmt != record.format)
+                    record.name = name
+                    record.data = content
+                    record.format = fmt
+                    if content_changed:
+                        record.status = ConfigRecord.Status.DRAFT
+                    record.updated_by = request.user
+                    record.save(update_fields=['name', 'data', 'format', 'status', 'updated_by', 'updated_at'])
+                messages.success(request, f'"{name}" saved.')
+                return redirect(_update_url(section, record.pk))
+            except IntegrityError:
+                ctx['errors'] = [f'A config record named "{name}" already exists.']
+                ctx.update(collaborators_context(request, record,
+                    add_url_name='config_record_access_group_add',
+                    revoke_url_name='config_record_access_group_revoke',
+                ))
+                return render(request, 'config-record-update.html', ctx)
+            except Exception as e:
+                ctx['errors'] = [f'Unexpected error: {str(e)}']
+                ctx.update(collaborators_context(request, record,
+                    add_url_name='config_record_access_group_add',
+                    revoke_url_name='config_record_access_group_revoke',
+                ))
+                return render(request, 'config-record-update.html', ctx)
+
+        if action == 'validate':
             new_status = ConfigRecord.Status.DRAFT
             parse_errors = []
             validator = None
@@ -268,13 +300,13 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                     record.save(update_fields=['name', 'data', 'format', 'status', 'updated_by', 'updated_at'])
 
                 if new_status == ConfigRecord.Status.VALIDATED:
-                    messages.success(request, f'"{name}" ({fmt}) saved and validated successfully. Ready to submit.')
+                    messages.success(request, f'"{name}" ({fmt}) validated successfully. Ready to submit.')
                     return redirect(_update_url(section, record.pk))
                 else:
                     if validation_errors:
                         ctx['errors'] = validation_errors
                     else:
-                        messages.warning(request, f'"{name}" saved as draft — validation did not pass.')
+                        messages.warning(request, f'"{name}" — validation did not pass.')
                     ctx['record'] = record
                     ctx.update(collaborators_context(request, record,
                         add_url_name='config_record_access_group_add',

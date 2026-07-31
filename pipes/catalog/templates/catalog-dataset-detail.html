@@ -264,35 +264,55 @@
 
       {# Collaborators #}
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+        <div class="card-header border-bottom d-flex justify-content-between align-items-center py-2" style="background-color:#e8f4fb;">
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Collaborators</h6>
-          <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Users with access to this entry.</p>
         </div>
-        {% if collaborator_rows %}
-        <div class="table-responsive ps-3">
-          <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
-            <thead><tr><th>Email</th><th>Full Name</th><th>Group</th><th>Role</th></tr></thead>
-            <tbody>
-              {% for row in collaborator_rows %}
-              <tr>
-                <td>{{ row.user.email }}</td>
-                <td>{{ row.user.get_full_name|default:"—" }}</td>
-                <td>{{ row.group.name|default:"—" }}</td>
-                <td>
-                  {% with rn=row.role.name %}
-                  <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">{{ rn }}</span>
-                  {% endwith %}
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+        <div class="card-body py-2" style="font-size:0.875rem;">
+          <p class="text-muted small mb-2">Users with access to this entry.</p>
+          {% regroup collaborator_rows by group as dataset_collab_grouped %}
+          <div class="table-responsive">
+            <table class="table table-sm k-table mb-0">
+              <thead>
+                <tr><th>Group</th><th>Name</th><th>Role</th></tr>
+              </thead>
+              <tbody>
+                {% if creator %}
+                <tr>
+                  <td>—</td>
+                  <td>
+                    <div>{{ creator.get_full_name|default:creator.email }}</div>
+                    <div class="text-muted" style="font-size:0.7rem;">Org: {{ creator.profile.organization.name|default:"—" }}</div>
+                  </td>
+                  <td><span class="badge rounded-pill" style="font-size:0.65rem;background-color:#0079C2;">Creator</span></td>
+                </tr>
+                {% endif %}
+                {% for group_entry in dataset_collab_grouped %}
+                  {% for row in group_entry.list %}
+                  <tr>
+                    {% if forloop.first %}
+                    <td rowspan="{{ group_entry.list|length }}" class="align-middle fw-medium" style="border-right:2px solid #dee2e6;">
+                      {{ group_entry.grouper.name|default:"—" }}
+                    </td>
+                    {% endif %}
+                    <td>
+                      <div>{{ row.user.get_full_name|default:row.user.email }}</div>
+                      <div class="text-muted" style="font-size:0.7rem;">Org: {{ row.user.profile.organization.name|default:"—" }}</div>
+                    </td>
+                    <td>
+                      {% with rn=row.role.name %}
+                      <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Owner' or rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">{{ rn }}</span>
+                      {% endwith %}
+                    </td>
+                  </tr>
+                  {% endfor %}
+                {% endfor %}
+                {% if not collaborator_rows and not creator %}
+                <tr><td colspan="3" class="text-muted small py-2">No collaborators yet.{% if not is_admin %} Contact an Admin to request access.{% endif %}</td></tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
         </div>
-        {% else %}
-        <div class="card-body small">
-          <p class="text-muted mb-0">No collaborators yet.{% if not is_admin %} Contact an Admin to request access.{% endif %}</p>
-        </div>
-        {% endif %}
       </div>
 
       {# Record Info #}

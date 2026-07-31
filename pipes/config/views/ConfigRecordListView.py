@@ -2,7 +2,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.contenttypes.models import ContentType
 from django.views.generic import ListView
 
-from pipes.access.models import GroupResourceBinding, UserResourceBinding
+from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.config.models import ConfigRecord
 from pipes.domain.models import Entity
 from pipes.family.models import FamilyKind
@@ -88,12 +88,20 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
         if user.is_superuser:
             qs = ConfigRecord.objects.filter(is_catalog=is_catalog).distinct().order_by('-created_at')
         else:
-            accessible_ids = UserResourceBinding.objects.filter(
+            urb_ids = UserResourceBinding.objects.filter(
                 user=user,
                 content_type=ct_config,
             ).values_list('object_id', flat=True)
+            user_group_ids = GroupMembership.objects.filter(
+                user=user,
+            ).values_list('group_id', flat=True)
+            grb_ids = GroupResourceBinding.objects.filter(
+                group_id__in=user_group_ids,
+                content_type=ct_config,
+            ).values_list('object_id', flat=True)
+            from django.db.models import Q as _Q
             qs = ConfigRecord.objects.filter(
-                pk__in=accessible_ids,
+                _Q(pk__in=urb_ids) | _Q(pk__in=grb_ids),
                 is_catalog=is_catalog,
             ).distinct().order_by('-created_at')
 

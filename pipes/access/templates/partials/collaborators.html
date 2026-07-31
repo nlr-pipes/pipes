@@ -6,30 +6,39 @@
 
   <h6 class="small fw-semibold text-uppercase text-muted mb-2">Collaborators</h6>
   {% if collaborator_rows %}
+  {% regroup collaborator_rows by group as modal_collab_grouped %}
   <div class="table-responsive mb-3">
     <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
       <thead>
         <tr>
-          <th scope="col">Email</th>
-          <th scope="col">Full Name</th>
           <th scope="col">Group</th>
+          <th scope="col">Name</th>
           <th scope="col">Role</th>
         </tr>
       </thead>
       <tbody>
-        {% for row in collaborator_rows %}
-        <tr>
-          <td>{{ row.user.email }}</td>
-          <td>{{ row.user.get_full_name|default:"—" }}</td>
-          <td>{{ row.group.name|default:"—" }}</td>
-          <td>
-            {% with rn=row.role.name %}
-            <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Owner' or rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">
-              {{ rn }}
-            </span>
-            {% endwith %}
-          </td>
-        </tr>
+        {% for group_entry in modal_collab_grouped %}
+          {% for row in group_entry.list %}
+          <tr>
+            {% if forloop.first %}
+            <td rowspan="{{ group_entry.list|length }}" class="align-middle fw-medium" style="border-right:2px solid #dee2e6;">
+              {{ group_entry.grouper.name|default:"—" }}
+            </td>
+            {% endif %}
+            <td>
+              <div>{{ row.user.get_full_name|default:row.user.email }}</div>
+              <div class="text-muted" style="font-size:0.7rem;">{{ row.user.email }}</div>
+              <div class="text-muted" style="font-size:0.7rem;">Org: {{ row.user.profile.organization.name|default:"—" }}</div>
+            </td>
+            <td>
+              {% with rn=row.role.name %}
+              <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Owner' or rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">
+                {{ rn }}
+              </span>
+              {% endwith %}
+            </td>
+          </tr>
+          {% endfor %}
         {% endfor %}
       </tbody>
     </table>
@@ -47,8 +56,8 @@
         hx-swap="outerHTML"
         class="mb-3">
     {% csrf_token %}
-    <select name="group_id" class="form-select form-select-sm mb-2">
-      <option value="">— Select group —</option>
+    <select name="group_id" class="form-select form-select-sm mb-2" required>
+      <option value="" disabled selected>— Select group —</option>
       {% for group in user_groups %}
       <option value="{{ group.pk }}">{{ group.name }}</option>
       {% endfor %}

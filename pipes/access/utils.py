@@ -64,7 +64,7 @@ def collaborators_context(request, resource, add_url_name=None, revoke_url_name=
     memberships_by_group = {}
     for m in GroupMembership.objects.filter(
         group_id__in=bound_group_ids
-    ).select_related('user', 'role', 'group'):
+    ).select_related('user', 'user__profile__organization', 'role', 'group'):
         memberships_by_group.setdefault(m.group_id, []).append(m)
 
     for gb in group_bindings:
@@ -74,7 +74,7 @@ def collaborators_context(request, resource, add_url_name=None, revoke_url_name=
                 seen.add(key)
                 collaborator_rows.append({'user': m.user, 'role': m.role, 'group': gb.group})
 
-    collaborator_rows.sort(key=lambda r: (r['user'].email, r['group'].name if r['group'] else ''))
+    collaborator_rows.sort(key=lambda r: (r['group'].name if r['group'] else '', r['user'].email))
 
     ctx = {
         'group_bindings': group_bindings,
@@ -115,10 +115,14 @@ def last_admin_check(resource, exclude_grb_pk=None):
 
 
 def render_collaborators_partial(request, resource, add_url_name, revoke_url_name, error=None, revoke_url_prefix_args=None, add_url_prefix_args=None):
+    import json as _json
     ctx = collaborators_context(
         request, resource, add_url_name, revoke_url_name,
         revoke_url_prefix_args=revoke_url_prefix_args,
         add_url_prefix_args=add_url_prefix_args,
     )
     ctx['error'] = error
-    return render(request, 'partials/collaborators.html', ctx)
+    response = render(request, 'partials/collaborators.html', ctx)
+    if not error:
+        response['HX-Trigger'] = _json.dumps({'collaboratorGranted': True})
+    return response
