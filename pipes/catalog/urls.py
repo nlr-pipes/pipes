@@ -21,6 +21,7 @@ from .views import (
     CatalogItemEditView,
     CatalogCommentAddView,
     CatalogCommentDeleteView,
+    CatalogCommentEditView,
 )
 
 urlpatterns = [
@@ -45,4 +46,5 @@ urlpatterns = [
     path('catalog/datasets/<int:pk>/delete/', CatalogDatasetDeleteView.as_view(), name='catalog_dataset_delete'),
     path('catalogs/<int:pk>/comments/add/', CatalogCommentAddView.as_view(), name='catalog_comment_add'),
     path('catalogs/comments/<int:comment_pk>/delete/', CatalogCommentDeleteView.as_view(), name='catalog_comment_delete'),
+    path('catalogs/comments/<int:comment_pk>/edit/', CatalogCommentEditView.as_view(), name='catalog_comment_edit'),
 ]
