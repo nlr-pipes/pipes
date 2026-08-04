@@ -62,7 +62,6 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "wagtailcodeblock",
-    "tinymce",
     # Custom apps
     "pipes.access",
     "pipes.accounts",

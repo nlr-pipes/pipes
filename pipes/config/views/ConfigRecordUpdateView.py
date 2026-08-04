@@ -193,6 +193,9 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             if not fmt or fmt not in VALID_FORMATS:
                 fmt = {'YML': 'YAML'}.get(ext, ext) if ext in ('TOML', 'JSON', 'YAML', 'YML') else fmt
 
+        is_contributor = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=2)
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=4)
+        from pipes.config.views.ConfigCommentAddView import _comments_context
         ctx = {
             'record': record,
             'section': section,
@@ -203,7 +206,10 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             'right_sidebar_expanded': True,
             'context_kind': context_kind,
             'anchor_entity': anchor_entity,
+            'is_contributor': is_contributor,
+            'is_admin': is_admin,
         }
+        ctx.update(_comments_context(record, request.user))
 
         if not name:
             ctx['errors'] = ['Name is required.']
