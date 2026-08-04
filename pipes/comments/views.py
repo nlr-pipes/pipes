@@ -14,6 +14,9 @@ class CommentPanelMixin:
     template_name = None   # e.g. 'comments/_panel.html'
     panel_id = None        # e.g. 'comments-panel'
     context_object_name = None  # e.g. 'record'
+    add_url_name = None    # e.g. 'catalog_comment_add' — used to build add_url in panel context
+    delete_url_prefix = None   # e.g. '/catalogs/comments/' — passed to panel template
+    edit_url_prefix = None     # e.g. '/catalogs/comments/' — passed to panel template
 
     def get_target(self, request, pk):
         return get_object_or_404(self.model, pk=pk)
@@ -36,6 +39,7 @@ class CommentPanelMixin:
                 comment.user_id == request.user.id
                 and is_contributor
             )
+        from django.urls import reverse as _reverse
         ctx = {
             self.context_object_name: target,
             'comments': comments,
@@ -43,6 +47,12 @@ class CommentPanelMixin:
             'is_contributor': is_contributor,
             'panel_id': self.panel_id,
         }
+        if self.add_url_name:
+            ctx['add_url'] = _reverse(self.add_url_name, args=[target.pk])
+        if self.delete_url_prefix is not None:
+            ctx['delete_url_prefix'] = self.delete_url_prefix
+        if self.edit_url_prefix is not None:
+            ctx['edit_url_prefix'] = self.edit_url_prefix
         ctx.update(self.get_extra_context())
         return ctx
 
