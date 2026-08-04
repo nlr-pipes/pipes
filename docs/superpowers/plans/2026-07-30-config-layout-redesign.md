@@ -974,7 +974,7 @@ git commit -m "refactor config create page with input method modal and two-colum
   - Save/action buttons below editor → Tasks 3 and 4 ✓
   - Right column: Collaborators on top, Comments below (update page) → Task 3 ✓
   - Comments HTMX add/delete → Tasks 1 and 2 ✓
-  - Plain textarea (no TinyMCE) for comment input → Task 2 ✓
+  - Plain textarea for comment input → Task 2 ✓
   - Comments only on update page → Tasks 2 and 4 ✓
   - Upload file triggers file picker immediately, cancelling reopens modal → Task 4 ✓
 

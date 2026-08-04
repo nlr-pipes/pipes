@@ -94,7 +94,7 @@ Located in the right column, below the Collaborators card. Wrapped in `<div id="
 
 ### Add Comment
 
-A plain `<textarea>` (not TinyMCE) with a Submit button. The `Comment.content` `HTMLField` stores plain text — no rich formatting in this UI.
+A plain `<textarea>` with a Submit button. The `Comment.content` `HTMLField` stores plain text — no rich formatting in this UI.
 
 - `hx-post="{% url 'config_comment_add' record.pk %}"`
 - `hx-target="#comments-panel"`
@@ -155,5 +155,5 @@ No model changes. No migrations needed (comments model already exists with `Gene
 
 - Template input method (deferred, noted in brief).
 - Comment editing (only add and soft-delete).
-- Rich text / TinyMCE in comment input.
+- Rich text in comment input.
 - Comments on the create page (no record pk exists yet).

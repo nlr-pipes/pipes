@@ -50,7 +50,8 @@
   }
 
   function initComments(panel) {
-    if (!panel) return;
+    if (!panel || panel._commentsInitialized) return;
+    panel._commentsInitialized = true;
     var panelId = panel.dataset.panelId;
     var deleteUrlPrefix = panel.dataset.deleteUrlPrefix;
 
@@ -116,10 +117,16 @@
     initComments(panel);
   });
 
-  // Re-init after HTMX swaps (the whole panel is replaced)
-  document.body.addEventListener('htmx:afterSettle', function(e) {
-    if (e.detail && e.detail.target && e.detail.target.dataset && e.detail.target.dataset.panelId) {
-      initComments(e.detail.target);
+  // Re-init when HTMX inserts new content. htmx:load fires on the newly added
+  // element itself, so it works correctly with hx-swap="outerHTML" where the
+  // triggering element is detached before htmx:afterSettle reaches document.body.
+  document.body.addEventListener('htmx:load', function(e) {
+    var el = e.detail && e.detail.elt;
+    if (!el) return;
+    if (el.dataset && el.dataset.panelId) {
+      initComments(el);
+    } else {
+      el.querySelectorAll('[data-panel-id]').forEach(initComments);
     }
   });
 })();
