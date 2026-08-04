@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI)
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI), 2026-08-03
 **Status:** Accepted
 
 ---
@@ -371,7 +371,7 @@ metadata so metadata is preserved through every auto-save.
 
 **Collaborators card:** Displays grouped collaborator table (Group | Name+Org | Role) identical to the config-record-update page pattern (see ADR 0003). Creator row pinned first with a Creator badge. "Manage" button (Admin only) opens `#catalogAccessModal` (`modal-xl`). On modal close, Alpine.js `changed` flag triggers `window.location.reload()`. `collaboratorGranted` custom event auto-closes the modal after a successful grant. `CatalogDetailView.get()` calls `collaborators_context(request, catalog)` and merges the result into the page context.
 
-**Comments card:** Shows catalog-level discussion comments via `_catalog_comments_context()`. The card header (icon + "Comments" title, `#f8f9fa` background) wraps the `partials/_catalog_comments_panel.html` partial. The partial renders `id="catalog-comments-panel"` — HTMX swaps this entire `div` on add/delete. Contributor+ can post; Viewer role sees a lock message. Superuser sees a delete (soft) action per comment. Max `Comment.content` length is 2000 characters. The template includes quote-reply buttons, blockquote rendering (gray left-border blocks), and a delete confirmation modal (`#deleteCatalogCommentModal`). `{{ comment.content }}` is NEVER rendered with `|safe` — all rendering goes through JavaScript `escapeHtml()` and `innerHTML` assignment.
+**Comments card:** Shows catalog-level discussion comments via `_catalog_comments_context()`. The card header (icon + "Comments" title, `#f8f9fa` background) wraps the shared `comments/_panel.html` partial. The partial renders `id="catalog-comments-panel"` — HTMX swaps this entire `div` on add/edit/delete. Contributor+ can post; edit is author-only + Contributor+; Viewer role sees a lock message. Superuser sees a delete (soft) action per comment; author sees an edit action. Max `Comment.content` length is 2000 characters. `Comment.updated_at` nullable — `· edited` marker shown with tooltip when set. The template includes quote-reply buttons, inline edit toggle, blockquote rendering (gray left-border blocks), and a delete confirmation modal. `{{ comment.content }}` is NEVER rendered with `|safe` — all rendering goes through JavaScript `escapeHtml()` and `innerHTML` assignment.
 
 ### 18. CatalogUpdateView (`POST /catalogs/<pk>/update/`)
 
@@ -398,6 +398,7 @@ POST      /catalogs/<pk>/access/<gid>/revoke/               → CatalogAccessGro
 POST      /catalogs/<pk>/groups/<cgid>/access/add/          → CatalogGroupAccessGroupAddView          (catalog_group_access_group_add)
 POST      /catalogs/<pk>/groups/<cgid>/access/<gid>/revoke/ → CatalogGroupAccessGroupRevokeView       (catalog_group_access_group_revoke)
 POST      /catalogs/<pk>/comments/add/                     → CatalogCommentAddView                  (catalog_comment_add)
+POST      /catalogs/comments/<comment_pk>/edit/            → CatalogCommentEditView                 (catalog_comment_edit)
 POST      /catalogs/comments/<comment_pk>/delete/          → CatalogCommentDeleteView               (catalog_comment_delete)
 GET       /catalog/models/                     → CatalogModelListView (?type= filter)    (catalog_model_list)
 GET       /catalog/models/<pk>/                → CatalogModelDetailView                  (catalog_model_detail)
@@ -416,26 +417,35 @@ comments. The `Catalog` model carries a `GenericRelation(Comment)` field for cas
 
 **`_catalog_comments_context(catalog, user)`** (in `pipes/catalog/views/CatalogCommentAddView.py`):
 Queries `Comment` objects filtered by `ContentType(Catalog)` + `object_id=catalog.pk` +
-`is_removed=False`, ordered by `created_at`. Returns `{catalog, comments, is_admin, is_contributor}`.
+`is_removed=False`, ordered by `created_at`. Returns `{catalog, comments, is_admin, is_contributor, can_edit}`.
 `CatalogDetailView.get()` imports and calls this helper, merging the result into context.
 
 **`CatalogCommentAddView`** (POST `/catalogs/<pk>/comments/add/`, `catalog_comment_add`):
 - Requires login (`LoginRequiredMixin`) and Contributor+ role (`min_level=2`)
 - Validates `comment_content` is non-empty and `≤ 2000` characters
-- On success: creates `Comment(user, catalog, content)`, responds with
-  `HX-Trigger: {"commentAdded": true}` and re-renders `_catalog_comments_panel.html` via HTMX swap
+- On success: creates `Comment(user, catalog, content)`, re-renders the shared `comments/_panel.html`
+  partial (panel id `catalog-comments-panel`) via HTMX swap
 - On error: re-renders the panel with `comment_error` and `comment_draft` in context (preserves draft text)
 
-**`CatalogCommentDeleteView`** (POST `/catalogs/comments/<pk>/delete/`, `catalog_comment_delete`):
-- Requires login; soft-deletes (`is_removed=True`); Admin only (`min_level=4`)
-- Fetches parent `Catalog` via `comment.object_id`, checks admin against it
-- Re-renders `_catalog_comments_panel.html` via HTMX swap
+**`CatalogCommentEditView`** (POST `/catalogs/comments/<pk>/edit/`, `catalog_comment_edit`):
+- Requires login; author-only + Contributor+ (`min_level=2`); superusers cannot edit others' comments
+- Looks up comment with `content_type=ct` filter (IDOR guard)
+- Only sets `Comment.updated_at` when content actually changes (no-op save skipped)
+- On error: re-renders panel with `comment_error`, `edit_draft`, and `editing_pk` (int) in context
 
-**Template partial** (`pipes/catalog/templates/partials/_catalog_comments_panel.html`):
-`id="catalog-comments-panel"` is the HTMX swap target. The modal `#deleteCatalogCommentModal` uses
-JS to set `hx-post` on the form based on `data-comment-pk` passed from the trigger button.
+**`CatalogCommentDeleteView`** (POST `/catalogs/comments/<pk>/delete/`, `catalog_comment_delete`):
+- Requires login; soft-deletes (`is_removed=True`); Admin only (`min_level=4`) / superuser-UI-only
+- Looks up comment with `content_type=ct` filter (IDOR guard)
+- Fetches parent `Catalog` via `comment.object_id`, checks admin against it
+- Re-renders shared `comments/_panel.html` via HTMX swap
+
+**Template partial** (`pipes/comments/templates/comments/_panel.html`):
+Shared with config surface. Panel id `catalog-comments-panel` is the HTMX swap target. The
+modal `#deleteCommentModal` uses JS to set `hx-post` on the form based on `data-comment-pk`.
 `renderCommentBodies()` runs on every partial render to convert plain-text `> ` quote lines to
-styled blockquote blocks and `**author** wrote:` lines to attribution headers.
+styled blockquote blocks and `**author** wrote:` lines to attribution headers. `comment.updated_at`
+nullable — `· edited` marker shown with tooltip when set. `{{ comment.content }}` is NEVER
+rendered with `|safe` — all rendering goes through JavaScript `escapeHtml()` and `innerHTML`.
 
 ### 20. Curation Lifecycle
 

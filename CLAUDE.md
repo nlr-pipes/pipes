@@ -69,7 +69,16 @@ pipes/
 │   │   ├── tests/              # test_backends.py, test_tools.py, test_consumer.py
 │   │   ├── tools/              # myspace.py (search_projects, get_project_detail, get_project_run_detail, get_model_detail), catalog.py, docs.py, config.py (search_config_records)
 │   │   └── urls.py             # HTTP URL patterns
-│   ├── catalog/                # CatalogItem (status: uncurated/in_curation/curated) + Catalog + CatalogGroup models; CatalogView at /catalog/; CatalogListView at /catalogs/; CatalogItemEditView at /catalog/models/<pk>/edit/ and /catalog/datasets/<pk>/edit/; catalog.css; catalog-list.html; catalog-item-edit.html; catalog-left-sidebar.html
+│   ├── catalog/                # CatalogItem (status: uncurated/in_curation/curated) + Catalog + CatalogGroup models; CatalogView at /catalog/; CatalogListView at /catalogs/; CatalogItemEditView at /catalog/models/<pk>/edit/ and /catalog/datasets/<pk>/edit/; CatalogCommentAddView/EditView/DeleteView; catalog.css; catalog-list.html; catalog-item-edit.html; catalog-left-sidebar.html
+│   ├── comments/               # Generic Comment model; CommentPanelMixin + base Add/Edit/Delete views
+│   │   ├── migrations/         # 0001_initial, 0002_comment_updated_at
+│   │   ├── static/
+│   │   │   ├── css/comments.css   # shared comment styles (quote-btn, body rendering, edit toggle)
+│   │   │   └── js/comments.js     # initComments(), renderCommentBodies(), edit toggle, quote-reply
+│   │   ├── templates/comments/
+│   │   │   └── _panel.html     # shared panel partial used by config and catalog surfaces
+│   │   ├── tests/              # test_comment_edit.py — edit + IDOR regression tests
+│   │   └── views.py            # CommentPanelMixin, CommentAddBaseView, CommentEditBaseView, CommentDeleteBaseView
 │   ├── config/                 # ConfigRecord model; TOML/JSON/YAML intake; state machine (DRAFT→VALIDATED→SUBMITTED)
 │   │   ├── apis/               # REST: ConfigSubmitAPI, ConfigValidateAPI
 │   │   ├── templatetags/       # config_tags.py — kind_label filter

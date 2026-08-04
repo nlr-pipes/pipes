@@ -1,7 +1,7 @@
 # ADR 0005 — Config and Diagram Intake
 
 **Date:** 2026-05-12
-**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2), 2026-06-15, 2026-06-18 (×4), 2026-06-23, 2026-07-02 (×2), 2026-07-31
+**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11 (×2), 2026-06-15, 2026-06-18 (×4), 2026-06-23, 2026-07-02 (×2), 2026-07-31, 2026-08-03
 **Status:** Accepted
 
 ---
@@ -458,6 +458,6 @@ POST /api/config/validate/           → Validate only, no persistence
 - When `is_catalog=True` and submit succeeds for a project-kind config, a `CatalogEntry` is created for the root `project` entity only.
 - The `pre_delete` signal on `Entity` checks and writes deletion notes on affected source
   records — implementation in `pipes/config/signals.py` and `pipes/diagram/signals.py`.
-- **Comments system:** `Comment.max_length` is 2000 characters. The comment form is hidden for `Viewer` role (requires `Contributor+`); a lock message is shown instead. `ConfigCommentAddView` returns an inline error (preserving draft text) when content exceeds 2000 chars rather than returning `HttpResponseBadRequest`. Selecting text in the CodeMirror editor surfaces a floating quote-reply popup (mouseup + 400 ms delay); clicking it prefixes the comment textarea with `> quoted lines`. Comment bodies render `> `‑prefixed lines as styled blockquote blocks (gray left border, rounded corners, gray background); a `**author** wrote:` line before a quote is rendered as an author attribution header. The comments panel has `max-height: 2400px` with `overflow-y: auto`.
+- **Comments system:** `ConfigCommentAddView` / `ConfigCommentEditView` / `ConfigCommentDeleteView` at `/configs/<pk>/comments/add/`, `/configs/comments/<pk>/edit/`, `/configs/comments/<pk>/delete/`; all three require `HX-Request`, re-render the full `comments/_panel.html` panel partial (shared with catalog) with `hx-swap="outerHTML"` on `#comments-panel`; `Comment.content` max 2000 chars (view-enforced, not model-level); `Comment.updated_at` nullable — set only on actual content change; Viewer role locked out of add and edit; edit is author-only + Contributor+; delete is author-or-Admin (backend) / superuser-only (UI); over-length inline error preserves draft; `comment_error` / `comment_draft` for add errors, `comment_error` / `edit_draft` / `editing_pk` (int) for edit errors; CodeMirror quote popup (mouseup + 400 ms) fills the new-comment textarea; `· edited` marker with tooltip on `comment.updated_at`; blockquote `> ` lines rendered as styled blocks by `renderCommentBodies()` in `comments.js`; `comments.js` re-inits on `htmx:afterSettle`; `comments.css` loaded per page.
 - **Collaborators panel:** The table "Email" column is replaced by a "Name" column showing `get_full_name` (fallback to email) plus an "Org: <name>" sub-line (fallback "—"). The manage modal adds an Organization column (after Full Name, fallback "—"). `collaborators_context` uses `select_related('user__profile__organization')`. The collaborators modal uses `modal-xl` size.
 - **AI assistant `search_config_records` tool:** Access is checked via `UserResourceBinding` and `GroupResourceBinding` on the `ConfigRecord` itself (consistent with `ConfigRecordListView`). Previously checked anchor entity bindings.
