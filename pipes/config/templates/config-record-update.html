@@ -481,7 +481,7 @@
         const sel = editor.getSelection();
         if (!sel.trim()) return;
         const lines = sel.split('\n').map(function(l) { return '> ' + l; }).join('\n');
-        const input = document.getElementById('comment-input');
+        const input = document.querySelector('.comment-new-input');
         if (!input) return;
         input.value = lines + '\n\n';
         popup.style.display = 'none';
@@ -527,4 +527,5 @@
       reader.readAsText(file);
     });
   </script>
+  <script src="{% static 'js/comments.js' %}"></script>
 {% endblock extra_scripts %}
