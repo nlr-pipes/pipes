@@ -5,6 +5,42 @@
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  var OWN_AVATAR_COLOR = '#0079C2';
+  var AVATAR_COLORS = ['#6c8ebf', '#7c5cbf', '#2a9470', '#b87333', '#b55a7a', '#5a8a5a'];
+
+  function getInitials(name) {
+    var parts = name.trim().split(/\s+/);
+    if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    return name.slice(0, 2).toUpperCase();
+  }
+
+  function formatLocalTime(iso) {
+    return new Date(iso).toLocaleString(undefined, {
+      month: 'short', day: 'numeric', year: 'numeric',
+      hour: 'numeric', minute: '2-digit'
+    });
+  }
+
+  function initTimestamps(panel) {
+    panel.querySelectorAll('time.comment-time[datetime]').forEach(function(el) {
+      el.textContent = formatLocalTime(el.getAttribute('datetime'));
+    });
+    panel.querySelectorAll('.comment-edited[data-edited-at]').forEach(function(el) {
+      el.title = 'Edited ' + formatLocalTime(el.dataset.editedAt);
+    });
+  }
+
+  function initAvatars(panel) {
+    panel.querySelectorAll('.comment-avatar').forEach(function(el) {
+      var name = el.dataset.name || '?';
+      var pk = parseInt(el.dataset.pk, 10) || 0;
+      el.textContent = getInitials(name);
+      el.style.background = el.classList.contains('comment-avatar--own')
+        ? OWN_AVATAR_COLOR
+        : AVATAR_COLORS[pk % AVATAR_COLORS.length];
+    });
+  }
+
   function renderCommentBodies(panel) {
     panel.querySelectorAll('.comment-body').forEach(function(el) {
       var raw = el.textContent;
@@ -55,6 +91,8 @@
     var panelId = panel.dataset.panelId;
     var deleteUrlPrefix = panel.dataset.deleteUrlPrefix;
 
+    initTimestamps(panel);
+    initAvatars(panel);
     renderCommentBodies(panel);
 
     // Quote-reply: fill new-comment textarea from comment content

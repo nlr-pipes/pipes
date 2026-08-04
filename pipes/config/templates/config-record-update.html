@@ -398,23 +398,42 @@
     });
     function fitEditorToContent() {
       const cmEl = document.querySelector('#codemirror-editor .CodeMirror');
-      const footer = document.querySelector('footer');
+      const row = document.querySelector('#codemirror-editor').closest('.row');
+      const leftCol = document.querySelector('.col-lg-8');
       const rightCol = document.querySelector('.col-lg-4');
-      if (!cmEl || !footer) return;
-      // Temporarily shrink editor so it doesn't inflate footer position
-      editor.setSize(null, 200);
-      cmEl.style.height = '200px';
-      const editorTop = cmEl.getBoundingClientRect().top + window.scrollY;
-      const footerTop = footer.getBoundingClientRect().top + window.scrollY;
-      const rightColBottom = rightCol ? (rightCol.getBoundingClientRect().bottom + window.scrollY) : 0;
-      // Use right column bottom only if it exceeds footer-based height
-      const target = Math.max(footerTop, rightColBottom);
-      const height = Math.max(200, target - editorTop - 24);
+      if (!cmEl || !row || !leftCol || !rightCol) return;
+
+      // Disable flex-stretch so each column shows its true natural content height.
+      row.style.alignItems = 'flex-start';
+
+      // Collapse the editor so leftCol height = only the non-editor content
+      // (name field, format bar, action buttons).
+      editor.setSize(null, 1);
+      cmEl.style.height = '1px';
+
+      const leftH   = leftCol.getBoundingClientRect().height;   // non-editor content + 1px
+      const rightH  = rightCol.getBoundingClientRect().height;  // collaborators + comments
+      // Total height CodeMirror needs to display all its content without scrolling.
+      const contentH = editor.getScrollInfo().height;
+
+      // Restore flex-stretch.
+      row.style.alignItems = '';
+
+      // Editor must be at least as tall as its own content (so it never clips
+      // or scrolls internally), and at least tall enough that the left column
+      // matches the right column when comments are long.
+      const height = Math.max(200, contentH, rightH - leftH + 1);
       cmEl.style.height = height + 'px';
       editor.setSize(null, height);
     }
     fitEditorToContent();
     window.addEventListener('resize', fitEditorToContent);
+    // Re-fit when content changes so the editor grows with the text.
+    var _fitTimer;
+    editor.on('change', function() {
+      clearTimeout(_fitTimer);
+      _fitTimer = setTimeout(fitEditorToContent, 80);
+    });
     document.querySelectorAll('input[name="format"]').forEach(function(radio) {
       radio.addEventListener('change', function() {
         editor.setOption('mode', resolveMode(this.value, editor.getValue()));
@@ -423,9 +442,12 @@
     document.getElementById('config-form').addEventListener('submit', function() {
       textarea.value = editor.getValue();
     });
-    // Re-fit editor after comments panel is updated by HTMX
-    document.body.addEventListener('htmx:afterSettle', function(e) {
-      if (e.detail && e.detail.target && e.detail.target.id === 'comments-panel') {
+    // Re-fit editor after comments panel is swapped by HTMX.
+    // htmx:afterSettle does not bubble when the triggering form is inside the
+    // outerHTML-replaced panel. htmx:load fires on the newly inserted element
+    // (already in the DOM) so it bubbles normally.
+    document.body.addEventListener('htmx:load', function(e) {
+      if (e.detail && e.detail.elt && e.detail.elt.dataset.panelId) {
         fitEditorToContent();
       }
     });
