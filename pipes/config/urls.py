@@ -10,6 +10,7 @@ from .views import (
     ConfigRecordUpdateView,
     ConfigCommentAddView,
     ConfigCommentDeleteView,
+    ConfigCommentEditView,
 )
 
 apipatterns = [
@@ -30,4 +31,5 @@ urlpatterns = [
     path('configs/<int:pk>/access/group/<int:gid>/revoke/', ConfigRecordAccessGroupRevokeView.as_view(), name='config_record_access_group_revoke'),
     path('configs/<int:pk>/comments/add/', ConfigCommentAddView.as_view(), name='config_comment_add'),
     path('configs/comments/<int:comment_pk>/delete/', ConfigCommentDeleteView.as_view(), name='config_comment_delete'),
+    path('configs/comments/<int:comment_pk>/edit/', ConfigCommentEditView.as_view(), name='config_comment_edit'),
 ] + apipatterns

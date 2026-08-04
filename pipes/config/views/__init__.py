@@ -6,3 +6,4 @@ from .ConfigRecordListView import ConfigRecordListView
 from .ConfigRecordUpdateView import ConfigRecordUpdateView
 from .ConfigCommentAddView import ConfigCommentAddView
 from .ConfigCommentDeleteView import ConfigCommentDeleteView
+from .ConfigCommentEditView import ConfigCommentEditView
