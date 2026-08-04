@@ -9,7 +9,6 @@ from django.views import View
 
 from pipes.access.models import AccessRole, UserResourceBinding
 from pipes.access.utils import collaborators_context, user_has_role_on_object
-from pipes.comments.models import Comment
 from pipes.catalog.models import CatalogItem
 from pipes.config.models import ConfigRecord
 from pipes.config.parser import parse_config_content
@@ -170,10 +169,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             add_url_name='config_record_access_group_add',
             revoke_url_name='config_record_access_group_revoke',
         ))
-        ct = ContentType.objects.get_for_model(ConfigRecord)
-        ctx['comments'] = Comment.objects.filter(
-            content_type=ct, object_id=record.pk, is_removed=False
-        ).select_related('user').order_by('created_at')
+        from pipes.config.views.ConfigCommentAddView import _comments_context
+        ctx.update(_comments_context(record, request.user))
         return render(request, 'config-record-update.html', ctx)
 
     def post(self, request, pk, *args, **kwargs):

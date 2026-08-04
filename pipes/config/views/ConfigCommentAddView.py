@@ -1,4 +1,5 @@
 from django.contrib.contenttypes.models import ContentType
+from django.urls import reverse
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.comments.models import Comment
@@ -23,6 +24,9 @@ def _comments_context(record, user):
         'is_admin': is_admin,
         'is_contributor': is_contributor,
         'panel_id': 'comments-panel',
+        'add_url': reverse('config_comment_add', args=[record.pk]),
+        'delete_url_prefix': '/configs/comments/',
+        'edit_url_prefix': '/configs/comments/',
     }
 
 
@@ -31,3 +35,6 @@ class ConfigCommentAddView(CommentAddBaseView):
     template_name = 'comments/_panel.html'
     panel_id = 'comments-panel'
     context_object_name = 'record'
+    add_url_name = 'config_comment_add'
+    delete_url_prefix = '/configs/comments/'
+    edit_url_prefix = '/configs/comments/'

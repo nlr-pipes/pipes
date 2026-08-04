@@ -7,3 +7,6 @@ class ConfigCommentDeleteView(CommentDeleteBaseView):
     template_name = 'comments/_panel.html'
     panel_id = 'comments-panel'
     context_object_name = 'record'
+    add_url_name = 'config_comment_add'
+    delete_url_prefix = '/configs/comments/'
+    edit_url_prefix = '/configs/comments/'
