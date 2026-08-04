@@ -29,23 +29,23 @@ class ConfigCommentAddViewTest(TestCase):
         self.url = reverse('config_comment_add', kwargs={'pk': self.config.pk})
 
     def test_add_comment_creates_record(self):
-        resp = self.client.post(self.url, {'content': 'hello world'}, HTTP_HX_REQUEST='true')
+        resp = self.client.post(self.url, {'comment_content': 'hello world'}, HTTP_HX_REQUEST='true')
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(Comment.objects.filter(object_id=self.config.pk, is_removed=False).count(), 1)
 
     def test_add_comment_requires_htmx_header(self):
-        resp = self.client.post(self.url, {'content': 'hello'})
+        resp = self.client.post(self.url, {'comment_content': 'hello'})
         self.assertEqual(resp.status_code, 400)
 
     def test_add_comment_requires_contributor(self):
         viewer = User.objects.create_user('viewer', 'v@test.com', 'pass')
         _bind_user_to_config(viewer, self.config, 'Viewer')
         self.client.force_login(viewer)
-        resp = self.client.post(self.url, {'content': 'hello'}, HTTP_HX_REQUEST='true')
+        resp = self.client.post(self.url, {'comment_content': 'hello'}, HTTP_HX_REQUEST='true')
         self.assertEqual(resp.status_code, 403)
 
     def test_add_empty_comment_ignored(self):
-        resp = self.client.post(self.url, {'content': '   '}, HTTP_HX_REQUEST='true')
+        resp = self.client.post(self.url, {'comment_content': '   '}, HTTP_HX_REQUEST='true')
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(Comment.objects.filter(object_id=self.config.pk, is_removed=False).count(), 0)
 
