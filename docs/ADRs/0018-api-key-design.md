@@ -1,7 +1,8 @@
 # ADR 0018: API Key Design
 
 **Status:** Accepted  
-**Date:** 2026-08-06
+**Date:** 2026-08-06  
+**Updated:** 2026-08-06
 
 ---
 
@@ -15,7 +16,7 @@ All existing DRF API views declared `TokenAuthentication` as a placeholder, but 
 
 ## Decision
 
-Introduce a custom `APIKey` model in `pipes/accounts` with SHA-256 hashed storage and a `psk-` prefix format. Add an `APIKeyAuthentication` DRF class. Provide a web UI at `/account/token/` for users to self-service generate and revoke their key. Replace the `TokenAuthentication` placeholder on all existing API views.
+Introduce a custom `APIKeyModel` in `pipes/accounts` with SHA-256 hashed storage and a `psk-` prefix format. Add an `APIKeyAuthentication` DRF class. Provide a web UI at `/account/apikey/` for users to self-service generate and revoke their key. Replace the `TokenAuthentication` placeholder on all existing API views.
 
 ---
 
@@ -29,7 +30,7 @@ The `psk-` prefix makes keys instantly identifiable in logs and config files. Th
 
 ## Data Model
 
-`APIKey` in `pipes/accounts/models.py`:
+`APIKeyModel` in `pipes/accounts/models.py`:
 
 | Field | Type | Notes |
 |---|---|---|
@@ -45,10 +46,10 @@ OneToOneField enforces one key per user at the DB level. Generating a new key re
 
 ## Authentication Class
 
-`APIKeyAuthentication` in `pipes/accounts/authentication.py`:
+`APIKeyAuthentication` in `pipes/accounts/auth.py`:
 
 - Reads `Authorization: Token <key>` header
-- Hashes the incoming value with SHA-256, queries `APIKey` by `key_hash`
+- Hashes the incoming value with SHA-256, queries `APIKeyModel` by `key_hash`
 - Updates `last_used_at` on success (best-effort, outside transaction)
 - Returns `(api_key.user, api_key)` on success; `None` if header absent; raises `AuthenticationFailed` on invalid key
 
@@ -58,13 +59,13 @@ All 9 existing API views updated to use `[APIKeyAuthentication, SessionAuthentic
 
 ## Web UI
 
-`TokenView` at `/account/token/` (`account_token` URL name, existing skeleton fleshed out):
+`ApiKeyView` at `/account/apikey/` (`account_apikey` URL name):
 
-- **GET:** Shows key status — prefix + dates if a key exists, or empty state with "Generate Key" button
+- **GET:** Shows key status — prefix + dates if a key exists, or empty state with "Generate API Key" button
 - **POST `action=generate`:** Revokes any existing key, generates a new one, displays the raw key once with a copy button and warning ("This key will not be shown again")
 - **POST `action=revoke`:** Deletes the key record, redirects to empty state
 
-Page linked from user navigation. `APIKey` registered in Django Admin (read-only display, delete action) for superuser visibility.
+Page linked from user navigation. `APIKeyModel` registered in Django Admin (read-only display, delete action) for superuser visibility.
 
 ---
 
@@ -72,7 +73,7 @@ Page linked from user navigation. `APIKey` registered in Django Admin (read-only
 
 Service accounts are regular Django users with a `srv-` username prefix (e.g., `srv-ifac`, `srv-hero`). They can be provisioned in Django's user system or in the Cognito user pool.
 
-An admin logs into PIPES as the `srv-*` user, generates the API key via the web UI, and stores the raw key in the container secret system (env var, AWS Secrets Manager, Kubernetes secret). The service sends `Authorization: Token psk-...` on all API requests. No special code path — service accounts use the same `TokenView` as human users.
+An admin logs into PIPES as the `srv-*` user, generates the API key via the web UI, and stores the raw key in the container secret system (env var, AWS Secrets Manager, Kubernetes secret). The service sends `Authorization: Token psk-...` on all API requests. No special code path — service accounts use the same `ApiKeyView` as human users.
 
 ---
 
