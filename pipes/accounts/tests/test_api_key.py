@@ -106,17 +106,17 @@ class APIKeyAuthenticationTest(TestCase):
         self.assertIsNotNone(self.api_key.last_used_at)
 
 
-class TokenViewTest(TestCase):
+class ApiKeyViewTest(TestCase):
     def setUp(self):
         self.user = make_user('carol')
         self.client.force_login(self.user)
-        self.url = reverse('account_token')
+        self.url = reverse('account_apikey')
 
     def test_get_empty_state(self):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
         self.assertIsNone(response.context['api_key'])
-        self.assertContains(response, 'Generate Key')
+        self.assertContains(response, 'Generate API Key')
 
     def test_get_with_existing_key(self):
         APIKey.generate(self.user)
