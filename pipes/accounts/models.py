@@ -57,7 +57,7 @@ class UserProfile(models.Model):
         return self.user.email
 
 
-class APIKey(models.Model):
+class APIKeyModel(models.Model):
     user = models.OneToOneField(
         User,
         on_delete=models.CASCADE,

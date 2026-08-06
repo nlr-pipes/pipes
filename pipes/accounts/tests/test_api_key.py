@@ -7,7 +7,7 @@ from django.urls import reverse
 from rest_framework.exceptions import AuthenticationFailed
 
 from pipes.access.models import AccessRole, UserResourceBinding
-from pipes.accounts.models import APIKey
+from pipes.accounts.models import APIKeyModel
 from pipes.domain.models import Entity
 
 
@@ -22,39 +22,39 @@ class APIKeyModelTest(TestCase):
         self.user = make_user('alice')
 
     def test_generate_returns_model_and_raw_key(self):
-        api_key, raw_key = APIKey.generate(self.user)
+        api_key, raw_key = APIKeyModel.generate(self.user)
         self.assertIsNotNone(api_key.pk)
         self.assertTrue(raw_key.startswith('psk-'))
         self.assertEqual(len(raw_key), 44)  # 'psk-' (4) + token_urlsafe(30) (~40 chars)
 
     def test_generate_stores_hash_not_raw_key(self):
-        api_key, raw_key = APIKey.generate(self.user)
+        api_key, raw_key = APIKeyModel.generate(self.user)
         expected_hash = hashlib.sha256(raw_key.encode()).hexdigest()
         self.assertEqual(api_key.key_hash, expected_hash)
         self.assertNotEqual(api_key.key_hash, raw_key)
 
     def test_generate_stores_prefix(self):
-        api_key, raw_key = APIKey.generate(self.user)
+        api_key, raw_key = APIKeyModel.generate(self.user)
         self.assertEqual(api_key.prefix, raw_key[:12])
 
     def test_generate_revokes_existing_key(self):
-        api_key1, _ = APIKey.generate(self.user)
-        api_key2, _ = APIKey.generate(self.user)
-        self.assertFalse(APIKey.objects.filter(pk=api_key1.pk).exists())
-        self.assertEqual(APIKey.objects.filter(user=self.user).count(), 1)
+        api_key1, _ = APIKeyModel.generate(self.user)
+        api_key2, _ = APIKeyModel.generate(self.user)
+        self.assertFalse(APIKeyModel.objects.filter(pk=api_key1.pk).exists())
+        self.assertEqual(APIKeyModel.objects.filter(user=self.user).count(), 1)
 
     def test_one_key_per_user(self):
-        APIKey.generate(self.user)
-        APIKey.generate(self.user)
-        self.assertEqual(APIKey.objects.count(), 1)
+        APIKeyModel.generate(self.user)
+        APIKeyModel.generate(self.user)
+        self.assertEqual(APIKeyModel.objects.count(), 1)
 
     def test_cascade_delete_with_user(self):
-        APIKey.generate(self.user)
+        APIKeyModel.generate(self.user)
         self.user.delete()
-        self.assertEqual(APIKey.objects.count(), 0)
+        self.assertEqual(APIKeyModel.objects.count(), 0)
 
     def test_last_used_at_initially_null(self):
-        api_key, _ = APIKey.generate(self.user)
+        api_key, _ = APIKeyModel.generate(self.user)
         self.assertIsNone(api_key.last_used_at)
 
 
@@ -62,7 +62,7 @@ class APIKeyAuthenticationTest(TestCase):
     def setUp(self):
         self.factory = RequestFactory()
         self.user = make_user('bob')
-        self.api_key, self.raw_key = APIKey.generate(self.user)
+        self.api_key, self.raw_key = APIKeyModel.generate(self.user)
         from pipes.accounts.authentication import APIKeyAuthentication
         self.auth = APIKeyAuthentication()
 
@@ -119,7 +119,7 @@ class ApiKeyViewTest(TestCase):
         self.assertContains(response, 'Generate API Key')
 
     def test_get_with_existing_key(self):
-        APIKey.generate(self.user)
+        APIKeyModel.generate(self.user)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
         self.assertIsNotNone(response.context['api_key'])
@@ -128,20 +128,20 @@ class ApiKeyViewTest(TestCase):
     def test_post_generate_creates_key_and_shows_raw_key(self):
         response = self.client.post(self.url, {'action': 'generate'})
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(APIKey.objects.filter(user=self.user).exists())
+        self.assertTrue(APIKeyModel.objects.filter(user=self.user).exists())
         raw_key = response.context['raw_key']
         self.assertTrue(raw_key.startswith('psk-'))
 
     def test_post_generate_twice_replaces_key(self):
         self.client.post(self.url, {'action': 'generate'})
         self.client.post(self.url, {'action': 'generate'})
-        self.assertEqual(APIKey.objects.filter(user=self.user).count(), 1)
+        self.assertEqual(APIKeyModel.objects.filter(user=self.user).count(), 1)
 
     def test_post_revoke_deletes_key(self):
-        APIKey.generate(self.user)
+        APIKeyModel.generate(self.user)
         response = self.client.post(self.url, {'action': 'revoke'})
         self.assertRedirects(response, self.url)
-        self.assertFalse(APIKey.objects.filter(user=self.user).exists())
+        self.assertFalse(APIKeyModel.objects.filter(user=self.user).exists())
 
     def test_unauthenticated_redirects_to_login(self):
         self.client.logout()
@@ -153,7 +153,7 @@ class ApiKeyViewTest(TestCase):
 class APIKeyIntegrationTest(TestCase):
     def setUp(self):
         self.user = make_user('dave')
-        self.api_key, self.raw_key = APIKey.generate(self.user)
+        self.api_key, self.raw_key = APIKeyModel.generate(self.user)
         role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
         self.project = Entity.objects.create(family='default', kind='project', name='proj')
         ct = ContentType.objects.get_for_model(Entity)
@@ -164,7 +164,6 @@ class APIKeyIntegrationTest(TestCase):
     def test_pipeline_load_api_accepts_api_key(self):
         url = reverse('api_pipeline_load', args=[self.project.pk])
         response = self.client.get(url, HTTP_AUTHORIZATION=f'Token {self.raw_key}')
-        # 200 or 404 (no diagram record) — both mean auth succeeded; 403 means auth failed
         self.assertNotEqual(response.status_code, 403)
 
     def test_pipeline_load_api_rejects_invalid_key(self):

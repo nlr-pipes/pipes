@@ -4,7 +4,7 @@ from django.utils import timezone
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 
-from .models import APIKey
+from .models import APIKeyModel
 
 
 class APIKeyAuthentication(BaseAuthentication):
@@ -24,8 +24,8 @@ class APIKeyAuthentication(BaseAuthentication):
             raise AuthenticationFailed('Invalid API key.')
         key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
         try:
-            api_key = APIKey.objects.select_related('user').get(key_hash=key_hash)
-        except APIKey.DoesNotExist:
+            api_key = APIKeyModel.objects.select_related('user').get(key_hash=key_hash)
+        except APIKeyModel.DoesNotExist:
             raise AuthenticationFailed('Invalid API key.')
-        APIKey.objects.filter(pk=api_key.pk).update(last_used_at=timezone.now())
+        APIKeyModel.objects.filter(pk=api_key.pk).update(last_used_at=timezone.now())
         return (api_key.user, api_key)
