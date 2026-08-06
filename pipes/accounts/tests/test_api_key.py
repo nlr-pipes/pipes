@@ -2,6 +2,7 @@ import hashlib
 
 from django.contrib.auth.models import User
 from django.test import RequestFactory, TestCase
+from django.urls import reverse
 from rest_framework.exceptions import AuthenticationFailed
 
 from pipes.accounts.models import APIKey
@@ -100,3 +101,47 @@ class APIKeyAuthenticationTest(TestCase):
         self.auth.authenticate(request)
         self.api_key.refresh_from_db()
         self.assertIsNotNone(self.api_key.last_used_at)
+
+
+class TokenViewTest(TestCase):
+    def setUp(self):
+        self.user = make_user('carol')
+        self.client.force_login(self.user)
+        self.url = reverse('account_token')
+
+    def test_get_empty_state(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.context['api_key'])
+        self.assertContains(response, 'Generate Key')
+
+    def test_get_with_existing_key(self):
+        APIKey.generate(self.user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNotNone(response.context['api_key'])
+        self.assertContains(response, 'psk-')
+
+    def test_post_generate_creates_key_and_shows_raw_key(self):
+        response = self.client.post(self.url, {'action': 'generate'})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(APIKey.objects.filter(user=self.user).exists())
+        raw_key = response.context['raw_key']
+        self.assertTrue(raw_key.startswith('psk-'))
+
+    def test_post_generate_twice_replaces_key(self):
+        self.client.post(self.url, {'action': 'generate'})
+        self.client.post(self.url, {'action': 'generate'})
+        self.assertEqual(APIKey.objects.filter(user=self.user).count(), 1)
+
+    def test_post_revoke_deletes_key(self):
+        APIKey.generate(self.user)
+        response = self.client.post(self.url, {'action': 'revoke'})
+        self.assertRedirects(response, self.url)
+        self.assertFalse(APIKey.objects.filter(user=self.user).exists())
+
+    def test_unauthenticated_redirects_to_login(self):
+        self.client.logout()
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/account/login/', response['Location'])
