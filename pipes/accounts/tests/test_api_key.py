@@ -1,7 +1,8 @@
 import hashlib
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
+from rest_framework.exceptions import AuthenticationFailed
 
 from pipes.accounts.models import APIKey
 
@@ -51,3 +52,51 @@ class APIKeyModelTest(TestCase):
     def test_last_used_at_initially_null(self):
         api_key, _ = APIKey.generate(self.user)
         self.assertIsNone(api_key.last_used_at)
+
+
+class APIKeyAuthenticationTest(TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.user = make_user('bob')
+        self.api_key, self.raw_key = APIKey.generate(self.user)
+        from pipes.accounts.authentication import APIKeyAuthentication
+        self.auth = APIKeyAuthentication()
+
+    def _request_with_header(self, header_value=None):
+        request = self.factory.get('/')
+        if header_value:
+            request.META['HTTP_AUTHORIZATION'] = header_value
+        return request
+
+    def test_valid_key_returns_user_and_api_key(self):
+        request = self._request_with_header(f'Token {self.raw_key}')
+        user, auth_obj = self.auth.authenticate(request)
+        self.assertEqual(user, self.user)
+        self.assertEqual(auth_obj.pk, self.api_key.pk)
+
+    def test_invalid_key_raises_authentication_failed(self):
+        request = self._request_with_header('Token psk-invalid000000000000000000000000000000000')
+        with self.assertRaises(AuthenticationFailed):
+            self.auth.authenticate(request)
+
+    def test_missing_header_returns_none(self):
+        request = self._request_with_header()
+        result = self.auth.authenticate(request)
+        self.assertIsNone(result)
+
+    def test_wrong_keyword_returns_none(self):
+        request = self._request_with_header(f'Bearer {self.raw_key}')
+        result = self.auth.authenticate(request)
+        self.assertIsNone(result)
+
+    def test_malformed_header_returns_none(self):
+        request = self._request_with_header('Token')
+        result = self.auth.authenticate(request)
+        self.assertIsNone(result)
+
+    def test_valid_key_updates_last_used_at(self):
+        self.assertIsNone(self.api_key.last_used_at)
+        request = self._request_with_header(f'Token {self.raw_key}')
+        self.auth.authenticate(request)
+        self.api_key.refresh_from_db()
+        self.assertIsNotNone(self.api_key.last_used_at)
