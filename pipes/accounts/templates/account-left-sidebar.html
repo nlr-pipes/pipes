@@ -13,5 +13,10 @@
         <i class="fa-solid fa-lock"></i><span class="nav-label">Password</span>
       </a>
     </li>
+    <li class="nav-item mb-1">
+      <a href="{% url 'account_token' %}" class="nav-link {% if request.resolver_match.url_name == 'account_token' %}active{% endif %}" title="API Key" data-bs-toggle="tooltip" data-bs-placement="right">
+        <i class="fa-solid fa-key"></i><span class="nav-label">API Key</span>
+      </a>
+    </li>
   </ul>
 </div>

@@ -1,8 +1,10 @@
-from rest_framework.authentication import SessionAuthentication, TokenAuthentication
+from rest_framework import status
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework import status
+
+from pipes.accounts.authentication import APIKeyAuthentication
 
 from django.shortcuts import get_object_or_404
 
@@ -12,7 +14,7 @@ from pipes.domain.models import Entity
 
 
 class PipelineSaveAPI(APIView):
-    authentication_classes = [TokenAuthentication, SessionAuthentication]
+    authentication_classes = [APIKeyAuthentication, SessionAuthentication]
     permission_classes = [IsAuthenticated]
 
     def post(self, request, project_pk):
