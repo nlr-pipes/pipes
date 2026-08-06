@@ -1,7 +1,7 @@
 from .AccountView import AccountView
 from .ActivateView import ActivateView
 from .LoginView import LoginView
-from .TokenView import TokenView
+from .ApiKeyView import ApiKeyView
 
 from .cognito.LogoutView import CognitoLogoutView
 from .cognito.PasswordChangeView import CognitoPasswordChangeView

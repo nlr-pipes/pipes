@@ -6,8 +6,8 @@ from django.views.generic import TemplateView
 from pipes.accounts.models import APIKey
 
 
-class TokenView(LoginRequiredMixin, TemplateView):
-    template_name = 'token.html'
+class ApiKeyView(LoginRequiredMixin, TemplateView):
+    template_name = 'apikey.html'
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -28,5 +28,5 @@ class TokenView(LoginRequiredMixin, TemplateView):
             return self.render_to_response(context)
         if action == 'revoke':
             APIKey.objects.filter(user=request.user).delete()
-            return redirect('account_token')
-        return redirect('account_token')
+            return redirect('account_apikey')
+        return redirect('account_apikey')
