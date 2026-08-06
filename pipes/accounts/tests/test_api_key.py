@@ -63,7 +63,7 @@ class APIKeyAuthenticationTest(TestCase):
         self.factory = RequestFactory()
         self.user = make_user('bob')
         self.api_key, self.raw_key = APIKeyModel.generate(self.user)
-        from pipes.accounts.authentication import APIKeyAuthentication
+        from pipes.accounts.auth import APIKeyAuthentication
         self.auth = APIKeyAuthentication()
 
     def _request_with_header(self, header_value=None):

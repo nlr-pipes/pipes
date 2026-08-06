@@ -5,7 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from pipes.accounts.authentication import APIKeyAuthentication
+from pipes.accounts.auth import APIKeyAuthentication
 
 from pipes.config.models import ConfigRecord
 from pipes.config.parser import parse_config_content

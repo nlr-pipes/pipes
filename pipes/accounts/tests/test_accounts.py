@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
-from pipes.accounts.backends import CognitoAuthBackend
+from pipes.accounts.auth import CognitoAuthBackend
 from pipes.accounts.forms import CognitoConfirmationCodeForm, CognitoPasswordChangeForm, RegistrationForm
 from pipes.accounts.views import CognitoLogoutView, CognitoPasswordChangeView
 from pipes.accounts.tokens import account_activation_token
@@ -26,8 +26,8 @@ class EmailSettingsTest(TestCase):
 class AuthBackendsSettingsTest(TestCase):
     def test_pipes_auth_backend_in_authentication_backends(self):
         pipes_backends = [
-            "pipes.accounts.backends.InternalAuthBackend",
-            "pipes.accounts.backends.CognitoAuthBackend",
+            "pipes.accounts.auth.InternalAuthBackend",
+            "pipes.accounts.auth.CognitoAuthBackend",
         ]
         self.assertTrue(
             any(b in settings.AUTHENTICATION_BACKENDS for b in pipes_backends),
@@ -55,7 +55,7 @@ class CognitoSettingsEnvVarTest(TestCase):
         self.assertEqual(base_settings.AWS_COGNITO_REGION, "us-east-1")
 
 
-@override_settings(AUTHENTICATION_BACKENDS=["pipes.accounts.backends.InternalAuthBackend"])
+@override_settings(AUTHENTICATION_BACKENDS=["pipes.accounts.auth.InternalAuthBackend"])
 class InternalAuthBackendTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
@@ -572,7 +572,7 @@ class CognitoAuthBackendTest(TestCase):
         self.request = MagicMock()
         self.request.session = {}
 
-    @patch("pipes.accounts.backends.boto3.client")
+    @patch("pipes.accounts.auth.boto3.client")
     def test_successful_login_returns_user(self, mock_boto_client):
         mock_cognito = MagicMock()
         mock_boto_client.return_value = mock_cognito
@@ -596,7 +596,7 @@ class CognitoAuthBackendTest(TestCase):
         self.assertIsNotNone(result)
         self.assertEqual(result.pk, user.pk)
 
-    @patch("pipes.accounts.backends.boto3.client")
+    @patch("pipes.accounts.auth.boto3.client")
     def test_successful_login_stores_access_token_in_session(self, mock_boto_client):
         mock_cognito = MagicMock()
         mock_boto_client.return_value = mock_cognito
@@ -611,7 +611,7 @@ class CognitoAuthBackendTest(TestCase):
         )
         self.assertEqual(self.request.session["_cognito_access_token"], "test-access-token")
 
-    @patch("pipes.accounts.backends.boto3.client")
+    @patch("pipes.accounts.auth.boto3.client")
     def test_unknown_user_is_auto_provisioned(self, mock_boto_client):
         mock_cognito = MagicMock()
         mock_boto_client.return_value = mock_cognito
@@ -627,7 +627,7 @@ class CognitoAuthBackendTest(TestCase):
         self.assertTrue(user.is_active)
         self.assertFalse(user.has_usable_password())
 
-    @patch("pipes.accounts.backends.boto3.client")
+    @patch("pipes.accounts.auth.boto3.client")
     def test_wrong_password_returns_none(self, mock_boto_client):
         mock_cognito = MagicMock()
         mock_boto_client.return_value = mock_cognito
@@ -640,7 +640,7 @@ class CognitoAuthBackendTest(TestCase):
         )
         self.assertIsNone(result)
 
-    @patch("pipes.accounts.backends.boto3.client")
+    @patch("pipes.accounts.auth.boto3.client")
     def test_cognito_error_returns_none(self, mock_boto_client):
         mock_cognito = MagicMock()
         mock_boto_client.return_value = mock_cognito
