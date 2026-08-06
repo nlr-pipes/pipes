@@ -57,6 +57,18 @@
           <i class="fa-solid fa-gear me-1 fa-sm"></i>Actions
         </button>
         <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:200px;font-size:0.82rem;">
+          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Create</h6></li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'catalog_config_record_create' %}?kind=catalog_model">
+              <i class="fa-solid fa-plus me-2 fa-sm"></i>Model
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'catalog_config_record_create' %}?kind=catalog_dataset">
+              <i class="fa-solid fa-plus me-2 fa-sm"></i>Dataset
+            </a>
+          </li>
+          <li><hr class="dropdown-divider my-1"></li>
           <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Catalog</h6></li>
           <li>
             <a class="dropdown-item py-1 text-danger" href="#"

@@ -58,6 +58,26 @@ $ docker compose exec app bash
 $ python manage.py createsuperuser
 ```
 
+### Run Commands
+
+Get into the `app` container
+
+```bash
+$ docker compose exec app bash
+```
+
+Then run these commands
+```bash
+# Init the database
+$ python manage.py migrate
+
+# Init the roles
+$ python manage.py sync_roles
+
+# Init the families
+$ python manage.py sync_families
+```
+
 ### Django Admin
 
 Visit http://127.0.0.1:8000/admin/
