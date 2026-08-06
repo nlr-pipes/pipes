@@ -16,7 +16,12 @@ class APIKeyAuthentication(BaseAuthentication):
             return None
         return self._authenticate_key(auth[1])
 
+    def authenticate_header(self, request):
+        return 'Token realm="api"'
+
     def _authenticate_key(self, raw_key):
+        if not raw_key.startswith('psk-'):
+            raise AuthenticationFailed('Invalid API key.')
         key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
         try:
             api_key = APIKey.objects.select_related('user').get(key_hash=key_hash)

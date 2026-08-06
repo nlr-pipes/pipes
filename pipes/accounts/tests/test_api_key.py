@@ -170,4 +170,4 @@ class APIKeyIntegrationTest(TestCase):
     def test_pipeline_load_api_rejects_invalid_key(self):
         url = reverse('api_pipeline_load', args=[self.project.pk])
         response = self.client.get(url, HTTP_AUTHORIZATION='Token psk-invalid000000000000000000000000000000000')
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 401)
