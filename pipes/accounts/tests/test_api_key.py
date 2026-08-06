@@ -1,11 +1,14 @@
 import hashlib
 
 from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from rest_framework.exceptions import AuthenticationFailed
 
+from pipes.access.models import AccessRole, UserResourceBinding
 from pipes.accounts.models import APIKey
+from pipes.domain.models import Entity
 
 
 def make_user(username):
@@ -145,3 +148,26 @@ class TokenViewTest(TestCase):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 302)
         self.assertIn('/account/login/', response['Location'])
+
+
+class APIKeyIntegrationTest(TestCase):
+    def setUp(self):
+        self.user = make_user('dave')
+        self.api_key, self.raw_key = APIKey.generate(self.user)
+        role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        self.project = Entity.objects.create(family='default', kind='project', name='proj')
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=self.user, content_type=ct, object_id=self.project.pk, role=role
+        )
+
+    def test_pipeline_load_api_accepts_api_key(self):
+        url = reverse('api_pipeline_load', args=[self.project.pk])
+        response = self.client.get(url, HTTP_AUTHORIZATION=f'Token {self.raw_key}')
+        # 200 or 404 (no diagram record) — both mean auth succeeded; 403 means auth failed
+        self.assertNotEqual(response.status_code, 403)
+
+    def test_pipeline_load_api_rejects_invalid_key(self):
+        url = reverse('api_pipeline_load', args=[self.project.pk])
+        response = self.client.get(url, HTTP_AUTHORIZATION='Token psk-invalid000000000000000000000000000000000')
+        self.assertEqual(response.status_code, 403)
