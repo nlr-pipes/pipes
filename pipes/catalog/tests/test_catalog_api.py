@@ -138,3 +138,92 @@ class CatalogDetailSerializerTest(APITestCase):
         self.assertIn('description', g)
         self.assertIn('order', g)
         self.assertEqual(g['name'], 'G1')
+
+
+from django.contrib.contenttypes.models import ContentType
+from rest_framework import status as http_status
+from pipes.access.models import AccessRole, UserResourceBinding
+from pipes.catalog.models import CatalogGroup
+
+
+def make_role(name, level):
+    role, _ = AccessRole.objects.get_or_create(name=name, defaults={'level': level})
+    return role
+
+
+def make_catalog(name, is_public=False, user=None):
+    return Catalog.objects.create(name=name, is_public=is_public, created_by=user)
+
+
+def bind_user_to_catalog(user, catalog, level=1):
+    role = make_role(f'Role{level}', level)
+    ct = ContentType.objects.get_for_model(Catalog)
+    UserResourceBinding.objects.get_or_create(
+        user=user, content_type=ct, object_id=catalog.pk,
+        defaults={'role': role},
+    )
+
+
+class CatalogItemListAPITest(APITestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='u2', password='pass')
+        self.catalog = make_catalog('Public Catalog', is_public=True, user=self.user)
+        self.item = make_catalog_item(user=self.user)
+        self.catalog.items.add(self.item)
+        self.url = '/api/catalog/items/'
+
+    def test_authenticated_gets_curated_items(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 1)
+
+    def test_unauthenticated_sees_public_catalog_items(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
+        ids = [i['id'] for i in response.data]
+        self.assertIn(self.item.pk, ids)
+
+    def test_filter_by_kind(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(self.url + '?kind=catalog_dataset')
+        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
+        self.assertEqual(len(response.data), 0)
+
+    def test_filter_by_kind_model(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(self.url + '?kind=catalog_model')
+        self.assertEqual(len(response.data), 1)
+
+    def test_slim_response_has_no_metadata_by_default(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(self.url)
+        self.assertNotIn('metadata', response.data[0])
+
+    def test_metadata_true_includes_metadata(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(self.url + '?metadata=true')
+        self.assertIn('metadata', response.data[0])
+
+    def test_non_admin_cannot_see_uncurated(self):
+        uncurated = make_catalog_item(status='uncurated', user=self.user, name='Hidden')
+        self.catalog.items.add(uncurated)
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(self.url)
+        ids = [i['id'] for i in response.data]
+        self.assertNotIn(uncurated.pk, ids)
+
+    def test_superuser_can_filter_by_status(self):
+        su = User.objects.create_superuser(username='su', password='pass', email='su@x.com')
+        uncurated = make_catalog_item(status='uncurated', user=self.user, name='Hidden')
+        self.catalog.items.add(uncurated)
+        self.client.force_authenticate(user=su)
+        response = self.client.get(self.url + '?status=uncurated')
+        ids = [i['id'] for i in response.data]
+        self.assertIn(uncurated.pk, ids)
+
+    def test_filter_by_family(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(self.url + '?family=nonexistent')
+        self.assertEqual(len(response.data), 0)
