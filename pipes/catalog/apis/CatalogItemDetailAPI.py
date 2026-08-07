@@ -20,7 +20,7 @@ class CatalogItemDetailAPI(APIView):
     )
     def get(self, request, pk):
         try:
-            item = CatalogItem.objects.select_related('entity', 'entity_version').get(pk=pk)
+            item = CatalogItem.objects.select_related('entity', 'entity_version').prefetch_related('catalogs').get(pk=pk)
         except CatalogItem.DoesNotExist:
             return Response(
                 {'error': 'not_found', 'message': f'CatalogItem with id={pk} does not exist.'},

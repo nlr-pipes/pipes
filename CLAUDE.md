@@ -70,6 +70,8 @@ pipes/
 │   │   ├── tools/              # myspace.py (search_projects, get_project_detail, get_project_run_detail, get_model_detail), catalog.py, docs.py, config.py (search_config_records)
 │   │   └── urls.py             # HTTP URL patterns
 │   ├── catalog/                # CatalogItem (status: uncurated/in_curation/curated) + Catalog + CatalogGroup models; CatalogView at /catalog/; CatalogListView at /catalogs/; CatalogItemEditView at /catalog/models/<pk>/edit/ and /catalog/datasets/<pk>/edit/; CatalogCommentAddView/EditView/DeleteView; catalog.css; catalog-list.html; catalog-item-edit.html; catalog-left-sidebar.html
+│   │   ├── apis/               # REST API views (CatalogListAPI, CatalogDetailAPI, CatalogItemListAPI, CatalogItemDetailAPI, CatalogItemsAPI, CatalogGroupsAPI)
+│   │   ├── serializers.py      # DRF serializers for catalog API
 │   ├── comments/               # Generic Comment model; CommentPanelMixin + base Add/Edit/Delete views
 │   │   ├── migrations/         # 0001_initial, 0002_comment_updated_at
 │   │   ├── static/

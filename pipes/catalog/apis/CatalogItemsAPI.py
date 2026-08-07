@@ -17,10 +17,12 @@ class CatalogItemsAPI(APIView):
 
     @extend_schema(
         parameters=[
-            OpenApiParameter('kind', OpenApiTypes.STR, description='Filter by entity kind'),
-            OpenApiParameter('metadata', OpenApiTypes.BOOL, description='Include full metadata'),
+            OpenApiParameter('kind', OpenApiTypes.STR, description='Filter by entity kind (catalog_model, catalog_dataset)'),
+            OpenApiParameter('status', OpenApiTypes.STR, description='Filter by status — admin-only for non-curated values'),
+            OpenApiParameter('family', OpenApiTypes.STR, description='Filter by entity family slug'),
+            OpenApiParameter('metadata', OpenApiTypes.BOOL, description='Include full EntityVersion.metadata in each item'),
         ],
-        responses={200: CatalogItemSlimSerializer(many=True), 403: None, 404: None},
+        responses={200: CatalogItemSlimSerializer(many=True), 400: None, 403: None, 404: None},
         summary='List items within a specific catalog',
     )
     def get(self, request, pk):
@@ -40,7 +42,16 @@ class CatalogItemsAPI(APIView):
             )
 
         kind = request.query_params.get('kind')
+        status_filter = request.query_params.get('status')
+        family = request.query_params.get('family')
         include_metadata = request.query_params.get('metadata', '').lower() == 'true'
+
+        if kind and kind not in ['catalog_model', 'catalog_dataset']:
+            return Response(
+                {'error': 'invalid_kind', 'message': 'kind must be one of: catalog_model, catalog_dataset'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         curated_only = not getattr(user, 'is_superuser', False)
 
         kinds = ['catalog_model', 'catalog_dataset']
@@ -50,7 +61,12 @@ class CatalogItemsAPI(APIView):
         items = []
         for k in kinds:
             qs = get_visible_catalog_items(user, k, curated_only=curated_only)
-            qs = qs.filter(catalogs=catalog).select_related('entity', 'entity_version')
+            qs = qs.filter(catalogs=catalog)
+            if status_filter:
+                qs = qs.filter(status=status_filter)
+            if family:
+                qs = qs.filter(entity__family=family)
+            qs = qs.select_related('entity', 'entity_version').prefetch_related('catalogs')
             items.extend(qs)
 
         serializer_class = CatalogItemFullSerializer if include_metadata else CatalogItemSlimSerializer

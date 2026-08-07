@@ -109,20 +109,20 @@ Mirrors the existing web RBAC exactly via `get_visible_catalogs()` and `get_visi
 |--------|-----------------|---------------|
 | Unauthenticated | `is_public=True` catalogs | `status=curated` only, from public catalogs |
 | Authenticated (non-admin) | Catalogs with `GroupResourceBinding` or `UserResourceBinding` | `status=curated` only, from visible catalogs |
-| Superuser / Admin | All catalogs | All items; `?status=` filter unrestricted |
+| Django superuser | All catalogs | All items; `?status=` filter unrestricted |
 
-Non-admin callers requesting `?status=uncurated` or `?status=in_curation` receive an empty result (not an error) — the visibility filter takes precedence.
+Non-admin callers requesting `?status=uncurated` or `?status=in_curation` receive an empty result (not an error) — the visibility filter takes precedence. Catalog-level Admin role holders can see non-curated items via the web UI but not via this API — a follow-up may extend this.
 
 ### Authentication
 
-All endpoints use the project-standard authentication stack (ADR 0018):
+All endpoints use:
 
 ```python
 authentication_classes = [APIKeyAuthentication, SessionAuthentication]
-permission_classes = [IsAuthenticated]
+permission_classes = []  # unauthenticated allowed — visibility filtered in queryset
 ```
 
-The `GET /api/catalog/items/` and `GET /api/catalogs/` list endpoints additionally permit unauthenticated access for public catalog items (anonymous users receive a filtered queryset rather than a 403).
+`permission_classes = []` is intentional: all endpoints allow anonymous access with filtered results (public-only). Catalog data is designed to be publicly browsable — the web `CatalogModelDetailView` is accessible without login too. Authenticated callers receive additional visibility based on their RBAC bindings.
 
 ### Error response shape
 
@@ -158,3 +158,4 @@ All endpoints are annotated with `@extend_schema` decorators (drf-spectacular) s
 - Authorization is consistent with the web UI — no new visibility rules to maintain.
 - Write operations (curation, ingestion via API, catalog membership) are out of scope and deferred to a follow-up ADR.
 - The standard error shape defined here becomes the baseline for all future PIPES API ADRs.
+- `item_count` in `CatalogDetailSerializer` reflects the total number of items in the catalog regardless of the caller's visibility scope (it counts all M2M entries). Callers should not rely on it matching the count of items returned by `/api/catalogs/<pk>/items/` for non-superusers.

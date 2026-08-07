@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .api import CatalogItemListAPI, CatalogItemDetailAPI, CatalogListAPI, CatalogDetailAPI, CatalogItemsAPI, CatalogGroupsAPI
+from .apis import CatalogItemListAPI, CatalogItemDetailAPI, CatalogListAPI, CatalogDetailAPI, CatalogItemsAPI, CatalogGroupsAPI
 from .views import (
     CatalogView,
     CatalogListView,

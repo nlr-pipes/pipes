@@ -1,3 +1,4 @@
+from rest_framework import status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -30,10 +31,13 @@ class CatalogItemListAPI(APIView):
         family = request.query_params.get('family')
         include_metadata = request.query_params.get('metadata', '').lower() == 'true'
 
-        # Non-admins always see curated only; status param only works for superusers
-        curated_only = True
-        if status_filter and getattr(user, 'is_superuser', False):
-            curated_only = False
+        if kind and kind not in ['catalog_model', 'catalog_dataset']:
+            return Response(
+                {'error': 'invalid_kind', 'message': 'kind must be one of: catalog_model, catalog_dataset'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        curated_only = not getattr(user, 'is_superuser', False)
 
         kinds = ['catalog_model', 'catalog_dataset']
         if kind in kinds:
@@ -42,11 +46,11 @@ class CatalogItemListAPI(APIView):
         items = []
         for k in kinds:
             qs = get_visible_catalog_items(user, k, curated_only=curated_only)
-            if status_filter and getattr(user, 'is_superuser', False):
+            if status_filter:
                 qs = qs.filter(status=status_filter)
             if family:
                 qs = qs.filter(entity__family=family)
-            qs = qs.select_related('entity', 'entity_version')
+            qs = qs.select_related('entity', 'entity_version').prefetch_related('catalogs')
             items.extend(qs)
 
         serializer_class = CatalogItemFullSerializer if include_metadata else CatalogItemSlimSerializer
