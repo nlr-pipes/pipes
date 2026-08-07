@@ -16,15 +16,15 @@ The catalog surfaces (models, datasets, catalogs, groups) are served entirely th
 
 ### Resources and URL structure
 
-Six read-only endpoints under `/api/`:
+Six read-only endpoints under `/api/` (groups endpoint disabled pending a use case):
 
 | Method | URL | Description |
 |--------|-----|-------------|
 | `GET` | `/api/catalogs/` | List catalogs visible to the caller |
-| `GET` | `/api/catalogs/<pk>/` | Catalog detail |
-| `GET` | `/api/catalogs/<pk>/items/` | Items within a catalog (slim; `?metadata=true` for full) |
-| `GET` | `/api/catalogs/<pk>/groups/` | Groups within a catalog (read-only) |
-| `GET` | `/api/catalog/items/` | All visible items across all catalogs (slim; `?metadata=true` for full) |
+| `GET` | `/api/catalogs/<pk>/` | Catalog detail with `grouped_items` and `ungrouped_items` |
+| `GET` | `/api/catalogs/<pk>/items/` | Items within a catalog (slim; `?full=true` for full) |
+| `GET` | `/api/catalogs/<pk>/groups/` | Groups within a catalog — **disabled**, re-enable when a use case arises |
+| `GET` | `/api/catalog/items/` | All visible items across all catalogs (slim; `?full=true` for full) |
 | `GET` | `/api/catalog/items/<pk>/` | Item detail (always includes full metadata) |
 
 `catalog` (singular) is used for the item resource namespace; `catalogs` (plural) for the container resource — consistent with the existing web URL conventions.
@@ -35,14 +35,27 @@ Six read-only endpoints under `/api/`:
 
 ### Query parameters
 
-**`GET /api/catalog/items/` and `GET /api/catalogs/<pk>/items/`:**
+**`GET /api/catalog/items/`:**
 
 | Parameter | Values | Description |
 |-----------|--------|-------------|
 | `kind` | `catalog_model`, `catalog_dataset` | Filter by entity kind |
 | `status` | `uncurated`, `in_curation`, `curated` | Filter by curation status (admin-only for non-curated values; see Authorization) |
 | `family` | family slug | Filter by entity family |
-| `metadata` | `true` | Include full `EntityVersion.metadata` in each list item |
+| `full` | `true` | Include full item: `note`, `catalogs`, and `EntityVersion.metadata` |
+
+**`GET /api/catalogs/<pk>/items/`:**
+
+| Parameter | Values | Description |
+|-----------|--------|-------------|
+| `status` | `uncurated`, `in_curation`, `curated` | Filter by curation status (admin-only for non-curated values; see Authorization) |
+| `full` | `true` | Return full item shape (adds `note`, `metadata`; strips `catalogs`) |
+
+**`GET /api/catalogs/`:**
+
+| Parameter | Values | Description |
+|-----------|--------|-------------|
+| `family` | family slug | Filter to catalogs that contain at least one item from this family |
 
 No pagination — the catalog is expected to remain small (dozens to low hundreds of items). Pagination may be added in a future ADR if needed.
 
@@ -53,19 +66,21 @@ No pagination — the catalog is expected to remain small (dozens to low hundred
 {
   "id": 42,
   "kind": "catalog_model",
+  "family": "default",
   "name": "NEMS Model",
   "description": "National Energy Modeling System",
   "status": "curated",
   "created_at": "2026-01-15T10:30:00Z"
 }
 ```
-`name` and `description` are extracted from `EntityVersion.metadata`.
+`name` and `description` are extracted from `EntityVersion.metadata`. `family` comes from `Entity.family`.
 
-**Full item (detail endpoint, or list with `?metadata=true`):**
+**Full item (detail endpoint, or list with `?full=true`):**
 ```json
 {
   "id": 42,
   "kind": "catalog_model",
+  "family": "default",
   "name": "NEMS Model",
   "description": "National Energy Modeling System",
   "status": "curated",
@@ -89,17 +104,49 @@ No pagination — the catalog is expected to remain small (dozens to low hundred
 }
 ```
 
-**Catalog detail** — adds `groups` (list of group summaries with `id`, `name`, `description`, `order`) and `item_count`.
+**Catalog detail (`GET /api/catalogs/<pk>/`)** — returns catalog metadata, `item_count` (total items regardless of caller visibility), and a flat `groups` list. No items:
 
-**Group list item:**
 ```json
 {
-  "id": 7,
-  "name": "Optimization Models",
-  "description": "",
-  "order": 1
+  "id": 1,
+  "name": "Main Catalog",
+  "description": "...",
+  "is_public": true,
+  "created_at": "2026-01-01T00:00:00Z",
+  "item_count": 10,
+  "groups": [
+    {"id": 7, "name": "Optimization Models", "description": "", "order": 1}
+  ]
 }
 ```
+
+**Catalog items (`GET /api/catalogs/<pk>/items/`)** — returns catalog metadata fields plus a flat `items` list where each entry carries a `group` field (group summary dict or `null`). No `item_count` or `groups` fields:
+
+```json
+{
+  "id": 1,
+  "name": "Main Catalog",
+  "description": "...",
+  "is_public": true,
+  "created_at": "2026-01-01T00:00:00Z",
+  "items": [
+    {
+      "id": 42, "kind": "catalog_model", "family": "default",
+      "name": "NEMS Model", "description": "...", "status": "curated",
+      "created_at": "...",
+      "group": {"id": 7, "name": "Optimization Models", "description": "", "order": 1}
+    },
+    {
+      "id": 99, "kind": "catalog_dataset", "family": "default",
+      "name": "Load Data", "description": "...", "status": "curated",
+      "created_at": "...",
+      "group": null
+    }
+  ]
+}
+```
+
+Items are always visibility-filtered (same rules as the items list endpoint). If an item belongs to multiple groups, the first group (by insertion order) is used. `?full=true` expands each item to include `note` and `metadata`; `catalogs` is always stripped (redundant at this endpoint since the catalog is the top-level context).
 
 ### Authorization
 
@@ -154,7 +201,7 @@ All endpoints are annotated with `@extend_schema` decorators (drf-spectacular) s
 ## Consequences
 
 - Script and CLI consumers can query catalog data without scraping HTML.
-- The `?metadata=true` flag avoids N+1 round-trips when a caller needs full metadata for many items.
+- The `?full=true` flag avoids N+1 round-trips when a caller needs full metadata for many items.
 - Authorization is consistent with the web UI — no new visibility rules to maintain.
 - Write operations (curation, ingestion via API, catalog membership) are out of scope and deferred to a follow-up ADR.
 - The standard error shape defined here becomes the baseline for all future PIPES API ADRs.

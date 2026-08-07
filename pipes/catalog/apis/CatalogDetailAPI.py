@@ -15,8 +15,9 @@ class CatalogDetailAPI(APIView):
     permission_classes = []
 
     @extend_schema(
+        tags=['Catalogs'],
         responses={200: CatalogDetailSerializer, 403: None, 404: None},
-        summary='Retrieve a catalog by id',
+        summary='Retrieve catalog metadata, item_count, and groups',
     )
     def get(self, request, pk):
         try:

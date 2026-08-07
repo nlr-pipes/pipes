@@ -15,6 +15,7 @@ class CatalogItemDetailAPI(APIView):
     permission_classes = []
 
     @extend_schema(
+        tags=['Catalog Items'],
         responses={200: CatalogItemFullSerializer, 403: None, 404: None},
         summary='Retrieve a catalog item with full metadata',
     )

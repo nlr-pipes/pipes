@@ -15,11 +15,12 @@ class CatalogItemListAPI(APIView):
     permission_classes = []  # allow unauthenticated — visibility filtered in queryset
 
     @extend_schema(
+        tags=['Catalog Items'],
         parameters=[
             OpenApiParameter('kind', OpenApiTypes.STR, description='Filter by entity kind (catalog_model, catalog_dataset)'),
             OpenApiParameter('status', OpenApiTypes.STR, description='Filter by status — admin-only for non-curated values'),
             OpenApiParameter('family', OpenApiTypes.STR, description='Filter by entity family slug'),
-            OpenApiParameter('metadata', OpenApiTypes.BOOL, description='Include full EntityVersion.metadata in each item'),
+            OpenApiParameter('full', OpenApiTypes.BOOL, description='Return full item (adds catalogs and metadata fields)'),
         ],
         responses={200: CatalogItemSlimSerializer(many=True)},
         summary='List all visible catalog items',
@@ -29,7 +30,7 @@ class CatalogItemListAPI(APIView):
         kind = request.query_params.get('kind')
         status_filter = request.query_params.get('status')
         family = request.query_params.get('family')
-        include_metadata = request.query_params.get('metadata', '').lower() == 'true'
+        include_metadata = request.query_params.get('full', '').lower() == 'true'
 
         if kind and kind not in ['catalog_model', 'catalog_dataset']:
             return Response(

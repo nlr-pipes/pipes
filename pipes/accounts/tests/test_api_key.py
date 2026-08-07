@@ -88,8 +88,14 @@ class APIKeyAuthenticationTest(TestCase):
         result = self.auth.authenticate(request)
         self.assertIsNone(result)
 
-    def test_wrong_keyword_returns_none(self):
+    def test_bearer_keyword_is_also_accepted(self):
         request = self._request_with_header(f'Bearer {self.raw_key}')
+        result = self.auth.authenticate(request)
+        self.assertIsNotNone(result)
+        self.assertEqual(result[0], self.user)
+
+    def test_unknown_keyword_returns_none(self):
+        request = self._request_with_header(f'Basic {self.raw_key}')
         result = self.auth.authenticate(request)
         self.assertIsNone(result)
 

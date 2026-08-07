@@ -72,16 +72,17 @@ class CognitoAuthBackend:
 
 
 class APIKeyAuthentication(BaseAuthentication):
-    keyword = 'Token'
+    # Accept both 'Token' (CLI) and 'Bearer' (Swagger UI / OpenAPI clients)
+    _keywords = {'token', 'bearer'}
 
     def authenticate(self, request):
         auth = request.META.get('HTTP_AUTHORIZATION', '').split()
-        if len(auth) != 2 or auth[0].lower() != self.keyword.lower():
+        if len(auth) != 2 or auth[0].lower() not in self._keywords:
             return None
         return self._authenticate_key(auth[1])
 
     def authenticate_header(self, request):
-        return 'Token realm="api"'
+        return 'Bearer'
 
     def _authenticate_key(self, raw_key):
         if not raw_key.startswith('psk-'):

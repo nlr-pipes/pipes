@@ -26,6 +26,7 @@ class CatalogDetailSerializer(serializers.ModelSerializer):
         return obj.items.count()
 
 
+
 class _CatalogRefSerializer(serializers.ModelSerializer):
     class Meta:
         model = Catalog
@@ -34,12 +35,13 @@ class _CatalogRefSerializer(serializers.ModelSerializer):
 
 class CatalogItemSlimSerializer(serializers.ModelSerializer):
     kind = serializers.CharField(source='entity.kind')
+    family = serializers.CharField(source='entity.family')
     name = serializers.SerializerMethodField()
     description = serializers.SerializerMethodField()
 
     class Meta:
         model = CatalogItem
-        fields = ['id', 'kind', 'name', 'description', 'status', 'created_at']
+        fields = ['id', 'kind', 'family', 'name', 'description', 'status', 'created_at']
 
     def get_name(self, obj):
         return obj.entity_version.metadata.get('name', '')
