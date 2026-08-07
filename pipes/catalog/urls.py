@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .api import CatalogItemListAPI
+from .api import CatalogItemListAPI, CatalogItemDetailAPI
 from .views import (
     CatalogView,
     CatalogListView,
@@ -27,6 +27,7 @@ from .views import (
 
 urlpatterns = [
     path('api/catalog/items/', CatalogItemListAPI.as_view(), name='api_catalog_item_list'),
+    path('api/catalog/items/<int:pk>/', CatalogItemDetailAPI.as_view(), name='api_catalog_item_detail'),
     path('catalog/', CatalogView.as_view(), name='catalog'),
     path('catalogs/', CatalogListView.as_view(), name='catalog_list'),
     path('catalogs/create/', CatalogCreateView.as_view(), name='catalog_create'),

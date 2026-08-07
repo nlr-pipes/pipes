@@ -227,3 +227,48 @@ class CatalogItemListAPITest(APITestCase):
         self.client.force_authenticate(user=self.user)
         response = self.client.get(self.url + '?family=nonexistent')
         self.assertEqual(len(response.data), 0)
+
+
+class CatalogItemDetailAPITest(APITestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='u3', password='pass')
+        self.catalog = make_catalog('Public Catalog', is_public=True, user=self.user)
+        self.item = make_catalog_item(user=self.user)
+        self.catalog.items.add(self.item)
+
+    def _url(self, pk):
+        return f'/api/catalog/items/{pk}/'
+
+    def test_authenticated_can_get_visible_item(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(self._url(self.item.pk))
+        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
+
+    def test_unauthenticated_can_get_public_item(self):
+        response = self.client.get(self._url(self.item.pk))
+        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
+
+    def test_detail_has_full_metadata(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(self._url(self.item.pk))
+        self.assertIn('metadata', response.data)
+        self.assertIn('catalogs', response.data)
+        self.assertIn('note', response.data)
+
+    def test_returns_404_for_nonexistent(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(self._url(99999))
+        self.assertEqual(response.status_code, http_status.HTTP_404_NOT_FOUND)
+        self.assertIn('error', response.data)
+        self.assertIn('message', response.data)
+
+    def test_returns_403_for_inaccessible_item(self):
+        private_catalog = make_catalog('Private', is_public=False)
+        private_item = make_catalog_item(user=self.user, name='Private Item')
+        private_catalog.items.add(private_item)
+        other_user = User.objects.create_user(username='other', password='pass')
+        self.client.force_authenticate(user=other_user)
+        response = self.client.get(self._url(private_item.pk))
+        self.assertEqual(response.status_code, http_status.HTTP_403_FORBIDDEN)
+        self.assertIn('error', response.data)
