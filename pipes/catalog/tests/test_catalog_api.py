@@ -272,3 +272,88 @@ class CatalogItemDetailAPITest(APITestCase):
         response = self.client.get(self._url(private_item.pk))
         self.assertEqual(response.status_code, http_status.HTTP_403_FORBIDDEN)
         self.assertIn('error', response.data)
+
+
+class CatalogListAPITest(APITestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='u4', password='pass')
+        self.public_catalog = make_catalog('Public', is_public=True, user=self.user)
+        self.private_catalog = make_catalog('Private', is_public=False, user=self.user)
+
+    def test_authenticated_sees_public_catalog(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get('/api/catalogs/')
+        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
+        names = [c['name'] for c in response.data]
+        self.assertIn('Public', names)
+
+    def test_authenticated_does_not_see_private_without_binding(self):
+        other = User.objects.create_user(username='u4b', password='pass')
+        self.client.force_authenticate(user=other)
+        response = self.client.get('/api/catalogs/')
+        names = [c['name'] for c in response.data]
+        self.assertNotIn('Private', names)
+
+    def test_unauthenticated_sees_only_public(self):
+        response = self.client.get('/api/catalogs/')
+        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
+        names = [c['name'] for c in response.data]
+        self.assertIn('Public', names)
+        self.assertNotIn('Private', names)
+
+    def test_bound_user_sees_private(self):
+        bind_user_to_catalog(self.user, self.private_catalog, level=1)
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get('/api/catalogs/')
+        names = [c['name'] for c in response.data]
+        self.assertIn('Private', names)
+
+    def test_response_has_expected_fields(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get('/api/catalogs/')
+        self.assertIn('id', response.data[0])
+        self.assertIn('name', response.data[0])
+        self.assertIn('is_public', response.data[0])
+        self.assertIn('created_at', response.data[0])
+
+
+class CatalogDetailAPITest(APITestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='u5', password='pass')
+        self.catalog = make_catalog('MyC', is_public=True, user=self.user)
+
+    def test_returns_catalog_detail(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(f'/api/catalogs/{self.catalog.pk}/')
+        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
+        self.assertIn('item_count', response.data)
+        self.assertIn('groups', response.data)
+
+    def test_item_count_correct(self):
+        item = make_catalog_item(user=self.user)
+        self.catalog.items.add(item)
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(f'/api/catalogs/{self.catalog.pk}/')
+        self.assertEqual(response.data['item_count'], 1)
+
+    def test_groups_included(self):
+        CatalogGroup.objects.create(catalog=self.catalog, name='Group A', order=1)
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get(f'/api/catalogs/{self.catalog.pk}/')
+        group_names = [g['name'] for g in response.data['groups']]
+        self.assertIn('Group A', group_names)
+
+    def test_returns_404_for_nonexistent(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.get('/api/catalogs/99999/')
+        self.assertEqual(response.status_code, http_status.HTTP_404_NOT_FOUND)
+        self.assertIn('error', response.data)
+
+    def test_returns_403_for_inaccessible_private_catalog(self):
+        private = make_catalog('Priv', is_public=False)
+        other = User.objects.create_user(username='u5b', password='pass')
+        self.client.force_authenticate(user=other)
+        response = self.client.get(f'/api/catalogs/{private.pk}/')
+        self.assertEqual(response.status_code, http_status.HTTP_403_FORBIDDEN)
