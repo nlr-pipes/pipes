@@ -1,3 +1,79 @@
+from datetime import datetime
+from typing import Any, Dict, List, Optional
 
-class IfacValidator:
-    pass
+from pipes.family.contrib.default.validators.DefaultValidator import DefaultValidator
+from pipes.family.contrib.ifac.validators.ToolValidator import ToolValidator
+from pipes.family.contrib.ifac.validators.CatalogDatasetValidator import CatalogDatasetValidator
+
+
+class IfacValidator(DefaultValidator):
+
+    def __init__(self, data: Dict[str, Any], kind: str, context: Optional[Dict[str, Any]] = None):
+        self.data = data
+        self.kind = kind
+        self.context = context or {}
+        self.errors: List[str] = []
+        self.operation_mode: str = 'update' if data.get('project_id') else 'create'
+        self.validated_data: Dict[str, Any] = {
+            'project':         None,
+            'project_runs':    [],
+            'models':          [],
+            'model_runs':      [],
+            'datasets':        [],
+            'tasks':           [],
+            'teams':           [],
+            'catalog_models':  [],
+            'catalog_datasets': [],
+        }
+        self._run_models: Dict[str, list] = {}
+
+    def validate(self) -> bool:
+        self.errors.clear()
+
+        if self.kind == 'project':
+            return self._validate_project_kind()
+        elif self.kind == 'project_run':
+            return self._validate_project_run_kind()
+        elif self.kind == 'model':
+            return self._validate_model_kind()
+        elif self.kind == 'model_run':
+            return self._validate_model_run_kind()
+        elif self.kind == 'dataset':
+            return self._validate_dataset_kind()
+        elif self.kind == 'task':
+            return self._validate_task_kind()
+        elif self.kind == 'catalog_model':
+            return self._validate_catalog_model_kind()
+        elif self.kind == 'catalog_dataset':
+            return self._validate_catalog_dataset_kind()
+        else:
+            self.errors.append(f"Unsupported kind '{self.kind}' for default family.")
+            return False
+
+    def _validate_catalog_model_kind(self) -> bool:
+            items = self.data.get('catalog_models', [])
+            if not items:
+                self.errors.append("At least one entry is required under 'catalog_models'.")
+                return False
+            for item in items:
+                v = ToolValidator(item)
+                if not v.validate():
+                    self.errors.extend(v.errors)
+                    return False
+                self.validated_data['catalog_models'].append(v.instance)
+            return True
+    
+    def _validate_catalog_dataset_kind(self) -> bool:
+        items = self.data.get('catalog_datasets', [])
+        if not items:
+            self.errors.append("At least one entry is required under 'catalog_datasets'.")
+            return False
+        for item in items:
+            v = CatalogDatasetValidator(item)
+            if not v.validate():
+                self.errors.extend(v.errors)
+                return False
+            self.validated_data['catalog_datasets'].append(v.instance)
+        return True
+
+
