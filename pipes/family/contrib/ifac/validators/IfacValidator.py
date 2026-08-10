@@ -51,10 +51,12 @@ class IfacValidator(DefaultValidator):
             return False
 
     def _validate_catalog_model_kind(self) -> bool:
-            items = self.data.get('catalog_models', [])
+            items = self.data.get('tools', self.data.get('catalog_models', []))
             if not items:
-                self.errors.append("At least one entry is required under 'catalog_models'.")
-                return False
+                items = [self.data.get('Tool', self.data.get('tool', {}))]
+                if not items[0]:
+                    self.errors.append("At least one entry is required, either under a 'tools' or 'catalog_models' list or a 'Tool' object.")
+                    return False
             for item in items:
                 v = ToolValidator(item)
                 if not v.validate():
@@ -64,10 +66,12 @@ class IfacValidator(DefaultValidator):
             return True
     
     def _validate_catalog_dataset_kind(self) -> bool:
-        items = self.data.get('catalog_datasets', [])
+        items = self.data.get('datasets', self.data.get('catalog_datasets', []))
         if not items:
-            self.errors.append("At least one entry is required under 'catalog_datasets'.")
-            return False
+            items = [self.data.get('Dataset', self.data.get('dataset', {}))]
+            if not items[0]:
+                self.errors.append("At least one entry is required, either under a 'datasets' or 'catalog_datasets' list or a 'Dataset' object .")
+                return False
         for item in items:
             v = CatalogDatasetValidator(item)
             if not v.validate():
