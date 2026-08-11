@@ -1,11 +1,12 @@
 # Django/Wagtail
+django<6.1
 wagtail==7.4.2
 wagtailcodeblock==1.30.0.0
 django-storages[s3]==1.14.6
 psycopg[binary]==3.3.4
 
 # API
-djangorestframework==3.17.1
+djangorestframework==3.17.2
 drf-spectacular==0.29.0
 
 # Notifications
