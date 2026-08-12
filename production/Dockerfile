@@ -48,3 +48,5 @@ COPY --exclude=.venv --exclude=.scripts . /app
 RUN chmod +x /app/production/entrypoint.sh
 
 EXPOSE 8000
+
+CMD ["/app/production/entrypoint.sh"]
