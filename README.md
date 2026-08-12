@@ -25,7 +25,28 @@ POSTGRES_PASSWORD=
 POSTGRES_HOST=postgres
 POSTGRES_PORT=5432
 
-DJANGO_SECRET_KEY=abcefghijklmnopqrstvuwxyz123
+# Django
+DJANGO_SECRET_KEY="django-sk-abcdefghijklmnopqrstuvwxyz0123456789"
+
+# SES
+DEFAULT_FROM_EMAIL=
+AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID
+AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY
+AWS_SESSION_TOKEN=$AWS_SESSION_TOKEN
+AWS_SES_REGION_NAME=
+
+# S3
+AWS_STORAGE_BUCKET_NAME=
+
+# PIPES
+PIPES_AUTH_BACKEND=DJANGO
+
+# AI Assistant
+PIPES_ASSISTANT_BACKEND=
+
+LITELLM_BASE_URL=
+LITELLM_API_KEY=
+LITELLM_MODEL_NAME=
 ```
 
 **Production-only environment variables** (not needed for local dev):
@@ -78,17 +99,17 @@ $ python manage.py sync_roles
 $ python manage.py sync_families
 ```
 
-### Django Admin
-
-Visit http://127.0.0.1:8000/admin/
-
-
 ### Wagtail Admin for Docs
 
 Visit http://127.0.0.1:8000/docsadmin/
 
 
-### REST API
+### Django Admin
+
+Visit http://127.0.0.1:8000/djangoadmin/
+
+
+### REST API (Swagger UI)
 
 Vist http://localhost:8000/api/docs/
 
