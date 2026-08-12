@@ -195,3 +195,5 @@ staticfiles/
 
 # Media
 media/
+certs/
+.env.prod
