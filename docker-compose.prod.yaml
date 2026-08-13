@@ -34,7 +34,7 @@ services:
       PIPES_AUTH_BACKEND: DJANGO
     command: ["sh", "-c", "python manage.py migrate --noinput && /app/entrypoint.sh"]
     healthcheck:
-      test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/wagtailadmin/login/\")'"]
+      test: ["CMD-SHELL", "python -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:8000/health/\")'"]
       interval: 10s
       timeout: 5s
       retries: 5

@@ -8,12 +8,16 @@ from wagtail.admin import urls as wagtailadmin_urls
 from wagtail import urls as wagtail_urls
 from wagtail.documents import urls as wagtaildocs_urls
 
+from pipes.health import health_check
+
 apipatterns = [
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularRedocView.as_view(url_name="schema"), name="api_docs"),
 ]
 
 urlpatterns = [
+    # Health check (must be first - no auth, no CSRF)
+    path("health/", health_check, name="health_check"),
     # Built-in paths
     path("wagtailadmin/", include(wagtailadmin_urls)),
     path("djangoadmin/", admin.site.urls),
