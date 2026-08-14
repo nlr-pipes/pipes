@@ -133,36 +133,39 @@ There are many popular AI coding assistants, such as `Claude Code`, `GitHub Copi
 
 https://code.claude.com/docs/en/quickstart
 
-**Config the Models**
-The initial models we setup are ANTHROPIC_MODEL=Sonnet4.6, ANTHROPIC_SMALL_FAST_MODEL=Haiku4.5.
+**Config Claude Code**
 
-Export the env variables below in your terminal session:
+Export these env variables below in your terminal session:
 
+```bash
+export ANTHROPIC_BASE_URL=
+export ANTHROPIC_AUTH_TOKEN=
 
-```text
-export CLAUDE_CODE_USE_BEDROCK=1
-export AWS_REGION='<aws-region>'
-export ANTHROPIC_MODEL='<the-main-sonnet-model>'
-export ANTHROPIC_SMALL_FAST_MODEL='<the-fast-haiku-model>'
+# If using AI Gateway, e.g. LiteLLM
+export CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY=1
 ```
 
-These exports could be put into .bash_profile/.bashrc or .zshrc in user home dir, depending on the shell used on your machine.
+At NLR, please request the LiteLLM key to setup these environment variables.
 
-**Set SSO credentials (Need to do everyday)**
-
-Use NLR SSO login and find `pipes-llm-developer`under AWS account.
-
-Click Access Keys and get SSO credentials, then paste into terminal session as well for exporting the AWS credentials.
-
-Note: The SSO session would last for 8 hours, after that need to copy and paste new Access keys as credentials.
-
-**Test Claude Code**
-
-Start claude code by running claude command,
-
+Test Claude Code
 ```bash
 $ claude
 ```
+
+Interact with `claude` for development now. And, you are free to switch the claude models by running the `/model` command in Claude Code:
+
+```bash
+/model
+```
+
+| Family | Best for | Relative cost |
+|---|---|---|
+| ⚡ **Haiku** | Simple coding, summarization, extraction, classification, high-volume/low-latency tasks | $ |
+| ⚖️ **Sonnet** | General coding, Claude Code, analysis, writing, agents, everyday development | $$ |
+| 🧠 **Opus** | Complex coding, architecture, deep reasoning, difficult research, long-running agents | $$$ |
+| 🔬 **Fable** | Frontier-level reasoning and the most demanding knowledge/agentic work | $$$$ |
+| 🛡️ **Mythos** | Specialized frontier cybersecurity / highly advanced tasks | $$$$ |
+
 
 ### 2.2 Agentic Skills/Frameworks
 
@@ -205,6 +208,9 @@ Feature Request
       ▼
  4. /verification-before-completion  ← Superpowers: evidence-based sign-off
 ```
+
+Please let Claude Code to main docs when necessary, so we main same project context within development team.
+
 
 ### Step-by-Step Guide
 
