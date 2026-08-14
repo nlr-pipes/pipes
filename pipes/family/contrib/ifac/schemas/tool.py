@@ -1,8 +1,8 @@
+from pydantic import BaseModel, Field, field_validator
+
 from pipes.family.contrib.default.schemas.catalog_model import CatalogModelSchema
 from pipes.family.contrib.ifac.schemas.catalog_dataset import CatalogDatasetSchema
 
-from datetime import datetime
-from pydantic import BaseModel, Field, field_validator
 
 class SpatialDimensions(BaseModel):
     name: str = Field(
@@ -33,7 +33,7 @@ class SpatialDimensions(BaseModel):
             Distribution, Device or Asset Level, Other).
         """,
     )
-    misc: dict[str, str] | None = Field(
+    misc: dict | None = Field(
         title="misc",
         default=None,
         description="Add additional spatial dimensions context.",
@@ -63,15 +63,15 @@ class TemporalDimensions(BaseModel):
         default=None,
         description="Weather years used in tool.",
     )
-    misc: dict[str, str] | None = Field(
+    misc: dict | None = Field(
         title="misc",
         default=None,
         description="Add additional temporal dimensions context.",
     )
 
 
-class DataSchemaSchema(BaseModel):
-    format: str = Field(
+class DataSchema(BaseModel):
+    format: str | list[str] = Field(
         title="format",
         description="Format of the dataset.",
     )
@@ -79,14 +79,14 @@ class DataSchemaSchema(BaseModel):
         title="fields",
         description="Fields/Columns in the dataset.",
     )
-    misc: dict[str, str] | None = Field(
+    misc: dict | None = Field(
         title="misc",
         default=None,
         description="Add additional dataset schema context.",
     )
 
 
-class GeneralDataDescriptionSchema(BaseModel):
+class GeneralDataDescription(BaseModel):
     # Required
     name: str = Field(
         title="name",
@@ -120,7 +120,7 @@ class GeneralDataDescriptionSchema(BaseModel):
         description="Provider of the dataset (e.g. Utility, Awardee, Client, Public Source, Other).",
     )
     # Optional for General Data Descriptions
-    schema_info: DataSchemaSchema | None = Field(
+    schema_info: DataSchema | None = Field(
         title="schema_info",
         default=None,
         description="Information on data schema.",
@@ -201,7 +201,7 @@ class GeneralDataDescriptionSchema(BaseModel):
         title="location",
         description="Link or location of the dataset. If the dataset is private/unpublished, use Private.",
     )
-    schema_info: DataSchemaSchema = Field(
+    schema_info: DataSchema = Field(
         title="schema_info",
         description="Information on data schema.",
     )
@@ -383,7 +383,7 @@ class EnvironmentRequirement(BaseModel):
         title="name",
         description="Label for this environment entry (e.g. 'HPC Environment', 'Local Workstation').",
     )
-    platform: str = Field(
+    platform: str | list[str] = Field(
         title="platform",
         description="Platforms used/required to run tool (HPC, cloud, local, specific hardware, ect.).",
     )
@@ -402,7 +402,7 @@ class EnvironmentRequirement(BaseModel):
         default=None,
         description="Memory/CPU/GPU resource requirements (e.g. '4 cores, 16 GB RAM').",
     )
-    misc: str | None = Field(
+    misc: dict | None = Field(
         title="misc",
         default=None,
         description="Add additional environment requirement context.",
@@ -425,7 +425,7 @@ class Requirements(BaseModel):
         default=None,
         description="Environment requirement block. List of environment entries.",
     )
-    misc: dict[str, str] | None = Field(
+    misc: dict | None = Field(
         title="misc",
         default=None,
         description="Miscellaneous key-value requirements block.",
@@ -433,7 +433,7 @@ class Requirements(BaseModel):
 
 
 class Input(BaseModel):
-    general_data_description: GeneralDataDescriptionSchema | None = Field(
+    general_data_description: GeneralDataDescription | None = Field(
         title="general_data_description",
         default=None,
         description="""
@@ -441,7 +441,7 @@ class Input(BaseModel):
             the tool (e.g. Load Forecast Data, System Asset Data).
         """,
     )
-    misc: dict[str, str] | None = Field(
+    misc: dict | None = Field(
         title="misc",
         default=None,
         description="Miscellaneous key-value output block.",
@@ -449,7 +449,7 @@ class Input(BaseModel):
 
 
 class Output(BaseModel):
-    general_data_description: GeneralDataDescriptionSchema | None = Field(
+    general_data_description: GeneralDataDescription | None = Field(
         title="general_data_description",
         default=None,
         description="""
@@ -457,7 +457,7 @@ class Output(BaseModel):
             the tool (e.g. Load Forecast Data, System Asset Data).
         """,
     )
-    misc: dict[str, str] | None = Field(
+    misc: dict | None = Field(
         title="misc",
         default=None,
         description="Miscellaneous key-value output block.",
@@ -555,7 +555,7 @@ class ToolSchema(CatalogModelSchema):
         default=None,
         description="Links/DOIs for peer-reviewed publications about the tool.",
     )
-    doi: str | None = Field(
+    doi: str | list[str] | None = Field(
         title="doi",
         default=None,
         description="Software DOI (e.g. 'https://doi.org/10.11578/dc.20210101').",
