@@ -309,6 +309,14 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "API docs for the PIPES application",
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "PREPROCESSING_HOOKS": ["pipes.swagger.exclude_admin_paths"],
+    "POSTPROCESSING_HOOKS": [
+        "drf_spectacular.hooks.postprocess_schema_enums",
+        "pipes.swagger.remove_cookie_auth",
+    ],
+    "SWAGGER_UI_SETTINGS": {
+        "defaultModelsExpandDepth": -1,
+    },
 }
 
 # Email — AWS SES v2

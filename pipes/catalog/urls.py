@@ -1,5 +1,6 @@
 from django.urls import path
 
+from .apis import CatalogItemListAPI, CatalogItemDetailAPI, CatalogListAPI, CatalogDetailAPI, CatalogItemsAPI, CatalogGroupsAPI
 from .views import (
     CatalogView,
     CatalogListView,
@@ -25,6 +26,17 @@ from .views import (
 )
 
 urlpatterns = [
+    # API endpoints
+    path('api/catalog/items/', CatalogItemListAPI.as_view(), name='api_catalog_item_list'),
+    path('api/catalog/items/<int:pk>/', CatalogItemDetailAPI.as_view(), name='api_catalog_item_detail'),
+    path('api/catalogs/', CatalogListAPI.as_view(), name='api_catalog_list'),
+    path('api/catalogs/<int:pk>/', CatalogDetailAPI.as_view(), name='api_catalog_detail'),
+    path('api/catalogs/<int:pk>/items/', CatalogItemsAPI.as_view(), name='api_catalog_items'),
+
+    # NOTE: Re-enable this endpoint when we have a use case for it.
+    # path('api/catalogs/<int:pk>/groups/', CatalogGroupsAPI.as_view(), name='api_catalog_groups'),
+
+    # Web views
     path('catalog/', CatalogView.as_view(), name='catalog'),
     path('catalogs/', CatalogListView.as_view(), name='catalog_list'),
     path('catalogs/create/', CatalogCreateView.as_view(), name='catalog_create'),

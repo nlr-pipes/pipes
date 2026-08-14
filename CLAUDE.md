@@ -57,6 +57,7 @@ pipes/
 │   │   ├── local.py            # Development overrides (DEBUG=True, debug-toolbar)
 │   │   └── production.py       # Production overrides
 │   ├── urls.py                 # Root URL configuration
+│   ├── swagger.py              # drf-spectacular customisation: allowlist preprocessing hook (catalog endpoints only), APIKeyAuthenticationExtension (HTTP Bearer), remove_cookie_auth postprocessing hook
 │   │
 │   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; `sync_roles` command; access-left-sidebar.html
 │   ├── accounts/               # User model, login/logout/register views, email backend, InternalAuthBackend + CognitoAuthBackend; Cognito views: CognitoRegisterView (sign_up), CognitoRegisterConfirmView (confirm_sign_up + resend), CognitoPasswordChangeView, CognitoLogoutView; URL router functions dispatch to Cognito or Django view based on PIPES_AUTH_BACKEND at request time
@@ -70,6 +71,8 @@ pipes/
 │   │   ├── tools/              # myspace.py (search_projects, get_project_detail, get_project_run_detail, get_model_detail), catalog.py, docs.py, config.py (search_config_records)
 │   │   └── urls.py             # HTTP URL patterns
 │   ├── catalog/                # CatalogItem (status: uncurated/in_curation/curated) + Catalog + CatalogGroup models; CatalogView at /catalog/; CatalogListView at /catalogs/; CatalogItemEditView at /catalog/models/<pk>/edit/ and /catalog/datasets/<pk>/edit/; CatalogCommentAddView/EditView/DeleteView; catalog.css; catalog-list.html; catalog-item-edit.html; catalog-left-sidebar.html
+│   │   ├── apis/               # REST API views: CatalogListAPI, CatalogDetailAPI, CatalogItemListAPI, CatalogItemDetailAPI, CatalogItemsAPI (CatalogGroupsAPI disabled — no use case yet)
+│   │   ├── serializers.py      # DRF serializers for catalog API (CatalogListSerializer, CatalogDetailSerializer, CatalogGroupSerializer, CatalogItemSlimSerializer, CatalogItemFullSerializer)
 │   ├── comments/               # Generic Comment model; CommentPanelMixin + base Add/Edit/Delete views
 │   │   ├── migrations/         # 0001_initial, 0002_comment_updated_at
 │   │   ├── static/
