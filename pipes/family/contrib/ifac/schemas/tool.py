@@ -33,7 +33,7 @@ class SpatialDimensions(BaseModel):
             Distribution, Device or Asset Level, Other).
         """,
     )
-    misc: dict[str, str] | None = Field(
+    misc: dict | None = Field(
         title="misc",
         default=None,
         description="Add additional spatial dimensions context.",
@@ -63,7 +63,7 @@ class TemporalDimensions(BaseModel):
         default=None,
         description="Weather years used in tool.",
     )
-    misc: dict[str, str] | None = Field(
+    misc: dict | None = Field(
         title="misc",
         default=None,
         description="Add additional temporal dimensions context.",
@@ -71,7 +71,7 @@ class TemporalDimensions(BaseModel):
 
 
 class DataSchemaSchema(BaseModel):
-    format: str = Field(
+    format: str | list[str] = Field(
         title="format",
         description="Format of the dataset.",
     )
@@ -79,7 +79,7 @@ class DataSchemaSchema(BaseModel):
         title="fields",
         description="Fields/Columns in the dataset.",
     )
-    misc: dict[str, str] | None = Field(
+    misc: dict | None = Field(
         title="misc",
         default=None,
         description="Add additional dataset schema context.",
@@ -383,7 +383,7 @@ class EnvironmentRequirement(BaseModel):
         title="name",
         description="Label for this environment entry (e.g. 'HPC Environment', 'Local Workstation').",
     )
-    platform: str = Field(
+    platform: str | list[str] = Field(
         title="platform",
         description="Platforms used/required to run tool (HPC, cloud, local, specific hardware, ect.).",
     )
@@ -402,7 +402,7 @@ class EnvironmentRequirement(BaseModel):
         default=None,
         description="Memory/CPU/GPU resource requirements (e.g. '4 cores, 16 GB RAM').",
     )
-    misc: str | None = Field(
+    misc: dict | None = Field(
         title="misc",
         default=None,
         description="Add additional environment requirement context.",
@@ -425,7 +425,7 @@ class Requirements(BaseModel):
         default=None,
         description="Environment requirement block. List of environment entries.",
     )
-    misc: dict[str, str] | None = Field(
+    misc: dict | None = Field(
         title="misc",
         default=None,
         description="Miscellaneous key-value requirements block.",
@@ -441,7 +441,7 @@ class Input(BaseModel):
             the tool (e.g. Load Forecast Data, System Asset Data).
         """,
     )
-    misc: dict[str, str] | None = Field(
+    misc: dict | None = Field(
         title="misc",
         default=None,
         description="Miscellaneous key-value output block.",
@@ -457,7 +457,7 @@ class Output(BaseModel):
             the tool (e.g. Load Forecast Data, System Asset Data).
         """,
     )
-    misc: dict[str, str] | None = Field(
+    misc: dict | None = Field(
         title="misc",
         default=None,
         description="Miscellaneous key-value output block.",
@@ -555,7 +555,7 @@ class ToolSchema(CatalogModelSchema):
         default=None,
         description="Links/DOIs for peer-reviewed publications about the tool.",
     )
-    doi: str | None = Field(
+    doi: str | list[str] | None = Field(
         title="doi",
         default=None,
         description="Software DOI (e.g. 'https://doi.org/10.11578/dc.20210101').",
