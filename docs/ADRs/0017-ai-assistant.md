@@ -70,17 +70,23 @@ Receives `{"message": "..."}`, runs a stateless LangChain agent, and streams bac
 Authentication is resolved from `self.scope["user"]` via Django Channels auth middleware.
 Unauthenticated connections receive a 403 at the handshake.
 
-### LLM backend factory (`pipes/assistant/backends/`)
+### LLM backend factory (`pipes/assistant/llm/`)
 
-The active LLM backend is selected by `PIPES_ASSISTANT_BACKEND` env var (default: `AZURE_OPENAI`),
+The active LLM backend is selected by `PIPES_ASSISTANT_BACKEND` env var (default: `LITELLM_OPENAI`),
 mirroring the `PIPES_AUTH_BACKEND` pattern. Each backend module exposes a single `get_llm()`
 function returning a LangChain `BaseChatModel`. The consumer calls `get_llm()` without
 knowing which provider is active. Adding a new backend (Anthropic, Gemini, etc.) requires
-only a new module under `backends/` — the consumer and tools are unchanged.
+only a new module under `llm/` — the consumer and tools are unchanged.
 
-`PIPES_ASSISTANT_BACKEND=AZURE_OPENAI` (the only supported backend currently) uses `AzureChatOpenAI`
-configured via: `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`,
-`AZURE_OPENAI_DEPLOYMENT_NAME`, `AZURE_OPENAI_API_VERSION`.
+`PIPES_ASSISTANT_BACKEND=LITELLM_OPENAI` (default) routes through a LiteLLM proxy using `ChatOpenAI`
+with a custom `base_url`. Configured via: `LITELLM_OPENAI_BASE_URL` (default: `http://localhost:4000`),
+`LITELLM_OPENAI_API_KEY`, `LITELLM_OPENAI_MODEL` (default: `gpt-4o`). The LiteLLM proxy exposes an
+OpenAI-compatible API, enabling any model provider supported by LiteLLM without changing
+the application code.
+
+`PIPES_ASSISTANT_BACKEND=AZURE_OPENAI` uses `AzureChatOpenAI` configured via:
+`AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT_NAME`,
+`AZURE_OPENAI_API_VERSION`.
 
 ### LangChain agent
 
@@ -112,8 +118,8 @@ Redis channel layer via `CHANNEL_LAYERS` Django setting — no code change requi
 ## Consequences
 
 - The `pipes/assistant` app owns the WebSocket consumer, backend factory, tools, views, templates, and CSS.
-- `PIPES_ASSISTANT_BACKEND` and `AZURE_OPENAI_*` env vars must be added to `.env.example` and production config.
-- Adding a new LLM provider requires only a new `backends/<name>.py` module exposing `get_llm()` — no consumer or tool changes.
+- `PIPES_ASSISTANT_BACKEND`, `LITELLM_OPENAI_*`, and `AZURE_OPENAI_*` env vars must be added to `.env.example` and production config.
+- Adding a new LLM provider requires only a new `llm/<name>.py` module exposing `get_llm()` — no consumer or tool changes.
 - JavaScript is split into feature files loaded from `base.html`: `base.js` (HTMX CSRF, marked init), `left-sidebar.js` (left sidebar toggle + sortable docs menu), `right-sidebar.js` (right sidebar toggle/resize/responsive collapse), `assistant.js` (FAB positioning + panel resize/geometry persistence). Alpine.js assistant logic remains inline in `base.html`.
 - Write actions (entity creation, config submission) are deferred to a future iteration.
 - Conversation history (server-side) is deferred; client-side `sessionStorage` persistence covers single-browser-session continuity.

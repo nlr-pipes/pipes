@@ -40,6 +40,10 @@ SECURE_EXPECT_CT_REPORT_URI = None
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # https://docs.djangoproject.com/en/dev/ref/settings/#secure-ssl-redirect
 SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SECURE_SSL_REDIRECT", "1") == "1"
+# Exempt paths from SSL redirect (comma-separated regex patterns)
+# ALB and container health checks send HTTP - they must not be redirected to HTTPS
+_exempt = os.environ.get("SECURE_REDIRECT_EXEMPT", "")
+SECURE_REDIRECT_EXEMPT = [p.strip() for p in _exempt.split(",") if p.strip()] if _exempt else []
 # https://docs.djangoproject.com/en/dev/ref/settings/#session-cookie-secure
 SESSION_COOKIE_SECURE = True
 # https://docs.djangoproject.com/en/dev/ref/settings/#csrf-cookie-secure
