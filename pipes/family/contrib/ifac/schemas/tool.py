@@ -1,8 +1,8 @@
+from pydantic import BaseModel, Field, field_validator
+
 from pipes.family.contrib.default.schemas.catalog_model import CatalogModelSchema
 from pipes.family.contrib.ifac.schemas.catalog_dataset import CatalogDatasetSchema
 
-from datetime import datetime
-from pydantic import BaseModel, Field, field_validator
 
 class SpatialDimensions(BaseModel):
     name: str = Field(
@@ -70,7 +70,7 @@ class TemporalDimensions(BaseModel):
     )
 
 
-class DataSchemaSchema(BaseModel):
+class DataSchema(BaseModel):
     format: str | list[str] = Field(
         title="format",
         description="Format of the dataset.",
@@ -86,7 +86,7 @@ class DataSchemaSchema(BaseModel):
     )
 
 
-class GeneralDataDescriptionSchema(BaseModel):
+class GeneralDataDescription(BaseModel):
     # Required
     name: str = Field(
         title="name",
@@ -120,7 +120,7 @@ class GeneralDataDescriptionSchema(BaseModel):
         description="Provider of the dataset (e.g. Utility, Awardee, Client, Public Source, Other).",
     )
     # Optional for General Data Descriptions
-    schema_info: DataSchemaSchema | None = Field(
+    schema_info: DataSchema | None = Field(
         title="schema_info",
         default=None,
         description="Information on data schema.",
@@ -201,7 +201,7 @@ class GeneralDataDescriptionSchema(BaseModel):
         title="location",
         description="Link or location of the dataset. If the dataset is private/unpublished, use Private.",
     )
-    schema_info: DataSchemaSchema = Field(
+    schema_info: DataSchema = Field(
         title="schema_info",
         description="Information on data schema.",
     )
@@ -433,7 +433,7 @@ class Requirements(BaseModel):
 
 
 class Input(BaseModel):
-    general_data_description: GeneralDataDescriptionSchema | None = Field(
+    general_data_description: GeneralDataDescription | None = Field(
         title="general_data_description",
         default=None,
         description="""
@@ -449,7 +449,7 @@ class Input(BaseModel):
 
 
 class Output(BaseModel):
-    general_data_description: GeneralDataDescriptionSchema | None = Field(
+    general_data_description: GeneralDataDescription | None = Field(
         title="general_data_description",
         default=None,
         description="""
