@@ -56,9 +56,12 @@ class AccessGroupListView(LoginRequiredMixin, ListView):
 
     def get_queryset(self):
         user = self.request.user
-        qs = AccessGroup.objects.filter(
-            memberships__user=user
-        ).distinct().order_by('name')
+        if user.is_superuser:
+            qs = AccessGroup.objects.all().order_by('name')
+        else:
+            qs = AccessGroup.objects.filter(
+                memberships__user=user
+            ).distinct().order_by('name')
         q = self.request.GET.get('q', '').strip()
         if q:
             qs = qs.filter(name__icontains=q)
@@ -78,12 +81,17 @@ class AccessGroupListView(LoginRequiredMixin, ListView):
         else:
             ctx['group_detail_url_name'] = 'access_group_detail'
         user = self.request.user
-        ctx['manageable_group_ids'] = set(
-            AccessGroup.objects.filter(
-                memberships__user=user,
-                memberships__role__level__gte=4,
-            ).values_list('pk', flat=True)
-        )
+        if user.is_superuser:
+            ctx['manageable_group_ids'] = set(
+                AccessGroup.objects.values_list('pk', flat=True)
+            )
+        else:
+            ctx['manageable_group_ids'] = set(
+                AccessGroup.objects.filter(
+                    memberships__user=user,
+                    memberships__role__level__gte=4,
+                ).values_list('pk', flat=True)
+            )
 
         group_ids = [g.pk for g in ctx['access_groups']]
 
