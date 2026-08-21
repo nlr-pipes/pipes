@@ -36,9 +36,16 @@ def user_has_role_on_object(user, obj, min_level):
 
 
 def user_level_in_group(user, group):
-    """Return the user's role level in the group, or 0 if not a member."""
+    """Return the user's role level in the group, or 0 if not a member.
+
+    Superusers get an implicit Admin (level 4) on every group, regardless
+    of membership — mirrors the "superuser sees/manages everything" rule
+    applied elsewhere (e.g. catalogs in AccessRoleListView).
+    """
     if not getattr(user, 'pk', None):
         return 0
+    if getattr(user, 'is_superuser', False):
+        return 4
     membership = GroupMembership.objects.filter(
         user=user, group=group
     ).select_related('role').first()
