@@ -21,6 +21,7 @@ class CatalogItemListAPI(APIView):
             OpenApiParameter('status', OpenApiTypes.STR, description='Filter by status — admin-only for non-curated values'),
             OpenApiParameter('family', OpenApiTypes.STR, description='Filter by entity family slug'),
             OpenApiParameter('full', OpenApiTypes.BOOL, description='Return full item (adds catalogs and metadata fields)'),
+            OpenApiParameter('q', OpenApiTypes.STR, description='Search term — matches against name, description, and all metadata fields'),
         ],
         responses={200: CatalogItemSlimSerializer(many=True)},
         summary='List all visible catalog items',
@@ -31,6 +32,7 @@ class CatalogItemListAPI(APIView):
         status_filter = request.query_params.get('status')
         family = request.query_params.get('family')
         include_metadata = request.query_params.get('full', '').lower() == 'true'
+        q = request.query_params.get('q', '').strip()
 
         if kind and kind not in ['catalog_model', 'catalog_dataset']:
             return Response(
@@ -51,6 +53,8 @@ class CatalogItemListAPI(APIView):
                 qs = qs.filter(status=status_filter)
             if family:
                 qs = qs.filter(entity__family=family)
+            if q:
+                qs = qs.filter(entity_version__metadata__icontains=q)
             qs = qs.select_related('entity', 'entity_version').prefetch_related('catalogs')
             items.extend(qs)
 

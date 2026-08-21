@@ -25,6 +25,7 @@ class CatalogItemsAPI(APIView):
             OpenApiParameter('id', OpenApiTypes.INT, OpenApiParameter.PATH, description='Catalog ID', required=True),
             OpenApiParameter('status', OpenApiTypes.STR, description='Filter by status — admin-only for non-curated values'),
             OpenApiParameter('full', OpenApiTypes.BOOL, description='Return full items (adds note and metadata fields)'),
+            OpenApiParameter('q', OpenApiTypes.STR, description='Search term — matches against name, description, and all metadata fields'),
         ],
         responses={200: CatalogDetailSerializer, 403: None, 404: None},
         summary='List items within a catalog, each with a group field (dict or null)',
@@ -47,6 +48,7 @@ class CatalogItemsAPI(APIView):
 
         status_filter = request.query_params.get('status')
         include_full = request.query_params.get('full', '').lower() == 'true'
+        q = request.query_params.get('q', '').strip()
 
         curated_only = not getattr(user, 'is_superuser', False)
         serializer_class = CatalogItemFullSerializer if include_full else CatalogItemSlimSerializer
@@ -57,6 +59,8 @@ class CatalogItemsAPI(APIView):
             qs = qs.filter(catalogs=catalog)
             if status_filter:
                 qs = qs.filter(status=status_filter)
+            if q:
+                qs = qs.filter(entity_version__metadata__icontains=q)
             qs = qs.select_related('entity', 'entity_version').prefetch_related('catalogs')
             all_visible.extend(qs)
 

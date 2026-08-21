@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Created:** 2026-08-07
-**Updated:** 2026-08-07
+**Updated:** 2026-08-17
 
 ---
 
@@ -43,6 +43,7 @@ Six read-only endpoints under `/api/` (groups endpoint disabled pending a use ca
 | `status` | `uncurated`, `in_curation`, `curated` | Filter by curation status (admin-only for non-curated values; see Authorization) |
 | `family` | family slug | Filter by entity family |
 | `full` | `true` | Include full item: `note`, `catalogs`, and `EntityVersion.metadata` |
+| `q` | search string | Case-insensitive search across all `EntityVersion.metadata` fields (covers `name`, `description`, and any other metadata) |
 
 **`GET /api/catalogs/<pk>/items/`:**
 
@@ -50,6 +51,7 @@ Six read-only endpoints under `/api/` (groups endpoint disabled pending a use ca
 |-----------|--------|-------------|
 | `status` | `uncurated`, `in_curation`, `curated` | Filter by curation status (admin-only for non-curated values; see Authorization) |
 | `full` | `true` | Return full item shape (adds `note`, `metadata`; strips `catalogs`) |
+| `q` | search string | Case-insensitive search across all `EntityVersion.metadata` fields (covers `name`, `description`, and any other metadata) |
 
 **`GET /api/catalogs/`:**
 
