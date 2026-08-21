@@ -86,7 +86,7 @@ def collaborators_context(request, resource, add_url_name=None, revoke_url_name=
     }
     if add_url_name:
         add_prefix = list(add_url_prefix_args) if add_url_prefix_args else []
-        ctx['add_url'] = reverse(add_url_name, args=add_prefix + [resource.pk])
+        ctx['collab_add_url'] = reverse(add_url_name, args=add_prefix + [resource.pk])
     if revoke_url_name:
         ctx['revoke_url_name'] = revoke_url_name
         prefix = list(revoke_url_prefix_args) if revoke_url_prefix_args else []

@@ -459,7 +459,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body" id="group-collaborators-{{ gd.group.pk }}">
-        {% include "partials/collaborators.html" with group_bindings=gd.access.group_bindings collaborator_rows=gd.access.collaborator_rows user_groups=gd.access.user_groups is_admin=gd.access.is_admin add_url=gd.access.add_url resource=gd.group only %}
+        {% include "partials/collaborators.html" with group_bindings=gd.access.group_bindings collaborator_rows=gd.access.collaborator_rows user_groups=gd.access.user_groups is_admin=gd.access.is_admin collab_add_url=gd.access.collab_add_url resource=gd.group only %}
       </div>
     </div>
   </div>

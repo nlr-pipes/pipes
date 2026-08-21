@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load pipes_tags %}
 
 {% block title %}{{ ds_meta.name|default:ds_entity.name }} — PIPES{% endblock %}
 
@@ -130,7 +131,7 @@
         <tr>
           <td class="text-muted">Location</td>
           <td class="small">
-            {% for k, v in ds_meta.location.items %}<div><span class="text-muted">{{ k }}:</span> {{ v }}</div>{% endfor %}
+            {% for k, v in ds_meta.location.items %}<div><span class="text-muted">{{ k|pretty_key }}:</span> {{ v|nested_value }}</div>{% endfor %}
           </td>
         </tr>
         {% endif %}

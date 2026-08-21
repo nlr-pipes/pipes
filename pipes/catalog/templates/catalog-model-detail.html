@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load pipes_tags %}
 
 {% block title %}{{ meta.display_name|default:meta.name }} | Catalog | PIPES{% endblock %}
 
@@ -114,7 +115,7 @@
               </td>
             </tr>
             {% for k, v in meta.requirements.items %}
-            <tr><td class="text-muted">{{ k }}</td><td>{{ v }}</td></tr>
+            <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
             {% endfor %}
             {% endif %}
 
@@ -126,7 +127,7 @@
               </td>
             </tr>
             {% for k, v in meta.other.items %}
-            <tr><td class="text-muted">{{ k }}</td><td>{{ v }}</td></tr>
+            <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
             {% endfor %}
             {% endif %}
 

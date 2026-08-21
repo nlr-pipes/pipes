@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load pipes_tags %}
 
 {% block title %}Model({{ model_meta.name }}) — PIPES{% endblock %}
 
@@ -183,8 +184,8 @@
                 <tbody>
                   {% for k, v in model_meta.requirements.items %}
                     <tr>
-                      <td class="text-muted" style="width:30%;white-space:nowrap;">{{ k }}</td>
-                      <td>{{ v }}</td>
+                      <td class="text-muted" style="width:30%;white-space:nowrap;">{{ k|pretty_key }}</td>
+                      <td>{{ v|nested_value }}</td>
                     </tr>
                   {% endfor %}
                 </tbody>
@@ -202,8 +203,8 @@
                 <tbody>
                   {% for k, v in model_meta.other.items %}
                     <tr>
-                      <td class="text-muted" style="width:30%;white-space:nowrap;">{{ k }}</td>
-                      <td>{{ v }}</td>
+                      <td class="text-muted" style="width:30%;white-space:nowrap;">{{ k|pretty_key }}</td>
+                      <td>{{ v|nested_value }}</td>
                     </tr>
                   {% endfor %}
                 </tbody>
