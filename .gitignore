@@ -188,7 +188,7 @@ node_modules/
 .worktrees/
 
 # MacOS
-.DS_Store
+*.DS_Store
 
 # Static
 staticfiles/
