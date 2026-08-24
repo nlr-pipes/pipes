@@ -302,6 +302,116 @@ class ActivateViewTest(TestCase):
 
 
 @patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "DJANGO"})
+class PasswordResetViewTest(TestCase):
+    def setUp(self):
+        mail.outbox = []
+        self.user = User.objects.create_user(
+            username="resetme@example.com",
+            email="resetme@example.com",
+            password="OldPass1!",
+            is_active=True,
+        )
+
+    def test_get_reset_page_returns_200(self):
+        response = self.client.get(reverse("account_password_reset"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Forgot Password")
+
+    def test_valid_email_sends_reset_email_and_redirects_to_done(self):
+        response = self.client.post(
+            reverse("account_password_reset"), {"email": "resetme@example.com"}
+        )
+        self.assertRedirects(response, reverse("account_password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("resetme@example.com", mail.outbox[0].to)
+        self.assertIn("/account/password-reset/confirm/", mail.outbox[0].body)
+
+    def test_unknown_email_does_not_send_email_but_still_redirects_to_done(self):
+        response = self.client.post(
+            reverse("account_password_reset"), {"email": "nobody@example.com"}
+        )
+        self.assertRedirects(response, reverse("account_password_reset_done"))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_inactive_user_does_not_receive_email(self):
+        self.user.is_active = False
+        self.user.save()
+        response = self.client.post(
+            reverse("account_password_reset"), {"email": "resetme@example.com"}
+        )
+        self.assertRedirects(response, reverse("account_password_reset_done"))
+        self.assertEqual(len(mail.outbox), 0)
+
+
+@patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "DJANGO"})
+class PasswordResetConfirmViewTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="confirmreset@example.com",
+            email="confirmreset@example.com",
+            password="OldPass1!",
+            is_active=True,
+        )
+        self.uid = urlsafe_base64_encode(force_bytes(self.user.pk))
+        from django.contrib.auth.tokens import default_token_generator
+
+        self.token = default_token_generator.make_token(self.user)
+
+    def test_valid_link_shows_form(self):
+        response = self.client.get(
+            reverse("account_password_reset_confirm", kwargs={"uidb64": self.uid, "token": self.token}),
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="new_password1"')
+
+    def test_valid_submission_changes_password_and_redirects_to_complete(self):
+        get_response = self.client.get(
+            reverse("account_password_reset_confirm", kwargs={"uidb64": self.uid, "token": self.token}),
+            follow=True,
+        )
+        post_url = get_response.redirect_chain[-1][0] if get_response.redirect_chain else reverse(
+            "account_password_reset_confirm", kwargs={"uidb64": self.uid, "token": self.token}
+        )
+        response = self.client.post(
+            post_url,
+            {"new_password1": "BrandNewPass1!", "new_password2": "BrandNewPass1!"},
+        )
+        self.assertRedirects(response, reverse("account_password_reset_complete"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("BrandNewPass1!"))
+
+    def test_invalid_token_shows_invalid_link_message(self):
+        response = self.client.get(
+            reverse("account_password_reset_confirm", kwargs={"uidb64": self.uid, "token": "bad-token"})
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "invalid or has expired")
+
+    def test_mismatched_passwords_shows_form_error(self):
+        get_response = self.client.get(
+            reverse("account_password_reset_confirm", kwargs={"uidb64": self.uid, "token": self.token}),
+            follow=True,
+        )
+        post_url = get_response.redirect_chain[-1][0] if get_response.redirect_chain else reverse(
+            "account_password_reset_confirm", kwargs={"uidb64": self.uid, "token": self.token}
+        )
+        response = self.client.post(
+            post_url,
+            {"new_password1": "BrandNewPass1!", "new_password2": "DifferentPass1!"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors)
+
+
+class LoginPageForgotPasswordLinkTest(TestCase):
+    def test_login_page_has_forgot_password_link(self):
+        response = self.client.get(reverse("account_login"))
+        reset_url = reverse("account_password_reset")
+        self.assertContains(response, f'href="{reset_url}"')
+
+
+@patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "DJANGO"})
 class RegisterTemplateTest(TestCase):
     def test_register_page_has_email_input(self):
         response = self.client.get(reverse("account_register"))
@@ -1089,3 +1199,171 @@ class CognitoRegisterConfirmViewTest(TestCase):
         call_kwargs = mock_cognito.resend_confirmation_code.call_args[1]
         self.assertEqual(call_kwargs["Username"], "newuser@example.com")
         self.assertRedirects(response, reverse("account_register_confirm"))
+
+
+@patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "COGNITO"})
+class CognitoForgotPasswordViewTest(TestCase):
+    def test_get_reset_page_returns_200(self):
+        response = self.client.get(reverse("account_password_reset"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Forgot Password")
+
+    @patch("pipes.accounts.views.cognito.ForgotPasswordView.boto3.client")
+    def test_valid_post_calls_forgot_password_and_redirects_to_verify(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.forgot_password.return_value = {}
+
+        response = self.client.post(reverse("account_password_reset"), {"email": "cogreset@example.com"})
+
+        mock_cognito.forgot_password.assert_called_once()
+        call_kwargs = mock_cognito.forgot_password.call_args[1]
+        self.assertEqual(call_kwargs["Username"], "cogreset@example.com")
+        self.assertRedirects(response, reverse("account_password_reset_verify"))
+
+    @patch("pipes.accounts.views.cognito.ForgotPasswordView.boto3.client")
+    def test_valid_post_stores_email_in_session(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.forgot_password.return_value = {}
+
+        self.client.post(reverse("account_password_reset"), {"email": "cogreset@example.com"})
+
+        self.assertEqual(self.client.session["_cognito_password_reset_email"], "cogreset@example.com")
+
+    @patch("pipes.accounts.views.cognito.ForgotPasswordView.boto3.client")
+    def test_unknown_user_does_not_reveal_error_and_still_redirects(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.forgot_password.side_effect = ClientError(
+            {"Error": {"Code": "UserNotFoundException", "Message": "User does not exist."}},
+            "ForgotPassword",
+        )
+
+        response = self.client.post(reverse("account_password_reset"), {"email": "nobody@example.com"})
+
+        self.assertRedirects(response, reverse("account_password_reset_verify"))
+
+
+class CognitoResetPasswordConfirmViewTest(TestCase):
+    def setUp(self):
+        session = self.client.session
+        session["_cognito_password_reset_email"] = "cogreset@example.com"
+        session.save()
+
+    def test_get_confirm_page_returns_200(self):
+        response = self.client.get(reverse("account_password_reset_verify"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "cogreset@example.com")
+
+    def test_get_confirm_page_without_pending_redirects_to_reset(self):
+        session = self.client.session
+        del session["_cognito_password_reset_email"]
+        session.save()
+        response = self.client.get(reverse("account_password_reset_verify"))
+        self.assertRedirects(response, reverse("account_password_reset"))
+
+    @patch("pipes.accounts.views.cognito.ResetPasswordConfirmView.boto3.client")
+    def test_valid_code_calls_confirm_forgot_password_and_redirects_to_login(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.confirm_forgot_password.return_value = {}
+
+        response = self.client.post(
+            reverse("account_password_reset_verify"),
+            {"code": "123456", "new_password1": "NewPass2@", "new_password2": "NewPass2@"},
+        )
+
+        mock_cognito.confirm_forgot_password.assert_called_once()
+        call_kwargs = mock_cognito.confirm_forgot_password.call_args[1]
+        self.assertEqual(call_kwargs["Username"], "cogreset@example.com")
+        self.assertEqual(call_kwargs["ConfirmationCode"], "123456")
+        self.assertEqual(call_kwargs["Password"], "NewPass2@")
+        self.assertRedirects(response, reverse("account_login"))
+
+    @patch("pipes.accounts.views.cognito.ResetPasswordConfirmView.boto3.client")
+    def test_valid_code_clears_pending_session(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.confirm_forgot_password.return_value = {}
+
+        self.client.post(
+            reverse("account_password_reset_verify"),
+            {"code": "123456", "new_password1": "NewPass2@", "new_password2": "NewPass2@"},
+        )
+
+        self.assertNotIn("_cognito_password_reset_email", self.client.session)
+
+    @patch("pipes.accounts.views.cognito.ResetPasswordConfirmView.boto3.client")
+    def test_wrong_code_shows_error(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.confirm_forgot_password.side_effect = ClientError(
+            {"Error": {"Code": "CodeMismatchException", "Message": "Invalid verification code."}},
+            "ConfirmForgotPassword",
+        )
+
+        response = self.client.post(
+            reverse("account_password_reset_verify"),
+            {"code": "000000", "new_password1": "NewPass2@", "new_password2": "NewPass2@"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(response.context["form"], "code", "Invalid verification code.")
+
+    @patch("pipes.accounts.views.cognito.ResetPasswordConfirmView.boto3.client")
+    def test_expired_code_shows_error(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.confirm_forgot_password.side_effect = ClientError(
+            {"Error": {"Code": "ExpiredCodeException", "Message": "Your confirmation code has expired."}},
+            "ConfirmForgotPassword",
+        )
+
+        response = self.client.post(
+            reverse("account_password_reset_verify"),
+            {"code": "123456", "new_password1": "NewPass2@", "new_password2": "NewPass2@"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(response.context["form"], "code", "Your confirmation code has expired.")
+
+    @patch("pipes.accounts.views.cognito.ResetPasswordConfirmView.boto3.client")
+    def test_invalid_password_shows_error(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.confirm_forgot_password.side_effect = ClientError(
+            {"Error": {"Code": "InvalidPasswordException", "Message": "Password does not conform to policy."}},
+            "ConfirmForgotPassword",
+        )
+
+        response = self.client.post(
+            reverse("account_password_reset_verify"),
+            {"code": "123456", "new_password1": "weak", "new_password2": "weak"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(response.context["form"], "new_password1", "Password does not conform to policy.")
+
+    def test_mismatched_new_passwords_shows_form_error(self):
+        response = self.client.post(
+            reverse("account_password_reset_verify"),
+            {"code": "123456", "new_password1": "NewPass2@", "new_password2": "DifferentPass1!"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(
+            response.context["form"], "new_password2", "The two password fields didn't match."
+        )
+
+    @patch("pipes.accounts.views.cognito.ResetPasswordConfirmView.boto3.client")
+    def test_resend_code_calls_forgot_password(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.forgot_password.return_value = {}
+
+        response = self.client.post(reverse("account_password_reset_verify"), {"resend": "1"})
+
+        mock_cognito.forgot_password.assert_called_once()
+        call_kwargs = mock_cognito.forgot_password.call_args[1]
+        self.assertEqual(call_kwargs["Username"], "cogreset@example.com")
+        self.assertRedirects(response, reverse("account_password_reset_verify"))
