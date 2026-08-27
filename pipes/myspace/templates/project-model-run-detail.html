@@ -128,7 +128,7 @@
         <tr>
           <td class="text-muted">Source Code</td>
           <td class="small">
-            {% if run_meta.source_code.repo %}<div>Repo: <a href="{{ run_meta.source_code.repo }}" target="_blank" rel="noopener">{{ run_meta.source_code.repo }}</a></div>{% endif %}
+            {% if run_meta.source_code.repo %}<div>Repo: <a href="{{ run_meta.source_code.repo }}" target="_blank" rel="noopener noreferrer">{{ run_meta.source_code.repo }}</a></div>{% endif %}
             {% if run_meta.source_code.branch %}<div>Branch: <code>{{ run_meta.source_code.branch }}</code></div>{% endif %}
             {% if run_meta.source_code.commit %}<div>Commit: <code>{{ run_meta.source_code.commit }}</code></div>{% endif %}
           </td>
