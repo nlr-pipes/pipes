@@ -60,7 +60,7 @@ pipes/
 │   ├── swagger.py              # drf-spectacular customisation: allowlist preprocessing hook (catalog endpoints only), APIKeyAuthenticationExtension (HTTP Bearer), remove_cookie_auth postprocessing hook
 │   │
 │   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; `sync_roles` command; access-left-sidebar.html
-│   ├── accounts/               # User model, login/logout/register views, email backend, InternalAuthBackend + CognitoAuthBackend; Cognito views: CognitoRegisterView (sign_up), CognitoRegisterConfirmView (confirm_sign_up + resend), CognitoPasswordChangeView, CognitoLogoutView; URL router functions dispatch to Cognito or Django view based on PIPES_AUTH_BACKEND at request time
+│   ├── accounts/               # User model, login/logout/register views, email backend, InternalAuthBackend + CognitoAuthBackend; Cognito views: CognitoRegisterView (sign_up), CognitoRegisterConfirmView (confirm_sign_up + resend), CognitoPasswordChangeView, CognitoLogoutView, CognitoForgotPasswordView (forgot_password), CognitoResetPasswordConfirmView (confirm_forgot_password + resend); PasswordResetView/PasswordResetDoneView/PasswordResetConfirmView/PasswordResetCompleteView (Django built-in password reset, uidb64+token email link); "Forgot password?" link on login page; URL router functions dispatch to Cognito or Django view based on PIPES_AUTH_BACKEND at request time
 │   ├── assistant/              # AI assistant: WebSocket consumer, LangChain agent, RBAC-scoped tools
 │   │   ├── backends/           # LLM backend factory (PIPES_ASSISTANT_BACKEND); azure_openai.py
 │   │   ├── consumers.py        # ChatbotWebsocketConsumer (AsyncWebsocketConsumer, LangChain 1.3 streaming)
