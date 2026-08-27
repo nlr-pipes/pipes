@@ -86,7 +86,7 @@ header .rounded.logo-img {
 .navbar .nav-link {
   transition: all 0.3s ease;
   position: relative;
-  font-size: 0.875rem;
+  font-size: 0.8rem;
 }
 
 .navbar .nav-link:hover,
@@ -490,7 +490,7 @@ footer.gov-site-footer hr {
 /* Section titles: fade + collapse height */
 #left-sidebar .left-sidebar-section-title,
 .docs-inline-sidebar .left-sidebar-section-title {
-  font-size: 1.1rem;
+  font-size: 0.95rem;
   font-weight: 400;
   color: #0079C2;
   white-space: nowrap;
@@ -522,6 +522,7 @@ footer.gov-site-footer hr {
   white-space: nowrap;
   overflow: hidden;
   transition: background-color 0.2s ease;
+  font-size: 0.875rem;
 }
 
 /* Icon: fixed width, no shrink, margin transitions out */
