@@ -22,7 +22,7 @@ services:
     build:
       context: .
       dockerfile: ./Dockerfile
-    image: pipes-one
+    image: pipes-app
     container_name: app
     restart: on-failure
     depends_on:
