@@ -128,7 +128,7 @@
         <tr>
           <td class="text-muted">Source Code</td>
           <td class="small">
-            {% if task_meta.source_code.location %}<div>Location: <a href="{{ task_meta.source_code.location }}" target="_blank" rel="noopener">{{ task_meta.source_code.location }}</a></div>{% endif %}
+            {% if task_meta.source_code.location %}<div>Location: <a href="{{ task_meta.source_code.location }}" target="_blank" rel="noopener noreferrer">{{ task_meta.source_code.location }}</a></div>{% endif %}
             {% if task_meta.source_code.branch %}<div>Branch: <code>{{ task_meta.source_code.branch }}</code></div>{% endif %}
             {% if task_meta.source_code.tag %}<div>Tag: <code>{{ task_meta.source_code.tag }}</code></div>{% endif %}
           </td>

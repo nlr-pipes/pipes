@@ -1,7 +1,7 @@
 # ADR 0002 — Authentication
 
 **Date:** 2026-05-08  
-**Updated:** 2026-07-27  
+**Updated:** 2026-08-24  
 **Status:** Implemented
 
 ---
@@ -134,6 +134,37 @@ its email provider with an SES-verified sender identity. The SES identity's reso
 policy must grant `cognito-idp.amazonaws.com` permission to call `ses:SendEmail` and
 `ses:SendRawEmail`, scoped to the User Pool ARN.
 
+### Password reset
+
+`InternalAuthBackend` deployments use Django's built-in generic password-reset views
+(`PasswordResetView` → `PasswordResetDoneView` → `PasswordResetConfirmView` →
+`PasswordResetCompleteView`), each subclassed only to set `template_name` and sidebar-hidden
+context — the same thin-wrapper pattern as `LoginView`/`PasswordChangeView`. Django's built-in
+`PasswordResetForm` already guards against account enumeration: it silently no-ops for
+unknown, inactive, or unusable-password emails while still redirecting to the same "check your
+email" page, so no custom form is needed. The emailed link contains a `uidb64` + token pair
+(via `django.contrib.auth.tokens.default_token_generator`, not the activation token generator)
+and follows Django's internal `reset_url_token` redirect (the token is swapped for a
+session-backed placeholder on first GET, so it never sits in browser history).
+
+`CognitoAuthBackend` deployments mirror the registration request/confirm split:
+`CognitoForgotPasswordView` calls Cognito's `forgot_password` API and stashes the email in
+`request.session["_cognito_password_reset_email"]`; `CognitoResetPasswordConfirmView` collects
+a verification code + new password and calls `confirm_forgot_password`. `UserNotFoundException`
+from `forgot_password` is swallowed (treated as success) so the response doesn't reveal whether
+an email is registered — Cognito's own "prevent user existence errors" app-client setting is not
+assumed. `CodeMismatchException`/`ExpiredCodeException` map to a `code` field error;
+`InvalidPasswordException` maps to a `new_password1` field error. A "Resend code" action re-calls
+`forgot_password`. `forgot_password` and `confirm_forgot_password` are unauthenticated public
+Cognito operations requiring no additional IAM permissions.
+
+The `account_password_reset` URL name is shared between both backends via the same router-function
+pattern as `account_password_change` (both request forms just take an email); the confirm steps use
+separate URL names (`account_password_reset_confirm` for Django's tokenized link,
+`account_password_reset_verify` for Cognito's code-entry form) since their shapes differ — the
+same reason `account_activate` and `account_register_confirm` are separate URLs. A "Forgot
+password?" link on the login page points at `account_password_reset` for both backends.
+
 ### Views and URLs
 
 | URL | View | Name |
@@ -144,6 +175,11 @@ policy must grant `cognito-idp.amazonaws.com` permission to call `ses:SendEmail`
 | `/account/login/` | `LoginView` | `account_login` |
 | `/account/logout/` | `LogoutView` / `CognitoLogoutView` | `account_logout` |
 | `/account/password-change/` | `PasswordChangeView` / `CognitoPasswordChangeView` | `account_password_change` |
+| `/account/password-reset/` | `PasswordResetView` / `CognitoForgotPasswordView` | `account_password_reset` |
+| `/account/password-reset/done/` | `PasswordResetDoneView` | `account_password_reset_done` |
+| `/account/password-reset/confirm/<uidb64>/<token>/` | `PasswordResetConfirmView` | `account_password_reset_confirm` |
+| `/account/password-reset/complete/` | `PasswordResetCompleteView` | `account_password_reset_complete` |
+| `/account/password-reset/verify/` | `CognitoResetPasswordConfirmView` | `account_password_reset_verify` |
 
 ### Cognito User Pool requirements
 

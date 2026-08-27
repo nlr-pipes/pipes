@@ -61,7 +61,7 @@
               <div class="mb-3">
                 <label for="id_password1" class="form-label">Password <span class="text-danger">*</span></label>
                 <input type="password" class="form-control{% if form.password1.errors %} is-invalid{% endif %}"
-                       id="id_password1" name="password1" autocomplete="new-password" required />
+                       id="id_password1" name="password1" autocomplete="off" required />
                 {% if form.password1.errors %}
                   <div class="invalid-feedback">{{ form.password1.errors|join:" " }}</div>
                 {% endif %}
@@ -69,7 +69,7 @@
               <div class="mb-0">
                 <label for="id_password2" class="form-label">Confirm Password <span class="text-danger">*</span></label>
                 <input type="password" class="form-control{% if form.password2.errors %} is-invalid{% endif %}"
-                       id="id_password2" name="password2" autocomplete="new-password" required />
+                       id="id_password2" name="password2" autocomplete="off" required />
                 {% if form.password2.errors %}
                   <div class="invalid-feedback">{{ form.password2.errors|join:" " }}</div>
                 {% endif %}

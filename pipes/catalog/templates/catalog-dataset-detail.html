@@ -107,14 +107,14 @@
             <tr><td class="text-muted">Format</td><td>{{ meta.data_format }}</td></tr>
             {% endif %}
             {% if meta.resource_url %}
-            <tr><td class="text-muted">Resource URL</td><td><a href="{{ meta.resource_url }}" target="_blank">{{ meta.resource_url }}</a></td></tr>
+            <tr><td class="text-muted">Resource URL</td><td><a href="{{ meta.resource_url }}" target="_blank" rel="noopener noreferrer">{{ meta.resource_url }}</a></td></tr>
             {% endif %}
             {% if meta.relevant_links %}
             <tr>
               <td class="text-muted">Links</td>
               <td>
                 {% for link in meta.relevant_links %}
-                  <a href="{{ link }}" target="_blank" class="d-block">{{ link }}</a>
+                  <a href="{{ link }}" target="_blank" rel="noopener noreferrer" class="d-block">{{ link }}</a>
                 {% endfor %}
               </td>
             </tr>
@@ -186,7 +186,7 @@
               </td>
             </tr>
             {% if sc.location %}
-            <tr><td class="text-muted">Repository</td><td><a href="{{ sc.location }}" target="_blank">{{ sc.location }}</a></td></tr>
+            <tr><td class="text-muted">Repository</td><td><a href="{{ sc.location }}" target="_blank" rel="noopener noreferrer">{{ sc.location }}</a></td></tr>
             {% endif %}
             {% if sc.branch %}
             <tr><td class="text-muted">Branch</td><td>{{ sc.branch }}</td></tr>
