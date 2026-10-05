@@ -91,162 +91,26 @@
               <col>
             </colgroup>
 
-            {# Details #}
+            {# Every section and field below is derived from the schema class that
+               actually validated this item's metadata (metadata_sections, built by
+               build_metadata_sections() in pipes/family/common/metadata_display.py
+               from the metadata dict + the Pydantic schema's own field declarations) —
+               no field names are hardcoded here, so this covers both families'
+               schemas today and any future schema field without a template change. #}
+            {% for section in metadata_sections %}
             <tr>
               <td colspan="2" class="table-light fw-semibold section-header">
-                <i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Details
+                <i class="fa-solid {% if section.title == 'details' %}fa-circle-info{% else %}fa-layer-group{% endif %} me-2" style="color:#0079C2;"></i>{{ section.title|pretty_key }}
               </td>
             </tr>
-            {% if meta.version %}
-            <tr><td class="text-muted">Version</td><td>{{ meta.version }}</td></tr>
-            {% endif %}
-            {% if meta.previous_version %}
-            <tr><td class="text-muted">Previous Version</td><td>{{ meta.previous_version }}</td></tr>
-            {% endif %}
-            {% if meta.hash_value %}
-            <tr><td class="text-muted">Hash Value</td><td><code>{{ meta.hash_value }}</code></td></tr>
-            {% endif %}
-            {% if meta.data_format %}
-            <tr><td class="text-muted">Format</td><td>{{ meta.data_format }}</td></tr>
-            {% endif %}
-            {% if meta.resource_url %}
-            <tr><td class="text-muted">Resource URL</td><td><a href="{{ meta.resource_url }}" target="_blank" rel="noopener noreferrer">{{ meta.resource_url }}</a></td></tr>
-            {% endif %}
-            {% if meta.relevant_links %}
-            <tr>
-              <td class="text-muted">Links</td>
-              <td>
-                {% for link in meta.relevant_links %}
-                  <a href="{{ link }}" target="_blank" rel="noopener noreferrer" class="d-block">{{ link }}</a>
-                {% endfor %}
-              </td>
-            </tr>
-            {% endif %}
-
-            {# Coverage #}
-            {% if meta.weather_years or meta.model_years or meta.units or meta.scenarios or meta.sensitivities %}
-            <tr>
-              <td colspan="2" class="table-light fw-semibold section-header">
-                <i class="fa-solid fa-layer-group me-2" style="color:#0079C2;"></i>Coverage
-              </td>
-            </tr>
-            {% if meta.weather_years %}
-            <tr><td class="text-muted">Weather Years</td><td>{{ meta.weather_years|join:", " }}</td></tr>
-            {% endif %}
-            {% if meta.model_years %}
-            <tr><td class="text-muted">Model Years</td><td>{{ meta.model_years|join:", " }}</td></tr>
-            {% endif %}
-            {% if meta.units %}
-            <tr><td class="text-muted">Units</td><td>{{ meta.units|join:", " }}</td></tr>
-            {% endif %}
-            {% if meta.scenarios %}
-            <tr><td class="text-muted">Scenarios</td><td>{{ meta.scenarios|join:", " }}</td></tr>
-            {% endif %}
-            {% if meta.sensitivities %}
-            <tr><td class="text-muted">Sensitivities</td><td>{{ meta.sensitivities|join:", " }}</td></tr>
-            {% endif %}
-            {% endif %}
-
-            {# Location — a dict (default family, IFAC DatasetLocation) or a plain string (IFAC) #}
-            {% if meta.location %}
-            <tr>
-              <td colspan="2" class="table-light fw-semibold section-header">
-                <i class="fa-solid fa-location-dot me-2" style="color:#0079C2;"></i>Location
-              </td>
-            </tr>
-            {% if meta.location|is_list %}
-            <tr><td colspan="2">{{ meta.location|nested_value }}</td></tr>
-            {% elif meta.location.items %}
-              {% for k, v in meta.location.items %}
+            {% if section.kind == 'rows' %}
+              {% for k, v in section.rows %}
               <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
               {% endfor %}
             {% else %}
-            <tr><td colspan="2">{{ meta.location }}</td></tr>
+              <tr><td colspan="2">{{ section.value|nested_value }}</td></tr>
             {% endif %}
-            {% endif %}
-
-            {# Temporal / Spatial #}
-            {% if meta.temporal_info or meta.spatial_info %}
-            <tr>
-              <td colspan="2" class="table-light fw-semibold section-header">
-                <i class="fa-solid fa-clock me-2" style="color:#0079C2;"></i>Temporal / Spatial
-              </td>
-            </tr>
-            {% if meta.temporal_info.extent %}
-            <tr><td class="text-muted">Temporal Extent</td><td>{{ meta.temporal_info.extent }}</td></tr>
-            {% endif %}
-            {% if meta.temporal_info.fidelity %}
-            <tr><td class="text-muted">Temporal Fidelity</td><td>{{ meta.temporal_info.fidelity }}</td></tr>
-            {% endif %}
-            {% if meta.spatial_info.extent %}
-            <tr><td class="text-muted">Spatial Extent</td><td>{{ meta.spatial_info.extent }}</td></tr>
-            {% endif %}
-            {% if meta.spatial_info.fidelity %}
-            <tr><td class="text-muted">Spatial Fidelity</td><td>{{ meta.spatial_info.fidelity }}</td></tr>
-            {% endif %}
-            {% endif %}
-
-            {# Source Code #}
-            {% if meta.source_code %}{% with sc=meta.source_code %}
-            {% if sc.location or sc.branch or sc.tag or sc.image %}
-            <tr>
-              <td colspan="2" class="table-light fw-semibold section-header">
-                <i class="fa-solid fa-code-branch me-2" style="color:#0079C2;"></i>Source Code
-              </td>
-            </tr>
-            {% if sc.location %}
-            <tr><td class="text-muted">Repository</td><td><a href="{{ sc.location }}" target="_blank" rel="noopener noreferrer">{{ sc.location }}</a></td></tr>
-            {% endif %}
-            {% if sc.branch %}
-            <tr><td class="text-muted">Branch</td><td>{{ sc.branch }}</td></tr>
-            {% endif %}
-            {% if sc.tag %}
-            <tr><td class="text-muted">Tag</td><td>{{ sc.tag }}</td></tr>
-            {% endif %}
-            {% if sc.image %}
-            <tr><td class="text-muted">Image</td><td>{{ sc.image }}</td></tr>
-            {% endif %}
-            {% endif %}
-            {% endwith %}{% endif %}
-
-            {# Schema Info #}
-            {% if meta.schema_info %}
-            <tr>
-              <td colspan="2" class="table-light fw-semibold section-header">
-                <i class="fa-solid fa-table me-2" style="color:#0079C2;"></i>Schema Info
-              </td>
-            </tr>
-            {% for k, v in meta.schema_info.items %}
-            <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
             {% endfor %}
-            {% endif %}
-
-            {# Other #}
-            {% if meta.other %}
-            <tr>
-              <td colspan="2" class="table-light fw-semibold section-header">
-                <i class="fa-solid fa-ellipsis me-2" style="color:#0079C2;"></i>Other
-              </td>
-            </tr>
-            {% for k, v in meta.other.items %}
-            <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
-            {% endfor %}
-            {% endif %}
-
-            {# Catch-all: any metadata field not covered by a dedicated section above
-               (defends against future schema fields on either family going unrendered) #}
-            {% with extra=meta|extra_fields:"version,previous_version,hash_value,data_format,resource_url,relevant_links,weather_years,model_years,units,scenarios,sensitivities,location,temporal_info,spatial_info,source_code,schema_info,other,name,display_name,description" %}
-            {% if extra %}
-            <tr>
-              <td colspan="2" class="table-light fw-semibold section-header">
-                <i class="fa-solid fa-circle-question me-2" style="color:#0079C2;"></i>Additional Fields
-              </td>
-            </tr>
-            {% for k, v in extra.items %}
-            <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
-            {% endfor %}
-            {% endif %}
-            {% endwith %}
 
           </table>
         </div>

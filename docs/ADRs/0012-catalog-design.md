@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI), 2026-08-03, 2026-10-05 (removed Public checkbox from CatalogCreateView — catalogs always created private), 2026-10-05 (documented ifac ToolSchema/CatalogDatasetSchema validation for catalog_model/catalog_dataset; added matching `*_ifac` example data files), 2026-10-05 (detail pages now render every CatalogModelSchema/ToolSchema and CatalogDatasetSchema field across both families, plus a catch-all Additional Fields section; fixed DatasetLocation.access_info default bug; fixed catalog_model.description rendering for IFAC's list[str] shape)
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI), 2026-08-03, 2026-10-05 (removed Public checkbox from CatalogCreateView — catalogs always created private), 2026-10-05 (documented ifac ToolSchema/CatalogDatasetSchema validation for catalog_model/catalog_dataset; added matching `*_ifac` example data files), 2026-10-05 (detail pages render catalog metadata schema-driven via build_metadata_sections()/get_catalog_schema_class() instead of per-field hardcoding; fixed DatasetLocation.access_info default bug; fixed catalog_model.description rendering for IFAC's list[str] shape)
 **Status:** Accepted
 
 ---
@@ -326,32 +326,43 @@ users.
 `CatalogModelDetailView` at `/catalog/models/<pk>/` — page header with avatar + `[kind] title`
 + visibility badge (derived from any containing `Catalog`) + Back button (`history.back()` with
 fallback to `catalog_model_list`) + Admin-only Actions dropdown (delete).
-Left col: `k-detail-table` with every `CatalogModelSchema`/`ToolSchema` field, grouped into
-Details (`catalog_schema`, `schema_version`, `type`, `prime_organization`, `version`, `branch`,
-`tags`, `use_cases`, `assumptions`, `features`), Links & References (`source`, `website`,
-`documentation`, `training`, `publications`, `doi`), Software (`license_type`, `software_type`,
-`programming_languages`), Maturity, Teams, Expected Scenarios, Config, Requirements, Inputs,
-Outputs (the latter seven are IFAC-only and simply don't render under `default`, where their
-value is absent), and Other. Right col: Sources/Collaborators/Record Info.
-Breadcrumb: Catalog / Models / Model[pk].
+Left col: `k-detail-table` built **schema-driven** — section layout is derived at request time
+from whichever Pydantic schema class actually validated the item's metadata
+(`CatalogModelSchema` under `default`, `ToolSchema` under `ifac`), not hardcoded per field name.
+`CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` works identically for
+`CatalogDatasetSchema` (per-family). Right col: Sources/Collaborators/Record Info.
+Breadcrumbs: Catalog / Models / Model[pk] and Catalog / Datasets / Dataset[pk].
 
-`CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` — same layout, Details section adds
-`hash_value` (IFAC-only); Location renders either shape of `location` (a dict for `default`
-and IFAC's `DatasetLocation`, or a plain string for IFAC's `str` union member — the
-`k, v in meta.location.items` loop silently renders zero rows for the plain-string case, so
-the template branches on `is_list`/`.items` first); Source Code section adds `image`.
-Breadcrumb: Catalog / Datasets / Dataset[pk].
-
-Both detail tables end with a catch-all **Additional Fields** section
-(`{{ meta|extra_fields:"<comma-separated known keys>" }}`, `pipes/home/templatetags/
-pipes_tags.py`) that renders any metadata key not covered by a dedicated section above —
-defends against a future schema field (either family) going unrendered. It renders nothing
-when every key is already covered, which is the case for both families today.
-
-`{{ meta.description }}` is rendered through `|to_display_text` (list pages) or an
-`|is_list` branch that loops and renders one `<p>` per paragraph (detail pages), because
-`catalog_model.description` is `str` under `default` but `list[str]` under IFAC's
-`ToolSchema` — printing it directly would show a raw Python list repr for IFAC entries.
+**Schema-driven rendering** (`pipes/family/common/metadata_display.py`,
+`build_metadata_sections(meta, schema_class)`):
+- `schema_class` is resolved per-request via `pipes.family.utils.get_catalog_schema_class(family,
+  kind)`, which reads `CATALOG_KIND_VALIDATORS` on the family's own validator class
+  (`DefaultValidator.CATALOG_KIND_VALIDATORS = {'catalog_model': CatalogModelValidator,
+  'catalog_dataset': CatalogDatasetValidator}`; `IfacValidator` overrides it to
+  `{'catalog_model': ToolValidator, 'catalog_dataset': CatalogDatasetValidator}`) and returns
+  that sub-validator's `SCHEMA_CLASS`. This is the exact class that validated the metadata, so
+  the detail page can never drift from what submission actually accepted.
+- Walking `schema_class.model_fields` in **declared order**, each field is classified purely
+  from its type annotation (nested Pydantic model, `list[Model]`, `Model | str` union, plain
+  `dict`, or scalar) — a nested-model/list-of-models/dict field gets its own section (title =
+  the field name); every scalar and list-of-scalar field is collected into one shared "details"
+  section, in schema order. `name`/`display_name`/`description` are excluded structurally
+  (already shown in the page header). No field name or family name appears anywhere in this
+  logic or in either detail template — adding a field to any schema (either family, or a new
+  family) changes what the page shows automatically, no template change needed.
+- Without a resolvable `schema_class` (e.g. an entity's `family` was removed from the registry
+  since it was created — `get_catalog_schema_class` catches `Family.DoesNotExist` and returns
+  `None`), the same function falls back to classifying each key already present in the metadata
+  dict by its *runtime value's* shape, so the page still renders every value it actually has.
+- A field whose nested-model annotation is a union with `str` (e.g. IFAC's
+  `location: DatasetLocation | str`) renders as a `<dl>`-style row list when the stored value is
+  a dict, or as a single block when it validated as the plain-string branch — both paths go
+  through the existing recursive `nested_value` filter.
+- `{{ meta.description }}` is rendered through `|to_display_text` (list pages) or an `|is_list`
+  branch that loops and renders one `<p>` per paragraph (detail page headers — excluded from the
+  schema-driven table since it's shown there), because `catalog_model.description` is `str`
+  under `default` but `list[str]` under IFAC's `ToolSchema` — printing it directly would show a
+  raw Python list repr for IFAC entries.
 
 **Back button pattern:** `<a href="#" onclick="history.length > 1 ? history.back() : location.href='<fallback>'; return false;">`. Returns user to whichever page they came from (catalog browse, model/dataset listing, catalog detail, etc.) without requiring any linking page to pass a `?back=` param.
 

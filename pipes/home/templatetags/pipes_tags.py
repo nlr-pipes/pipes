@@ -109,17 +109,3 @@ def to_display_text(value):
     return value
 
 
-@register.filter(name='extra_fields')
-def extra_fields(meta, known_csv):
-    """Return the subset of a metadata dict not covered by any dedicated template
-    section, so a detail page can render a catch-all 'Additional Fields' block for
-    schema fields the template doesn't know about yet (new fields, a different
-    family's schema, or any extra='allow' key). Drops empty/None values, matching
-    how the dedicated sections already skip those."""
-    if not isinstance(meta, dict):
-        return {}
-    known = set(known_csv.split(','))
-    return {
-        k: v for k, v in meta.items()
-        if k not in known and v not in (None, '', [], {})
-    }
