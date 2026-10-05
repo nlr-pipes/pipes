@@ -97,12 +97,14 @@
               <col>
             </colgroup>
 
-            {# Every section and field below is derived from the schema class that
-               actually validated this item's metadata (metadata_sections, built by
-               build_metadata_sections() in pipes/family/common/metadata_display.py
-               from the metadata dict + the Pydantic schema's own field declarations) —
-               no field names are hardcoded here, so this covers both families'
-               schemas today and any future schema field without a template change. #}
+            {% comment %}
+              Every section and field below is derived from the schema class that
+              actually validated this item's metadata (metadata_sections, built by
+              build_metadata_sections() in pipes/family/common/metadata_display.py
+              from the metadata dict + the Pydantic schema's own field declarations) —
+              no field names are hardcoded here, so this covers both families'
+              schemas today and any future schema field without a template change.
+            {% endcomment %}
             {% for section in metadata_sections %}
             <tr>
               <td colspan="2" class="table-light fw-semibold section-header">
