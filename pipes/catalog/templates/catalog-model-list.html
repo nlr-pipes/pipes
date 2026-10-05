@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load pipes_tags %}
 
 {% block title %}Model Catalog | PIPES{% endblock title %}
 
@@ -132,7 +133,7 @@
                   <span class="badge" style="font-size:0.65rem;background-color:#626D72;color:white;">Uncurated</span>
                 {% endif %}
               </td>
-              <td class="text-muted">{{ meta.description|default:"—"|truncatechars:80 }}</td>
+              <td class="text-muted">{{ meta.description|to_display_text|default:"—"|truncatechars:80 }}</td>
               <td class="text-muted">{{ entry.created_at|date:"Y-m-d" }}</td>
             </tr>
             {% endwith %}{% endwith %}
@@ -166,7 +167,7 @@
               {% endif %}
             </div>
             {% if meta.description %}
-              <div class="catalog-card-description">{{ meta.description }}</div>
+              <div class="catalog-card-description">{{ meta.description|to_display_text }}</div>
             {% endif %}
             <div class="mt-auto pt-2">
               {% if entry.status == 'curated' %}

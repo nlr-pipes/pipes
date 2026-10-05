@@ -44,7 +44,13 @@
           {% endif %}
         </div>
         {% if meta.description %}
-          <p class="text-muted small mb-0">{{ meta.description }}</p>
+          {% if meta.description|is_list %}
+            {% for para in meta.description %}
+              <p class="text-muted small mb-0">{{ para }}</p>
+            {% endfor %}
+          {% else %}
+            <p class="text-muted small mb-0">{{ meta.description }}</p>
+          {% endif %}
         {% endif %}
       </div>
     </div>
@@ -106,6 +112,116 @@
             {% if meta.type %}
             <tr><td class="text-muted">Type</td><td>{{ meta.type }}</td></tr>
             {% endif %}
+            {% if meta.prime_organization %}
+            <tr><td class="text-muted">Prime Organization</td><td>{{ meta.prime_organization }}</td></tr>
+            {% endif %}
+            {% if meta.version %}
+            <tr><td class="text-muted">Version</td><td>{{ meta.version }}</td></tr>
+            {% endif %}
+            {% if meta.branch %}
+            <tr><td class="text-muted">Branch</td><td>{{ meta.branch }}</td></tr>
+            {% endif %}
+            {% if meta.tags %}
+            <tr><td class="text-muted">Tags</td><td>{{ meta.tags|join:", " }}</td></tr>
+            {% endif %}
+            {% if meta.use_cases %}
+            <tr><td class="text-muted">Use Cases</td><td>{{ meta.use_cases|join:", " }}</td></tr>
+            {% endif %}
+            {% if meta.assumptions %}
+            <tr><td class="text-muted">Assumptions</td><td>{{ meta.assumptions|nested_value }}</td></tr>
+            {% endif %}
+            {% if meta.features %}
+            <tr><td class="text-muted">Features</td><td>{{ meta.features|nested_value }}</td></tr>
+            {% endif %}
+
+            {# Links & References #}
+            {% if meta.source or meta.website or meta.documentation or meta.training or meta.publications or meta.doi %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-link me-2" style="color:#0079C2;"></i>Links &amp; References
+              </td>
+            </tr>
+            {% if meta.source %}
+            <tr><td class="text-muted">Source</td><td><a href="{{ meta.source }}" target="_blank" rel="noopener noreferrer">{{ meta.source }}</a></td></tr>
+            {% endif %}
+            {% if meta.website %}
+            <tr><td class="text-muted">Website</td><td><a href="{{ meta.website }}" target="_blank" rel="noopener noreferrer">{{ meta.website }}</a></td></tr>
+            {% endif %}
+            {% if meta.documentation %}
+            <tr><td class="text-muted">Documentation</td><td><a href="{{ meta.documentation }}" target="_blank" rel="noopener noreferrer">{{ meta.documentation }}</a></td></tr>
+            {% endif %}
+            {% if meta.training %}
+            <tr><td class="text-muted">Training</td><td>{{ meta.training|nested_value }}</td></tr>
+            {% endif %}
+            {% if meta.publications %}
+            <tr><td class="text-muted">Publications</td><td>{{ meta.publications|nested_value }}</td></tr>
+            {% endif %}
+            {% if meta.doi %}
+            <tr><td class="text-muted">DOI</td><td>{{ meta.doi|nested_value }}</td></tr>
+            {% endif %}
+            {% endif %}
+
+            {# Software #}
+            {% if meta.license_type or meta.software_type or meta.programming_languages %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-code me-2" style="color:#0079C2;"></i>Software
+              </td>
+            </tr>
+            {% if meta.license_type %}
+            <tr><td class="text-muted">License Type</td><td>{{ meta.license_type }}</td></tr>
+            {% endif %}
+            {% if meta.software_type %}
+            <tr><td class="text-muted">Software Type</td><td>{{ meta.software_type }}</td></tr>
+            {% endif %}
+            {% if meta.programming_languages %}
+            <tr><td class="text-muted">Programming Languages</td><td>{{ meta.programming_languages|join:", " }}</td></tr>
+            {% endif %}
+            {% endif %}
+
+            {# Maturity (IFAC) #}
+            {% if meta.maturity %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-chart-line me-2" style="color:#0079C2;"></i>Maturity
+              </td>
+            </tr>
+            {% for k, v in meta.maturity.items %}
+            <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
+            {% endfor %}
+            {% endif %}
+
+            {# Teams (IFAC) #}
+            {% if meta.teams %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-people-group me-2" style="color:#0079C2;"></i>Teams
+              </td>
+            </tr>
+            <tr><td colspan="2">{{ meta.teams|nested_value }}</td></tr>
+            {% endif %}
+
+            {# Expected Scenarios (IFAC) #}
+            {% if meta.expected_scenarios %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-diagram-project me-2" style="color:#0079C2;"></i>Expected Scenarios
+              </td>
+            </tr>
+            <tr><td colspan="2">{{ meta.expected_scenarios|nested_value }}</td></tr>
+            {% endif %}
+
+            {# Config (IFAC) #}
+            {% if meta.config %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-sliders me-2" style="color:#0079C2;"></i>Config
+              </td>
+            </tr>
+            {% for k, v in meta.config.items %}
+            <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
+            {% endfor %}
+            {% endif %}
 
             {# Requirements #}
             {% if meta.requirements %}
@@ -119,6 +235,26 @@
             {% endfor %}
             {% endif %}
 
+            {# Inputs (IFAC) #}
+            {% if meta.inputs %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-right-to-bracket me-2" style="color:#0079C2;"></i>Inputs
+              </td>
+            </tr>
+            <tr><td colspan="2">{{ meta.inputs|nested_value }}</td></tr>
+            {% endif %}
+
+            {# Outputs (IFAC) #}
+            {% if meta.outputs %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-right-from-bracket me-2" style="color:#0079C2;"></i>Outputs
+              </td>
+            </tr>
+            <tr><td colspan="2">{{ meta.outputs|nested_value }}</td></tr>
+            {% endif %}
+
             {# Other #}
             {% if meta.other %}
             <tr>
@@ -130,6 +266,21 @@
             <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
             {% endfor %}
             {% endif %}
+
+            {# Catch-all: any metadata field not covered by a dedicated section above
+               (defends against future schema fields on either family going unrendered) #}
+            {% with extra=meta|extra_fields:"catalog_schema,schema_version,type,prime_organization,version,branch,tags,use_cases,assumptions,features,source,website,documentation,training,publications,doi,license_type,software_type,programming_languages,maturity,teams,expected_scenarios,config,requirements,inputs,outputs,other,name,display_name,description" %}
+            {% if extra %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-circle-question me-2" style="color:#0079C2;"></i>Additional Fields
+              </td>
+            </tr>
+            {% for k, v in extra.items %}
+            <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
+            {% endfor %}
+            {% endif %}
+            {% endwith %}
 
           </table>
         </div>

@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI), 2026-08-03, 2026-10-05 (removed Public checkbox from CatalogCreateView — catalogs always created private), 2026-10-05 (documented ifac ToolSchema/CatalogDatasetSchema validation for catalog_model/catalog_dataset; added matching `*_ifac` example data files)
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI), 2026-08-03, 2026-10-05 (removed Public checkbox from CatalogCreateView — catalogs always created private), 2026-10-05 (documented ifac ToolSchema/CatalogDatasetSchema validation for catalog_model/catalog_dataset; added matching `*_ifac` example data files), 2026-10-05 (detail pages now render every CatalogModelSchema/ToolSchema and CatalogDatasetSchema field across both families, plus a catch-all Additional Fields section; fixed DatasetLocation.access_info default bug; fixed catalog_model.description rendering for IFAC's list[str] shape)
 **Status:** Accepted
 
 ---
@@ -131,10 +131,15 @@ The `ifac` family validates the same two kinds against its own, stricter schemas
 `pipes/family/contrib/ifac/schemas/` instead — `tool.py` → `ToolSchema` (extends
 `CatalogModelSchema`; requires `use_cases`, a 15-field boolean `maturity` block, `teams`,
 `expected_scenarios`, structured `requirements`) for `catalog_model`, and
-`catalog_dataset.py` → `CatalogDatasetSchema` (its `location` is a `DatasetLocation` with
-`system_type`/`storage_path`, not the default family's free-form `location` dict) for
-`catalog_dataset`. A config's active family — not the `catalog_schema` value inside the
-config content — determines which of these runs; `catalog_schema` is informational only.
+`catalog_dataset.py` → `CatalogDatasetSchema` (its `location` is `DatasetLocation | str` —
+either a structured block with `system_type`/`storage_path`/`access_info`/`extra_note`, or a
+plain string — not the default family's free-form `location` dict) for `catalog_dataset`.
+`DatasetLocation.access_info` defaults to `""` (previously defaulted to the `str` type
+object itself, which validated fine but raised `PydanticSerializationError` on
+`model_dump(mode='json')` — i.e. at actual catalog-item submission time via
+`_ingest_catalog_items()` — whenever a dataset config omitted `access_info`). A config's
+active family — not the `catalog_schema` value inside the config content — determines
+which of these runs; `catalog_schema` is informational only.
 See `example-data/catalog-models/*_ifac.toml` and
 `example-data/catalog-datasets/*_ifac.{toml,yaml}` for examples that validate under `ifac`
 (the non-`_ifac` files in those directories validate under `default` only).
@@ -321,11 +326,32 @@ users.
 `CatalogModelDetailView` at `/catalog/models/<pk>/` — page header with avatar + `[kind] title`
 + visibility badge (derived from any containing `Catalog`) + Back button (`history.back()` with
 fallback to `catalog_model_list`) + Admin-only Actions dropdown (delete).
-Left col: `k-detail-table` with Details/Requirements/Other. Right col: Sources/Collaborators/
-Record Info. Breadcrumb: Catalog / Models / Model[pk].
+Left col: `k-detail-table` with every `CatalogModelSchema`/`ToolSchema` field, grouped into
+Details (`catalog_schema`, `schema_version`, `type`, `prime_organization`, `version`, `branch`,
+`tags`, `use_cases`, `assumptions`, `features`), Links & References (`source`, `website`,
+`documentation`, `training`, `publications`, `doi`), Software (`license_type`, `software_type`,
+`programming_languages`), Maturity, Teams, Expected Scenarios, Config, Requirements, Inputs,
+Outputs (the latter seven are IFAC-only and simply don't render under `default`, where their
+value is absent), and Other. Right col: Sources/Collaborators/Record Info.
+Breadcrumb: Catalog / Models / Model[pk].
 
-`CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` — same layout with Back button
-(fallback to `catalog_dataset_list`). Breadcrumb: Catalog / Datasets / Dataset[pk].
+`CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` — same layout, Details section adds
+`hash_value` (IFAC-only); Location renders either shape of `location` (a dict for `default`
+and IFAC's `DatasetLocation`, or a plain string for IFAC's `str` union member — the
+`k, v in meta.location.items` loop silently renders zero rows for the plain-string case, so
+the template branches on `is_list`/`.items` first); Source Code section adds `image`.
+Breadcrumb: Catalog / Datasets / Dataset[pk].
+
+Both detail tables end with a catch-all **Additional Fields** section
+(`{{ meta|extra_fields:"<comma-separated known keys>" }}`, `pipes/home/templatetags/
+pipes_tags.py`) that renders any metadata key not covered by a dedicated section above —
+defends against a future schema field (either family) going unrendered. It renders nothing
+when every key is already covered, which is the case for both families today.
+
+`{{ meta.description }}` is rendered through `|to_display_text` (list pages) or an
+`|is_list` branch that loops and renders one `<p>` per paragraph (detail pages), because
+`catalog_model.description` is `str` under `default` but `list[str]` under IFAC's
+`ToolSchema` — printing it directly would show a raw Python list repr for IFAC entries.
 
 **Back button pattern:** `<a href="#" onclick="history.length > 1 ? history.back() : location.href='<fallback>'; return false;">`. Returns user to whichever page they came from (catalog browse, model/dataset listing, catalog detail, etc.) without requiring any linking page to pass a `?back=` param.
 

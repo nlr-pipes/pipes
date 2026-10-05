@@ -66,7 +66,7 @@ class DatasetLocation(BaseModel):
     )
     access_info: str = Field(
         title="access_info",
-        default=str,
+        default="",
         description="The access information for the dataset location",
     )
     extra_note: str = Field(

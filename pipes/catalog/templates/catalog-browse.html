@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load pipes_tags %}
 
 {% block title %}{{ catalog.name }} | Browse | PIPES{% endblock %}
 
@@ -139,7 +140,7 @@
                 {% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}
               </span>
             </td>
-            <td class="text-muted">{{ meta.description|default:"—"|truncatechars:120 }}</td>
+            <td class="text-muted">{{ meta.description|to_display_text|default:"—"|truncatechars:120 }}</td>
           </tr>
           {% endwith %}
           {% endfor %}
@@ -171,7 +172,7 @@
           {% endif %}
         </div>
         {% if meta.description %}
-          <div class="catalog-card-description">{{ meta.description|truncatechars:100 }}</div>
+          <div class="catalog-card-description">{{ meta.description|to_display_text|truncatechars:100 }}</div>
         {% endif %}
       </a>
       {% endwith %}
@@ -219,7 +220,7 @@
                 {% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}
               </span>
             </td>
-            <td class="text-muted">{{ meta.description|default:"—"|truncatechars:120 }}</td>
+            <td class="text-muted">{{ meta.description|to_display_text|default:"—"|truncatechars:120 }}</td>
           </tr>
           {% endwith %}
           {% endfor %}
@@ -251,7 +252,7 @@
           {% endif %}
         </div>
         {% if meta.description %}
-          <div class="catalog-card-description">{{ meta.description|truncatechars:100 }}</div>
+          <div class="catalog-card-description">{{ meta.description|to_display_text|truncatechars:100 }}</div>
         {% endif %}
       </a>
       {% endwith %}

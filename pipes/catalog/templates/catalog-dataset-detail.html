@@ -103,6 +103,9 @@
             {% if meta.previous_version %}
             <tr><td class="text-muted">Previous Version</td><td>{{ meta.previous_version }}</td></tr>
             {% endif %}
+            {% if meta.hash_value %}
+            <tr><td class="text-muted">Hash Value</td><td><code>{{ meta.hash_value }}</code></td></tr>
+            {% endif %}
             {% if meta.data_format %}
             <tr><td class="text-muted">Format</td><td>{{ meta.data_format }}</td></tr>
             {% endif %}
@@ -144,16 +147,22 @@
             {% endif %}
             {% endif %}
 
-            {# Location #}
+            {# Location — a dict (default family, IFAC DatasetLocation) or a plain string (IFAC) #}
             {% if meta.location %}
             <tr>
               <td colspan="2" class="table-light fw-semibold section-header">
                 <i class="fa-solid fa-location-dot me-2" style="color:#0079C2;"></i>Location
               </td>
             </tr>
-            {% for k, v in meta.location.items %}
-            <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
-            {% endfor %}
+            {% if meta.location|is_list %}
+            <tr><td colspan="2">{{ meta.location|nested_value }}</td></tr>
+            {% elif meta.location.items %}
+              {% for k, v in meta.location.items %}
+              <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
+              {% endfor %}
+            {% else %}
+            <tr><td colspan="2">{{ meta.location }}</td></tr>
+            {% endif %}
             {% endif %}
 
             {# Temporal / Spatial #}
@@ -179,7 +188,7 @@
 
             {# Source Code #}
             {% if meta.source_code %}{% with sc=meta.source_code %}
-            {% if sc.location or sc.branch or sc.tag %}
+            {% if sc.location or sc.branch or sc.tag or sc.image %}
             <tr>
               <td colspan="2" class="table-light fw-semibold section-header">
                 <i class="fa-solid fa-code-branch me-2" style="color:#0079C2;"></i>Source Code
@@ -193,6 +202,9 @@
             {% endif %}
             {% if sc.tag %}
             <tr><td class="text-muted">Tag</td><td>{{ sc.tag }}</td></tr>
+            {% endif %}
+            {% if sc.image %}
+            <tr><td class="text-muted">Image</td><td>{{ sc.image }}</td></tr>
             {% endif %}
             {% endif %}
             {% endwith %}{% endif %}
@@ -220,6 +232,21 @@
             <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
             {% endfor %}
             {% endif %}
+
+            {# Catch-all: any metadata field not covered by a dedicated section above
+               (defends against future schema fields on either family going unrendered) #}
+            {% with extra=meta|extra_fields:"version,previous_version,hash_value,data_format,resource_url,relevant_links,weather_years,model_years,units,scenarios,sensitivities,location,temporal_info,spatial_info,source_code,schema_info,other,name,display_name,description" %}
+            {% if extra %}
+            <tr>
+              <td colspan="2" class="table-light fw-semibold section-header">
+                <i class="fa-solid fa-circle-question me-2" style="color:#0079C2;"></i>Additional Fields
+              </td>
+            </tr>
+            {% for k, v in extra.items %}
+            <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
+            {% endfor %}
+            {% endif %}
+            {% endwith %}
 
           </table>
         </div>
