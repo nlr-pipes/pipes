@@ -12,12 +12,9 @@ in a list, or in a `Model | str`-style union), or a plain `dict`, gets its own
 section. Everything else (scalars and lists of scalars) is collected into one
 shared "Details" section, in schema declaration order.
 """
-import inspect
-import types as _types
-import typing
-from typing import get_args, get_origin
-
-from pydantic import BaseModel
+from pipes.family.common.schema_introspection import (
+    extract_base_model_classes, is_dict_annotation, is_list_annotation,
+)
 
 # Fields whose role is already covered by a catalog detail page's own header
 # (title, display name, lead description) across every current and foreseeable
@@ -27,45 +24,15 @@ from pydantic import BaseModel
 _HEADER_FIELDS = frozenset({'name', 'display_name', 'description'})
 
 
-def _extract_base_model_classes(annotation) -> set:
-    """Recursively find all BaseModel subclasses in a type annotation (handles
-    List, Optional, Union, including a bare `Model | str` union)."""
-    result = set()
-    origin = get_origin(annotation)
-    if origin is not None:
-        for arg in get_args(annotation):
-            result.update(_extract_base_model_classes(arg))
-    elif inspect.isclass(annotation) and issubclass(annotation, BaseModel) and annotation is not BaseModel:
-        result.add(annotation)
-    return result
-
-
-def _is_list_annotation(annotation) -> bool:
-    """True if the annotation is a list, or a Union containing a list
-    (e.g. `list[Team]`, `list[Team] | None`)."""
-    origin = get_origin(annotation)
-    if origin is list:
-        return True
-    if hasattr(_types, 'UnionType') and isinstance(annotation, _types.UnionType):
-        return any(_is_list_annotation(a) for a in get_args(annotation))
-    if origin is typing.Union:
-        return any(_is_list_annotation(a) for a in get_args(annotation))
-    return False
-
-
-def _is_dict_annotation(annotation) -> bool:
-    return annotation is dict or get_origin(annotation) is dict
-
-
 def _classify_by_annotation(annotation):
     """Return 'nested_list', 'nested', 'dict', or 'scalar' for a schema field's
     annotation, used when a schema class is available."""
-    nested_classes = _extract_base_model_classes(annotation)
-    if nested_classes and _is_list_annotation(annotation):
+    nested_classes = extract_base_model_classes(annotation)
+    if nested_classes and is_list_annotation(annotation):
         return 'nested_list'
     if nested_classes:
         return 'nested'
-    if _is_dict_annotation(annotation):
+    if is_dict_annotation(annotation):
         return 'dict'
     return 'scalar'
 

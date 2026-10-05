@@ -1,7 +1,7 @@
 # ADR 0016 — Catalog Curation Lifecycle
 
 **Date:** 2026-07-24
-**Updated:** 2026-07-27
+**Updated:** 2026-07-27, 2026-10-05 (CatalogItemEditView/catalog-item-edit.html made schema-driven — field list, widgets, and nested grouping now derive from the resolved Pydantic schema class instead of a hand-typed field list per kind; submissions are re-validated before saving)
 **Status:** Accepted
 
 ---
@@ -124,16 +124,46 @@ into form fields and the current `CatalogItem.status` selected.
 saves `catalog_item.status` + `catalog_item.note` in a single `transaction.atomic()` block;
 redirects to the item detail page.
 
-The editable fields per kind are limited to the primary descriptive fields:
+**Schema-driven, not a hand-typed field list per kind.** The editable field set is derived at
+request time from whichever Pydantic schema class validates this item's kind for its own family
+(`get_catalog_schema_class(family, kind)` — the same resolution the detail page uses, ADR 0012
+§3-4) via `build_metadata_form_fields(meta, schema_class)` in
+`pipes/family/common/metadata_form.py`. A field added to any family's catalog schema becomes
+editable automatically; nothing in `CatalogItemEditView` or `catalog-item-edit.html` is keyed on
+a field name. Depth rule:
+- Every scalar field (str/int/float/bool) and every list of scalars is editable — widget chosen
+  from the field's declared type (checkbox for `bool`, a one-item-per-line textarea for a list,
+  a long textarea for a long string, otherwise a text input).
+- A field whose type is a single nested Pydantic model (e.g. a dataset's `location`,
+  `temporal_info`, `source_code`; a model's `maturity`) is editable **one level deep**: each of
+  that nested model's own scalar/list fields becomes an editable sub-field (POST key
+  `<field>.<subfield>`, e.g. `maturity.software_license`). A plain, schema-less `dict` field
+  (`other`, or `requirements` under the default family) is likewise editable one level deep for
+  whichever keys the metadata already has.
+- A field whose type is a list of nested models (`teams`, `expected_scenarios`, IFAC's
+  `inputs`/`outputs`) is **read-only** here — shown as a disabled "N items — edit via a new
+  config submission" input, same as before. Anything found a second level deep (nested inside an
+  already-one-level-deep group) is read-only too — the depth cap is exactly two.
+- `description` is `str` under the default family but `list[str]` under IFAC's `ToolSchema`; when
+  it's list-shaped it's editable as a one-paragraph-per-line textarea like any other list field,
+  not specially disabled.
 
-| Kind | Editable fields |
-|------|----------------|
-| `catalog_model` | `name`, `display_name`, `catalog_schema`, `schema_version`, `type`, `description` |
-| `catalog_dataset` | `name`, `display_name`, `description`, `version`, `previous_version`, `data_format`, `resource_url` |
+On submit, `apply_metadata_form_submission(meta, schema_class, request.POST)` reconstructs the
+merged metadata dict from the same field descriptors the GET page rendered — a read-only field is
+never read from POST regardless of what's submitted (defends against a forged POST key), and an
+unchecked checkbox / blank field with no prior value creates no new key (minimal diff). The
+result is then re-validated against `schema_class` through a disposable `BaseValidator` subclass
+before saving — unlike the pre-schema-driven version, which wrote directly to
+`EntityVersion.metadata` with no validation at all, so a required field already missing from a
+legacy record is now a hard rejection with the same formatted error every other validator in the
+app produces, not a silent write of still-invalid data. If no schema is resolvable (unregistered
+family, or `Family`/`FamilyKind` rows not yet synced — see `sync_families`), the view refuses the
+save with an explanatory error rather than silently skipping the metadata update.
 
-Structured sub-fields (`requirements`, `other`, `location`, `temporal_info`, `spatial_info`,
-`source_code`, etc.) are not editable via this form — they are set at submission time and can
-only be updated via a new config submission.
+Shared type-introspection helpers (`extract_base_model_classes`, `is_list_annotation`,
+`is_dict_annotation`, `list_item_annotation`) live in `pipes/family/common/schema_introspection.py`
+and are used by both this form and the detail page's `metadata_display.py` (ADR 0012 §12), so the
+two surfaces can never disagree about a field's shape.
 
 **Entry point:** Admin-only "Edit & Curate" item in the Actions dropdown on
 `CatalogModelDetailView` and `CatalogDatasetDetailView`.

@@ -1,0 +1,57 @@
+{% load pipes_tags %}
+{% comment %}
+  Renders one schema-driven field descriptor (see
+  pipes/family/common/metadata_form.py:build_metadata_form_fields). `name_prefix`
+  is the dotted POST-key prefix for this field's children (empty at the top
+  level). Depth is capped at exactly two levels by the descriptor builder — a
+  'group' field's own children are never themselves a 'group' — so this
+  partial only needs to be included twice (top-level fields, then once more
+  for a group's children) rather than recursively.
+{% endcomment %}
+<div class="mb-3">
+  <label for="id_{{ name_prefix }}{{ field.name }}" class="form-label fw-semibold small">
+    {{ field.name|pretty_key }}{% if field.required %} <span class="text-danger">*</span>{% endif %}
+  </label>
+
+  {% if field.widget == 'readonly' %}
+    <input type="text" class="form-control form-control-sm" disabled
+           value="{{ field.summary }}">
+
+  {% elif field.widget == 'checkbox' %}
+    <div>
+      <input type="checkbox" class="form-check-input" id="id_{{ name_prefix }}{{ field.name }}"
+             name="{{ name_prefix }}{{ field.name }}" {% if field.value %}checked{% endif %}>
+    </div>
+
+  {% elif field.widget == 'number' %}
+    <input type="number" step="any" class="form-control form-control-sm"
+           id="id_{{ name_prefix }}{{ field.name }}" name="{{ name_prefix }}{{ field.name }}"
+           value="{{ field.value|default:'' }}">
+
+  {% elif field.widget == 'list' %}
+    <textarea class="form-control form-control-sm" rows="{{ field.value|length|add:1|default:2 }}"
+              id="id_{{ name_prefix }}{{ field.name }}" name="{{ name_prefix }}{{ field.name }}"
+              placeholder="One item per line">{% for item in field.value %}{{ item }}
+{% endfor %}</textarea>
+
+  {% elif field.widget == 'textarea' %}
+    <textarea class="form-control form-control-sm" rows="4"
+              id="id_{{ name_prefix }}{{ field.name }}"
+              name="{{ name_prefix }}{{ field.name }}">{{ field.value|default:'' }}</textarea>
+
+  {% elif field.widget == 'group' %}
+    <div class="border rounded p-2 ps-3" style="background-color:#f8f9fa;">
+      {% for child in field.children %}
+        {% include "partials/metadata-form-field.html" with field=child name_prefix=name_prefix|add:field.name|add:"." %}
+      {% endfor %}
+      {% if not field.children %}
+        <p class="text-muted small mb-0">No fields yet — add via a new config submission.</p>
+      {% endif %}
+    </div>
+
+  {% else %}
+    <input type="text" class="form-control form-control-sm"
+           id="id_{{ name_prefix }}{{ field.name }}" name="{{ name_prefix }}{{ field.name }}"
+           value="{{ field.value|default:'' }}">
+  {% endif %}
+</div>

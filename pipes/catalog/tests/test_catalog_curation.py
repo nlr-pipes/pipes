@@ -7,6 +7,7 @@ from pipes.access.models import AccessRole, UserResourceBinding
 from pipes.catalog.models import Catalog, CatalogItem
 from pipes.catalog.utils import get_visible_catalog_items
 from pipes.domain.models import Entity, EntityVersion
+from pipes.family.models import Family
 
 
 def make_item(name='test', status=CatalogItem.Status.UNCURATED, user=None):
@@ -100,12 +101,20 @@ class CatalogItemEditViewTest(TestCase):
         self.viewer_role, _ = AccessRole.objects.get_or_create(name='Viewer', defaults={'level': 1})
         self.admin_user = User.objects.create_user(username='admin', password='pass')
         self.viewer_user = User.objects.create_user(username='viewer', password='pass')
+        # CatalogItemEditView resolves the Pydantic schema class for a save
+        # via get_catalog_schema_class(family, kind), which reads this row.
+        Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default', 'version': '1.0.0',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
+        )
 
         e = Entity.objects.create(family='default', kind='catalog_model', name='test_model',
                                   created_by=self.admin_user)
         self.ev = EntityVersion.objects.create(
             entity=e, version=1, is_current=True,
-            metadata={'name': 'test_model', 'type': 'Capacity Expansion',
+            metadata={'name': 'test_model', 'catalog_schema': 'default_catalog_model',
+                      'type': 'Capacity Expansion',
                       'description': 'old desc', 'requirements': {}, 'other': {}},
         )
         self.item = CatalogItem.objects.create(
@@ -147,6 +156,7 @@ class CatalogItemEditViewTest(TestCase):
             'status': CatalogItem.Status.CURATED,
             'note': 'looks good',
             'name': 'test_model',
+            'catalog_schema': 'default_catalog_model',
             'type': 'Capacity Expansion',
             'description': 'old desc',
         })
@@ -162,6 +172,7 @@ class CatalogItemEditViewTest(TestCase):
             'status': CatalogItem.Status.IN_CURATION,
             'note': '',
             'name': 'test_model',
+            'catalog_schema': 'default_catalog_model',
             'type': 'Capacity Expansion',
             'description': 'new description',
         })
@@ -179,3 +190,147 @@ class CatalogItemEditViewTest(TestCase):
             'description': 'desc',
         })
         self.assertEqual(response.status_code, 200)  # re-renders form with error
+
+    def test_post_rejects_submission_that_fails_schema_validation(self):
+        """Unlike the old hand-written field list, the schema-driven view
+        re-validates the full merged metadata before saving — including
+        fields the form itself never touches. A record whose stored metadata
+        was already missing a required field (e.g. created before that field
+        existed) must be rejected on save, not silently written as-is."""
+        self.ev.metadata.pop('requirements')  # required, read/write as an open dict group
+        # Make it genuinely absent rather than just empty, by removing the key
+        # entirely and also dropping 'type' — a required scalar — so the
+        # merged metadata fails Pydantic validation regardless of this
+        # schema's optional/required nested shapes.
+        self.ev.metadata.pop('type')
+        self.ev.save(update_fields=['metadata'])
+
+        self.client.force_login(self.admin_user)
+        response = self.client.post(self.model_edit_url, {
+            'status': 'curated', 'note': '',
+            'name': 'test_model', 'catalog_schema': 'default_catalog_model',
+            'description': 'desc',
+            # 'type' intentionally omitted — required, no existing value, no submitted value
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Field &#x27;type&#x27;", response.content.decode())
+        self.ev.refresh_from_db()
+        self.assertNotIn('type', self.ev.metadata)  # unchanged — still missing
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.status, CatalogItem.Status.UNCURATED)  # unchanged
+
+
+class CatalogItemEditViewIfacSchemaTest(TestCase):
+    """Covers the parts of the schema-driven form the default-family tests
+    above can't exercise: nested-group fields (maturity), a boolean checkbox
+    grid, and a read-only list-of-objects field (teams) that must survive a
+    save completely untouched."""
+
+    def setUp(self):
+        self.admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        self.admin_user = User.objects.create_user(username='ifac_admin', password='pass')
+        Family.objects.get_or_create(
+            name='ifac',
+            defaults={'display_name': 'IFAC', 'version': '0.1.0',
+                      'validator': 'pipes.family.contrib.ifac.validators.IfacValidator'},
+        )
+
+        maturity = {k: True for k in [
+            'software_license', 'publication_history', 'external_validation_documented',
+            'application', 'external_validation_via_usage', 'input_output_interoperability',
+            'data_accessibility_public', 'data_accessibility_proprietary',
+            'secure_for_sensitive_data_handling', 'secure_independent_usage',
+            'usability_via_GUI', 'usability_via_CLI', 'accessible_for_external_users',
+            'support_available',
+        ]}
+        maturity['workflow_integration_list'] = ['dsgrid']
+        self.teams = [{'organization': 'NLR', 'role': 'developer', 'contact': 'a@b.com'}]
+
+        e = Entity.objects.create(family='ifac', kind='catalog_model', name='ifac_model',
+                                   created_by=self.admin_user)
+        self.ev = EntityVersion.objects.create(
+            entity=e, version=1, is_current=True,
+            metadata={
+                'name': 'ifac_model', 'display_name': 'IFAC Model', 'type': 'Capacity Expansion',
+                'catalog_schema': 'ifac_catalog_model', 'schema_version': '1.0',
+                'description': ['Paragraph one.'], 'use_cases': ['planning'],
+                'prime_organization': 'NLR', 'maturity': maturity, 'teams': self.teams,
+                'expected_scenarios': [{'name': 's1', 'description': 'd'}],
+                'requirements': {},
+            },
+        )
+        self.item = CatalogItem.objects.create(
+            entity=e, entity_version=self.ev,
+            status=CatalogItem.Status.UNCURATED, created_by=self.admin_user,
+        )
+        ct_entity = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.get_or_create(
+            user=self.admin_user, content_type=ct_entity, object_id=e.pk,
+            defaults={'role': self.admin_role},
+        )
+        self.edit_url = reverse('catalog_model_edit', kwargs={'pk': self.item.pk})
+
+    def _base_post(self, **overrides):
+        post = {
+            'status': 'curated', 'note': '',
+            'name': 'ifac_model', 'display_name': 'IFAC Model',
+            'catalog_schema': 'ifac_catalog_model', 'schema_version': '1.0',
+            'type': 'Capacity Expansion', 'description': 'Paragraph one.',
+            'use_cases': 'planning', 'prime_organization': 'NLR',
+            'maturity.publication_history': 'on',
+            'maturity.external_validation_documented': 'on',
+            'maturity.application': 'on',
+            'maturity.external_validation_via_usage': 'on',
+            'maturity.input_output_interoperability': 'on',
+            'maturity.data_accessibility_public': 'on',
+            'maturity.secure_for_sensitive_data_handling': 'on',
+            'maturity.secure_independent_usage': 'on',
+            'maturity.usability_via_CLI': 'on',
+            'maturity.accessible_for_external_users': 'on',
+            'maturity.support_available': 'on',
+            'maturity.workflow_integration_list': 'dsgrid',
+            # software_license and usability_via_GUI intentionally omitted -> False
+        }
+        post.update(overrides)
+        return post
+
+    def test_get_renders_nested_group_and_readonly_fields(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.edit_url)
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn('name="maturity.software_license"', html)
+        # teams is a read-only list-of-objects field — no editable input for it
+        self.assertNotIn('name="teams"', html)
+
+    def test_post_updates_nested_group_field(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.post(self.edit_url, self._base_post(prime_organization='NLR Updated'))
+        self.assertEqual(response.status_code, 302)
+        self.ev.refresh_from_db()
+        self.assertEqual(self.ev.metadata['prime_organization'], 'NLR Updated')
+
+    def test_post_checkbox_semantics_on_nested_group(self):
+        self.client.force_login(self.admin_user)
+        self.client.post(self.edit_url, self._base_post())
+        self.ev.refresh_from_db()
+        self.assertTrue(self.ev.metadata['maturity']['publication_history'])
+        # Not submitted (unchecked in the browser) -> must become False, not stay True.
+        self.assertFalse(self.ev.metadata['maturity']['software_license'])
+
+    def test_post_never_touches_readonly_list_of_objects_field(self):
+        self.client.force_login(self.admin_user)
+        # Forge a POST value for the read-only `teams` field — must be ignored.
+        self.client.post(self.edit_url, self._base_post(teams='HACKED'))
+        self.ev.refresh_from_db()
+        self.assertEqual(self.ev.metadata['teams'], self.teams)
+
+    def test_post_rejected_when_family_has_no_registered_schema(self):
+        self.ev.entity.family = 'nonexistent_family'
+        self.ev.entity.save(update_fields=['family'])
+        self.client.force_login(self.admin_user)
+        response = self.client.post(self.edit_url, self._base_post())
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('No schema is registered', response.content.decode())
+        self.ev.refresh_from_db()
+        self.assertEqual(self.ev.metadata['prime_organization'], 'NLR')  # unchanged
