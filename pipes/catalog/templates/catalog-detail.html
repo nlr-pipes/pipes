@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load pipes_tags %}
 
 {% block title %}{{ catalog.name }} | Catalogs | PIPES{% endblock %}
 
@@ -135,7 +136,7 @@
                   <td class="fw-medium">{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}</td>
                   <td><i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i><span class="badge" style="font-size:0.6rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}</span></td>
                   <td>{% if item.status == 'curated' %}<span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>{% elif item.status == 'in_curation' %}<span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>{% else %}<span class="badge" style="font-size:0.6rem;background-color:#626D72;color:white;">Uncurated</span>{% endif %}</td>
-                  <td class="text-muted">{{ item.entity_version.metadata.description|default:"—"|truncatechars:80 }}</td>
+                  <td class="text-muted">{{ item.entity_version.metadata.description|to_display_text|default:"—"|truncatechars:80 }}</td>
                   <td class="text-end">
                     <input type="hidden" name="ungrouped_items" value="{{ item.pk }}">
                     <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-item-btn" title="Remove from catalog"><i class="fa-solid fa-xmark fa-sm"></i></button>
@@ -172,7 +173,7 @@
                   <td class="fw-medium">{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}</td>
                   <td><i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i><span class="badge" style="font-size:0.6rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}</span></td>
                   <td>{% if item.status == 'curated' %}<span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>{% elif item.status == 'in_curation' %}<span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>{% else %}<span class="badge" style="font-size:0.6rem;background-color:#626D72;color:white;">Uncurated</span>{% endif %}</td>
-                  <td class="text-muted">{{ item.entity_version.metadata.description|default:"—"|truncatechars:80 }}</td>
+                  <td class="text-muted">{{ item.entity_version.metadata.description|to_display_text|default:"—"|truncatechars:80 }}</td>
                 </tr>
                 {% endfor %}
               </tbody>
@@ -233,7 +234,7 @@
                       <td class="fw-medium">{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}</td>
                       <td><i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i><span class="badge" style="font-size:0.6rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}</span></td>
                       <td>{% if item.status == 'curated' %}<span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>{% elif item.status == 'in_curation' %}<span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>{% else %}<span class="badge" style="font-size:0.6rem;background-color:#626D72;color:white;">Uncurated</span>{% endif %}</td>
-                      <td class="text-muted">{{ item.entity_version.metadata.description|default:"—"|truncatechars:80 }}</td>
+                      <td class="text-muted">{{ item.entity_version.metadata.description|to_display_text|default:"—"|truncatechars:80 }}</td>
                       <td class="text-end">
                         <input type="hidden" name="group_{{ gd.group.pk }}_items" value="{{ item.pk }}">
                         <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-item-btn" title="Remove from group"><i class="fa-solid fa-xmark fa-sm"></i></button>
@@ -292,7 +293,7 @@
                     <td class="fw-medium">{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name }}</td>
                     <td><i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i><span class="badge" style="font-size:0.6rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}</span></td>
                     <td>{% if item.status == 'curated' %}<span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>{% elif item.status == 'in_curation' %}<span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>{% else %}<span class="badge" style="font-size:0.6rem;background-color:#626D72;color:white;">Uncurated</span>{% endif %}</td>
-                    <td class="text-muted">{{ item.entity_version.metadata.description|default:"—"|truncatechars:80 }}</td>
+                    <td class="text-muted">{{ item.entity_version.metadata.description|to_display_text|default:"—"|truncatechars:80 }}</td>
                   </tr>
                   {% endfor %}
                 </tbody>
@@ -559,7 +560,7 @@ const ALL_ITEMS = [
     pk: {{ item.pk }},
     name: "{{ item.entity_version.metadata.display_name|default:item.entity_version.metadata.name|default:item.entity.name|escapejs }}",
     kind: "{{ item.entity.kind }}",
-    description: "{{ item.entity_version.metadata.description|default:""|truncatechars:80|escapejs }}",
+    description: "{{ item.entity_version.metadata.description|to_display_text|default:""|truncatechars:80|escapejs }}",
     status: "{{ item.status }}"
   }{% if not forloop.last %},{% endif %}
   {% endfor %}

@@ -40,32 +40,54 @@ class CatalogItemEditView(LoginRequiredMixin, View):
                 raise PermissionDenied
         return entry
 
-    def get(self, request, pk, kind, *args, **kwargs):
-        entry = self._resolve(request, pk, kind)
-        return render(request, 'catalog-item-edit.html', {
+    def _context(self, entry, kind, **extra):
+        """Base template context shared by GET and both POST render paths.
+
+        `description` is `str` under the default family's catalog schemas but
+        `list[str]` under IFAC's `ToolSchema` (one entry per paragraph). The
+        plain `name=description` textarea in the template can only hold a
+        single string, so a list value is shown pre-joined with blank lines
+        and the field is disabled — editing a multi-paragraph description
+        happens via a new config submission, not this quick-curation form.
+        """
+        meta = entry.entity_version.metadata
+        description = meta.get('description')
+        description_is_list = isinstance(description, list)
+        ctx = {
             'entry': entry,
-            'meta': entry.entity_version.metadata,
+            'meta': meta,
             'kind': kind,
             'status_choices': CatalogItem.Status.choices,
             'field_names': self.kind_map[kind]['fields'],
-        })
+            'description_is_list': description_is_list,
+            'description_display': '\n\n'.join(description) if description_is_list else description,
+        }
+        ctx.update(extra)
+        return ctx
+
+    def get(self, request, pk, kind, *args, **kwargs):
+        entry = self._resolve(request, pk, kind)
+        return render(request, 'catalog-item-edit.html', self._context(entry, kind))
 
     def post(self, request, pk, kind, *args, **kwargs):
         entry = self._resolve(request, pk, kind)
         new_status = request.POST.get('status', '').strip()
         if new_status not in VALID_STATUSES:
-            return render(request, 'catalog-item-edit.html', {
-                'entry': entry,
-                'meta': entry.entity_version.metadata,
-                'kind': kind,
-                'status_choices': CatalogItem.Status.choices,
-                'field_names': self.kind_map[kind]['fields'],
-                'error': f'Invalid status: {new_status}',
-            }, status=200)
+            return render(
+                request, 'catalog-item-edit.html',
+                self._context(entry, kind, error=f'Invalid status: {new_status}'),
+                status=200,
+            )
 
         fields = self.kind_map[kind]['fields']
         new_metadata = dict(entry.entity_version.metadata)
         for field in fields:
+            # A multi-paragraph description (list[str], e.g. IFAC's ToolSchema) is
+            # rendered disabled in the form — disabled inputs are never submitted,
+            # so leave it untouched rather than reading the missing POST value as
+            # an instruction to clear it to ''.
+            if field == 'description' and isinstance(new_metadata.get('description'), list):
+                continue
             val = request.POST.get(field, '').strip()
             if val:
                 new_metadata[field] = val

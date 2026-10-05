@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load pipes_tags %}
 
 {% block title %}Edit {{ meta.display_name|default:meta.name }} | Catalog | PIPES{% endblock %}
 
@@ -130,7 +131,12 @@
 
             <div class="mb-3">
               <label for="id_description" class="form-label fw-semibold small">Description</label>
-              <textarea id="id_description" name="description" class="form-control form-control-sm" rows="4">{{ meta.description|default:'' }}</textarea>
+              <textarea id="id_description" name="description" class="form-control form-control-sm" rows="4"
+                        {% if description_is_list %}disabled title="This item's description has multiple paragraphs — edit it via a new config submission."{% endif %}
+              >{{ description_display|default:'' }}</textarea>
+              {% if description_is_list %}
+              <div class="form-text">Multi-paragraph description — read-only here. Submit an updated config to change it.</div>
+              {% endif %}
             </div>
 
           </div>
