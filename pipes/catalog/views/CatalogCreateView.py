@@ -14,7 +14,6 @@ class CatalogCreateView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
         name = request.POST.get('name', '').strip()
         description = request.POST.get('description', '').strip()
-        is_public = request.POST.get('is_public') == 'on'
 
         errors = {}
         if not name:
@@ -25,10 +24,12 @@ class CatalogCreateView(LoginRequiredMixin, View):
 
         # The post_save signal in signals.py (bind_catalog_creator) automatically
         # creates the Admin UserResourceBinding for the catalog creator.
+        # New catalogs are private by default; making one public goes through
+        # the catalog publishing workflow (defined separately).
         catalog = Catalog.objects.create(
             name=name,
             description=description,
-            is_public=is_public,
+            is_public=False,
             created_by=request.user,
         )
 

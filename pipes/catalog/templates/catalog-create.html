@@ -61,17 +61,6 @@
                         rows="3" placeholder="Optional — describe the purpose or contents of this catalog.">{{ post.description|default:'' }}</textarea>
             </div>
 
-            <div class="mb-4 p-3 rounded" style="background:#f8f9fa;">
-              <div class="form-check mb-0">
-                <input class="form-check-input" type="checkbox" id="id_is_public" name="is_public"
-                       {% if post.is_public %}checked{% endif %} />
-                <label class="form-check-label fw-medium small" for="id_is_public">
-                  Public
-                </label>
-              </div>
-              <div class="text-muted small mt-1 ms-4">When enabled, this catalog is visible to all users — including unauthenticated visitors.</div>
-            </div>
-
             <hr class="my-3">
 
             <div class="d-flex gap-2">

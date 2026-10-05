@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI), 2026-08-03
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI), 2026-08-03, 2026-10-05 (removed Public checkbox from CatalogCreateView — catalogs always created private)
 **Status:** Accepted
 
 ---
@@ -341,10 +341,11 @@ See ADR 0003 § My Roles for the full context data structure.
 
 ### 16. CatalogCreateView (`/catalogs/create/`)
 
-Any authenticated user can create a catalog. Fields: `name` (required), `description`, `is_public`
-(checkbox, default False). On POST success: creates `Catalog`, creates
-`UserResourceBinding(user, catalog, role=Admin)` for creator, redirects to `catalog_detail/<pk>/`.
-Breadcrumb: `Catalogs / New Catalog`.
+Any authenticated user can create a catalog. Fields: `name` (required), `description`. No
+`is_public` checkbox on this form — every catalog is created with `is_public=False`; making a
+catalog public goes through a separate catalog publishing workflow (not yet defined). On POST
+success: creates `Catalog`, creates `UserResourceBinding(user, catalog, role=Admin)` for creator,
+redirects to `catalog_detail/<pk>/`. Breadcrumb: `Catalogs / New Catalog`.
 
 ### 17. CatalogDetailView (`/catalogs/<pk>/`)
 
