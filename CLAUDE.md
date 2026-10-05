@@ -129,7 +129,7 @@ pipes/
 │   ├── package.json            # @xyflow/react, React 19, Webpack 5, elkjs
 │   └── webpack.config.js       # Entry: reactflow, projectPipeline, projectRunPipeline
 │
-├── example-data/               # Sample configs by entity kind: projects/, project-runs/, models/, model-runs/
+├── example-data/               # Sample configs by entity kind: projects/, project-runs/, models/, model-runs/, datasets/, tasks/, catalog-models/, catalog-datasets/ (catalog-models/ and catalog-datasets/ include both default-family and `_ifac` suffixed IFAC-family variants — IFAC validates catalog_model against ToolSchema and catalog_dataset against the IFAC CatalogDatasetSchema, both stricter than the default family's schemas)
 ├── scripts/                    # Utility scripts (e.g. cleanup_migrations.py)
 │
 └── static/                     # Project-level static files

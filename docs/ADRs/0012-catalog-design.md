@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI), 2026-08-03, 2026-10-05 (removed Public checkbox from CatalogCreateView — catalogs always created private)
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI), 2026-08-03, 2026-10-05 (removed Public checkbox from CatalogCreateView — catalogs always created private), 2026-10-05 (documented ifac ToolSchema/CatalogDatasetSchema validation for catalog_model/catalog_dataset; added matching `*_ifac` example data files)
 **Status:** Accepted
 
 ---
@@ -127,6 +127,18 @@ Catalog schemas live in `pipes/family/contrib/default/schemas/`:
 
 Both use `extra="allow"` via `ConfigDict(protected_namespaces=())`.
 
+The `ifac` family validates the same two kinds against its own, stricter schemas in
+`pipes/family/contrib/ifac/schemas/` instead — `tool.py` → `ToolSchema` (extends
+`CatalogModelSchema`; requires `use_cases`, a 15-field boolean `maturity` block, `teams`,
+`expected_scenarios`, structured `requirements`) for `catalog_model`, and
+`catalog_dataset.py` → `CatalogDatasetSchema` (its `location` is a `DatasetLocation` with
+`system_type`/`storage_path`, not the default family's free-form `location` dict) for
+`catalog_dataset`. A config's active family — not the `catalog_schema` value inside the
+config content — determines which of these runs; `catalog_schema` is informational only.
+See `example-data/catalog-models/*_ifac.toml` and
+`example-data/catalog-datasets/*_ifac.{toml,yaml}` for examples that validate under `ifac`
+(the non-`_ifac` files in those directories validate under `default` only).
+
 ---
 
 ### 4. Validators
@@ -140,6 +152,12 @@ Two thin sub-validators, each a `BaseValidator` subclass:
 No context required — catalog validation is purely per-item Pydantic validation. Config data
 keys are `catalog_models` (array) and `catalog_datasets` (array). At least one item required;
 validation is fail-fast per item.
+
+The `ifac` family's `IfacValidator` dispatches the same two kinds to its own sub-validators —
+`ToolValidator` (`SCHEMA_CLASS = ToolSchema`) and `CatalogDatasetValidator`
+(`SCHEMA_CLASS = ifac.schemas.catalog_dataset.CatalogDatasetSchema`) — in
+`pipes/family/contrib/ifac/validators/`, under the same `catalog_models` / `catalog_datasets`
+data keys.
 
 ---
 
