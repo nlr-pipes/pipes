@@ -50,15 +50,14 @@
               <label for="id_name" class="form-label fw-medium small mb-1">Name <span class="text-danger">*</span></label>
               <input type="text" class="form-control{% if errors.name %} is-invalid{% endif %}"
                      id="id_name" name="name"
-                     value="{{ post.name|default:'' }}" required maxlength="256"
-                     placeholder="e.g. My Catalog" />
+                     value="{{ post.name|default:'' }}" required maxlength="256" />
               {% if errors.name %}<div class="invalid-feedback">{{ errors.name }}</div>{% endif %}
             </div>
 
             <div class="mb-3">
               <label for="id_description" class="form-label fw-medium small mb-1">Description</label>
               <textarea class="form-control" id="id_description" name="description"
-                        rows="3" placeholder="Optional — describe the purpose or contents of this catalog.">{{ post.description|default:'' }}</textarea>
+                        rows="3">{{ post.description|default:'' }}</textarea>
             </div>
 
             <hr class="my-3">
