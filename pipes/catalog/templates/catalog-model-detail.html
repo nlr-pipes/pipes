@@ -27,12 +27,12 @@
 <div class="container-fluid px-4 my-4">
 
   {# Page header #}
-  <div class="d-flex justify-content-between align-items-start mb-4">
-    <div class="d-flex align-items-center gap-3">
+  <div class="d-flex justify-content-between align-items-start mb-4 gap-3">
+    <div class="d-flex align-items-center gap-3" style="min-width:0;flex:1 1 auto;">
       <div class="catalog-card-avatar flex-shrink-0">
         <i class="fa-solid fa-cube"></i>
       </div>
-      <div>
+      <div style="min-width:0;">
         <div class="d-flex align-items-center gap-2 mb-1">
           <h4 class="mb-0 fw-semibold"><span class="text-muted fw-normal">[{{ kind_labels_singular.catalog_model|default:"Model" }}]</span> {{ meta.display_name|default:meta.name }}</h4>
           {% if entry.status == 'curated' %}
@@ -54,14 +54,14 @@
         {% endif %}
       </div>
     </div>
-    <div class="d-flex gap-2 align-items-center">
-      <a href="#" class="btn btn-sm btn-outline-secondary" style="font-size:0.82rem;"
+    <div class="d-flex gap-2 align-items-center flex-shrink-0">
+      <a href="#" class="btn btn-sm btn-outline-secondary text-nowrap" style="font-size:0.82rem;"
          onclick="history.length > 1 ? history.back() : location.href='{% url 'catalog_model_list' %}'; return false;">
         <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Back
       </a>
       {% if is_admin %}
       <div class="dropdown">
-        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle text-nowrap" type="button"
                 data-bs-toggle="dropdown" aria-expanded="false">
           <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
         </button>
