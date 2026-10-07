@@ -5,11 +5,13 @@ from django.shortcuts import get_object_or_404
 from django.views import View
 
 from pipes.access.models import AccessGroup, GroupResourceBinding
-from pipes.access.utils import render_collaborators_partial, user_has_role_on_object
+from pipes.access.utils import mirror_group_binding_add, render_collaborators_partial, user_has_role_on_object
 from pipes.domain.models import Entity
 
 _ADD_URL = 'entity_access_group_add'
 _REVOKE_URL = 'entity_access_group_revoke'
+
+CATALOG_CONTEXT_KINDS = ('catalog_model', 'catalog_dataset')
 
 
 class EntityAccessGroupAddView(LoginRequiredMixin, View):
@@ -31,5 +33,7 @@ class EntityAccessGroupAddView(LoginRequiredMixin, View):
         if not created:
             error = f'"{group.name}" already has access to this entity.'
             return render_collaborators_partial(request, entity, _ADD_URL, _REVOKE_URL, error=error)
+
+        mirror_group_binding_add(group, entity.configs.filter(context_kind__in=CATALOG_CONTEXT_KINDS))
 
         return render_collaborators_partial(request, entity, _ADD_URL, _REVOKE_URL)

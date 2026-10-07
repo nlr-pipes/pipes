@@ -200,12 +200,19 @@ for a `CatalogItem` is performed by `get_user_role_on_catalog_item(user, catalog
 1. `GroupResourceBinding` on any `CatalogGroup` containing the item (group-scoped edit)
 2. `GroupResourceBinding` on any parent `Catalog` containing the item (catalog-wide access)
 3. `UserResourceBinding` on the underlying `Entity` (publisher auto-binding)
+4. `GroupResourceBinding` on the underlying `Entity`
 
 | Binding | Meaning |
 |---------|---------|
 | `UserResourceBinding(user, Catalog, role=Admin)` | Auto-created on catalog creation |
 | `GroupResourceBinding(group, Catalog)` | Grants group members access to all items in the catalog; role from `GroupMembership.role` |
 | `GroupResourceBinding(group, CatalogGroup)` | Grants group members edit access to items in that group only; does not affect visibility |
+| `GroupResourceBinding(group, Entity)` | Grants group members access to the item directly, independent of catalog membership; managed via the "Manage" button on the item detail page |
+
+The item detail pages (`CatalogModelDetailView`/`CatalogDatasetDetailView`) show a Collaborators
+card with an Admin-only "Manage" button opening `#itemAccessModal`, backed by
+`EntityAccessGroupAddView`/`EntityAccessGroupRevokeView` (binding target: the underlying `Entity`,
+same views already used elsewhere in the domain app).
 
 Adding items to a catalog or catalog group requires **Editor (level 3) or Admin (level 4)**
 on that catalog or group. Deleting a catalog item requires **Admin (level 4)** on the item's
@@ -224,9 +231,31 @@ A `CatalogItem` is visible to a user if any of the following:
 2. The user has a `UserResourceBinding` on any `Catalog` containing it
 3. The user has a `GroupResourceBinding` (via membership) on any `Catalog` containing it
 4. The user has a direct `UserResourceBinding` on the underlying `Entity` (publisher auto-binding)
-5. The user is a superuser
+5. The user has a `GroupResourceBinding` (via membership) on the underlying `Entity`
+6. The user is a superuser
 
-Items belonging to no `Catalog` are unlisted (only conditions 4 and 5 apply).
+Items belonging to no `Catalog` are unlisted (only conditions 4-6 apply).
+
+---
+
+### 7a. ConfigRecord ↔ Entity Group Binding Mirror
+
+For a `ConfigRecord` whose `context_kind` is `catalog_model` or `catalog_dataset`, granting or
+revoking a group's `GroupResourceBinding` on either side of the relationship mirrors onto the
+other:
+
+- Adding/revoking a group on the `ConfigRecord` (via `ConfigRecordAccessGroupAddView`/`RevokeView`)
+  applies the same change to every `Entity` in `record.entities` (there can be more than one —
+  a single catalog config can ingest several items in one submit).
+- Adding/revoking a group on an `Entity` (via `EntityAccessGroupAddView`/`RevokeView`) applies the
+  same change to every `ConfigRecord` referencing that entity with `context_kind` in
+  `('catalog_model', 'catalog_dataset')` (via `entity.configs`).
+
+Both directions share `mirror_group_binding_add(group, resources)` /
+`mirror_group_binding_revoke(group, resources)` in `pipes/access/utils.py`. The mirror only
+applies to catalog-kind configs; other `context_kind` values (`project`, `model`, `task`, etc.)
+are unaffected. Each side's own `last_admin_check` still gates its own resource independently
+before any mirroring happens.
 
 ---
 

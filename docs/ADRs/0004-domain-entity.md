@@ -558,7 +558,7 @@ deletion of `SUBMITTED` records — see ADR 0005 §10.
 
 **Downstream inheritance:** Access bound to an `Entity` automatically covers all entities reachable via downstream CTE traversal from that entity. The access check for any entity is: "does the caller have a binding on this entity, or on any ancestor entity reachable upstream?"
 
-**Independent binding scopes:** `ConfigRecord` and `DiagramRecord` bindings are independent of `Entity` bindings. A user may have access to a config but not yet the entity it created (before submission), or access to an entity but not the diagram that rendered it.
+**Independent binding scopes:** `ConfigRecord` and `DiagramRecord` bindings are independent of `Entity` bindings. A user may have access to a config but not yet the entity it created (before submission), or access to an entity but not the diagram that rendered it. The one exception: for a `catalog_model`/`catalog_dataset` `ConfigRecord`, a `GroupResourceBinding` added or revoked on the record mirrors onto every `Entity` in `record.entities`, and vice versa — see ADR 0012 §7a.
 
 ### 12. Entity Deletion Rules
 

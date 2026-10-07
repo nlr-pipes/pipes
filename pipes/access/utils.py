@@ -121,6 +121,24 @@ def last_admin_check(resource, exclude_grb_pk=None):
     ).exists()
 
 
+def mirror_group_binding_add(group, resources):
+    """Create a GroupResourceBinding for `group` on each of `resources`, if not already present."""
+    for resource in resources:
+        ct = ContentType.objects.get_for_model(resource)
+        GroupResourceBinding.objects.get_or_create(
+            group=group, content_type=ct, object_id=resource.pk,
+        )
+
+
+def mirror_group_binding_revoke(group, resources):
+    """Delete the GroupResourceBinding for `group` on each of `resources`, if present."""
+    for resource in resources:
+        ct = ContentType.objects.get_for_model(resource)
+        GroupResourceBinding.objects.filter(
+            group=group, content_type=ct, object_id=resource.pk,
+        ).delete()
+
+
 def render_collaborators_partial(request, resource, add_url_name, revoke_url_name, error=None, revoke_url_prefix_args=None, add_url_prefix_args=None):
     import json as _json
     ctx = collaborators_context(

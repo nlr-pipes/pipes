@@ -160,6 +160,12 @@
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header border-bottom d-flex justify-content-between align-items-center py-2" style="background-color:#e8f4fb;">
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Collaborators</h6>
+          {% if is_admin %}
+          <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
+                  data-bs-toggle="modal" data-bs-target="#itemAccessModal">
+            <i class="fa-solid fa-users fa-sm me-1"></i>Manage
+          </button>
+          {% endif %}
         </div>
         <div class="card-body py-2" style="font-size:0.875rem;">
           <p class="text-muted small mb-2">Users with access to this entry.</p>
@@ -248,5 +254,37 @@
     </div>
   </div>
 </div>
+{% endif %}
+
+{# Access modal #}
+{% if is_admin %}
+<div class="modal fade" id="itemAccessModal" tabindex="-1" aria-labelledby="itemAccessModalLabel" aria-hidden="true"
+     x-data="{ changed: false }"
+     @htmx:after-request.window="changed = true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold" id="itemAccessModalLabel">
+          <i class="fa-solid fa-users me-2"></i>Collaborators
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="collaborators-panel-body">
+        {% include "partials/collaborators.html" %}
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  const _itemCollabModal = document.getElementById('itemAccessModal');
+  _itemCollabModal.addEventListener('hidden.bs.modal', function () {
+    if (this._x_dataStack && this._x_dataStack[0].changed) {
+      window.location.reload();
+    }
+  });
+  _itemCollabModal.addEventListener('collaboratorGranted', function () {
+    bootstrap.Modal.getInstance(this)?.hide();
+  });
+</script>
 {% endif %}
 {% endblock content %}
