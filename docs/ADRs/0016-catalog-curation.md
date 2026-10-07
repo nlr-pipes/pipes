@@ -1,7 +1,7 @@
 # ADR 0016 — Catalog Curation Lifecycle
 
 **Date:** 2026-07-24
-**Updated:** 2026-07-27, 2026-10-05 (CatalogItemEditView/catalog-item-edit.html made schema-driven — field list, widgets, and nested grouping now derive from the resolved Pydantic schema class instead of a hand-typed field list per kind; submissions are re-validated before saving)
+**Updated:** 2026-07-27, 2026-10-05 (CatalogItemEditView/catalog-item-edit.html made schema-driven — field list, widgets, and nested grouping now derive from the resolved Pydantic schema class instead of a hand-typed field list per kind; submissions are re-validated before saving), 2026-10-07 (top-level list-of-nested-models fields — teams, expected_scenarios, etc. — are now editable via repeatable add/remove rows instead of read-only)
 **Status:** Accepted
 
 ---
@@ -141,9 +141,21 @@ a field name. Depth rule:
   (`other`, or `requirements` under the default family) is likewise editable one level deep for
   whichever keys the metadata already has.
 - A field whose type is a list of nested models (`teams`, `expected_scenarios`, IFAC's
-  `inputs`/`outputs`) is **read-only** here — shown as a disabled "N items — edit via a new
-  config submission" input, same as before. Anything found a second level deep (nested inside an
-  already-one-level-deep group) is read-only too — the depth cap is exactly two.
+  `inputs`/`outputs`) is editable as repeatable rows (`list_group` widget) — **only when found at
+  the top level**. Each existing item is one row of child field descriptors (one-level-deep rule,
+  same as a single nested model), with an Add Row control and a client-side-cloned blank-row
+  `<template>` (`pipes/catalog/templates/partials/metadata-form-field.html`,
+  `pipes/catalog/static/js/metadata-form.js`, vanilla JS event-delegation + `cloneNode`, same
+  convention as the catalog detail page's item-picker in `catalog-detail.html`). Rows are keyed
+  `<field>.<index>.<subfield>` (e.g. `teams.0.organization`); each row carries a
+  `<field>.<index>.__row__` marker and the field itself carries a `<field>.__present__` marker, so
+  the server can tell "zero rows submitted" apart from "field never rendered / submission
+  stripped" (the latter leaves the stored value untouched rather than wiping it to `[]`).
+  Removing a row client-side is simply removing its DOM node — nothing else needs to track the
+  deletion, since the server only reconstructs whichever row indices are actually present at
+  submit time. A list-of-nested-models field found a level deeper (already inside a group or
+  another row) is read-only, same depth cap as everything else — shown as a disabled "N items —
+  edit via a new config submission" input.
 - `description` is `str` under the default family but `list[str]` under IFAC's `ToolSchema`; when
   it's list-shaped it's editable as a one-paragraph-per-line textarea like any other list field,
   not specially disabled.

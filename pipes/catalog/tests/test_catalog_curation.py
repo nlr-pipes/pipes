@@ -223,8 +223,8 @@ class CatalogItemEditViewTest(TestCase):
 class CatalogItemEditViewIfacSchemaTest(TestCase):
     """Covers the parts of the schema-driven form the default-family tests
     above can't exercise: nested-group fields (maturity), a boolean checkbox
-    grid, and a read-only list-of-objects field (teams) that must survive a
-    save completely untouched."""
+    grid, and repeatable-row editing of a top-level list-of-objects field
+    (teams) — add row, edit a row, remove a row."""
 
     def setUp(self):
         self.admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
@@ -294,14 +294,22 @@ class CatalogItemEditViewIfacSchemaTest(TestCase):
         post.update(overrides)
         return post
 
-    def test_get_renders_nested_group_and_readonly_fields(self):
+    def test_get_renders_nested_group_and_list_group_fields(self):
         self.client.force_login(self.admin_user)
         response = self.client.get(self.edit_url)
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
         self.assertIn('name="maturity.software_license"', html)
-        # teams is a read-only list-of-objects field — no editable input for it
-        self.assertNotIn('name="teams"', html)
+        # teams is a top-level list-of-objects field — editable as repeatable
+        # rows (name="teams.<index>.<field>"), with an Add Row control and a
+        # blank-row <template> for the client to clone.
+        self.assertIn('name="teams.0.organization"', html)
+        self.assertIn('metadata-list-group-add', html)
+        self.assertIn('teams.__INDEX__.organization', html)
+        # inputs/outputs are optional and unset on this fixture — the Add Row
+        # control still renders (the field itself is never hidden), but with
+        # zero existing rows.
+        self.assertIn('name="inputs.__present__"', html)
 
     def test_post_updates_nested_group_field(self):
         self.client.force_login(self.admin_user)
@@ -318,12 +326,61 @@ class CatalogItemEditViewIfacSchemaTest(TestCase):
         # Not submitted (unchecked in the browser) -> must become False, not stay True.
         self.assertFalse(self.ev.metadata['maturity']['software_license'])
 
-    def test_post_never_touches_readonly_list_of_objects_field(self):
+    def test_post_edits_existing_list_group_row(self):
         self.client.force_login(self.admin_user)
-        # Forge a POST value for the read-only `teams` field — must be ignored.
-        self.client.post(self.edit_url, self._base_post(teams='HACKED'))
+        self.client.post(self.edit_url, self._base_post(**{
+            'teams.__present__': '1',
+            'teams.0.__row__': '1',
+            'teams.0.organization': 'NLR', 'teams.0.role': 'lead', 'teams.0.contact': 'a@b.com',
+        }))
+        self.ev.refresh_from_db()
+        self.assertEqual(self.ev.metadata['teams'], [{'organization': 'NLR', 'role': 'lead', 'contact': 'a@b.com'}])
+
+    def test_post_adds_list_group_row(self):
+        self.client.force_login(self.admin_user)
+        self.client.post(self.edit_url, self._base_post(**{
+            'teams.__present__': '1',
+            'teams.0.__row__': '1',
+            'teams.0.organization': 'NLR', 'teams.0.role': 'developer', 'teams.0.contact': 'a@b.com',
+            'teams.1.__row__': '1',
+            'teams.1.organization': 'ANL', 'teams.1.role': 'reviewer', 'teams.1.contact': 'c@d.com',
+        }))
+        self.ev.refresh_from_db()
+        self.assertEqual(self.ev.metadata['teams'], [
+            {'organization': 'NLR', 'role': 'developer', 'contact': 'a@b.com'},
+            {'organization': 'ANL', 'role': 'reviewer', 'contact': 'c@d.com'},
+        ])
+
+    def test_post_removes_list_group_row(self):
+        """Simulates a client-side Remove Row: the row's hidden __row__
+        marker and fields are simply absent from the submission (removed
+        from the DOM before submit), same as any disabled/omitted input."""
+        self.client.force_login(self.admin_user)
+        self.client.post(self.edit_url, self._base_post(**{'teams.__present__': '1'}))
+        self.ev.refresh_from_db()
+        self.assertEqual(self.ev.metadata['teams'], [])
+
+    def test_post_forged_row_marker_without_present_marker_is_ignored(self):
+        """`__present__` absent entirely (a stripped/forged submission) must
+        leave the field untouched, not be read as 'zero rows'."""
+        self.client.force_login(self.admin_user)
+        post = self._base_post()
+        post.pop('teams.__present__', None)
+        self.client.post(self.edit_url, post)
         self.ev.refresh_from_db()
         self.assertEqual(self.ev.metadata['teams'], self.teams)
+
+    def test_post_optional_unset_list_group_field_stays_unset(self):
+        """`inputs`/`outputs` were never set on this fixture — submitting the
+        form with zero rows for them (the normal case, since there's nothing
+        to show) must not create a new `[]` key."""
+        self.client.force_login(self.admin_user)
+        self.client.post(self.edit_url, self._base_post(**{
+            'inputs.__present__': '1', 'outputs.__present__': '1',
+        }))
+        self.ev.refresh_from_db()
+        self.assertNotIn('inputs', self.ev.metadata)
+        self.assertNotIn('outputs', self.ev.metadata)
 
     def test_post_rejected_when_family_has_no_registered_schema(self):
         self.ev.entity.family = 'nonexistent_family'

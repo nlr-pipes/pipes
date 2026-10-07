@@ -2,7 +2,7 @@
 
 Mirrors `metadata_display.py`'s approach: given the Pydantic schema class that
 validates a catalog item's metadata, derive the editable field list — names,
-widgets, and one level of nested-object grouping — from the schema's own field
+widgets, nested grouping, and repeatable rows — from the schema's own field
 declarations, not from a hand-typed list per kind. A field added to any
 family's catalog schema becomes editable automatically, with no view or
 template change.
@@ -23,9 +23,25 @@ of editing "primary descriptive fields" rather than full structured content):
     edited as the structured group when the stored value is a dict, or as
     plain text when it validated as the string branch.
   - A field whose type is a list of nested models (e.g. `teams`,
-    `expected_scenarios`) is read-only here — editing it means submitting a
-    new config, same boundary the curation form already drew.
+    `expected_scenarios`) is editable as a repeatable set of rows — one
+    mini-form per item, each row exposing that item model's own
+    scalar/list-of-scalar fields (same one-level-deep rule as a single
+    nested model) with Add Row / Remove Row — **only when found at the top
+    level**. A list-of-models field found a level deeper (already inside a
+    group or a row) stays read-only, same depth cap as everything else.
+  - `description` is `str` under the default family but `list[str]` under
+    IFAC's `ToolSchema`; when it's list-shaped it's editable as a
+    one-paragraph-per-line list field like any other list, not disabled.
+
+Every field descriptor carries a `post_name` — its fully-qualified dotted
+POST key, computed here rather than by template-side string concatenation
+(e.g. `"maturity.software_license"`, `"teams.0.organization"`, or
+`"teams.__INDEX__.organization"` for a blank row template a client clones).
+`apply_metadata_form_submission` reads POST data keyed by that same
+`post_name`, so the two can never drift apart.
 """
+import re
+
 from pipes.family.common.schema_introspection import (
     extract_base_model_classes, is_dict_annotation, is_list_annotation, list_item_annotation,
 )
@@ -36,6 +52,10 @@ from pipes.family.common.schema_introspection import (
 # describes them like any other field so the view has one single source of
 # field descriptors to pull from.
 _IDENTITY_FIELDS = ('name', 'display_name')
+
+# Placeholder a client-side "Add Row" button substitutes with the next row
+# index before cloning a blank row's markup into the live form.
+ROW_INDEX_PLACEHOLDER = '__INDEX__'
 
 
 def _scalar_widget(annotation, value):
@@ -68,7 +88,7 @@ def _describe_scalar_or_list(annotation, value):
     return None
 
 
-def _describe_nested_group(nested_class, value):
+def _describe_nested_group(nested_class, value, post_name):
     """One level of a single nested Pydantic model: each of its own fields
     becomes a child descriptor, classified the same way a top-level field
     would be, except a nested/list-of-nested child is read-only (depth cap)."""
@@ -76,61 +96,106 @@ def _describe_nested_group(nested_class, value):
     children = []
     for child_name, child_info in nested_class.model_fields.items():
         child_value = value.get(child_name)
-        children.append(_describe_field(child_name, child_info.annotation, child_value, allow_group=False))
+        children.append(_describe_field(
+            child_name, child_info.annotation, child_value,
+            post_name=f'{post_name}.{child_name}', allow_group=False,
+        ))
     return children
 
 
-def _describe_open_dict_child(name, value):
+def _describe_open_dict_child(name, value, post_name):
     """Classify one key of a schema-less `dict` field (e.g. `other`,
     `requirements` under the default family) purely from its runtime value's
     shape — there's no fixed sub-schema to read a type annotation from."""
     if isinstance(value, dict):
-        return {'name': name, 'widget': 'readonly', 'summary': 'edit via a new config submission'}
+        return {'name': name, 'post_name': post_name, 'widget': 'readonly',
+                'summary': 'edit via a new config submission'}
     if isinstance(value, list):
         if value and all(isinstance(v, dict) for v in value):
-            return {'name': name, 'widget': 'readonly', 'summary': 'edit via a new config submission'}
+            return {'name': name, 'post_name': post_name, 'widget': 'readonly',
+                     'summary': 'edit via a new config submission'}
         item_type = type(value[0]) if value and isinstance(value[0], (int, float)) else str
-        return {'name': name, 'widget': 'list', 'value': value, 'item_type': item_type}
+        return {'name': name, 'post_name': post_name, 'widget': 'list', 'value': value, 'item_type': item_type}
     if isinstance(value, bool):
-        return {'name': name, 'widget': 'checkbox', 'value': value}
+        return {'name': name, 'post_name': post_name, 'widget': 'checkbox', 'value': value}
     if isinstance(value, (int, float)):
-        return {'name': name, 'widget': 'number', 'value': value}
-    return {'name': name, 'widget': _scalar_widget(str, value), 'value': value}
+        return {'name': name, 'post_name': post_name, 'widget': 'number', 'value': value}
+    return {'name': name, 'post_name': post_name, 'widget': _scalar_widget(str, value), 'value': value}
 
 
-def _describe_field(name, annotation, value, allow_group=True):
+def _describe_list_group(name, nested_class, value, post_name):
+    """A top-level field whose type is a list of nested Pydantic models
+    (e.g. `teams: list[Teams]`) — editable as repeatable rows. Each existing
+    item becomes one row of child descriptors (one level deep, same rule as
+    a single nested model); `template_fields` is a blank row's descriptors,
+    keyed with `ROW_INDEX_PLACEHOLDER` in place of a real index, for the
+    client to clone when adding a new row."""
+    item_fields = list(nested_class.model_fields.items())
+    rows = []
+    for index, item in enumerate(value or []):
+        item = item if isinstance(item, dict) else {}
+        row = [
+            _describe_field(fn, fi.annotation, item.get(fn), post_name=f'{post_name}.{index}.{fn}', allow_group=False)
+            for fn, fi in item_fields
+        ]
+        rows.append(row)
+    template_fields = [
+        _describe_field(fn, fi.annotation, None,
+                         post_name=f'{post_name}.{ROW_INDEX_PLACEHOLDER}.{fn}', allow_group=False)
+        for fn, fi in item_fields
+    ]
+    return {
+        'name': name, 'post_name': post_name, 'widget': 'list_group',
+        'rows': rows, 'template_fields': template_fields,
+        # Stashed for apply_metadata_form_submission — lets it rebuild a
+        # row's fields without re-deriving them from the annotation again.
+        '_item_fields': item_fields,
+    }
+
+
+def _describe_field(name, annotation, value, post_name=None, allow_group=True):
+    if post_name is None:
+        post_name = name
     nested_classes = extract_base_model_classes(annotation)
 
     if nested_classes and is_list_annotation(annotation):
-        count = len(value) if isinstance(value, list) else 0
-        return {'name': name, 'widget': 'readonly',
-                'summary': f'{count} item{"s" if count != 1 else ""} — edit via a new config submission'}
+        if not allow_group:
+            count = len(value) if isinstance(value, list) else 0
+            return {'name': name, 'post_name': post_name, 'widget': 'readonly',
+                    'summary': f'{count} item{"s" if count != 1 else ""} — edit via a new config submission'}
+        nested_class = next(iter(nested_classes))
+        return _describe_list_group(name, nested_class, value, post_name)
 
     if nested_classes:
         if isinstance(value, dict) or value in (None, ''):
             if not allow_group:
                 # A nested model found while already one level deep (inside
-                # another group) — stop recursing, same as a list-of-models.
-                return {'name': name, 'widget': 'readonly',
+                # another group or row) — stop recursing, same as a
+                # list-of-models found at that depth.
+                return {'name': name, 'post_name': post_name, 'widget': 'readonly',
                         'summary': 'edit via a new config submission'}
             nested_class = next(iter(nested_classes))
-            return {'name': name, 'widget': 'group',
-                     'children': _describe_nested_group(nested_class, value)}
+            return {'name': name, 'post_name': post_name, 'widget': 'group',
+                     'children': _describe_nested_group(nested_class, value, post_name)}
         # Validated as the non-model branch of a `Model | str` union.
-        return {'name': name, 'widget': 'text', 'value': value}
+        return {'name': name, 'post_name': post_name, 'widget': 'text', 'value': value}
 
     if is_dict_annotation(annotation):
         if not allow_group:
-            return {'name': name, 'widget': 'readonly', 'summary': 'edit via a new config submission'}
+            return {'name': name, 'post_name': post_name, 'widget': 'readonly',
+                    'summary': 'edit via a new config submission'}
         value = value if isinstance(value, dict) else {}
-        children = [_describe_open_dict_child(child_name, child_value) for child_name, child_value in value.items()]
-        return {'name': name, 'widget': 'group', 'children': children, 'is_open_dict': True}
+        children = [
+            _describe_open_dict_child(child_name, child_value, f'{post_name}.{child_name}')
+            for child_name, child_value in value.items()
+        ]
+        return {'name': name, 'post_name': post_name, 'widget': 'group', 'children': children, 'is_open_dict': True}
 
     scalar_or_list = _describe_scalar_or_list(annotation, value)
     if scalar_or_list is not None:
-        return {'name': name, **scalar_or_list}
+        return {'name': name, 'post_name': post_name, **scalar_or_list}
 
-    return {'name': name, 'widget': _scalar_widget(annotation, value), 'value': value}
+    return {'name': name, 'post_name': post_name, 'widget': _scalar_widget(annotation, value), 'value': value}
 
 
 def build_metadata_form_fields(meta: dict, schema_class) -> dict:
@@ -169,15 +234,16 @@ def _coerce_list(raw_text, item_type):
     return coerced
 
 
-def _read_field(descriptor, post_data, prefix, existing_value):
-    """Read one field's new value from POST data per its widget, applying the
-    same minimal-diff rule the original hand-written view used: don't create
-    a brand-new metadata key for a field the admin left untouched and blank;
-    do write it if it already has a key (including to clear it), or if the
-    submitted value is non-empty.
+def _read_field(descriptor, post_data, existing_value):
+    """Read one field's new value from POST data per its widget, keyed by
+    `descriptor['post_name']`. Applies the same minimal-diff rule the
+    original hand-written view used: don't create a brand-new metadata key
+    for a field the admin left untouched and blank; do write it if it
+    already has a key (including to clear it), or if the submitted value is
+    non-empty.
     """
     widget = descriptor['widget']
-    name = prefix + descriptor['name']
+    name = descriptor['post_name']
     had_key = existing_value is not None
 
     if widget == 'readonly':
@@ -212,13 +278,46 @@ def _read_field(descriptor, post_data, prefix, existing_value):
         changed = False
         for child in descriptor['children']:
             child_existing = base.get(child['name'])
-            new_val, child_changed = _read_field(child, post_data, name + '.', child_existing)
+            new_val, child_changed = _read_field(child, post_data, child_existing)
             if child_changed:
                 base[child['name']] = new_val
                 changed = True
         if changed or had_key:
             return base, True
         return existing_value, False
+
+    if widget == 'list_group':
+        # The container always renders a "<post_name>.__present__" marker
+        # when the field itself is shown (i.e. always, for a top-level
+        # list-of-models field — this widget is never conditionally hidden),
+        # so its absence means a forged/stripped submission, not "no rows".
+        if post_data.get(f'{name}.__present__') is None:
+            return existing_value, False
+        row_marker = re.compile(rf'^{re.escape(name)}\.(\d+)\.__row__$')
+        indices = sorted({
+            int(m.group(1)) for key in post_data.keys()
+            if (m := row_marker.match(key))
+        })
+        # Same minimal-diff rule as every other widget: a field with no
+        # existing value and no rows submitted creates no new key (e.g. an
+        # optional list-of-models field like IFAC's `inputs`/`outputs` that
+        # was never set must not become `[]` just because the form rendered
+        # its (empty) Add Row control).
+        if not indices and not had_key:
+            return existing_value, False
+        rows_out = []
+        for index in indices:
+            row = {}
+            for field_name, field_info in descriptor['_item_fields']:
+                child = _describe_field(
+                    field_name, field_info.annotation, None,
+                    post_name=f'{name}.{index}.{field_name}', allow_group=False,
+                )
+                val, changed = _read_field(child, post_data, None)
+                if changed:
+                    row[field_name] = val
+            rows_out.append(row)
+        return rows_out, True
 
     # text / textarea
     raw = post_data.get(name, '').strip()
@@ -231,17 +330,19 @@ def apply_metadata_form_submission(meta: dict, schema_class, post_data) -> dict:
     """Reconstruct the metadata dict from submitted form data, using the same
     field descriptors `build_metadata_form_fields` would show for `meta`.
 
-    `post_data` only needs `.get(key, default='')`. Fields rendered read-only
-    (lists of nested models, or anything found two levels deep) are left
-    exactly as they already were, the same way a disabled HTML input is never
-    submitted — there's no special-casing of specific field names here.
+    `post_data` needs `.get(key, default='')` and `.keys()` (a Django
+    `QueryDict` — i.e. the real `request.POST` — provides both). A field
+    rendered read-only (a list of nested models found below the top level,
+    or anything found two levels deep) is left exactly as it already was,
+    the same way a disabled HTML input is never submitted — there's no
+    special-casing of specific field names here.
     """
     new_meta = dict(meta)
     descriptors = build_metadata_form_fields(meta, schema_class)
     for descriptor in descriptors['identity'] + descriptors['fields']:
         name = descriptor['name']
         existing = meta.get(name)
-        new_val, changed = _read_field(descriptor, post_data, '', existing)
+        new_val, changed = _read_field(descriptor, post_data, existing)
         if changed:
             new_meta[name] = new_val
     return new_meta

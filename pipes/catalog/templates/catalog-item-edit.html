@@ -4,6 +4,10 @@
 
 {% block title %}Edit {{ meta.display_name|default:meta.name }} | Catalog | PIPES{% endblock %}
 
+{% block extra_scripts %}
+  <script src="{% static 'js/metadata-form.js' %}"></script>
+{% endblock extra_scripts %}
+
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
   <link rel="stylesheet" href="{% static 'css/myspace.css' %}">
@@ -87,11 +91,11 @@
           <div class="card-body">
 
             {% for field in identity_fields %}
-              {% include "partials/metadata-form-field.html" with field=field name_prefix="" %}
+              {% include "partials/metadata-form-field.html" with field=field %}
             {% endfor %}
 
             {% for field in metadata_fields %}
-              {% include "partials/metadata-form-field.html" with field=field name_prefix="" %}
+              {% include "partials/metadata-form-field.html" with field=field %}
             {% endfor %}
 
           </div>
