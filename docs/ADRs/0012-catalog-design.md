@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI), 2026-08-03, 2026-10-05 (removed Public checkbox from CatalogCreateView — catalogs always created private), 2026-10-05 (documented ifac ToolSchema/CatalogDatasetSchema validation for catalog_model/catalog_dataset; added matching `*_ifac` example data files), 2026-10-05 (detail pages render catalog metadata schema-driven via build_metadata_sections()/get_catalog_schema_class() instead of per-field hardcoding; fixed DatasetLocation.access_info default bug; fixed catalog_model.description rendering for IFAC's list[str] shape)
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI), 2026-08-03, 2026-10-05 (removed Public checkbox from CatalogCreateView — catalogs always created private), 2026-10-05 (documented ifac ToolSchema/CatalogDatasetSchema validation for catalog_model/catalog_dataset; added matching `*_ifac` example data files), 2026-10-05 (detail pages render catalog metadata schema-driven via build_metadata_sections()/get_catalog_schema_class() instead of per-field hardcoding; fixed DatasetLocation.access_info default bug; fixed catalog_model.description rendering for IFAC's list[str] shape), 2026-10-07 (`ToolValidator` renamed to `CatalogToolValidator`)
 **Status:** Accepted
 
 ---
@@ -159,7 +159,7 @@ keys are `catalog_models` (array) and `catalog_datasets` (array). At least one i
 validation is fail-fast per item.
 
 The `ifac` family's `IfacValidator` dispatches the same two kinds to its own sub-validators —
-`ToolValidator` (`SCHEMA_CLASS = ToolSchema`) and `CatalogDatasetValidator`
+`CatalogToolValidator` (`SCHEMA_CLASS = ToolSchema`) and `CatalogDatasetValidator`
 (`SCHEMA_CLASS = ifac.schemas.catalog_dataset.CatalogDatasetSchema`) — in
 `pipes/family/contrib/ifac/validators/`, under the same `catalog_models` / `catalog_datasets`
 data keys.
@@ -339,7 +339,7 @@ Breadcrumbs: Catalog / Models / Model[pk] and Catalog / Datasets / Dataset[pk].
   kind)`, which reads `CATALOG_KIND_VALIDATORS` on the family's own validator class
   (`DefaultValidator.CATALOG_KIND_VALIDATORS = {'catalog_model': CatalogModelValidator,
   'catalog_dataset': CatalogDatasetValidator}`; `IfacValidator` overrides it to
-  `{'catalog_model': ToolValidator, 'catalog_dataset': CatalogDatasetValidator}`) and returns
+  `{'catalog_model': CatalogToolValidator, 'catalog_dataset': CatalogDatasetValidator}`) and returns
   that sub-validator's `SCHEMA_CLASS`. This is the exact class that validated the metadata, so
   the detail page can never drift from what submission actually accepted.
 - Walking `schema_class.model_fields` in **declared order**, each field is classified purely
