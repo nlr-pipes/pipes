@@ -5,11 +5,13 @@ from django.shortcuts import get_object_or_404
 from django.views import View
 
 from pipes.access.models import GroupResourceBinding
-from pipes.access.utils import last_admin_check, render_collaborators_partial, user_has_role_on_object
+from pipes.access.utils import last_admin_check, mirror_group_binding_revoke, render_collaborators_partial, user_has_role_on_object
 from pipes.config.models import ConfigRecord
 
 _ADD_URL = 'config_record_access_group_add'
 _REVOKE_URL = 'config_record_access_group_revoke'
+
+CATALOG_CONTEXT_KINDS = ('catalog_model', 'catalog_dataset')
 
 
 class ConfigRecordAccessGroupRevokeView(LoginRequiredMixin, View):
@@ -31,5 +33,10 @@ class ConfigRecordAccessGroupRevokeView(LoginRequiredMixin, View):
             error = 'Cannot revoke: at least one Admin must remain on this record.'
             return render_collaborators_partial(request, record, _ADD_URL, _REVOKE_URL, error=error)
 
+        group = binding.group
         binding.delete()
+
+        if record.context_kind in CATALOG_CONTEXT_KINDS:
+            mirror_group_binding_revoke(group, record.entities.all())
+
         return render_collaborators_partial(request, record, _ADD_URL, _REVOKE_URL)

@@ -14,6 +14,15 @@ from pipes.family.contrib.default.validators.CatalogDatasetValidator import Cata
 
 class DefaultValidator:
 
+    # Maps a standalone catalog kind to the sub-validator that validates it.
+    # Each sub-validator's SCHEMA_CLASS is the single source of truth for that
+    # kind's fields — used by family.utils.get_catalog_schema_class() so detail
+    # pages can render metadata schema-driven instead of hardcoding field names.
+    CATALOG_KIND_VALIDATORS = {
+        'catalog_model': CatalogModelValidator,
+        'catalog_dataset': CatalogDatasetValidator,
+    }
+
     def __init__(self, data: Dict[str, Any], kind: str, context: Optional[Dict[str, Any]] = None):
         self.data = data
         self.kind = kind

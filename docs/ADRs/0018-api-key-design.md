@@ -53,7 +53,7 @@ OneToOneField enforces one key per user at the DB level. Generating a new key re
 - Updates `last_used_at` on success (best-effort, outside transaction)
 - Returns `(api_key.user, api_key)` on success; `None` if header absent; raises `AuthenticationFailed` on invalid key
 
-All 9 existing API views updated to use `[APIKeyAuthentication, SessionAuthentication]`. `SessionAuthentication` is retained for the React/HTMX web UI. The dead `TokenAuthentication` import is removed from all views.
+All 9 existing API views use `[APIKeyAuthentication, SessionAuthentication]`. `SessionAuthentication` serves the React/HTMX web UI.
 
 ---
 

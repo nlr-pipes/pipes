@@ -1,0 +1,163 @@
+{% load pipes_tags %}
+{% comment %}
+  Renders one schema-driven field descriptor (see
+  pipes/family/common/metadata_form.py:build_metadata_form_fields). Each
+  descriptor already carries its own fully-qualified POST key as
+  `field.post_name` (e.g. "maturity.software_license", "teams.0.organization")
+  — computed server-side so the template never builds it, and so it can never
+  drift from what apply_metadata_form_submission() reads back. Depth is
+  capped at exactly two levels by the descriptor builder — a 'group' or
+  'list_group' field's own children are never themselves a 'group' or
+  'list_group' — so this partial only needs to be included twice (top-level
+  fields, then once more for a group's children or a row's fields) rather
+  than recursively.
+{% endcomment %}
+<div class="mb-3">
+  <label for="id_{{ field.post_name }}" class="form-label fw-semibold small">
+    {{ field.name|pretty_key }}{% if field.required %} <span class="text-danger">*</span>{% endif %}
+  </label>
+
+  {% if field.widget == 'readonly' %}
+    <input type="text" class="form-control form-control-sm" disabled
+           value="{{ field.summary }}">
+
+  {% elif field.widget == 'checkbox' %}
+    <div>
+      <input type="checkbox" class="form-check-input" id="id_{{ field.post_name }}"
+             name="{{ field.post_name }}" {% if field.value %}checked{% endif %}>
+    </div>
+
+  {% elif field.widget == 'number' %}
+    <input type="number" step="any" class="form-control form-control-sm"
+           id="id_{{ field.post_name }}" name="{{ field.post_name }}"
+           value="{{ field.value|default:'' }}">
+
+  {% elif field.widget == 'list' %}
+    <textarea class="form-control form-control-sm" rows="{{ field.value|length|add:1|default:2 }}"
+              id="id_{{ field.post_name }}" name="{{ field.post_name }}"
+              placeholder="One item per line">{% for item in field.value %}{{ item }}
+{% endfor %}</textarea>
+
+  {% elif field.widget == 'textarea' %}
+    <textarea class="form-control form-control-sm" rows="4"
+              id="id_{{ field.post_name }}"
+              name="{{ field.post_name }}">{{ field.value|default:'' }}</textarea>
+
+  {% elif field.widget == 'group' %}
+    <div class="border rounded p-2 ps-3" style="background-color:#f8f9fa;">
+      {% for child in field.children %}
+        {% include "partials/metadata-form-field.html" with field=child %}
+      {% endfor %}
+      {% if not field.children %}
+        <p class="text-muted small mb-0">No fields yet — add via a new config submission.</p>
+      {% endif %}
+    </div>
+
+  {% elif field.widget == 'list_group' %}
+    {% comment %}
+      Repeatable rows — see pipes/catalog/static/js/metadata-form.js for the
+      Add Row / Remove Row behaviour. __present__ tells the view this field
+      was actually rendered (vs. a forged/stripped submission); each row's
+      own __row__ marker is how the view discovers which indices exist.
+    {% endcomment %}
+    <input type="hidden" name="{{ field.post_name }}.__present__" value="1">
+    <div class="metadata-list-group" data-list-group="{{ field.post_name }}">
+      <div class="metadata-list-group-rows">
+        {% for row in field.rows %}
+        <div class="metadata-list-group-row border rounded p-2 ps-3 mb-2" style="background-color:#f8f9fa;">
+          <div class="d-flex justify-content-between align-items-start">
+            <div class="flex-grow-1">
+              <input type="hidden" name="{{ field.post_name }}.{{ forloop.counter0 }}.__row__" value="1">
+              {% for child in row %}
+                {% include "partials/metadata-form-field.html" with field=child %}
+              {% endfor %}
+            </div>
+            <button type="button" class="btn btn-sm btn-link text-danger p-0 ms-2 metadata-list-group-remove" title="Remove row">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% if not field.rows %}
+        <p class="text-muted small mb-2 metadata-list-group-empty">No {{ field.name|pretty_key|lower }} yet.</p>
+      {% endif %}
+      <button type="button" class="btn btn-sm btn-outline-secondary metadata-list-group-add">
+        <i class="fa-solid fa-plus me-1"></i>Add {{ field.name|pretty_key }}
+      </button>
+      {# Blank-row template, cloned client-side with __INDEX__ replaced by the next row index. Never submitted itself (type=template is inert). #}
+      <template class="metadata-list-group-template">
+        <div class="metadata-list-group-row border rounded p-2 ps-3 mb-2" style="background-color:#f8f9fa;">
+          <div class="d-flex justify-content-between align-items-start">
+            <div class="flex-grow-1">
+              <input type="hidden" name="{{ field.post_name }}.__INDEX__.__row__" value="1">
+              {% for child in field.template_fields %}
+                {% include "partials/metadata-form-field.html" with field=child %}
+              {% endfor %}
+            </div>
+            <button type="button" class="btn btn-sm btn-link text-danger p-0 ms-2 metadata-list-group-remove" title="Remove row">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+      </template>
+    </div>
+
+  {% elif field.widget == 'dict_group' %}
+    {% comment %}
+      Repeatable key/value rows for a plain dict field with no fixed
+      sub-schema (e.g. `other`, a nested model's own `misc`). Unlike
+      list_group, a dict_group has no fixed per-row sub-fields, so each
+      row is just a key input + a value input (or, for an existing
+      non-string value, a read-only JSON-encoded round-trip) — see
+      pipes/catalog/static/js/metadata-form.js for Add Row / Remove Row.
+    {% endcomment %}
+    <input type="hidden" name="{{ field.post_name }}.__present__" value="1">
+    <div class="metadata-dict-group" data-dict-group="{{ field.post_name }}">
+      <div class="metadata-dict-group-rows">
+        {% for row in field.rows %}
+        <div class="metadata-dict-group-row d-flex gap-2 align-items-center mb-2">
+          <input type="hidden" name="{{ field.post_name }}.{{ forloop.counter0 }}.__row__" value="1">
+          <input type="text" class="form-control form-control-sm metadata-dict-group-key" style="max-width:160px;"
+                 name="{{ field.post_name }}.{{ forloop.counter0 }}.key" value="{{ row.key }}" placeholder="Key">
+          {% if row.editable %}
+            <input type="hidden" name="{{ field.post_name }}.{{ forloop.counter0 }}.__editable__" value="1">
+            <input type="text" class="form-control form-control-sm" name="{{ field.post_name }}.{{ forloop.counter0 }}.value"
+                   value="{{ row.value }}" placeholder="Value">
+          {% else %}
+            <input type="text" class="form-control form-control-sm" disabled value="{{ row.json_value }}">
+            <input type="hidden" name="{{ field.post_name }}.{{ forloop.counter0 }}.json_value" value="{{ row.json_value }}">
+          {% endif %}
+          <button type="button" class="btn btn-sm btn-link text-danger p-0 metadata-dict-group-remove" title="Remove">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        {% endfor %}
+      </div>
+      {% if not field.rows %}
+        <p class="text-muted small mb-2 metadata-dict-group-empty">No {{ field.name|pretty_key|lower }} yet.</p>
+      {% endif %}
+      <button type="button" class="btn btn-sm btn-outline-secondary metadata-dict-group-add">
+        <i class="fa-solid fa-plus me-1"></i>Add Entry
+      </button>
+      <template class="metadata-dict-group-template">
+        <div class="metadata-dict-group-row d-flex gap-2 align-items-center mb-2">
+          <input type="hidden" name="{{ field.post_name }}.__INDEX__.__row__" value="1">
+          <input type="text" class="form-control form-control-sm metadata-dict-group-key" style="max-width:160px;"
+                 name="{{ field.post_name }}.__INDEX__.key" value="" placeholder="Key">
+          <input type="hidden" name="{{ field.post_name }}.__INDEX__.__editable__" value="1">
+          <input type="text" class="form-control form-control-sm" name="{{ field.post_name }}.__INDEX__.value"
+                 value="" placeholder="Value">
+          <button type="button" class="btn btn-sm btn-link text-danger p-0 metadata-dict-group-remove" title="Remove">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </template>
+    </div>
+
+  {% else %}
+    <input type="text" class="form-control form-control-sm"
+           id="id_{{ field.post_name }}" name="{{ field.post_name }}"
+           value="{{ field.value|default:'' }}">
+  {% endif %}
+</div>

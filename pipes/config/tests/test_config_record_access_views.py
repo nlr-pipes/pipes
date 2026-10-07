@@ -89,6 +89,62 @@ class ConfigRecordAccessGroupRevokeViewTest(TestCase):
         self.assertTrue(GroupResourceBinding.objects.filter(pk=self.grb.pk).exists())
 
 
+class ConfigRecordToEntityMirrorTest(TestCase):
+    """Granting/revoking a group on a catalog_model/catalog_dataset ConfigRecord
+    mirrors the same change onto the Entity(ies) it produced."""
+
+    def setUp(self):
+        from pipes.domain.models import Entity
+
+        self.admin_role = make_role('Admin', 4)
+        self.admin_user = User.objects.create_user(username='admin_user3', password='pass')
+        self.record = ConfigRecord.objects.create(
+            name='cfg-catalog-mirror', format='TOML', created_by=self.admin_user,
+            context_kind='catalog_model',
+        )
+        self.entity = Entity.objects.create(family='default', kind='catalog_model', name='m1', created_by=self.admin_user)
+        self.record.entities.add(self.entity)
+        self.group = AccessGroup.objects.create(name='Mirror Group')
+        GroupMembership.objects.create(user=self.admin_user, group=self.group, role=self.admin_role)
+        self.add_url = reverse('config_record_access_group_add', kwargs={'pk': self.record.pk})
+
+    def test_add_group_on_config_record_mirrors_to_entity(self):
+        self.client.login(username='admin_user3', password='pass')
+        self.client.post(self.add_url, {'group_id': self.group.pk})
+        from pipes.domain.models import Entity
+        ct_entity = ContentType.objects.get_for_model(Entity)
+        self.assertTrue(GroupResourceBinding.objects.filter(
+            group=self.group, content_type=ct_entity, object_id=self.entity.pk
+        ).exists())
+
+    def test_revoke_group_on_config_record_mirrors_to_entity(self):
+        self.client.login(username='admin_user3', password='pass')
+        self.client.post(self.add_url, {'group_id': self.group.pk})
+        revoke_url = reverse('config_record_access_group_revoke', kwargs={'pk': self.record.pk, 'gid': self.group.pk})
+        self.client.post(revoke_url)
+        from pipes.domain.models import Entity
+        ct_entity = ContentType.objects.get_for_model(Entity)
+        self.assertFalse(GroupResourceBinding.objects.filter(
+            group=self.group, content_type=ct_entity, object_id=self.entity.pk
+        ).exists())
+
+    def test_non_catalog_config_does_not_mirror(self):
+        from pipes.domain.models import Entity
+        record = ConfigRecord.objects.create(
+            name='cfg-non-catalog', format='TOML', created_by=self.admin_user,
+            context_kind='project',
+        )
+        entity = Entity.objects.create(family='default', kind='project', name='p1', created_by=self.admin_user)
+        record.entities.add(entity)
+        self.client.login(username='admin_user3', password='pass')
+        add_url = reverse('config_record_access_group_add', kwargs={'pk': record.pk})
+        self.client.post(add_url, {'group_id': self.group.pk})
+        ct_entity = ContentType.objects.get_for_model(Entity)
+        self.assertFalse(GroupResourceBinding.objects.filter(
+            group=self.group, content_type=ct_entity, object_id=entity.pk
+        ).exists())
+
+
 class UserCollaboratorURLsRemovedTest(TestCase):
     def test_config_record_access_user_add_url_does_not_exist(self):
         from django.urls import NoReverseMatch

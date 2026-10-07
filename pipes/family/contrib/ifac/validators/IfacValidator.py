@@ -2,11 +2,18 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from pipes.family.contrib.default.validators.DefaultValidator import DefaultValidator
-from pipes.family.contrib.ifac.validators.ToolValidator import ToolValidator
+from pipes.family.contrib.ifac.validators.CatalogToolValidator import CatalogToolValidator
 from pipes.family.contrib.ifac.validators.CatalogDatasetValidator import CatalogDatasetValidator
 
 
 class IfacValidator(DefaultValidator):
+
+    # Overrides DefaultValidator.CATALOG_KIND_VALIDATORS: ifac validates the
+    # same two catalog kinds against its own, stricter schemas.
+    CATALOG_KIND_VALIDATORS = {
+        'catalog_model': CatalogToolValidator,
+        'catalog_dataset': CatalogDatasetValidator,
+    }
 
     def __init__(self, data: Dict[str, Any], kind: str, context: Optional[Dict[str, Any]] = None):
         self.data = data
@@ -58,7 +65,7 @@ class IfacValidator(DefaultValidator):
                     self.errors.append("At least one entry is required, either under a 'tools' or 'catalog_models' list or a 'Tool' object.")
                     return False
             for item in items:
-                v = ToolValidator(item)
+                v = CatalogToolValidator(item)
                 if not v.validate():
                     self.errors.extend(v.errors)
                     return False

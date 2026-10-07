@@ -1,7 +1,7 @@
 # ADR 0002 — Authentication
 
 **Date:** 2026-05-08  
-**Updated:** 2026-08-24  
+**Updated:** 2026-08-24
 **Status:** Implemented
 
 ---

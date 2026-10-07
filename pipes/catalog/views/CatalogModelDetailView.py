@@ -4,6 +4,8 @@ from django.views import View
 
 from pipes.access.utils import collaborators_context
 from pipes.catalog.utils import get_user_role_on_catalog_item, get_visible_catalog_items
+from pipes.family.common.metadata_display import build_metadata_sections
+from pipes.family.utils import get_catalog_schema_class
 
 
 class CatalogModelDetailView(LoginRequiredMixin, View):
@@ -33,10 +35,13 @@ class CatalogModelDetailView(LoginRequiredMixin, View):
             role = get_user_role_on_catalog_item(request.user, entry)
         is_admin = request.user.is_superuser or (role is not None and role.level >= 4)
 
+        meta = entry.entity_version.metadata
+        schema_class = get_catalog_schema_class(entity.family, 'catalog_model')
         ctx = {
             'entry': entry,
             'entity': entity,
-            'meta': entry.entity_version.metadata,
+            'meta': meta,
+            'metadata_sections': build_metadata_sections(meta, schema_class),
         }
         ctx.update(collaborators_context(
             request, entity,

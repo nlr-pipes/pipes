@@ -13,7 +13,8 @@ def get_visible_catalog_items(user, kind, curated_only=True):
       2. User has a UserResourceBinding on any Catalog containing the item
       3. User has a GroupResourceBinding (via group membership) on any Catalog containing the item
       4. User has a direct UserResourceBinding on the underlying Entity (publisher auto-binding)
-      5. User is a superuser (sees everything)
+      5. User has a GroupResourceBinding (via group membership) on the underlying Entity
+      6. User is a superuser (sees everything)
 
     If curated_only=True (default), further filters to status='curated' only.
     Pass curated_only=False to include uncurated and in_curation items (admin use).
@@ -54,11 +55,18 @@ def get_visible_catalog_items(user, kind, curated_only=True):
         content_type=ct_entity,
     ).values_list('object_id', flat=True)
 
+    # GroupResourceBinding on the underlying Entity (via group membership)
+    group_entity_ids = GroupResourceBinding.objects.filter(
+        content_type=ct_entity,
+        group__memberships__user=user,
+    ).values_list('object_id', flat=True)
+
     visible_q = (
         Q(catalogs__is_public=True) |
         Q(catalogs__id__in=direct_catalog_ids) |
         Q(catalogs__id__in=group_catalog_ids) |
-        Q(entity__pk__in=direct_entity_ids)
+        Q(entity__pk__in=direct_entity_ids) |
+        Q(entity__pk__in=group_entity_ids)
     )
     return base_qs.filter(visible_q).distinct()
 
@@ -70,6 +78,7 @@ def get_user_role_on_catalog_item(user, catalog_item):
       1. GroupResourceBinding on any CatalogGroup containing the item
       2. GroupResourceBinding on any parent Catalog containing the item
       3. UserResourceBinding on the underlying Entity (publisher auto-binding)
+      4. GroupResourceBinding on the underlying Entity
 
     Returns None if the user has no access binding.
     """
@@ -113,6 +122,14 @@ def get_user_role_on_catalog_item(user, catalog_item):
     ).select_related('role').first()
     if direct:
         candidates.append(direct.role)
+
+    # Role from GroupResourceBinding on the underlying entity
+    for level, name, pk in GroupMembership.objects.filter(
+        user=user,
+        group__resource_bindings__content_type=ct_entity,
+        group__resource_bindings__object_id=entity_pk,
+    ).select_related('role').values_list('role__level', 'role__name', 'role__pk'):
+        candidates.append(AccessRole(pk=pk, name=name, level=level))
 
     if not candidates:
         return None

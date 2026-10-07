@@ -33,3 +33,30 @@ def get_kind_label(family, kind, plural=False):
     if not obj:
         return kind.replace('_', ' ').title()
     return obj.label_plural if plural and obj.label_plural else obj.label
+
+
+def get_catalog_schema_class(family, kind):
+    """Return the Pydantic schema class that validates a standalone catalog
+    kind ('catalog_model' or 'catalog_dataset') for a family, or None if the
+    family's validator doesn't register one for that kind.
+
+    This is the single source of truth catalog detail pages introspect to
+    render metadata schema-driven (field list, order, and nesting shape) —
+    a schema change in any family's validators/schemas picks up automatically,
+    with no detail-page template change required. Resolution walks the same
+    validator class each kind's own validate() dispatches to
+    (CATALOG_KIND_VALIDATORS on DefaultValidator/IfacValidator), not a
+    separate lookup table, so it can never drift from what actually validated
+    the metadata.
+    """
+    try:
+        validator_class = get_validator_class(family)
+    except Family.DoesNotExist:
+        # A stale entity can reference a family no longer in the registry — the
+        # detail page falls back to classifying fields by their runtime value
+        # shape (see build_metadata_sections) rather than failing to render.
+        return None
+    kind_validators = getattr(validator_class, 'CATALOG_KIND_VALIDATORS', None)
+    if not kind_validators or kind not in kind_validators:
+        return None
+    return kind_validators[kind].SCHEMA_CLASS

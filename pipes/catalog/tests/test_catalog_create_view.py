@@ -63,8 +63,10 @@ class CatalogCreateViewTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'required')
 
-    def test_is_public_checkbox(self):
+    def test_new_catalog_is_private_by_default(self):
         self.client.force_login(self.user)
-        self.client.post(self.url, {'name': 'Public Cat', 'description': '', 'is_public': 'on'})
-        catalog = Catalog.objects.get(name='Public Cat')
-        self.assertTrue(catalog.is_public)
+        # No Public checkbox on the create form — catalogs are always created
+        # private; publishing a catalog is a separate workflow (defined later).
+        self.client.post(self.url, {'name': 'Private Cat', 'description': '', 'is_public': 'on'})
+        catalog = Catalog.objects.get(name='Private Cat')
+        self.assertFalse(catalog.is_public)

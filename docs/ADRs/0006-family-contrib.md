@@ -1,7 +1,7 @@
 # ADR 0006 — Family and Contrib Validators
 
 **Date:** 2026-05-19
-**Updated:** 2026-06-09, 2026-06-11, 2026-06-18, 2026-06-23 (×2), 2026-06-24, 2026-07-07
+**Updated:** 2026-06-09, 2026-06-11, 2026-06-18, 2026-06-23, 2026-06-24, 2026-07-07, 2026-10-07
 **Status:** Accepted
 
 ---
@@ -42,12 +42,12 @@ pipes/
 │   ├── registry.json             # single registry listing ALL families as a JSON array
 │       ├── default/              # PIPES built-in validator family
 │       │   ├── schemas/
-│       │   │   ├── project.py       # ProjectSchemaV1
-│       │   │   ├── project_run.py   # ProjectRunSchemaV1
-│       │   │   ├── model.py         # ModelSchemaV1
-│       │   │   ├── model_run.py     # ModelRunSchemaV1
-│       │   │   ├── dataset.py       # DatasetSchemaV1
-│       │   │   └── team.py          # TeamSchemaV1
+│       │   │   ├── project.py       # ProjectSchema
+│       │   │   ├── project_run.py   # ProjectRunSchema
+│       │   │   ├── model.py         # ModelSchema
+│       │   │   ├── model_run.py     # ModelRunSchema
+│       │   │   ├── dataset.py       # DatasetSchema
+│       │   │   └── team.py          # TeamSchema
 │       │   └── validators/
 │       │       ├── __init__.py          # exports all validators
 │       │       ├── DefaultValidator.py  # orchestrator (not a BaseValidator subclass)
@@ -64,8 +64,8 @@ pipes/
 Import paths:
 ```python
 # Default schemas
-from pipes.family.contrib.default.schemas.project import ProjectSchemaV1
-from pipes.family.contrib.default.schemas.project_run import ProjectRunSchemaV1
+from pipes.family.contrib.default.schemas.project import ProjectSchema
+from pipes.family.contrib.default.schemas.project_run import ProjectRunSchema
 
 # Load validator dynamically
 from pipes.family.utils import get_validator_class

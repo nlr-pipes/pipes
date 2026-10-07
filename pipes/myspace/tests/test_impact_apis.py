@@ -178,7 +178,7 @@ class ImpactApplyAPITest(TestCase):
     def test_apply_returns_422_on_schema_validation_failure(self):
         """ImpactApplyAPI returns 422 when proposed metadata fails Pydantic schema validation."""
         # Send metadata missing required fields to trigger Pydantic validation error
-        invalid_meta = {'name': ''}  # missing all required fields for ProjectSchemaV1
+        invalid_meta = {'name': ''}  # missing all required fields for ProjectSchema
         resp = self.client.post(
             reverse('api_pipeline_apply', args=[self.project.pk]),
             data=json.dumps({'metadata': invalid_meta}),

@@ -1,7 +1,12 @@
 {% extends "base.html" %}
 {% load static %}
+{% load pipes_tags %}
 
 {% block title %}Edit {{ meta.display_name|default:meta.name }} | Catalog | PIPES{% endblock %}
+
+{% block extra_scripts %}
+  <script src="{% static 'js/metadata-form.js' %}"></script>
+{% endblock extra_scripts %}
 
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
@@ -69,7 +74,15 @@
     {% csrf_token %}
     <div class="row g-4">
 
-      {# Left column — metadata fields #}
+      {% comment %}
+        Left column — metadata fields, schema-driven: the field list, widgets,
+        and nested grouping below come entirely from identity_fields/
+        metadata_fields (CatalogItemEditView._context(), built from whichever
+        Pydantic schema class validates this item's kind for its own family —
+        pipes/family/common/metadata_form.py:build_metadata_form_fields()).
+        No field name is hardcoded in this template; a field added to any
+        family's catalog schema appears here automatically.
+      {% endcomment %}
       <div class="col-lg-8">
         <div class="card border-0 shadow-sm mb-4">
           <div class="card-header border-bottom" style="background-color:#e8f4fb;">
@@ -77,61 +90,13 @@
           </div>
           <div class="card-body">
 
-            <div class="mb-3">
-              <label for="id_name" class="form-label fw-semibold small">Name <span class="text-danger">*</span></label>
-              <input type="text" id="id_name" name="name" class="form-control form-control-sm"
-                     value="{{ meta.name|default:'' }}" required>
-            </div>
+            {% for field in identity_fields %}
+              {% include "partials/metadata-form-field.html" with field=field %}
+            {% endfor %}
 
-            <div class="mb-3">
-              <label for="id_display_name" class="form-label fw-semibold small">Display Name</label>
-              <input type="text" id="id_display_name" name="display_name" class="form-control form-control-sm"
-                     value="{{ meta.display_name|default:'' }}">
-            </div>
-
-            {% if kind == 'catalog_model' %}
-            <div class="mb-3">
-              <label for="id_type" class="form-label fw-semibold small">Type</label>
-              <input type="text" id="id_type" name="type" class="form-control form-control-sm"
-                     value="{{ meta.type|default:'' }}">
-            </div>
-            <div class="mb-3">
-              <label for="id_catalog_schema" class="form-label fw-semibold small">Schema</label>
-              <input type="text" id="id_catalog_schema" name="catalog_schema" class="form-control form-control-sm"
-                     value="{{ meta.catalog_schema|default:'' }}">
-            </div>
-            <div class="mb-3">
-              <label for="id_schema_version" class="form-label fw-semibold small">Schema Version</label>
-              <input type="text" id="id_schema_version" name="schema_version" class="form-control form-control-sm"
-                     value="{{ meta.schema_version|default:'' }}">
-            </div>
-            {% else %}
-            <div class="mb-3">
-              <label for="id_version" class="form-label fw-semibold small">Version</label>
-              <input type="text" id="id_version" name="version" class="form-control form-control-sm"
-                     value="{{ meta.version|default:'' }}">
-            </div>
-            <div class="mb-3">
-              <label for="id_previous_version" class="form-label fw-semibold small">Previous Version</label>
-              <input type="text" id="id_previous_version" name="previous_version" class="form-control form-control-sm"
-                     value="{{ meta.previous_version|default:'' }}">
-            </div>
-            <div class="mb-3">
-              <label for="id_data_format" class="form-label fw-semibold small">Data Format</label>
-              <input type="text" id="id_data_format" name="data_format" class="form-control form-control-sm"
-                     value="{{ meta.data_format|default:'' }}">
-            </div>
-            <div class="mb-3">
-              <label for="id_resource_url" class="form-label fw-semibold small">Resource URL</label>
-              <input type="text" id="id_resource_url" name="resource_url" class="form-control form-control-sm"
-                     value="{{ meta.resource_url|default:'' }}">
-            </div>
-            {% endif %}
-
-            <div class="mb-3">
-              <label for="id_description" class="form-label fw-semibold small">Description</label>
-              <textarea id="id_description" name="description" class="form-control form-control-sm" rows="4">{{ meta.description|default:'' }}</textarea>
-            </div>
+            {% for field in metadata_fields %}
+              {% include "partials/metadata-form-field.html" with field=field %}
+            {% endfor %}
 
           </div>
         </div>

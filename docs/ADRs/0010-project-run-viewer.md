@@ -1,7 +1,7 @@
 # ADR 0010 — Project Run Viewer
 
 **Date:** 2026-06-15
-**Updated:** 2026-06-16, 2026-06-17, 2026-06-24
+**Updated:** 2026-06-16, 2026-06-17, 2026-06-24, 2026-10-07
 **Status:** Accepted
 
 ---
@@ -35,7 +35,7 @@ This ADR documents:
 ### 1. Topology Schema
 
 Two new Pydantic models are added to `pipes/family/contrib/default/schemas/model.py`,
-alongside the existing `ModelSchemaV1` and `ScenarioMapping`:
+alongside the existing `ModelSchema` and `ScenarioMapping`:
 
 ```python
 class ModelHandoff(BaseModel):
@@ -50,13 +50,13 @@ class ModelTopology(BaseModel):
     handoffs: list[ModelHandoff] = []
 ```
 
-`ProjectRunSchemaV1` in `pipes/family/contrib/default/schemas/project_run.py` gains a
+`ProjectRunSchema` in `pipes/family/contrib/default/schemas/project_run.py` gains a
 `topology` field:
 
 ```python
 from pipes.family.contrib.default.schemas.model import ModelTopology
 
-class ProjectRunSchemaV1(BaseModel):
+class ProjectRunSchema(BaseModel):
     ...
     topology: list[ModelTopology] = []
 ```
@@ -340,7 +340,7 @@ Migration: `pipes/domain/migrations/0002_entityrelationship_metadata.py`.
 ## Phase 1 Scope
 
 - [x] `ModelHandoff` + `ModelTopology` schema classes
-- [x] `topology` field on `ProjectRunSchemaV1`
+- [x] `topology` field on `ProjectRunSchema`
 - [x] `EntityRelationship.metadata` JSONField + migration
 - [x] Handoff edge creation in `ConfigSubmitAPI` + `ConfigRecordCreateView`
 - [x] `ProjectRunDetailView` + template + URL
