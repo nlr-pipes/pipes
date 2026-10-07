@@ -1,3 +1,6 @@
+import hashlib
+import secrets
+
 from django.contrib.auth.models import User
 from django.db import models
 
@@ -52,3 +55,36 @@ class UserProfile(models.Model):
         if self.organization:
             return f"{self.user.email} ({self.organization.name})"
         return self.user.email
+
+
+class APIKeyModel(models.Model):
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name='api_key',
+        verbose_name='User',
+    )
+    prefix = models.CharField(max_length=12, verbose_name='Prefix')
+    key_hash = models.CharField(max_length=64, unique=True, verbose_name='Key Hash')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Created At')
+    last_used_at = models.DateTimeField(null=True, blank=True, verbose_name='Last Used At')
+
+    class Meta:
+        verbose_name = 'API Key'
+        verbose_name_plural = 'API Keys'
+        db_table = 'pipes_api_keys'
+
+    def __str__(self):
+        return f"{self.prefix}... ({self.user.email})"
+
+    @classmethod
+    def generate(cls, user):
+        raw_key = "psk-" + secrets.token_urlsafe(30)
+        key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
+        cls.objects.filter(user=user).delete()
+        api_key = cls.objects.create(
+            user=user,
+            prefix=raw_key[:12],
+            key_hash=key_hash,
+        )
+        return api_key, raw_key

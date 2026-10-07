@@ -87,6 +87,25 @@ class CatalogModelDetailViewTest(TestCase):
         response = self.client.get(url)
         self.assertFalse(response.context.get('is_admin', False))
 
+    def test_manage_button_shown_for_admin(self):
+        e, _, item = make_catalog_model_entry('m1', user=self.user)
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=self.user, content_type=ct, object_id=e.pk, role=self.admin_role,
+        )
+        self.client.force_login(self.user)
+        url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
+        response = self.client.get(url)
+        self.assertContains(response, 'Manage')
+
+    def test_manage_button_hidden_for_non_admin(self):
+        _, _, item = make_catalog_model_entry('pub')
+        make_public_catalog([item])
+        self.client.force_login(self.user)
+        url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
+        response = self.client.get(url)
+        self.assertNotContains(response, '>Manage<')
+
     def test_admin_can_delete(self):
         e, _, item = make_catalog_model_entry('to_delete', user=self.user)
         make_public_catalog([item], user=self.user)

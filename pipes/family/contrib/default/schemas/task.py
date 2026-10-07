@@ -32,7 +32,7 @@ class TaskStep(BaseModel):
     )
 
 
-class Task(BaseModel):
+class TaskSchema(BaseModel):
     """Task creation schema.
     """
 

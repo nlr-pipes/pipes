@@ -4,10 +4,10 @@ from pydantic import BaseModel, Field, field_validator
 from pipes.family.common.utils import parse_datetime
 from pipes.family.contrib.default.schemas.model import ModelTopology
 
-__all__ = ["ProjectRunSchemaV1"]
+__all__ = ["ProjectRunSchema"]
 
 
-class ProjectRunSchemaV1(BaseModel):
+class ProjectRunSchema(BaseModel):
     """Project run creation schema."""
 
     name: str = Field(title="name", min_length=1, description="Project run name")

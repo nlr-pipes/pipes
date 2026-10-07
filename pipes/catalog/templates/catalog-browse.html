@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load pipes_tags %}
 
 {% block title %}{{ catalog.name }} | Browse | PIPES{% endblock %}
 
@@ -56,7 +57,7 @@
       <form method="get">
         <input type="hidden" name="view" value="{{ view_mode }}">
         <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
-          <input type="text" name="q" class="form-control" placeholder="Search…" value="{{ q }}">
+          <input type="text" name="q" class="form-control" placeholder="Search name, description, metadata…" value="{{ q }}">
           <button class="btn" style="border-color:#ced4da;background-color:#fff;" type="submit">
             <i class="fa-solid fa-magnifying-glass text-muted"></i>
           </button>
@@ -139,7 +140,7 @@
                 {% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}
               </span>
             </td>
-            <td class="text-muted">{{ meta.description|default:"—"|truncatechars:120 }}</td>
+            <td class="text-muted">{{ meta.description|to_display_text|default:"—"|truncatechars:120 }}</td>
           </tr>
           {% endwith %}
           {% endfor %}
@@ -171,7 +172,7 @@
           {% endif %}
         </div>
         {% if meta.description %}
-          <div class="catalog-card-description">{{ meta.description|truncatechars:100 }}</div>
+          <div class="catalog-card-description">{{ meta.description|to_display_text|truncatechars:100 }}</div>
         {% endif %}
       </a>
       {% endwith %}
@@ -219,7 +220,7 @@
                 {% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}
               </span>
             </td>
-            <td class="text-muted">{{ meta.description|default:"—"|truncatechars:120 }}</td>
+            <td class="text-muted">{{ meta.description|to_display_text|default:"—"|truncatechars:120 }}</td>
           </tr>
           {% endwith %}
           {% endfor %}
@@ -251,7 +252,7 @@
           {% endif %}
         </div>
         {% if meta.description %}
-          <div class="catalog-card-description">{{ meta.description|truncatechars:100 }}</div>
+          <div class="catalog-card-description">{{ meta.description|to_display_text|truncatechars:100 }}</div>
         {% endif %}
       </a>
       {% endwith %}

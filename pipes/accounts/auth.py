@@ -1,9 +1,14 @@
+import hashlib
 import logging
 
 import boto3
-from botocore.exceptions import ClientError
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.utils import timezone
+from rest_framework.authentication import BaseAuthentication
+from rest_framework.exceptions import AuthenticationFailed
+
+from .models import APIKeyModel
 
 logger = logging.getLogger(__name__)
 
@@ -64,3 +69,28 @@ class CognitoAuthBackend:
             return User.objects.get(pk=user_id)
         except User.DoesNotExist:
             return None
+
+
+class APIKeyAuthentication(BaseAuthentication):
+    # Accept both 'Token' (CLI) and 'Bearer' (Swagger UI / OpenAPI clients)
+    _keywords = {'token', 'bearer'}
+
+    def authenticate(self, request):
+        auth = request.META.get('HTTP_AUTHORIZATION', '').split()
+        if len(auth) != 2 or auth[0].lower() not in self._keywords:
+            return None
+        return self._authenticate_key(auth[1])
+
+    def authenticate_header(self, request):
+        return 'Bearer'
+
+    def _authenticate_key(self, raw_key):
+        if not raw_key.startswith('psk-'):
+            raise AuthenticationFailed('Invalid API key.')
+        key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
+        try:
+            api_key = APIKeyModel.objects.select_related('user').get(key_hash=key_hash)
+        except APIKeyModel.DoesNotExist:
+            raise AuthenticationFailed('Invalid API key.')
+        APIKeyModel.objects.filter(pk=api_key.pk).update(last_used_at=timezone.now())
+        return (api_key.user, api_key)

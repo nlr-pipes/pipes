@@ -9,9 +9,11 @@ class CatalogView(TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
+        is_admin = user.is_superuser
+        curated_only = not is_admin
 
-        model_qs = get_visible_catalog_items(user, 'catalog_model', curated_only=True)
-        dataset_qs = get_visible_catalog_items(user, 'catalog_dataset', curated_only=True)
+        model_qs = get_visible_catalog_items(user, 'catalog_model', curated_only=curated_only)
+        dataset_qs = get_visible_catalog_items(user, 'catalog_dataset', curated_only=curated_only)
 
         context['recent_catalog_models'] = (
             model_qs.select_related('entity_version').order_by('-created_at')[:5]

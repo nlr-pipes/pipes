@@ -1,0 +1,82 @@
+# Single catalog model entry — IFAC family (ToolSchema)
+# Standalone — no project context required
+# Use with the IFAC active family selected; validates against ToolSchema,
+# not the default family's lighter-weight CatalogModelSchema.
+
+[[catalog_models]]
+catalog_schema = "ifac_catalog_model"
+schema_version = "1.0"
+name = "reeds"
+display_name = "ReEDS Capacity Expansion Model"
+description = "Regional Energy Deployment System (ReEDS) is a long-term capacity expansion model for the deployment of electric power technologies across the contiguous United States. It determines the least-cost mix of generation, storage, and transmission capacity to meet electricity demand under policy and resource constraints."
+type = "Capacity Expansion"
+prime_organization = "NLR"
+use_cases = ["resource_adequacy_planning", "long_term_capacity_expansion"]
+tags = ["capacity-expansion", "generation", "transmission"]
+source = "https://github.com/NLR/ReEDS-2.0"
+website = "https://www.nlr.gov/analysis/reeds"
+documentation = "https://www.nlr.gov/analysis/reeds"
+license_type = "BSD-3-Clause"
+software_type = "Open Source, Publicly Available Repository (OS-PAR)"
+programming_languages = ["Python", "GAMS"]
+assumptions = [
+  "Policy and resource constraints reflect currently enacted federal and state policy.",
+  "Transmission topology fixed at currently approved projects.",
+]
+features = ["least-cost capacity expansion", "transmission planning", "storage co-optimization"]
+
+[[catalog_models.expected_scenarios]]
+name = "high_solar_moderate_load"
+description = "High solar penetration with moderate electrification load growth."
+years = "2030-2050"
+
+[[catalog_models.expected_scenarios]]
+name = "low_solar_moderate_load"
+description = "Low solar penetration with moderate electrification load growth."
+years = "2030-2050"
+
+[catalog_models.maturity]
+software_license = false
+publication_history = true
+external_validation_documented = true
+application = true
+external_validation_via_usage = true
+input_output_interoperability = true
+data_accessibility_public = true
+data_accessibility_proprietary = false
+secure_for_sensitive_data_handling = true
+secure_independent_usage = true
+usability_via_GUI = false
+usability_via_CLI = true
+accessible_for_external_users = true
+support_available = true
+workflow_integration_list = ["dsgrid", "plexos"]
+
+[[catalog_models.teams]]
+organization = "NLR"
+role = "developer"
+contact = "reeds-support@nlr.gov"
+
+[[catalog_models.teams]]
+organization = "NLR"
+role = "maintainer"
+contact = "reeds-support@nlr.gov"
+
+[catalog_models.requirements]
+
+[[catalog_models.requirements.spatial]]
+name = "Zonal CONUS"
+extent = "contiguous United States"
+fidelity = "balancing area"
+
+[[catalog_models.requirements.temporal]]
+name = "Annual Multi-year"
+extent = "2026-2050"
+resolution = "annual"
+years = [2026, 2030, 2035, 2040, 2050]
+
+[[catalog_models.requirements.environment]]
+name = "HPC Environment"
+platform = "HPC"
+required_software = ["GAMS"]
+resources = "16 cores, 64 GB RAM"

@@ -15,7 +15,7 @@ temporal_resolution = "annual"
 model_years = [2026, 2030, 2035, 2040, 2050]
 
 [catalog_models.other]
-primary_contact = "reeds-support@nrel.gov"
-documentation_url = "https://www.nrel.gov/analysis/reeds"
+primary_contact = "reeds-support@nlr.gov"
+documentation_url = "https://www.nlr.gov/analysis/reeds"
 license = "open-source"
 language = "Python, GAMS"

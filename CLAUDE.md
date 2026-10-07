@@ -57,13 +57,31 @@ pipes/
 │   │   ├── local.py            # Development overrides (DEBUG=True, debug-toolbar)
 │   │   └── production.py       # Production overrides
 │   ├── urls.py                 # Root URL configuration
+│   ├── swagger.py              # drf-spectacular customisation: allowlist preprocessing hook (catalog endpoints only), APIKeyAuthenticationExtension (HTTP Bearer), remove_cookie_auth postprocessing hook
 │   │
 │   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; `sync_roles` command; access-left-sidebar.html
-│   ├── accounts/               # User model, login/logout/register views, email backend, InternalAuthBackend + CognitoAuthBackend; Cognito views: CognitoRegisterView (sign_up), CognitoRegisterConfirmView (confirm_sign_up + resend), CognitoPasswordChangeView, CognitoLogoutView; URL router functions dispatch to Cognito or Django view based on PIPES_AUTH_BACKEND at request time
-│   │   └── views/
-│   │       ├── cognito/        # CognitoRegisterView, CognitoRegisterConfirmView, CognitoPasswordChangeView, CognitoLogoutView
-│   │       └── internal/       # LogoutView, PasswordChangeView, RegisterView, RegisterConfirmView (LoginView stays at views/ root — shared by both backends)
-│   ├── catalog/                # CatalogItem (status: uncurated/in_curation/curated) + Catalog + CatalogGroup models; CatalogView at /catalog/; CatalogListView at /catalogs/; CatalogItemEditView at /catalog/models/<pk>/edit/ and /catalog/datasets/<pk>/edit/; catalog.css; catalog-list.html; catalog-item-edit.html; catalog-left-sidebar.html
+│   ├── accounts/               # User model, login/logout/register views, email backend, InternalAuthBackend + CognitoAuthBackend; Cognito views: CognitoRegisterView (sign_up), CognitoRegisterConfirmView (confirm_sign_up + resend), CognitoPasswordChangeView, CognitoLogoutView, CognitoForgotPasswordView (forgot_password), CognitoResetPasswordConfirmView (confirm_forgot_password + resend); PasswordResetView/PasswordResetDoneView/PasswordResetConfirmView/PasswordResetCompleteView (Django built-in password reset, uidb64+token email link); "Forgot password?" link on login page; URL router functions dispatch to Cognito or Django view based on PIPES_AUTH_BACKEND at request time
+│   ├── assistant/              # AI assistant: WebSocket consumer, LangChain agent, RBAC-scoped tools
+│   │   ├── backends/           # LLM backend factory (PIPES_ASSISTANT_BACKEND); azure_openai.py
+│   │   ├── consumers.py        # ChatbotWebsocketConsumer (AsyncWebsocketConsumer, LangChain 1.3 streaming)
+│   │   ├── views.py            # ChatbotView (TemplateView)
+│   │   ├── static/css/         # assistant.css (FAB, panel, message layout, thinking dots, resize handle)
+│   │   ├── templates/          # chatbot.html
+│   │   ├── tests/              # test_backends.py, test_tools.py, test_consumer.py
+│   │   ├── tools/              # myspace.py (search_projects, get_project_detail, get_project_run_detail, get_model_detail), catalog.py, docs.py, config.py (search_config_records)
+│   │   └── urls.py             # HTTP URL patterns
+│   ├── catalog/                # CatalogItem (status: uncurated/in_curation/curated) + Catalog + CatalogGroup models; CatalogView at /catalog/; CatalogListView at /catalogs/; CatalogItemEditView at /catalog/models/<pk>/edit/ and /catalog/datasets/<pk>/edit/; CatalogCommentAddView/EditView/DeleteView; catalog.css; catalog-list.html; catalog-item-edit.html; catalog-left-sidebar.html
+│   │   ├── apis/               # REST API views: CatalogListAPI, CatalogDetailAPI, CatalogItemListAPI, CatalogItemDetailAPI, CatalogItemsAPI (CatalogGroupsAPI disabled — no use case yet)
+│   │   ├── serializers.py      # DRF serializers for catalog API (CatalogListSerializer, CatalogDetailSerializer, CatalogGroupSerializer, CatalogItemSlimSerializer, CatalogItemFullSerializer)
+│   ├── comments/               # Generic Comment model; CommentPanelMixin + base Add/Edit/Delete views
+│   │   ├── migrations/         # 0001_initial, 0002_comment_updated_at
+│   │   ├── static/
+│   │   │   ├── css/comments.css   # shared comment styles (quote-btn, body rendering, edit toggle)
+│   │   │   └── js/comments.js     # initComments(), renderCommentBodies(), edit toggle, quote-reply
+│   │   ├── templates/comments/
+│   │   │   └── _panel.html     # shared panel partial used by config and catalog surfaces
+│   │   ├── tests/              # test_comment_edit.py — edit + IDOR regression tests
+│   │   └── views.py            # CommentPanelMixin, CommentAddBaseView, CommentEditBaseView, CommentDeleteBaseView
 │   ├── config/                 # ConfigRecord model; TOML/JSON/YAML intake; state machine (DRAFT→VALIDATED→SUBMITTED)
 │   │   ├── apis/               # REST: ConfigSubmitAPI, ConfigValidateAPI
 │   │   ├── templatetags/       # config_tags.py — kind_label filter
@@ -86,7 +104,7 @@ pipes/
 │   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_default_validator.py, test_set_family_view.py, test_sync_families.py
 │   │   ├── views/              # SetFamilyView only
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind) — dynamic validator loading via Family.validator
-│   ├── home/                   # Landing/home page
+│   ├── home/                   # Landing/home page; shared JS in static/js/: base.js (HTMX CSRF + marked init), left-sidebar.js (toggle + sortable docs menu), right-sidebar.js (toggle/resize/responsive collapse), assistant.js (FAB positioning + panel resize/geometry persistence); left sidebar header has fa-bars (pinned left, always visible, toggles) + fa-angles-left (far right, expanded only, collapses); right sidebar header has fa-angles-right (far left, expanded only, collapses) + fa-circle-question (pinned right via position:absolute, always visible, toggles)
 │   └── myspace/                # User personal dashboard; all project views, APIs, and templates
 │       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, PipelineMetadataAPI, ProjectRunLoadAPI, ProjectRunSaveAPI
 │       ├── static/css/         # myspace.css (includes .k-detail-table rules)
@@ -111,7 +129,7 @@ pipes/
 │   ├── package.json            # @xyflow/react, React 19, Webpack 5, elkjs
 │   └── webpack.config.js       # Entry: reactflow, projectPipeline, projectRunPipeline
 │
-├── example-data/               # Sample configs by entity kind: projects/, project-runs/, models/, model-runs/
+├── example-data/               # Sample configs by entity kind: projects/, project-runs/, models/, model-runs/, datasets/, tasks/, catalog-models/, catalog-datasets/ (catalog-models/ and catalog-datasets/ include both default-family and `_ifac` suffixed IFAC-family variants — IFAC validates catalog_model against ToolSchema and catalog_dataset against the IFAC CatalogDatasetSchema, both stricter than the default family's schemas)
 ├── scripts/                    # Utility scripts (e.g. cleanup_migrations.py)
 │
 └── static/                     # Project-level static files

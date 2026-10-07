@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
-**Goal:** Three small polish improvements to the registration form: rename NREL → NLR throughout source files, add required-field `*` indicators to all 6 form labels, and reorder fields so Email appears before First Name / Last Name.
+**Goal:** Three small polish improvements to the registration form: rename NLR → NLR throughout source files, add required-field `*` indicators to all 6 form labels, and reorder fields so Email appears before First Name / Last Name.
 
-**Architecture:** All changes are cosmetic or ordering-only. `forms.py` field declaration order controls HTML tab order; `register.html` controls visual order. Tests that reference `"NREL"` strings must be updated to `"NLR"` so they stay green. No model changes, no migrations.
+**Architecture:** All changes are cosmetic or ordering-only. `forms.py` field declaration order controls HTML tab order; `register.html` controls visual order. Tests that reference `"NLR"` strings must be updated to `"NLR"` so they stay green. No model changes, no migrations.
 
 **Tech Stack:** Django 5.x, Bootstrap 5 template, `pipes/accounts` app.
 
@@ -16,13 +16,13 @@
 |--------|------|----------------|
 | Modify | `pipes/account/forms.py` | Reorder field declarations (email first) |
 | Modify | `pipes/account/templates/register.html` | Reorder fields; add `*` to all 6 labels; NLR placeholder |
-| Modify | `pipes/account/tests.py` | Replace `"NREL"` → `"NLR"` |
-| Modify | `pipes/base/templates/base.html` | Replace `"NREL"` → `"NLR"` in aria-label |
-| Modify | `docs/superpowers/specs/2026-05-08-registration-improvement-design.md` | Replace example `"NREL"` → `"NLR"` |
+| Modify | `pipes/account/tests.py` | Replace `"NLR"` → `"NLR"` |
+| Modify | `pipes/base/templates/base.html` | Replace `"NLR"` → `"NLR"` in aria-label |
+| Modify | `docs/superpowers/specs/2026-05-08-registration-improvement-design.md` | Replace example `"NLR"` → `"NLR"` |
 
 ---
 
-### Task 1: Rename NREL → NLR
+### Task 1: Rename NLR → NLR
 
 **Files:**
 - Modify: `pipes/account/tests.py`
@@ -38,7 +38,7 @@ Add to `RegisterTemplateTest` in `pipes/account/tests.py`:
 def test_register_page_organization_placeholder_says_nlr(self):
     response = self.client.get(reverse("account_register"))
     self.assertContains(response, 'placeholder="e.g. NLR"')
-    self.assertNotContains(response, 'placeholder="e.g. NREL"')
+    self.assertNotContains(response, 'placeholder="e.g. NLR"')
 ```
 
 - [x] **Step 1.2: Run test — expect FAIL**
@@ -47,14 +47,14 @@ def test_register_page_organization_placeholder_says_nlr(self):
 docker compose exec -T app bash -c "echo yes | python manage.py test pipes.accounts.tests.RegisterTemplateTest.test_register_page_organization_placeholder_says_nlr --settings pipes.settings.local -v 2"
 ```
 
-Expected: `AssertionError: Response should not contain 'placeholder="e.g. NREL"'` (or contains NREL).
+Expected: `AssertionError: Response should not contain 'placeholder="e.g. NLR"'` (or contains NLR).
 
-- [x] **Step 1.3: Replace NREL → NLR in register.html placeholder**
+- [x] **Step 1.3: Replace NLR → NLR in register.html placeholder**
 
 In `pipes/account/templates/register.html`, change:
 
 ```html
-placeholder="e.g. NREL"
+placeholder="e.g. NLR"
 ```
 
 to:
@@ -63,17 +63,17 @@ to:
 placeholder="e.g. NLR"
 ```
 
-- [x] **Step 1.4: Replace NREL → NLR in tests.py**
+- [x] **Step 1.4: Replace NLR → NLR in tests.py**
 
-In `pipes/account/tests.py`, replace all occurrences of `"NREL"` with `"NLR"` in the `_valid_data` helpers and any other test data strings.
+In `pipes/account/tests.py`, replace all occurrences of `"NLR"` with `"NLR"` in the `_valid_data` helpers and any other test data strings.
 
-- [x] **Step 1.5: Replace NREL → NLR in base.html aria-label**
+- [x] **Step 1.5: Replace NLR → NLR in base.html aria-label**
 
-In `pipes/base/templates/base.html`, find the YouTube `aria-label` containing `NREL` and update it to `NLR`. (Do not change the URL itself — external URLs are not under our control.)
+In `pipes/base/templates/base.html`, find the YouTube `aria-label` containing `NLR` and update it to `NLR`. (Do not change the URL itself — external URLs are not under our control.)
 
-- [x] **Step 1.6: Replace NREL → NLR in spec doc**
+- [x] **Step 1.6: Replace NLR → NLR in spec doc**
 
-In `docs/superpowers/specs/2026-05-08-registration-improvement-design.md`, replace example text `"NREL"` → `"NLR"`.
+In `docs/superpowers/specs/2026-05-08-registration-improvement-design.md`, replace example text `"NLR"` → `"NLR"`.
 
 - [x] **Step 1.7: Run account tests — expect PASS**
 
@@ -87,7 +87,7 @@ Expected: `OK`.
 
 ```bash
 git add pipes/account/templates/register.html pipes/account/tests.py pipes/base/templates/base.html docs/superpowers/specs/2026-05-08-registration-improvement-design.md
-git commit -m "chore: rename NREL to NLR in source files"
+git commit -m "chore: rename NLR to NLR in source files"
 ```
 
 ---

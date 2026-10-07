@@ -5,7 +5,7 @@ from pipes.family.contrib.default.validators.ProjectValidator import ProjectVali
 from pipes.family.contrib.default.validators.ProjectRunValidator import ProjectRunValidator
 from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
 from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
-from pipes.family.contrib.default.schemas.project import ProjectSchemaV1
+from pipes.family.contrib.default.schemas.project import ProjectSchema
 
 
 class DefaultValidatorProjectTest(TestCase):
@@ -333,7 +333,7 @@ VALID_RUN = {
     'scheduled_end': '2024-06-30',
 }
 
-VALID_PROJECT_INSTANCE = ProjectSchemaV1(
+VALID_PROJECT_INSTANCE = ProjectSchema(
     name='testproj',
     owner={'first_name': 'Joe', 'last_name': 'Shmo', 'email': 'joe@example.com'},
     scheduled_start='2024-01-01',

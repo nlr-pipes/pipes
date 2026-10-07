@@ -50,12 +50,7 @@ class CatalogBrowseView(LoginRequiredMixin, View):
             q_lower = q.lower()
 
             def _matches(item):
-                meta = item.entity_version.metadata
-                return (
-                    q_lower in (meta.get('name') or '').lower()
-                    or q_lower in (meta.get('display_name') or '').lower()
-                    or q_lower in (meta.get('description') or '').lower()
-                )
+                return q_lower in str(item.entity_version.metadata).lower()
 
             groups_with_items = [
                 {'group': gd['group'], 'items': [i for i in gd['items'] if _matches(i)]}

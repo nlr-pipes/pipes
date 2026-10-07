@@ -17,6 +17,6 @@ python manage.py sync_families
 echo "Collecting static files..."
 python manage.py collectstatic --noinput --clear
 
-# Gunicorn server
-echo "Starting Gunicorn server..."
-gunicorn pipes.wsgi:application --bind 0.0.0.0:8000 --timeout 300 --workers 2
+# Uvicorn server with chatbot
+echo "Starting uvicorn server..."
+uvicorn pipes.asgi:application --host 0.0.0.0 --port 8000

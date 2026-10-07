@@ -22,12 +22,12 @@ tasks:
     logs: /projects/pipes/solar_integration/run_1_baseline/dsgrid/logs/temporal_aggregation.log
     notes: Used mean aggregation for demand; peak demand validated against EIA-930 actuals.
     assignee:
-      email: nadia.osei@nrel.gov
+      email: nadia.osei@nlr.gov
       first_name: Nadia
       last_name: Osei
-      organization: NREL
+      organization: NLR
     source_code:
-      location: https://github.com/NREL/dsgrid
+      location: https://github.com/NLR/dsgrid
       branch: main
       tag: v3.0.0
     input_parameters:
@@ -63,12 +63,12 @@ tasks:
       - wecc_demand_2025_baseline_plexos_ready
     logs: /projects/pipes/solar_integration/run_1_baseline/dsgrid/logs/spatial_mapping.log
     assignee:
-      email: nadia.osei@nrel.gov
+      email: nadia.osei@nlr.gov
       first_name: Nadia
       last_name: Osei
-      organization: NREL
+      organization: NLR
     source_code:
-      location: https://github.com/NREL/dsgrid
+      location: https://github.com/NLR/dsgrid
       branch: main
       tag: v3.0.0
     input_parameters:

@@ -48,7 +48,7 @@ The following views all read `self.request.session.get('active_family', 'default
 | `DiagramRecordListView` | `pipes/diagram/views/` | `DiagramRecord.family` |
 | `AccessRoleListView` | `pipes/access/views/` | `Entity` (family + kind='project') |
 
-The `kwargs={'family': 'default'}` URL kwarg is removed from the `project_list` URL pattern; the URL no longer carries a family parameter.
+The `project_list` URL pattern carries no `family` kwarg; family is read from the session.
 
 ### 4. Subnav selector widget
 
@@ -95,5 +95,4 @@ Registered in `pipes/family/urls.py`.
 - UI labels (breadcrumbs, page headings, sidebar nav items, empty-state messages) use `kind_labels` and `kind_labels_singular` throughout: project listing, all project sub-pages (overview, runs, run detail, pipeline, timeline, teams, team detail, models, model detail, access groups, access roles), MySpace dashboard, catalog sidebar, and the global access roles page — switching family updates all labels without individual template changes.
 - The active family persists for the duration of the browser session (Django's default session backend).
 - Adding a new contrib family (via `sync_families`) makes it immediately available in the selector without code changes.
-- The hardcoded `kwargs={'family': 'default'}` URL pattern is removed; URLs are cleaner.
 - Family is not per-device persistent — it resets to `default` on new sessions. Per-user DB persistence is deferred.

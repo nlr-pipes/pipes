@@ -1,7 +1,7 @@
 # ADR 0004 — Domain Entity Graph
 
 **Date:** 2026-05-20
-**Updated:** 2026-05-21, 2026-06-09, 2026-06-11 (×3), 2026-06-30
+**Updated:** 2026-05-21, 2026-06-09, 2026-06-11, 2026-06-30, 2026-10-07
 **Status:** Accepted
 
 ---
@@ -304,7 +304,7 @@ drawing edges between entities of known kinds.
 
 - `_contains` and labels 2–7 are created by the config submission path (both web and API). Labels 8–9
   (`person` relationships) are planned — `person` is currently embedded metadata in
-  `TeamSchemaV1.members` and `ProjectSchemaV1.owner`, not an Entity kind. When `person`
+  `TeamSchema.members` and `ProjectSchema.owner`, not an Entity kind. When `person`
   is introduced as an Entity kind in a future ADR, these two relationship types will be
   created by the submission path alongside the others.
 - The label vocabulary is a convention, not enforced by a DB constraint. Unknown labels
@@ -418,12 +418,12 @@ the Pydantic schema and validator class. All schemas and validators live under
 ```
 pipes/family/contrib/default/
     schemas/
-        project.py       # ProjectSchemaV1
-        project_run.py   # ProjectRunSchemaV1
-        model.py         # ModelSchemaV1
-        model_run.py     # ModelRunSchemaV1
-        dataset.py       # DatasetSchemaV1
-        team.py          # TeamSchemaV1
+        project.py       # ProjectSchema
+        project_run.py   # ProjectRunSchema
+        model.py         # ModelSchema
+        model_run.py     # ModelRunSchema
+        dataset.py       # DatasetSchema
+        team.py          # TeamSchema
     validators/
         DefaultValidator.py      # orchestrator (not a BaseValidator subclass)
         ProjectValidator.py
@@ -435,11 +435,11 @@ pipes/family/contrib/default/
 **Import path:**
 ```python
 # entity.family="default", entity.kind="project"
-from pipes.family.contrib.default.schemas.project import ProjectSchemaV1
-from pipes.family.contrib.default.schemas.project_run import ProjectRunSchemaV1
+from pipes.family.contrib.default.schemas.project import ProjectSchema
+from pipes.family.contrib.default.schemas.project_run import ProjectRunSchema
 
 # entity.family="ifac", entity.kind="use_case"
-from pipes.family.contrib.ifac.schemas.use_case import UseCaseSchemaV1
+from pipes.family.contrib.ifac.schemas.usecase import UseCaseSchema
 ```
 
 The `Family.validator` field on the `Family` DB model stores the Python dotted path to the
@@ -558,7 +558,7 @@ deletion of `SUBMITTED` records — see ADR 0005 §10.
 
 **Downstream inheritance:** Access bound to an `Entity` automatically covers all entities reachable via downstream CTE traversal from that entity. The access check for any entity is: "does the caller have a binding on this entity, or on any ancestor entity reachable upstream?"
 
-**Independent binding scopes:** `ConfigRecord` and `DiagramRecord` bindings are independent of `Entity` bindings. A user may have access to a config but not yet the entity it created (before submission), or access to an entity but not the diagram that rendered it.
+**Independent binding scopes:** `ConfigRecord` and `DiagramRecord` bindings are independent of `Entity` bindings. A user may have access to a config but not yet the entity it created (before submission), or access to an entity but not the diagram that rendered it. The one exception: for a `catalog_model`/`catalog_dataset` `ConfigRecord`, a `GroupResourceBinding` added or revoked on the record mirrors onto every `Entity` in `record.entities`, and vice versa — see ADR 0012 §7a.
 
 ### 12. Entity Deletion Rules
 

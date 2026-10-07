@@ -1,0 +1,107 @@
+/* Comment avatar */
+.comment-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0.03em;
+  user-select: none;
+  background: #adb5bd;
+}
+
+/* Comment quote-reply button */
+.comment-quote-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: #6c757d;
+  font-size: 0.7rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.comment-quote-btn__icon {
+  font-size: 0.65rem;
+  transition: transform 0.15s ease;
+}
+
+.comment-quote-btn__text {
+  white-space: nowrap;
+}
+
+.comment-quote-btn:hover {
+  color: #0079C2;
+  border-color: #0079C2;
+  background: #f0f6fc;
+}
+
+.comment-quote-btn:hover .comment-quote-btn__icon {
+  transform: translateX(-2px);
+}
+
+/* Comment body rendering */
+.comment-body {
+  word-break: break-word;
+  line-height: 1.6;
+}
+
+.comment-text-line {
+  display: block;
+  white-space: pre-wrap;
+}
+
+.comment-quote-author {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #6c757d;
+  margin-bottom: 4px;
+}
+
+.comment-quote-block {
+  margin: 6px 0;
+  border-left: 3px solid #adb5bd;
+  background: #f6f8fa;
+  border-radius: 6px;
+  padding: 6px 10px;
+  overflow-x: auto;
+}
+
+.comment-quote-block code {
+  display: block;
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.8rem;
+  color: #495057;
+  font-family: inherit;
+  line-height: 1.6;
+}
+
+.comment-quote-block code span {
+  display: block;
+  white-space: pre-wrap;
+}
+
+/* Inline edit state */
+.comment-edit {
+  display: none;
+}
+
+.comment--editing .comment-body {
+  display: none;
+}
+
+.comment--editing .comment-edit {
+  display: block;
+}

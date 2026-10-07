@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load pipes_tags %}
 
 {% block title %}Model Catalog | PIPES{% endblock title %}
 
@@ -42,7 +43,7 @@
         {% if active_type %}<input type="hidden" name="type" value="{{ active_type }}">{% endif %}
         <input type="hidden" name="view" value="{{ view_mode }}">
         <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
-          <input type="text" name="q" class="form-control" placeholder="Search…" value="{{ q }}">
+          <input type="text" name="q" class="form-control" placeholder="Search name, type, description, metadata…" value="{{ q }}">
           <button class="btn" style="border-color:#ced4da;background-color:#fff;" type="submit">
             <i class="fa-solid fa-magnifying-glass text-muted"></i>
           </button>
@@ -132,7 +133,7 @@
                   <span class="badge" style="font-size:0.65rem;background-color:#626D72;color:white;">Uncurated</span>
                 {% endif %}
               </td>
-              <td class="text-muted">{{ meta.description|default:"—"|truncatechars:80 }}</td>
+              <td class="text-muted">{{ meta.description|to_display_text|default:"—"|truncatechars:80 }}</td>
               <td class="text-muted">{{ entry.created_at|date:"Y-m-d" }}</td>
             </tr>
             {% endwith %}{% endwith %}
@@ -166,7 +167,7 @@
               {% endif %}
             </div>
             {% if meta.description %}
-              <div class="catalog-card-description">{{ meta.description }}</div>
+              <div class="catalog-card-description">{{ meta.description|to_display_text }}</div>
             {% endif %}
             <div class="mt-auto pt-2">
               {% if entry.status == 'curated' %}

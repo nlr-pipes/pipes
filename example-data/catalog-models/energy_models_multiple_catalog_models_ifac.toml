@@ -1,0 +1,165 @@
+# Multiple catalog model entries in a single config — IFAC family (ToolSchema)
+# Standalone — no project context required
+# Use with the IFAC active family selected; validates against ToolSchema,
+# not the default family's lighter-weight CatalogModelSchema.
+
+[[catalog_models]]
+catalog_schema = "ifac_catalog_model"
+schema_version = "1.0"
+name = "dsgrid"
+display_name = "dsgrid Demand-Side Grid Model"
+description = "Demand-side grid model that produces high-resolution hourly electricity load profiles by sector and geography. Supports scenario analysis for electrification, efficiency, and demand flexibility across residential, commercial, and industrial end uses."
+type = "Energy Demand"
+prime_organization = "NLR"
+use_cases = ["demand_forecasting", "electrification_impact_analysis"]
+source = "https://github.com/NLR/dsgrid"
+programming_languages = ["Python"]
+license_type = "BSD-3-Clause"
+
+[[catalog_models.expected_scenarios]]
+name = "moderate_electrification"
+description = "Moderate electrification growth across all end-use sectors."
+years = "2025-2035"
+
+[catalog_models.maturity]
+software_license = false
+publication_history = true
+external_validation_documented = true
+application = true
+external_validation_via_usage = true
+input_output_interoperability = true
+data_accessibility_public = true
+data_accessibility_proprietary = false
+secure_for_sensitive_data_handling = true
+secure_independent_usage = true
+usability_via_GUI = false
+usability_via_CLI = true
+accessible_for_external_users = true
+support_available = true
+workflow_integration_list = ["reeds", "plexos"]
+
+[[catalog_models.teams]]
+organization = "NLR"
+role = "developer"
+contact = "dsgrid@nlr.gov"
+
+[catalog_models.requirements]
+
+[[catalog_models.requirements.spatial]]
+name = "Zonal WECC"
+extent = "WECC"
+fidelity = "balancing area"
+
+[[catalog_models.requirements.temporal]]
+name = "Hourly Multi-year"
+extent = "2025-2035"
+resolution = "hourly"
+years = [2025, 2030, 2035]
+
+
+[[catalog_models]]
+catalog_schema = "ifac_catalog_model"
+schema_version = "1.0"
+name = "plexos"
+display_name = "PLEXOS Production Cost Model"
+description = "PLEXOS is a production cost simulation model that dispatches generation resources to meet hourly electricity demand at least cost, subject to transmission, fuel, and operational constraints. Used for short-run operational analysis and market simulation."
+type = "Production Cost"
+prime_organization = "Energy Exemplar"
+use_cases = ["production_cost_simulation", "market_simulation"]
+source = "https://www.energyexemplar.com/plexos"
+programming_languages = ["C#"]
+license_type = "Proprietary"
+
+[[catalog_models.expected_scenarios]]
+name = "moderate_electrification"
+description = "Moderate electrification growth across all end-use sectors."
+years = "2025-2030"
+
+[catalog_models.maturity]
+software_license = true
+publication_history = true
+external_validation_documented = true
+application = true
+external_validation_via_usage = true
+input_output_interoperability = true
+data_accessibility_public = false
+data_accessibility_proprietary = true
+secure_for_sensitive_data_handling = true
+secure_independent_usage = false
+usability_via_GUI = true
+usability_via_CLI = true
+accessible_for_external_users = false
+support_available = true
+workflow_integration_list = ["dsgrid", "reeds"]
+
+[[catalog_models.teams]]
+organization = "Energy Exemplar"
+role = "developer"
+contact = "plexos-team@nlr.gov"
+
+[catalog_models.requirements]
+
+[[catalog_models.requirements.spatial]]
+name = "Zonal WECC"
+extent = "WECC"
+fidelity = "balancing area"
+
+[[catalog_models.requirements.temporal]]
+name = "Hourly Multi-year"
+extent = "2025-2030"
+resolution = "hourly"
+years = [2025, 2030]
+
+
+[[catalog_models]]
+catalog_schema = "ifac_catalog_model"
+schema_version = "1.0"
+name = "tempo"
+display_name = "TEMPO Transportation Energy Model"
+description = "Transportation Energy & Mobility Pathway Options (TEMPO) model simulates vehicle stock turnover, travel demand, and energy consumption across light-, medium-, and heavy-duty sectors. Provides flexible load profiles for grid integration studies."
+type = "Transportation Demand"
+prime_organization = "NLR"
+use_cases = ["transportation_electrification", "grid_integration_studies"]
+source = "https://www.nlr.gov/transportation/tempo.html"
+programming_languages = ["Python"]
+license_type = "BSD-3-Clause"
+
+[[catalog_models.expected_scenarios]]
+name = "moderate_electrification_managed_charging"
+description = "Moderate vehicle electrification with managed EV charging."
+years = "2025-2050"
+
+[catalog_models.maturity]
+software_license = false
+publication_history = true
+external_validation_documented = false
+application = true
+external_validation_via_usage = false
+input_output_interoperability = true
+data_accessibility_public = true
+data_accessibility_proprietary = false
+secure_for_sensitive_data_handling = true
+secure_independent_usage = true
+usability_via_GUI = false
+usability_via_CLI = true
+accessible_for_external_users = true
+support_available = true
+workflow_integration_list = ["dsgrid"]
+
+[[catalog_models.teams]]
+organization = "NLR"
+role = "developer"
+contact = "tempo@nlr.gov"
+
+[catalog_models.requirements]
+
+[[catalog_models.requirements.spatial]]
+name = "Zonal CONUS"
+extent = "contiguous United States"
+fidelity = "census division"
+
+[[catalog_models.requirements.temporal]]
+name = "Annual with Hourly Charging Profiles"
+extent = "2025-2050"
+resolution = "annual with hourly charging profiles"
+years = [2025, 2030, 2035, 2040, 2050]

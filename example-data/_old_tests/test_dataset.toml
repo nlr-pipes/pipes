@@ -18,13 +18,13 @@
       v2.1 has fixed cld to RS node allocations
   """
   comments = "long_format with scenario_year for each scenario and year"
-  resource_url = "https://api.hpc.nrel.gov/esif/docs/repo.html"
+  resource_url = "https://api.hpc.nlr.gov/esif/docs/repo.html"
   geographic_extent = "RS-A"
 
   [dataset.location]
     system = "ESIFRepoAPI"
-    description = "API docs can be found here https://api.hpc.nrel.gov/esif/docs/repo.html"
-    url = "https://esif.hpc.nrel.gov/esif/api/repo/files"
+    description = "API docs can be found here https://api.hpc.nlr.gov/esif/docs/repo.html"
+    url = "https://esif.hpc.nlr.gov/esif/api/repo/files"
     project = "1d3562e0-2a60-4e0a-9496-1032ee4b7db6"
     dataset = "7732b2af-f8fa-48c4-a0d9-a618ca3c374f"
     keyword = ""
@@ -36,7 +36,7 @@
     username = "mmooney"
     first_name = "Meghan"
     last_name = "Mooney"
-    email = "Meghan.Mooney@nrel.gov"
+    email = "Meghan.Mooney@nlr.gov"
 
   [dataset.source_code] # source code related to data
     location = "https://github.com/NLR/mycode/"  # e.g. github url

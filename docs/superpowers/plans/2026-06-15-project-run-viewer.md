@@ -403,7 +403,7 @@ scheduled_end = "2024-12-31"
 first_name = "Alice"
 last_name = "Smith"
 email = "alice@example.com"
-organization = "NREL"
+organization = "NLR"
 
 [[project_runs]]
 name = "Run1"

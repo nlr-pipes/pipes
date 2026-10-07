@@ -6,6 +6,7 @@ from django.views import View
 from pipes.access.utils import collaborators_context, user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
 from pipes.catalog.utils import get_visible_catalog_items, get_visible_catalogs
+from pipes.catalog.views.CatalogCommentAddView import _catalog_comments_context
 
 
 class CatalogDetailView(LoginRequiredMixin, View):
@@ -70,4 +71,5 @@ class CatalogDetailView(LoginRequiredMixin, View):
             add_url_name='catalog_access_group_add',
             revoke_url_name='catalog_access_group_revoke',
         ))
+        ctx.update(_catalog_comments_context(catalog, request.user))
         return render(request, 'catalog-detail.html', ctx)

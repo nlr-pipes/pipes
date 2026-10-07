@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load pipes_tags %}
 
 {% block title %}{{ run_meta.name|default:run_entity.name }} — PIPES{% endblock %}
 
@@ -127,7 +128,7 @@
         <tr>
           <td class="text-muted">Source Code</td>
           <td class="small">
-            {% if run_meta.source_code.repo %}<div>Repo: <a href="{{ run_meta.source_code.repo }}" target="_blank" rel="noopener">{{ run_meta.source_code.repo }}</a></div>{% endif %}
+            {% if run_meta.source_code.repo %}<div>Repo: <a href="{{ run_meta.source_code.repo }}" target="_blank" rel="noopener noreferrer">{{ run_meta.source_code.repo }}</a></div>{% endif %}
             {% if run_meta.source_code.branch %}<div>Branch: <code>{{ run_meta.source_code.branch }}</code></div>{% endif %}
             {% if run_meta.source_code.commit %}<div>Commit: <code>{{ run_meta.source_code.commit }}</code></div>{% endif %}
           </td>
@@ -137,7 +138,7 @@
         <tr>
           <td class="text-muted">Config</td>
           <td class="small">
-            {% for k, v in run_meta.config.items %}<div><span class="text-muted">{{ k }}:</span> {{ v }}</div>{% endfor %}
+            {% for k, v in run_meta.config.items %}<div><span class="text-muted">{{ k|pretty_key }}:</span> {{ v|nested_value }}</div>{% endfor %}
           </td>
         </tr>
         {% endif %}
@@ -145,7 +146,7 @@
         <tr>
           <td class="text-muted">Env Deps</td>
           <td class="small">
-            {% for k, v in run_meta.env_deps.items %}<div><span class="text-muted">{{ k }}:</span> {{ v }}</div>{% endfor %}
+            {% for k, v in run_meta.env_deps.items %}<div><span class="text-muted">{{ k|pretty_key }}:</span> {{ v|nested_value }}</div>{% endfor %}
           </td>
         </tr>
         {% endif %}

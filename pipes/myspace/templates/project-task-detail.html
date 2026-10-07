@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load pipes_tags %}
 
 {% block title %}{{ task_meta.name|default:task_entity.name }} — PIPES{% endblock %}
 
@@ -127,7 +128,7 @@
         <tr>
           <td class="text-muted">Source Code</td>
           <td class="small">
-            {% if task_meta.source_code.location %}<div>Location: <a href="{{ task_meta.source_code.location }}" target="_blank" rel="noopener">{{ task_meta.source_code.location }}</a></div>{% endif %}
+            {% if task_meta.source_code.location %}<div>Location: <a href="{{ task_meta.source_code.location }}" target="_blank" rel="noopener noreferrer">{{ task_meta.source_code.location }}</a></div>{% endif %}
             {% if task_meta.source_code.branch %}<div>Branch: <code>{{ task_meta.source_code.branch }}</code></div>{% endif %}
             {% if task_meta.source_code.tag %}<div>Tag: <code>{{ task_meta.source_code.tag }}</code></div>{% endif %}
           </td>
@@ -143,7 +144,7 @@
         <tr>
           <td class="text-muted">Input Parameters</td>
           <td class="small">
-            {% for k, v in task_meta.input_parameters.items %}<div><span class="text-muted">{{ k }}:</span> {{ v }}</div>{% endfor %}
+            {% for k, v in task_meta.input_parameters.items %}<div><span class="text-muted">{{ k|pretty_key }}:</span> {{ v|nested_value }}</div>{% endfor %}
           </td>
         </tr>
         {% endif %}
@@ -151,7 +152,7 @@
         <tr>
           <td class="text-muted">Output Values</td>
           <td class="small">
-            {% for k, v in task_meta.output_values.items %}<div><span class="text-muted">{{ k }}:</span> {{ v }}</div>{% endfor %}
+            {% for k, v in task_meta.output_values.items %}<div><span class="text-muted">{{ k|pretty_key }}:</span> {{ v|nested_value }}</div>{% endfor %}
           </td>
         </tr>
         {% endif %}

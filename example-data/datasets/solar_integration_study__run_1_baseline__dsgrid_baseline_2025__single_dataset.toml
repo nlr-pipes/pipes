@@ -12,12 +12,12 @@ data_format = "parquet"
 scenarios = ["low_solar_moderate_load"]
 
 [datasets.registration_author]
-email = "nadia.osei@nrel.gov"
+email = "nadia.osei@nlr.gov"
 first_name = "Nadia"
 last_name = "Osei"
 
 [datasets.source_code]
-location = "https://github.com/NREL/dsgrid"
+location = "https://github.com/NLR/dsgrid"
 branch = "main"
 tag = "v3.0.0"
 

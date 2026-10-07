@@ -2,18 +2,22 @@ from django.conf import settings
 from django.urls import include, path
 from django.contrib import admin
 
-from drf_spectacular.views import SpectacularRedocView, SpectacularAPIView
+from drf_spectacular.views import SpectacularSwaggerView, SpectacularAPIView
 
 from wagtail.admin import urls as wagtailadmin_urls
 from wagtail import urls as wagtail_urls
 from wagtail.documents import urls as wagtaildocs_urls
 
+from pipes.health import health_check
+
 apipatterns = [
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path("api/docs/", SpectacularRedocView.as_view(url_name="schema"), name="api_docs"),
+    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="api_docs"),
 ]
 
 urlpatterns = [
+    # Health check (must be first - no auth, no CSRF)
+    path("health/", health_check, name="health_check"),
     # Built-in paths
     path("wagtailadmin/", include(wagtailadmin_urls)),
     path("djangoadmin/", admin.site.urls),
@@ -24,6 +28,8 @@ urlpatterns = [
     path("", include("pipes.myspace.urls")),
     path("", include("pipes.access.urls")),
     path("", include("pipes.accounts.urls")),
+    ##
+    path("", include("pipes.assistant.urls")),
     ##
     path("", include("pipes.catalog.urls")),
     ##

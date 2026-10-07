@@ -21,7 +21,7 @@
                 <i class="fa-solid fa-circle-exclamation me-1"></i>{{ login_error }}
               </p>
             {% endif %}
-            <form method="post">
+            <form method="post" autocomplete="off">
               {% csrf_token %}
               <div class="mb-3">
                 <label for="username" class="form-label">
@@ -33,13 +33,16 @@
                 <label for="password" class="form-label">
                   Password
                 </label>
-                <input type="password" class="form-control" id="password" name="password" required />
+                <input type="password" class="form-control" id="password" name="password" autocomplete="off" required />
               </div>
               <button type="submit" class="btn w-100" style="background-color: #0079c2; color: white;">
                 Login
               </button>
               <div class="text-center mt-3">
                 <small>Don't have an account? <a href="{% url 'account_register' %}">Register</a></small>
+              </div>
+              <div class="text-center mt-2">
+                <small><a href="{% url 'account_password_reset' %}">Forgot password?</a></small>
               </div>
             </form>
           </div>

@@ -1,11 +1,11 @@
 from pipes.family.common.validators import BaseValidator
-from pipes.family.contrib.default.schemas.project import ProjectSchemaV1
+from pipes.family.contrib.default.schemas.project import ProjectSchema
 
 __all__ = ['ProjectValidator']
 
 
 class ProjectValidator(BaseValidator):
-    SCHEMA_CLASS = ProjectSchemaV1
+    SCHEMA_CLASS = ProjectSchema
 
     def _validate_dates_ordered(self):
         if self.instance.scheduled_start >= self.instance.scheduled_end:

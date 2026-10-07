@@ -12,12 +12,12 @@ data_format = "parquet"
 scenarios = ["low_solar_moderate_load"]
 
 [datasets.registration_author]
-email = "dana.park@nrel.gov"
+email = "dana.park@nlr.gov"
 first_name = "Dana"
 last_name = "Park"
 
 [datasets.source_code]
-location = "https://gitlab.nrel.gov/plexos/wecc-baseline"
+location = "https://gitlab.nlr.gov/plexos/wecc-baseline"
 branch = "release/2025"
 
 [datasets.location]
@@ -42,12 +42,12 @@ data_format = "csv"
 scenarios = ["low_solar_moderate_load"]
 
 [datasets.registration_author]
-email = "dana.park@nrel.gov"
+email = "dana.park@nlr.gov"
 first_name = "Dana"
 last_name = "Park"
 
 [datasets.source_code]
-location = "https://gitlab.nrel.gov/plexos/wecc-baseline"
+location = "https://gitlab.nlr.gov/plexos/wecc-baseline"
 branch = "release/2025"
 
 [datasets.location]
@@ -72,12 +72,12 @@ data_format = "csv"
 scenarios = ["low_solar_moderate_load"]
 
 [datasets.registration_author]
-email = "wei.zhang@nrel.gov"
+email = "wei.zhang@nlr.gov"
 first_name = "Wei"
 last_name = "Zhang"
 
 [datasets.source_code]
-location = "https://gitlab.nrel.gov/plexos/wecc-baseline"
+location = "https://gitlab.nlr.gov/plexos/wecc-baseline"
 branch = "release/2025"
 
 [datasets.location]

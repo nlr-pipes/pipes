@@ -16,15 +16,15 @@
         "wecc_dispatch_plots_2025_baseline"
       ],
       "logs": "/projects/pipes/solar_integration/run_1_baseline/plexos/logs/dispatch_viz.log",
-      "notes": "Used matplotlib 3.8 with NREL color palette. PDFs archived to SharePoint.",
+      "notes": "Used matplotlib 3.8 with NLR color palette. PDFs archived to SharePoint.",
       "assignee": {
-        "email": "priya.sharma@nrel.gov",
+        "email": "priya.sharma@nlr.gov",
         "first_name": "Priya",
         "last_name": "Sharma",
-        "organization": "NREL"
+        "organization": "NLR"
       },
       "source_code": {
-        "location": "https://github.com/NREL/pipes-scripts",
+        "location": "https://github.com/NLR/pipes-scripts",
         "branch": "main",
         "tag": "v1.2.0"
       },
@@ -73,13 +73,13 @@
       ],
       "logs": "/projects/pipes/solar_integration/run_1_baseline/plexos/logs/curtailment_analysis.log",
       "assignee": {
-        "email": "priya.sharma@nrel.gov",
+        "email": "priya.sharma@nlr.gov",
         "first_name": "Priya",
         "last_name": "Sharma",
-        "organization": "NREL"
+        "organization": "NLR"
       },
       "source_code": {
-        "location": "https://github.com/NREL/pipes-scripts",
+        "location": "https://github.com/NLR/pipes-scripts",
         "branch": "main",
         "tag": "v1.2.0"
       },
@@ -125,13 +125,13 @@
         "wecc_lmp_heatmaps_2025_baseline"
       ],
       "assignee": {
-        "email": "priya.sharma@nrel.gov",
+        "email": "priya.sharma@nlr.gov",
         "first_name": "Priya",
         "last_name": "Sharma",
-        "organization": "NREL"
+        "organization": "NLR"
       },
       "source_code": {
-        "location": "https://github.com/NREL/pipes-scripts",
+        "location": "https://github.com/NLR/pipes-scripts",
         "branch": "main",
         "tag": "v1.2.0"
       },

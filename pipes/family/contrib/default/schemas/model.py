@@ -4,7 +4,7 @@ from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pipes.family.common.utils import parse_datetime
 
-__all__ = ["ModelSchemaV1", "ScenarioMapping", "ModelHandoff", "ModelTopology"]
+__all__ = ["ModelSchema", "ScenarioMapping", "ModelHandoff", "ModelTopology"]
 
 
 class ScenarioMapping(BaseModel):
@@ -57,7 +57,7 @@ class ModelTopology(BaseModel):
     handoffs: list[ModelHandoff] = Field(title="handoffs", default=[], description="List of data handoffs")
 
 
-class ModelSchemaV1(BaseModel):
+class ModelSchema(BaseModel):
     """Model schema."""
 
     name: str = Field(title="model", min_length=1, description="the model name")

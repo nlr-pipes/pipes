@@ -1,7 +1,7 @@
 # ADR 0007 — Default Family
 
 **Date:** 2026-06-04
-**Updated:** 2026-06-09, 2026-06-11 (×6), 2026-06-16 (×3), 2026-06-17, 2026-06-24, 2026-07-02 (×2)
+**Updated:** 2026-06-09, 2026-06-11, 2026-06-16, 2026-06-17, 2026-06-24, 2026-07-02, 2026-07-29, 2026-10-07
 **Status:** Accepted
 
 ---
@@ -104,8 +104,7 @@ Both links use blue `#0079C2` with underline decoration.
 
 #### Search
 
-`?q=` filters case-insensitively across `versions__metadata__name`, `title`,
-`owner__first_name`, `owner__last_name` (OR'd, `.distinct()`).
+`?q=` filters case-insensitively across `Entity.name` and the entire `versions__metadata` JSONField cast to text (`Q(name__icontains=q) | Q(versions__metadata__icontains=q)`, `.distinct()`). This matches any field in the metadata blob — name, title, description, owner, assumptions, scenarios, etc.
 
 ---
 
@@ -288,7 +287,7 @@ RBAC: Viewer (min_level=1).
 
 **Model Detail:** `GET /project/<project_pk>/models/<model_pk>/` — `pipes.myspace.views.ProjectModelDetailView`,
 template `project-model-detail.html`, URL name `project_model_detail`. Shows all
-`ModelSchemaV1` fields plus Modeling Team (linked to team detail if affiliated team exists) and
+`ModelSchema` fields plus Modeling Team (linked to team detail if affiliated team exists) and
 Affiliated Team section. Security: model scoped via `downstream(project).filter(kind='model')`.
 RBAC: Viewer (min_level=1) on the project. Header: "+ [Model Run]" dropdown (Contributor+, `is_contributor`)
 and "Actions" (Delete [Model], Admin only, `is_admin`). Delete modal rendered only when `is_admin` is true.
@@ -311,11 +310,11 @@ an inline datasets table (Kind/Name/Version/Format/Description) fetched via dire
 relationships (`run.outgoing_relationships.filter(label='produced')`). Header has "+ [Dataset]"
 dropdown (Contributor+, `is_contributor`) and Actions / Delete (Admin only, `is_admin`). Delete modal
 rendered only when `is_admin`. Context flags `is_contributor` and `is_admin` set by view.
-`DatasetValidator` wraps `DatasetSchemaV1`; `DefaultValidator` dispatches on
+`DatasetValidator` wraps `DatasetSchema`; `DefaultValidator` dispatches on
 `kind='dataset'` requiring `context['model_run']`; dataset entities linked via `produced`.
 
 **Model Run Detail:** `GET /project/<project_pk>/models/<model_pk>/runs/<run_pk>/` — `pipes.myspace.views.ProjectModelRunDetailView`,
-URL name `project_model_run_detail`. Shows all `ModelRunSchemaV1` fields (name, version,
+URL name `project_model_run_detail`. Shows all `ModelRunSchema` fields (name, version,
 description, notes, assumptions, source_code, config, env_deps). Actions dropdown with Delete.
 Run scoped via direct `performs` relationship (`model.outgoing_relationships.filter(label='performs')`),
 not `downstream()`. RBAC: Viewer (min_level=1) on project.
@@ -334,7 +333,7 @@ then all descendant entities then the model itself inside `transaction.atomic()`
 **Dataset List:** `GET /project/<pk>/datasets/` — `pipes.myspace.views.ProjectDatasetListView`,
 URL name `project_dataset_list`. Fetches project with `family=active_session_family` (404 if family mismatch), then lists datasets via `downstream(project).filter(kind='dataset')`. Resolves each dataset's ancestry (model_run, model, project_run) via four bulk queries (`produced`→`performs`→`requires`). Table: Kind/Name/Version/Format/ProjectRun/Model/ModelRun/Created. Name links to `project_dataset_detail` (requires all 5 ancestry PKs). Left sidebar Datasets item active on both list and detail URL names. RBAC: Viewer (min_level=1).
 
-**Dataset Detail:** `GET /project/<project_pk>/runs/<run_pk>/models/<model_pk>/model-runs/<model_run_pk>/datasets/<ds_pk>/` — `pipes.myspace.views.ProjectDatasetDetailView`, URL name `project_dataset_detail`. Loads full ancestry chain from URL kwargs. Shows all `DatasetSchemaV1` fields (name, version, format, author, source_code, location, temporal_info, spatial_info, scenarios, etc.) plus context table linking back to project_run/model/model_run. Header has "+ Tasks" dropdown (Contributor+, `is_contributor`) and Actions dropdown with Delete (Admin only, `is_admin`). Inline tasks table at the bottom shows tasks linked via `dataset --used--> task` (Name/Label/Status/Created, links to `project_task_detail`). RBAC: Viewer (min_level=1); `is_contributor` = min_level=2, `is_admin` = min_level=4 on project.
+**Dataset Detail:** `GET /project/<project_pk>/runs/<run_pk>/models/<model_pk>/model-runs/<model_run_pk>/datasets/<ds_pk>/` — `pipes.myspace.views.ProjectDatasetDetailView`, URL name `project_dataset_detail`. Loads full ancestry chain from URL kwargs. Shows all `DatasetSchema` fields (name, version, format, author, source_code, location, temporal_info, spatial_info, scenarios, etc.) plus context table linking back to project_run/model/model_run. Header has "+ Tasks" dropdown (Contributor+, `is_contributor`) and Actions dropdown with Delete (Admin only, `is_admin`). Inline tasks table at the bottom shows tasks linked via `dataset --used--> task` (Name/Label/Status/Created, links to `project_task_detail`). RBAC: Viewer (min_level=1); `is_contributor` = min_level=2, `is_admin` = min_level=4 on project.
 
 **Dataset entity family:** Dataset entities are created with `family=anchor_model_run.family` (not the config record's family) to ensure the dataset inherits the same family as its parent entities, keeping family-scoped queries consistent.
 
@@ -342,11 +341,11 @@ URL name `project_dataset_list`. Fetches project with `family=active_session_fam
 
 **Task List:** `GET /project/<pk>/tasks/` — `pipes.myspace.views.ProjectTaskListView`, URL name `project_task_list`. Fetches project with `family=active_session_family` (404 if family mismatch), then lists tasks via `downstream(project).filter(kind='task')`. Resolves each task's ancestry (dataset, model_run, model, project_run) via five bulk queries (`used`→`produced`→`performs`→`requires`). Table: Kind/Name/Label/Status/Dataset/ModelRun/Model/ProjectRun/Created. Status rendered as colored badge (SUCCESS=green, RUNNING=blue, PENDING=yellow, FAILURE=red). Left sidebar Tasks item active on both list and detail URL names. RBAC: Viewer (min_level=1).
 
-**Task Detail:** `GET /project/<project_pk>/tasks/<task_pk>/` — `pipes.myspace.views.ProjectTaskDetailView`, URL name `project_task_detail`. Short 2-pk URL — ancestry (dataset, model_run, model, project_run) resolved at query time by walking up the `used`/`produced`/`performs`/`requires` chain. IDOR guard: task verified via `downstream(project).filter(kind='task')`. Shows all `Task` schema fields (name, label, status, description, assignee, scheduled dates, completion date, source_code, input/output datasets, input parameters, output values, logs, notes, steps). Context table links to dataset/model_run/model/project_run detail pages. Actions dropdown (Editor+, min_level=3) with Delete modal. RBAC: Viewer (min_level=1); `can_delete` = min_level=3 on project.
+**Task Detail:** `GET /project/<project_pk>/tasks/<task_pk>/` — `pipes.myspace.views.ProjectTaskDetailView`, URL name `project_task_detail`. Short 2-pk URL — ancestry (dataset, model_run, model, project_run) resolved at query time by walking up the `used`/`produced`/`performs`/`requires` chain. IDOR guard: task verified via `downstream(project).filter(kind='task')`. Shows all `TaskSchema` fields (name, label, status, description, assignee, scheduled dates, completion date, source_code, input/output datasets, input parameters, output values, logs, notes, steps). Context table links to dataset/model_run/model/project_run detail pages. Actions dropdown (Editor+, min_level=3) with Delete modal. RBAC: Viewer (min_level=1); `can_delete` = min_level=3 on project.
 
 **Task Delete:** `POST /project/<project_pk>/tasks/<task_pk>/delete/` — `pipes.myspace.views.ProjectTaskDeleteView`, URL name `project_task_delete`. Editor+ (min_level=3) on project — intentionally more permissive than other entity deletes (Admin/4) since tasks are leaf-node workflow metadata. IDOR guard via `downstream(project)`. Tasks are leaf nodes: deletes entity + `Q(source=task)|Q(target=task)` relationships only, no `downstream()` walk needed. Redirects to `project_task_list`.
 
-**Task config intake:** `TaskValidator` wraps `Task` schema via `BaseValidator`. `DefaultValidator` dispatches on `kind='task'` requiring `context['dataset']`. Config submit path creates task entities linked to the anchor dataset via `dataset --used--> task`. Config create/update ancestry walk uses `('used', 'dataset')` for task→dataset parent lookup.
+**Task config intake:** `TaskValidator` wraps `TaskSchema` via `BaseValidator`. `DefaultValidator` dispatches on `kind='task'` requiring `context['dataset']`. Config submit path creates task entities linked to the anchor dataset via `dataset --used--> task`. Config create/update ancestry walk uses `('used', 'dataset')` for task→dataset parent lookup.
 
 **Project Access Groups:** `GET /project/<pk>/groups/` — `ProjectAccessGroupListView`, URL name `project_access_group_list`. Lists all `GroupResourceBinding`s for the project with their full member lists (bulk-fetched). Table: Group (rowspan) | Member email | Name | Role badge. RBAC: Viewer (min_level=1).
 

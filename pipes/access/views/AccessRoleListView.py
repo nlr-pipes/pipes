@@ -31,14 +31,25 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
             groups = self._build_catalog_roles(user)
             if q:
                 q_lower = q.lower()
-                groups = [g for g in groups if q_lower in g['catalog'].name.lower()]
+                groups = [
+                    g for g in groups
+                    if q_lower in g['catalog'].name.lower()
+                    or q_lower in (g['catalog'].description or '').lower()
+                ]
             ctx['catalog_role_groups'] = groups
         else:
             family = self.request.session.get('active_family', 'default')
             groups = self._build_project_roles(user, family)
             if q:
                 q_lower = q.lower()
-                groups = [g for g in groups if q_lower in g['project'].name.lower()]
+                groups = [
+                    g for g in groups
+                    if q_lower in g['project'].name.lower()
+                    or q_lower in (
+                        (g['project'].current_version.metadata.get('description') or '')
+                        if g['project'].current_version else ''
+                    ).lower()
+                ]
             ctx['project_groups'] = groups
 
         return ctx

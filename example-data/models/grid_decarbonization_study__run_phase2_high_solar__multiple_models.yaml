@@ -35,7 +35,7 @@ project_runs:
       scheduled_end: "2026-03-31"
       assumptions:
         - "Long-duration storage eligible for deployment in all high-solar scenarios."
-        - Solar costs follow NREL ATB 2024 moderate trajectory.
+        - Solar costs follow NLR ATB 2024 moderate trajectory.
       expected_scenarios:
         - wecc_high_solar_mod
         - wecc_high_solar_high

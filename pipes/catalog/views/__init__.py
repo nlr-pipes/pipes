@@ -18,3 +18,6 @@ from .CatalogUpdateView import CatalogUpdateView
 from .CatalogDeleteView import CatalogDeleteView
 from .CatalogBrowseView import CatalogBrowseView
 from .CatalogItemEditView import CatalogItemEditView
+from .CatalogCommentAddView import CatalogCommentAddView
+from .CatalogCommentDeleteView import CatalogCommentDeleteView
+from .CatalogCommentEditView import CatalogCommentEditView

@@ -11,7 +11,7 @@ model_runs:
       - "No demand flexibility modeled in baseline run."
     notes: "Final model in baseline pipeline — outputs feed into Phase 1 reporting."
     source_code:
-      repo: "https://gitlab.nrel.gov/plexos/wecc-baseline"
+      repo: "https://gitlab.nlr.gov/plexos/wecc-baseline"
       branch: "release/2025"
       commit: "f1c88a4"
     config:

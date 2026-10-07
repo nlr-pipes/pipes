@@ -36,9 +36,16 @@ def user_has_role_on_object(user, obj, min_level):
 
 
 def user_level_in_group(user, group):
-    """Return the user's role level in the group, or 0 if not a member."""
+    """Return the user's role level in the group, or 0 if not a member.
+
+    Superusers get an implicit Admin (level 4) on every group, regardless
+    of membership — mirrors the "superuser sees/manages everything" rule
+    applied elsewhere (e.g. catalogs in AccessRoleListView).
+    """
     if not getattr(user, 'pk', None):
         return 0
+    if getattr(user, 'is_superuser', False):
+        return 4
     membership = GroupMembership.objects.filter(
         user=user, group=group
     ).select_related('role').first()
@@ -64,7 +71,7 @@ def collaborators_context(request, resource, add_url_name=None, revoke_url_name=
     memberships_by_group = {}
     for m in GroupMembership.objects.filter(
         group_id__in=bound_group_ids
-    ).select_related('user', 'role', 'group'):
+    ).select_related('user', 'user__profile__organization', 'role', 'group'):
         memberships_by_group.setdefault(m.group_id, []).append(m)
 
     for gb in group_bindings:
@@ -74,7 +81,7 @@ def collaborators_context(request, resource, add_url_name=None, revoke_url_name=
                 seen.add(key)
                 collaborator_rows.append({'user': m.user, 'role': m.role, 'group': gb.group})
 
-    collaborator_rows.sort(key=lambda r: (r['user'].email, r['group'].name if r['group'] else ''))
+    collaborator_rows.sort(key=lambda r: (r['group'].name if r['group'] else '', r['user'].email))
 
     ctx = {
         'group_bindings': group_bindings,
@@ -86,7 +93,7 @@ def collaborators_context(request, resource, add_url_name=None, revoke_url_name=
     }
     if add_url_name:
         add_prefix = list(add_url_prefix_args) if add_url_prefix_args else []
-        ctx['add_url'] = reverse(add_url_name, args=add_prefix + [resource.pk])
+        ctx['collab_add_url'] = reverse(add_url_name, args=add_prefix + [resource.pk])
     if revoke_url_name:
         ctx['revoke_url_name'] = revoke_url_name
         prefix = list(revoke_url_prefix_args) if revoke_url_prefix_args else []
@@ -114,11 +121,33 @@ def last_admin_check(resource, exclude_grb_pk=None):
     ).exists()
 
 
+def mirror_group_binding_add(group, resources):
+    """Create a GroupResourceBinding for `group` on each of `resources`, if not already present."""
+    for resource in resources:
+        ct = ContentType.objects.get_for_model(resource)
+        GroupResourceBinding.objects.get_or_create(
+            group=group, content_type=ct, object_id=resource.pk,
+        )
+
+
+def mirror_group_binding_revoke(group, resources):
+    """Delete the GroupResourceBinding for `group` on each of `resources`, if present."""
+    for resource in resources:
+        ct = ContentType.objects.get_for_model(resource)
+        GroupResourceBinding.objects.filter(
+            group=group, content_type=ct, object_id=resource.pk,
+        ).delete()
+
+
 def render_collaborators_partial(request, resource, add_url_name, revoke_url_name, error=None, revoke_url_prefix_args=None, add_url_prefix_args=None):
+    import json as _json
     ctx = collaborators_context(
         request, resource, add_url_name, revoke_url_name,
         revoke_url_prefix_args=revoke_url_prefix_args,
         add_url_prefix_args=add_url_prefix_args,
     )
     ctx['error'] = error
-    return render(request, 'partials/collaborators.html', ctx)
+    response = render(request, 'partials/collaborators.html', ctx)
+    if not error:
+        response['HX-Trigger'] = _json.dumps({'collaboratorGranted': True})
+    return response

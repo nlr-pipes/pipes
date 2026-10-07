@@ -8,7 +8,7 @@ scheduled_end = "2024-01-01"
 [project.owner]
 first_name = "Joe"
 last_name = "Shmo"
-email = "joe.shmo@nrel.gov"
+email = "joe.shmo@nlr.gov"
 username = "jshmo"
 
 [[project.milestones]]
@@ -69,7 +69,7 @@ description = "dsgrid modeling team"
 [[teams.members]]
 first_name = "Sam"
 last_name = "Molnar"
-email = "sam.molnar@nrel.gov"
+email = "sam.molnar@nlr.gov"
 username = "smolnar"
 
 [[teams]]
@@ -79,5 +79,5 @@ description = "rpm modeling team"
 [[teams.members]]
 first_name = "Kenny"
 last_name = "Gruchalla"
-email = "kenny.gruchalla@nrel.gov"
+email = "kenny.gruchalla@nlr.gov"
 username = "kgruchal"

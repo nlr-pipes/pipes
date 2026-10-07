@@ -1,7 +1,7 @@
 # ADR 0016 — Catalog Curation Lifecycle
 
 **Date:** 2026-07-24
-**Updated:** 2026-07-27
+**Updated:** 2026-07-27, 2026-10-05, 2026-10-07
 **Status:** Accepted
 
 ---
@@ -124,16 +124,94 @@ into form fields and the current `CatalogItem.status` selected.
 saves `catalog_item.status` + `catalog_item.note` in a single `transaction.atomic()` block;
 redirects to the item detail page.
 
-The editable fields per kind are limited to the primary descriptive fields:
+**Schema-driven, not a hand-typed field list per kind.** The editable field set is derived at
+request time from whichever Pydantic schema class validates this item's kind for its own family
+(`get_catalog_schema_class(family, kind)` — the same resolution the detail page uses, ADR 0012
+§3-4) via `build_metadata_form_fields(meta, schema_class)` in
+`pipes/family/common/metadata_form.py`. A field added to any family's catalog schema becomes
+editable automatically; nothing in `CatalogItemEditView` or `catalog-item-edit.html` is keyed on
+a field name. Recursion rule:
+- Every scalar field (str/int/float/bool) and every list of scalars is editable — widget chosen
+  from the field's declared type (checkbox for `bool`, including an `Optional[bool]` union;
+  number for `int`/`float`, including `Optional`; a one-item-per-line textarea for a list; a long
+  textarea for a long string; otherwise a text input).
+- A field whose type is a single nested Pydantic model (e.g. a dataset's `location`,
+  `temporal_info`, `source_code`; a model's `maturity`; `general_data_description` inside an
+  `Input`/`Output` row) is editable **recursively, to whatever depth that model actually has** —
+  not a fixed depth cap. Each of that nested model's own fields becomes an editable sub-field
+  (POST key `<field>.<subfield>`, e.g. `maturity.software_license`), and if one of *those* fields
+  is itself a nested model (e.g. `general_data_description.schema_info`), it recurses again, and
+  so on. The only thing that ever stops this and falls back to a read-only "edit via a new config
+  submission" placeholder is `_describe_field`'s `visited` set detecting an actual cycle — the
+  same model class already open earlier on the current path, meaning the schema is genuinely
+  self-referential. No current family's schema is cyclic, so in practice nothing on this page is
+  ever read-only for depth reasons; `visited` exists purely so a future cyclic schema can't hang
+  the form instead of just not rendering one branch of it.
+- A field whose type is a plain `dict` with no fixed sub-schema (`other`; `requirements` under
+  the default family; a nested model's own `misc` field under IFAC, e.g.
+  `requirements.spatial.0.misc`; `config.model_options` under IFAC's `ConfigSchema`) is editable
+  as repeatable key/value rows (`dict_group` widget, `build_metadata_form_fields`'s
+  `_describe_dict_group`) — a flat key/value dict can't cycle, so it has no `visited` check at
+  all. Each existing key whose value is a string (or unset) is a real editable row (key input +
+  value input); a key whose existing value is anything else (bool, number, list, nested dict) is
+  shown as a disabled input but still removable, round-tripped verbatim through a hidden
+  JSON-encoded field so a save that doesn't touch that key can't silently coerce it to a string.
+  New keys are always added as plain strings — there's no type-guessing on save. An empty/unset
+  dict field still renders its Add Entry control (same `<field>.__present__` /
+  `<field>.<index>.__row__` marker convention as `list_group`, reusing the same JS in
+  `pipes/catalog/static/js/metadata-form.js`), so a previously-empty field like
+  `config.model_options` can have its first key added directly, rather than dead-ending on a
+  "No fields yet — add via a new config submission" message.
+- A field whose type is a list of nested models (`teams`, `expected_scenarios`, IFAC's
+  `inputs`/`outputs`, `requirements.spatial`/`requirements.temporal`/`requirements.environment`
+  under IFAC's `Requirements`, or `general_data_description.examples` three levels into
+  `inputs`/`outputs`) is editable as repeatable rows (`list_group` widget), at whatever depth it's
+  found — same unbounded, `visited`-guarded recursion as a single nested model. Each existing
+  item is one row of child field descriptors, with an Add Row control and a client-side-cloned
+  blank-row `<template>` (`pipes/catalog/templates/partials/metadata-form-field.html`,
+  `pipes/catalog/static/js/metadata-form.js`, vanilla JS event-delegation + `cloneNode`, same
+  convention as the catalog detail page's item-picker in `catalog-detail.html`). Rows are keyed
+  `<field>.<index>.<subfield>` (e.g. `teams.0.organization`, `requirements.spatial.0.extent`);
+  each row carries a `<field>.<index>.__row__` marker and the field itself carries a
+  `<field>.__present__` marker, so the server can tell "zero rows submitted" apart from "field
+  never rendered / submission stripped" (the latter leaves the stored value untouched rather than
+  wiping it to `[]`). Removing a row client-side is simply removing its DOM node — nothing else
+  needs to track the deletion, since the server only reconstructs whichever row indices are
+  actually present at submit time.
 
-| Kind | Editable fields |
-|------|----------------|
-| `catalog_model` | `name`, `display_name`, `catalog_schema`, `schema_version`, `type`, `description` |
-| `catalog_dataset` | `name`, `display_name`, `description`, `version`, `previous_version`, `data_format`, `resource_url` |
+  Rebuilding a submitted row reuses that row's *actual existing value* per field (stashed as
+  `_items` on the descriptor, built alongside `rows`/`template_fields` in
+  `_describe_list_group`) rather than re-deriving descriptors blind with `value=None` — this
+  matters for a field whose widget shape genuinely depends on its value, like a dataset's
+  `location: DatasetLocation | str` (editable as plain text when the stored value is a string,
+  as a structured group when it's a dict): re-deriving with no value always picked one fixed
+  branch of such a union regardless of what was actually there, producing POST keys that didn't
+  match what the GET page had rendered and silently dropping the field on save. A genuinely new
+  row (past the existing items, added via "Add Row") still falls back to deriving from the blank
+  template, since it has no real value yet.
+- `description` is `str` under the default family but `list[str]` under IFAC's `ToolSchema`; when
+  it's list-shaped it's editable as a one-paragraph-per-line textarea like any other list field,
+  not specially disabled.
 
-Structured sub-fields (`requirements`, `other`, `location`, `temporal_info`, `spatial_info`,
-`source_code`, etc.) are not editable via this form — they are set at submission time and can
-only be updated via a new config submission.
+On submit, `apply_metadata_form_submission(meta, schema_class, request.POST)` reconstructs the
+merged metadata dict from the same field descriptors the GET page rendered — a read-only field is
+never read from POST regardless of what's submitted (defends against a forged POST key), and an
+unchecked checkbox / blank field with no prior value creates no new key (minimal diff). The
+result is then re-validated against `schema_class` through a disposable `BaseValidator` subclass
+before saving — unlike the pre-schema-driven version, which wrote directly to
+`EntityVersion.metadata` with no validation at all, so a required field already missing from a
+legacy record is now a hard rejection with the same formatted error every other validator in the
+app produces, not a silent write of still-invalid data. If no schema is resolvable (unregistered
+family, or `Family`/`FamilyKind` rows not yet synced — see `sync_families`), the view refuses the
+save with an explanatory error rather than silently skipping the metadata update.
+
+Shared type-introspection helpers (`extract_base_model_classes`, `is_list_annotation`,
+`is_dict_annotation`, `list_item_annotation`, `non_none_union_args`) live in
+`pipes/family/common/schema_introspection.py`; `extract_base_model_classes`/`is_list_annotation`/
+`is_dict_annotation` are also used by the detail page's `metadata_display.py` (ADR 0012 §12), so
+the two surfaces can never disagree about a field's shape — `list_item_annotation` and
+`non_none_union_args` are form-only (list-widget item typing and `Optional[...]` unwrapping,
+respectively).
 
 **Entry point:** Admin-only "Edit & Curate" item in the Actions dropdown on
 `CatalogModelDetailView` and `CatalogDatasetDetailView`.

@@ -1,0 +1,95 @@
+# Multiple catalog dataset entries in a single config — IFAC family (ifac CatalogDatasetSchema)
+# Standalone — no project context required
+# Use with the IFAC active family selected; location uses system_type/storage_path
+# (IFAC DatasetLocation shape), not the default family's system/path shape.
+
+catalog_datasets:
+
+  - name: wecc_demand_2025_baseline
+    display_name: "WECC Hourly Demand 2025 Baseline"
+    description: >
+      Hourly electricity demand profiles by balancing area for WECC under 2025 baseline
+      moderate electrification conditions. Produced by dsgrid. Covers residential,
+      commercial, and industrial sectors at hourly resolution for a full calendar year.
+    version: "1.0.0"
+    data_format: parquet
+    weather_years: [2012]
+    model_years: [2025]
+    units: ["MWh", "MW"]
+    scenarios: ["low_solar_moderate_load"]
+    sensitivities: []
+    resource_url: "https://data.openei.org/submissions/wecc-demand-2025"
+    relevant_links:
+      - "https://github.com/NLR/dsgrid"
+
+    location:
+      system_type: nrel_hpc
+      storage_path: /projects/pipes/catalog/dsgrid/wecc_demand_2025_baseline
+
+    temporal_info:
+      extent: "2025-01-01 to 2025-12-31"
+      fidelity: hourly
+
+    spatial_info:
+      extent: WECC
+      fidelity: balancing_area
+
+  - name: wecc_generation_dispatch_2025
+    display_name: "WECC Hourly Generation Dispatch 2025 Baseline"
+    description: >
+      Hourly generation dispatch results by technology and balancing area for WECC
+      under 2025 baseline conditions. Produced by PLEXOS production cost simulation.
+      Includes thermal, hydro, wind, solar, and storage dispatch with fuel consumption
+      and emissions by unit.
+    version: "1.0.0"
+    data_format: parquet
+    weather_years: [2012]
+    model_years: [2025]
+    units: ["MWh", "MW", "tCO2"]
+    scenarios: ["low_solar_moderate_load"]
+    sensitivities: ["high_gas_price"]
+    resource_url: ""
+    relevant_links:
+      - "https://www.energyexemplar.com/plexos"
+
+    location:
+      system_type: nrel_hpc
+      storage_path: /projects/pipes/catalog/plexos/wecc_generation_dispatch_2025
+
+    temporal_info:
+      extent: "2025-01-01 to 2025-12-31"
+      fidelity: hourly
+
+    spatial_info:
+      extent: WECC
+      fidelity: balancing_area
+
+  - name: us_ev_charging_load_2030
+    display_name: "US EV Charging Load Profiles 2030"
+    description: >
+      Hourly electric vehicle charging load profiles by census division for the
+      contiguous United States in 2030. Produced by TEMPO transportation demand model
+      under moderate electrification and managed-charging assumptions. Suitable for
+      grid integration studies assessing flexible load potential.
+    version: "1.2.0"
+    data_format: csv
+    weather_years: []
+    model_years: [2030]
+    units: ["MW", "MWh"]
+    scenarios: ["moderate_electrification_managed_charging"]
+    sensitivities: ["unmanaged_charging"]
+    resource_url: "https://data.openei.org/submissions/ev-charging-2030"
+    relevant_links:
+      - "https://www.nlr.gov/transportation/tempo.html"
+
+    location:
+      system_type: nrel_hpc
+      storage_path: /projects/pipes/catalog/tempo/us_ev_charging_load_2030
+
+    temporal_info:
+      extent: "2030 representative week (8760h synthetic)"
+      fidelity: hourly
+
+    spatial_info:
+      extent: contiguous United States
+      fidelity: census_division

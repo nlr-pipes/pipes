@@ -1,5 +1,7 @@
 from django.contrib.auth.models import User
+from django.contrib.contenttypes.fields import GenericRelation
 from django.db import models
+from pipes.comments.models import Comment
 
 
 class CatalogItem(models.Model):
@@ -64,6 +66,9 @@ class Catalog(models.Model):
         verbose_name='Created By',
     )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='Created At')
+
+    # Cascade-delete comments when catalog is deleted
+    comments = GenericRelation(Comment)
 
     class Meta:
         verbose_name = 'Catalog'

@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02 (×2), 2026-07-07
+**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07
 **Status:** Accepted
 
 ---
@@ -162,7 +162,9 @@ that does not control its own Admin (e.g. `CatalogGroup`, where Admin lives on t
 **`collaborators.html` partial:** Uses `class="collaborators-panel"` (not a fixed `id`) and
 `hx-target="closest .collaborators-panel"` on both the add and revoke forms, so the partial
 can safely be embedded multiple times on one page (e.g. per-group access modals on the catalog
-detail page) without ID collisions.
+detail page) without ID collisions. The modal table uses `{% regroup collaborator_rows by group as modal_collab_grouped %}` — Group is the first column with `rowspan` merging, Name cell shows full name + email + org stacked, Role badge last. Columns: Group | Name | Role.
+
+**Collaborators inline card (all resource detail pages):** Identical grouped layout — `{% regroup collaborator_rows by group %}`, Group first with `rowspan`, Name+Org sub-line (`font-size:0.7rem`), Role badge. Creator row pinned first (Group "—", Creator badge in `#0079C2`). "Manage" button (Admin only, `type="button"`) opens the collaborators `modal-xl`. On close, Alpine.js `changed` flag triggers `window.location.reload()` so the inline card reflects the new state. `collaboratorGranted` custom event auto-closes the modal after a successful grant. Card header background `#f8f9fa` (light gray), consistent across all pages (config-record-update, catalog-detail, project-overview, catalog-model-detail, catalog-dataset-detail).
 
 ### UI button visibility
 
@@ -257,7 +259,7 @@ The `access-left-sidebar.html` sidebar is used by all access pages and provides 
 #### My Groups Listing (`/access/groups/`, `/myspace/groups/`)
 
 The listing shows **all groups the requesting user is a member of**. The table is a flat
-rowspan layout: Group (merged across all its member rows) | Member email | Name | Role | Manage button.
+rowspan layout: Group (merged across all its member rows) | Member Name+Org | Role | Manage button.
 All members of each group are fetched in a single bulk query (`all_members` annotated on each
 group object). Even-numbered groups are striped (`#f8f9fa`).
 

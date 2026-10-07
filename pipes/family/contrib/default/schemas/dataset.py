@@ -2,10 +2,10 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from pipes.family.common.schemas import Person, SourceCode, SpatialInfo, TemporalInfo
 
-__all_ = ["DatasetSchemaV1"]
+__all_ = ["DatasetSchema"]
 
 
-class DatasetSchemaV1(BaseModel):
+class DatasetSchema(BaseModel):
     """Dataset Checkin Schema.
 
     Attributes:

@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07
 **Status:** Accepted
 
 ---
@@ -91,10 +91,10 @@ Items in `Catalog.items` but in no `CatalogGroup` are displayed as ungrouped.
 
 CatalogGroup-level RBAC affects **editability only**, not visibility. Visibility is still
 determined at the `Catalog` level (see § 7). Bindings on `CatalogGroup` are managed via the
-**Group Access modal** on the catalog detail page — an "Access" button per group section opens a
-Bootstrap modal with the standard `collaborators.html` partial scoped to that `CatalogGroup`.
-`CatalogGroupAccessGroupAddView` (POST `/catalogs/<pk>/groups/<cgid>/access/add/`) and
-`CatalogGroupAccessGroupRevokeView` (POST `/catalogs/<pk>/groups/<cgid>/access/<gid>/revoke/`)
+**Collaborators modal** on the catalog detail page — a "Group Collaborators" button per group
+section opens a Bootstrap modal with the standard `collaborators.html` partial scoped to that
+`CatalogGroup`. `CatalogGroupAccessGroupAddView` (POST `/catalogs/<pk>/groups/<cgid>/access/add/`)
+and `CatalogGroupAccessGroupRevokeView` (POST `/catalogs/<pk>/groups/<cgid>/access/<gid>/revoke/`)
 handle the HTMX add/revoke flow. Admin check is against the parent `Catalog` (CatalogGroup has
 no independent ownership). `is_admin` is overridden in context post-`collaborators_context` call.
 
@@ -127,6 +127,20 @@ Catalog schemas live in `pipes/family/contrib/default/schemas/`:
 
 Both use `extra="allow"` via `ConfigDict(protected_namespaces=())`.
 
+The `ifac` family validates the same two kinds against its own, stricter schemas in
+`pipes/family/contrib/ifac/schemas/` instead — `tool.py` → `ToolSchema` (extends
+`CatalogModelSchema`; requires `use_cases`, a 15-field boolean `maturity` block, `teams`,
+`expected_scenarios`, structured `requirements`) for `catalog_model`, and
+`catalog_dataset.py` → `CatalogDatasetSchema` (its `location` is `DatasetLocation | str` —
+either a structured block with `system_type`/`storage_path`/`access_info`/`extra_note`, or a
+plain string — not the default family's free-form `location` dict) for `catalog_dataset`.
+`DatasetLocation.access_info` defaults to `""`. A config's
+active family — not the `catalog_schema` value inside the config content — determines
+which of these runs; `catalog_schema` is informational only.
+See `example-data/catalog-models/*_ifac.toml` and
+`example-data/catalog-datasets/*_ifac.{toml,yaml}` for examples that validate under `ifac`
+(the non-`_ifac` files in those directories validate under `default` only).
+
 ---
 
 ### 4. Validators
@@ -140,6 +154,12 @@ Two thin sub-validators, each a `BaseValidator` subclass:
 No context required — catalog validation is purely per-item Pydantic validation. Config data
 keys are `catalog_models` (array) and `catalog_datasets` (array). At least one item required;
 validation is fail-fast per item.
+
+The `ifac` family's `IfacValidator` dispatches the same two kinds to its own sub-validators —
+`CatalogToolValidator` (`SCHEMA_CLASS = ToolSchema`) and `CatalogDatasetValidator`
+(`SCHEMA_CLASS = ifac.schemas.catalog_dataset.CatalogDatasetSchema`) — in
+`pipes/family/contrib/ifac/validators/`, under the same `catalog_models` / `catalog_datasets`
+data keys.
 
 ---
 
@@ -180,12 +200,19 @@ for a `CatalogItem` is performed by `get_user_role_on_catalog_item(user, catalog
 1. `GroupResourceBinding` on any `CatalogGroup` containing the item (group-scoped edit)
 2. `GroupResourceBinding` on any parent `Catalog` containing the item (catalog-wide access)
 3. `UserResourceBinding` on the underlying `Entity` (publisher auto-binding)
+4. `GroupResourceBinding` on the underlying `Entity`
 
 | Binding | Meaning |
 |---------|---------|
 | `UserResourceBinding(user, Catalog, role=Admin)` | Auto-created on catalog creation |
 | `GroupResourceBinding(group, Catalog)` | Grants group members access to all items in the catalog; role from `GroupMembership.role` |
 | `GroupResourceBinding(group, CatalogGroup)` | Grants group members edit access to items in that group only; does not affect visibility |
+| `GroupResourceBinding(group, Entity)` | Grants group members access to the item directly, independent of catalog membership; managed via the "Manage" button on the item detail page |
+
+The item detail pages (`CatalogModelDetailView`/`CatalogDatasetDetailView`) show a Collaborators
+card with an Admin-only "Manage" button opening `#itemAccessModal`, backed by
+`EntityAccessGroupAddView`/`EntityAccessGroupRevokeView` (binding target: the underlying `Entity`,
+same views already used elsewhere in the domain app).
 
 Adding items to a catalog or catalog group requires **Editor (level 3) or Admin (level 4)**
 on that catalog or group. Deleting a catalog item requires **Admin (level 4)** on the item's
@@ -204,9 +231,31 @@ A `CatalogItem` is visible to a user if any of the following:
 2. The user has a `UserResourceBinding` on any `Catalog` containing it
 3. The user has a `GroupResourceBinding` (via membership) on any `Catalog` containing it
 4. The user has a direct `UserResourceBinding` on the underlying `Entity` (publisher auto-binding)
-5. The user is a superuser
+5. The user has a `GroupResourceBinding` (via membership) on the underlying `Entity`
+6. The user is a superuser
 
-Items belonging to no `Catalog` are unlisted (only conditions 4 and 5 apply).
+Items belonging to no `Catalog` are unlisted (only conditions 4-6 apply).
+
+---
+
+### 7a. ConfigRecord ↔ Entity Group Binding Mirror
+
+For a `ConfigRecord` whose `context_kind` is `catalog_model` or `catalog_dataset`, granting or
+revoking a group's `GroupResourceBinding` on either side of the relationship mirrors onto the
+other:
+
+- Adding/revoking a group on the `ConfigRecord` (via `ConfigRecordAccessGroupAddView`/`RevokeView`)
+  applies the same change to every `Entity` in `record.entities` (there can be more than one —
+  a single catalog config can ingest several items in one submit).
+- Adding/revoking a group on an `Entity` (via `EntityAccessGroupAddView`/`RevokeView`) applies the
+  same change to every `ConfigRecord` referencing that entity with `context_kind` in
+  `('catalog_model', 'catalog_dataset')` (via `entity.configs`).
+
+Both directions share `mirror_group_binding_add(group, resources)` /
+`mirror_group_binding_revoke(group, resources)` in `pipes/access/utils.py`. The mirror only
+applies to catalog-kind configs; other `context_kind` values (`project`, `model`, `task`, etc.)
+are unaffected. Each side's own `last_admin_check` still gates its own resource independently
+before any mirroring happens.
 
 ---
 
@@ -231,7 +280,7 @@ Items belonging to no `Catalog` are unlisted (only conditions 4 and 5 apply).
 A `Catalog` detail page (`/catalog/<pk>/`) renders items organized by `CatalogGroup`:
 
 ```
-[Catalog: NREL Energy Models]
+[Catalog: NLR Energy Models]
 
 Group: Capacity Expansion Models    (order=1)
   - ReEDS
@@ -262,9 +311,9 @@ Items in `Catalog.items` but in no `CatalogGroup` appear in an "Ungrouped" secti
 
 ### 11. Model and Dataset List Views
 
-`CatalogModelListView` at `/catalog/models/` — "Model Catalog" heading, list/grid toggle (default list), `?type=` server-side filter, `fa-cube` icon. List view columns: Name, Type badge, Status, Description, Created. Grid view: sharp-corner cards with status badge.
+`CatalogModelListView` at `/catalog/models/` — "Model Catalog" heading, list/grid toggle (default list), `?type=` server-side filter, `fa-cube` icon. List view columns: Name, Type badge, Status, Description, Created. Grid view: sharp-corner cards with status badge. `?q=` searches the full `entity_version.metadata` dict stringified (matches any field).
 
-`CatalogDatasetListView` at `/catalog/datasets/` — "Dataset Catalog" heading, list/grid toggle (default list), `?format=` filter by `data_format`, green `fa-database` avatar. List view columns: Name, Format badge, Status, Description, Version, Created.
+`CatalogDatasetListView` at `/catalog/datasets/` — "Dataset Catalog" heading, list/grid toggle (default list), `?format=` filter by `data_format`, green `fa-database` avatar. List view columns: Name, Format badge, Status, Description, Version, Created. `?q=` searches the full `entity_version.metadata` dict stringified (matches any field).
 
 Both views use `get_visible_catalog_items(user, kind)` from `pipes/catalog/utils.py`. View mode preserved across filter, clear-filter, and empty-state navigation links.
 
@@ -281,6 +330,7 @@ users.
   `order, name`), `ungrouped_items`, `has_items` (bool — true if any items exist across all
   groups and ungrouped), `is_admin`, `view_mode`, `right_sidebar_hidden=True`
 - **`view_mode`:** `'grid'` default, `'list'` via `?view=list`; invalid values fall back to `'grid'`
+- **`?q=`:** filters items in-memory by `str(entity_version.metadata).lower()` — matches any metadata field across both grouped and ungrouped items
 - **Breadcrumb:** `Catalogs → [catalog.name] → Browse`; catalog name links to `catalog_detail`
   for admins only (plain text for non-admins)
 - **Page header:** `fa-layer-group` avatar + catalog name + Public/Private badge (left); list/grid
@@ -302,11 +352,43 @@ users.
 `CatalogModelDetailView` at `/catalog/models/<pk>/` — page header with avatar + `[kind] title`
 + visibility badge (derived from any containing `Catalog`) + Back button (`history.back()` with
 fallback to `catalog_model_list`) + Admin-only Actions dropdown (delete).
-Left col: `k-detail-table` with Details/Requirements/Other. Right col: Sources/Collaborators/
-Record Info. Breadcrumb: Catalog / Models / Model[pk].
+Left col: `k-detail-table` built **schema-driven** — section layout is derived at request time
+from whichever Pydantic schema class actually validated the item's metadata
+(`CatalogModelSchema` under `default`, `ToolSchema` under `ifac`), not hardcoded per field name.
+`CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` works identically for
+`CatalogDatasetSchema` (per-family). Right col: Sources/Collaborators/Record Info.
+Breadcrumbs: Catalog / Models / Model[pk] and Catalog / Datasets / Dataset[pk].
 
-`CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` — same layout with Back button
-(fallback to `catalog_dataset_list`). Breadcrumb: Catalog / Datasets / Dataset[pk].
+**Schema-driven rendering** (`pipes/family/common/metadata_display.py`,
+`build_metadata_sections(meta, schema_class)`):
+- `schema_class` is resolved per-request via `pipes.family.utils.get_catalog_schema_class(family,
+  kind)`, which reads `CATALOG_KIND_VALIDATORS` on the family's own validator class
+  (`DefaultValidator.CATALOG_KIND_VALIDATORS = {'catalog_model': CatalogModelValidator,
+  'catalog_dataset': CatalogDatasetValidator}`; `IfacValidator` overrides it to
+  `{'catalog_model': CatalogToolValidator, 'catalog_dataset': CatalogDatasetValidator}`) and returns
+  that sub-validator's `SCHEMA_CLASS`. This is the exact class that validated the metadata, so
+  the detail page can never drift from what submission actually accepted.
+- Walking `schema_class.model_fields` in **declared order**, each field is classified purely
+  from its type annotation (nested Pydantic model, `list[Model]`, `Model | str` union, plain
+  `dict`, or scalar) — a nested-model/list-of-models/dict field gets its own section (title =
+  the field name); every scalar and list-of-scalar field is collected into one shared "details"
+  section, in schema order. `name`/`display_name`/`description` are excluded structurally
+  (already shown in the page header). No field name or family name appears anywhere in this
+  logic or in either detail template — adding a field to any schema (either family, or a new
+  family) changes what the page shows automatically, no template change needed.
+- Without a resolvable `schema_class` (e.g. an entity's `family` was removed from the registry
+  since it was created — `get_catalog_schema_class` catches `Family.DoesNotExist` and returns
+  `None`), the same function falls back to classifying each key already present in the metadata
+  dict by its *runtime value's* shape, so the page still renders every value it actually has.
+- A field whose nested-model annotation is a union with `str` (e.g. IFAC's
+  `location: DatasetLocation | str`) renders as a `<dl>`-style row list when the stored value is
+  a dict, or as a single block when it validated as the plain-string branch — both paths go
+  through the existing recursive `nested_value` filter.
+- `{{ meta.description }}` is rendered through `|to_display_text` (list pages) or an `|is_list`
+  branch that loops and renders one `<p>` per paragraph (detail page headers — excluded from the
+  schema-driven table since it's shown there), because `catalog_model.description` is `str`
+  under `default` but `list[str]` under IFAC's `ToolSchema` — printing it directly would show a
+  raw Python list repr for IFAC entries.
 
 **Back button pattern:** `<a href="#" onclick="history.length > 1 ? history.back() : location.href='<fallback>'; return false;">`. Returns user to whichever page they came from (catalog browse, model/dataset listing, catalog detail, etc.) without requiring any linking page to pass a `?back=` param.
 
@@ -340,20 +422,24 @@ See ADR 0003 § My Roles for the full context data structure.
 
 ### 16. CatalogCreateView (`/catalogs/create/`)
 
-Any authenticated user can create a catalog. Fields: `name` (required), `description`, `is_public`
-(checkbox, default False). On POST success: creates `Catalog`, creates
-`UserResourceBinding(user, catalog, role=Admin)` for creator, redirects to `catalog_detail/<pk>/`.
-Breadcrumb: `Catalogs / New Catalog`.
+Any authenticated user can create a catalog. Fields: `name` (required), `description`. No
+`is_public` checkbox on this form — every catalog is created with `is_public=False`; making a
+catalog public goes through a separate catalog publishing workflow (not yet defined). On POST
+success: creates `Catalog`, creates `UserResourceBinding(user, catalog, role=Admin)` for creator,
+redirects to `catalog_detail/<pk>/`. Breadcrumb: `Catalogs / New Catalog`.
 
 ### 17. CatalogDetailView (`/catalogs/<pk>/`)
 
 Visible to users who can see the catalog via `get_visible_catalogs()`.
 Two-column layout. Left col: Catalog Info card (read-only) + **Items** card + **Groups** card
 (both editable for Admin, read-only for others). Right col: Visibility card (Admin toggle),
-Collaborators panel (HTMX, via `CatalogAccessGroupAddView` / `CatalogAccessGroupRevokeView`),
-Record Info. `is_admin` is set via `collaborators_context` (see ADR 0003) — which includes the
-superuser check. The item picker is a Bootstrap modal with client-side JS search over
-`all_visible_items` loaded at page load. Breadcrumb: `Catalogs / Catalog[pk]`.
+Collaborators card (HTMX, via `CatalogAccessGroupAddView` / `CatalogAccessGroupRevokeView`),
+Comments card, Record Info card. All right-column card headers use `background-color:#f8f9fa`
+(light gray) with `py-2` padding for visual consistency.
+
+`is_admin` is set via `collaborators_context` (see ADR 0003) — which includes the superuser
+check. The item picker is a Bootstrap modal with client-side JS search over `all_visible_items`
+loaded at page load. Breadcrumb: `Catalogs / Catalog[pk]`.
 
 **Admin edit flow (Items & Groups cards):** A single `<form id="catalog-edit-form">` wraps both
 the Items card and the Groups card. Every edit action (add item, remove item, add group, remove
@@ -361,9 +447,13 @@ group, group name blur) auto-saves via `fetch` (AJAX POST to `catalog_update`) i
 the DOM change. There is no manual Save button. The form carries hidden inputs for catalog
 metadata so metadata is preserved through every auto-save.
 
-**Group section layout:** Each group is rendered as a left-rail section (`border-left: 3px solid #0079C2`, no border box). The group header row contains an editable group name input (auto-saves on blur) and two buttons: **Access** (opens per-group collaborators modal) and **Remove**. Per-group `CatalogGroupAccessGroupAddView` / `CatalogGroupAccessGroupRevokeView` are used for HTMX add/revoke inside the modal.
+**Group section layout:** Each group is rendered as a left-rail section (`border-left: 3px solid #0079C2`, no border box). The group header row contains an editable group name input (auto-saves on blur) and two buttons: **Group Collaborators** (opens per-group collaborators modal) and **Remove**. Per-group `CatalogGroupAccessGroupAddView` / `CatalogGroupAccessGroupRevokeView` are used for HTMX add/revoke inside the modal.
 
-**Left column card names:** "Ungrouped Items" (items not in any group) and "Grouped Items" (all groups and their items). Both tables use columns: Name, Kind, Status, Description (+ action button for admins). Column widths: Name 35%, Kind 12%, Status 90px, Description fills remainder.
+**Left column card names:** "Ungrouped Items" (items not in any group) and "Grouped Items" (all groups and their items). Both tables use columns: Name, Kind, Status, Description (+ action button for admins). Column widths: Name 35%, Kind 12%, Status 90px, Description fills remainder. The Kind column renders the family-aware singular label (`kind_labels_singular.catalog_model` / `kind_labels_singular.catalog_dataset`, e.g. IFAC's "Tool" for `catalog_model`) rather than the hardcoded kind name — same convention in the item-picker modal, driven by `KIND_LABEL_MODEL` / `KIND_LABEL_DATASET` JS constants rendered from the same context values.
+
+**Collaborators card:** Displays grouped collaborator table (Group | Name+Org | Role) identical to the config-record-update page pattern (see ADR 0003). Creator row pinned first with a Creator badge. "Manage" button (Admin only) opens `#catalogAccessModal` (`modal-xl`). On modal close, Alpine.js `changed` flag triggers `window.location.reload()`. `collaboratorGranted` custom event auto-closes the modal after a successful grant. `CatalogDetailView.get()` calls `collaborators_context(request, catalog)` and merges the result into the page context.
+
+**Comments card:** Shows catalog-level discussion comments via `_catalog_comments_context()`. The card header (icon + "Comments" title, `#f8f9fa` background) wraps the shared `comments/_panel.html` partial. The partial renders `id="catalog-comments-panel"` — HTMX swaps this entire `div` on add/edit/delete. Contributor+ can post; edit is author-only + Contributor+; Viewer role sees a lock message. Superuser sees a delete (soft) action per comment; author sees an edit action. Max `Comment.content` length is 2000 characters. `Comment.updated_at` nullable — `· edited` marker shown with tooltip when set. The template includes quote-reply buttons, inline edit toggle, blockquote rendering (gray left-border blocks), and a delete confirmation modal. `{{ comment.content }}` is NEVER rendered with `|safe` — all rendering goes through JavaScript `escapeHtml()` and `innerHTML` assignment.
 
 ### 18. CatalogUpdateView (`POST /catalogs/<pk>/update/`)
 
@@ -389,6 +479,9 @@ POST      /catalogs/<pk>/access/add/                        → CatalogAccessGro
 POST      /catalogs/<pk>/access/<gid>/revoke/               → CatalogAccessGroupRevokeView            (catalog_access_group_revoke)
 POST      /catalogs/<pk>/groups/<cgid>/access/add/          → CatalogGroupAccessGroupAddView          (catalog_group_access_group_add)
 POST      /catalogs/<pk>/groups/<cgid>/access/<gid>/revoke/ → CatalogGroupAccessGroupRevokeView       (catalog_group_access_group_revoke)
+POST      /catalogs/<pk>/comments/add/                     → CatalogCommentAddView                  (catalog_comment_add)
+POST      /catalogs/comments/<comment_pk>/edit/            → CatalogCommentEditView                 (catalog_comment_edit)
+POST      /catalogs/comments/<comment_pk>/delete/          → CatalogCommentDeleteView               (catalog_comment_delete)
 GET       /catalog/models/                     → CatalogModelListView (?type= filter)    (catalog_model_list)
 GET       /catalog/models/<pk>/                → CatalogModelDetailView                  (catalog_model_detail)
 GET       /catalog/datasets/                   → CatalogDatasetListView (?format= filter) (catalog_dataset_list)
@@ -398,7 +491,45 @@ GET       /catalog/configs/create/             → Catalog config create (?kind=
 GET       /catalog/configs/<id>/               → Catalog config update/submit
 ```
 
-### 19. Curation Lifecycle
+### 19. Catalog Comments
+
+Catalog-level comments use the same `Comment` model (via `ContentType` + `object_id`) as config
+comments. The `Catalog` model carries a `GenericRelation(Comment)` field for cascade-delete only
+— no migration needed.
+
+**`_catalog_comments_context(catalog, user)`** (in `pipes/catalog/views/CatalogCommentAddView.py`):
+Queries `Comment` objects filtered by `ContentType(Catalog)` + `object_id=catalog.pk` +
+`is_removed=False`, ordered by `created_at`. Returns `{catalog, comments, is_admin, is_contributor, can_edit}`.
+`CatalogDetailView.get()` imports and calls this helper, merging the result into context.
+
+**`CatalogCommentAddView`** (POST `/catalogs/<pk>/comments/add/`, `catalog_comment_add`):
+- Requires login (`LoginRequiredMixin`) and Contributor+ role (`min_level=2`)
+- Validates `comment_content` is non-empty and `≤ 2000` characters
+- On success: creates `Comment(user, catalog, content)`, re-renders the shared `comments/_panel.html`
+  partial (panel id `catalog-comments-panel`) via HTMX swap
+- On error: re-renders the panel with `comment_error` and `comment_draft` in context (preserves draft text)
+
+**`CatalogCommentEditView`** (POST `/catalogs/comments/<pk>/edit/`, `catalog_comment_edit`):
+- Requires login; author-only + Contributor+ (`min_level=2`); superusers cannot edit others' comments
+- Looks up comment with `content_type=ct` filter (IDOR guard)
+- Only sets `Comment.updated_at` when content actually changes (no-op save skipped)
+- On error: re-renders panel with `comment_error`, `edit_draft`, and `editing_pk` (int) in context
+
+**`CatalogCommentDeleteView`** (POST `/catalogs/comments/<pk>/delete/`, `catalog_comment_delete`):
+- Requires login; soft-deletes (`is_removed=True`); Admin only (`min_level=4`) / superuser-UI-only
+- Looks up comment with `content_type=ct` filter (IDOR guard)
+- Fetches parent `Catalog` via `comment.object_id`, checks admin against it
+- Re-renders shared `comments/_panel.html` via HTMX swap
+
+**Template partial** (`pipes/comments/templates/comments/_panel.html`):
+Shared with config surface. Panel id `catalog-comments-panel` is the HTMX swap target. The
+modal `#deleteCommentModal` uses JS to set `hx-post` on the form based on `data-comment-pk`.
+`renderCommentBodies()` runs on every partial render to convert plain-text `> ` quote lines to
+styled blockquote blocks and `**author** wrote:` lines to attribution headers. `comment.updated_at`
+nullable — `· edited` marker shown with tooltip when set. `{{ comment.content }}` is NEVER
+rendered with `|safe` — all rendering goes through JavaScript `escapeHtml()` and `innerHTML`.
+
+### 20. Curation Lifecycle
 
 See **ADR 0016** (`docs/ADRs/0016-catalog-curation.md`) for the full specification.
 
@@ -432,17 +563,16 @@ green (`#7DA544`).
 
 ## Consequences
 
-- `CatalogEntry` renamed to `CatalogItem` (table rename migration)
-- `is_public` and `catalog_version` removed from `CatalogItem`; `is_public` added to `Catalog`
-- New `Catalog` model: `name`, `description`, `is_public`, `items` M2M → `CatalogItem`, `created_by`, `created_at`
-- New `CatalogGroup` model: `catalog` FK, `name`, `description`, `order`, `items` M2M → `CatalogItem`; scoped to one catalog; item can appear in multiple groups within same catalog
+- `CatalogItem` table has no `is_public` or `catalog_version` fields; `is_public` lives on `Catalog`
+- `Catalog` model: `name`, `description`, `is_public`, `items` M2M → `CatalogItem`, `created_by`, `created_at`
+- `CatalogGroup` model: `catalog` FK, `name`, `description`, `order`, `items` M2M → `CatalogItem`; scoped to one catalog; item can appear in multiple groups within same catalog
 - `GroupResourceBinding` and `UserResourceBinding` target `Catalog`, not individual `CatalogItem` entities
 - Adding items to a catalog requires Editor+ on the `Catalog`
-- `_ingest_catalog_entries()` renamed to `_ingest_catalog_items()`; gains optional `catalog` param
-- `get_visible_catalog_entries()` renamed to `get_visible_catalog_items()`; visibility query joins through `Catalog`
+- `_ingest_catalog_items()` takes an optional `catalog` param
+- `get_visible_catalog_items()` visibility query joins through `Catalog`
 - Items in no `Catalog` are unlisted — visible only to publisher and superusers
 - `CatalogGroup` is an RBAC target via `GroupResourceBinding`; group-level bindings grant edit access to items in that group; enforced at application layer that group items are a subset of catalog items
 - `catalog_model` and `catalog_dataset` kinds registered in `registry.json` for both `default` and `ifac` families; run `sync_families` at deploy time
-- `ConfigSubmitAPI` accepts optional `catalog` param; backward compatible (default: no catalog)
+- `ConfigSubmitAPI` accepts optional `catalog` param (default: no catalog)
 - All catalog templates use `kind_labels.catalog_model` / `kind_labels.catalog_dataset` for family-aware labels
 - `catalog.css` independent stylesheet; includes `.k-detail-table` rules

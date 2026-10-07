@@ -1,8 +1,10 @@
-from rest_framework.authentication import SessionAuthentication, TokenAuthentication
+from rest_framework import status
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework import status
+
+from pipes.accounts.auth import APIKeyAuthentication
 
 from django.shortcuts import get_object_or_404
 
@@ -12,7 +14,7 @@ from pipes.domain.models import Entity
 
 
 class ImpactApplyAPI(APIView):
-    authentication_classes = [TokenAuthentication, SessionAuthentication]
+    authentication_classes = [APIKeyAuthentication, SessionAuthentication]
     permission_classes = [IsAuthenticated]
 
     def post(self, request, entity_pk):
@@ -50,10 +52,10 @@ class ImpactApplyAPI(APIView):
             schema_module = importlib.import_module(
                 f'pipes.family.contrib.{entity.family}.schemas.{entity.kind}'
             )
-            # Find the schema class: class name is e.g. ProjectSchemaV1, ModelSchemaV1
+            # Find the schema class: class name is e.g. ProjectSchema, ModelSchema
             schema_cls = None
             for attr in dir(schema_module):
-                if attr.lower() == f'{entity.kind.replace("_", "")}schemav1':
+                if attr.lower() == f'{entity.kind.replace("_", "")}schema':
                     schema_cls = getattr(schema_module, attr)
                     break
             if schema_cls:

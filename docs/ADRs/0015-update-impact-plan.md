@@ -71,7 +71,7 @@ through automatically.
 
 ### 2. Field Editor — `RecursiveFieldEditor`
 
-A new `RecursiveFieldEditor` component replaces the current flat input/textarea pattern.
+`RecursiveFieldEditor` renders fields recursively rather than as flat inputs/textareas.
 It dispatches on value type:
 
 | Value type | Editor |
@@ -370,8 +370,8 @@ authoritative — the Apply endpoint re-checks on the server before writing.
 On success, the frontend patches the matching node's `data` in the canvas nodes array
 and resets `AttributePanel` to `view` mode with the refreshed data.
 
-The existing `POST /api/pipeline/metadata/<entity_pk>/` endpoint is retained but no longer
-called from the pipeline viewers. The Apply endpoint supersedes it for this use case.
+`POST /api/pipeline/metadata/<entity_pk>/` exists but is not called from the pipeline
+viewers; `ImpactApplyAPI` is used for this instead.
 
 ---
 

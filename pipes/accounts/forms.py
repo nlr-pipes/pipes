@@ -65,6 +65,37 @@ class CognitoConfirmationCodeForm(forms.Form):
     )
 
 
+class CognitoForgotPasswordForm(forms.Form):
+    email = forms.EmailField(max_length=150, label="Email")
+
+    def clean_email(self):
+        return self.cleaned_data["email"].strip().lower()
+
+
+class CognitoResetPasswordForm(forms.Form):
+    code = forms.CharField(
+        max_length=10,
+        label="Verification Code",
+        widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "numeric"}),
+    )
+    new_password1 = forms.CharField(
+        label="New Password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+    new_password2 = forms.CharField(
+        label="Confirm New Password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        p1 = cleaned_data.get("new_password1")
+        p2 = cleaned_data.get("new_password2")
+        if p1 and p2 and p1 != p2:
+            self.add_error("new_password2", "The two password fields didn't match.")
+        return cleaned_data
+
+
 class CognitoPasswordChangeForm(forms.Form):
     old_password = forms.CharField(
         label="Current Password",

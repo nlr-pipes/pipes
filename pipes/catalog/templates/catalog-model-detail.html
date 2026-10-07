@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load pipes_tags %}
 
 {% block title %}{{ meta.display_name|default:meta.name }} | Catalog | PIPES{% endblock %}
 
@@ -26,12 +27,12 @@
 <div class="container-fluid px-4 my-4">
 
   {# Page header #}
-  <div class="d-flex justify-content-between align-items-start mb-4">
-    <div class="d-flex align-items-center gap-3">
+  <div class="d-flex justify-content-between align-items-start mb-4 gap-3">
+    <div class="d-flex align-items-center gap-3" style="min-width:0;flex:1 1 auto;">
       <div class="catalog-card-avatar flex-shrink-0">
         <i class="fa-solid fa-cube"></i>
       </div>
-      <div>
+      <div style="min-width:0;">
         <div class="d-flex align-items-center gap-2 mb-1">
           <h4 class="mb-0 fw-semibold"><span class="text-muted fw-normal">[{{ kind_labels_singular.catalog_model|default:"Model" }}]</span> {{ meta.display_name|default:meta.name }}</h4>
           {% if entry.status == 'curated' %}
@@ -43,18 +44,24 @@
           {% endif %}
         </div>
         {% if meta.description %}
-          <p class="text-muted small mb-0">{{ meta.description }}</p>
+          {% if meta.description|is_list %}
+            {% for para in meta.description %}
+              <p class="text-muted small mb-0">{{ para }}</p>
+            {% endfor %}
+          {% else %}
+            <p class="text-muted small mb-0">{{ meta.description }}</p>
+          {% endif %}
         {% endif %}
       </div>
     </div>
-    <div class="d-flex gap-2 align-items-center">
-      <a href="#" class="btn btn-sm btn-outline-secondary" style="font-size:0.82rem;"
+    <div class="d-flex gap-2 align-items-center flex-shrink-0">
+      <a href="#" class="btn btn-sm btn-outline-secondary text-nowrap" style="font-size:0.82rem;"
          onclick="history.length > 1 ? history.back() : location.href='{% url 'catalog_model_list' %}'; return false;">
         <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Back
       </a>
       {% if is_admin %}
       <div class="dropdown">
-        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle text-nowrap" type="button"
                 data-bs-toggle="dropdown" aria-expanded="false">
           <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
         </button>
@@ -90,45 +97,28 @@
               <col>
             </colgroup>
 
-            {# Details #}
+            {% comment %}
+              Every section and field below is derived from the schema class that
+              actually validated this item's metadata (metadata_sections, built by
+              build_metadata_sections() in pipes/family/common/metadata_display.py
+              from the metadata dict + the Pydantic schema's own field declarations) —
+              no field names are hardcoded here, so this covers both families'
+              schemas today and any future schema field without a template change.
+            {% endcomment %}
+            {% for section in metadata_sections %}
             <tr>
               <td colspan="2" class="table-light fw-semibold section-header">
-                <i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Details
+                <i class="fa-solid {% if section.title == 'details' %}fa-circle-info{% else %}fa-layer-group{% endif %} me-2" style="color:#0079C2;"></i>{{ section.title|pretty_key }}
               </td>
             </tr>
-            {% if meta.catalog_schema %}
-            <tr><td class="text-muted">Schema</td><td>{{ meta.catalog_schema }}</td></tr>
+            {% if section.kind == 'rows' %}
+              {% for k, v in section.rows %}
+              <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
+              {% endfor %}
+            {% else %}
+              <tr><td colspan="2">{{ section.value|nested_value }}</td></tr>
             {% endif %}
-            {% if meta.schema_version %}
-            <tr><td class="text-muted">Schema Version</td><td>{{ meta.schema_version }}</td></tr>
-            {% endif %}
-            {% if meta.type %}
-            <tr><td class="text-muted">Type</td><td>{{ meta.type }}</td></tr>
-            {% endif %}
-
-            {# Requirements #}
-            {% if meta.requirements %}
-            <tr>
-              <td colspan="2" class="table-light fw-semibold section-header">
-                <i class="fa-solid fa-list-check me-2" style="color:#0079C2;"></i>Requirements
-              </td>
-            </tr>
-            {% for k, v in meta.requirements.items %}
-            <tr><td class="text-muted">{{ k }}</td><td>{{ v }}</td></tr>
             {% endfor %}
-            {% endif %}
-
-            {# Other #}
-            {% if meta.other %}
-            <tr>
-              <td colspan="2" class="table-light fw-semibold section-header">
-                <i class="fa-solid fa-ellipsis me-2" style="color:#0079C2;"></i>Other
-              </td>
-            </tr>
-            {% for k, v in meta.other.items %}
-            <tr><td class="text-muted">{{ k }}</td><td>{{ v }}</td></tr>
-            {% endfor %}
-            {% endif %}
 
           </table>
         </div>
@@ -174,35 +164,61 @@
 
       {# Collaborators #}
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+        <div class="card-header border-bottom d-flex justify-content-between align-items-center py-2" style="background-color:#e8f4fb;">
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Collaborators</h6>
-          <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Users with access to this entry.</p>
+          {% if is_admin %}
+          <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2"
+                  data-bs-toggle="modal" data-bs-target="#itemAccessModal">
+            <i class="fa-solid fa-users fa-sm me-1"></i>Manage
+          </button>
+          {% endif %}
         </div>
-        {% if collaborator_rows %}
-        <div class="table-responsive ps-3">
-          <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
-            <thead><tr><th>Email</th><th>Full Name</th><th>Group</th><th>Role</th></tr></thead>
-            <tbody>
-              {% for row in collaborator_rows %}
-              <tr>
-                <td>{{ row.user.email }}</td>
-                <td>{{ row.user.get_full_name|default:"—" }}</td>
-                <td>{{ row.group.name|default:"—" }}</td>
-                <td>
-                  {% with rn=row.role.name %}
-                  <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">{{ rn }}</span>
-                  {% endwith %}
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+        <div class="card-body py-2" style="font-size:0.875rem;">
+          <p class="text-muted small mb-2">Users with access to this entry.</p>
+          {% regroup collaborator_rows by group as model_collab_grouped %}
+          <div class="table-responsive">
+            <table class="table table-sm k-table mb-0">
+              <thead>
+                <tr><th>Group</th><th>Name</th><th>Role</th></tr>
+              </thead>
+              <tbody>
+                {% if creator %}
+                <tr>
+                  <td>—</td>
+                  <td>
+                    <div>{{ creator.get_full_name|default:creator.email }}</div>
+                    <div class="text-muted" style="font-size:0.7rem;">Org: {{ creator.profile.organization.name|default:"—" }}</div>
+                  </td>
+                  <td><span class="badge rounded-pill" style="font-size:0.65rem;background-color:#0079C2;">Creator</span></td>
+                </tr>
+                {% endif %}
+                {% for group_entry in model_collab_grouped %}
+                  {% for row in group_entry.list %}
+                  <tr>
+                    {% if forloop.first %}
+                    <td rowspan="{{ group_entry.list|length }}" class="align-middle fw-medium" style="border-right:2px solid #dee2e6;">
+                      {{ group_entry.grouper.name|default:"—" }}
+                    </td>
+                    {% endif %}
+                    <td>
+                      <div>{{ row.user.get_full_name|default:row.user.email }}</div>
+                      <div class="text-muted" style="font-size:0.7rem;">Org: {{ row.user.profile.organization.name|default:"—" }}</div>
+                    </td>
+                    <td>
+                      {% with rn=row.role.name %}
+                      <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Owner' or rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">{{ rn }}</span>
+                      {% endwith %}
+                    </td>
+                  </tr>
+                  {% endfor %}
+                {% endfor %}
+                {% if not collaborator_rows and not creator %}
+                <tr><td colspan="3" class="text-muted small py-2">No collaborators yet.{% if not is_admin %} Contact an Admin to request access.{% endif %}</td></tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
         </div>
-        {% else %}
-        <div class="card-body small">
-          <p class="text-muted mb-0">No collaborators yet.{% if not is_admin %} Contact an Admin to request access.{% endif %}</p>
-        </div>
-        {% endif %}
       </div>
 
       {# Record Info #}
@@ -244,5 +260,37 @@
     </div>
   </div>
 </div>
+{% endif %}
+
+{# Access modal #}
+{% if is_admin %}
+<div class="modal fade" id="itemAccessModal" tabindex="-1" aria-labelledby="itemAccessModalLabel" aria-hidden="true"
+     x-data="{ changed: false }"
+     @htmx:after-request.window="changed = true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold" id="itemAccessModalLabel">
+          <i class="fa-solid fa-users me-2"></i>Collaborators
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="collaborators-panel-body">
+        {% include "partials/collaborators.html" %}
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  const _itemCollabModal = document.getElementById('itemAccessModal');
+  _itemCollabModal.addEventListener('hidden.bs.modal', function () {
+    if (this._x_dataStack && this._x_dataStack[0].changed) {
+      window.location.reload();
+    }
+  });
+  _itemCollabModal.addEventListener('collaboratorGranted', function () {
+    bootstrap.Modal.getInstance(this)?.hide();
+  });
+</script>
 {% endif %}
 {% endblock content %}

@@ -23,17 +23,34 @@ DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL")
 
 # Security
 # ------------------------------------------------------------------------------
+# CSRF
+CSRF_TRUSTED_ORIGINS = os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
+CSRF_COOKIE_HTTPONLY = True
+
+# X-XSS-Protection
+SECURE_BROWSER_XSS_FILTER = True
+
+# SECURE EXPECT CT
+SECURE_EXPECT_CT = True
+SECURE_EXPECT_CT_ENFORCE = True
+SECURE_EXPECT_CT_MAX_AGE = 63072000
+SECURE_EXPECT_CT_REPORT_URI = None
+
 # https://docs.djangoproject.com/en/dev/ref/settings/#secure-proxy-ssl-header
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # https://docs.djangoproject.com/en/dev/ref/settings/#secure-ssl-redirect
 SECURE_SSL_REDIRECT = os.environ.get("DJANGO_SECURE_SSL_REDIRECT", "1") == "1"
+# Exempt paths from SSL redirect (comma-separated regex patterns)
+# ALB and container health checks send HTTP - they must not be redirected to HTTPS
+_exempt = os.environ.get("SECURE_REDIRECT_EXEMPT", "")
+SECURE_REDIRECT_EXEMPT = [p.strip() for p in _exempt.split(",") if p.strip()] if _exempt else []
 # https://docs.djangoproject.com/en/dev/ref/settings/#session-cookie-secure
 SESSION_COOKIE_SECURE = True
 # https://docs.djangoproject.com/en/dev/ref/settings/#csrf-cookie-secure
 CSRF_COOKIE_SECURE = True
 # https://docs.djangoproject.com/en/dev/topics/security/#ssl-https
 # https://docs.djangoproject.com/en/dev/ref/settings/#secure-hsts-seconds
-SECURE_HSTS_SECONDS = 60
+SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_SECURE_HSTS_SECONDS", "63072000"))
 # https://docs.djangoproject.com/en/dev/ref/settings/#secure-hsts-include-subdomains
 SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get("DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS", "1") == "1"
 # https://docs.djangoproject.com/en/dev/ref/settings/#secure-hsts-preload
