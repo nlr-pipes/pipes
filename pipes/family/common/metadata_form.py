@@ -23,12 +23,14 @@ of editing "primary descriptive fields" rather than full structured content):
     edited as the structured group when the stored value is a dict, or as
     plain text when it validated as the string branch.
   - A field whose type is a list of nested models (e.g. `teams`,
-    `expected_scenarios`) is editable as a repeatable set of rows — one
-    mini-form per item, each row exposing that item model's own
-    scalar/list-of-scalar fields (same one-level-deep rule as a single
-    nested model) with Add Row / Remove Row — **only when found at the top
-    level**. A list-of-models field found a level deeper (already inside a
-    group or a row) stays read-only, same depth cap as everything else.
+    `expected_scenarios`, or `requirements.spatial` under IFAC's
+    `Requirements`) is editable as a repeatable set of rows — one mini-form
+    per item, each row exposing that item model's own scalar/list-of-scalar
+    fields (same one-level-deep rule as a single nested model) with Add Row
+    / Remove Row. This is allowed at the top level *and* one level inside a
+    single-nested-model group (so a group's own list-of-models field is
+    still editable), but not inside a row's own fields — a list-of-models
+    field found there stays read-only, so rows can never nest inside rows.
   - `description` is `str` under the default family but `list[str]` under
     IFAC's `ToolSchema`; when it's list-shaped it's editable as a
     one-paragraph-per-line list field like any other list, not disabled.
@@ -88,17 +90,18 @@ def _describe_scalar_or_list(annotation, value):
     return None
 
 
-def _describe_nested_group(nested_class, value, post_name):
+def _describe_nested_group(nested_class, value, post_name, depth):
     """One level of a single nested Pydantic model: each of its own fields
     becomes a child descriptor, classified the same way a top-level field
-    would be, except a nested/list-of-nested child is read-only (depth cap)."""
+    would be, except a nested model or a row's own fields are read-only
+    (depth cap — see `_describe_field`)."""
     value = value if isinstance(value, dict) else {}
     children = []
     for child_name, child_info in nested_class.model_fields.items():
         child_value = value.get(child_name)
         children.append(_describe_field(
             child_name, child_info.annotation, child_value,
-            post_name=f'{post_name}.{child_name}', allow_group=False,
+            post_name=f'{post_name}.{child_name}', depth=depth + 1,
         ))
     return children
 
@@ -123,25 +126,30 @@ def _describe_open_dict_child(name, value, post_name):
     return {'name': name, 'post_name': post_name, 'widget': _scalar_widget(str, value), 'value': value}
 
 
-def _describe_list_group(name, nested_class, value, post_name):
-    """A top-level field whose type is a list of nested Pydantic models
-    (e.g. `teams: list[Teams]`) — editable as repeatable rows. Each existing
-    item becomes one row of child descriptors (one level deep, same rule as
-    a single nested model); `template_fields` is a blank row's descriptors,
+def _describe_list_group(name, nested_class, value, post_name, depth):
+    """A field whose type is a list of nested Pydantic models (e.g.
+    `teams: list[Teams]`, or `Requirements.spatial`) — editable as
+    repeatable rows. Each existing item becomes one row of child
+    descriptors (described at `depth + 1`, same rule as a single nested
+    model's children); `template_fields` is a blank row's descriptors,
     keyed with `ROW_INDEX_PLACEHOLDER` in place of a real index, for the
-    client to clone when adding a new row."""
+    client to clone when adding a new row. Once `depth + 1` exceeds the
+    caps below, a row's own nested-model/list-of-models fields fall back
+    to read-only — no current schema's row-item model nests that deep, but
+    the cap still holds if one ever does."""
     item_fields = list(nested_class.model_fields.items())
     rows = []
     for index, item in enumerate(value or []):
         item = item if isinstance(item, dict) else {}
         row = [
-            _describe_field(fn, fi.annotation, item.get(fn), post_name=f'{post_name}.{index}.{fn}', allow_group=False)
+            _describe_field(fn, fi.annotation, item.get(fn),
+                             post_name=f'{post_name}.{index}.{fn}', depth=depth + 1)
             for fn, fi in item_fields
         ]
         rows.append(row)
     template_fields = [
         _describe_field(fn, fi.annotation, None,
-                         post_name=f'{post_name}.{ROW_INDEX_PLACEHOLDER}.{fn}', allow_group=False)
+                         post_name=f'{post_name}.{ROW_INDEX_PLACEHOLDER}.{fn}', depth=depth + 1)
         for fn, fi in item_fields
     ]
     return {
@@ -149,39 +157,51 @@ def _describe_list_group(name, nested_class, value, post_name):
         'rows': rows, 'template_fields': template_fields,
         # Stashed for apply_metadata_form_submission — lets it rebuild a
         # row's fields without re-deriving them from the annotation again.
-        '_item_fields': item_fields,
+        '_item_fields': item_fields, '_depth': depth,
     }
 
 
-def _describe_field(name, annotation, value, post_name=None, allow_group=True):
+# How many levels of nested-model/dict grouping are editable below the
+# top-level schema fields (depth 0). depth 1 = inside one group or one
+# list_group's row; depth 2 = inside two (e.g. a row inside a group, or a
+# group inside a group) — always read-only, same cap `metadata_display.py`
+# effectively has for display. A list-of-models field is allowed through
+# depth 1 (so a group's own list-of-models child, like
+# `requirements.spatial`, is still editable) but not at depth 2 (no rows
+# nested inside rows, and no rows nested two groups deep).
+_MAX_GROUP_DEPTH = 1
+_MAX_LIST_GROUP_DEPTH = 1
+
+
+def _describe_field(name, annotation, value, post_name=None, depth=0):
     if post_name is None:
         post_name = name
     nested_classes = extract_base_model_classes(annotation)
 
     if nested_classes and is_list_annotation(annotation):
-        if not allow_group:
+        if depth > _MAX_LIST_GROUP_DEPTH:
             count = len(value) if isinstance(value, list) else 0
             return {'name': name, 'post_name': post_name, 'widget': 'readonly',
                     'summary': f'{count} item{"s" if count != 1 else ""} — edit via a new config submission'}
         nested_class = next(iter(nested_classes))
-        return _describe_list_group(name, nested_class, value, post_name)
+        return _describe_list_group(name, nested_class, value, post_name, depth)
 
     if nested_classes:
         if isinstance(value, dict) or value in (None, ''):
-            if not allow_group:
-                # A nested model found while already one level deep (inside
-                # another group or row) — stop recursing, same as a
-                # list-of-models found at that depth.
+            if depth > _MAX_GROUP_DEPTH:
+                # A nested model found past the depth cap (e.g. already
+                # inside another group, or inside a row) — stop recursing,
+                # same as a list-of-models found past its own cap.
                 return {'name': name, 'post_name': post_name, 'widget': 'readonly',
                         'summary': 'edit via a new config submission'}
             nested_class = next(iter(nested_classes))
             return {'name': name, 'post_name': post_name, 'widget': 'group',
-                     'children': _describe_nested_group(nested_class, value, post_name)}
+                     'children': _describe_nested_group(nested_class, value, post_name, depth)}
         # Validated as the non-model branch of a `Model | str` union.
         return {'name': name, 'post_name': post_name, 'widget': 'text', 'value': value}
 
     if is_dict_annotation(annotation):
-        if not allow_group:
+        if depth > _MAX_GROUP_DEPTH:
             return {'name': name, 'post_name': post_name, 'widget': 'readonly',
                     'summary': 'edit via a new config submission'}
         value = value if isinstance(value, dict) else {}
@@ -311,7 +331,7 @@ def _read_field(descriptor, post_data, existing_value):
             for field_name, field_info in descriptor['_item_fields']:
                 child = _describe_field(
                     field_name, field_info.annotation, None,
-                    post_name=f'{name}.{index}.{field_name}', allow_group=False,
+                    post_name=f'{name}.{index}.{field_name}', depth=descriptor['_depth'] + 1,
                 )
                 val, changed = _read_field(child, post_data, None)
                 if changed:

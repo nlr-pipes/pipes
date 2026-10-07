@@ -245,6 +245,9 @@ class CatalogItemEditViewIfacSchemaTest(TestCase):
         ]}
         maturity['workflow_integration_list'] = ['dsgrid']
         self.teams = [{'organization': 'NLR', 'role': 'developer', 'contact': 'a@b.com'}]
+        self.requirements = {
+            'spatial': [{'name': 'Zonal WECC', 'extent': 'WECC', 'fidelity': 'balancing area'}],
+        }
 
         e = Entity.objects.create(family='ifac', kind='catalog_model', name='ifac_model',
                                    created_by=self.admin_user)
@@ -256,7 +259,7 @@ class CatalogItemEditViewIfacSchemaTest(TestCase):
                 'description': ['Paragraph one.'], 'use_cases': ['planning'],
                 'prime_organization': 'NLR', 'maturity': maturity, 'teams': self.teams,
                 'expected_scenarios': [{'name': 's1', 'description': 'd'}],
-                'requirements': {},
+                'requirements': self.requirements,
             },
         )
         self.item = CatalogItem.objects.create(
@@ -381,6 +384,57 @@ class CatalogItemEditViewIfacSchemaTest(TestCase):
         self.ev.refresh_from_db()
         self.assertNotIn('inputs', self.ev.metadata)
         self.assertNotIn('outputs', self.ev.metadata)
+
+    def test_get_renders_list_group_nested_inside_a_group(self):
+        """requirements is a nested-model group whose own `spatial` field is
+        a list of models (SpatialDimensions) — must still be editable rows,
+        not fall back to the old depth-capped read-only summary."""
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.edit_url)
+        html = response.content.decode()
+        self.assertIn('name="requirements.spatial.0.name"', html)
+        self.assertIn('name="requirements.spatial.0.extent"', html)
+        self.assertIn('metadata-list-group-add', html)
+        # spatial's own `misc: dict` sibling is one level deeper than
+        # spatial itself (inside a row), past the depth cap — stays
+        # read-only rather than becoming an editable group.
+        self.assertIn('for="id_requirements.spatial.0.misc"', html)
+        self.assertNotIn('name="requirements.spatial.0.misc"', html)
+
+    def test_post_edits_list_group_row_nested_inside_a_group(self):
+        self.client.force_login(self.admin_user)
+        self.client.post(self.edit_url, self._base_post(**{
+            'requirements.spatial.__present__': '1',
+            'requirements.spatial.0.__row__': '1',
+            'requirements.spatial.0.name': 'Zonal WECC',
+            'requirements.spatial.0.extent': 'WECC Updated',
+            'requirements.spatial.0.fidelity': 'balancing area',
+        }))
+        self.ev.refresh_from_db()
+        self.assertEqual(self.ev.metadata['requirements']['spatial'][0]['extent'], 'WECC Updated')
+
+    def test_post_adds_list_group_row_nested_inside_a_group(self):
+        self.client.force_login(self.admin_user)
+        self.client.post(self.edit_url, self._base_post(**{
+            'requirements.spatial.__present__': '1',
+            'requirements.spatial.0.__row__': '1',
+            'requirements.spatial.0.name': 'Zonal WECC',
+            'requirements.spatial.0.extent': 'WECC',
+            'requirements.spatial.0.fidelity': 'balancing area',
+            'requirements.spatial.1.__row__': '1',
+            'requirements.spatial.1.name': 'Nodal ERCOT',
+            'requirements.spatial.1.extent': 'ERCOT',
+            'requirements.spatial.1.fidelity': 'nodal',
+        }))
+        self.ev.refresh_from_db()
+        self.assertEqual(len(self.ev.metadata['requirements']['spatial']), 2)
+        self.assertEqual(self.ev.metadata['requirements']['spatial'][1]['extent'], 'ERCOT')
+
+    def test_post_removes_list_group_row_nested_inside_a_group(self):
+        self.client.force_login(self.admin_user)
+        self.client.post(self.edit_url, self._base_post(**{'requirements.spatial.__present__': '1'}))
+        self.ev.refresh_from_db()
+        self.assertEqual(self.ev.metadata['requirements']['spatial'], [])
 
     def test_post_rejected_when_family_has_no_registered_schema(self):
         self.ev.entity.family = 'nonexistent_family'
