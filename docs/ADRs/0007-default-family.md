@@ -1,7 +1,7 @@
 # ADR 0007 — Default Family
 
 **Date:** 2026-06-04
-**Updated:** 2026-06-09, 2026-06-11 (×6), 2026-06-16 (×3), 2026-06-17, 2026-06-24, 2026-07-02 (×2), 2026-07-29 (full-metadata search), 2026-10-07 (schema classes renamed to drop the `V1` suffix; `Task` schema renamed to `TaskSchema`)
+**Updated:** 2026-06-09, 2026-06-11, 2026-06-16, 2026-06-17, 2026-06-24, 2026-07-02, 2026-07-29, 2026-10-07
 **Status:** Accepted
 
 ---

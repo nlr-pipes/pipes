@@ -1,7 +1,7 @@
 # ADR 0016 — Catalog Curation Lifecycle
 
 **Date:** 2026-07-24
-**Updated:** 2026-07-27, 2026-10-05 (CatalogItemEditView/catalog-item-edit.html made schema-driven — field list, widgets, and nested grouping now derive from the resolved Pydantic schema class instead of a hand-typed field list per kind; submissions are re-validated before saving), 2026-10-07 (list-of-nested-models fields are now editable via repeatable add/remove rows instead of read-only — both at the top level, e.g. teams/expected_scenarios, and one level inside a group, e.g. requirements.spatial under IFAC), 2026-10-07 (plain `dict` fields with no fixed sub-schema — other, requirements.spatial.*.misc, config.model_options, etc. — are now editable as repeatable key/value rows at any depth, not read-only or dead-ended on "No fields yet"), 2026-10-07 (replaced the fixed numeric depth cap with unbounded, cycle-guarded recursion — `inputs`/`outputs` and their own deeply-nested fields, 3-4 levels in, are now fully editable; fixed `Optional[bool]`/`Optional[int]`/`Optional[float]` rendering as plain text instead of checkbox/number; fixed row-rebuild-on-submit silently dropping a `Model | str`-shaped field like `location` by re-deriving its widget from a null value instead of the row's actual stored value)
+**Updated:** 2026-07-27, 2026-10-05, 2026-10-07
 **Status:** Accepted
 
 ---

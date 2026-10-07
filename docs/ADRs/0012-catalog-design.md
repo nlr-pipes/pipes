@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI), 2026-08-03, 2026-10-05 (removed Public checkbox from CatalogCreateView — catalogs always created private), 2026-10-05 (documented ifac ToolSchema/CatalogDatasetSchema validation for catalog_model/catalog_dataset; added matching `*_ifac` example data files), 2026-10-05 (detail pages render catalog metadata schema-driven via build_metadata_sections()/get_catalog_schema_class() instead of per-field hardcoding; fixed DatasetLocation.access_info default bug; fixed catalog_model.description rendering for IFAC's list[str] shape), 2026-10-07 (`ToolValidator` renamed to `CatalogToolValidator`), 2026-10-07 (renamed "Collaborators"/"Manage" buttons to "Group Collaborators"/"Catalog Collaborators"; Kind column and item picker use family-aware kind labels)
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07
 **Status:** Accepted
 
 ---
@@ -134,10 +134,7 @@ The `ifac` family validates the same two kinds against its own, stricter schemas
 `catalog_dataset.py` → `CatalogDatasetSchema` (its `location` is `DatasetLocation | str` —
 either a structured block with `system_type`/`storage_path`/`access_info`/`extra_note`, or a
 plain string — not the default family's free-form `location` dict) for `catalog_dataset`.
-`DatasetLocation.access_info` defaults to `""` (previously defaulted to the `str` type
-object itself, which validated fine but raised `PydanticSerializationError` on
-`model_dump(mode='json')` — i.e. at actual catalog-item submission time via
-`_ingest_catalog_items()` — whenever a dataset config omitted `access_info`). A config's
+`DatasetLocation.access_info` defaults to `""`. A config's
 active family — not the `catalog_schema` value inside the config content — determines
 which of these runs; `catalog_schema` is informational only.
 See `example-data/catalog-models/*_ifac.toml` and
@@ -425,7 +422,7 @@ metadata so metadata is preserved through every auto-save.
 
 **Left column card names:** "Ungrouped Items" (items not in any group) and "Grouped Items" (all groups and their items). Both tables use columns: Name, Kind, Status, Description (+ action button for admins). Column widths: Name 35%, Kind 12%, Status 90px, Description fills remainder. The Kind column renders the family-aware singular label (`kind_labels_singular.catalog_model` / `kind_labels_singular.catalog_dataset`, e.g. IFAC's "Tool" for `catalog_model`) rather than the hardcoded kind name — same convention in the item-picker modal, driven by `KIND_LABEL_MODEL` / `KIND_LABEL_DATASET` JS constants rendered from the same context values.
 
-**Collaborators card:** Displays grouped collaborator table (Group | Name+Org | Role) identical to the config-record-update page pattern (see ADR 0003). Creator row pinned first with a Creator badge. "Catalog Collaborators" button (Admin only) opens `#catalogAccessModal` (`modal-xl`). On modal close, Alpine.js `changed` flag triggers `window.location.reload()`. `collaboratorGranted` custom event auto-closes the modal after a successful grant. `CatalogDetailView.get()` calls `collaborators_context(request, catalog)` and merges the result into the page context.
+**Collaborators card:** Displays grouped collaborator table (Group | Name+Org | Role) identical to the config-record-update page pattern (see ADR 0003). Creator row pinned first with a Creator badge. "Manage" button (Admin only) opens `#catalogAccessModal` (`modal-xl`). On modal close, Alpine.js `changed` flag triggers `window.location.reload()`. `collaboratorGranted` custom event auto-closes the modal after a successful grant. `CatalogDetailView.get()` calls `collaborators_context(request, catalog)` and merges the result into the page context.
 
 **Comments card:** Shows catalog-level discussion comments via `_catalog_comments_context()`. The card header (icon + "Comments" title, `#f8f9fa` background) wraps the shared `comments/_panel.html` partial. The partial renders `id="catalog-comments-panel"` — HTMX swaps this entire `div` on add/edit/delete. Contributor+ can post; edit is author-only + Contributor+; Viewer role sees a lock message. Superuser sees a delete (soft) action per comment; author sees an edit action. Max `Comment.content` length is 2000 characters. `Comment.updated_at` nullable — `· edited` marker shown with tooltip when set. The template includes quote-reply buttons, inline edit toggle, blockquote rendering (gray left-border blocks), and a delete confirmation modal. `{{ comment.content }}` is NEVER rendered with `|safe` — all rendering goes through JavaScript `escapeHtml()` and `innerHTML` assignment.
 
@@ -537,17 +534,16 @@ green (`#7DA544`).
 
 ## Consequences
 
-- `CatalogEntry` renamed to `CatalogItem` (table rename migration)
-- `is_public` and `catalog_version` removed from `CatalogItem`; `is_public` added to `Catalog`
-- New `Catalog` model: `name`, `description`, `is_public`, `items` M2M → `CatalogItem`, `created_by`, `created_at`
-- New `CatalogGroup` model: `catalog` FK, `name`, `description`, `order`, `items` M2M → `CatalogItem`; scoped to one catalog; item can appear in multiple groups within same catalog
+- `CatalogItem` table has no `is_public` or `catalog_version` fields; `is_public` lives on `Catalog`
+- `Catalog` model: `name`, `description`, `is_public`, `items` M2M → `CatalogItem`, `created_by`, `created_at`
+- `CatalogGroup` model: `catalog` FK, `name`, `description`, `order`, `items` M2M → `CatalogItem`; scoped to one catalog; item can appear in multiple groups within same catalog
 - `GroupResourceBinding` and `UserResourceBinding` target `Catalog`, not individual `CatalogItem` entities
 - Adding items to a catalog requires Editor+ on the `Catalog`
-- `_ingest_catalog_entries()` renamed to `_ingest_catalog_items()`; gains optional `catalog` param
-- `get_visible_catalog_entries()` renamed to `get_visible_catalog_items()`; visibility query joins through `Catalog`
+- `_ingest_catalog_items()` takes an optional `catalog` param
+- `get_visible_catalog_items()` visibility query joins through `Catalog`
 - Items in no `Catalog` are unlisted — visible only to publisher and superusers
 - `CatalogGroup` is an RBAC target via `GroupResourceBinding`; group-level bindings grant edit access to items in that group; enforced at application layer that group items are a subset of catalog items
 - `catalog_model` and `catalog_dataset` kinds registered in `registry.json` for both `default` and `ifac` families; run `sync_families` at deploy time
-- `ConfigSubmitAPI` accepts optional `catalog` param; backward compatible (default: no catalog)
+- `ConfigSubmitAPI` accepts optional `catalog` param (default: no catalog)
 - All catalog templates use `kind_labels.catalog_model` / `kind_labels.catalog_dataset` for family-aware labels
 - `catalog.css` independent stylesheet; includes `.k-detail-table` rules

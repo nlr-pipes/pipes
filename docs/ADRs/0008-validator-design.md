@@ -1,7 +1,7 @@
 # ADR 0008 — Validator Design
 
 **Date:** 2026-06-10
-**Updated:** 2026-10-07 — schema classes renamed to drop the `V1` suffix (`ProjectSchema`, `ProjectRunSchema`, `ModelSchema`, `TeamSchema`, etc.)
+**Updated:** 2026-10-07
 **Status:** Accepted
 
 ---
@@ -228,10 +228,9 @@ in `pipes/domain/impact.py` — a DAG-walk impact analyzer separate from this va
 ## Consequences
 
 - `ConfigSubmitAPI`, `ConfigValidateAPI`, and `ConfigRecordCreateView` access results via
-  `validator.validated_data` and `validator.operation_mode` — the old `validator.project`,
-  `validator.is_append_mode`, and `validator.project_id` attributes no longer exist
+  `validator.validated_data` and `validator.operation_mode`
 - `ConfigRecordCreateView` submit path creates one `Entity` + `EntityVersion` per kind
   present in `validated_data` (`project`, `project_run`, `model`, `team`)
-- `IfactValidator` is unaffected — it does not extend `BaseValidator`
-- `BaseValidator.VALIDATE_PREFIX = '_validate_'` replaces the old `CHECK_PREFIX`; all
-  contrib family sub-validators should follow the same `_validate_*` convention
+- `IfactValidator` does not extend `BaseValidator`
+- `BaseValidator.VALIDATE_PREFIX = '_validate_'`; all contrib family sub-validators
+  follow the same `_validate_*` convention

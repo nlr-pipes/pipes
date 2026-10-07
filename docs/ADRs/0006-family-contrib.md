@@ -1,7 +1,7 @@
 # ADR 0006 — Family and Contrib Validators
 
 **Date:** 2026-05-19
-**Updated:** 2026-06-09, 2026-06-11, 2026-06-18, 2026-06-23 (×2), 2026-06-24, 2026-07-07, 2026-10-07 (schema classes renamed to drop the `V1` suffix)
+**Updated:** 2026-06-09, 2026-06-11, 2026-06-18, 2026-06-23, 2026-06-24, 2026-07-07, 2026-10-07
 **Status:** Accepted
 
 ---

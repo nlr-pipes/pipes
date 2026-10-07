@@ -1,7 +1,7 @@
 # ADR 0004 — Domain Entity Graph
 
 **Date:** 2026-05-20
-**Updated:** 2026-05-21, 2026-06-09, 2026-06-11 (×3), 2026-06-30, 2026-10-07 (schema classes renamed to drop the `V1` suffix; `UseCase` renamed to `UseCaseSchema`)
+**Updated:** 2026-05-21, 2026-06-09, 2026-06-11, 2026-06-30, 2026-10-07
 **Status:** Accepted
 
 ---

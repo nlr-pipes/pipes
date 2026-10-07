@@ -1,7 +1,7 @@
 # ADR 0010 — Project Run Viewer
 
 **Date:** 2026-06-15
-**Updated:** 2026-06-16, 2026-06-17, 2026-06-24, 2026-10-07 (schema classes renamed to drop the `V1` suffix)
+**Updated:** 2026-06-16, 2026-06-17, 2026-06-24, 2026-10-07
 **Status:** Accepted
 
 ---
