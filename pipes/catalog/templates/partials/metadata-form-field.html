@@ -54,10 +54,12 @@
     </div>
 
   {% elif field.widget == 'list_group' %}
-    {# Repeatable rows — see pipes/catalog/static/js/metadata-form.js for the
-       Add Row / Remove Row behaviour. __present__ tells the view this field
-       was actually rendered (vs. a forged/stripped submission); each row's
-       own __row__ marker is how the view discovers which indices exist. #}
+    {% comment %}
+      Repeatable rows — see pipes/catalog/static/js/metadata-form.js for the
+      Add Row / Remove Row behaviour. __present__ tells the view this field
+      was actually rendered (vs. a forged/stripped submission); each row's
+      own __row__ marker is how the view discovers which indices exist.
+    {% endcomment %}
     <input type="hidden" name="{{ field.post_name }}.__present__" value="1">
     <div class="metadata-list-group" data-list-group="{{ field.post_name }}">
       <div class="metadata-list-group-rows">
