@@ -206,9 +206,12 @@ family, or `Family`/`FamilyKind` rows not yet synced — see `sync_families`), t
 save with an explanatory error rather than silently skipping the metadata update.
 
 Shared type-introspection helpers (`extract_base_model_classes`, `is_list_annotation`,
-`is_dict_annotation`, `list_item_annotation`) live in `pipes/family/common/schema_introspection.py`
-and are used by both this form and the detail page's `metadata_display.py` (ADR 0012 §12), so the
-two surfaces can never disagree about a field's shape.
+`is_dict_annotation`, `list_item_annotation`, `non_none_union_args`) live in
+`pipes/family/common/schema_introspection.py`; `extract_base_model_classes`/`is_list_annotation`/
+`is_dict_annotation` are also used by the detail page's `metadata_display.py` (ADR 0012 §12), so
+the two surfaces can never disagree about a field's shape — `list_item_annotation` and
+`non_none_union_args` are form-only (list-widget item typing and `Optional[...]` unwrapping,
+respectively).
 
 **Entry point:** Admin-only "Edit & Curate" item in the Actions dropdown on
 `CatalogModelDetailView` and `CatalogDatasetDetailView`.
