@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI), 2026-08-03, 2026-10-05 (removed Public checkbox from CatalogCreateView — catalogs always created private), 2026-10-05 (documented ifac ToolSchema/CatalogDatasetSchema validation for catalog_model/catalog_dataset; added matching `*_ifac` example data files), 2026-10-05 (detail pages render catalog metadata schema-driven via build_metadata_sections()/get_catalog_schema_class() instead of per-field hardcoding; fixed DatasetLocation.access_info default bug; fixed catalog_model.description rendering for IFAC's list[str] shape), 2026-10-07 (`ToolValidator` renamed to `CatalogToolValidator`)
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29 (full-metadata search), 2026-07-31 (comments, collaborators UI), 2026-08-03, 2026-10-05 (removed Public checkbox from CatalogCreateView — catalogs always created private), 2026-10-05 (documented ifac ToolSchema/CatalogDatasetSchema validation for catalog_model/catalog_dataset; added matching `*_ifac` example data files), 2026-10-05 (detail pages render catalog metadata schema-driven via build_metadata_sections()/get_catalog_schema_class() instead of per-field hardcoding; fixed DatasetLocation.access_info default bug; fixed catalog_model.description rendering for IFAC's list[str] shape), 2026-10-07 (`ToolValidator` renamed to `CatalogToolValidator`), 2026-10-07 (renamed "Collaborators"/"Manage" buttons to "Group Collaborators"/"Catalog Collaborators"; Kind column and item picker use family-aware kind labels)
 **Status:** Accepted
 
 ---
@@ -91,8 +91,8 @@ Items in `Catalog.items` but in no `CatalogGroup` are displayed as ungrouped.
 
 CatalogGroup-level RBAC affects **editability only**, not visibility. Visibility is still
 determined at the `Catalog` level (see § 7). Bindings on `CatalogGroup` are managed via the
-**Collaborators modal** on the catalog detail page — a "Collaborators" button per group section
-opens a Bootstrap modal with the standard `collaborators.html` partial scoped to that
+**Collaborators modal** on the catalog detail page — a "Group Collaborators" button per group
+section opens a Bootstrap modal with the standard `collaborators.html` partial scoped to that
 `CatalogGroup`. `CatalogGroupAccessGroupAddView` (POST `/catalogs/<pk>/groups/<cgid>/access/add/`)
 and `CatalogGroupAccessGroupRevokeView` (POST `/catalogs/<pk>/groups/<cgid>/access/<gid>/revoke/`)
 handle the HTMX add/revoke flow. Admin check is against the parent `Catalog` (CatalogGroup has
@@ -421,11 +421,11 @@ group, group name blur) auto-saves via `fetch` (AJAX POST to `catalog_update`) i
 the DOM change. There is no manual Save button. The form carries hidden inputs for catalog
 metadata so metadata is preserved through every auto-save.
 
-**Group section layout:** Each group is rendered as a left-rail section (`border-left: 3px solid #0079C2`, no border box). The group header row contains an editable group name input (auto-saves on blur) and two buttons: **Collaborators** (opens per-group collaborators modal) and **Remove**. Per-group `CatalogGroupAccessGroupAddView` / `CatalogGroupAccessGroupRevokeView` are used for HTMX add/revoke inside the modal.
+**Group section layout:** Each group is rendered as a left-rail section (`border-left: 3px solid #0079C2`, no border box). The group header row contains an editable group name input (auto-saves on blur) and two buttons: **Group Collaborators** (opens per-group collaborators modal) and **Remove**. Per-group `CatalogGroupAccessGroupAddView` / `CatalogGroupAccessGroupRevokeView` are used for HTMX add/revoke inside the modal.
 
-**Left column card names:** "Ungrouped Items" (items not in any group) and "Grouped Items" (all groups and their items). Both tables use columns: Name, Kind, Status, Description (+ action button for admins). Column widths: Name 35%, Kind 12%, Status 90px, Description fills remainder.
+**Left column card names:** "Ungrouped Items" (items not in any group) and "Grouped Items" (all groups and their items). Both tables use columns: Name, Kind, Status, Description (+ action button for admins). Column widths: Name 35%, Kind 12%, Status 90px, Description fills remainder. The Kind column renders the family-aware singular label (`kind_labels_singular.catalog_model` / `kind_labels_singular.catalog_dataset`, e.g. IFAC's "Tool" for `catalog_model`) rather than the hardcoded kind name — same convention in the item-picker modal, driven by `KIND_LABEL_MODEL` / `KIND_LABEL_DATASET` JS constants rendered from the same context values.
 
-**Collaborators card:** Displays grouped collaborator table (Group | Name+Org | Role) identical to the config-record-update page pattern (see ADR 0003). Creator row pinned first with a Creator badge. "Manage" button (Admin only) opens `#catalogAccessModal` (`modal-xl`). On modal close, Alpine.js `changed` flag triggers `window.location.reload()`. `collaboratorGranted` custom event auto-closes the modal after a successful grant. `CatalogDetailView.get()` calls `collaborators_context(request, catalog)` and merges the result into the page context.
+**Collaborators card:** Displays grouped collaborator table (Group | Name+Org | Role) identical to the config-record-update page pattern (see ADR 0003). Creator row pinned first with a Creator badge. "Catalog Collaborators" button (Admin only) opens `#catalogAccessModal` (`modal-xl`). On modal close, Alpine.js `changed` flag triggers `window.location.reload()`. `collaboratorGranted` custom event auto-closes the modal after a successful grant. `CatalogDetailView.get()` calls `collaborators_context(request, catalog)` and merges the result into the page context.
 
 **Comments card:** Shows catalog-level discussion comments via `_catalog_comments_context()`. The card header (icon + "Comments" title, `#f8f9fa` background) wraps the shared `comments/_panel.html` partial. The partial renders `id="catalog-comments-panel"` — HTMX swaps this entire `div` on add/edit/delete. Contributor+ can post; edit is author-only + Contributor+; Viewer role sees a lock message. Superuser sees a delete (soft) action per comment; author sees an edit action. Max `Comment.content` length is 2000 characters. `Comment.updated_at` nullable — `· edited` marker shown with tooltip when set. The template includes quote-reply buttons, inline edit toggle, blockquote rendering (gray left-border blocks), and a delete confirmation modal. `{{ comment.content }}` is NEVER rendered with `|safe` — all rendering goes through JavaScript `escapeHtml()` and `innerHTML` assignment.
 
