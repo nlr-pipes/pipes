@@ -70,13 +70,15 @@
     {% csrf_token %}
     <div class="row g-4">
 
-      {# Left column — metadata fields, schema-driven: the field list, widgets,
-         and nested grouping below come entirely from identity_fields/
-         metadata_fields (CatalogItemEditView._context(), built from whichever
-         Pydantic schema class validates this item's kind for its own family —
-         pipes/family/common/metadata_form.py:build_metadata_form_fields()).
-         No field name is hardcoded in this template; a field added to any
-         family's catalog schema appears here automatically. #}
+      {% comment %}
+        Left column — metadata fields, schema-driven: the field list, widgets,
+        and nested grouping below come entirely from identity_fields/
+        metadata_fields (CatalogItemEditView._context(), built from whichever
+        Pydantic schema class validates this item's kind for its own family —
+        pipes/family/common/metadata_form.py:build_metadata_form_fields()).
+        No field name is hardcoded in this template; a field added to any
+        family's catalog schema appears here automatically.
+      {% endcomment %}
       <div class="col-lg-8">
         <div class="card border-0 shadow-sm mb-4">
           <div class="card-header border-bottom" style="background-color:#e8f4fb;">
