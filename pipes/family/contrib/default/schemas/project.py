@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 from pipes.family.common.schemas import Person
 from pipes.family.common.utils import parse_datetime
 
-__all__ = ["ProjectSchemaV1"]
+__all__ = ["ProjectSchema"]
 
 
 class Assumption(BaseModel):
@@ -81,7 +81,7 @@ class Scenario(BaseModel):
     )
 
 
-class ProjectSchemaV1(BaseModel):
+class ProjectSchema(BaseModel):
     name: str = Field(
         title="name",
         min_length=1,

@@ -11,7 +11,7 @@ class SchemaRegistryTest(TestCase):
     def test_default_family_contains_project_schema(self):
         registry = build_schema_registry()
         names = [entry['name'] for entry in registry['default']]
-        self.assertIn('ProjectSchemaV1', names)
+        self.assertIn('ProjectSchema', names)
 
     def test_default_family_contains_nested_models(self):
         # Milestone, Assumption, etc. are inner BaseModel subclasses in project.py
@@ -27,14 +27,14 @@ class SchemaRegistryTest(TestCase):
             self.assertIn('file', entry)
 
     def test_get_schema_class_returns_model(self):
-        from pipes.family.contrib.default.schemas.project import ProjectSchemaV1
-        result = get_schema_class('default', 'ProjectSchemaV1')
-        self.assertIs(result, ProjectSchemaV1)
+        from pipes.family.contrib.default.schemas.project import ProjectSchema
+        result = get_schema_class('default', 'ProjectSchema')
+        self.assertIs(result, ProjectSchema)
 
     def test_get_schema_class_returns_none_for_unknown(self):
         result = get_schema_class('default', 'DoesNotExist')
         self.assertIsNone(result)
 
     def test_get_schema_class_returns_none_for_unknown_family(self):
-        result = get_schema_class('nofamily', 'ProjectSchemaV1')
+        result = get_schema_class('nofamily', 'ProjectSchema')
         self.assertIsNone(result)

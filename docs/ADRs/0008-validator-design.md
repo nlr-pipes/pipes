@@ -1,7 +1,7 @@
 # ADR 0008 — Validator Design
 
 **Date:** 2026-06-10
-**Updated:** 2026-06-23
+**Updated:** 2026-10-07 — schema classes renamed to drop the `V1` suffix (`ProjectSchema`, `ProjectRunSchema`, `ModelSchema`, `TeamSchema`, etc.)
 **Status:** Accepted
 
 ---
@@ -106,7 +106,7 @@ validated parent objects for containment checks.
 
 ```python
 class ProjectValidator(BaseValidator):
-    SCHEMA_CLASS = ProjectSchemaV1
+    SCHEMA_CLASS = ProjectSchema
 
     def _validate_dates_ordered(self):
         if self.instance.scheduled_start >= self.instance.scheduled_end:
@@ -114,7 +114,7 @@ class ProjectValidator(BaseValidator):
 
 
 class ProjectRunValidator(BaseValidator):
-    SCHEMA_CLASS = ProjectRunSchemaV1
+    SCHEMA_CLASS = ProjectRunSchema
 
     def _validate_dates_ordered(self):
         if self.instance.scheduled_start >= self.instance.scheduled_end:
@@ -122,7 +122,7 @@ class ProjectRunValidator(BaseValidator):
 
 
 class ModelValidator(BaseValidator):
-    SCHEMA_CLASS = ModelSchemaV1
+    SCHEMA_CLASS = ModelSchema
 
     def _validate_dates_ordered(self):
         if self.instance.scheduled_start >= self.instance.scheduled_end:
@@ -130,7 +130,7 @@ class ModelValidator(BaseValidator):
 
 
 class TeamValidator(BaseValidator):
-    SCHEMA_CLASS = TeamSchemaV1
+    SCHEMA_CLASS = TeamSchema
     # no _validate_* methods yet
 ```
 

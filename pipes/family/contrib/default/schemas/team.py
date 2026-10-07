@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from pipes.family.common.schemas import Person
 
 
-class TeamSchemaV1(BaseModel):
+class TeamSchema(BaseModel):
     """Team creation schema.
 
     Attributes:

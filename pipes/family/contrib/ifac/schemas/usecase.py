@@ -1,6 +1,6 @@
-from pipes.family.contrib.default.schemas.project import ProjectSchemaV1
+from pipes.family.contrib.default.schemas.project import ProjectSchema
 
 
-class UseCase(ProjectSchemaV1):
-    """Placeholder IFAC Use Case schema — extends ProjectSchemaV1, update with IFAC-specific fields later."""
+class UseCase(ProjectSchema):
+    """Placeholder IFAC Use Case schema — extends ProjectSchema, update with IFAC-specific fields later."""
     pass

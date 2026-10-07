@@ -52,10 +52,10 @@ class ImpactApplyAPI(APIView):
             schema_module = importlib.import_module(
                 f'pipes.family.contrib.{entity.family}.schemas.{entity.kind}'
             )
-            # Find the schema class: class name is e.g. ProjectSchemaV1, ModelSchemaV1
+            # Find the schema class: class name is e.g. ProjectSchema, ModelSchema
             schema_cls = None
             for attr in dir(schema_module):
-                if attr.lower() == f'{entity.kind.replace("_", "")}schemav1':
+                if attr.lower() == f'{entity.kind.replace("_", "")}schema':
                     schema_cls = getattr(schema_module, attr)
                     break
             if schema_cls:

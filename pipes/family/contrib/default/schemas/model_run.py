@@ -2,10 +2,10 @@ from pydantic import BaseModel, Field
 
 from pipes.family.common.schemas import SourceCode
 
-__all__ = ["ModelRunSchemaV1"]
+__all__ = ["ModelRunSchema"]
 
 
-class ModelRunSchemaV1(BaseModel):
+class ModelRunSchema(BaseModel):
     """Model Run Schema.
 
     Attributes:

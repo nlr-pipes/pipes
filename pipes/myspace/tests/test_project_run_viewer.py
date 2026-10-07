@@ -7,7 +7,7 @@ from rest_framework.test import APITestCase
 from pipes.access.models import AccessRole, UserResourceBinding
 from pipes.domain.models import Entity, EntityVersion, EntityRelationship
 from pipes.family.contrib.default.schemas.model import ModelHandoff, ModelTopology
-from pipes.family.contrib.default.schemas.project_run import ProjectRunSchemaV1
+from pipes.family.contrib.default.schemas.project_run import ProjectRunSchema
 from pipes.family.models import Family
 
 
@@ -62,7 +62,7 @@ class ModelTopologySchemaTest(TestCase):
 class ProjectRunSchemaTopologyTest(TestCase):
 
     def test_topology_defaults_to_empty(self):
-        pr = ProjectRunSchemaV1(
+        pr = ProjectRunSchema(
             name='Run1',
             scheduled_start='2024-01-01',
             scheduled_end='2024-12-31',
@@ -70,7 +70,7 @@ class ProjectRunSchemaTopologyTest(TestCase):
         self.assertEqual(pr.topology, [])
 
     def test_topology_is_parsed(self):
-        pr = ProjectRunSchemaV1(
+        pr = ProjectRunSchema(
             name='Run1',
             scheduled_start='2024-01-01',
             scheduled_end='2024-12-31',
