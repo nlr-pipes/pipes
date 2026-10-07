@@ -115,7 +115,8 @@ class CatalogItemEditViewTest(TestCase):
             entity=e, version=1, is_current=True,
             metadata={'name': 'test_model', 'catalog_schema': 'default_catalog_model',
                       'type': 'Capacity Expansion',
-                      'description': 'old desc', 'requirements': {}, 'other': {}},
+                      'description': 'old desc', 'requirements': {},
+                      'other': {'license': 'open-source', 'build_number': 7}},
         )
         self.item = CatalogItem.objects.create(
             entity=e, entity_version=self.ev,
@@ -191,6 +192,81 @@ class CatalogItemEditViewTest(TestCase):
         })
         self.assertEqual(response.status_code, 200)  # re-renders form with error
 
+    def test_get_renders_dict_group_for_other(self):
+        """`other` is a plain dict with no fixed sub-schema — editable as
+        key/value rows: the existing string value is a real text input,
+        the non-string value is a disabled input round-tripped via a
+        hidden JSON field, and an Add Entry control is always present."""
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.model_edit_url)
+        html = response.content.decode()
+        self.assertIn('name="other.0.key"', html)
+        self.assertIn('value="license"', html)
+        self.assertIn('value="open-source"', html)
+        self.assertIn('metadata-dict-group-add', html)
+        self.assertNotIn('No fields yet', html)
+        self.assertNotIn('edit via a new config submission', html)
+
+    def test_post_edits_dict_group_string_value(self):
+        self.client.force_login(self.admin_user)
+        self.client.post(self.model_edit_url, {
+            'status': 'curated', 'note': '',
+            'name': 'test_model', 'catalog_schema': 'default_catalog_model',
+            'type': 'Capacity Expansion', 'description': 'old desc',
+            'other.__present__': '1',
+            'other.0.__row__': '1', 'other.0.key': 'license',
+            'other.0.__editable__': '1', 'other.0.value': 'BSD-3',
+            'other.1.__row__': '1', 'other.1.key': 'build_number',
+            'other.1.json_value': '7',
+        })
+        self.ev.refresh_from_db()
+        self.assertEqual(self.ev.metadata['other'], {'license': 'BSD-3', 'build_number': 7})
+
+    def test_post_adds_dict_group_entry(self):
+        self.client.force_login(self.admin_user)
+        self.client.post(self.model_edit_url, {
+            'status': 'curated', 'note': '',
+            'name': 'test_model', 'catalog_schema': 'default_catalog_model',
+            'type': 'Capacity Expansion', 'description': 'old desc',
+            'other.__present__': '1',
+            'other.0.__row__': '1', 'other.0.key': 'license',
+            'other.0.__editable__': '1', 'other.0.value': 'open-source',
+            'other.1.__row__': '1', 'other.1.key': 'build_number',
+            'other.1.json_value': '7',
+            'other.2.__row__': '1', 'other.2.key': 'language',
+            'other.2.__editable__': '1', 'other.2.value': 'Python',
+        })
+        self.ev.refresh_from_db()
+        self.assertEqual(self.ev.metadata['other'],
+                         {'license': 'open-source', 'build_number': 7, 'language': 'Python'})
+
+    def test_post_removes_dict_group_entry(self):
+        """Simulates a client-side Remove: the row is simply absent from
+        the submission, same as a removed list_group row."""
+        self.client.force_login(self.admin_user)
+        self.client.post(self.model_edit_url, {
+            'status': 'curated', 'note': '',
+            'name': 'test_model', 'catalog_schema': 'default_catalog_model',
+            'type': 'Capacity Expansion', 'description': 'old desc',
+            'other.__present__': '1',
+            'other.0.__row__': '1', 'other.0.key': 'license',
+            'other.0.__editable__': '1', 'other.0.value': 'open-source',
+            # build_number row omitted -> removed
+        })
+        self.ev.refresh_from_db()
+        self.assertEqual(self.ev.metadata['other'], {'license': 'open-source'})
+
+    def test_post_dict_group_forged_present_without_marker_is_ignored(self):
+        self.client.force_login(self.admin_user)
+        post = {
+            'status': 'curated', 'note': '',
+            'name': 'test_model', 'catalog_schema': 'default_catalog_model',
+            'type': 'Capacity Expansion', 'description': 'old desc',
+        }  # no other.__present__ at all
+        self.client.post(self.model_edit_url, post)
+        self.ev.refresh_from_db()
+        self.assertEqual(self.ev.metadata['other'], {'license': 'open-source', 'build_number': 7})
+
     def test_post_rejects_submission_that_fails_schema_validation(self):
         """Unlike the old hand-written field list, the schema-driven view
         re-validates the full merged metadata before saving — including
@@ -246,7 +322,8 @@ class CatalogItemEditViewIfacSchemaTest(TestCase):
         maturity['workflow_integration_list'] = ['dsgrid']
         self.teams = [{'organization': 'NLR', 'role': 'developer', 'contact': 'a@b.com'}]
         self.requirements = {
-            'spatial': [{'name': 'Zonal WECC', 'extent': 'WECC', 'fidelity': 'balancing area'}],
+            'spatial': [{'name': 'Zonal WECC', 'extent': 'WECC', 'fidelity': 'balancing area',
+                         'misc': {'note': 'provisional'}}],
         }
 
         e = Entity.objects.create(family='ifac', kind='catalog_model', name='ifac_model',
@@ -396,10 +473,34 @@ class CatalogItemEditViewIfacSchemaTest(TestCase):
         self.assertIn('name="requirements.spatial.0.extent"', html)
         self.assertIn('metadata-list-group-add', html)
         # spatial's own `misc: dict` sibling is one level deeper than
-        # spatial itself (inside a row), past the depth cap — stays
-        # read-only rather than becoming an editable group.
-        self.assertIn('for="id_requirements.spatial.0.misc"', html)
-        self.assertNotIn('name="requirements.spatial.0.misc"', html)
+        # spatial itself (inside a row) — a plain dict has no fixed
+        # sub-schema to cap, so it's still a fully editable dict_group
+        # (key/value rows), not read-only.
+        self.assertIn('name="requirements.spatial.0.misc.0.key"', html)
+        self.assertIn('value="note"', html)
+        self.assertIn('value="provisional"', html)
+        # Scope the "still read-only" check to the requirements section —
+        # inputs/outputs elsewhere on this page legitimately stay read-only
+        # (their own nested models sit deeper than the depth cap allows).
+        requirements_section = html[html.find('id="id_requirements'):html.find('name="other.__present__"') or len(html)]
+        self.assertNotIn('edit via a new config submission', requirements_section)
+
+    def test_post_edits_dict_group_nested_inside_a_row(self):
+        self.client.force_login(self.admin_user)
+        self.client.post(self.edit_url, self._base_post(**{
+            'requirements.spatial.__present__': '1',
+            'requirements.spatial.0.__row__': '1',
+            'requirements.spatial.0.name': 'Zonal WECC',
+            'requirements.spatial.0.extent': 'WECC',
+            'requirements.spatial.0.fidelity': 'balancing area',
+            'requirements.spatial.0.misc.__present__': '1',
+            'requirements.spatial.0.misc.0.__row__': '1',
+            'requirements.spatial.0.misc.0.key': 'note',
+            'requirements.spatial.0.misc.0.__editable__': '1',
+            'requirements.spatial.0.misc.0.value': 'finalized',
+        }))
+        self.ev.refresh_from_db()
+        self.assertEqual(self.ev.metadata['requirements']['spatial'][0]['misc'], {'note': 'finalized'})
 
     def test_post_edits_list_group_row_nested_inside_a_group(self):
         self.client.force_login(self.admin_user)

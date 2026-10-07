@@ -16,9 +16,18 @@ of editing "primary descriptive fields" rather than full structured content):
     becomes an editable sub-field; anything deeper (a nested model, or a
     list of nested models) inside it is shown read-only.
   - A field whose type is a plain `dict` (no fixed sub-schema — e.g.
-    `other`, or `requirements` under the default family) is editable one
-    level deep for whichever keys the metadata already has, classified by
-    their own runtime value shape.
+    `other`, a model's/dataset's `location`/`schema_info` under the default
+    family, or a nested model's own `misc` field under IFAC) is editable as
+    repeatable key/value rows (`dict_group` widget), at **any** depth — a
+    flat key/value dict has no further structure to cap, so unlike `group`
+    and `list_group` this is never forced read-only just for being nested
+    inside a row or another group. Each existing key whose value is a
+    string (or unset) is fully editable, key and value both, and a new key
+    can always be added via Add Row — new values are always stored as
+    plain strings, never type-guessed. A key whose existing value is
+    something else (bool, number, list, nested dict) is shown read-only
+    (its real value, JSON-encoded, round-trips through a hidden input) —
+    not editable as text, but still removable like any row.
   - A field whose type is `Model | str` (e.g. IFAC's dataset `location`) is
     edited as the structured group when the stored value is a dict, or as
     plain text when it validated as the string branch.
@@ -42,6 +51,7 @@ POST key, computed here rather than by template-side string concatenation
 `apply_metadata_form_submission` reads POST data keyed by that same
 `post_name`, so the two can never drift apart.
 """
+import json
 import re
 
 from pipes.family.common.schema_introspection import (
@@ -106,24 +116,24 @@ def _describe_nested_group(nested_class, value, post_name, depth):
     return children
 
 
-def _describe_open_dict_child(name, value, post_name):
-    """Classify one key of a schema-less `dict` field (e.g. `other`,
-    `requirements` under the default family) purely from its runtime value's
-    shape — there's no fixed sub-schema to read a type annotation from."""
-    if isinstance(value, dict):
-        return {'name': name, 'post_name': post_name, 'widget': 'readonly',
-                'summary': 'edit via a new config submission'}
-    if isinstance(value, list):
-        if value and all(isinstance(v, dict) for v in value):
-            return {'name': name, 'post_name': post_name, 'widget': 'readonly',
-                     'summary': 'edit via a new config submission'}
-        item_type = type(value[0]) if value and isinstance(value[0], (int, float)) else str
-        return {'name': name, 'post_name': post_name, 'widget': 'list', 'value': value, 'item_type': item_type}
-    if isinstance(value, bool):
-        return {'name': name, 'post_name': post_name, 'widget': 'checkbox', 'value': value}
-    if isinstance(value, (int, float)):
-        return {'name': name, 'post_name': post_name, 'widget': 'number', 'value': value}
-    return {'name': name, 'post_name': post_name, 'widget': _scalar_widget(str, value), 'value': value}
+def _describe_dict_group(name, value, post_name):
+    """A field whose type is a plain `dict` with no fixed sub-schema (e.g.
+    `other`, a nested model's own `misc`, or `requirements` under the
+    default family) — editable as repeatable key/value rows, at any depth
+    (there's nothing further to cap: a flat dict has no structure beyond
+    its own keys). Each existing key becomes one row: a string value (or
+    unset) is a plain editable text row; any other value shape (bool,
+    number, list, nested dict/object) is shown read-only but still
+    removable, round-tripped verbatim via a hidden JSON-encoded input so a
+    save that doesn't touch this field can't silently corrupt it."""
+    value = value if isinstance(value, dict) else {}
+    rows = []
+    for key, val in value.items():
+        if val is None or isinstance(val, str):
+            rows.append({'key': key, 'editable': True, 'value': val or ''})
+        else:
+            rows.append({'key': key, 'editable': False, 'json_value': json.dumps(val)})
+    return {'name': name, 'post_name': post_name, 'widget': 'dict_group', 'rows': rows}
 
 
 def _describe_list_group(name, nested_class, value, post_name, depth):
@@ -161,14 +171,17 @@ def _describe_list_group(name, nested_class, value, post_name, depth):
     }
 
 
-# How many levels of nested-model/dict grouping are editable below the
-# top-level schema fields (depth 0). depth 1 = inside one group or one
-# list_group's row; depth 2 = inside two (e.g. a row inside a group, or a
-# group inside a group) — always read-only, same cap `metadata_display.py`
-# effectively has for display. A list-of-models field is allowed through
-# depth 1 (so a group's own list-of-models child, like
-# `requirements.spatial`, is still editable) but not at depth 2 (no rows
-# nested inside rows, and no rows nested two groups deep).
+# How many levels of nested-*model* grouping (fixed-schema, i.e. `group` and
+# `list_group`) are editable below the top-level schema fields (depth 0).
+# depth 1 = inside one group or one list_group's row; depth 2 = inside two
+# (e.g. a row inside a group, or a group inside a group) — always read-only,
+# same cap `metadata_display.py` effectively has for display. A
+# list-of-models field is allowed through depth 1 (so a group's own
+# list-of-models child, like `requirements.spatial`, is still editable) but
+# not at depth 2 (no rows nested inside rows, and no rows nested two groups
+# deep). Plain `dict` fields (`dict_group`) are NOT subject to this cap —
+# see `_describe_dict_group` — because a flat key/value dict has no further
+# fixed structure to protect against.
 _MAX_GROUP_DEPTH = 1
 _MAX_LIST_GROUP_DEPTH = 1
 
@@ -201,15 +214,11 @@ def _describe_field(name, annotation, value, post_name=None, depth=0):
         return {'name': name, 'post_name': post_name, 'widget': 'text', 'value': value}
 
     if is_dict_annotation(annotation):
-        if depth > _MAX_GROUP_DEPTH:
-            return {'name': name, 'post_name': post_name, 'widget': 'readonly',
-                    'summary': 'edit via a new config submission'}
-        value = value if isinstance(value, dict) else {}
-        children = [
-            _describe_open_dict_child(child_name, child_value, f'{post_name}.{child_name}')
-            for child_name, child_value in value.items()
-        ]
-        return {'name': name, 'post_name': post_name, 'widget': 'group', 'children': children, 'is_open_dict': True}
+        # No depth cap: a plain dict has no fixed sub-schema to go deeper
+        # into, so there's nothing further to protect against by making it
+        # read-only — unlike `group`/`list_group`, which cap because their
+        # *children* could themselves be arbitrarily nested models.
+        return _describe_dict_group(name, value, post_name)
 
     scalar_or_list = _describe_scalar_or_list(annotation, value)
     if scalar_or_list is not None:
@@ -338,6 +347,39 @@ def _read_field(descriptor, post_data, existing_value):
                     row[field_name] = val
             rows_out.append(row)
         return rows_out, True
+
+    if widget == 'dict_group':
+        # Same "<name>.__present__" guard as list_group: its absence means
+        # a forged/stripped submission, not "the admin cleared every key".
+        if post_data.get(f'{name}.__present__') is None:
+            return existing_value, False
+        row_marker = re.compile(rf'^{re.escape(name)}\.(\d+)\.__row__$')
+        indices = sorted({
+            int(m.group(1)) for key in post_data.keys()
+            if (m := row_marker.match(key))
+        })
+        if not indices and not had_key:
+            return existing_value, False
+        new_dict = {}
+        for index in indices:
+            key = post_data.get(f'{name}.{index}.key', '').strip()
+            if not key:
+                continue  # a blank-key row (e.g. an unfilled Add Row) contributes nothing
+            is_editable = post_data.get(f'{name}.{index}.__editable__') is not None
+            if is_editable:
+                new_dict[key] = post_data.get(f'{name}.{index}.value', '').strip()
+            else:
+                # Read-only row (existing non-string value) — round-tripped
+                # verbatim via its hidden JSON-encoded value, never re-typed
+                # by the admin, so a save that doesn't touch this field
+                # can't silently coerce a list/bool/number/nested dict to a
+                # string.
+                raw_json = post_data.get(f'{name}.{index}.json_value', '')
+                try:
+                    new_dict[key] = json.loads(raw_json)
+                except (TypeError, ValueError):
+                    continue  # tampered/corrupt — drop rather than crash
+        return new_dict, True
 
     # text / textarea
     raw = post_data.get(name, '').strip()

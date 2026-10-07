@@ -1,7 +1,7 @@
 # ADR 0016 — Catalog Curation Lifecycle
 
 **Date:** 2026-07-24
-**Updated:** 2026-07-27, 2026-10-05 (CatalogItemEditView/catalog-item-edit.html made schema-driven — field list, widgets, and nested grouping now derive from the resolved Pydantic schema class instead of a hand-typed field list per kind; submissions are re-validated before saving), 2026-10-07 (list-of-nested-models fields are now editable via repeatable add/remove rows instead of read-only — both at the top level, e.g. teams/expected_scenarios, and one level inside a group, e.g. requirements.spatial under IFAC)
+**Updated:** 2026-07-27, 2026-10-05 (CatalogItemEditView/catalog-item-edit.html made schema-driven — field list, widgets, and nested grouping now derive from the resolved Pydantic schema class instead of a hand-typed field list per kind; submissions are re-validated before saving), 2026-10-07 (list-of-nested-models fields are now editable via repeatable add/remove rows instead of read-only — both at the top level, e.g. teams/expected_scenarios, and one level inside a group, e.g. requirements.spatial under IFAC), 2026-10-07 (plain `dict` fields with no fixed sub-schema — other, requirements.spatial.*.misc, config.model_options, etc. — are now editable as repeatable key/value rows at any depth, not read-only or dead-ended on "No fields yet")
 **Status:** Accepted
 
 ---
@@ -137,9 +137,23 @@ a field name. Depth rule:
 - A field whose type is a single nested Pydantic model (e.g. a dataset's `location`,
   `temporal_info`, `source_code`; a model's `maturity`) is editable **one level deep**: each of
   that nested model's own scalar/list fields becomes an editable sub-field (POST key
-  `<field>.<subfield>`, e.g. `maturity.software_license`). A plain, schema-less `dict` field
-  (`other`, or `requirements` under the default family) is likewise editable one level deep for
-  whichever keys the metadata already has.
+  `<field>.<subfield>`, e.g. `maturity.software_license`).
+- A field whose type is a plain `dict` with no fixed sub-schema (`other`; `requirements` under
+  the default family; a nested model's own `misc` field under IFAC, e.g.
+  `requirements.spatial.0.misc`; `config.model_options` under IFAC's `ConfigSchema`) is editable
+  as repeatable key/value rows (`dict_group` widget, `build_metadata_form_fields`'s
+  `_describe_dict_group`). Unlike `group`/`list_group`, this is **not subject to the depth cap** —
+  a flat key/value dict has no further fixed structure to protect against by making it read-only,
+  so it's fully editable at any depth, including inside a `list_group` row. Each existing key
+  whose value is a string (or unset) is a real editable row (key input + value input); a key
+  whose existing value is anything else (bool, number, list, nested dict) is shown as a disabled
+  input but still removable, round-tripped verbatim through a hidden JSON-encoded field so a save
+  that doesn't touch that key can't silently coerce it to a string. New keys are always added as
+  plain strings — there's no type-guessing on save. An empty/unset dict field still renders its
+  Add Entry control (same `<field>.__present__` / `<field>.<index>.__row__` marker convention as
+  `list_group`, reusing the same JS in `pipes/catalog/static/js/metadata-form.js`), so a
+  previously-empty field like `config.model_options` can have its first key added directly,
+  rather than dead-ending on a "No fields yet — add via a new config submission" message.
 - A field whose type is a list of nested models (`teams`, `expected_scenarios`, IFAC's
   `inputs`/`outputs`, or `requirements.spatial`/`requirements.temporal`/`requirements.environment`
   under IFAC's `Requirements`) is editable as repeatable rows (`list_group` widget). This is
