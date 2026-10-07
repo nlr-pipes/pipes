@@ -465,7 +465,7 @@ class CatalogItemEditViewIfacSchemaTest(TestCase):
     def test_get_renders_list_group_nested_inside_a_group(self):
         """requirements is a nested-model group whose own `spatial` field is
         a list of models (SpatialDimensions) — must still be editable rows,
-        not fall back to the old depth-capped read-only summary."""
+        not fall back to a read-only summary."""
         self.client.force_login(self.admin_user)
         response = self.client.get(self.edit_url)
         html = response.content.decode()
@@ -479,11 +479,85 @@ class CatalogItemEditViewIfacSchemaTest(TestCase):
         self.assertIn('name="requirements.spatial.0.misc.0.key"', html)
         self.assertIn('value="note"', html)
         self.assertIn('value="provisional"', html)
-        # Scope the "still read-only" check to the requirements section —
-        # inputs/outputs elsewhere on this page legitimately stay read-only
-        # (their own nested models sit deeper than the depth cap allows).
-        requirements_section = html[html.find('id="id_requirements'):html.find('name="other.__present__"') or len(html)]
-        self.assertNotIn('edit via a new config submission', requirements_section)
+        # Nested-model/list-of-models recursion is unbounded (no depth
+        # cap) — the only thing on this entire page that can still be
+        # read-only is an actually self-referential schema, which none of
+        # these schemas are. "edit via a new config submission" must not
+        # appear anywhere on this page at all.
+        self.assertNotIn('edit via a new config submission', html)
+
+    def test_get_renders_deeply_nested_fields_under_inputs_and_outputs(self):
+        """inputs/outputs -> general_data_description -> schema_info/
+        temporal_dimensions/spatial_dimensions/examples -> (examples'
+        own fields, including location: Model | str) are 3-4 levels deep
+        and must all be editable, not depth-capped read-only — this is
+        the exact case reported: 'inputs, outputs' fields stuck read-only."""
+        self.ev.metadata['inputs'] = [{
+            'general_data_description': {
+                'name': 'Load Forecast', 'description': 'd', 'priority': 'High',
+                'private': True, 'category': 'c', 'provider': 'p',
+                'schema_info': {'format': 'csv', 'fields': ['a', 'b']},
+                'temporal_dimensions': {'name': 'Hourly', 'extent': '2025', 'resolution': 'hourly'},
+                'spatial_dimensions': {'name': 'Zonal', 'extent': 'WECC', 'fidelity': 'zonal'},
+                'examples': [{'name': 'ex1', 'version': '1.0', 'location': '/x/y'}],
+            },
+            'misc': {'note': 'x'},
+        }]
+        self.ev.save(update_fields=['metadata'])
+
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.edit_url)
+        html = response.content.decode()
+        base = 'inputs.0.general_data_description'
+        # schema_info/temporal_dimensions/spatial_dimensions (depth 3): groups, not readonly.
+        self.assertIn(f'name="{base}.schema_info.format"', html)
+        self.assertIn(f'name="{base}.temporal_dimensions.extent"', html)
+        self.assertIn(f'name="{base}.spatial_dimensions.extent"', html)
+        # private: bool | None -> checkbox, not a plain text input.
+        self.assertIn(f'name="{base}.private"', html)
+        private_field_div = html[html.rfind('<div class="mb-3">', 0, html.find(f'name="{base}.private"')):]
+        self.assertIn('type="checkbox"', private_field_div[:300])
+        # examples (depth 3, list-of-models) and its own location field
+        # (depth 4, the ambiguous `CatalogDatasetSchema | str`-shaped union)
+        # are both editable.
+        self.assertIn(f'name="{base}.examples.0.name"', html)
+        self.assertIn(f'name="{base}.examples.0.location"', html)
+        self.assertNotIn('edit via a new config submission', html)
+
+    def test_post_edits_deeply_nested_location_field_under_examples(self):
+        """Regression test for the real bug this surfaced: rebuilding a
+        submitted list_group row from scratch with value=None always
+        picked the wrong branch of location's `Model | str` union,
+        producing POST keys that didn't match what was rendered, so the
+        field was silently dropped and the save failed schema validation
+        with 'location: Field required'."""
+        self.ev.metadata['inputs'] = [{
+            'general_data_description': {
+                'name': 'Load Forecast', 'description': 'd', 'priority': 'High',
+                'category': 'c', 'provider': 'p',
+                'examples': [{'name': 'ex1', 'version': '1.0', 'location': '/x/y'}],
+            },
+        }]
+        self.ev.save(update_fields=['metadata'])
+
+        self.client.force_login(self.admin_user)
+        base = 'inputs.0.general_data_description'
+        response = self.client.post(self.edit_url, self._base_post(**{
+            'inputs.__present__': '1',
+            'inputs.0.__row__': '1',
+            f'{base}.name': 'Load Forecast', f'{base}.description': 'd',
+            f'{base}.priority': 'High', f'{base}.category': 'c', f'{base}.provider': 'p',
+            f'{base}.examples.__present__': '1',
+            f'{base}.examples.0.__row__': '1',
+            f'{base}.examples.0.name': 'ex1', f'{base}.examples.0.version': '1.0',
+            f'{base}.examples.0.location': '/x/y/updated',
+        }))
+        self.assertEqual(response.status_code, 302, response.content.decode()[:2000])
+        self.ev.refresh_from_db()
+        self.assertEqual(
+            self.ev.metadata['inputs'][0]['general_data_description']['examples'][0]['location'],
+            '/x/y/updated',
+        )
 
     def test_post_edits_dict_group_nested_inside_a_row(self):
         self.client.force_login(self.admin_user)

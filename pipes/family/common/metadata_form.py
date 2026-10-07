@@ -11,35 +11,36 @@ Scope (matches the catalog curation form's own stated boundary — ADR 0016 —
 of editing "primary descriptive fields" rather than full structured content):
   - Every scalar field (str, int, float, bool), and every list of scalars,
     is editable.
-  - A field whose type is a single nested Pydantic model is editable one
-    level deep: each of *that* model's own scalar/list-of-scalar fields
-    becomes an editable sub-field; anything deeper (a nested model, or a
-    list of nested models) inside it is shown read-only.
+  - A field whose type is a single nested Pydantic model is editable,
+    recursively, to whatever depth the schema actually has — the same
+    unbounded recursion the detail page's `metadata_display.py` already
+    uses, not an arbitrary cap. The only thing that stops recursion is an
+    actually self-referential schema (a model that nests itself, directly
+    or through another model) — `_describe_field` tracks which model
+    classes are already open on the current path and falls back to
+    read-only the moment one would repeat, so a cyclic schema can't hang
+    the form; no current family's schema is actually cyclic, so in
+    practice every nested field, at every depth, is editable.
   - A field whose type is a plain `dict` (no fixed sub-schema — e.g.
     `other`, a model's/dataset's `location`/`schema_info` under the default
     family, or a nested model's own `misc` field under IFAC) is editable as
-    repeatable key/value rows (`dict_group` widget), at **any** depth — a
-    flat key/value dict has no further structure to cap, so unlike `group`
-    and `list_group` this is never forced read-only just for being nested
-    inside a row or another group. Each existing key whose value is a
-    string (or unset) is fully editable, key and value both, and a new key
-    can always be added via Add Row — new values are always stored as
-    plain strings, never type-guessed. A key whose existing value is
-    something else (bool, number, list, nested dict) is shown read-only
-    (its real value, JSON-encoded, round-trips through a hidden input) —
-    not editable as text, but still removable like any row.
+    repeatable key/value rows (`dict_group` widget). Each existing key
+    whose value is a string (or unset) is fully editable, key and value
+    both, and a new key can always be added via Add Row — new values are
+    always stored as plain strings, never type-guessed. A key whose
+    existing value is something else (bool, number, list, nested dict) is
+    shown read-only (its real value, JSON-encoded, round-trips through a
+    hidden input) — not editable as text, but still removable like any row.
   - A field whose type is `Model | str` (e.g. IFAC's dataset `location`) is
     edited as the structured group when the stored value is a dict, or as
     plain text when it validated as the string branch.
   - A field whose type is a list of nested models (e.g. `teams`,
-    `expected_scenarios`, or `requirements.spatial` under IFAC's
-    `Requirements`) is editable as a repeatable set of rows — one mini-form
-    per item, each row exposing that item model's own scalar/list-of-scalar
-    fields (same one-level-deep rule as a single nested model) with Add Row
-    / Remove Row. This is allowed at the top level *and* one level inside a
-    single-nested-model group (so a group's own list-of-models field is
-    still editable), but not inside a row's own fields — a list-of-models
-    field found there stays read-only, so rows can never nest inside rows.
+    `expected_scenarios`, `requirements.spatial` under IFAC's
+    `Requirements`, or `general_data_description.examples` three levels
+    into `inputs`) is editable as a repeatable set of rows — one mini-form
+    per item, each row exposing that item model's own fields, recursively,
+    same unbounded-but-cycle-safe rule as a single nested model — with Add
+    Row / Remove Row.
   - `description` is `str` under the default family but `list[str]` under
     IFAC's `ToolSchema`; when it's list-shaped it's editable as a
     one-paragraph-per-line list field like any other list, not disabled.
@@ -56,6 +57,7 @@ import re
 
 from pipes.family.common.schema_introspection import (
     extract_base_model_classes, is_dict_annotation, is_list_annotation, list_item_annotation,
+    non_none_union_args,
 )
 
 # Same structural exclusion as metadata_display.py's _HEADER_FIELDS, but for
@@ -71,10 +73,20 @@ ROW_INDEX_PLACEHOLDER = '__INDEX__'
 
 
 def _scalar_widget(annotation, value):
-    """Classify a plain (non-list, non-nested, non-dict) annotation."""
-    if annotation is bool:
+    """Classify a plain (non-list, non-nested, non-dict) annotation.
+
+    `non_none_union_args` unwraps an `X | None` union to just `X` first —
+    without it, `bool | None`/`int | None`/`float | None` (e.g.
+    GeneralDataDescription.private/NDA) would never match the `is bool`/
+    `in (int, float)` checks below (a Union object is never `is bool`),
+    silently falling through to a plain text input for what should be a
+    checkbox or number field.
+    """
+    unwrapped = non_none_union_args(annotation)
+    scalar_annotation = unwrapped[0] if len(unwrapped) == 1 else annotation
+    if scalar_annotation is bool:
         return 'checkbox'
-    if annotation in (int, float):
+    if scalar_annotation in (int, float):
         return 'number'
     text = '' if value is None else str(value)
     return 'textarea' if len(text) > 80 else 'text'
@@ -100,18 +112,20 @@ def _describe_scalar_or_list(annotation, value):
     return None
 
 
-def _describe_nested_group(nested_class, value, post_name, depth):
+def _describe_nested_group(nested_class, value, post_name, visited):
     """One level of a single nested Pydantic model: each of its own fields
     becomes a child descriptor, classified the same way a top-level field
-    would be, except a nested model or a row's own fields are read-only
-    (depth cap — see `_describe_field`)."""
+    would be, recursing to whatever depth the schema has — `visited`
+    (the set of model classes already open on this path) is how
+    `_describe_field` detects and stops an actual cycle, not a fixed
+    depth cap."""
     value = value if isinstance(value, dict) else {}
     children = []
     for child_name, child_info in nested_class.model_fields.items():
         child_value = value.get(child_name)
         children.append(_describe_field(
             child_name, child_info.annotation, child_value,
-            post_name=f'{post_name}.{child_name}', depth=depth + 1,
+            post_name=f'{post_name}.{child_name}', visited=visited,
         ))
     return children
 
@@ -136,88 +150,82 @@ def _describe_dict_group(name, value, post_name):
     return {'name': name, 'post_name': post_name, 'widget': 'dict_group', 'rows': rows}
 
 
-def _describe_list_group(name, nested_class, value, post_name, depth):
+def _describe_list_group(name, nested_class, value, post_name, visited):
     """A field whose type is a list of nested Pydantic models (e.g.
     `teams: list[Teams]`, or `Requirements.spatial`) — editable as
     repeatable rows. Each existing item becomes one row of child
-    descriptors (described at `depth + 1`, same rule as a single nested
-    model's children); `template_fields` is a blank row's descriptors,
-    keyed with `ROW_INDEX_PLACEHOLDER` in place of a real index, for the
-    client to clone when adding a new row. Once `depth + 1` exceeds the
-    caps below, a row's own nested-model/list-of-models fields fall back
-    to read-only — no current schema's row-item model nests that deep, but
-    the cap still holds if one ever does."""
+    descriptors, recursing to whatever depth that item model actually has
+    (same `visited`-based cycle guard as `_describe_nested_group`);
+    `template_fields` is a blank row's descriptors, keyed with
+    `ROW_INDEX_PLACEHOLDER` in place of a real index, for the client to
+    clone when adding a new row."""
     item_fields = list(nested_class.model_fields.items())
+    items = [item if isinstance(item, dict) else {} for item in (value or [])]
     rows = []
-    for index, item in enumerate(value or []):
-        item = item if isinstance(item, dict) else {}
+    for index, item in enumerate(items):
         row = [
             _describe_field(fn, fi.annotation, item.get(fn),
-                             post_name=f'{post_name}.{index}.{fn}', depth=depth + 1)
+                             post_name=f'{post_name}.{index}.{fn}', visited=visited)
             for fn, fi in item_fields
         ]
         rows.append(row)
     template_fields = [
         _describe_field(fn, fi.annotation, None,
-                         post_name=f'{post_name}.{ROW_INDEX_PLACEHOLDER}.{fn}', depth=depth + 1)
+                         post_name=f'{post_name}.{ROW_INDEX_PLACEHOLDER}.{fn}', visited=visited)
         for fn, fi in item_fields
     ]
     return {
         'name': name, 'post_name': post_name, 'widget': 'list_group',
         'rows': rows, 'template_fields': template_fields,
         # Stashed for apply_metadata_form_submission — lets it rebuild a
-        # row's fields without re-deriving them from the annotation again.
-        '_item_fields': item_fields, '_depth': depth,
+        # row's fields using each field's *actual* existing value (needed
+        # for a value-shape-dependent field like `location: Model | str`,
+        # see _read_field's list_group branch) rather than re-deriving
+        # descriptors blind with value=None, which only ever picks one
+        # fixed branch of such a union regardless of what's really there.
+        '_item_fields': item_fields, '_visited': visited, '_items': items,
     }
 
 
-# How many levels of nested-*model* grouping (fixed-schema, i.e. `group` and
-# `list_group`) are editable below the top-level schema fields (depth 0).
-# depth 1 = inside one group or one list_group's row; depth 2 = inside two
-# (e.g. a row inside a group, or a group inside a group) — always read-only,
-# same cap `metadata_display.py` effectively has for display. A
-# list-of-models field is allowed through depth 1 (so a group's own
-# list-of-models child, like `requirements.spatial`, is still editable) but
-# not at depth 2 (no rows nested inside rows, and no rows nested two groups
-# deep). Plain `dict` fields (`dict_group`) are NOT subject to this cap —
-# see `_describe_dict_group` — because a flat key/value dict has no further
-# fixed structure to protect against.
-_MAX_GROUP_DEPTH = 1
-_MAX_LIST_GROUP_DEPTH = 1
+def _describe_field(name, annotation, value, post_name=None, visited=frozenset()):
+    """Build one field descriptor, recursing into nested models/lists of
+    models to whatever depth the schema actually has.
 
-
-def _describe_field(name, annotation, value, post_name=None, depth=0):
+    `visited` is the set of model classes already open on the current
+    recursion path (not a depth count) — the only thing that ever forces a
+    nested-model or list-of-models field to fall back to read-only is the
+    nested class already being in `visited`, i.e. an actual cycle (a model
+    that, directly or through another model, nests itself). No current
+    family's schema is cyclic, so in practice this never triggers; it
+    exists purely so a future cyclic schema can't recurse forever instead
+    of silently producing an enormous/broken form.
+    """
     if post_name is None:
         post_name = name
     nested_classes = extract_base_model_classes(annotation)
 
     if nested_classes and is_list_annotation(annotation):
-        if depth > _MAX_LIST_GROUP_DEPTH:
+        nested_class = next(iter(nested_classes))
+        if nested_class in visited:
             count = len(value) if isinstance(value, list) else 0
             return {'name': name, 'post_name': post_name, 'widget': 'readonly',
                     'summary': f'{count} item{"s" if count != 1 else ""} — edit via a new config submission'}
-        nested_class = next(iter(nested_classes))
-        return _describe_list_group(name, nested_class, value, post_name, depth)
+        return _describe_list_group(name, nested_class, value, post_name, visited | {nested_class})
 
     if nested_classes:
+        nested_class = next(iter(nested_classes))
         if isinstance(value, dict) or value in (None, ''):
-            if depth > _MAX_GROUP_DEPTH:
-                # A nested model found past the depth cap (e.g. already
-                # inside another group, or inside a row) — stop recursing,
-                # same as a list-of-models found past its own cap.
+            if nested_class in visited:
                 return {'name': name, 'post_name': post_name, 'widget': 'readonly',
                         'summary': 'edit via a new config submission'}
-            nested_class = next(iter(nested_classes))
             return {'name': name, 'post_name': post_name, 'widget': 'group',
-                     'children': _describe_nested_group(nested_class, value, post_name, depth)}
+                     'children': _describe_nested_group(nested_class, value, post_name, visited | {nested_class})}
         # Validated as the non-model branch of a `Model | str` union.
         return {'name': name, 'post_name': post_name, 'widget': 'text', 'value': value}
 
     if is_dict_annotation(annotation):
-        # No depth cap: a plain dict has no fixed sub-schema to go deeper
-        # into, so there's nothing further to protect against by making it
-        # read-only — unlike `group`/`list_group`, which cap because their
-        # *children* could themselves be arbitrarily nested models.
+        # A plain dict has no fixed sub-schema to recurse into, so there's
+        # no cycle risk here at all — always a dict_group.
         return _describe_dict_group(name, value, post_name)
 
     scalar_or_list = _describe_scalar_or_list(annotation, value)
@@ -334,15 +342,28 @@ def _read_field(descriptor, post_data, existing_value):
         # its (empty) Add Row control).
         if not indices and not had_key:
             return existing_value, False
+        existing_items = descriptor.get('_items', [])
         rows_out = []
         for index in indices:
+            # Re-derive this row's field descriptors using that item's
+            # *actual* existing value (falls back to None for a genuinely
+            # new row past the existing items — e.g. one added via "Add
+            # Row"). Using the real value matters for a field whose widget
+            # shape depends on it — e.g. a dataset's
+            # `location: DatasetLocation | str` renders as plain `text`
+            # when the stored value is a string; re-deriving blind with
+            # value=None would always pick the `group` branch instead,
+            # producing POST keys ("location.system_type", ...) that don't
+            # match what was actually rendered/submitted ("location"),
+            # silently losing the field (see also _describe_list_group).
+            existing_item = existing_items[index] if index < len(existing_items) else {}
             row = {}
             for field_name, field_info in descriptor['_item_fields']:
                 child = _describe_field(
-                    field_name, field_info.annotation, None,
-                    post_name=f'{name}.{index}.{field_name}', depth=descriptor['_depth'] + 1,
+                    field_name, field_info.annotation, existing_item.get(field_name),
+                    post_name=f'{name}.{index}.{field_name}', visited=descriptor['_visited'],
                 )
-                val, changed = _read_field(child, post_data, None)
+                val, changed = _read_field(child, post_data, existing_item.get(field_name))
                 if changed:
                     row[field_name] = val
             rows_out.append(row)
@@ -394,9 +415,9 @@ def apply_metadata_form_submission(meta: dict, schema_class, post_data) -> dict:
 
     `post_data` needs `.get(key, default='')` and `.keys()` (a Django
     `QueryDict` — i.e. the real `request.POST` — provides both). A field
-    rendered read-only (a list of nested models found below the top level,
-    or anything found two levels deep) is left exactly as it already was,
-    the same way a disabled HTML input is never submitted — there's no
+    rendered read-only (only possible for an actually self-referential
+    schema — see `_describe_field`) is left exactly as it already was, the
+    same way a disabled HTML input is never submitted — there's no
     special-casing of specific field names here.
     """
     new_meta = dict(meta)

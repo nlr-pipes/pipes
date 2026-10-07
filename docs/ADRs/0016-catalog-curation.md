@@ -1,7 +1,7 @@
 # ADR 0016 — Catalog Curation Lifecycle
 
 **Date:** 2026-07-24
-**Updated:** 2026-07-27, 2026-10-05 (CatalogItemEditView/catalog-item-edit.html made schema-driven — field list, widgets, and nested grouping now derive from the resolved Pydantic schema class instead of a hand-typed field list per kind; submissions are re-validated before saving), 2026-10-07 (list-of-nested-models fields are now editable via repeatable add/remove rows instead of read-only — both at the top level, e.g. teams/expected_scenarios, and one level inside a group, e.g. requirements.spatial under IFAC), 2026-10-07 (plain `dict` fields with no fixed sub-schema — other, requirements.spatial.*.misc, config.model_options, etc. — are now editable as repeatable key/value rows at any depth, not read-only or dead-ended on "No fields yet")
+**Updated:** 2026-07-27, 2026-10-05 (CatalogItemEditView/catalog-item-edit.html made schema-driven — field list, widgets, and nested grouping now derive from the resolved Pydantic schema class instead of a hand-typed field list per kind; submissions are re-validated before saving), 2026-10-07 (list-of-nested-models fields are now editable via repeatable add/remove rows instead of read-only — both at the top level, e.g. teams/expected_scenarios, and one level inside a group, e.g. requirements.spatial under IFAC), 2026-10-07 (plain `dict` fields with no fixed sub-schema — other, requirements.spatial.*.misc, config.model_options, etc. — are now editable as repeatable key/value rows at any depth, not read-only or dead-ended on "No fields yet"), 2026-10-07 (replaced the fixed numeric depth cap with unbounded, cycle-guarded recursion — `inputs`/`outputs` and their own deeply-nested fields, 3-4 levels in, are now fully editable; fixed `Optional[bool]`/`Optional[int]`/`Optional[float]` rendering as plain text instead of checkbox/number; fixed row-rebuild-on-submit silently dropping a `Model | str`-shaped field like `location` by re-deriving its widget from a null value instead of the row's actual stored value)
 **Status:** Accepted
 
 ---
@@ -130,40 +130,45 @@ request time from whichever Pydantic schema class validates this item's kind for
 §3-4) via `build_metadata_form_fields(meta, schema_class)` in
 `pipes/family/common/metadata_form.py`. A field added to any family's catalog schema becomes
 editable automatically; nothing in `CatalogItemEditView` or `catalog-item-edit.html` is keyed on
-a field name. Depth rule:
+a field name. Recursion rule:
 - Every scalar field (str/int/float/bool) and every list of scalars is editable — widget chosen
-  from the field's declared type (checkbox for `bool`, a one-item-per-line textarea for a list,
-  a long textarea for a long string, otherwise a text input).
+  from the field's declared type (checkbox for `bool`, including an `Optional[bool]` union;
+  number for `int`/`float`, including `Optional`; a one-item-per-line textarea for a list; a long
+  textarea for a long string; otherwise a text input).
 - A field whose type is a single nested Pydantic model (e.g. a dataset's `location`,
-  `temporal_info`, `source_code`; a model's `maturity`) is editable **one level deep**: each of
-  that nested model's own scalar/list fields becomes an editable sub-field (POST key
-  `<field>.<subfield>`, e.g. `maturity.software_license`).
+  `temporal_info`, `source_code`; a model's `maturity`; `general_data_description` inside an
+  `Input`/`Output` row) is editable **recursively, to whatever depth that model actually has** —
+  not a fixed depth cap. Each of that nested model's own fields becomes an editable sub-field
+  (POST key `<field>.<subfield>`, e.g. `maturity.software_license`), and if one of *those* fields
+  is itself a nested model (e.g. `general_data_description.schema_info`), it recurses again, and
+  so on. The only thing that ever stops this and falls back to a read-only "edit via a new config
+  submission" placeholder is `_describe_field`'s `visited` set detecting an actual cycle — the
+  same model class already open earlier on the current path, meaning the schema is genuinely
+  self-referential. No current family's schema is cyclic, so in practice nothing on this page is
+  ever read-only for depth reasons; `visited` exists purely so a future cyclic schema can't hang
+  the form instead of just not rendering one branch of it.
 - A field whose type is a plain `dict` with no fixed sub-schema (`other`; `requirements` under
   the default family; a nested model's own `misc` field under IFAC, e.g.
   `requirements.spatial.0.misc`; `config.model_options` under IFAC's `ConfigSchema`) is editable
   as repeatable key/value rows (`dict_group` widget, `build_metadata_form_fields`'s
-  `_describe_dict_group`). Unlike `group`/`list_group`, this is **not subject to the depth cap** —
-  a flat key/value dict has no further fixed structure to protect against by making it read-only,
-  so it's fully editable at any depth, including inside a `list_group` row. Each existing key
-  whose value is a string (or unset) is a real editable row (key input + value input); a key
-  whose existing value is anything else (bool, number, list, nested dict) is shown as a disabled
-  input but still removable, round-tripped verbatim through a hidden JSON-encoded field so a save
-  that doesn't touch that key can't silently coerce it to a string. New keys are always added as
-  plain strings — there's no type-guessing on save. An empty/unset dict field still renders its
-  Add Entry control (same `<field>.__present__` / `<field>.<index>.__row__` marker convention as
-  `list_group`, reusing the same JS in `pipes/catalog/static/js/metadata-form.js`), so a
-  previously-empty field like `config.model_options` can have its first key added directly,
-  rather than dead-ending on a "No fields yet — add via a new config submission" message.
+  `_describe_dict_group`) — a flat key/value dict can't cycle, so it has no `visited` check at
+  all. Each existing key whose value is a string (or unset) is a real editable row (key input +
+  value input); a key whose existing value is anything else (bool, number, list, nested dict) is
+  shown as a disabled input but still removable, round-tripped verbatim through a hidden
+  JSON-encoded field so a save that doesn't touch that key can't silently coerce it to a string.
+  New keys are always added as plain strings — there's no type-guessing on save. An empty/unset
+  dict field still renders its Add Entry control (same `<field>.__present__` /
+  `<field>.<index>.__row__` marker convention as `list_group`, reusing the same JS in
+  `pipes/catalog/static/js/metadata-form.js`), so a previously-empty field like
+  `config.model_options` can have its first key added directly, rather than dead-ending on a
+  "No fields yet — add via a new config submission" message.
 - A field whose type is a list of nested models (`teams`, `expected_scenarios`, IFAC's
-  `inputs`/`outputs`, or `requirements.spatial`/`requirements.temporal`/`requirements.environment`
-  under IFAC's `Requirements`) is editable as repeatable rows (`list_group` widget). This is
-  allowed both at the top level and one level inside a single-nested-model group — i.e. a group's
-  own list-of-models child field is still editable, which is what makes `requirements.spatial`
-  work even though `requirements` itself is a group — but not inside a row's own fields, so rows
-  never nest inside rows. Each existing item is one row of child field descriptors (described one
-  level deeper than the `list_group` field itself, same depth-cap rule used throughout), with an
-  Add Row control and a client-side-cloned blank-row `<template>`
-  (`pipes/catalog/templates/partials/metadata-form-field.html`,
+  `inputs`/`outputs`, `requirements.spatial`/`requirements.temporal`/`requirements.environment`
+  under IFAC's `Requirements`, or `general_data_description.examples` three levels into
+  `inputs`/`outputs`) is editable as repeatable rows (`list_group` widget), at whatever depth it's
+  found — same unbounded, `visited`-guarded recursion as a single nested model. Each existing
+  item is one row of child field descriptors, with an Add Row control and a client-side-cloned
+  blank-row `<template>` (`pipes/catalog/templates/partials/metadata-form-field.html`,
   `pipes/catalog/static/js/metadata-form.js`, vanilla JS event-delegation + `cloneNode`, same
   convention as the catalog detail page's item-picker in `catalog-detail.html`). Rows are keyed
   `<field>.<index>.<subfield>` (e.g. `teams.0.organization`, `requirements.spatial.0.extent`);
@@ -172,10 +177,18 @@ a field name. Depth rule:
   never rendered / submission stripped" (the latter leaves the stored value untouched rather than
   wiping it to `[]`). Removing a row client-side is simply removing its DOM node — nothing else
   needs to track the deletion, since the server only reconstructs whichever row indices are
-  actually present at submit time. A list-of-nested-models field found past this depth (already
-  inside a row, or two groups deep) is read-only — shown as a disabled "N items — edit via a new
-  config submission" input — but no current family's schema actually nests that deep; every
-  schema's row-item models (`Teams`, `SpatialDimensions`, `TemporalDimensions`, etc.) are flat.
+  actually present at submit time.
+
+  Rebuilding a submitted row reuses that row's *actual existing value* per field (stashed as
+  `_items` on the descriptor, built alongside `rows`/`template_fields` in
+  `_describe_list_group`) rather than re-deriving descriptors blind with `value=None` — this
+  matters for a field whose widget shape genuinely depends on its value, like a dataset's
+  `location: DatasetLocation | str` (editable as plain text when the stored value is a string,
+  as a structured group when it's a dict): re-deriving with no value always picked one fixed
+  branch of such a union regardless of what was actually there, producing POST keys that didn't
+  match what the GET page had rendered and silently dropping the field on save. A genuinely new
+  row (past the existing items, added via "Add Row") still falls back to deriving from the blank
+  template, since it has no real value yet.
 - `description` is `str` under the default family but `list[str]` under IFAC's `ToolSchema`; when
   it's list-shaped it's editable as a one-paragraph-per-line textarea like any other list field,
   not specially disabled.
