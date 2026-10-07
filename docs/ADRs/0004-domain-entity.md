@@ -1,7 +1,7 @@
 # ADR 0004 — Domain Entity Graph
 
 **Date:** 2026-05-20
-**Updated:** 2026-05-21, 2026-06-09, 2026-06-11 (×3), 2026-06-30, 2026-10-07 (schema classes renamed to drop the `V1` suffix)
+**Updated:** 2026-05-21, 2026-06-09, 2026-06-11 (×3), 2026-06-30, 2026-10-07 (schema classes renamed to drop the `V1` suffix; `UseCase` renamed to `UseCaseSchema`)
 **Status:** Accepted
 
 ---
@@ -439,7 +439,7 @@ from pipes.family.contrib.default.schemas.project import ProjectSchema
 from pipes.family.contrib.default.schemas.project_run import ProjectRunSchema
 
 # entity.family="ifac", entity.kind="use_case"
-from pipes.family.contrib.ifac.schemas.use_case import UseCaseSchemaV1
+from pipes.family.contrib.ifac.schemas.usecase import UseCaseSchema
 ```
 
 The `Family.validator` field on the `Family` DB model stores the Python dotted path to the
