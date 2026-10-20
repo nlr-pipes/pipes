@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404, render
@@ -6,6 +8,8 @@ from django.views import View
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
 from pipes.catalog.utils import get_visible_catalogs
+
+UNGROUPED_FILTER_VALUE = 'ungrouped'
 
 
 class CatalogBrowseView(LoginRequiredMixin, View):
@@ -46,19 +50,80 @@ class CatalogBrowseView(LoginRequiredMixin, View):
         q = request.GET.get('q', '').strip()
         has_items = bool(grouped_item_ids or ungrouped_items)
 
+        # Facet options are computed from the full (unfiltered-by-facet) item set so the
+        # dropdown always offers every available choice, regardless of current selection.
+        all_items = [i for gd in groups_with_items for i in gd['items']] + ungrouped_items
+        all_types = sorted({
+            i.entity_version.metadata.get('type') for i in all_items
+            if i.entity_version.metadata.get('type')
+        })
+        # Only offer the Group facet when the catalog actually has groups defined.
+        group_options = []
+        if groups_with_items:
+            group_options = [{'value': str(gd['group'].pk), 'label': gd['group'].name} for gd in groups_with_items]
+            if ungrouped_items:
+                group_options.append({'value': UNGROUPED_FILTER_VALUE, 'label': 'Other Items'})
+
+        selected_kinds = set(request.GET.getlist('kind'))
+        selected_types = set(request.GET.getlist('type'))
+        selected_groups = set(request.GET.getlist('group'))
+
         if q:
             q_lower = q.lower()
 
-            def _matches(item):
+            def _matches_q(item):
                 return q_lower in str(item.entity_version.metadata).lower()
+        else:
+            def _matches_q(item):
+                return True
 
-            groups_with_items = [
-                {'group': gd['group'], 'items': [i for i in gd['items'] if _matches(i)]}
-                for gd in groups_with_items
-            ]
-            ungrouped_items = [i for i in ungrouped_items if _matches(i)]
+        def _matches_facets(item):
+            if selected_kinds and item.entity.kind not in selected_kinds:
+                return False
+            if selected_types and item.entity_version.metadata.get('type') not in selected_types:
+                return False
+            return True
+
+        def _matches(item):
+            return _matches_q(item) and _matches_facets(item)
+
+        groups_with_items = [
+            {'group': gd['group'], 'items': [i for i in gd['items'] if _matches(i)]}
+            for gd in groups_with_items
+            if not selected_groups or str(gd['group'].pk) in selected_groups
+        ]
+        ungrouped_items = (
+            [i for i in ungrouped_items if _matches(i)]
+            if (not selected_groups or UNGROUPED_FILTER_VALUE in selected_groups)
+            else []
+        )
 
         has_search_results = any(gd['items'] for gd in groups_with_items) or bool(ungrouped_items)
+        active_filter_count = len(selected_kinds) + len(selected_types) + len(selected_groups)
+        has_active_filters = active_filter_count > 0
+
+        # Precompute querystring helpers for links that must preserve current filter/search state.
+        base_params = [('q', q)] if q else []
+        base_params += [('kind', v) for v in sorted(selected_kinds)]
+        base_params += [('type', v) for v in sorted(selected_types)]
+        base_params += [('group', v) for v in sorted(selected_groups)]
+
+        def _qs(view=None, drop=None):
+            params = [p for p in base_params if p != drop] if drop else list(base_params)
+            params.append(('view', view or view_mode))
+            return urlencode(params)
+
+        active_filters = []
+        for v in sorted(selected_kinds):
+            label = 'Model' if v == 'catalog_model' else 'Dataset'
+            active_filters.append({'label': label, 'remove_qs': _qs(drop=('kind', v))})
+        for v in sorted(selected_types):
+            active_filters.append({'label': v, 'remove_qs': _qs(drop=('type', v))})
+        for v in sorted(selected_groups):
+            label = next((g['label'] for g in group_options if g['value'] == v), v)
+            active_filters.append({'label': label, 'remove_qs': _qs(drop=('group', v))})
+
+        clear_filters_qs = urlencode(([('q', q)] if q else []) + [('view', view_mode)])
 
         return render(request, 'catalog-browse.html', {
             'catalog': catalog,
@@ -69,5 +134,16 @@ class CatalogBrowseView(LoginRequiredMixin, View):
             'is_admin': is_admin,
             'view_mode': view_mode,
             'q': q,
+            'all_types': all_types,
+            'group_options': group_options,
+            'selected_kinds': selected_kinds,
+            'selected_types': selected_types,
+            'selected_groups': selected_groups,
+            'has_active_filters': has_active_filters,
+            'active_filter_count': active_filter_count,
+            'active_filters': active_filters,
+            'clear_filters_qs': clear_filters_qs,
+            'list_qs': _qs(view='list'),
+            'grid_qs': _qs(view='grid'),
             'right_sidebar_hidden': True,
         })

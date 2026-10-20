@@ -53,27 +53,89 @@
       </div>
     </div>
     <div class="d-flex align-items-center gap-2 flex-wrap">
-      {% if has_items or q %}
+      {% if has_items or q or has_active_filters %}
       <form method="get">
         <input type="hidden" name="view" value="{{ view_mode }}">
-        <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
-          <input type="text" name="q" class="form-control" placeholder="Search name, description, metadata…" value="{{ q }}">
-          <button class="btn" style="border-color:#ced4da;background-color:#fff;" type="submit">
-            <i class="fa-solid fa-magnifying-glass text-muted"></i>
-          </button>
-          {% if q %}
-            <a href="?view={{ view_mode }}" class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
-          {% endif %}
+        <div class="d-flex align-items-center gap-2">
+          <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
+            <input type="text" name="q" class="form-control" placeholder="Search name, description, metadata…" value="{{ q }}">
+            <button class="btn" style="border-color:#ced4da;background-color:#fff;" type="submit">
+              <i class="fa-solid fa-magnifying-glass text-muted"></i>
+            </button>
+            {% if q %}
+              <a href="?{{ clear_filters_qs }}" class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
+            {% endif %}
+          </div>
+
+          {# Filters dropdown #}
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                    id="catalogFilterToggle" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                    aria-expanded="false">
+              <i class="fa-solid fa-filter me-1"></i>Filters
+              {% if has_active_filters %}
+                <span class="badge rounded-pill ms-1" style="background-color:#0079C2;">
+                  {{ active_filter_count }}
+                </span>
+              {% endif %}
+            </button>
+            <div class="dropdown-menu p-3 shadow" style="min-width:260px;max-height:70vh;overflow-y:auto;" aria-labelledby="catalogFilterToggle">
+              <div class="mb-3">
+                <h6 class="dropdown-header px-0 text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Kind</h6>
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="kind" value="catalog_model" id="filterKindModel"
+                         {% if 'catalog_model' in selected_kinds %}checked{% endif %}>
+                  <label class="form-check-label small" for="filterKindModel">Model</label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="kind" value="catalog_dataset" id="filterKindDataset"
+                         {% if 'catalog_dataset' in selected_kinds %}checked{% endif %}>
+                  <label class="form-check-label small" for="filterKindDataset">Dataset</label>
+                </div>
+              </div>
+
+              {% if all_types %}
+              <div class="mb-3">
+                <h6 class="dropdown-header px-0 text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Type</h6>
+                {% for type_val in all_types %}
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="type" value="{{ type_val }}" id="filterType{{ forloop.counter }}"
+                         {% if type_val in selected_types %}checked{% endif %}>
+                  <label class="form-check-label small" for="filterType{{ forloop.counter }}">{{ type_val }}</label>
+                </div>
+                {% endfor %}
+              </div>
+              {% endif %}
+
+              {% if group_options %}
+              <div class="mb-3">
+                <h6 class="dropdown-header px-0 text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Group</h6>
+                {% for g in group_options %}
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="group" value="{{ g.value }}" id="filterGroup{{ forloop.counter }}"
+                         {% if g.value in selected_groups %}checked{% endif %}>
+                  <label class="form-check-label small" for="filterGroup{{ forloop.counter }}">{{ g.label }}</label>
+                </div>
+                {% endfor %}
+              </div>
+              {% endif %}
+
+              <div class="d-flex justify-content-between align-items-center pt-1 border-top">
+                <a href="?{{ clear_filters_qs }}" class="small text-muted">Clear filters</a>
+                <button type="submit" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">Apply</button>
+              </div>
+            </div>
+          </div>
         </div>
       </form>
       {% endif %}
       <div class="btn-group btn-group-sm" role="group" aria-label="View mode">
-        <a href="?view=list{% if q %}&q={{ q|urlencode }}{% endif %}"
+        <a href="?{{ list_qs }}"
            class="btn {% if view_mode == 'list' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
            title="List view">
           <i class="fa-solid fa-list"></i>
         </a>
-        <a href="?view=grid{% if q %}&q={{ q|urlencode }}{% endif %}"
+        <a href="?{{ grid_qs }}"
            class="btn {% if view_mode == 'grid' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
            title="Grid view">
           <i class="fa-solid fa-table-cells"></i>
@@ -87,17 +149,31 @@
     </div>
   </div>
 
+  {% if active_filters %}
+  <div class="d-flex align-items-center gap-2 flex-wrap mb-3">
+    {% for af in active_filters %}
+      <a href="?{{ af.remove_qs }}" class="catalog-filter-chip">
+        {{ af.label }} <i class="fa-solid fa-xmark ms-1"></i>
+      </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   {% if not has_items %}
   <div class="catalog-empty-state">
     <i class="fa-solid fa-layer-group" style="font-size:4rem;opacity:0.2;"></i>
     <p class="fw-semibold mt-3 mb-1">This catalog has no items yet.</p>
   </div>
 
-  {% elif q and not has_search_results %}
+  {% elif not has_search_results %}
   <div class="catalog-empty-state">
     <i class="fa-solid fa-magnifying-glass" style="font-size:4rem;opacity:0.2;"></i>
-    <p class="fw-semibold mt-3 mb-1">No items match "<strong>{{ q }}</strong>".</p>
-    <p class="small"><a href="?view={{ view_mode }}">Clear search</a></p>
+    {% if q %}
+      <p class="fw-semibold mt-3 mb-1">No items match "<strong>{{ q }}</strong>".</p>
+    {% else %}
+      <p class="fw-semibold mt-3 mb-1">No items match the selected filters.</p>
+    {% endif %}
+    <p class="small"><a href="?view={{ view_mode }}">Clear search and filters</a></p>
   </div>
 
   {% else %}
