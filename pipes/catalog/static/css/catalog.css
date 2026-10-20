@@ -333,6 +333,40 @@
     overflow: hidden;
 }
 
+
+/* Catalog browse list table: shrink-to-content columns, description fills remaining space */
+.k-col-shrink {
+    width: 1%;
+    white-space: nowrap;
+}
+
+.k-name-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.k-name-cell .k-name-text {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.k-name-cell .badge {
+    flex: 0 0 auto;
+}
+
+.k-desc-cell {
+    max-width: 0;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 /* Type badges */
 .catalog-type-badge {
     display: inline-block;
