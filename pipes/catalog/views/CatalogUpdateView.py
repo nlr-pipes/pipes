@@ -16,7 +16,7 @@ class CatalogUpdateView(LoginRequiredMixin, View):
 
     def post(self, request, pk, *args, **kwargs):
         catalog = get_object_or_404(Catalog, pk=pk)
-        if not request.user.is_superuser and not user_has_role_on_object(request.user, catalog, min_level=4):
+        if not request.user.is_superuser and not user_has_role_on_object(request.user, catalog, min_level=5):
             raise PermissionDenied
 
         name = request.POST.get('name', '').strip()
@@ -112,6 +112,9 @@ class CatalogUpdateView(LoginRequiredMixin, View):
             all_item_ids = set(i.pk for g in all_groups for i in g.items.all())
             all_item_ids.update(i.pk for i in ungrouped_items)
             all_item_ids.update(deleted_group_item_ids)
+            # catalog.items.set(...) triggers seed_curation_item_on_catalog_items_add
+            # (pipes/catalog/signals.py), which creates a CatalogCurationItem row for
+            # any newly-added (catalog, item) pair — see ADR 0020 §3.
             catalog.items.set(list(CatalogItem.objects.filter(pk__in=all_item_ids)))
 
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':

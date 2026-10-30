@@ -31,7 +31,7 @@ def make_role(name, level):
 class ProjectOverviewViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.viewer_role = make_role('Viewer', 1)
         self.user = User.objects.create_user(username='u1', password='pass')
         self.entity = make_entity(self.user)

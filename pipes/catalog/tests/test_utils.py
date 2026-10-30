@@ -29,7 +29,7 @@ class GetUserRoleOnCatalogItemEntityGroupBindingTest(TestCase):
     """GroupResourceBinding on the underlying Entity must grant a role on the CatalogItem."""
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='u1', password='pass')
         self.entity, _, self.item = make_catalog_model_entry('m1')
         self.group = AccessGroup.objects.create(name='Team A')
@@ -42,7 +42,7 @@ class GetUserRoleOnCatalogItemEntityGroupBindingTest(TestCase):
         )
         role = get_user_role_on_catalog_item(self.user, self.item)
         self.assertIsNotNone(role)
-        self.assertEqual(role.level, 4)
+        self.assertEqual(role.level, 5)
 
     def test_no_binding_returns_none(self):
         role = get_user_role_on_catalog_item(self.user, self.item)
@@ -53,7 +53,7 @@ class GetVisibleCatalogItemsEntityGroupBindingTest(TestCase):
     """GroupResourceBinding on the underlying Entity must make the item visible."""
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='u1', password='pass')
         self.entity, _, self.item = make_catalog_model_entry('m1')
         self.group = AccessGroup.objects.create(name='Team A')

@@ -18,7 +18,7 @@ class EntityAccessGroupRevokeView(LoginRequiredMixin, View):
 
     def post(self, request, pk, gid):
         entity = get_object_or_404(Entity, pk=pk)
-        if not user_has_role_on_object(request.user, entity, min_level=4):
+        if not user_has_role_on_object(request.user, entity, min_level=5):
             return HttpResponseForbidden()
 
         ct = ContentType.objects.get_for_model(Entity)

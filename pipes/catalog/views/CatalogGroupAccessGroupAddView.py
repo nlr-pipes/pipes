@@ -24,7 +24,7 @@ class CatalogGroupAccessGroupAddView(LoginRequiredMixin, View):
 
     def post(self, request, pk, cgid):
         catalog_group = get_object_or_404(CatalogGroup.objects.select_related('catalog'), pk=cgid)
-        if not request.user.is_superuser and not user_has_role_on_object(request.user, catalog_group.catalog, min_level=4):
+        if not request.user.is_superuser and not user_has_role_on_object(request.user, catalog_group.catalog, min_level=5):
             return HttpResponseForbidden()
 
         group_id = request.POST.get('group_id')

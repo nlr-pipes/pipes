@@ -29,7 +29,7 @@ class CatalogBrowseViewTests(TestCase):
     def setUp(self):
         self.family = Family.objects.get_or_create(name='default')[0]
         # Ensure Admin role exists so bind_catalog_creator signal fires correctly.
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         self.owner = _make_user('owner@example.com')
         self.other = _make_user('other@example.com')
 
@@ -115,3 +115,31 @@ class CatalogBrowseViewTests(TestCase):
         self.client.force_login(self.other)
         resp = self.client.get(self.url)
         self.assertEqual(resp.status_code, 200)
+
+    def test_admin_sees_curation_button(self):
+        self.client.force_login(self.owner)
+        resp = self.client.get(self.url)
+        self.assertTrue(resp.context['is_curator'])
+        self.assertContains(resp, 'Curation')
+
+    def test_curator_sees_curation_button(self):
+        from pipes.access.models import AccessGroup, GroupMembership
+        from pipes.catalog.utils import get_or_create_curator_group
+
+        AccessRole.objects.get_or_create(name='Curator', defaults={'level': 4})
+        curator_role = AccessRole.objects.get(name='Curator')
+        group = get_or_create_curator_group(self.catalog)
+        GroupMembership.objects.create(user=self.other, group=group, role=curator_role)
+
+        self.client.force_login(self.other)
+        resp = self.client.get(self.url)
+        self.assertTrue(resp.context['is_curator'])
+        self.assertContains(resp, 'Curation')
+
+    def test_plain_viewer_does_not_see_curation_button(self):
+        self.catalog.is_public = True
+        self.catalog.save()
+        self.client.force_login(self.other)
+        resp = self.client.get(self.url)
+        self.assertFalse(resp.context['is_curator'])
+        self.assertNotContains(resp, 'Curation')

@@ -16,7 +16,7 @@ def make_role(name, level):
 class ConfigRecordAccessGroupAddViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         make_role('Viewer', 1)
         make_role('Editor', 3)
         self.admin_user = User.objects.create_user(username='admin_user', password='pass')
@@ -57,7 +57,7 @@ class ConfigRecordAccessGroupAddViewTest(TestCase):
 class ConfigRecordAccessGroupRevokeViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         make_role('Editor', 3)
         self.admin_user = User.objects.create_user(username='admin_user2', password='pass')
         self.record = ConfigRecord.objects.create(name='cfg-group-revoke', format='TOML', created_by=self.admin_user)
@@ -96,7 +96,7 @@ class ConfigRecordToEntityMirrorTest(TestCase):
     def setUp(self):
         from pipes.domain.models import Entity
 
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.admin_user = User.objects.create_user(username='admin_user3', password='pass')
         self.record = ConfigRecord.objects.create(
             name='cfg-catalog-mirror', format='TOML', created_by=self.admin_user,

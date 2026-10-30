@@ -97,7 +97,7 @@ class GetVisibleCatalogItemsCuratedOnlyTest(TestCase):
 class CatalogItemEditViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        self.admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         self.viewer_role, _ = AccessRole.objects.get_or_create(name='Viewer', defaults={'level': 1})
         self.admin_user = User.objects.create_user(username='admin', password='pass')
         self.viewer_user = User.objects.create_user(username='viewer', password='pass')
@@ -151,27 +151,10 @@ class CatalogItemEditViewTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('entry', response.context)
 
-    def test_post_updates_status(self):
-        self.client.force_login(self.admin_user)
-        response = self.client.post(self.model_edit_url, {
-            'status': CatalogItem.Status.CURATED,
-            'note': 'looks good',
-            'name': 'test_model',
-            'catalog_schema': 'default_catalog_model',
-            'type': 'Capacity Expansion',
-            'description': 'old desc',
-        })
-        self.assertEqual(response.status_code, 302)
-        self.item.refresh_from_db()
-        self.assertEqual(self.item.status, CatalogItem.Status.CURATED)
-        self.assertEqual(self.item.note, 'looks good')
-
     def test_post_updates_metadata_in_place(self):
         self.client.force_login(self.admin_user)
         ev_pk_before = self.ev.pk
         self.client.post(self.model_edit_url, {
-            'status': CatalogItem.Status.IN_CURATION,
-            'note': '',
             'name': 'test_model',
             'catalog_schema': 'default_catalog_model',
             'type': 'Capacity Expansion',
@@ -180,17 +163,6 @@ class CatalogItemEditViewTest(TestCase):
         self.ev.refresh_from_db()
         self.assertEqual(self.ev.pk, ev_pk_before)  # same row, not a new version
         self.assertEqual(self.ev.metadata['description'], 'new description')
-
-    def test_post_invalid_status_rejected(self):
-        self.client.force_login(self.admin_user)
-        response = self.client.post(self.model_edit_url, {
-            'status': 'bad_value',
-            'note': '',
-            'name': 'test_model',
-            'type': 'Capacity Expansion',
-            'description': 'desc',
-        })
-        self.assertEqual(response.status_code, 200)  # re-renders form with error
 
     def test_get_renders_dict_group_for_other(self):
         """`other` is a plain dict with no fixed sub-schema — editable as
@@ -283,7 +255,6 @@ class CatalogItemEditViewTest(TestCase):
 
         self.client.force_login(self.admin_user)
         response = self.client.post(self.model_edit_url, {
-            'status': 'curated', 'note': '',
             'name': 'test_model', 'catalog_schema': 'default_catalog_model',
             'description': 'desc',
             # 'type' intentionally omitted — required, no existing value, no submitted value
@@ -292,8 +263,6 @@ class CatalogItemEditViewTest(TestCase):
         self.assertIn("Field &#x27;type&#x27;", response.content.decode())
         self.ev.refresh_from_db()
         self.assertNotIn('type', self.ev.metadata)  # unchanged — still missing
-        self.item.refresh_from_db()
-        self.assertEqual(self.item.status, CatalogItem.Status.UNCURATED)  # unchanged
 
 
 class CatalogItemEditViewIfacSchemaTest(TestCase):
@@ -303,7 +272,7 @@ class CatalogItemEditViewIfacSchemaTest(TestCase):
     (teams) — add row, edit a row, remove a row."""
 
     def setUp(self):
-        self.admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        self.admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         self.admin_user = User.objects.create_user(username='ifac_admin', password='pass')
         Family.objects.get_or_create(
             name='ifac',

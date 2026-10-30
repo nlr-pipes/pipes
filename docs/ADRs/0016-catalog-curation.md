@@ -1,8 +1,8 @@
 # ADR 0016 — Catalog Curation Lifecycle
 
 **Date:** 2026-07-24
-**Updated:** 2026-07-27, 2026-10-05, 2026-10-07
-**Status:** Accepted
+**Updated:** 2026-07-27, 2026-10-05, 2026-10-07, 2026-10-21
+**Status:** Accepted (status storage, visibility, and the edit view are superseded by ADR 0020 — see note below each affected section)
 
 ---
 
@@ -27,33 +27,25 @@ must be hidden from non-admin users.
 
 ## Decision
 
-### 1. Curation Status on `CatalogItem`
+### 1. Curation Status
 
-A `status` field is added to `CatalogItem` as a `CharField` with three choices via
-`TextChoices`:
-
-```python
-class CatalogItem(models.Model):
-    class Status(models.TextChoices):
-        UNCURATED   = 'uncurated',   'Uncurated'
-        IN_CURATION = 'in_curation', 'In Curation'
-        CURATED     = 'curated',     'Curated'
-
-    status = CharField(max_length=20, choices=Status.choices, default=Status.UNCURATED)
-```
+`CatalogItem` carries a `status` field (`CharField` with three `TextChoices` values:
+`uncurated`/`in_curation`/`curated`), defaulting to `uncurated` on ingestion. This field
+is retained, but **it is an ingestion-time default only** — it is set once when the item
+is created and never read or written by any curation flow after that. The authoritative,
+curation-specific status lives on a separate model, `CatalogCurationItem`, keyed on
+`(catalog, item)` — curation is per-catalog, not a single global value on the item. See
+**ADR 0020** for the full model definition, rationale, and migration/backfill approach.
 
 | Value | Label | Meaning |
 |-------|-------|---------|
 | `uncurated` | Uncurated | Default on ingestion — not yet reviewed |
-| `in_curation` | In Curation | Admin has begun reviewing |
-| `curated` | Curated | Approved and visible to all eligible users |
-
-**Default:** `uncurated`. The `_ingest_catalog_items()` helper requires no change — the field
-default handles it.
+| `in_curation` | In Curation | Curator has begun reviewing |
+| `curated` | Curated | Approved and visible to all eligible users, in this catalog |
 
 **No status on `Entity` or `EntityVersion`.** The curation lifecycle is catalog-specific
-(an entity could theoretically appear in multiple catalogs with different curation states), so
-status belongs on `CatalogItem`, not the generic domain layer.
+(the same entity's `CatalogItem` can appear in multiple catalogs with different curation
+states), so status belongs on `CatalogCurationItem`, not the generic domain layer.
 
 **Rejection is implicit.** Items not advanced to `curated` remain `uncurated` or `in_curation`
 and are invisible to non-admin users. There is no explicit `rejected` state — a declined item is
@@ -75,20 +67,11 @@ creates a new `CatalogItem` pointing to a new `EntityVersion` via the normal con
 
 ### 3. Visibility Filter
 
-`get_visible_catalog_items(user, kind)` in `pipes/catalog/utils.py` gains a `curated_only=True`
-keyword parameter:
-
-```python
-def get_visible_catalog_items(user, kind, curated_only=True):
-    base_qs = CatalogItem.objects.filter(entity__kind=kind)
-    if curated_only:
-        base_qs = base_qs.filter(status=CatalogItem.Status.CURATED)
-    # ... existing visibility logic unchanged ...
-```
-
-When `curated_only=True` (the default), the queryset is pre-filtered to `status='curated'`
-before the existing RBAC visibility rules are applied. When `curated_only=False`, all statuses
-pass through — used exclusively by admin views.
+`get_visible_catalog_items(user, kind, curated_only=True, catalog=None)` in
+`pipes/catalog/utils.py` filters to curated items via `CatalogCurationItem` (not a flat
+`CatalogItem.status` field — see ADR 0020 §3-4 for the per-catalog join, the `catalog=`
+parameter, and the orphan-item fallback). When `curated_only=False`, all statuses pass
+through — used exclusively by admin views.
 
 Each calling view computes `is_admin` locally (as it does today) and passes
 `curated_only=not is_admin`. This keeps admin-check logic in the view layer.
@@ -96,13 +79,12 @@ Each calling view computes `is_admin` locally (as it does today) and passes
 **`CatalogView` (landing page) always passes `curated_only=True`** regardless of user — the
 public landing page shows only curated items even to superusers.
 
-**`CatalogBrowseView`** filters `CatalogGroup.items` and `Catalog.items` directly via a
-`Q(status=CatalogItem.Status.CURATED)` filter on the item querysets (it does not use
-`get_visible_catalog_items()`), applying the same `is_admin` logic.
+**`CatalogBrowseView`** filters `CatalogGroup.items` and `Catalog.items` against that
+catalog's own `CatalogCurationItem` rows, applying the same `is_admin` logic.
 
 ---
 
-### 4. Curation Edit Page
+### 4. Metadata Edit Page
 
 `CatalogItemEditView` at:
 
@@ -114,15 +96,21 @@ GET/POST  /catalog/datasets/<pk>/edit/  → catalog_dataset_edit
 The `kind` is passed as a URL extra-kwargs dict (`{'kind': 'catalog_model'}`) so a single view
 class handles both item types.
 
-**Access:** `LoginRequiredMixin` + 403 if the user's role on the item is below Admin (level 4).
-The view resolves the item with `curated_only=False` so admins can open uncurated items.
+**This view is metadata-only — it does not touch curation status.** Editing
+`EntityVersion.metadata` is catalog-agnostic (an entity's metadata is the same regardless
+of which catalogs reference it), so it stays entity-scoped here. Curation status is
+per-catalog and is changed through a separate, catalog-scoped view,
+`CatalogItemCurateView` (see ADR 0020 §5), reached from the catalog's own Curation page
+rather than from this one.
 
-**GET:** Renders `catalog-item-edit.html` with the current `EntityVersion.metadata` pre-populated
-into form fields and the current `CatalogItem.status` selected.
+**Access:** `LoginRequiredMixin` + 403 if the user's role on the item is below Admin
+(level 5 — see ADR 0020 §1). The view resolves the item with `curated_only=False` so
+admins can open uncurated items.
 
-**POST:** Validates `status` is a known choice; updates `entity_version.metadata` in place and
-saves `catalog_item.status` + `catalog_item.note` in a single `transaction.atomic()` block;
-redirects to the item detail page.
+**GET:** Renders `catalog-item-edit.html` with the current `EntityVersion.metadata`
+pre-populated into form fields.
+
+**POST:** Updates `entity_version.metadata` in place; redirects to the item detail page.
 
 **Schema-driven, not a hand-typed field list per kind.** The editable field set is derived at
 request time from whichever Pydantic schema class validates this item's kind for its own family
@@ -213,7 +201,7 @@ the two surfaces can never disagree about a field's shape — `list_item_annotat
 `non_none_union_args` are form-only (list-widget item typing and `Optional[...]` unwrapping,
 respectively).
 
-**Entry point:** Admin-only "Edit & Curate" item in the Actions dropdown on
+**Entry point:** Admin-only "Edit" item in the Actions dropdown on
 `CatalogModelDetailView` and `CatalogDatasetDetailView`.
 
 ---
@@ -228,19 +216,20 @@ Status is surfaced as colour-coded badges across catalog UI surfaces:
 | `in_curation` | Blue | `#0079C2` |
 | `curated` | Green | `#7DA544` |
 
-Badge placement:
-- **Detail pages** (`catalog-model-detail.html`, `catalog-dataset-detail.html`): next to the
-  item title in the page header — visible to all users who can see the item (non-admins only
-  ever see `curated` items so the badge is for admin context only in practice)
-- **List views** (`catalog-model-list.html`, `catalog-dataset-list.html`): a Status column
-  visible to all users, positioned before the Description column. Non-admin users only ever see
-  `curated` items so the column will always show "Curated" for them. Grid view also shows the
-  status badge on each card.
-- **Browse view** (`catalog-browse.html`): a small badge after the item name in both list and
-  grid modes, shown only when `is_admin` is `True`
-- **Catalog detail page** (`catalog-detail.html`): a Status column in the Ungrouped Items and
-  Grouped Items tables (both admin and non-admin variants), positioned before the Description
-  column
+Badge placement — within a specific catalog's own pages, badges read that catalog's
+`CatalogCurationItem.status` (see ADR 0020 §4); catalog-agnostic pages (the model/dataset
+list and detail views) show no status badge at all, since there is no single status to
+show outside a catalog context:
+- **Detail pages** (`catalog-model-detail.html`, `catalog-dataset-detail.html`): no status
+  badge — these pages are catalog-agnostic (ADR 0020 §4)
+- **List views** (`catalog-model-list.html`, `catalog-dataset-list.html`): no Status
+  column — catalog-agnostic (ADR 0020 §4)
+- **Browse view** (`catalog-browse.html`): a small badge after the item name in both list
+  and grid modes, shown only when `is_admin` is `True`, reading that catalog's
+  `CatalogCurationItem.status`
+- **Catalog detail page** (`catalog-detail.html`): a Status column in the Ungrouped Items
+  and Grouped Items tables (both admin and non-admin variants), positioned before the
+  Description column, reading that catalog's `CatalogCurationItem.status`
 
 ---
 
@@ -248,31 +237,32 @@ Badge placement:
 
 | Action | Required role |
 |--------|--------------|
-| View `curated` items | Any user (including anonymous for public catalogs) |
-| View `uncurated` / `in_curation` items | Admin (level 4) on the catalog or entity |
-| Open edit page | Admin (level 4) |
-| Save metadata edits + status change | Admin (level 4) |
+| View `curated` items (in this catalog) | Any user (including anonymous for public catalogs) |
+| View `uncurated` / `in_curation` items (in this catalog) | Admin (level 5) on the catalog or entity |
+| Open metadata edit page | Admin (level 5) |
+| Save metadata edits | Admin (level 5) |
+| Change curation status | Exact-match Curator — see ADR 0020 §1/§6 |
 
-Role resolution follows the existing `get_user_role_on_catalog_item()` hierarchy:
-CatalogGroup binding → Catalog binding → Entity `UserResourceBinding`.
+Role resolution for metadata/visibility actions follows the existing
+`get_user_role_on_catalog_item()` hierarchy: CatalogGroup binding → Catalog binding →
+Entity `UserResourceBinding`. Curation-status changes use a separate, exact-match
+resolution (`user_can_curate`, ADR 0020 §1) that does not consult this hierarchy.
 
 **Note:** On list views (`CatalogModelListView`, `CatalogDatasetListView`), `is_admin` is determined
-by `user.is_superuser` only. Role-based admins (level 4 via `GroupResourceBinding`) are treated as
+by `user.is_superuser` only. Role-based admins (level 5 via `GroupResourceBinding`) are treated as
 non-admins on list views because there is no single item to resolve the role against.
 
 ---
 
 ## Consequences
 
-- `CatalogItem` gains a `status` CharField; one new migration (`0002_catalogitem_status`)
-- Existing `CatalogItem` rows receive `status='uncurated'` via migration default
-- Items ingested after this change default to `uncurated` and are invisible until curated
-- `get_visible_catalog_items()` signature gains `curated_only=True` — backward compatible
-  (default preserves curated-only behavior; callers that need all statuses opt-in)
-- All existing catalog list/browse/landing views updated to pass `curated_only=not is_admin`
-- `CatalogItemEditView` added at two URL patterns; `__init__.py` and `urls.py` updated
-- `catalog-item-edit.html` template added; five existing catalog templates updated with badges
-  and edit entry points
+- `CatalogItem` carries a `status` CharField, used only as an ingestion-time default (and
+  as the visibility fallback for an item in no catalog at all) — see ADR 0020 §3 for where
+  the authoritative per-catalog status now lives (`CatalogCurationItem`)
+- `get_visible_catalog_items()` filters against `CatalogCurationItem`, with an optional
+  `catalog=` parameter for per-catalog vs. OR-across-catalogs semantics (ADR 0020 §4)
+- `CatalogItemEditView` is metadata-only; curation status is changed through
+  `CatalogItemCurateView` at a catalog-scoped URL (ADR 0020 §5)
 - `EntityVersion.metadata` is intentionally mutable; curation edits update it in place without
   incrementing the version counter
 - Structured sub-fields are not editable via the curation form — re-submission via config is

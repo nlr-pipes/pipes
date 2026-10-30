@@ -4,7 +4,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import AccessRole, UserResourceBinding
-from pipes.catalog.models import Catalog, CatalogItem
+from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
 from pipes.domain.models import Entity, EntityVersion
 
 
@@ -27,13 +27,17 @@ def make_catalog_dataset_entry(name, user=None):
 def make_public_catalog(items, user=None):
     cat = Catalog.objects.create(name='Public', is_public=True, created_by=user)
     cat.items.set(items)
+    for item in items:
+        CatalogCurationItem.objects.get_or_create(
+            catalog=cat, item=item, defaults={'status': item.status},
+        )
     return cat
 
 
 class CatalogDatasetDetailViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='u1', password='pass')
 
     def test_login_required(self):

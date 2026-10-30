@@ -38,14 +38,14 @@ def user_has_role_on_object(user, obj, min_level):
 def user_level_in_group(user, group):
     """Return the user's role level in the group, or 0 if not a member.
 
-    Superusers get an implicit Admin (level 4) on every group, regardless
+    Superusers get an implicit Admin (level 5) on every group, regardless
     of membership — mirrors the "superuser sees/manages everything" rule
     applied elsewhere (e.g. catalogs in AccessRoleListView).
     """
     if not getattr(user, 'pk', None):
         return 0
     if getattr(user, 'is_superuser', False):
-        return 4
+        return 5
     membership = GroupMembership.objects.filter(
         user=user, group=group
     ).select_related('role').first()
@@ -87,7 +87,7 @@ def collaborators_context(request, resource, add_url_name=None, revoke_url_name=
         'group_bindings': group_bindings,
         'collaborator_rows': collaborator_rows,
         'user_groups': AccessGroup.objects.filter(memberships__user=request.user).distinct(),
-        'is_admin': request.user.is_superuser or user_has_role_on_object(request.user, resource, min_level=4),
+        'is_admin': request.user.is_superuser or user_has_role_on_object(request.user, resource, min_level=5),
         'creator': getattr(resource, 'created_by', None),
         'resource': resource,
     }
@@ -103,11 +103,11 @@ def collaborators_context(request, resource, add_url_name=None, revoke_url_name=
 
 
 def last_admin_check(resource, exclude_grb_pk=None):
-    """Return True if at least one Admin binding (level >= 4) would remain after exclusion."""
+    """Return True if at least one Admin binding (level >= 5) would remain after exclusion."""
     ct = ContentType.objects.get_for_model(resource)
 
     if UserResourceBinding.objects.filter(
-        content_type=ct, object_id=resource.pk, role__level__gte=4
+        content_type=ct, object_id=resource.pk, role__level__gte=5
     ).exists():
         return True
 
@@ -116,7 +116,7 @@ def last_admin_check(resource, exclude_grb_pk=None):
         grb_qs = grb_qs.exclude(pk=exclude_grb_pk)
 
     return GroupMembership.objects.filter(
-        role__level__gte=4,
+        role__level__gte=5,
         group__resource_bindings__in=grb_qs,
     ).exists()
 

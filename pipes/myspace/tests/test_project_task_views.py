@@ -21,7 +21,7 @@ class ProjectTaskViewsTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='u1', password='pass')
         self.client.force_login(self.user)
-        admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         editor_role, _ = AccessRole.objects.get_or_create(name='Editor', defaults={'level': 3})
         viewer_role, _ = AccessRole.objects.get_or_create(name='Viewer', defaults={'level': 1})
 

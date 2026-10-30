@@ -14,7 +14,7 @@ class ConfigRecordNoteDisplayTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='u', password='pass')
         self.client.force_login(self.user)
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         Family.objects.get_or_create(
             name='default',
             defaults={'display_name': 'Default', 'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
@@ -95,7 +95,7 @@ class ConfigRecordCreateViewContextTest(TestCase):
             family=self.family, kind='project_run',
             defaults={'label': 'Project Run', 'label_plural': 'Project Runs'},
         )
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         self.project = Entity.objects.create(
             family='default', kind='project', name='test_proj', created_by=self.user,
         )

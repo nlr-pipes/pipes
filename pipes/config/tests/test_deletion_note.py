@@ -10,7 +10,7 @@ from pipes.domain.models import Entity
 class ConfigDeletionNoteViaEntityDeleteTest(TestCase):
 
     def setUp(self):
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         self.user = User.objects.create_user(username='tester', password='pass')
 
     def test_deleting_entity_writes_note_on_submitted_config_when_it_was_last(self):

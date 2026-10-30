@@ -60,6 +60,9 @@ def _ingest_catalog_items(validator, record, kind, family, user, catalog=None):
                 defaults={'role': admin_role},
             )
         if catalog is not None:
+            # .add() triggers seed_curation_item_on_catalog_items_add
+            # (pipes/catalog/signals.py), which creates this item's
+            # CatalogCurationItem row — see ADR 0020 §3.
             catalog.items.add(item)
         record.entities.add(entity)
         entity_pks.append(entity.pk)
@@ -149,7 +152,7 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
         context_kind = _resolve_context_kind(request, record)
         anchor_entity = record.anchor if (context_kind != 'project' and record.anchor) else None
         is_contributor = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=2)
-        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=4)
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=5)
         ctx = {
             'record': record,
             'section': section,
@@ -194,7 +197,7 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                 fmt = {'YML': 'YAML'}.get(ext, ext) if ext in ('TOML', 'JSON', 'YAML', 'YML') else fmt
 
         is_contributor = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=2)
-        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=4)
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=5)
         from pipes.config.views.ConfigCommentAddView import _comments_context
         ctx = {
             'record': record,

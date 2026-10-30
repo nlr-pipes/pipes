@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07
+**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21
 **Status:** Accepted
 
 ---
@@ -58,10 +58,16 @@ more privileges.
 | Viewer      | 1     | Read-only access to resources (projects, catalogs, catalog groups, and their contents). No create, edit, or delete buttons shown in the UI. |
 | Contributor | 2     | Can create model, model_run, dataset, and task entities (and catalog_model/catalog_dataset in the catalog). Can create, save, and submit config records (including project and catalog item submissions). Cannot create project_run directly. Cannot delete. |
 | Editor      | 3     | Full CRUD on resources (including project_run creation) except managing collaborators/access groups and memberships. |
-| Admin       | 4     | Full CRUD + manage access groups, members, and memberships on resources they administer. |
+| Curator     | 4     | Catalog-only. Grants no general CRUD access — see ADR 0020. May change a catalog item's curation status within catalogs they are explicitly assigned to curate, via an exact-match check that Admin does not automatically satisfy. |
+| Admin       | 5     | Full CRUD + manage access groups, members, and memberships on resources they administer. |
 
-`Admin` is the highest role. Domain ownership (e.g. the PI of a project) is stored as metadata
-on the resource (`Project.metadata['owner']`), not as a PIPES access role.
+`Admin` is the highest role on the ordinary ladder. Curator sits between Editor and Admin
+numerically but is checked differently for its one purpose (ADR 0020 §1) — every other
+`min_level`/`role.level >=` check in the app still treats Admin as the highest attainable
+role, since Curator never satisfies those generic checks by being lower than Admin, and
+Admin never automatically satisfies the Curator-specific exact-match check either. Domain
+ownership (e.g. the PI of a project) is stored as metadata on the resource
+(`Project.metadata['owner']`), not as a PIPES access role.
 
 ### AccessGroup
 
@@ -77,7 +83,7 @@ AccessGroup
 ```
 
 The creator receives an Admin `GroupMembership` on creation. There is no `created_by` field —
-any member with Admin role (level 4) can manage the group. Group management includes: adding
+any member with Admin role (level 5) can manage the group. Group management includes: adding
 members, removing members, changing member roles, and deleting the group. Members with Editor
 or lower roles can view the group and its member list but cannot perform any management actions.
 
@@ -141,11 +147,11 @@ at least one Admin on every resource without requiring a group to be created.
 only renders rows from `GroupMembership` on bound groups. `UserResourceBinding` rows are
 internal implementation details — showing them alongside group rows causes duplication
 (creator appears twice when they are also a member of an attached group). The deletion
-access check (`user_has_role_on_object(..., min_level=4)`) still reads `UserResourceBinding`
+access check (`user_has_role_on_object(..., min_level=5)`) still reads `UserResourceBinding`
 rows — hiding them from display does not affect access enforcement.
 
 **`is_admin` in `collaborators_context`:** `collaborators_context` returns an `is_admin` key
-(`request.user.is_superuser or user_has_role_on_object(request.user, resource, min_level=4)`).
+(`request.user.is_superuser or user_has_role_on_object(request.user, resource, min_level=5)`).
 Views that set their own `is_admin` in context and then call `ctx.update(collaborators_context(...))`
 must not set `is_admin` before the update — the `collaborators_context` value is authoritative
 and includes the superuser check. The superuser check is required here; omitting it causes
@@ -187,11 +193,11 @@ All three include `request.user.is_superuser` as the leading OR condition so Dja
 | "+ Model Run" — model detail | Contributor (2) | `{% if is_contributor %}` |
 | "+ Dataset" — model run detail | Contributor (2) | `{% if is_contributor %}` |
 | "+ Tasks" — dataset detail | Contributor (2) | `{% if is_contributor %}` |
-| Actions / Delete dropdowns — run/model/model-run detail | Admin (4) | `{% if is_admin %}` |
-| Actions / Delete — dataset detail | Admin (4) | `{% if is_admin %}` (pre-existing) |
-| Actions / Delete — project overview | Admin (4) | `{% if is_admin %}` (pre-existing) |
+| Actions / Delete dropdowns — run/model/model-run detail | Admin (5) | `{% if is_admin %}` |
+| Actions / Delete — dataset detail | Admin (5) | `{% if is_admin %}` (pre-existing) |
+| Actions / Delete — project overview | Admin (5) | `{% if is_admin %}` (pre-existing) |
 | Task Actions / Delete — task detail | Editor (3) | `{% if can_delete %}` (pre-existing) |
-| Collaborators management | Admin (4) | `{% if is_admin %}` |
+| Collaborators management | Admin (5) | `{% if is_admin %}` |
 
 Delete confirmation modals are also wrapped in `{% if is_admin %}` (or `{% if can_delete %}` for tasks) so they are excluded from the DOM entirely for non-privileged users.
 
@@ -263,7 +269,7 @@ rowspan layout: Group (merged across all its member rows) | Member Name+Org | Ro
 All members of each group are fetched in a single bulk query (`all_members` annotated on each
 group object). Even-numbered groups are striped (`#f8f9fa`).
 
-Groups where the user holds Admin (level 4) display a **Manage** button. Non-admin members
+Groups where the user holds Admin (level 5) display a **Manage** button. Non-admin members
 see the group in the list but the detail page is read-only.
 
 Context from `AccessGroupListView.get_context_data`: `manageable_group_ids` (set of PKs),

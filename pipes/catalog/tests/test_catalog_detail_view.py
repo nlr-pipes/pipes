@@ -18,7 +18,7 @@ def make_catalog(name, is_public=False, user=None):
 
 
 def bind_user_as_admin(user, catalog):
-    admin_role = make_role('Admin', 4)
+    admin_role = make_role('Admin', 5)
     ct = ContentType.objects.get_for_model(Catalog)
     UserResourceBinding.objects.get_or_create(
         user=user, content_type=ct, object_id=catalog.pk,
@@ -36,7 +36,7 @@ def make_catalog_item(name, kind='catalog_model', user=None):
 class CatalogDetailViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='owner', password='pass')
         self.other = User.objects.create_user(username='stranger', password='pass')
         self.catalog = make_catalog('MyCatalog', is_public=False, user=self.user)

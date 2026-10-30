@@ -42,7 +42,7 @@ class ProjectDatasetDetailView(LoginRequiredMixin, View):
         ds_meta = dataset.current_version.metadata if dataset.current_version else {}
 
         is_contributor = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=2)
-        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=4)
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=5)
 
         # Fetch tasks that used this dataset (dataset is source, task is target)
         task_ids = dataset.outgoing_relationships.filter(

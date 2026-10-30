@@ -69,7 +69,7 @@ class ProjectModelDetailView(LoginRequiredMixin, View):
         model_runs.sort(key=lambda x: x['name'])
 
         is_contributor = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=2)
-        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=4)
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=5)
 
         return render(request, 'project-model-detail.html', {
             'entity': project,

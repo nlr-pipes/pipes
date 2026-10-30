@@ -21,3 +21,8 @@ from .CatalogItemEditView import CatalogItemEditView
 from .CatalogCommentAddView import CatalogCommentAddView
 from .CatalogCommentDeleteView import CatalogCommentDeleteView
 from .CatalogCommentEditView import CatalogCommentEditView
+
+from .CatalogCuratorAddView import CatalogCuratorAddView
+from .CatalogCuratorRemoveView import CatalogCuratorRemoveView
+from .CatalogItemCurateView import CatalogItemCurateView
+from .CatalogCurationView import CatalogCurationView

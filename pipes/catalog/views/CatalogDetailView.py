@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views import View
 
 from pipes.access.utils import collaborators_context, user_has_role_on_object
-from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
+from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem
 from pipes.catalog.utils import get_visible_catalog_items, get_visible_catalogs
 from pipes.catalog.views.CatalogCommentAddView import _catalog_comments_context
 
@@ -37,12 +37,16 @@ class CatalogDetailView(LoginRequiredMixin, View):
             .exclude(pk__in=grouped_item_ids)
         )
 
-        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=4)
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=5)
+
+        curation_status_by_item_id = dict(
+            CatalogCurationItem.objects.filter(catalog=catalog).values_list('item_id', 'status')
+        )
 
         all_visible_items = list(
             (
-                get_visible_catalog_items(request.user, 'catalog_model', curated_only=not is_admin) |
-                get_visible_catalog_items(request.user, 'catalog_dataset', curated_only=not is_admin)
+                get_visible_catalog_items(request.user, 'catalog_model', curated_only=not is_admin, catalog=catalog) |
+                get_visible_catalog_items(request.user, 'catalog_dataset', curated_only=not is_admin, catalog=catalog)
             ).select_related('entity_version', 'entity').distinct()
         )
 
@@ -65,6 +69,7 @@ class CatalogDetailView(LoginRequiredMixin, View):
             'groups_with_items': groups_with_items,
             'ungrouped_items': ungrouped_items,
             'all_visible_items': all_visible_items,
+            'curation_status_by_item_id': curation_status_by_item_id,
         }
         ctx.update(collaborators_context(
             request, catalog,

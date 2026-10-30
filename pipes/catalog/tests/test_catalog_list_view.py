@@ -31,7 +31,7 @@ def make_catalog_item(catalog, user=None):
 class CatalogListViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.url = reverse('catalog_list')
         self.user = User.objects.create_user(username='u1', password='pass')
 

@@ -6,7 +6,7 @@ from drf_spectacular.utils import extend_schema, OpenApiParameter
 from drf_spectacular.types import OpenApiTypes
 
 from pipes.accounts.auth import APIKeyAuthentication
-from pipes.catalog.models import Catalog
+from pipes.catalog.models import Catalog, CatalogCurationItem
 from pipes.catalog.serializers import (
     CatalogDetailSerializer,
     CatalogItemSlimSerializer,
@@ -55,10 +55,10 @@ class CatalogItemsAPI(APIView):
 
         all_visible = []
         for k in ['catalog_model', 'catalog_dataset']:
-            qs = get_visible_catalog_items(user, k, curated_only=curated_only)
+            qs = get_visible_catalog_items(user, k, curated_only=curated_only, catalog=catalog)
             qs = qs.filter(catalogs=catalog)
             if status_filter:
-                qs = qs.filter(status=status_filter)
+                qs = qs.filter(curation_entries__catalog=catalog, curation_entries__status=status_filter)
             if q:
                 qs = qs.filter(entity_version__metadata__icontains=q)
             qs = qs.select_related('entity', 'entity_version').prefetch_related('catalogs')

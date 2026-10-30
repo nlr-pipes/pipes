@@ -7,7 +7,7 @@ from pipes.access.models import (
     AccessGroup, AccessRole, GroupMembership,
     GroupResourceBinding, UserResourceBinding,
 )
-from pipes.catalog.models import Catalog, CatalogItem
+from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
 from pipes.domain.models import Entity, EntityVersion
 
 
@@ -36,13 +36,17 @@ def make_catalog(name, is_public=False, items=None, user=None):
     cat = Catalog.objects.create(name=name, is_public=is_public, created_by=user)
     if items:
         cat.items.set(items)
+        for item in items:
+            CatalogCurationItem.objects.get_or_create(
+                catalog=cat, item=item, defaults={'status': item.status},
+            )
     return cat
 
 
 class CatalogViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.url = reverse('catalog')
         self.user = User.objects.create_user(username='u1', password='pass')
 

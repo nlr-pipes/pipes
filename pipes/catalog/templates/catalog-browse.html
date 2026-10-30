@@ -79,6 +79,11 @@
           <i class="fa-solid fa-table-cells"></i>
         </a>
       </div>
+      {% if is_curator %}
+      <a href="{% url 'catalog_curation' catalog.pk %}" class="btn btn-sm btn-outline-secondary">
+        <i class="fa-solid fa-list-check me-1 fa-sm"></i>Curation
+      </a>
+      {% endif %}
       {% if is_admin %}
       <a href="{% url 'catalog_detail' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
         <i class="fa-solid fa-pen-to-square me-1 fa-sm"></i>Manage
@@ -126,13 +131,15 @@
                 {{ meta.display_name|default:meta.name }}
               </a>
               {% if is_admin %}
-                {% if item.status == 'curated' %}
+                {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
+                {% if item_status == 'curated' %}
                   <span class="badge ms-1" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
-                {% elif item.status == 'in_curation' %}
+                {% elif item_status == 'in_curation' %}
                   <span class="badge ms-1" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
                 {% else %}
                   <span class="badge ms-1 bg-secondary" style="font-size:0.6rem;">Uncurated</span>
                 {% endif %}
+                {% endwith %}
               {% endif %}
             </td>
             <td>
@@ -162,13 +169,15 @@
             {% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}
           </span>
           {% if is_admin %}
-            {% if item.status == 'curated' %}
+            {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
+            {% if item_status == 'curated' %}
               <span class="badge ms-1" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
-            {% elif item.status == 'in_curation' %}
+            {% elif item_status == 'in_curation' %}
               <span class="badge ms-1" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
             {% else %}
               <span class="badge ms-1 bg-secondary" style="font-size:0.6rem;">Uncurated</span>
             {% endif %}
+            {% endwith %}
           {% endif %}
         </div>
         {% if meta.description %}
@@ -206,13 +215,15 @@
                 {{ meta.display_name|default:meta.name }}
               </a>
               {% if is_admin %}
-                {% if item.status == 'curated' %}
+                {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
+                {% if item_status == 'curated' %}
                   <span class="badge ms-1" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
-                {% elif item.status == 'in_curation' %}
+                {% elif item_status == 'in_curation' %}
                   <span class="badge ms-1" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
                 {% else %}
                   <span class="badge ms-1 bg-secondary" style="font-size:0.6rem;">Uncurated</span>
                 {% endif %}
+                {% endwith %}
               {% endif %}
             </td>
             <td>
@@ -242,13 +253,15 @@
             {% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}
           </span>
           {% if is_admin %}
-            {% if item.status == 'curated' %}
+            {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
+            {% if item_status == 'curated' %}
               <span class="badge ms-1" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
-            {% elif item.status == 'in_curation' %}
+            {% elif item_status == 'in_curation' %}
               <span class="badge ms-1" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
             {% else %}
               <span class="badge ms-1 bg-secondary" style="font-size:0.6rem;">Uncurated</span>
             {% endif %}
+            {% endwith %}
           {% endif %}
         </div>
         {% if meta.description %}

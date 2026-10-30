@@ -18,7 +18,7 @@ class GetUserRoleTest(TestCase):
     def setUp(self):
         self.viewer = make_role('Viewer', 1)
         self.editor = make_role('Editor', 3)
-        self.admin = make_role('Admin', 4)
+        self.admin = make_role('Admin', 5)
         self.user = User.objects.create_user(username='u', password='pass')
         self.other = User.objects.create_user(username='o', password='pass')
         # post_save signal auto-creates Admin URB for created_by
@@ -30,7 +30,7 @@ class GetUserRoleTest(TestCase):
 
     def test_returns_creator_direct_binding_role(self):
         result = get_user_role_on_object(self.user, self.record)
-        self.assertEqual(result.level, 4)
+        self.assertEqual(result.level, 5)
 
     def test_group_membership_role_used_when_group_bound(self):
         group = AccessGroup.objects.create(name='grp')
@@ -63,7 +63,7 @@ class GetUserRoleTest(TestCase):
         GroupMembership.objects.create(user=self.other, group=g2, role=self.admin)
         GroupResourceBinding.objects.create(group=g2, content_type=self.ct, object_id=self.record.pk)
         result = get_user_role_on_object(self.other, self.record)
-        self.assertEqual(result.level, 4)
+        self.assertEqual(result.level, 5)
 
     def test_group_membership_without_binding_gives_no_access(self):
         group = AccessGroup.objects.create(name='unbound')
@@ -72,7 +72,7 @@ class GetUserRoleTest(TestCase):
         self.assertIsNone(get_user_role_on_object(self.other, self.record))
 
     def test_user_has_role_on_object_true_when_meets_min(self):
-        self.assertTrue(user_has_role_on_object(self.user, self.record, min_level=4))
+        self.assertTrue(user_has_role_on_object(self.user, self.record, min_level=5))
 
     def test_user_has_role_on_object_false_when_below_min(self):
         UserResourceBinding.objects.filter(

@@ -31,7 +31,7 @@ def make_role(name, level):
 class EntityAccessGroupAddViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='u1', password='pass')
         self.entity = make_entity(self.user)
         ct = ContentType.objects.get_for_model(Entity)
@@ -76,7 +76,7 @@ class EntityAccessGroupAddViewTest(TestCase):
 class EntityAccessGroupRevokeViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='u1', password='pass')
         self.entity = make_entity(self.user)
         ct = ContentType.objects.get_for_model(Entity)
@@ -117,7 +117,7 @@ class EntityAccessGroupRevokeViewTest(TestCase):
 
     def test_revoke_succeeds_when_another_admin_group_exists(self):
         # Create a second group with an admin member and bind it to the entity
-        admin_role = make_role('Admin', 4)
+        admin_role = make_role('Admin', 5)
         second_group = AccessGroup.objects.create(name='Team B')
         second_user = User.objects.create_user(username='admin2', password='pass')
         GroupMembership.objects.create(user=second_user, group=second_group, role=admin_role)
@@ -137,7 +137,7 @@ class EntityToConfigRecordMirrorTest(TestCase):
     def setUp(self):
         from pipes.config.models import ConfigRecord
 
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='u2', password='pass')
         self.entity = Entity.objects.create(family='default', kind='catalog_model', name='m1', created_by=self.user)
         ct_entity = ContentType.objects.get_for_model(Entity)

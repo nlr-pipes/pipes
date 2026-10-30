@@ -105,3 +105,55 @@ class CatalogGroup(models.Model):
 
     def __str__(self):
         return f"{self.catalog.name} / {self.name}"
+
+
+class CatalogCurationItem(models.Model):
+    """Per-catalog curation status for a CatalogItem (see ADR 0020).
+
+    CatalogItem.status/note remain on the item as ingestion-time defaults
+    only; the authoritative, catalog-specific curation state lives here, one
+    row per (catalog, item) pair, so curating an item in one catalog never
+    affects its status in another catalog that happens to contain the same
+    item.
+    """
+    class Status(models.TextChoices):
+        UNCURATED   = 'uncurated',   'Uncurated'
+        IN_CURATION = 'in_curation', 'In Curation'
+        CURATED     = 'curated',     'Curated'
+
+    catalog = models.ForeignKey(
+        Catalog,
+        on_delete=models.CASCADE,
+        related_name='curation_items',
+        verbose_name='Catalog',
+    )
+    item = models.ForeignKey(
+        CatalogItem,
+        on_delete=models.CASCADE,
+        related_name='curation_entries',
+        verbose_name='Catalog Item',
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.UNCURATED,
+        verbose_name='Status',
+    )
+    note = models.TextField(blank=True, verbose_name='Note')
+    curated_by = models.ForeignKey(
+        User,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name='Curated By',
+    )
+    curated_at = models.DateTimeField(null=True, verbose_name='Curated At')
+
+    class Meta:
+        verbose_name = 'Catalog Curation Item'
+        verbose_name_plural = 'Catalog Curation Items'
+        db_table = 'pipes_catalog_curation_items'
+        unique_together = ('catalog', 'item')
+
+    def __str__(self):
+        return f"{self.catalog.name} / {self.item} ({self.status})"

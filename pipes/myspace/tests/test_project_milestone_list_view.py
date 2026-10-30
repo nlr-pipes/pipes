@@ -30,7 +30,7 @@ def make_project(name, milestones=None, user=None):
 class ProjectMilestoneListViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='u1', password='pass')
         self.other = User.objects.create_user(username='u2', password='pass')
         self.url = reverse('project_milestone_list')

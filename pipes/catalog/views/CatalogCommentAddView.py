@@ -16,7 +16,7 @@ def _catalog_comments_context(catalog, user):
             content_type=ct, object_id=catalog.pk, is_removed=False
         ).select_related('user').order_by('created_at')
     )
-    is_admin = user.is_superuser or user_has_role_on_object(user, catalog, min_level=4)
+    is_admin = user.is_superuser or user_has_role_on_object(user, catalog, min_level=5)
     is_contributor = user.is_superuser or user_has_role_on_object(user, catalog, min_level=2)
     for comment in comments:
         comment.can_edit = comment.user_id == user.id and is_contributor

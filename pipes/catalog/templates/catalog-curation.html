@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% load static %}
+{% load pipes_tags %}
+
+{% block title %}{{ catalog.name }} Curation | Catalog | PIPES{% endblock %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myspace.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'catalog_list' %}">Catalogs</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'catalog_detail' catalog.pk %}">{{ catalog.name }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Curation</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "catalog-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid px-4 my-4">
+
+  {# Page header #}
+  <div class="d-flex justify-content-between align-items-start mb-4">
+    <div>
+      <h4 class="mb-0 fw-semibold"><span class="text-muted fw-normal">[Curation]</span> {{ catalog.name }}</h4>
+      <p class="text-muted small mb-0">Manage curators and item curation status for this catalog.</p>
+    </div>
+    <a href="{% url 'catalog_detail' catalog.pk %}" class="btn btn-sm btn-outline-secondary" style="font-size:0.82rem;">
+      <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Back to Catalog
+    </a>
+  </div>
+
+  <div class="row g-4">
+
+    {# Left column — item curation list #}
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-list-check me-2" style="color:#0079C2;"></i>Items</h6>
+          <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Pending items are listed first.</p>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-sm k-table mb-0" style="font-size:0.85rem;">
+              <thead class="table-light">
+                <tr>
+                  <th>Name</th>
+                  <th>Kind</th>
+                  <th style="width:120px;">Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for curation_item in curation_items %}
+                {% with item=curation_item.item meta=curation_item.item.entity_version.metadata %}
+                <tr>
+                  <td class="fw-medium">{{ meta.display_name|default:meta.name|default:item.entity.name }}</td>
+                  <td>
+                    <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i>
+                    {% if item.entity.kind == 'catalog_model' %}{{ kind_labels_singular.catalog_model|default:"Model" }}{% else %}{{ kind_labels_singular.catalog_dataset|default:"Dataset" }}{% endif %}
+                  </td>
+                  <td>
+                    {% if curation_item.status == 'curated' %}
+                      <span class="badge" style="font-size:0.65rem;background-color:#7DA544;">Curated</span>
+                    {% elif curation_item.status == 'in_curation' %}
+                      <span class="badge" style="font-size:0.65rem;background-color:#0079C2;">In Curation</span>
+                    {% else %}
+                      <span class="badge" style="font-size:0.65rem;background-color:#626D72;color:white;">Uncurated</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end">
+                    {% if is_curator %}
+                    <a href="{% url 'catalog_item_curate' catalog.pk item.pk %}" class="btn btn-sm btn-outline-secondary">
+                      <i class="fa-solid fa-pen-to-square fa-sm"></i>
+                    </a>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endwith %}
+                {% empty %}
+                <tr><td colspan="4" class="text-muted small py-3">No items in this catalog yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# Right column — curator assignment (Admin-only) #}
+    <div class="col-lg-4">
+      {% if is_admin %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-user-shield me-2" style="color:#0079C2;"></i>Curators</h6>
+          <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Users explicitly granted the Curator role on this catalog.</p>
+        </div>
+        <div class="card-body">
+          {% include "partials/curators.html" with catalog=catalog curator_members=curator_members %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock content %}

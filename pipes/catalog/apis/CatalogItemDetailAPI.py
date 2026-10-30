@@ -30,6 +30,7 @@ class CatalogItemDetailAPI(APIView):
 
         user = request.user
         curated_only = not getattr(user, 'is_superuser', False)
+        # No single catalog in scope here — OR-across-catalogs visibility (ADR 0020 §4).
         visible_qs = get_visible_catalog_items(user, item.entity.kind, curated_only=curated_only)
         if not visible_qs.filter(pk=item.pk).exists():
             return Response(

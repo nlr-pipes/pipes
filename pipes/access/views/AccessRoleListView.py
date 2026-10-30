@@ -63,7 +63,7 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
 
         # Superusers see all catalogs with implicit Admin role
         if user.is_superuser:
-            admin_role = AccessRole.objects.filter(level=4).first()
+            admin_role = AccessRole.objects.filter(level=5).first()
             catalogs = {c.pk: c for c in Catalog.objects.all().order_by('name')}
             catalog_groups_by_catalog = {}
             for cg in CatalogGroup.objects.filter(catalog_id__in=catalogs).order_by('order', 'name'):

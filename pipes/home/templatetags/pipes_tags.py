@@ -109,3 +109,12 @@ def to_display_text(value):
     return value
 
 
+@register.filter(name='dict_get')
+def dict_get(mapping, key):
+    """Look up `key` in `mapping`, for templates (no subscript syntax with a
+    variable key)."""
+    if mapping is None:
+        return None
+    return mapping.get(key)
+
+

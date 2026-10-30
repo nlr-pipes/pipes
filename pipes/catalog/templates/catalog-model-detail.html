@@ -35,13 +35,6 @@
       <div style="min-width:0;">
         <div class="d-flex align-items-center gap-2 mb-1">
           <h4 class="mb-0 fw-semibold"><span class="text-muted fw-normal">[{{ kind_labels_singular.catalog_model|default:"Model" }}]</span> {{ meta.display_name|default:meta.name }}</h4>
-          {% if entry.status == 'curated' %}
-            <span class="badge" style="font-size:0.7rem;background-color:#7DA544;">Curated</span>
-          {% elif entry.status == 'in_curation' %}
-            <span class="badge" style="font-size:0.7rem;background-color:#0079C2;">In Curation</span>
-          {% else %}
-            <span class="badge" style="font-size:0.7rem;background-color:#626D72;color:white;">Uncurated</span>
-          {% endif %}
         </div>
         {% if meta.description %}
           {% if meta.description|is_list %}
@@ -68,7 +61,7 @@
         <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
           <li>
             <a class="dropdown-item py-1" href="{% url 'catalog_model_edit' entry.pk %}">
-              <i class="fa-solid fa-pen-to-square me-2 fa-sm"></i>Edit &amp; Curate
+              <i class="fa-solid fa-pen-to-square me-2 fa-sm"></i>Edit
             </a>
           </li>
           <li><hr class="dropdown-divider"></li>

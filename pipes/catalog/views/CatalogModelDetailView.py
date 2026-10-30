@@ -26,14 +26,14 @@ class CatalogModelDetailView(LoginRequiredMixin, View):
                 pk=pk,
             )
             role = get_user_role_on_catalog_item(request.user, entry)
-            if not request.user.is_superuser and (role is None or role.level < 4):
+            if not request.user.is_superuser and (role is None or role.level < 5):
                 from django.http import Http404
                 raise Http404
 
         entity = entry.entity
         if role is None:
             role = get_user_role_on_catalog_item(request.user, entry)
-        is_admin = request.user.is_superuser or (role is not None and role.level >= 4)
+        is_admin = request.user.is_superuser or (role is not None and role.level >= 5)
 
         meta = entry.entity_version.metadata
         schema_class = get_catalog_schema_class(entity.family, 'catalog_model')
@@ -51,5 +51,5 @@ class CatalogModelDetailView(LoginRequiredMixin, View):
         ctx['source_configs'] = entity.configs.filter(
             context_kind='catalog_model'
         ).order_by('-created_at')
-        ctx['is_admin'] = request.user.is_superuser or (role is not None and role.level >= 4)
+        ctx['is_admin'] = request.user.is_superuser or (role is not None and role.level >= 5)
         return render(request, 'catalog-model-detail.html', ctx)

@@ -28,8 +28,8 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
             'group': group,
             'members': members,
             'roles': roles,
-            'can_manage': level >= 4,
-            'can_edit_roles': level >= 4,
+            'can_manage': level >= 5,
+            'can_edit_roles': level >= 5,
             'group_list_url': _group_list_url(section),
             'group_delete_url': _group_delete_url(section, group.pk),
         }
@@ -42,7 +42,7 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
 
     def post_add_member(self, request, pk):
         group, level = self._get_group_and_level(request, pk)
-        if level < 4:
+        if level < 5:
             return HttpResponseForbidden()
         user_id = request.POST.get('user_id')
         role_id = request.POST.get('role_id')
@@ -69,7 +69,7 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
 
     def post_remove_member(self, request, pk, uid):
         group, level = self._get_group_and_level(request, pk)
-        if level < 4:
+        if level < 5:
             return HttpResponseForbidden()
         GroupMembership.objects.filter(user_id=uid, group=group).delete()
         ctx = self._base_ctx(request, group, level)

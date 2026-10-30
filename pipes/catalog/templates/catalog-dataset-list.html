@@ -99,7 +99,6 @@
             <tr>
               <th>Name</th>
               <th>Format</th>
-              <th>Status</th>
               <th>Description</th>
               <th>Version</th>
               <th>Created</th>
@@ -123,15 +122,6 @@
                     {{ fmt_val }}
                   </span>
                 {% else %}—{% endif %}
-              </td>
-              <td>
-                {% if entry.status == 'curated' %}
-                  <span class="badge" style="font-size:0.65rem;background-color:#7DA544;">Curated</span>
-                {% elif entry.status == 'in_curation' %}
-                  <span class="badge" style="font-size:0.65rem;background-color:#0079C2;">In Curation</span>
-                {% else %}
-                  <span class="badge" style="font-size:0.65rem;background-color:#626D72;color:white;">Uncurated</span>
-                {% endif %}
               </td>
               <td class="text-muted">{{ meta.description|default:"—"|truncatechars:80 }}</td>
               <td class="text-muted">{% if meta.version %}v{{ meta.version }}{% else %}—{% endif %}</td>
@@ -175,15 +165,6 @@
                 <i class="fa-solid fa-code-branch"></i> v{{ meta.version }}
               </div>
             {% endif %}
-            <div class="mt-1">
-              {% if entry.status == 'curated' %}
-                <span class="badge" style="font-size:0.65rem;background-color:#7DA544;">Curated</span>
-              {% elif entry.status == 'in_curation' %}
-                <span class="badge" style="font-size:0.65rem;background-color:#0079C2;">In Curation</span>
-              {% else %}
-                <span class="badge" style="font-size:0.65rem;background-color:#626D72;color:white;">Uncurated</span>
-              {% endif %}
-            </div>
           </a>
           {% endwith %}{% endwith %}
         {% endfor %}

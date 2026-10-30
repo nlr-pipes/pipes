@@ -20,7 +20,8 @@ class Command(BaseCommand):
             ("Viewer",      1, "Read-only access to resources and their contents."),
             ("Contributor", 2, "Limited write access. Cannot delete resources."),
             ("Editor",      3, "Full write access including delete. Cannot manage group membership."),
-            ("Admin",       4, "Full write access plus group management: add/remove members, change roles, delete group."),
+            ("Curator",     4, "Catalog curation only. May change a catalog item's curation status within catalogs they are explicitly assigned to curate."),
+            ("Admin",       5, "Full write access plus group management: add/remove members, change roles, delete group."),
         ]
         for name, level, description in roles:
             role, created = AccessRole.objects.get_or_create(name=name, defaults={"level": level, "description": description})

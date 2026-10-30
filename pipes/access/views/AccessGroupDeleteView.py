@@ -15,7 +15,7 @@ class AccessGroupDeleteView(LoginRequiredMixin, View):
     def post(self, request, pk, *args, **kwargs):
         section = _section_from_request(request)
         group = get_object_or_404(AccessGroup, pk=pk)
-        if user_level_in_group(request.user, group) < 4:
+        if user_level_in_group(request.user, group) < 5:
             return HttpResponseForbidden('You do not have permission to delete this group.')
         binding_count = GroupResourceBinding.objects.filter(group=group).count()
         if binding_count > 0:

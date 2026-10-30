@@ -23,6 +23,10 @@ from .views import (
     CatalogCommentAddView,
     CatalogCommentDeleteView,
     CatalogCommentEditView,
+    CatalogCuratorAddView,
+    CatalogCuratorRemoveView,
+    CatalogItemCurateView,
+    CatalogCurationView,
 )
 
 urlpatterns = [
@@ -59,4 +63,10 @@ urlpatterns = [
     path('catalogs/<int:pk>/comments/add/', CatalogCommentAddView.as_view(), name='catalog_comment_add'),
     path('catalogs/comments/<int:comment_pk>/delete/', CatalogCommentDeleteView.as_view(), name='catalog_comment_delete'),
     path('catalogs/comments/<int:comment_pk>/edit/', CatalogCommentEditView.as_view(), name='catalog_comment_edit'),
+
+    # Curation (ADR 0020)
+    path('catalogs/<int:pk>/curation/', CatalogCurationView.as_view(), name='catalog_curation'),
+    path('catalogs/<int:pk>/curators/add/', CatalogCuratorAddView.as_view(), name='catalog_curator_add'),
+    path('catalogs/<int:pk>/curators/<int:uid>/remove/', CatalogCuratorRemoveView.as_view(), name='catalog_curator_remove'),
+    path('catalogs/<int:catalog_pk>/items/<int:pk>/curate/', CatalogItemCurateView.as_view(), name='catalog_item_curate'),
 ]

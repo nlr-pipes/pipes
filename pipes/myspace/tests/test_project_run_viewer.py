@@ -178,7 +178,7 @@ description = "Team A"
 class ConfigSubmitTopologyTest(APITestCase):
 
     def setUp(self):
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         self.user = User.objects.create_user(username='admin', password='pass')
         self.client.force_authenticate(user=self.user)
         Family.objects.get_or_create(

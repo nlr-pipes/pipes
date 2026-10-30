@@ -15,7 +15,7 @@ from pipes.domain.utils import downstream
 class ProjectModelRunDeleteView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
         project = get_object_or_404(Entity, pk=kwargs['project_pk'])
-        if not request.user.is_superuser and not user_has_role_on_object(request.user, project, min_level=4):
+        if not request.user.is_superuser and not user_has_role_on_object(request.user, project, min_level=5):
             raise PermissionDenied
 
         model = get_object_or_404(

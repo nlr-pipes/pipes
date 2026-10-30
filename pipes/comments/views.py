@@ -31,7 +31,7 @@ class CommentPanelMixin:
                 content_type=ct, object_id=target.pk, is_removed=False
             ).select_related('user').order_by('created_at')
         )
-        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, target, min_level=4)
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, target, min_level=5)
         is_contributor = request.user.is_superuser or user_has_role_on_object(request.user, target, min_level=2)
         # Annotate can_edit per comment
         for comment in comments:
@@ -128,7 +128,7 @@ class CommentDeleteBaseView(LoginRequiredMixin, CommentPanelMixin, View):
         ct = ContentType.objects.get_for_model(self.model)
         comment = get_object_or_404(Comment, pk=comment_pk, content_type=ct, is_removed=False)
         target = self.get_target(request, comment.object_id)
-        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, target, min_level=4)
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, target, min_level=5)
         if comment.user != request.user and not is_admin:
             return HttpResponseForbidden()
         comment.is_removed = True

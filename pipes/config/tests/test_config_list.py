@@ -10,7 +10,7 @@ from pipes.config.models import ConfigRecord
 class ConfigRecordListViewTest(TestCase):
 
     def setUp(self):
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         AccessRole.objects.get_or_create(name='Viewer', defaults={'level': 1})
         self.owner = User.objects.create_user(username='owner', password='pass')
         self.viewer = User.objects.create_user(username='viewer', password='pass')

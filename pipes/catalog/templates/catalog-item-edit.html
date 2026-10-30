@@ -24,7 +24,7 @@
         <li class="breadcrumb-item"><a href="{% url 'catalog_dataset_list' %}">{{ kind_labels.catalog_dataset|default:"Datasets" }}</a></li>
         <li class="breadcrumb-item"><a href="{% url 'catalog_dataset_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a></li>
       {% endif %}
-      <li class="breadcrumb-item active" aria-current="page">Edit &amp; Curate</li>
+      <li class="breadcrumb-item active" aria-current="page">Edit</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
@@ -47,14 +47,6 @@
           <h4 class="mb-0 fw-semibold">
             <span class="text-muted fw-normal">[Edit]</span> {{ meta.display_name|default:meta.name }}
           </h4>
-          {# Current status badge — inline styles required #}
-          {% if entry.status == 'curated' %}
-            <span class="badge" style="font-size:0.7rem;background-color:#7DA544;">Curated</span>
-          {% elif entry.status == 'in_curation' %}
-            <span class="badge" style="font-size:0.7rem;background-color:#0079C2;">In Curation</span>
-          {% else %}
-            <span class="badge" style="font-size:0.7rem;background-color:#626D72;">Uncurated</span>
-          {% endif %}
         </div>
       </div>
     </div>
@@ -102,45 +94,8 @@
         </div>
       </div>
 
-      {# Right column — status + note + record info + save #}
+      {# Right column — record info + save #}
       <div class="col-lg-4">
-
-        {# Curation Status card — radio buttons with colored badges #}
-        <div class="card border-0 shadow-sm mb-4">
-          <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-            <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-check me-2" style="color:#0079C2;"></i>Curation Status</h6>
-          </div>
-          <div class="card-body">
-            {% for value, label in status_choices %}
-            <div class="form-check mb-2">
-              <input class="form-check-input" type="radio" name="status"
-                     id="status_{{ value }}" value="{{ value }}"
-                     {% if entry.status == value %}checked{% endif %}>
-              <label class="form-check-label small" for="status_{{ value }}">
-                {% if value == 'curated' %}
-                  <span class="badge me-1" style="font-size:0.65rem;background-color:#7DA544;">Curated</span>
-                {% elif value == 'in_curation' %}
-                  <span class="badge me-1" style="font-size:0.65rem;background-color:#0079C2;">In Curation</span>
-                {% else %}
-                  <span class="badge me-1" style="font-size:0.65rem;background-color:#626D72;">Uncurated</span>
-                {% endif %}
-                {{ label }}
-              </label>
-            </div>
-            {% endfor %}
-          </div>
-        </div>
-
-        {# Curator Note card #}
-        <div class="card border-0 shadow-sm mb-4">
-          <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-            <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-note-sticky me-2" style="color:#0079C2;"></i>Curator Note</h6>
-          </div>
-          <div class="card-body">
-            <textarea name="note" id="id_note" class="form-control form-control-sm" rows="3"
-                      placeholder="Optional notes about curation decisions...">{{ entry.note }}</textarea>
-          </div>
-        </div>
 
         {# Record Info card #}
         <div class="card border-0 shadow-sm mb-4">

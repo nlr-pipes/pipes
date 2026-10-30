@@ -9,7 +9,7 @@ from pipes.diagram.models import DiagramRecord
 class ConfigRecordRBACTest(TestCase):
 
     def setUp(self):
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4, 'description': 'Admin role'})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5, 'description': 'Admin role'})
         self.user = User.objects.create_user(username='creator', password='pass')
 
     def test_creating_config_record_auto_creates_admin_binding(self):

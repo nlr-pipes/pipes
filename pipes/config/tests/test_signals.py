@@ -11,7 +11,7 @@ from pipes.domain.models import Entity
 class ConfigDeletionBlockTest(TestCase):
 
     def setUp(self):
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         self.user = User.objects.create_user(username='tester', password='pass')
 
     def test_submitted_config_with_entities_cannot_be_deleted(self):
@@ -45,7 +45,7 @@ class ConfigDeletionBlockTest(TestCase):
 class EntityDeletionNoteOnConfigTest(TestCase):
 
     def setUp(self):
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         self.user = User.objects.create_user(username='tester', password='pass')
 
     def test_deleting_last_entity_writes_note_on_submitted_config(self):

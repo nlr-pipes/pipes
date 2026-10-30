@@ -28,7 +28,7 @@ class ProjectDeleteViewTest(TestCase):
             name='default',
             defaults={'display_name': 'Default', 'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
         )
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.viewer_role = make_role('Viewer', 1)
         self.user = User.objects.create_user(username='admin', password='pass')
 

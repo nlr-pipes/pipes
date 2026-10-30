@@ -20,7 +20,7 @@ class ProjectRunDeleteView(LoginRequiredMixin, View):
             downstream(entity).filter(kind='project_run'),
             pk=kwargs['run_pk'],
         )
-        if not request.user.is_superuser and not user_has_role_on_object(request.user, entity, min_level=4):
+        if not request.user.is_superuser and not user_has_role_on_object(request.user, entity, min_level=5):
             raise PermissionDenied
 
         name = run.current_version.metadata.get('name', run.name) if run.current_version else run.name

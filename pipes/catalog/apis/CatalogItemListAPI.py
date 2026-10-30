@@ -50,7 +50,9 @@ class CatalogItemListAPI(APIView):
         for k in kinds:
             qs = get_visible_catalog_items(user, k, curated_only=curated_only)
             if status_filter:
-                qs = qs.filter(status=status_filter)
+                # No single catalog in scope here — matches if the item holds this
+                # status in at least one of its catalogs (ADR 0020 §4).
+                qs = qs.filter(curation_entries__status=status_filter).distinct()
             if family:
                 qs = qs.filter(entity__family=family)
             if q:

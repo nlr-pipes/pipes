@@ -160,7 +160,7 @@ class APIKeyIntegrationTest(TestCase):
     def setUp(self):
         self.user = make_user('dave')
         self.api_key, self.raw_key = APIKeyModel.generate(self.user)
-        role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         self.project = Entity.objects.create(family='default', kind='project', name='proj')
         ct = ContentType.objects.get_for_model(Entity)
         UserResourceBinding.objects.create(

@@ -27,7 +27,7 @@ class ConfigRecordUpdateViewGetTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='u', password='pass')
         self.client.force_login(self.user)
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         Family.objects.get_or_create(
             name='default',
             defaults={'display_name': 'Default', 'version': '1.0.0',
@@ -72,7 +72,7 @@ class ConfigRecordUpdateViewPostTest(TestCase):
                       'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
         )
         from pipes.access.models import AccessRole
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         self.record = ConfigRecord.objects.create(
             name='upd-cfg', data='', format='TOML',
             family='default', status=ConfigRecord.Status.DRAFT,
@@ -134,7 +134,7 @@ class ConfigRecordUpdateViewContextBannerTest(TestCase):
         FamilyKind.objects.get_or_create(family=fam, kind='project_run',
             defaults={'label': 'Project Run', 'label_plural': 'Project Runs'})
         from pipes.access.models import AccessRole
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         from pipes.domain.models import Entity, EntityVersion
         from pipes.access.models import UserResourceBinding
         from django.contrib.contenttypes.models import ContentType
@@ -192,7 +192,7 @@ class ConfigRecordUpdateViewProjectRunSubmitTest(TestCase):
         FamilyKind.objects.get_or_create(family=fam, kind='project_run',
             defaults={'label': 'Project Run', 'label_plural': 'Project Runs'})
         from pipes.access.models import AccessRole
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         AccessRole.objects.get_or_create(name='Editor', defaults={'level': 3})
         from pipes.domain.models import Entity, EntityVersion
         from pipes.access.models import UserResourceBinding
@@ -266,7 +266,7 @@ class ConfigRecordUpdateViewModelRunSubmitTest(TestCase):
         FamilyKind.objects.get_or_create(family=fam, kind='model_run',
             defaults={'label': 'Model Run', 'label_plural': 'Model Runs'})
         from pipes.access.models import AccessRole
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         from pipes.domain.models import Entity, EntityVersion
         from pipes.access.models import UserResourceBinding
         from django.contrib.contenttypes.models import ContentType

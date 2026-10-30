@@ -89,7 +89,7 @@ class AccessGroupListView(LoginRequiredMixin, ListView):
             ctx['manageable_group_ids'] = set(
                 AccessGroup.objects.filter(
                     memberships__user=user,
-                    memberships__role__level__gte=4,
+                    memberships__role__level__gte=5,
                 ).values_list('pk', flat=True)
             )
 

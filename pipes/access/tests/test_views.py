@@ -22,7 +22,7 @@ def make_group(name, owner, role):
 
 class AccessGroupListViewTest(TestCase):
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='owner', password='pass')
         self.other = User.objects.create_user(username='other', password='pass')
 
@@ -40,7 +40,7 @@ class AccessGroupListViewTest(TestCase):
 
 class AccessGroupCreateViewTest(TestCase):
     def setUp(self):
-        make_role('Admin', 4)
+        make_role('Admin', 5)
         self.user = User.objects.create_user(username='owner', password='pass')
 
     def test_get_renders_form(self):
@@ -67,7 +67,7 @@ class AccessGroupDetailViewTest(TestCase):
     def setUp(self):
         self.viewer_role = make_role('Viewer', 1)
         self.editor_role = make_role('Editor', 3)
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.owner = User.objects.create_user(username='owner', password='pass')
         self.member = User.objects.create_user(username='member', password='pass')
         self.outsider = User.objects.create_user(username='outsider', password='pass')
@@ -147,7 +147,7 @@ class AccessGroupDetailViewTest(TestCase):
 
 class AccessGroupDeleteViewTest(TestCase):
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.owner = User.objects.create_user(username='owner2', password='pass')
         self.other = User.objects.create_user(username='other2', password='pass')
         self.group = make_group('GRP2', self.owner, self.admin_role)
@@ -189,7 +189,7 @@ class AccessRoleListViewTest(TestCase):
     def setUp(self):
         self.viewer_role = make_role('Viewer', 1)
         self.editor_role = make_role('Editor', 3)
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='ruser', password='pass')
         self.other = User.objects.create_user(username='rother', password='pass')
         self.client.force_login(self.user)

@@ -21,7 +21,7 @@ class ProjectModelRunListViewTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='u1', password='pass')
         self.client.force_login(self.user)
-        role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         AccessRole.objects.get_or_create(name='Viewer', defaults={'level': 1})
         self.project = make_entity('default', 'project', 'proj1', self.user,
             metadata={'name': 'proj1', 'title': 'P', 'scheduled_start': '2025-01-01',

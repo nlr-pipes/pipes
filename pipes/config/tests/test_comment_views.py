@@ -10,7 +10,7 @@ from pipes.config.models import ConfigRecord
 
 def _bind_user_to_config(user, config, role_name):
     role, _ = AccessRole.objects.get_or_create(name=role_name, defaults={'level': {
-        'Viewer': 1, 'Contributor': 2, 'Editor': 3, 'Admin': 4
+        'Viewer': 1, 'Contributor': 2, 'Editor': 3, 'Admin': 5
     }.get(role_name, 1)})
     group, _ = AccessGroup.objects.get_or_create(name=f'grp-{user.pk}-{role_name}')
     GroupMembership.objects.get_or_create(group=group, user=user, defaults={'role': role})

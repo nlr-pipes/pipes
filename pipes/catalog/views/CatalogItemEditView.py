@@ -1,17 +1,13 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views import View
 
-from pipes.catalog.models import CatalogItem
 from pipes.catalog.utils import get_user_role_on_catalog_item, get_visible_catalog_items
 from pipes.family.common.metadata_form import apply_metadata_form_submission, build_metadata_form_fields
 from pipes.family.common.validators import BaseValidator
 from pipes.family.utils import get_catalog_schema_class
-
-VALID_STATUSES = {s.value for s in CatalogItem.Status}
 
 DETAIL_URL_NAMES = {
     'catalog_model': 'catalog_model_detail',
@@ -20,7 +16,10 @@ DETAIL_URL_NAMES = {
 
 
 class CatalogItemEditView(LoginRequiredMixin, View):
-    """Admin-only edit page for a CatalogItem — updates metadata in-place and status.
+    """Admin-only edit page for a CatalogItem — updates EntityVersion.metadata
+    in-place. Catalog-agnostic: an entity's metadata is the same regardless of
+    which catalogs reference it. Curation status is per-catalog and lives on
+    CatalogItemCurateView instead (see ADR 0020).
 
     Schema-driven: the editable field list, widgets, and nested grouping are
     derived at request time from whichever Pydantic schema class validates
@@ -28,7 +27,7 @@ class CatalogItemEditView(LoginRequiredMixin, View):
     resolution the detail page uses) — see
     `pipes/family/common/metadata_form.py`. A field added to any family's
     catalog schema becomes editable automatically; nothing here is keyed on a
-    field or family name. See ADR 0012 and ADR 0016.
+    field or family name. See ADR 0012.
     """
 
     def _resolve(self, request, pk, kind):
@@ -40,7 +39,7 @@ class CatalogItemEditView(LoginRequiredMixin, View):
         )
         if not request.user.is_superuser:
             role = get_user_role_on_catalog_item(request.user, entry)
-            if role is None or role.level < 4:
+            if role is None or role.level < 5:
                 raise PermissionDenied
         return entry
 
@@ -52,7 +51,6 @@ class CatalogItemEditView(LoginRequiredMixin, View):
             'entry': entry,
             'meta': meta,
             'kind': kind,
-            'status_choices': CatalogItem.Status.choices,
             'identity_fields': form_fields['identity'],
             'metadata_fields': form_fields['fields'],
         }
@@ -65,22 +63,13 @@ class CatalogItemEditView(LoginRequiredMixin, View):
 
     def post(self, request, pk, kind, *args, **kwargs):
         entry = self._resolve(request, pk, kind)
-        new_status = request.POST.get('status', '').strip()
-        if new_status not in VALID_STATUSES:
-            return render(
-                request, 'catalog-item-edit.html',
-                self._context(entry, kind, error=f'Invalid status: {new_status}'),
-                status=200,
-            )
-
         schema_class = get_catalog_schema_class(entry.entity.family, kind)
         current_meta = entry.entity_version.metadata
         if schema_class is None:
             # No schema resolvable for this entity's family (unregistered
             # family, or the Family/FamilyKind rows haven't been synced yet —
             # see `sync_families`). Metadata editing can't be done safely
-            # without a schema to validate against, so refuse rather than
-            # silently saving a status-only change the admin didn't ask for.
+            # without a schema to validate against.
             return render(
                 request, 'catalog-item-edit.html',
                 self._context(entry, kind, error=(
@@ -105,12 +94,8 @@ class CatalogItemEditView(LoginRequiredMixin, View):
                 status=200,
             )
 
-        with transaction.atomic():
-            ev = entry.entity_version
-            ev.metadata = new_metadata
-            ev.save(update_fields=['metadata'])
-            entry.status = new_status
-            entry.note = request.POST.get('note', '').strip()
-            entry.save(update_fields=['status', 'note'])
+        ev = entry.entity_version
+        ev.metadata = new_metadata
+        ev.save(update_fields=['metadata'])
 
         return redirect(reverse(DETAIL_URL_NAMES[kind], kwargs={'pk': entry.pk}))

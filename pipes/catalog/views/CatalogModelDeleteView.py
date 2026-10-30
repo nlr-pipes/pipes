@@ -17,7 +17,7 @@ class CatalogModelDeleteView(LoginRequiredMixin, View):
         )
         if not request.user.is_superuser:
             role = get_user_role_on_catalog_item(request.user, entry)
-            if role is None or role.level < 4:
+            if role is None or role.level < 5:
                 raise PermissionDenied
         entity = entry.entity
         with transaction.atomic():
