@@ -274,6 +274,27 @@
     color: white;
 }
 
+/* Removable active-filter chips near the browse search bar */
+.catalog-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.75rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid #0079C2;
+    color: #0079C2;
+    text-decoration: none;
+    background: #eaf4fb;
+    white-space: nowrap;
+    transition: background 0.1s, color 0.1s;
+}
+
+.catalog-filter-chip:hover {
+    background: #0079C2;
+    color: #fff;
+    text-decoration: none;
+}
+
 /* Card grid */
 .catalog-card-grid {
     display: grid;
@@ -331,6 +352,40 @@
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+}
+
+
+/* Catalog browse list table: shrink-to-content columns, description fills remaining space */
+.k-col-shrink {
+    width: 1%;
+    white-space: nowrap;
+}
+
+.k-name-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.k-name-cell .k-name-text {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.k-name-cell .badge {
+    flex: 0 0 auto;
+}
+
+.k-desc-cell {
+    max-width: 0;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* Type badges */
