@@ -14,6 +14,8 @@ from .views import (
     CatalogGroupAccessGroupRevokeView,
     CatalogCollaboratorCreateView,
     CatalogCollaboratorMemberView,
+    CatalogGroupCollaboratorCreateView,
+    CatalogGroupCollaboratorMemberView,
     CatalogDeleteView,
     CatalogModelListView,
     CatalogModelDetailView,
@@ -52,6 +54,21 @@ def _catalog_collab_member_role(request, pk, gid, uid):
     return CatalogCollaboratorMemberView().post_update_role(request, pk, gid, uid)
 
 
+@login_required
+def _catalog_group_collab_member_add(request, pk, cgid, gid):
+    return CatalogGroupCollaboratorMemberView().post_add_member(request, pk, cgid, gid)
+
+
+@login_required
+def _catalog_group_collab_member_remove(request, pk, cgid, gid, uid):
+    return CatalogGroupCollaboratorMemberView().post_remove_member(request, pk, cgid, gid, uid)
+
+
+@login_required
+def _catalog_group_collab_member_role(request, pk, cgid, gid, uid):
+    return CatalogGroupCollaboratorMemberView().post_update_role(request, pk, cgid, gid, uid)
+
+
 urlpatterns = [
     # API endpoints
     path('api/catalog/items/', CatalogItemListAPI.as_view(), name='api_catalog_item_list'),
@@ -79,6 +96,10 @@ urlpatterns = [
     path('catalogs/<int:pk>/access/<int:gid>/members/<int:uid>/role/', _catalog_collab_member_role, name='catalog_access_group_member_role_update'),
     path('catalogs/<int:pk>/groups/<int:cgid>/access/add/', CatalogGroupAccessGroupAddView.as_view(), name='catalog_group_access_group_add'),
     path('catalogs/<int:pk>/groups/<int:cgid>/access/<int:gid>/revoke/', CatalogGroupAccessGroupRevokeView.as_view(), name='catalog_group_access_group_revoke'),
+    path('catalogs/<int:pk>/groups/<int:cgid>/access/create/', CatalogGroupCollaboratorCreateView.as_view(), name='catalog_group_access_group_create'),
+    path('catalogs/<int:pk>/groups/<int:cgid>/access/<int:gid>/members/add/', _catalog_group_collab_member_add, name='catalog_group_access_group_member_add'),
+    path('catalogs/<int:pk>/groups/<int:cgid>/access/<int:gid>/members/<int:uid>/remove/', _catalog_group_collab_member_remove, name='catalog_group_access_group_member_remove'),
+    path('catalogs/<int:pk>/groups/<int:cgid>/access/<int:gid>/members/<int:uid>/role/', _catalog_group_collab_member_role, name='catalog_group_access_group_member_role_update'),
     path('catalog/models/', CatalogModelListView.as_view(), name='catalog_model_list'),
     path('catalog/models/<int:pk>/', CatalogModelDetailView.as_view(), name='catalog_model_detail'),
     path('catalog/models/<int:pk>/edit/', CatalogItemEditView.as_view(), {'kind': 'catalog_model'}, name='catalog_model_edit'),
