@@ -1,6 +1,4 @@
-{# Dispatcher: callers that pass create_url_name to collaborators_context (Catalog/CatalogGroup,
-   ADR 0021) get the unified panel; every other caller (Entity/ConfigRecord) keeps the original
-   attach/detach-only panel unchanged. #}
+{# Dispatcher: callers passing create_url_name (Catalog/CatalogGroup, ADR 0021) get the unified panel; everyone else (Entity/ConfigRecord) keeps the original attach/detach-only panel. #}
 {% if collab_create_url %}
 {% include "partials/collaborators-unified.html" %}
 {% else %}

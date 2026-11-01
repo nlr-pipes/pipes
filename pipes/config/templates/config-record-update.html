@@ -352,6 +352,7 @@
       }
     });
     _collabModal.addEventListener('collaboratorGranted', function () {
+      document.activeElement?.blur();
       bootstrap.Modal.getInstance(this)?.hide();
     });
   </script>

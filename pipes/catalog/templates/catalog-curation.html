@@ -179,6 +179,7 @@
       this.dataset.changed = 'true';
     });
     modal.addEventListener('collaboratorGranted', function () {
+      document.activeElement?.blur();
       bootstrap.Modal.getInstance(this)?.hide();
     });
   });
