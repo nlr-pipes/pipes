@@ -5,6 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
+from pipes.catalog.models import Catalog, CatalogGroup
 from pipes.config.models import ConfigRecord
 from pipes.domain.models import Entity, EntityVersion
 
@@ -165,12 +166,49 @@ class AccessGroupDeleteViewTest(TestCase):
         self.client.force_login(self.owner)
         resp = self.client.post(reverse('access_group_delete', args=[self.group.pk]))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'bound to')
+        self.assertContains(resp, 'bound to the following')
         self.assertTrue(AccessGroup.objects.filter(pk=self.group.pk).exists())
 
     def test_non_owner_gets_403(self):
         self.client.force_login(self.other)
         self.assertEqual(self.client.post(reverse('access_group_delete', args=[self.group.pk])).status_code, 403)
+
+    def test_delete_blocked_lists_bound_catalog_with_link_and_roles(self):
+        catalog = Catalog.objects.create(name='Cat A', created_by=self.owner)
+        ct = ContentType.objects.get_for_model(Catalog)
+        GroupResourceBinding.objects.create(group=self.group, content_type=ct, object_id=catalog.pk)
+        self.client.force_login(self.owner)
+        resp = self.client.post(reverse('access_group_delete', args=[self.group.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, catalog.name)
+        self.assertContains(resp, reverse('catalog_detail', args=[catalog.pk]))
+        self.assertContains(resp, 'Admin')
+
+    def test_delete_blocked_lists_bound_catalog_group_linked_to_parent_catalog(self):
+        catalog = Catalog.objects.create(name='Cat B', created_by=self.owner)
+        catalog_group = CatalogGroup.objects.create(catalog=catalog, name='Group B')
+        ct = ContentType.objects.get_for_model(CatalogGroup)
+        GroupResourceBinding.objects.create(group=self.group, content_type=ct, object_id=catalog_group.pk)
+        self.client.force_login(self.owner)
+        resp = self.client.post(reverse('access_group_delete', args=[self.group.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, catalog_group.name)
+        self.assertContains(resp, reverse('catalog_detail', args=[catalog.pk]))
+        self.assertContains(resp, 'Admin')
+
+    def test_delete_blocked_mixed_catalog_and_catalog_group_bindings_both_listed(self):
+        catalog = Catalog.objects.create(name='Cat C', created_by=self.owner)
+        catalog_group = CatalogGroup.objects.create(catalog=catalog, name='Group C')
+        catalog_ct = ContentType.objects.get_for_model(Catalog)
+        catalog_group_ct = ContentType.objects.get_for_model(CatalogGroup)
+        GroupResourceBinding.objects.create(group=self.group, content_type=catalog_ct, object_id=catalog.pk)
+        GroupResourceBinding.objects.create(group=self.group, content_type=catalog_group_ct, object_id=catalog_group.pk)
+        self.client.force_login(self.owner)
+        resp = self.client.post(reverse('access_group_delete', args=[self.group.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, catalog.name)
+        self.assertContains(resp, catalog_group.name)
+        self.assertEqual(len(resp.context['bound_resources']), 2)
 
 
 class AccessGroupUpdateViewTest(TestCase):

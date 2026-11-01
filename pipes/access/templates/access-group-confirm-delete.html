@@ -24,7 +24,23 @@
 {% block content %}
 <div class="container-fluid px-4 my-4">
   <h4 class="fw-semibold mb-3">Cannot Delete "{{ group.name }}"</h4>
-  <div class="alert alert-danger small">{{ error }}</div>
+  <div class="alert alert-danger small">
+    <p class="mb-2">This group is still bound to the following — remove these first:</p>
+    <ul class="mb-0">
+      {% for row in bound_resources %}
+        <li>
+          {% if row.url %}
+            <a href="{{ row.url }}">{{ row.resource }}</a>
+          {% else %}
+            {{ row.resource|default:"(deleted resource)" }}
+          {% endif %}
+          {% for role in row.roles %}
+            <span class="badge bg-secondary ms-1">{{ role.name }}</span>
+          {% endfor %}
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
   <a href="{{ group_detail_url }}" class="btn btn-outline-secondary btn-sm">Back to Group</a>
 </div>
 {% endblock %}
