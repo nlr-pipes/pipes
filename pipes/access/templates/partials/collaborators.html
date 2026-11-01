@@ -30,24 +30,18 @@
   {% endif %}
 
   {% if catalog_wide_curators %}
-  <div class="border rounded p-3 mb-3 bg-light">
-    <h6 class="fw-semibold mb-2">
-      Catalog-wide Curators <span class="text-muted small fw-normal">(read-only here)</span>
-    </h6>
-    <ul class="list-unstyled mb-0 small">
-      {% for membership in catalog_wide_curators %}
-      <li class="d-flex justify-content-between align-items-center mb-1">
-        <span>
-          {{ membership.user.get_full_name|default:membership.user.email }}
-          <span class="text-muted">({{ membership.user.email }})</span>
-        </span>
-        <span class="badge rounded-pill" style="font-size:0.65rem;background-color:#0079C2;">
-          Curator <span class="fw-normal">[Catalog-wide]</span>
-        </span>
-      </li>
-      {% endfor %}
-    </ul>
-  </div>
+  <h6 class="small fw-semibold text-uppercase text-muted mb-2">Curators</h6>
+  <ul class="list-unstyled mb-3">
+    {% for membership in catalog_wide_curators %}
+    <li class="d-flex justify-content-between align-items-center mb-1 small text-muted">
+      <span>
+        {{ membership.user.get_full_name|default:membership.user.email }}
+        <span>({{ membership.user.email }})</span>
+      </span>
+      <span class="badge rounded-pill text-bg-secondary" style="font-size:0.6rem;">Catalog-wide</span>
+    </li>
+    {% endfor %}
+  </ul>
   {% endif %}
 
   {% if is_admin %}
