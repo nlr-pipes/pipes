@@ -375,170 +375,24 @@ class CatalogItemCurateViewScopedTest(TestCase):
         self.assertEqual(self.client.get(self.url(self.item_u)).status_code, 403)
 
 
+
 # ---------------------------------------------------------------------------
-# The classes below test VIEWS owned by Task 7 (CatalogCuratorAddView/
-# RemoveView, CatalogGroupCuratorAddView/RemoveView,
-# CatalogUngroupedCuratorAddView/RemoveView, CatalogCurationView, and the
-# shared curator_scope_context()/partials/curator-scope.html convention).
-# Per the Task 6 brief, they are deliberately left unmodified here — Task 7
-# rewrites or deletes those view files and is expected to find and rewrite
-# these test classes itself. They reference pipes.catalog.utils functions
-# removed in this task (e.g. get_or_create_curator_group,
-# get_or_create_group_curator_group, get_or_create_ungrouped_curator_group,
-# user_can_curate_ungrouped) and the views themselves fail to import, so this
-# whole module currently fails to load when Django resolves
-# pipes/catalog/urls.py — this is the EXPECTED temporary breakage described
-# in the Task 6 brief, not a defect in Task 6's own code.
+# The classes below test CatalogCurationView, rewritten for ADR 0021: Curator
+# is a plain role+binding check (no dedicated auto-named curator groups), and
+# the page's collaborator/role management reuses collaborators_context() /
+# partials/collaborators.html -- the exact same shape CatalogDetailView's
+# per-group panels already use -- instead of a bespoke curator-scope modal.
+# The former CatalogCuratorAddView/RemoveView, CatalogGroupCuratorAddView/
+# RemoveView, and CatalogUngroupedCuratorAddView/RemoveView views (and their
+# tests) are deleted outright -- there is no view left to test, since
+# collaborator management now goes through the existing
+# Catalog/CatalogGroup AccessGroup add/revoke/create/member views.
 # ---------------------------------------------------------------------------
-
-class CatalogGroupCuratorAddRemoveViewTest(TestCase):
-
-    def setUp(self):
-        from pipes.catalog.models import CatalogGroup
-        make_role('Curator', 4)
-        make_role('Admin', 5)
-        self.admin_user = User.objects.create_user(username='group_admin', password='pass')
-        self.other = User.objects.create_user(username='group_other', password='pass', email='group_other@example.com')
-        self.catalog = make_catalog('Cat Group Admin', user=self.admin_user)
-        bind_user_as_admin(self.admin_user, self.catalog)
-        self.group = CatalogGroup.objects.create(catalog=self.catalog, name='Group X')
-        self.add_url = reverse('catalog_group_curator_add', args=[self.catalog.pk, self.group.pk])
-
-    def test_non_admin_gets_403(self):
-        self.client.force_login(self.other)
-        response = self.client.post(self.add_url, {'user_identifier': 'group_other'})
-        self.assertEqual(response.status_code, 403)
-
-    def test_admin_can_grant_and_revoke_group_curator(self):
-        from pipes.catalog.utils import get_or_create_group_curator_group, user_can_curate_group
-        self.client.force_login(self.admin_user)
-        self.client.post(self.add_url, {'user_identifier': 'group_other'})
-        group = get_or_create_group_curator_group(self.group)
-        membership = GroupMembership.objects.filter(user=self.other, group=group).first()
-        self.assertIsNotNone(membership)
-        self.assertEqual(membership.role.name, 'Curator')
-        self.assertTrue(user_can_curate_group(self.other, self.group))
-
-        remove_url = reverse('catalog_group_curator_remove', args=[self.catalog.pk, self.group.pk, self.other.pk])
-        self.client.post(remove_url)
-        self.assertFalse(user_can_curate_group(self.other, self.group))
-
-
-class CatalogUngroupedCuratorAddRemoveViewTest(TestCase):
-
-    def setUp(self):
-        make_role('Curator', 4)
-        make_role('Admin', 5)
-        self.admin_user = User.objects.create_user(username='ungrouped_admin', password='pass')
-        self.other = User.objects.create_user(username='ungrouped_other', password='pass', email='ungrouped_other@example.com')
-        self.catalog = make_catalog('Cat Ungrouped Admin', user=self.admin_user)
-        bind_user_as_admin(self.admin_user, self.catalog)
-        self.add_url = reverse('catalog_ungrouped_curator_add', args=[self.catalog.pk])
-
-    def test_non_admin_gets_403(self):
-        self.client.force_login(self.other)
-        response = self.client.post(self.add_url, {'user_identifier': 'ungrouped_other'})
-        self.assertEqual(response.status_code, 403)
-
-    def test_admin_can_grant_and_revoke_ungrouped_curator(self):
-        from pipes.catalog.utils import get_or_create_ungrouped_curator_group, user_can_curate_ungrouped
-        self.client.force_login(self.admin_user)
-        self.client.post(self.add_url, {'user_identifier': 'ungrouped_other'})
-        group = get_or_create_ungrouped_curator_group(self.catalog)
-        membership = GroupMembership.objects.filter(user=self.other, group=group).first()
-        self.assertIsNotNone(membership)
-        self.assertEqual(membership.role.name, 'Curator')
-        self.assertTrue(user_can_curate_ungrouped(self.other, self.catalog))
-
-        remove_url = reverse('catalog_ungrouped_curator_remove', args=[self.catalog.pk, self.other.pk])
-        self.client.post(remove_url)
-        self.assertFalse(user_can_curate_ungrouped(self.other, self.catalog))
-
-
-class CatalogCuratorAddViewTest(TestCase):
-
-    def setUp(self):
-        make_role('Curator', 4)
-        make_role('Admin', 5)
-        self.admin_user = User.objects.create_user(username='admin', password='pass')
-        self.other = User.objects.create_user(username='other', password='pass', email='other@example.com')
-        self.catalog = make_catalog('Cat A', user=self.admin_user)
-        bind_user_as_admin(self.admin_user, self.catalog)
-        self.url = reverse('catalog_curator_add', args=[self.catalog.pk])
-
-    def test_requires_login(self):
-        response = self.client.post(self.url, {'user_identifier': 'other'})
-        self.assertEqual(response.status_code, 302)
-
-    def test_non_admin_gets_403(self):
-        self.client.force_login(self.other)
-        response = self.client.post(self.url, {'user_identifier': 'other'})
-        self.assertEqual(response.status_code, 403)
-
-    def test_admin_can_grant_curator(self):
-        from pipes.catalog.utils import get_or_create_curator_group
-        self.client.force_login(self.admin_user)
-        self.client.post(self.url, {'user_identifier': 'other'})
-        group = get_or_create_curator_group(self.catalog)
-        membership = GroupMembership.objects.filter(user=self.other, group=group).first()
-        self.assertIsNotNone(membership)
-        self.assertEqual(membership.role.name, 'Curator')
-
-    def test_grant_by_email(self):
-        from pipes.catalog.utils import get_or_create_curator_group
-        self.client.force_login(self.admin_user)
-        self.client.post(self.url, {'user_identifier': 'other@example.com'})
-        group = get_or_create_curator_group(self.catalog)
-        self.assertTrue(GroupMembership.objects.filter(user=self.other, group=group).exists())
-
-    def test_unknown_user_returns_error(self):
-        self.client.force_login(self.admin_user)
-        response = self.client.post(self.url, {'user_identifier': 'nobody'})
-        self.assertContains(response, 'No active user found')
-
-    def test_duplicate_grant_returns_error(self):
-        self.client.force_login(self.admin_user)
-        self.client.post(self.url, {'user_identifier': 'other'})
-        response = self.client.post(self.url, {'user_identifier': 'other'})
-        self.assertContains(response, 'already a curator')
-
-
-class CatalogCuratorRemoveViewTest(TestCase):
-
-    def setUp(self):
-        from pipes.catalog.utils import get_or_create_curator_group
-
-        make_role('Curator', 4)
-        make_role('Admin', 5)
-        self.admin_user = User.objects.create_user(username='admin2', password='pass')
-        self.curator_user = User.objects.create_user(username='curator', password='pass')
-        self.catalog = make_catalog('Cat B', user=self.admin_user)
-        bind_user_as_admin(self.admin_user, self.catalog)
-        curator_role = AccessRole.objects.get(name='Curator')
-        self.group = get_or_create_curator_group(self.catalog)
-        GroupMembership.objects.create(user=self.curator_user, group=self.group, role=curator_role)
-        self.url = reverse('catalog_curator_remove', args=[self.catalog.pk, self.curator_user.pk])
-
-    def test_non_admin_gets_403(self):
-        self.client.force_login(self.curator_user)
-        response = self.client.post(self.url)
-        self.assertEqual(response.status_code, 403)
-
-    def test_admin_can_remove_curator(self):
-        self.client.force_login(self.admin_user)
-        self.client.post(self.url)
-        self.assertFalse(
-            GroupMembership.objects.filter(user=self.curator_user, group=self.group).exists()
-        )
-        # Revoked curator can no longer curate.
-        self.assertFalse(user_can_curate(self.curator_user, self.catalog))
 
 
 class CatalogCurationViewTest(TestCase):
 
     def setUp(self):
-        from pipes.catalog.utils import get_or_create_curator_group
-
         make_role('Curator', 4)
         make_role('Admin', 5)
         self.admin_user = User.objects.create_user(username='admin4', password='pass')
@@ -548,7 +402,8 @@ class CatalogCurationViewTest(TestCase):
         bind_user_as_admin(self.admin_user, self.catalog)
 
         curator_role = AccessRole.objects.get(name='Curator')
-        group = get_or_create_curator_group(self.catalog)
+        group = AccessGroup.objects.create(name='Cat E Reviewers')
+        bind_group_to_catalog(group, self.catalog)
         GroupMembership.objects.create(user=self.curator_user, group=group, role=curator_role)
 
         self.item = make_catalog_item('m1', user=self.admin_user)
@@ -560,17 +415,19 @@ class CatalogCurationViewTest(TestCase):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 403)
 
-    def test_admin_sees_curator_management_section(self):
+    def test_admin_sees_catalog_wide_access_panel(self):
         self.client.force_login(self.admin_user)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
-        self.assertIn('curator_members', response.context)
+        self.assertIn('access', response.context)
+        self.assertIn('group_bindings', response.context['access'])
+        self.assertIn('collab_create_url', response.context['access'])
 
-    def test_curator_only_does_not_see_curator_management_section(self):
+    def test_curator_only_does_not_see_catalog_wide_access_panel(self):
         self.client.force_login(self.curator_user)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
-        self.assertNotIn('curator_members', response.context)
+        self.assertNotIn('access', response.context)
 
     def test_item_list_shows_pending_item(self):
         self.client.force_login(self.curator_user)
@@ -581,6 +438,12 @@ class CatalogCurationViewTest(TestCase):
         self.assertEqual(len(curation_items), 1)
         self.assertEqual(curation_items[0].item.pk, self.item.pk)
 
+    def test_ungrouped_items_section_has_no_access_panel(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        section = next(s for s in response.context['sections'] if s['kind'] == 'ungrouped')
+        self.assertNotIn('access', section)
+
     def test_admin_sees_all_sections_but_cannot_curate_without_grant(self):
         self.client.force_login(self.admin_user)
         response = self.client.get(self.url)
@@ -590,11 +453,12 @@ class CatalogCurationViewTest(TestCase):
 
 
 class CatalogCurationViewNoEagerGroupCreationTest(TestCase):
-    """Merely viewing the Curation page must never provision a curator
-    AccessGroup/GroupResourceBinding for a section nobody has assigned a
-    curator to yet — only actually granting a curator (via the Add views)
-    should create one. Regression test for groups being silently created
-    just by an Admin opening the page."""
+    """Merely viewing the Curation page must never provision any AccessGroup
+    or GroupResourceBinding for a section nobody has assigned a curator to
+    yet. Under ADR 0021 there is no dedicated curator-group provisioning at
+    all -- collaborator management goes through the ordinary Catalog/
+    CatalogGroup AccessGroup views -- so this is now a plain no-side-effects
+    check on the GET request."""
 
     def setUp(self):
         from pipes.catalog.models import CatalogGroup
@@ -607,7 +471,7 @@ class CatalogCurationViewNoEagerGroupCreationTest(TestCase):
         self.catalog_group = CatalogGroup.objects.create(catalog=self.catalog, name='Group X')
         self.url = reverse('catalog_curation', args=[self.catalog.pk])
 
-    def test_viewing_page_as_admin_creates_no_curator_groups(self):
+    def test_viewing_page_as_admin_creates_no_access_groups(self):
         from pipes.access.models import AccessGroup
 
         before = set(AccessGroup.objects.values_list('pk', flat=True))
@@ -625,24 +489,22 @@ class CatalogCurationViewNoEagerGroupCreationTest(TestCase):
         self.client.get(self.url)
         self.assertEqual(GroupResourceBinding.objects.count(), before)
 
-    def test_sections_render_with_no_curators_and_no_group_created(self):
-        from pipes.access.models import AccessGroup
-
+    def test_sections_render_with_no_curators_and_empty_group_bindings(self):
         self.client.force_login(self.admin_user)
         response = self.client.get(self.url)
         sections = {s['label']: s for s in response.context['sections']}
-        self.assertEqual(sections['Group X']['curator_members'], [])
-        self.assertFalse(AccessGroup.objects.filter(name__startswith='Curators of').exists())
+        self.assertEqual(sections['Group X']['access']['group_bindings'], [])
 
 
 class CatalogGroupScopedCurationTest(TestCase):
     """Requirements 1/2/4: a group-scoped curator sees ONLY their assigned
-    section(s), items are organized by section, and each section shows its
-    curators (including catalog-wide ones, tagged as such)."""
+    section(s), items are organized by section, and each group section's
+    access panel matches CatalogDetailView's per-group panel shape
+    (group_bindings/collab_create_url/etc.), with catalog-wide curators
+    surfaced read-only via collaborators_context's catalog_wide_curators key."""
 
     def setUp(self):
         from pipes.catalog.models import CatalogGroup
-        from pipes.catalog.utils import get_or_create_curator_group, get_or_create_group_curator_group
 
         make_role('Curator', 4)
         make_role('Admin', 5)
@@ -663,10 +525,13 @@ class CatalogGroupScopedCurationTest(TestCase):
         self.group_b.items.add(self.item_b)
 
         curator_role = AccessRole.objects.get(name='Curator')
-        group_a_curator_group = get_or_create_group_curator_group(self.group_a)
-        GroupMembership.objects.create(user=self.group_a_curator, group=group_a_curator_group, role=curator_role)
 
-        catalog_wide_group = get_or_create_curator_group(self.catalog)
+        group_a_group = AccessGroup.objects.create(name='Group A Reviewers')
+        bind_group_to_catalog_group(group_a_group, self.group_a)
+        GroupMembership.objects.create(user=self.group_a_curator, group=group_a_group, role=curator_role)
+
+        catalog_wide_group = AccessGroup.objects.create(name='Cat F Reviewers')
+        bind_group_to_catalog(catalog_wide_group, self.catalog)
         GroupMembership.objects.create(user=self.catalog_wide_curator, group=catalog_wide_group, role=curator_role)
 
         self.url = reverse('catalog_curation', args=[self.catalog.pk])
@@ -687,24 +552,38 @@ class CatalogGroupScopedCurationTest(TestCase):
         self.assertEqual(labels, {'Group A', 'Group B', 'Ungrouped Items'})
         self.assertTrue(all(s['can_curate'] for s in sections))
 
-    def test_admin_sees_every_section_each_with_own_curator_list(self):
+    def test_admin_sees_every_section_each_with_own_access_panel(self):
         self.client.force_login(self.admin_user)
         response = self.client.get(self.url)
         sections = {s['label']: s for s in response.context['sections']}
         self.assertEqual(set(sections), {'Group A', 'Group B', 'Ungrouped Items'})
 
         group_a_section = sections['Group A']
-        own_emails = {m.user.email for m in group_a_section['curator_members']}
-        self.assertIn(self.group_a_curator.email, own_emails)
-        catalog_wide_emails = {m.user.email for m in group_a_section['extra_curators']}
+        self.assertIn('access', group_a_section)
+        own_group_names = {gb.group.name for gb in group_a_section['access']['group_bindings']}
+        self.assertIn('Group A Reviewers', own_group_names)
+        catalog_wide_emails = {
+            m.user.email for m in group_a_section['access']['catalog_wide_curators']
+        }
         self.assertIn(self.catalog_wide_curator.email, catalog_wide_emails)
 
         group_b_section = sections['Group B']
-        self.assertEqual(list(group_b_section['curator_members']), [])
+        self.assertEqual(list(group_b_section['access']['group_bindings']), [])
         self.assertIn(
             self.catalog_wide_curator.email,
-            {m.user.email for m in group_b_section['extra_curators']},
+            {m.user.email for m in group_b_section['access']['catalog_wide_curators']},
         )
+
+        # Ungrouped section carries no access panel at all.
+        self.assertNotIn('access', sections['Ungrouped Items'])
+
+    def test_section_access_panel_matches_catalog_detail_views_shape(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        sections = {s['label']: s for s in response.context['sections']}
+        access = sections['Group A']['access']
+        for key in ('group_bindings', 'collab_create_url', 'collab_add_url', 'user_groups', 'roles', 'is_admin'):
+            self.assertIn(key, access)
 
     def test_stranger_with_no_grant_gets_403(self):
         stranger = User.objects.create_user(username='stranger3', password='pass')

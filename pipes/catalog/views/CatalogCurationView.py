@@ -4,17 +4,9 @@ from django.db.models import Case, IntegerField, Prefetch, When
 from django.shortcuts import get_object_or_404, render
 from django.views import View
 
-from pipes.access.utils import user_has_role_on_object
+from pipes.access.utils import collaborators_context, user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem
-from pipes.catalog.utils import (
-    curator_scope_context,
-    find_curator_group,
-    find_group_curator_group,
-    find_ungrouped_curator_group,
-    user_can_curate,
-    user_can_curate_group,
-    user_can_curate_ungrouped,
-)
+from pipes.catalog.utils import user_can_curate, user_can_curate_group
 
 # Pending items (uncurated, then in_curation) sort before curated ones.
 _STATUS_ORDER = Case(
@@ -27,15 +19,22 @@ _STATUS_ORDER = Case(
 
 class CatalogCurationView(LoginRequiredMixin, View):
     """Per-catalog curation management page, split into one section per
-    CatalogGroup plus an "Ungrouped Items" section — see ADR 0020 §6, extended
-    with per-section curator scoping.
+    CatalogGroup plus an "Ungrouped Items" section (ADR 0020 §6, ADR 0021).
 
-    Each section independently gates:
-      - curator assignment (Admin-only — Admin manages every section, even
-        ones they can't personally curate)
-      - the item list + edit action (visible/enabled only for a viewer who can
-        curate THIS specific section: catalog-wide curator, or a curator
-        scoped to this exact section — never Admin alone, per ADR 0020 §1).
+    Curator is a plain role+binding check (no dedicated auto-named curator
+    groups) — see ADR 0021. Each section independently gates:
+      - collaborator/role management (Admin-only — Admin manages every
+        section, even ones they can't personally curate), via the same
+        `collaborators_context()`/`partials/collaborators.html` panel used
+        by CatalogDetailView, reused unchanged here.
+      - the item list + edit action (visible/enabled only for a viewer who
+        can curate THIS specific section: catalog-wide curator, or a
+        curator scoped to this exact CatalogGroup — never Admin alone, per
+        ADR 0020 §1).
+
+    The "Ungrouped Items" section carries no `access` key at all — the
+    distinct ungrouped curator scope is dropped (ADR 0021 §2); ungrouped
+    items are curatable only by a catalog-wide Curator.
 
     A non-admin, non-catalog-wide-curator sees ONLY the sections they are
     explicitly scoped to curate — other sections are omitted entirely, not
@@ -70,13 +69,6 @@ class CatalogCurationView(LoginRequiredMixin, View):
         )
         curation_items_by_item_id = {c.item_id: c for c in curation_qs}
 
-        catalog_wide_group = find_curator_group(catalog) if is_admin else None
-        catalog_wide_ctx = (
-            curator_scope_context(catalog_wide_group, 'catalog_curator_add', 'catalog_curator_remove', [catalog.pk])
-            if is_admin else {}
-        )
-        catalog_wide_members = catalog_wide_ctx.get('curator_members', [])
-
         sections = []
         for cg in catalog_groups:
             can_curate = is_catalog_curator or user_can_curate_group(user, cg)
@@ -92,14 +84,23 @@ class CatalogCurationView(LoginRequiredMixin, View):
                 'curation_items': [curation_items_by_item_id[i] for i in item_ids if i in curation_items_by_item_id],
             }
             if is_admin:
-                section.update(curator_scope_context(
-                    find_group_curator_group(cg),
-                    'catalog_group_curator_add', 'catalog_group_curator_remove', [catalog.pk, cg.pk],
-                    extra_members=catalog_wide_members,
-                ))
+                section['access'] = collaborators_context(
+                    request, cg,
+                    add_url_name='catalog_group_access_group_add',
+                    revoke_url_name='catalog_group_access_group_revoke',
+                    create_url_name='catalog_group_access_group_create',
+                    member_add_url_name='catalog_group_access_group_member_add',
+                    member_remove_url_name='catalog_group_access_group_member_remove',
+                    member_role_update_url_name='catalog_group_access_group_member_role_update',
+                    add_url_prefix_args=[catalog.pk],
+                    revoke_url_prefix_args=[catalog.pk],
+                )
+                section['access']['is_admin'] = is_admin
             sections.append(section)
 
-        ungrouped_can_curate = is_catalog_curator or user_can_curate_ungrouped(user, catalog)
+        # Ungrouped items are curatable only by a catalog-wide Curator — the
+        # distinct ungrouped scope no longer exists (ADR 0021 §2).
+        ungrouped_can_curate = is_catalog_curator
         ungrouped_visible = is_admin or ungrouped_can_curate
         if ungrouped_visible:
             ungrouped_ids = [i for i in curation_items_by_item_id if i not in grouped_item_ids]
@@ -110,12 +111,6 @@ class CatalogCurationView(LoginRequiredMixin, View):
                 'can_curate': ungrouped_can_curate,
                 'curation_items': [curation_items_by_item_id[i] for i in ungrouped_ids],
             }
-            if is_admin:
-                section.update(curator_scope_context(
-                    find_ungrouped_curator_group(catalog),
-                    'catalog_ungrouped_curator_add', 'catalog_ungrouped_curator_remove', [catalog.pk],
-                    extra_members=catalog_wide_members,
-                ))
             sections.append(section)
 
         if not sections:
@@ -128,7 +123,14 @@ class CatalogCurationView(LoginRequiredMixin, View):
             'sections': sections,
         }
         if is_admin:
-            ctx['curator_members'] = catalog_wide_members
-            ctx['catalog_curator_add_url'] = catalog_wide_ctx['add_url']
+            ctx['access'] = collaborators_context(
+                request, catalog,
+                add_url_name='catalog_access_group_add',
+                revoke_url_name='catalog_access_group_revoke',
+                create_url_name='catalog_access_group_create',
+                member_add_url_name='catalog_access_group_member_add',
+                member_remove_url_name='catalog_access_group_member_remove',
+                member_role_update_url_name='catalog_access_group_member_role_update',
+            )
 
         return render(request, 'catalog-curation.html', ctx)
