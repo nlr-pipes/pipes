@@ -551,21 +551,6 @@ class CatalogGroupCollaboratorMemberViewTest(TestCase):
             args=[self.catalog.pk, self.catalog_group.pk, self.group.pk, uid],
         )
 
-    def _grant_baseline_admin(self):
-        # Unlike Catalog (which gets implicit Admin coverage via a UserResourceBinding
-        # from bind_user_as_admin), a CatalogGroup has no such baseline — its only Admin
-        # coverage is whatever GroupMembership(s) are bound to it. Tests that exercise
-        # the ordinary (non-last-admin) success path need some OTHER Admin coverage on
-        # catalog_group so that acting on member_user's own (non-Admin) membership isn't
-        # itself misread as "would leave catalog_group with no Admin."
-        baseline_admin = User.objects.create_user(username='baseline_admin', password='pass')
-        baseline_group = AccessGroup.objects.create(name='Baseline')
-        ct = ContentType.objects.get_for_model(CatalogGroup)
-        GroupResourceBinding.objects.create(
-            group=baseline_group, content_type=ct, object_id=self.catalog_group.pk
-        )
-        GroupMembership.objects.create(group=baseline_group, user=baseline_admin, role=self.admin_role)
-
     def test_add_member_requires_catalog_admin_not_group_admin(self):
         # catalog_admin is Admin of the parent Catalog but NOT a member of self.group at
         # all — the add must still succeed, proving the gate is parent-catalog-resource-
@@ -596,7 +581,6 @@ class CatalogGroupCollaboratorMemberViewTest(TestCase):
         )
 
     def test_remove_member_success(self):
-        self._grant_baseline_admin()
         GroupMembership.objects.create(
             group=self.group, user=self.member_user, role=self.viewer_role
         )
@@ -628,7 +612,6 @@ class CatalogGroupCollaboratorMemberViewTest(TestCase):
         )
 
     def test_update_role_success(self):
-        self._grant_baseline_admin()
         GroupMembership.objects.create(
             group=self.group, user=self.member_user, role=self.viewer_role
         )
@@ -663,7 +646,6 @@ class CatalogGroupCollaboratorMemberViewTest(TestCase):
         )
 
     def test_non_catalog_admin_gets_403_for_all_three_actions(self):
-        self._grant_baseline_admin()
         GroupMembership.objects.create(
             group=self.group, user=self.member_user, role=self.viewer_role
         )
@@ -707,6 +689,58 @@ class CatalogGroupCollaboratorMemberViewTest(TestCase):
         )
         self.client.force_login(self.member_user)
         response = self.client.post(self._remove_url(self.member_user.pk))
+        self.assertContains(response, 'would be left with no Admin')
+        self.assertTrue(
+            GroupMembership.objects.filter(
+                group=self.group, user=self.member_user, role=self.admin_role
+            ).exists()
+        )
+
+    def test_non_admin_curator_can_be_removed_from_catalog_group_only_group(self):
+        # A group bound ONLY to a CatalogGroup has no Admin coverage there to begin with
+        # (CatalogGroup has no own-admin concept). Removing a non-Admin member can't be
+        # what removes coverage, so it must not be blocked.
+        curator_role = make_role('Curator', 4)
+        GroupMembership.objects.create(group=self.group, user=self.member_user, role=curator_role)
+        self.client.force_login(self.catalog_admin)
+        response = self.client.post(self._remove_url(self.member_user.pk))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'would be left with no Admin')
+        self.assertFalse(
+            GroupMembership.objects.filter(group=self.group, user=self.member_user).exists()
+        )
+
+    def test_non_admin_curator_can_be_demoted_in_catalog_group_only_group(self):
+        curator_role = make_role('Curator', 4)
+        GroupMembership.objects.create(group=self.group, user=self.member_user, role=curator_role)
+        self.client.force_login(self.catalog_admin)
+        response = self.client.post(
+            self._role_url(self.member_user.pk), {'role_id': self.viewer_role.pk}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'would be left with no Admin')
+        self.assertTrue(
+            GroupMembership.objects.filter(
+                group=self.group, user=self.member_user, role=self.viewer_role
+            ).exists()
+        )
+
+    def test_demoting_only_admin_of_group_also_bound_to_catalog_still_blocked(self):
+        # Legitimate case: the group is ALSO bound to the parent Catalog, where this
+        # membership is the Catalog's only Admin coverage — demotion must still be blocked.
+        UserResourceBinding.objects.filter(
+            content_type=ContentType.objects.get_for_model(Catalog), object_id=self.catalog.pk
+        ).delete()
+        GroupResourceBinding.objects.create(
+            group=self.group, content_type=ContentType.objects.get_for_model(Catalog),
+            object_id=self.catalog.pk,
+        )
+        GroupMembership.objects.create(group=self.group, user=self.member_user, role=self.admin_role)
+        superuser = User.objects.create_superuser(username='root3', password='pass')
+        self.client.force_login(superuser)
+        response = self.client.post(
+            self._role_url(self.member_user.pk), {'role_id': self.viewer_role.pk}
+        )
         self.assertContains(response, 'would be left with no Admin')
         self.assertTrue(
             GroupMembership.objects.filter(

@@ -294,7 +294,19 @@ def group_membership_change_blocked_by(group, user_id, new_role):
     """Return the first resource bound to `group` that would be left with zero Admin
     coverage if this user's membership in this group were removed (new_role=None) or
     changed to `new_role`. Returns None if every bound resource stays covered.
+
+    Only an edit that takes this membership FROM Admin level (>= 5) to below it can remove
+    Admin coverage. If the membership is not currently Admin-level (or the new role still
+    is), the edit cannot reduce any bound resource's coverage, so nothing is blocked — this
+    matters for resources with no own-admin concept (e.g. a CatalogGroup), whose coverage
+    is zero before and after an unrelated edit and must not freeze the group's roster.
     """
+    current = GroupMembership.objects.filter(group=group, user_id=user_id).select_related('role').first()
+    if current is None or current.role.level < 5:
+        return None
+    if new_role is not None and new_role.level >= 5:
+        return None
+
     for binding in GroupResourceBinding.objects.filter(group=group):
         resource = binding.content_type.get_object_for_this_type(pk=binding.object_id)
         if not _last_admin_check_excluding_membership(resource, group, user_id, new_role):
