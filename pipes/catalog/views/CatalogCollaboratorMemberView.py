@@ -1,9 +1,10 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.contenttypes.models import ContentType
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404
 from django.views import View
 
-from pipes.access.models import AccessGroup
+from pipes.access.models import AccessGroup, GroupResourceBinding
 from pipes.access.utils import (
     add_group_member,
     remove_group_member,
@@ -23,13 +24,26 @@ class CatalogCollaboratorMemberView(LoginRequiredMixin, View):
     Gated on resource-admin (Catalog, min_level=5) — not group-internal-admin — so a
     Catalog Admin can manage membership of any group bound to the catalog, even one
     they do not themselves belong to.
+
+    `gid` is always re-validated against a GroupResourceBinding on this specific catalog —
+    being Admin of `pk` must never let you touch a group's membership just because you
+    guessed its id; the group has to actually belong to this catalog.
     """
 
-    def post_add_member(self, request, pk, gid):
+    def _get_catalog_and_group(self, request, pk, gid):
         catalog = get_object_or_404(Catalog, pk=pk)
         if not request.user.is_superuser and not user_has_role_on_object(request.user, catalog, min_level=5):
-            return HttpResponseForbidden()
+            return catalog, None, HttpResponseForbidden()
         group = get_object_or_404(AccessGroup, pk=gid)
+        ct = ContentType.objects.get_for_model(Catalog)
+        if not GroupResourceBinding.objects.filter(group=group, content_type=ct, object_id=catalog.pk).exists():
+            return catalog, None, HttpResponseForbidden()
+        return catalog, group, None
+
+    def post_add_member(self, request, pk, gid):
+        catalog, group, forbidden = self._get_catalog_and_group(request, pk, gid)
+        if forbidden:
+            return forbidden
 
         user_id = request.POST.get('user_id')
         role_id = request.POST.get('role_id')
@@ -38,20 +52,18 @@ class CatalogCollaboratorMemberView(LoginRequiredMixin, View):
         return render_collaborators_partial(request, catalog, _ADD_URL, _REVOKE_URL, error=error)
 
     def post_remove_member(self, request, pk, gid, uid):
-        catalog = get_object_or_404(Catalog, pk=pk)
-        if not request.user.is_superuser and not user_has_role_on_object(request.user, catalog, min_level=5):
-            return HttpResponseForbidden()
-        group = get_object_or_404(AccessGroup, pk=gid)
+        catalog, group, forbidden = self._get_catalog_and_group(request, pk, gid)
+        if forbidden:
+            return forbidden
 
         error = remove_group_member(group, uid)
 
         return render_collaborators_partial(request, catalog, _ADD_URL, _REVOKE_URL, error=error)
 
     def post_update_role(self, request, pk, gid, uid):
-        catalog = get_object_or_404(Catalog, pk=pk)
-        if not request.user.is_superuser and not user_has_role_on_object(request.user, catalog, min_level=5):
-            return HttpResponseForbidden()
-        group = get_object_or_404(AccessGroup, pk=gid)
+        catalog, group, forbidden = self._get_catalog_and_group(request, pk, gid)
+        if forbidden:
+            return forbidden
 
         role_id = request.POST.get('role_id')
         error = update_group_member_role(group, uid, role_id)

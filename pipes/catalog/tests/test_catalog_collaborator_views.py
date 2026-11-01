@@ -65,9 +65,10 @@ class CatalogCollaboratorCreateViewTest(TestCase):
 
     def test_missing_name_returns_error(self):
         self.client.force_login(self.user)
+        count_before = AccessGroup.objects.count()
         response = self.client.post(self.url, {'description': 'desc'})
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(AccessGroup.objects.filter(description='desc').exists())
+        self.assertEqual(AccessGroup.objects.count(), count_before)
 
 
 class CatalogCollaboratorMemberViewTest(TestCase):
@@ -213,3 +214,100 @@ class CatalogCollaboratorMemberViewTest(TestCase):
             self._role_url(self.member_user.pk), {'role_id': self.contributor_role.pk}
         )
         self.assertEqual(response.status_code, 403)
+
+    def test_remove_member_blocked_when_last_admin_is_via_group_membership(self):
+        # Gap-closing coverage: user_has_role_on_object grants Admin via group
+        # membership, not just direct UserResourceBinding or superuser. Make
+        # member_user an Admin *member of self.group* (which is bound to the
+        # catalog) — this is now their ONLY source of catalog-admin access, and
+        # the ONLY Admin coverage on the catalog at all. Have member_user log in
+        # and attempt to remove themselves. This proves (a) the 403 gate passes
+        # via group-conferred Admin (not direct binding or superuser), and
+        # (b) the last-admin guard still blocks the self-demotion in that case.
+        UserResourceBinding.objects.filter(
+            content_type=ContentType.objects.get_for_model(Catalog), object_id=self.catalog.pk
+        ).delete()
+        GroupMembership.objects.create(
+            group=self.group, user=self.member_user, role=self.admin_role
+        )
+        self.client.force_login(self.member_user)
+        response = self.client.post(self._remove_url(self.member_user.pk))
+        self.assertContains(response, 'would be left with no Admin')
+        self.assertTrue(
+            GroupMembership.objects.filter(
+                group=self.group, user=self.member_user, role=self.admin_role
+            ).exists()
+        )
+
+
+class CatalogCollaboratorMemberViewCrossResourceTest(TestCase):
+    """Regression coverage for the cross-resource IDOR: being Admin of catalog A must
+    never let you touch membership of a group that is bound only to catalog B (or to
+    any other resource), even though the URL's `pk` is catalog A's own id.
+    """
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        self.viewer_role = make_role('Viewer', 1)
+        self.catalog_a_admin = User.objects.create_user(username='catAadmin', password='pass')
+        self.victim_user = User.objects.create_user(username='victim', password='pass')
+
+        self.catalog_a = make_catalog('Catalog A', user=self.catalog_a_admin)
+        bind_user_as_admin(self.catalog_a_admin, self.catalog_a)
+
+        self.catalog_b = make_catalog('Catalog B')
+        self.group_b_only = AccessGroup.objects.create(name='TeamB-only')
+        ct = ContentType.objects.get_for_model(Catalog)
+        GroupResourceBinding.objects.create(
+            group=self.group_b_only, content_type=ct, object_id=self.catalog_b.pk
+        )
+        GroupMembership.objects.create(
+            group=self.group_b_only, user=self.victim_user, role=self.viewer_role
+        )
+
+        # Attacker (catalog_a_admin) targets catalog A's own URL (their own pk) but
+        # supplies catalog B's group id — group_b_only has no binding to catalog_a.
+        self.add_url = reverse(
+            'catalog_access_group_member_add', args=[self.catalog_a.pk, self.group_b_only.pk]
+        )
+        self.remove_url = reverse(
+            'catalog_access_group_member_remove',
+            args=[self.catalog_a.pk, self.group_b_only.pk, self.victim_user.pk],
+        )
+        self.role_url = reverse(
+            'catalog_access_group_member_role_update',
+            args=[self.catalog_a.pk, self.group_b_only.pk, self.victim_user.pk],
+        )
+
+    def test_add_member_on_unbound_group_is_rejected(self):
+        self.client.force_login(self.catalog_a_admin)
+        response = self.client.post(
+            self.add_url,
+            {'user_id': self.catalog_a_admin.pk, 'role_id': self.admin_role.pk},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(
+            GroupMembership.objects.filter(
+                group=self.group_b_only, user=self.catalog_a_admin
+            ).exists()
+        )
+
+    def test_remove_member_on_unbound_group_is_rejected(self):
+        self.client.force_login(self.catalog_a_admin)
+        response = self.client.post(self.remove_url)
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(
+            GroupMembership.objects.filter(
+                group=self.group_b_only, user=self.victim_user, role=self.viewer_role
+            ).exists()
+        )
+
+    def test_update_role_on_unbound_group_is_rejected(self):
+        self.client.force_login(self.catalog_a_admin)
+        response = self.client.post(self.role_url, {'role_id': self.admin_role.pk})
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(
+            GroupMembership.objects.filter(
+                group=self.group_b_only, user=self.victim_user, role=self.viewer_role
+            ).exists()
+        )
