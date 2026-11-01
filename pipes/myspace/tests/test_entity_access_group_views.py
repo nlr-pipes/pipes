@@ -61,6 +61,18 @@ class EntityAccessGroupAddViewTest(TestCase):
         response = self.client.post(self.url, {'group_id': self.group.pk})
         self.assertContains(response, 'already has access')
 
+    def test_panel_keeps_simple_attach_detach_layout(self):
+        # ADR 0021: Entity collaborator panels stay on the original layout — no
+        # "+ New Group"/"Attach Existing Group" two-action or inline-membership UI.
+        response = self.client.post(self.url, {'group_id': self.group.pk})
+        content = response.content.decode()
+        self.assertIn('Add a Group', content)
+        self.assertIn('Groups with Access', content)
+        self.assertIn('<th scope="col">Group</th>', content)
+        self.assertNotIn('Attach Existing Group', content)
+        self.assertNotIn('Create &amp; Attach Group', content)
+        self.assertNotIn('Unbind group', content)
+
     def test_non_admin_forbidden(self):
         viewer = User.objects.create_user(username='viewer', password='pass')
         viewer_role = make_role('Viewer', 1)

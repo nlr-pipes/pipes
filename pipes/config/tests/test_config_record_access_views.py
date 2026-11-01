@@ -53,6 +53,18 @@ class ConfigRecordAccessGroupAddViewTest(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'already has access')
 
+    def test_panel_keeps_simple_attach_detach_layout(self):
+        # ADR 0021: ConfigRecord collaborator panels stay on the original layout.
+        self.client.login(username='admin_user', password='pass')
+        resp = self.client.post(self.url, {'group_id': self.group.pk})
+        content = resp.content.decode()
+        self.assertIn('Add a Group', content)
+        self.assertIn('Groups with Access', content)
+        self.assertIn('<th scope="col">Group</th>', content)
+        self.assertNotIn('Attach Existing Group', content)
+        self.assertNotIn('Create &amp; Attach Group', content)
+        self.assertNotIn('Unbind group', content)
+
 
 class ConfigRecordAccessGroupRevokeViewTest(TestCase):
 
