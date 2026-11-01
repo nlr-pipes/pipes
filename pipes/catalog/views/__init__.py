@@ -12,6 +12,8 @@ from .CatalogAccessGroupAddView import CatalogAccessGroupAddView
 from .CatalogAccessGroupRevokeView import CatalogAccessGroupRevokeView
 from .CatalogGroupAccessGroupAddView import CatalogGroupAccessGroupAddView
 from .CatalogGroupAccessGroupRevokeView import CatalogGroupAccessGroupRevokeView
+from .CatalogCollaboratorCreateView import CatalogCollaboratorCreateView
+from .CatalogCollaboratorMemberView import CatalogCollaboratorMemberView
 from .CatalogDetailView import CatalogDetailView
 
 from .CatalogUpdateView import CatalogUpdateView
