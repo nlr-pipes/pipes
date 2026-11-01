@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31
+**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31, 2026-11-01
 **Status:** Accepted
 
 ---
@@ -166,9 +166,29 @@ that does not control its own Admin (e.g. `CatalogGroup`, where Admin lives on t
 `Catalog`), override `is_admin` in context after calling `collaborators_context`.
 
 **`collaborators.html` partial:** Uses `class="collaborators-panel"` (not a fixed `id`) and
-`hx-target="closest .collaborators-panel"` on both the add and revoke forms, so the partial
-can safely be embedded multiple times on one page (e.g. per-group access modals on the catalog
-detail page) without ID collisions. The modal table uses `{% regroup collaborator_rows by group as modal_collab_grouped %}` — Group is the first column with `rowspan` merging, Name cell shows full name + email + org stacked, Role badge last. Columns: Group | Name | Role.
+`hx-target="closest .collaborators-panel"` on every form it renders, so the partial can safely
+be embedded multiple times on one page (e.g. per-group access modals on the catalog detail page)
+without ID collisions. Each bound group renders as its own card: group name, an admin-only
+"Unbind group" action, and that group's full membership roster via the
+`partials/group-membership-panel.html` sub-partial (columns Email | Name | Role | Since | remove).
+On `Catalog`/`CatalogGroup` — the only resource types `collaborators_context` is called with
+member-management URL names for (ADR 0021) — every row's Role is an inline `<select>` and every
+row has a Remove control, both gated on resource-admin rather than the group's own internal-admin
+status; a visible "Add member" search-and-role-pick control sits below the roster. On every other
+resource type (`Entity`, `ConfigRecord`), no member URL names are passed, so the same roster
+renders read-only — role badges only, no remove/add controls.
+
+Below the group list, an admin-only action row offers two explicit, side-by-side actions
+(ADR 0021): **"+ New Group"** (a plain text input for the group's own name — never
+auto-generated — that creates the group, makes the acting admin its Admin member, and binds it
+to the resource in one step; shown only when the view passes a `create_url_name`, currently
+`Catalog`/`CatalogGroup` only) and **"Attach Existing Group"** (a `<select>` of groups the acting
+admin already belongs to — the same `AccessGroup.objects.filter(memberships__user=request.user)`
+query, scoped identically across every resource type this panel serves). On a `CatalogGroup`'s
+panel specifically, a read-only "Curators" list above this action row shows which
+members hold Curator on the parent `Catalog` (tagged "Catalog-wide") — context key
+`catalog_wide_curators` — since a catalog-wide Curator can also curate that group's items but
+would not otherwise show up on the group's own panel.
 
 **Collaborators inline card (all resource detail pages):** Identical grouped layout — `{% regroup collaborator_rows by group %}`, Group first with `rowspan`, Name+Org sub-line (`font-size:0.7rem`), Role badge. Creator row pinned first (Group "—", Creator badge in `#0079C2`). "Manage" button (Admin only, `type="button"`) opens the collaborators `modal-xl`. On close, Alpine.js `changed` flag triggers `window.location.reload()` so the inline card reflects the new state. `collaboratorGranted` custom event auto-closes the modal after a successful grant. Card header background `#f8f9fa` (light gray), consistent across all pages (config-record-update, catalog-detail, project-overview, catalog-model-detail, catalog-dataset-detail).
 
@@ -285,6 +305,29 @@ Context from `AccessGroupListView.get_context_data`: `manageable_group_ids` (set
 `group.my_role` (role name string), `group.all_members` (list of `GroupMembership` objects).
 
 Role badges are color-coded: Admin=`#0079C2`, Editor=`#7DA544`, Contributor=`#00A3E4`, Viewer=`#626D72`.
+
+#### Deleting a Blocked Group (`AccessGroupDeleteView`)
+
+When a group can't be deleted because one or more `GroupResourceBinding`s still exist,
+`access-group-confirm-delete.html` lists every bound resource as a clickable link to that
+resource's own page (currently resolvable for `Catalog` and `CatalogGroup`; an unresolvable
+resource type renders without a link), alongside the role(s) that group's members hold —
+answering "what do I need to unbind first" directly, rather than showing a bare blocking count.
+
+#### Collaborators Panel on `Catalog`/`CatalogGroup` Pages (ADR 0021)
+
+A `Catalog` or `CatalogGroup`'s own Collaborators panel (reached from `catalog-detail.html`'s
+"Manage" button or a group section's "Group Collaborators" button, not from the standalone
+`/access/groups/` pages above) is a dual-action panel, not a single "Add a Group" `<select>`.
+Admins see two explicit, side-by-side actions — **"+ New Group"** (type the group's own name,
+create it, and bind it to the resource in one step; the acting admin becomes its Admin member)
+and **"Attach Existing Group"** (a `<select>` scoped to groups the acting admin already belongs
+to, same as every other resource's collaborator panel) — plus full inline membership editing
+(add member, remove member, change role) for every group already bound, gated on being Admin of
+the Catalog/CatalogGroup itself rather than Admin inside the group. See the `collaborators.html`
+partial description under **GroupResourceBinding** above for the full mechanics, and ADR 0021 for
+the design rationale (including the last-admin-safety check that blocks an edit which would leave
+any bound resource with zero Admins).
 
 #### My Roles (`/access/roles/`, `/myspace/roles/`, `/catalog/roles/`)
 

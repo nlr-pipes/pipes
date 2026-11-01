@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01
 **Status:** Accepted
 
 ---
@@ -91,12 +91,22 @@ Items in `Catalog.items` but in no `CatalogGroup` are displayed as ungrouped.
 
 CatalogGroup-level RBAC affects **editability only**, not visibility. Visibility is still
 determined at the `Catalog` level (see § 7). Bindings on `CatalogGroup` are managed via the
-**Collaborators modal** on the catalog detail page — a "Group Collaborators" button per group
-section opens a Bootstrap modal with the standard `collaborators.html` partial scoped to that
-`CatalogGroup`. `CatalogGroupAccessGroupAddView` (POST `/catalogs/<pk>/groups/<cgid>/access/add/`)
-and `CatalogGroupAccessGroupRevokeView` (POST `/catalogs/<pk>/groups/<cgid>/access/<gid>/revoke/`)
-handle the HTMX add/revoke flow. Admin check is against the parent `Catalog` (CatalogGroup has
-no independent ownership). `is_admin` is overridden in context post-`collaborators_context` call.
+same unified **Collaborators panel** used everywhere else (ADR 0021) — a "Group Collaborators"
+button per group section on the catalog detail page opens a Bootstrap modal with the standard
+`collaborators.html` partial scoped to that `CatalogGroup`. The panel offers both "+ New Group"
+(`CatalogGroupCollaboratorCreateView`, POST `/catalogs/<pk>/groups/<cgid>/access/create/`) and
+"Attach Existing Group" (`CatalogGroupAccessGroupAddView`, POST
+`/catalogs/<pk>/groups/<cgid>/access/add/`); `CatalogGroupAccessGroupRevokeView` (POST
+`/catalogs/<pk>/groups/<cgid>/access/<gid>/revoke/`) unbinds a group entirely, and
+`CatalogGroupCollaboratorMemberView` (POST `/catalogs/<pk>/groups/<cgid>/access/<gid>/members/
+add|<uid>/remove|<uid>/role/`) edits the membership (add/remove/role) of any group already bound
+to that `CatalogGroup`, inline, without leaving the page. Every one of these views checks Admin
+against the parent `Catalog` (CatalogGroup has no independent ownership) — the membership views
+additionally re-validate that the target group is actually bound to this specific `CatalogGroup`
+before allowing any change. `is_admin` is overridden in context post-`collaborators_context` call.
+The panel also shows, read-only, which members hold Curator on the parent `Catalog`
+(`collaborators_context`'s `catalog_wide_curators` key) since a catalog-wide Curator can also
+curate this group's items (ADR 0020 §1, ADR 0021 §3).
 
 ---
 
@@ -212,7 +222,17 @@ for a `CatalogItem` is performed by `get_user_role_on_catalog_item(user, catalog
 The item detail pages (`CatalogModelDetailView`/`CatalogDatasetDetailView`) show a Collaborators
 card with an Admin-only "Manage" button opening `#itemAccessModal`, backed by
 `EntityAccessGroupAddView`/`EntityAccessGroupRevokeView` (binding target: the underlying `Entity`,
-same views already used elsewhere in the domain app).
+same views already used elsewhere in the domain app). This item-level panel is on `Entity`, not
+`Catalog`/`CatalogGroup`, so it keeps the simple attach/detach form (no "+ New Group" action, no
+inline membership editing) — ADR 0021's unified-panel redesign applies to `Catalog` and
+`CatalogGroup` only.
+
+Binding/unbinding a group on a `Catalog` or `CatalogGroup`, and editing the membership (add
+member, remove member, change role) of any group already bound there, both happen through the
+same Collaborators panel and are both gated identically on resource-admin
+(`user_has_role_on_object(user, resource, min_level=5)`) — not on the group's own
+internal-admin status. See ADR 0003 §"Access Groups UI" and ADR 0021 for the panel's two
+explicit actions ("+ New Group" / "Attach Existing Group") and the inline membership editing.
 
 Adding items to a catalog or catalog group requires **Editor (level 3) or Admin (level 5)**
 on that catalog or group. Deleting a catalog item requires **Admin (level 5)** on the item's
@@ -552,10 +572,11 @@ visible under curated-only visibility rules, even to its own publisher via an en
 binding (ADR 0020 §4).
 
 **Curation role:** a dedicated **Curator** `AccessRole` (level 4, between Editor and
-Admin) grants the ability to change an item's status within a specific catalog — checked
-by an exact-match function (`user_can_curate`), never satisfied by holding Admin.
-Curators are assigned per-catalog via an auto-provisioned curator `AccessGroup`, managed
-by that catalog's Admin (ADR 0020 §1-2).
+Admin) grants the ability to change an item's status within a specific catalog or
+`CatalogGroup` — checked by an exact-match role+binding function (`user_can_curate`/
+`user_can_curate_group`), never satisfied by holding Admin. Curator is assigned through the
+same unified Collaborators panel used for every other role on a `Catalog`/`CatalogGroup`,
+managed by that resource's Admin (ADR 0021).
 
 **Visibility:** `get_visible_catalog_items(user, kind, curated_only=True, catalog=None)`
 filters against `CatalogCurationItem`. Pass `catalog=<Catalog>` for per-catalog filtering;

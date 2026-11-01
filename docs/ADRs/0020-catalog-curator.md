@@ -1,8 +1,12 @@
 # ADR 0020 — Catalog Curator Role and Per-Catalog Curation
 
 **Date:** 2026-10-21
-**Updated:** 2026-10-21, 2026-10-30 (×2), 2026-10-31 (×2)
-**Status:** Accepted
+**Updated:** 2026-10-21, 2026-10-30 (×2), 2026-10-31 (×2), 2026-11-01
+**Status:** Accepted (the dedicated-curator-group assignment mechanism, the three-scope
+model including "ungrouped," and the bespoke Curation-page curator UI described in §1, §2,
+§2b, §5, and §6 are superseded by ADR 0021 — see the note under each affected section; the
+Curator=level-4/Admin=level-5 role-ladder renumbering is unaffected and remains authoritative
+here)
 
 ---
 
@@ -33,6 +37,13 @@ This ADR introduces a dedicated **Curator** role and makes curation status per-c
 ## Decision
 
 ### 1. Curator Role
+
+*(The role-ladder renumbering below — Curator=level 4, Admin=level 5 — remains current and
+authoritative. The dedicated-curator-group assignment mechanism and the
+exact-match-by-group-name resolution it implies are superseded by ADR 0021 §1, which rewrites
+`user_can_curate`/`user_can_curate_group` as a plain role+binding check with no dedicated or
+auto-provisioned group and no name matching, while preserving the same "Admin never implies
+Curator" guarantee described below.)*
 
 A new `AccessRole` row is inserted into the existing ladder, between Editor and Admin —
 and Admin's own level shifts up to make room:
@@ -93,6 +104,12 @@ permission check in the app; this ADR does not introduce a superuser-specific ca
 
 ### 2. Curator Assignment: Dedicated Per-Catalog Group
 
+*(Superseded by ADR 0021 §1-2. There is no dedicated, auto-provisioned curator `AccessGroup`
+and no bespoke "Manage Curators" UI — Curator is assigned through the same unified
+Collaborators panel used for every other role on a Catalog/CatalogGroup, on any group bound
+there. `CatalogCuratorAddView`/`CatalogCuratorRemoveView` and the generic-group carve-out they
+describe below are deleted outright.)*
+
 Curator is assignable at the Catalog level, as described in this section. §2b below
 extends the same mechanism to two narrower scopes — per-`CatalogGroup` and the catalog's
 ungrouped items — each with its own dedicated group following the identical pattern.
@@ -134,6 +151,12 @@ app — it does not change `AccessGroupMemberRoleUpdateView` or any other existi
 group-membership view.
 
 ### 2b. Three Curator Scopes: Catalog-wide, Per-`CatalogGroup`, Ungrouped
+
+*(Superseded by ADR 0021 §1. The distinct "ungrouped items" scope and its dedicated group are
+dropped entirely — ungrouped items are curatable only by a catalog-wide Curator, and
+`user_can_curate_ungrouped` is removed. The remaining two scopes, catalog-wide and
+per-`CatalogGroup`, persist, but as a plain role+binding check on whichever group is bound to
+that resource, not a resolution by dedicated group name.)*
 
 §2 describes the catalog-wide scope. Curator assignment is also available at two
 narrower scopes, so a catalog's curation work can be split among different people per
@@ -285,6 +308,13 @@ per-catalog status to show. For these pages (`catalog=None`):
 
 ### 5. Views
 
+*(The Curation page portion of this section is superseded by ADR 0021 §2. The page no longer
+builds or renders a bespoke curator-membership UI — every section's curator assignment reuses
+the Catalog's or `CatalogGroup`'s own Collaborators panel, the same one used everywhere else;
+there is no separate "Manage Curators" panel, and no per-scope dedicated curator group to
+resolve read-only vs. provision. `CatalogItemEditView` and `CatalogItemCurateView` themselves,
+described below, are unaffected by ADR 0021.)*
+
 **`CatalogItemEditView` stays metadata-only and Admin-gated.** The existing
 entity-scoped routes (`catalog_model_edit` at `/catalog/models/<pk>/edit/`,
 `catalog_dataset_edit` at `/catalog/datasets/<pk>/edit/`) keep editing
@@ -367,6 +397,11 @@ Admins) need to reach this page from the page they actually use day-to-day, and 
 still see it there too so they retain a UI path to curator assignment.
 
 ### 6. Access Control Summary
+
+*(The "ungrouped" scope row and the "Assign/revoke Curator" row below are superseded by
+ADR 0021 §1-2 — there is no ungrouped scope and no dedicated group to assign/revoke members
+of; Curator is granted/revoked through the same Collaborators panel, and binding/unbinding row,
+every other role on a Catalog/CatalogGroup uses. The remaining rows are unaffected.)*
 
 | Action | Required role |
 |--------|--------------|
