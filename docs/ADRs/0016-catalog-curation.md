@@ -1,7 +1,7 @@
 # ADR 0016 — Catalog Curation Lifecycle
 
 **Date:** 2026-07-24
-**Updated:** 2026-07-27, 2026-10-05, 2026-10-07, 2026-10-21
+**Updated:** 2026-07-27, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30
 **Status:** Accepted (status storage, visibility, and the edit view are superseded by ADR 0020 — see note below each affected section)
 
 ---
@@ -29,17 +29,15 @@ must be hidden from non-admin users.
 
 ### 1. Curation Status
 
-`CatalogItem` carries a `status` field (`CharField` with three `TextChoices` values:
-`uncurated`/`in_curation`/`curated`), defaulting to `uncurated` on ingestion. This field
-is retained, but **it is an ingestion-time default only** — it is set once when the item
-is created and never read or written by any curation flow after that. The authoritative,
-curation-specific status lives on a separate model, `CatalogCurationItem`, keyed on
-`(catalog, item)` — curation is per-catalog, not a single global value on the item. See
-**ADR 0020** for the full model definition, rationale, and migration/backfill approach.
+`CatalogItem` carries no curation status of its own. The authoritative curation status
+lives entirely on a separate model, `CatalogCurationItem`, keyed on `(catalog, item)` —
+curation is per-catalog, not a single global value on the item. See **ADR 0020** for the
+full model definition and rationale; a `CatalogCurationItem` row is created automatically,
+defaulting to `uncurated`, when an item is added to a catalog.
 
 | Value | Label | Meaning |
 |-------|-------|---------|
-| `uncurated` | Uncurated | Default on ingestion — not yet reviewed |
+| `uncurated` | Uncurated | Default when an item is added to a catalog — not yet reviewed |
 | `in_curation` | In Curation | Curator has begun reviewing |
 | `curated` | Curated | Approved and visible to all eligible users, in this catalog |
 
@@ -68,10 +66,10 @@ creates a new `CatalogItem` pointing to a new `EntityVersion` via the normal con
 ### 3. Visibility Filter
 
 `get_visible_catalog_items(user, kind, curated_only=True, catalog=None)` in
-`pipes/catalog/utils.py` filters to curated items via `CatalogCurationItem` (not a flat
-`CatalogItem.status` field — see ADR 0020 §3-4 for the per-catalog join, the `catalog=`
-parameter, and the orphan-item fallback). When `curated_only=False`, all statuses pass
-through — used exclusively by admin views.
+`pipes/catalog/utils.py` filters to curated items entirely via `CatalogCurationItem` —
+see ADR 0020 §3-4 for the per-catalog join, the `catalog=` parameter, and the visibility
+rule for an item that belongs to no catalog at all. When `curated_only=False`, all
+statuses pass through — used exclusively by admin views.
 
 Each calling view computes `is_admin` locally (as it does today) and passes
 `curated_only=not is_admin`. This keeps admin-check logic in the view layer.
@@ -105,7 +103,7 @@ rather than from this one.
 
 **Access:** `LoginRequiredMixin` + 403 if the user's role on the item is below Admin
 (level 5 — see ADR 0020 §1). The view resolves the item with `curated_only=False` so
-admins can open uncurated items.
+admins can open items that aren't yet curated.
 
 **GET:** Renders `catalog-item-edit.html` with the current `EntityVersion.metadata`
 pre-populated into form fields.
@@ -141,9 +139,16 @@ a field name. Recursion rule:
   as repeatable key/value rows (`dict_group` widget, `build_metadata_form_fields`'s
   `_describe_dict_group`) — a flat key/value dict can't cycle, so it has no `visited` check at
   all. Each existing key whose value is a string (or unset) is a real editable row (key input +
-  value input); a key whose existing value is anything else (bool, number, list, nested dict) is
-  shown as a disabled input but still removable, round-tripped verbatim through a hidden
-  JSON-encoded field so a save that doesn't touch that key can't silently coerce it to a string.
+  value input); a key whose existing value is a list of scalars (e.g.
+  `requirements.model_years: [2026, 2030, 2035, 2040, 2050]`) is also a real editable row, as a
+  single comma-separated text input (`row.is_list`, a hidden `<field>.<index>.__is_list__`
+  marker), reparsed on save and each item re-coerced int-then-float-else-string
+  (`_coerce_scalar_list`) — the one deliberate exception to "new/edited values are always plain
+  strings" below, since an *existing* list value already carries a definite element shape to
+  preserve, unlike a brand-new key typed from scratch. A key whose existing value is anything
+  else (bool, number, nested dict, or a list that isn't all-scalars) is shown as a disabled input
+  but still removable, round-tripped verbatim through a hidden JSON-encoded field so a save that
+  doesn't touch that key can't silently coerce it to a string.
   New keys are always added as plain strings — there's no type-guessing on save. An empty/unset
   dict field still renders its Add Entry control (same `<field>.__present__` /
   `<field>.<index>.__row__` marker convention as `list_group`, reusing the same JS in
@@ -256,11 +261,11 @@ non-admins on list views because there is no single item to resolve the role aga
 
 ## Consequences
 
-- `CatalogItem` carries a `status` CharField, used only as an ingestion-time default (and
-  as the visibility fallback for an item in no catalog at all) — see ADR 0020 §3 for where
-  the authoritative per-catalog status now lives (`CatalogCurationItem`)
+- `CatalogItem` carries no status field at all — curation status lives exclusively on
+  `CatalogCurationItem`, keyed per `(catalog, item)` (ADR 0020 §3)
 - `get_visible_catalog_items()` filters against `CatalogCurationItem`, with an optional
-  `catalog=` parameter for per-catalog vs. OR-across-catalogs semantics (ADR 0020 §4)
+  `catalog=` parameter for per-catalog vs. OR-across-catalogs semantics; an item in no
+  catalog at all is never visible under `curated_only=True` (ADR 0020 §4)
 - `CatalogItemEditView` is metadata-only; curation status is changed through
   `CatalogItemCurateView` at a catalog-scoped URL (ADR 0020 §5)
 - `EntityVersion.metadata` is intentionally mutable; curation edits update it in place without

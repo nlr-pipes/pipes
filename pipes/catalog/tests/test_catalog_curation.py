@@ -4,20 +4,20 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import AccessRole, UserResourceBinding
-from pipes.catalog.models import Catalog, CatalogItem
+from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
 from pipes.catalog.utils import get_visible_catalog_items
 from pipes.domain.models import Entity, EntityVersion
 from pipes.family.models import Family
 
 
-def make_item(name='test', status=CatalogItem.Status.UNCURATED, user=None):
+def make_item(name='test', user=None):
     e = Entity.objects.create(family='default', kind='catalog_model', name=name, created_by=user)
     ev = EntityVersion.objects.create(
         entity=e, version=1, is_current=True,
         metadata={'name': name, 'type': 'Capacity Expansion', 'description': 'desc',
                   'requirements': {}, 'other': {}},
     )
-    return CatalogItem.objects.create(entity=e, entity_version=ev, status=status, created_by=user)
+    return CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
 
 
 def make_public_catalog(items):
@@ -26,33 +26,23 @@ def make_public_catalog(items):
     return cat
 
 
-class CatalogItemStatusFieldTest(TestCase):
-
-    def test_default_status_is_uncurated(self):
-        e = Entity.objects.create(family='default', kind='catalog_model', name='x')
-        ev = EntityVersion.objects.create(entity=e, version=1, is_current=True, metadata={})
-        item = CatalogItem.objects.create(entity=e, entity_version=ev)
-        self.assertEqual(item.status, CatalogItem.Status.UNCURATED)
-
-    def test_can_set_in_curation(self):
-        item = make_item(status=CatalogItem.Status.IN_CURATION)
-        item.refresh_from_db()
-        self.assertEqual(item.status, CatalogItem.Status.IN_CURATION)
-
-    def test_can_set_curated(self):
-        item = make_item(status=CatalogItem.Status.CURATED)
-        item.refresh_from_db()
-        self.assertEqual(item.status, CatalogItem.Status.CURATED)
+def set_curation_status(catalog, item, status):
+    CatalogCurationItem.objects.update_or_create(
+        catalog=catalog, item=item, defaults={'status': status},
+    )
 
 
 class GetVisibleCatalogItemsCuratedOnlyTest(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user(username='viewer', password='pass')
-        self.curated = make_item('curated', status=CatalogItem.Status.CURATED)
-        self.pending = make_item('pending', status=CatalogItem.Status.UNCURATED)
-        self.in_curation = make_item('in_curation', status=CatalogItem.Status.IN_CURATION)
-        make_public_catalog([self.curated, self.pending, self.in_curation])
+        self.curated = make_item('curated')
+        self.pending = make_item('pending')
+        self.in_curation = make_item('in_curation')
+        catalog = make_public_catalog([self.curated, self.pending, self.in_curation])
+        set_curation_status(catalog, self.curated, CatalogCurationItem.Status.CURATED)
+        set_curation_status(catalog, self.in_curation, CatalogCurationItem.Status.IN_CURATION)
+        # self.pending stays at the default Uncurated status.
 
     def test_curated_only_true_hides_noncurated(self):
         qs = get_visible_catalog_items(self.user, 'catalog_model', curated_only=True)
@@ -86,6 +76,9 @@ class GetVisibleCatalogItemsCuratedOnlyTest(TestCase):
         """Non-admin authenticated users should only see curated items in CatalogBrowseView."""
         from django.urls import reverse
         catalog = make_public_catalog([self.curated, self.pending])
+        # Curation status is per-catalog — this is a new catalog, so re-set
+        # self.curated's status here rather than relying on setUp's catalog.
+        set_curation_status(catalog, self.curated, CatalogCurationItem.Status.CURATED)
         self.client.force_login(self.user)
         response = self.client.get(reverse('catalog_browse', kwargs={'pk': catalog.pk}))
         self.assertEqual(response.status_code, 200)
@@ -119,8 +112,7 @@ class CatalogItemEditViewTest(TestCase):
                       'other': {'license': 'open-source', 'build_number': 7}},
         )
         self.item = CatalogItem.objects.create(
-            entity=e, entity_version=self.ev,
-            status=CatalogItem.Status.UNCURATED, created_by=self.admin_user,
+            entity=e, entity_version=self.ev, created_by=self.admin_user,
         )
         cat = Catalog.objects.create(name='C', is_public=False, created_by=self.admin_user)
         cat.items.add(self.item)
@@ -228,6 +220,43 @@ class CatalogItemEditViewTest(TestCase):
         self.ev.refresh_from_db()
         self.assertEqual(self.ev.metadata['other'], {'license': 'open-source'})
 
+    def test_get_renders_dict_group_list_value_as_editable_comma_text(self):
+        """A dict_group key whose existing value is a list of scalars (e.g.
+        `requirements.model_years: [2026, 2030, ...]`) renders as an editable
+        comma-separated text input, not the disabled JSON round-trip used for
+        other non-string shapes."""
+        self.ev.metadata['requirements'] = {'model_years': [2026, 2030, 2035, 2040, 2050]}
+        self.ev.save(update_fields=['metadata'])
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.model_edit_url)
+        html = response.content.decode()
+        self.assertIn('name="requirements.0.key"', html)
+        self.assertIn('value="model_years"', html)
+        self.assertIn('value="2026, 2030, 2035, 2040, 2050"', html)
+        self.assertIn('name="requirements.0.__is_list__"', html)
+        self.assertNotIn('name="requirements.0.json_value"', html)
+
+    def test_post_edits_dict_group_list_value(self):
+        self.ev.metadata['requirements'] = {'model_years': [2026, 2030, 2035, 2040, 2050]}
+        self.ev.save(update_fields=['metadata'])
+        self.client.force_login(self.admin_user)
+        self.client.post(self.model_edit_url, {
+            'status': 'curated', 'note': '',
+            'name': 'test_model', 'catalog_schema': 'default_catalog_model',
+            'type': 'Capacity Expansion', 'description': 'old desc',
+            'other.__present__': '1',
+            'other.0.__row__': '1', 'other.0.key': 'license',
+            'other.0.__editable__': '1', 'other.0.value': 'open-source',
+            'other.1.__row__': '1', 'other.1.key': 'build_number',
+            'other.1.json_value': '7',
+            'requirements.__present__': '1',
+            'requirements.0.__row__': '1', 'requirements.0.key': 'model_years',
+            'requirements.0.__editable__': '1', 'requirements.0.__is_list__': '1',
+            'requirements.0.value': '2026, 2030, 2035, 2040, 2050, 2060',
+        })
+        self.ev.refresh_from_db()
+        self.assertEqual(self.ev.metadata['requirements'], {'model_years': [2026, 2030, 2035, 2040, 2050, 2060]})
+
     def test_post_dict_group_forged_present_without_marker_is_ignored(self):
         self.client.force_login(self.admin_user)
         post = {
@@ -309,8 +338,7 @@ class CatalogItemEditViewIfacSchemaTest(TestCase):
             },
         )
         self.item = CatalogItem.objects.create(
-            entity=e, entity_version=self.ev,
-            status=CatalogItem.Status.UNCURATED, created_by=self.admin_user,
+            entity=e, entity_version=self.ev, created_by=self.admin_user,
         )
         ct_entity = ContentType.objects.get_for_model(Entity)
         UserResourceBinding.objects.get_or_create(

@@ -18,7 +18,7 @@ class CatalogModelDetailView(LoginRequiredMixin, View):
         ).filter(pk=pk).first()
 
         if entry is None:
-            # Item not found in curated set — check if user is admin and item exists uncurated
+            # Item not found in curated set — check if user is admin and item exists but not yet curated
             qs_all = get_visible_catalog_items(request.user, 'catalog_model', curated_only=False)
             entry = get_object_or_404(
                 qs_all.select_related('entity', 'entity_version', 'created_by')

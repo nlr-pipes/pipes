@@ -7,7 +7,7 @@ from django.views import View
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership
 from pipes.access.utils import user_level_in_group
 from pipes.access.views.AccessGroupListView import (
-    _section_from_request, _group_list_url, _group_delete_url,
+    _section_from_request, _group_list_url, _group_delete_url, _group_update_url,
 )
 
 
@@ -32,6 +32,7 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
             'can_edit_roles': level >= 5,
             'group_list_url': _group_list_url(section),
             'group_delete_url': _group_delete_url(section, group.pk),
+            'group_update_url': _group_update_url(section, group.pk),
         }
 
     def get(self, request, pk, *args, **kwargs):

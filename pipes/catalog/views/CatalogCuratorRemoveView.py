@@ -6,11 +6,14 @@ from django.views import View
 from pipes.access.models import GroupMembership
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import Catalog
-from pipes.catalog.utils import get_or_create_curator_group
+from pipes.catalog.utils import curator_scope_context, find_curator_group
+
+_ADD_URL = 'catalog_curator_add'
+_REMOVE_URL = 'catalog_curator_remove'
 
 
 class CatalogCuratorRemoveView(LoginRequiredMixin, View):
-    """Catalog Admin revokes a user's Curator role on this catalog.
+    """Catalog Admin revokes a user's catalog-wide Curator role.
 
     Same narrow permission carve-out as CatalogCuratorAddView — see ADR 0020 §2.
     """
@@ -20,11 +23,11 @@ class CatalogCuratorRemoveView(LoginRequiredMixin, View):
         if not request.user.is_superuser and not user_has_role_on_object(request.user, catalog, min_level=5):
             return HttpResponseForbidden()
 
-        curator_group = get_or_create_curator_group(catalog)
-        GroupMembership.objects.filter(user_id=uid, group=curator_group).delete()
+        # Read-only lookup — removing a member can never need to create the
+        # group; if it doesn't exist yet there's nothing to remove.
+        curator_group = find_curator_group(catalog)
+        if curator_group is not None:
+            GroupMembership.objects.filter(user_id=uid, group=curator_group).delete()
 
-        members = curator_group.memberships.select_related('user').order_by('user__email')
-        return render(request, 'partials/curators.html', {
-            'catalog': catalog,
-            'curator_members': members,
-        })
+        ctx = curator_scope_context(curator_group, _ADD_URL, _REMOVE_URL, [catalog.pk])
+        return render(request, 'partials/curator-scope.html', ctx)

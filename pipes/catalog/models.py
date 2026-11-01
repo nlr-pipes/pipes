@@ -5,11 +5,6 @@ from pipes.comments.models import Comment
 
 
 class CatalogItem(models.Model):
-    class Status(models.TextChoices):
-        UNCURATED   = 'uncurated',   'Uncurated'
-        IN_CURATION = 'in_curation', 'In Curation'
-        CURATED     = 'curated',     'Curated'
-
     entity = models.ForeignKey(
         'domain.Entity',
         on_delete=models.CASCADE,
@@ -21,12 +16,6 @@ class CatalogItem(models.Model):
         on_delete=models.PROTECT,
         related_name='catalog_items',
         verbose_name='Entity Version',
-    )
-    status = models.CharField(
-        max_length=20,
-        choices=Status.choices,
-        default=Status.UNCURATED,
-        verbose_name='Status',
     )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='Created At')
     created_by = models.ForeignKey(
@@ -110,11 +99,10 @@ class CatalogGroup(models.Model):
 class CatalogCurationItem(models.Model):
     """Per-catalog curation status for a CatalogItem (see ADR 0020).
 
-    CatalogItem.status/note remain on the item as ingestion-time defaults
-    only; the authoritative, catalog-specific curation state lives here, one
-    row per (catalog, item) pair, so curating an item in one catalog never
-    affects its status in another catalog that happens to contain the same
-    item.
+    CatalogItem carries no curation state of its own — the authoritative,
+    catalog-specific curation state lives here, one row per (catalog, item)
+    pair, so curating an item in one catalog never affects its status in
+    another catalog that happens to contain the same item.
     """
     class Status(models.TextChoices):
         UNCURATED   = 'uncurated',   'Uncurated'

@@ -173,6 +173,70 @@ class AccessGroupDeleteViewTest(TestCase):
         self.assertEqual(self.client.post(reverse('access_group_delete', args=[self.group.pk])).status_code, 403)
 
 
+class AccessGroupUpdateViewTest(TestCase):
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        self.viewer_role = make_role('Viewer', 1)
+        self.owner = User.objects.create_user(username='owner3', password='pass')
+        self.viewer_member = User.objects.create_user(username='viewer_member', password='pass')
+        self.outsider = User.objects.create_user(username='outsider3', password='pass')
+        self.group = make_group('GRP3', self.owner, self.admin_role)
+        GroupMembership.objects.create(user=self.viewer_member, group=self.group, role=self.viewer_role)
+
+    def test_owner_can_get_edit_form(self):
+        self.client.force_login(self.owner)
+        resp = self.client.get(reverse('access_group_update', args=[self.group.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context['name'], 'GRP3')
+
+    def test_owner_can_update_name_and_description(self):
+        self.client.force_login(self.owner)
+        resp = self.client.post(
+            reverse('access_group_update', args=[self.group.pk]),
+            {'name': 'Renamed Group', 'description': 'New description'},
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.name, 'Renamed Group')
+        self.assertEqual(self.group.description, 'New description')
+
+    def test_post_missing_name_rerenders_form_without_saving(self):
+        self.client.force_login(self.owner)
+        resp = self.client.post(
+            reverse('access_group_update', args=[self.group.pk]),
+            {'name': '', 'description': 'whatever'},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'required')
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.name, 'GRP3')
+
+    def test_viewer_level_member_gets_403(self):
+        self.client.force_login(self.viewer_member)
+        resp = self.client.get(reverse('access_group_update', args=[self.group.pk]))
+        self.assertEqual(resp.status_code, 403)
+
+    def test_non_member_gets_403(self):
+        self.client.force_login(self.outsider)
+        resp = self.client.post(
+            reverse('access_group_update', args=[self.group.pk]),
+            {'name': 'Hijacked', 'description': ''},
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.name, 'GRP3')
+
+    def test_unauthenticated_redirects(self):
+        resp = self.client.get(reverse('access_group_update', args=[self.group.pk]))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn('/account/login/', resp['Location'])
+
+    def test_edit_link_shown_in_detail_page_actions_dropdown(self):
+        self.client.force_login(self.owner)
+        resp = self.client.get(reverse('access_group_detail', args=[self.group.pk]))
+        self.assertContains(resp, reverse('access_group_update', args=[self.group.pk]))
+
+
 def make_project(name, user=None):
     e = Entity.objects.create(family='default', kind='project', name=name, created_by=user)
     EntityVersion.objects.create(

@@ -24,8 +24,7 @@ def make_catalog_dataset(name, data_format='parquet', user=None):
             'version': '1.0',
         },
     )
-    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user,
-                                      status=CatalogItem.Status.CURATED)
+    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
     return e, ev, item
 
 
@@ -33,8 +32,8 @@ def make_public_catalog(items):
     cat = Catalog.objects.create(name='Public', is_public=True)
     cat.items.set(items)
     for item in items:
-        CatalogCurationItem.objects.get_or_create(
-            catalog=cat, item=item, defaults={'status': item.status},
+        CatalogCurationItem.objects.update_or_create(
+            catalog=cat, item=item, defaults={'status': CatalogCurationItem.Status.CURATED},
         )
     return cat
 
@@ -95,7 +94,10 @@ class CatalogDatasetListViewTest(TestCase):
         self.assertEqual(response.context['filtered_count'], 1)
         self.assertEqual(response.context['total_count'], 2)
 
-    def test_user_sees_private_item_via_entity_binding(self):
+    def test_unlisted_item_not_visible_even_via_entity_binding(self):
+        """An item in no Catalog has no CatalogCurationItem row to be curated
+        in, so curated_only=True excludes it entirely — even for a user with
+        an entity-level binding on it."""
         e, _, item = make_catalog_dataset('private_ds', user=self.user)
         ct = ContentType.objects.get_for_model(Entity)
         UserResourceBinding.objects.create(
@@ -105,7 +107,7 @@ class CatalogDatasetListViewTest(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(self.url)
         pks = [entry.pk for entry in response.context['entries']]
-        self.assertIn(item.pk, pks)
+        self.assertNotIn(item.pk, pks)
 
     def test_alphabetical_sort(self):
         _, _, z = make_catalog_dataset('zebra')

@@ -49,6 +49,15 @@ def _group_delete_url(section, pk):
     return reverse('access_group_delete', args=[pk])
 
 
+def _group_update_url(section, pk):
+    from django.urls import reverse
+    if section == 'myspace':
+        return reverse('myspace_access_group_update', args=[pk])
+    if section == 'catalog':
+        return reverse('catalog_access_group_update', args=[pk])
+    return reverse('access_group_update', args=[pk])
+
+
 class AccessGroupListView(LoginRequiredMixin, ListView):
     model = AccessGroup
     template_name = 'access-group-list.html'

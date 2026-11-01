@@ -41,7 +41,7 @@ class CatalogItemSlimSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CatalogItem
-        fields = ['id', 'kind', 'family', 'name', 'description', 'status', 'created_at']
+        fields = ['id', 'kind', 'family', 'name', 'description', 'created_at']
 
     def get_name(self, obj):
         return obj.entity_version.metadata.get('name', '')

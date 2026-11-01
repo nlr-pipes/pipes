@@ -25,6 +25,10 @@ from .views import (
     CatalogCommentEditView,
     CatalogCuratorAddView,
     CatalogCuratorRemoveView,
+    CatalogGroupCuratorAddView,
+    CatalogGroupCuratorRemoveView,
+    CatalogUngroupedCuratorAddView,
+    CatalogUngroupedCuratorRemoveView,
     CatalogItemCurateView,
     CatalogCurationView,
 )
@@ -68,5 +72,9 @@ urlpatterns = [
     path('catalogs/<int:pk>/curation/', CatalogCurationView.as_view(), name='catalog_curation'),
     path('catalogs/<int:pk>/curators/add/', CatalogCuratorAddView.as_view(), name='catalog_curator_add'),
     path('catalogs/<int:pk>/curators/<int:uid>/remove/', CatalogCuratorRemoveView.as_view(), name='catalog_curator_remove'),
+    path('catalogs/<int:pk>/groups/<int:cgid>/curators/add/', CatalogGroupCuratorAddView.as_view(), name='catalog_group_curator_add'),
+    path('catalogs/<int:pk>/groups/<int:cgid>/curators/<int:uid>/remove/', CatalogGroupCuratorRemoveView.as_view(), name='catalog_group_curator_remove'),
+    path('catalogs/<int:pk>/ungrouped-curators/add/', CatalogUngroupedCuratorAddView.as_view(), name='catalog_ungrouped_curator_add'),
+    path('catalogs/<int:pk>/ungrouped-curators/<int:uid>/remove/', CatalogUngroupedCuratorRemoveView.as_view(), name='catalog_ungrouped_curator_remove'),
     path('catalogs/<int:catalog_pk>/items/<int:pk>/curate/', CatalogItemCurateView.as_view(), name='catalog_item_curate'),
 ]

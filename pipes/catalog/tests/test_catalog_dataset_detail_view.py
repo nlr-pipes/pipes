@@ -19,8 +19,7 @@ def make_catalog_dataset_entry(name, user=None):
         entity=e, version=1, is_current=True,
         metadata={'name': name, 'description': 'desc', 'data_format': 'parquet', 'version': '1.0'},
     )
-    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user,
-                                      status=CatalogItem.Status.CURATED)
+    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
     return e, ev, item
 
 
@@ -28,8 +27,8 @@ def make_public_catalog(items, user=None):
     cat = Catalog.objects.create(name='Public', is_public=True, created_by=user)
     cat.items.set(items)
     for item in items:
-        CatalogCurationItem.objects.get_or_create(
-            catalog=cat, item=item, defaults={'status': item.status},
+        CatalogCurationItem.objects.update_or_create(
+            catalog=cat, item=item, defaults={'status': CatalogCurationItem.Status.CURATED},
         )
     return cat
 

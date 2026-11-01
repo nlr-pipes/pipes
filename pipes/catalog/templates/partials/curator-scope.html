@@ -5,7 +5,7 @@
   {% endif %}
 
   <h6 class="small fw-semibold text-uppercase text-muted mb-2">Curators</h6>
-  {% if curator_members %}
+  {% if curator_members or extra_curators %}
   <ul class="list-unstyled mb-3">
     {% for membership in curator_members %}
     <li class="d-flex justify-content-between align-items-center mb-1 small">
@@ -13,7 +13,7 @@
         {{ membership.user.get_full_name|default:membership.user.email }}
         <span class="text-muted">({{ membership.user.email }})</span>
       </span>
-      <form hx-post="{% url 'catalog_curator_remove' catalog.pk membership.user.pk %}"
+      <form hx-post="{{ membership.remove_url }}"
             hx-target="closest .curators-panel"
             hx-swap="outerHTML">
         {% csrf_token %}
@@ -21,6 +21,15 @@
           <i class="fa-solid fa-xmark"></i>
         </button>
       </form>
+    </li>
+    {% endfor %}
+    {% for membership in extra_curators %}
+    <li class="d-flex justify-content-between align-items-center mb-1 small text-muted">
+      <span>
+        {{ membership.user.get_full_name|default:membership.user.email }}
+        <span>({{ membership.user.email }})</span>
+      </span>
+      <span class="badge rounded-pill text-bg-secondary" style="font-size:0.6rem;">Catalog-wide</span>
     </li>
     {% endfor %}
   </ul>
@@ -31,7 +40,7 @@
   <hr class="my-3">
 
   <h6 class="small fw-semibold text-uppercase text-muted mb-2">Add a Curator</h6>
-  <form hx-post="{% url 'catalog_curator_add' catalog.pk %}"
+  <form hx-post="{{ add_url }}"
         hx-target="closest .curators-panel"
         hx-swap="outerHTML"
         class="mb-0">

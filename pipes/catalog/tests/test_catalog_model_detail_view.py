@@ -20,8 +20,7 @@ def make_catalog_model_entry(name, user=None):
         metadata={'name': name, 'type': 'Capacity Expansion', 'description': 'desc',
                   'requirements': {}, 'other': {}},
     )
-    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user,
-                                      status=CatalogItem.Status.CURATED)
+    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
     return e, ev, item
 
 
@@ -29,8 +28,8 @@ def make_public_catalog(items, user=None):
     cat = Catalog.objects.create(name='Public', is_public=True, created_by=user)
     cat.items.set(items)
     for item in items:
-        CatalogCurationItem.objects.get_or_create(
-            catalog=cat, item=item, defaults={'status': item.status},
+        CatalogCurationItem.objects.update_or_create(
+            catalog=cat, item=item, defaults={'status': CatalogCurationItem.Status.CURATED},
         )
     return cat
 

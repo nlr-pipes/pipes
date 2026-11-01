@@ -6,6 +6,7 @@ from .views import (
     AccessGroupListView,
     AccessGroupCreateView,
     AccessGroupDetailView,
+    AccessGroupUpdateView,
     AccessGroupDeleteView,
     AccessGroupMemberRoleUpdateView,
     UserSearchView,
@@ -29,6 +30,7 @@ urlpatterns = [
     path('settings/groups/', AccessGroupListView.as_view(), name='access_group_list'),
     path('settings/groups/create/', AccessGroupCreateView.as_view(), name='access_group_create'),
     path('settings/groups/<int:pk>/', AccessGroupDetailView.as_view(), name='access_group_detail'),
+    path('settings/groups/<int:pk>/edit/', AccessGroupUpdateView.as_view(), name='access_group_update'),
     path('settings/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='access_group_delete'),
 
     # MySpace-scoped Settings
@@ -36,6 +38,7 @@ urlpatterns = [
     path('myspace/groups/', AccessGroupListView.as_view(), name='myspace_access_group_list'),
     path('myspace/groups/create/', AccessGroupCreateView.as_view(), name='myspace_access_group_create'),
     path('myspace/groups/<int:pk>/', AccessGroupDetailView.as_view(), name='myspace_access_group_detail'),
+    path('myspace/groups/<int:pk>/edit/', AccessGroupUpdateView.as_view(), name='myspace_access_group_update'),
     path('myspace/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='myspace_access_group_delete'),
 
     # Catalog-scoped Settings
@@ -43,6 +46,7 @@ urlpatterns = [
     path('catalog/groups/', AccessGroupListView.as_view(), name='catalog_access_group_list'),
     path('catalog/groups/create/', AccessGroupCreateView.as_view(), name='catalog_access_group_create'),
     path('catalog/groups/<int:pk>/', AccessGroupDetailView.as_view(), name='catalog_access_group_detail'),
+    path('catalog/groups/<int:pk>/edit/', AccessGroupUpdateView.as_view(), name='catalog_access_group_update'),
     path('catalog/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='catalog_access_group_delete'),
 
     # Section-agnostic sub-routes (HTMX member management — no section context needed)

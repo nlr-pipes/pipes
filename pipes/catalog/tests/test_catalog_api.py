@@ -1,18 +1,25 @@
 from django.contrib.auth.models import User
 from rest_framework.test import APITestCase
-from pipes.catalog.models import Catalog, CatalogItem
+from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
 from pipes.catalog.serializers import CatalogItemSlimSerializer, CatalogItemFullSerializer, CatalogListSerializer, CatalogDetailSerializer, CatalogGroupSerializer
 from pipes.domain.models import Entity, EntityVersion
 
 
-def make_catalog_item(kind='catalog_model', status='curated', user=None, name='Test Model', description='A description'):
+def make_catalog_item(kind='catalog_model', user=None, name='Test Model', description='A description'):
     e = Entity.objects.create(family='default', kind=kind, name=name, created_by=user)
     ev = EntityVersion.objects.create(
         entity=e, version=1, is_current=True,
         metadata={'name': name, 'description': description, 'extra': 'field'},
     )
-    return CatalogItem.objects.create(
-        entity=e, entity_version=ev, status=status, created_by=user,
+    return CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
+
+
+def set_curation_status(catalog, item, status):
+    """Curation status is per-(catalog, item) — see ADR 0020. Tests that need
+    an item visible under curated_only=True must set it explicitly; a freshly
+    added item defaults to Uncurated."""
+    CatalogCurationItem.objects.update_or_create(
+        catalog=catalog, item=item, defaults={'status': status},
     )
 
 
@@ -29,7 +36,6 @@ class CatalogItemSlimSerializerTest(APITestCase):
         self.assertIn('family', data)
         self.assertIn('name', data)
         self.assertIn('description', data)
-        self.assertIn('status', data)
         self.assertIn('created_at', data)
 
     def test_slim_no_metadata(self):
@@ -161,6 +167,7 @@ class CatalogItemListAPITest(APITestCase):
         self.catalog = make_catalog('Public Catalog', is_public=True, user=self.user)
         self.item = make_catalog_item(user=self.user)
         self.catalog.items.add(self.item)
+        set_curation_status(self.catalog, self.item, CatalogCurationItem.Status.CURATED)
         self.url = '/api/catalog/items/'
 
     def test_authenticated_gets_curated_items(self):
@@ -197,8 +204,8 @@ class CatalogItemListAPITest(APITestCase):
         self.assertIn('metadata', response.data[0])
 
     def test_non_admin_cannot_see_uncurated(self):
-        uncurated = make_catalog_item(status='uncurated', user=self.user, name='Hidden')
-        self.catalog.items.add(uncurated)
+        uncurated = make_catalog_item(user=self.user, name='Hidden')
+        self.catalog.items.add(uncurated)  # defaults to Uncurated
         self.client.force_authenticate(user=self.user)
         response = self.client.get(self.url)
         ids = [i['id'] for i in response.data]
@@ -206,8 +213,8 @@ class CatalogItemListAPITest(APITestCase):
 
     def test_superuser_can_filter_by_status(self):
         su = User.objects.create_superuser(username='su', password='pass', email='su@x.com')
-        uncurated = make_catalog_item(status='uncurated', user=self.user, name='Hidden')
-        self.catalog.items.add(uncurated)
+        uncurated = make_catalog_item(user=self.user, name='Hidden')
+        self.catalog.items.add(uncurated)  # defaults to Uncurated
         self.client.force_authenticate(user=su)
         response = self.client.get(self.url + '?status=uncurated')
         ids = [i['id'] for i in response.data]
@@ -226,6 +233,7 @@ class CatalogItemDetailAPITest(APITestCase):
         self.catalog = make_catalog('Public Catalog', is_public=True, user=self.user)
         self.item = make_catalog_item(user=self.user)
         self.catalog.items.add(self.item)
+        set_curation_status(self.catalog, self.item, CatalogCurationItem.Status.CURATED)
 
     def _url(self, pk):
         return f'/api/catalog/items/{pk}/'
@@ -348,6 +356,7 @@ class CatalogItemsAPITest(APITestCase):
         self.catalog = make_catalog('Public', is_public=True, user=self.user)
         self.item = make_catalog_item(user=self.user)
         self.catalog.items.add(self.item)
+        set_curation_status(self.catalog, self.item, CatalogCurationItem.Status.CURATED)
 
     def _url(self, pk):
         return f'/api/catalogs/{pk}/items/'
@@ -407,13 +416,17 @@ class AnonymousAccessPermissionTest(APITestCase):
         self.public_catalog = make_catalog('Public', is_public=True, user=self.owner)
         self.private_catalog = make_catalog('Private', is_public=False, user=self.owner)
 
-        self.curated = make_catalog_item(status='curated', user=self.owner, name='Curated')
-        self.in_curation = make_catalog_item(status='in_curation', user=self.owner, name='InCuration')
-        self.uncurated = make_catalog_item(status='uncurated', user=self.owner, name='Uncurated')
+        self.curated = make_catalog_item(user=self.owner, name='Curated')
+        self.in_curation = make_catalog_item(user=self.owner, name='InCuration')
+        self.uncurated = make_catalog_item(user=self.owner, name='Uncurated')
         self.public_catalog.items.add(self.curated, self.in_curation, self.uncurated)
+        set_curation_status(self.public_catalog, self.curated, CatalogCurationItem.Status.CURATED)
+        set_curation_status(self.public_catalog, self.in_curation, CatalogCurationItem.Status.IN_CURATION)
+        # self.uncurated stays at the default Uncurated status.
 
-        self.private_curated = make_catalog_item(status='curated', user=self.owner, name='PrivCurated')
+        self.private_curated = make_catalog_item(user=self.owner, name='PrivCurated')
         self.private_catalog.items.add(self.private_curated)
+        set_curation_status(self.private_catalog, self.private_curated, CatalogCurationItem.Status.CURATED)
 
     # --- /api/catalog/items/<pk>/ ---
 
@@ -469,6 +482,7 @@ class CatalogDetailItemGroupFieldTest(APITestCase):
         self.item = make_catalog_item(user=self.user)
         self.catalog.items.add(self.item)
         self.group.items.add(self.item)
+        set_curation_status(self.catalog, self.item, CatalogCurationItem.Status.CURATED)
 
     def _url(self, pk):
         return f'/api/catalogs/{pk}/items/'

@@ -81,7 +81,7 @@ class GetProjectDetailToolTest(TestCase):
         self.assertIn('Run 1', result)
 
 
-from pipes.catalog.models import Catalog, CatalogItem
+from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
 
 
 class SearchCatalogToolTest(TestCase):
@@ -93,9 +93,12 @@ class SearchCatalogToolTest(TestCase):
         self.item = CatalogItem.objects.create(
             entity=self.entity,
             entity_version=self.entity.current_version,
-            status='curated',
         )
         self.catalog.items.add(self.item)
+        CatalogCurationItem.objects.update_or_create(
+            catalog=self.catalog, item=self.item,
+            defaults={'status': CatalogCurationItem.Status.CURATED},
+        )
 
     def test_returns_curated_item(self):
         from pipes.assistant.tools.catalog import search_catalog

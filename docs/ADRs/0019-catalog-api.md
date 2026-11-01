@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Created:** 2026-08-07
-**Updated:** 2026-08-17
+**Updated:** 2026-08-17, 2026-10-30
 
 ---
 
@@ -71,11 +71,10 @@ No pagination — the catalog is expected to remain small (dozens to low hundred
   "family": "default",
   "name": "NEMS Model",
   "description": "National Energy Modeling System",
-  "status": "curated",
   "created_at": "2026-01-15T10:30:00Z"
 }
 ```
-`name` and `description` are extracted from `EntityVersion.metadata`. `family` comes from `Entity.family`.
+`name` and `description` are extracted from `EntityVersion.metadata`. `family` comes from `Entity.family`. There is no `status` field — curation status is per-catalog (ADR 0020), not a single value on the item; use `?status=` on `GET /api/catalogs/<pk>/items/` to filter within one catalog's context instead (see Query params below).
 
 **Full item (detail endpoint, or list with `?full=true`):**
 ```json
@@ -85,7 +84,6 @@ No pagination — the catalog is expected to remain small (dozens to low hundred
   "family": "default",
   "name": "NEMS Model",
   "description": "National Energy Modeling System",
-  "status": "curated",
   "note": "Reviewed and curated by energy team.",
   "created_at": "2026-01-15T10:30:00Z",
   "catalogs": [
@@ -134,13 +132,13 @@ No pagination — the catalog is expected to remain small (dozens to low hundred
   "items": [
     {
       "id": 42, "kind": "catalog_model", "family": "default",
-      "name": "NEMS Model", "description": "...", "status": "curated",
+      "name": "NEMS Model", "description": "...",
       "created_at": "...",
       "group": {"id": 7, "name": "Optimization Models", "description": "", "order": 1}
     },
     {
       "id": 99, "kind": "catalog_dataset", "family": "default",
-      "name": "Load Data", "description": "...", "status": "curated",
+      "name": "Load Data", "description": "...",
       "created_at": "...",
       "group": null
     }

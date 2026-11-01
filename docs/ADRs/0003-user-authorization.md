@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21
+**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31
 **Status:** Accepted
 
 ---
@@ -272,6 +272,15 @@ group object). Even-numbered groups are striped (`#f8f9fa`).
 Groups where the user holds Admin (level 5) display a **Manage** button. Non-admin members
 see the group in the list but the detail page is read-only.
 
+#### Editing a Group (`AccessGroupUpdateView`)
+
+The group detail page's Actions dropdown (Admin/level-5 members only, same gate as
+add/remove member) has an **Edit Group** item above the Danger Zone, linking to
+`/access/groups/<pk>/edit/` (section-aware: `/myspace/groups/<pk>/edit/`,
+`/catalog/groups/<pk>/edit/`). A plain name/description form (same shape as
+`access-group-create.html`) — saves and redirects back to the detail page; a blank name
+re-renders the form with an error, same validation as group creation.
+
 Context from `AccessGroupListView.get_context_data`: `manageable_group_ids` (set of PKs),
 `group.my_role` (role name string), `group.all_members` (list of `GroupMembership` objects).
 
@@ -307,6 +316,7 @@ All access pages use `Settings` as the root breadcrumb (links to `access_group_l
 | My Groups list | `Settings / My Groups` |
 | Group detail | `Settings / My Groups / Group(<name>)` |
 | New Group | `Settings / My Groups / New Group` |
+| Edit Group | `Settings / My Groups / Group(<name>) / Edit` |
 | Delete Group | `Settings / My Groups / Group(<name>) / Delete` |
 | My Roles | `Settings / My Roles` |
 

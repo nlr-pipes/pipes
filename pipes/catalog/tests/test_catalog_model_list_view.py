@@ -26,8 +26,7 @@ def make_catalog_model(name, type_val='Capacity Expansion', user=None):
             'other': {},
         },
     )
-    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user,
-                                      status=CatalogItem.Status.CURATED)
+    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
     return e, ev, item
 
 
@@ -35,8 +34,8 @@ def make_public_catalog(items):
     cat = Catalog.objects.create(name='Public', is_public=True)
     cat.items.set(items)
     for item in items:
-        CatalogCurationItem.objects.get_or_create(
-            catalog=cat, item=item, defaults={'status': item.status},
+        CatalogCurationItem.objects.update_or_create(
+            catalog=cat, item=item, defaults={'status': CatalogCurationItem.Status.CURATED},
         )
     return cat
 
@@ -97,7 +96,10 @@ class CatalogModelListViewTest(TestCase):
         names = [e.entity_version.metadata['name'] for e in response.context['entries']]
         self.assertEqual(names, sorted(names, key=str.lower))
 
-    def test_user_sees_private_item_via_entity_binding(self):
+    def test_unlisted_item_not_visible_even_via_entity_binding(self):
+        """An item in no Catalog has no CatalogCurationItem row to be curated
+        in, so curated_only=True excludes it entirely — even for a user with
+        an entity-level binding on it."""
         e, _, item = make_catalog_model('private_m', user=self.user)
         ct = ContentType.objects.get_for_model(Entity)
         UserResourceBinding.objects.create(
@@ -107,7 +109,7 @@ class CatalogModelListViewTest(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(self.url)
         pks = [entry.pk for entry in response.context['entries']]
-        self.assertIn(item.pk, pks)
+        self.assertNotIn(item.pk, pks)
 
     def test_filtered_count_reflects_filter(self):
         _, _, m1 = make_catalog_model('m1', type_val='Capacity Expansion')

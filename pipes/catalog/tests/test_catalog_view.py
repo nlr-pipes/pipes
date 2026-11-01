@@ -28,7 +28,6 @@ def make_catalog_entity(kind, name, user=None):
 def make_item(entity, entity_version, user=None):
     return CatalogItem.objects.create(
         entity=entity, entity_version=entity_version, created_by=user,
-        status=CatalogItem.Status.CURATED,
     )
 
 
@@ -37,8 +36,8 @@ def make_catalog(name, is_public=False, items=None, user=None):
     if items:
         cat.items.set(items)
         for item in items:
-            CatalogCurationItem.objects.get_or_create(
-                catalog=cat, item=item, defaults={'status': item.status},
+            CatalogCurationItem.objects.update_or_create(
+                catalog=cat, item=item, defaults={'status': CatalogCurationItem.Status.CURATED},
             )
     return cat
 
@@ -119,7 +118,10 @@ class CatalogViewTest(TestCase):
         pks = [i.pk for i in response.context['recent_catalog_models']]
         self.assertIn(item.pk, pks)
 
-    def test_user_sees_own_unlisted_item_via_entity_binding(self):
+    def test_unlisted_item_not_visible_even_via_entity_binding(self):
+        """An item in no Catalog has no CatalogCurationItem row to be curated
+        in, so curated_only=True excludes it entirely — even for its own
+        publisher, who would otherwise see it via entity-level binding."""
         e, ev = make_catalog_entity('catalog_model', 'mine')
         item = make_item(e, ev, user=self.user)  # no catalog
         ct = ContentType.objects.get_for_model(Entity)
@@ -130,7 +132,7 @@ class CatalogViewTest(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(self.url)
         pks = [i.pk for i in response.context['recent_catalog_models']]
-        self.assertIn(item.pk, pks)
+        self.assertNotIn(item.pk, pks)
 
     def test_user_cannot_see_unlisted_item_without_binding(self):
         e, ev = make_catalog_entity('catalog_model', 'hidden')

@@ -130,23 +130,37 @@ def _describe_nested_group(nested_class, value, post_name, visited):
     return children
 
 
+def _is_scalar(item):
+    return item is None or isinstance(item, (str, int, float, bool))
+
+
 def _describe_dict_group(name, value, post_name):
     """A field whose type is a plain `dict` with no fixed sub-schema (e.g.
     `other`, a nested model's own `misc`, or `requirements` under the
     default family) — editable as repeatable key/value rows, at any depth
     (there's nothing further to cap: a flat dict has no structure beyond
     its own keys). Each existing key becomes one row: a string value (or
-    unset) is a plain editable text row; any other value shape (bool,
-    number, list, nested dict/object) is shown read-only but still
-    removable, round-tripped verbatim via a hidden JSON-encoded input so a
-    save that doesn't touch this field can't silently corrupt it."""
+    unset) is a plain editable text row; a list of scalars (e.g.
+    `requirements.model_years: [2026, 2030, ...]`) is editable as a
+    comma-separated text row (`is_list`), reparsed and per-item
+    type-coerced (int, then float, else string) on save — this is the one
+    exception to "new/edited dict values are always plain strings" (see
+    module docstring), because an *existing* list value already carries a
+    definite element shape to preserve, unlike a brand-new key typed from
+    scratch. Any other value shape (nested dict/object, list of
+    dicts/objects) is shown read-only but still removable, round-tripped
+    verbatim via a hidden JSON-encoded input so a save that doesn't touch
+    this field can't silently corrupt it."""
     value = value if isinstance(value, dict) else {}
     rows = []
     for key, val in value.items():
         if val is None or isinstance(val, str):
-            rows.append({'key': key, 'editable': True, 'value': val or ''})
+            rows.append({'key': key, 'editable': True, 'is_list': False, 'value': val or ''})
+        elif isinstance(val, list) and all(_is_scalar(item) for item in val):
+            rows.append({'key': key, 'editable': True, 'is_list': True,
+                         'value': ', '.join('' if item is None else str(item) for item in val)})
         else:
-            rows.append({'key': key, 'editable': False, 'json_value': json.dumps(val)})
+            rows.append({'key': key, 'editable': False, 'is_list': False, 'json_value': json.dumps(val)})
     return {'name': name, 'post_name': post_name, 'widget': 'dict_group', 'rows': rows}
 
 
@@ -256,6 +270,25 @@ def build_metadata_form_fields(meta: dict, schema_class) -> dict:
         else:
             fields.append(descriptor)
     return {'identity': identity, 'fields': fields}
+
+
+def _coerce_scalar(text):
+    """Coerce one comma-split token to int, then float, else leave as a
+    (stripped) string — used for a dict_group row's list value, which (unlike
+    a brand-new key) has no declared schema type to follow, only whatever
+    shape the existing list already had."""
+    try:
+        return int(text)
+    except ValueError:
+        pass
+    try:
+        return float(text)
+    except ValueError:
+        return text
+
+
+def _coerce_scalar_list(raw_text):
+    return [_coerce_scalar(item.strip()) for item in raw_text.split(',') if item.strip()]
 
 
 def _coerce_list(raw_text, item_type):
@@ -387,7 +420,11 @@ def _read_field(descriptor, post_data, existing_value):
             if not key:
                 continue  # a blank-key row (e.g. an unfilled Add Row) contributes nothing
             is_editable = post_data.get(f'{name}.{index}.__editable__') is not None
-            if is_editable:
+            is_list = post_data.get(f'{name}.{index}.__is_list__') is not None
+            if is_editable and is_list:
+                raw = post_data.get(f'{name}.{index}.value', '')
+                new_dict[key] = _coerce_scalar_list(raw)
+            elif is_editable:
                 new_dict[key] = post_data.get(f'{name}.{index}.value', '').strip()
             else:
                 # Read-only row (existing non-string value) — round-tripped

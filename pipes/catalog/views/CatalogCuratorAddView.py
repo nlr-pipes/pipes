@@ -8,11 +8,15 @@ from django.views import View
 from pipes.access.models import AccessRole, GroupMembership
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import Catalog
-from pipes.catalog.utils import get_or_create_curator_group
+from pipes.catalog.utils import curator_scope_context, get_or_create_curator_group
+
+_ADD_URL = 'catalog_curator_add'
+_REMOVE_URL = 'catalog_curator_remove'
 
 
 class CatalogCuratorAddView(LoginRequiredMixin, View):
-    """Catalog Admin grants a user the Curator role on this catalog.
+    """Catalog Admin grants a user the catalog-wide Curator role — curates
+    every section of the catalog.
 
     Narrow permission carve-out (see ADR 0020 §2): membership of the
     catalog's dedicated curator group is managed by Catalog Admin, not by
@@ -47,13 +51,6 @@ class CatalogCuratorAddView(LoginRequiredMixin, View):
             if not created:
                 error = f'{user.email or user.username} is already a curator on this catalog.'
 
-        return render(request, 'partials/curators.html', self._context(catalog, error))
-
-    def _context(self, catalog, error=None):
         curator_group = get_or_create_curator_group(catalog)
-        members = curator_group.memberships.select_related('user').order_by('user__email')
-        return {
-            'catalog': catalog,
-            'curator_members': members,
-            'error': error,
-        }
+        ctx = curator_scope_context(curator_group, _ADD_URL, _REMOVE_URL, [catalog.pk], error=error)
+        return render(request, 'partials/curator-scope.html', ctx)

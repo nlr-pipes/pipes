@@ -106,10 +106,13 @@
   {% elif field.widget == 'dict_group' %}
     {% comment %}
       Repeatable key/value rows for a plain dict field with no fixed
-      sub-schema (e.g. `other`, a nested model's own `misc`). Unlike
-      list_group, a dict_group has no fixed per-row sub-fields, so each
-      row is just a key input + a value input (or, for an existing
-      non-string value, a read-only JSON-encoded round-trip) — see
+      sub-schema (e.g. `other`, a nested model's own `misc`, or a
+      requirements field like `model_years`). Unlike list_group, a
+      dict_group has no fixed per-row sub-fields, so each row is just a key
+      input + a value input — a comma-separated text input when the
+      existing value is a list of scalars (`row.is_list`), a plain text
+      input for a string/unset value, or (for any other existing value
+      shape) a read-only JSON-encoded round-trip — see
       pipes/catalog/static/js/metadata-form.js for Add Row / Remove Row.
     {% endcomment %}
     <input type="hidden" name="{{ field.post_name }}.__present__" value="1">
@@ -122,8 +125,14 @@
                  name="{{ field.post_name }}.{{ forloop.counter0 }}.key" value="{{ row.key }}" placeholder="Key">
           {% if row.editable %}
             <input type="hidden" name="{{ field.post_name }}.{{ forloop.counter0 }}.__editable__" value="1">
-            <input type="text" class="form-control form-control-sm" name="{{ field.post_name }}.{{ forloop.counter0 }}.value"
-                   value="{{ row.value }}" placeholder="Value">
+            {% if row.is_list %}
+              <input type="hidden" name="{{ field.post_name }}.{{ forloop.counter0 }}.__is_list__" value="1">
+              <input type="text" class="form-control form-control-sm" name="{{ field.post_name }}.{{ forloop.counter0 }}.value"
+                     value="{{ row.value }}" placeholder="Comma-separated values">
+            {% else %}
+              <input type="text" class="form-control form-control-sm" name="{{ field.post_name }}.{{ forloop.counter0 }}.value"
+                     value="{{ row.value }}" placeholder="Value">
+            {% endif %}
           {% else %}
             <input type="text" class="form-control form-control-sm" disabled value="{{ row.json_value }}">
             <input type="hidden" name="{{ field.post_name }}.{{ forloop.counter0 }}.json_value" value="{{ row.json_value }}">

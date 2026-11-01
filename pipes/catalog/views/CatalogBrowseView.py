@@ -5,7 +5,7 @@ from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem
-from pipes.catalog.utils import get_visible_catalogs, user_can_curate
+from pipes.catalog.utils import get_visible_catalogs, user_can_curate_any_scope
 
 
 class CatalogBrowseView(LoginRequiredMixin, View):
@@ -13,7 +13,7 @@ class CatalogBrowseView(LoginRequiredMixin, View):
     def get(self, request, pk):
         catalog = get_object_or_404(get_visible_catalogs(request.user), pk=pk)
         is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=5)
-        is_curator = is_admin or user_can_curate(request.user, catalog)
+        is_curator = is_admin or user_can_curate_any_scope(request.user, catalog)
 
         # Curation status is per-catalog (see ADR 0020) — filter against this
         # catalog's own CatalogCurationItem rows, not the global CatalogItem.status.

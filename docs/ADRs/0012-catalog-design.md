@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30
 **Status:** Accepted
 
 ---
@@ -314,9 +314,9 @@ Items in `Catalog.items` but in no `CatalogGroup` appear in an "Ungrouped" secti
 
 ### 11. Model and Dataset List Views
 
-`CatalogModelListView` at `/catalog/models/` — "Model Catalog" heading, list/grid toggle (default list), `?type=` server-side filter, `fa-cube` icon. List view columns: Name, Type badge, Status, Description, Created. Grid view: sharp-corner cards with status badge. `?q=` searches the full `entity_version.metadata` dict stringified (matches any field).
+`CatalogModelListView` at `/catalog/models/` — "Model Catalog" heading, list/grid toggle (default list), `?type=` server-side filter, `fa-cube` icon. List view columns: Name, Type badge, Description, Created — no Status column, since this page is catalog-agnostic and curation status is per-catalog (ADR 0020 §4). `?q=` searches the full `entity_version.metadata` dict stringified (matches any field).
 
-`CatalogDatasetListView` at `/catalog/datasets/` — "Dataset Catalog" heading, list/grid toggle (default list), `?format=` filter by `data_format`, green `fa-database` avatar. List view columns: Name, Format badge, Status, Description, Version, Created. `?q=` searches the full `entity_version.metadata` dict stringified (matches any field).
+`CatalogDatasetListView` at `/catalog/datasets/` — "Dataset Catalog" heading, list/grid toggle (default list), `?format=` filter by `data_format`, green `fa-database` avatar. List view columns: Name, Format badge, Description, Version, Created — no Status column, same reason. `?q=` searches the full `entity_version.metadata` dict stringified (matches any field).
 
 Both views use `get_visible_catalog_items(user, kind)` from `pipes/catalog/utils.py`. View mode preserved across filter, clear-filter, and empty-state navigation links.
 
@@ -535,20 +535,21 @@ rendered with `|safe` — all rendering goes through JavaScript `escapeHtml()` a
 ### 20. Curation Lifecycle
 
 See **ADR 0016** (`docs/ADRs/0016-catalog-curation.md`) and **ADR 0020**
-(`docs/ADRs/0020-catalog-curator-role.md`) for the full specification.
+(`docs/ADRs/0020-catalog-curator.md`) for the full specification.
 
-Curation status is per-catalog, tracked on `CatalogCurationItem` (keyed on
-`(catalog, item)`), not as a single global field on `CatalogItem`:
+Curation status is per-catalog, tracked exclusively on `CatalogCurationItem` (keyed on
+`(catalog, item)`). `CatalogItem` carries no status of its own — it is just the published
+record (entity, entity version, creator, note).
 
 | Value | Label | Meaning |
 |-------|-------|---------|
-| `uncurated` | Uncurated | Default on ingestion — not yet reviewed |
+| `uncurated` | Uncurated | Default when an item is added to a catalog — not yet reviewed |
 | `in_curation` | In Curation | Curator has begun reviewing |
 | `curated` | Curated | Approved and visible to all eligible users, in this catalog |
 
-`CatalogItem` still carries its own `status` field, but only as an ingestion-time default
-(copied into a new `CatalogCurationItem` row the first time the item is added to a
-catalog) and as the visibility fallback for an item that belongs to no catalog at all.
+An item that belongs to no `Catalog` at all has no `CatalogCurationItem` row and is never
+visible under curated-only visibility rules, even to its own publisher via an entity-level
+binding (ADR 0020 §4).
 
 **Curation role:** a dedicated **Curator** `AccessRole` (level 4, between Editor and
 Admin) grants the ability to change an item's status within a specific catalog — checked

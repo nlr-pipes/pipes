@@ -20,8 +20,7 @@ def _make_user(email, superuser=False):
 def _make_catalog_item(family, kind, name, user):
     entity = Entity.objects.create(family=family, kind=kind, name=name)
     ev = EntityVersion.objects.create(entity=entity, version=1, metadata={'name': name})
-    item = CatalogItem.objects.create(entity=entity, entity_version=ev, created_by=user,
-                                      status=CatalogItem.Status.CURATED)
+    item = CatalogItem.objects.create(entity=entity, entity_version=ev, created_by=user)
     return item
 
 

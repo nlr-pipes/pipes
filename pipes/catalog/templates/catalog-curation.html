@@ -30,7 +30,9 @@
   <div class="d-flex justify-content-between align-items-start mb-4">
     <div>
       <h4 class="mb-0 fw-semibold"><span class="text-muted fw-normal">[Curation]</span> {{ catalog.name }}</h4>
-      <p class="text-muted small mb-0">Manage curators and item curation status for this catalog.</p>
+      <p class="text-muted small mb-0">
+        Curation items are organized by section (catalog group). You only see sections you can curate.
+      </p>
     </div>
     <a href="{% url 'catalog_detail' catalog.pk %}" class="btn btn-sm btn-outline-secondary" style="font-size:0.82rem;">
       <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Back to Catalog
@@ -39,12 +41,36 @@
 
   <div class="row g-4">
 
-    {# Left column — item curation list #}
+    {# Left column — per-section curation item lists #}
     <div class="col-lg-8">
+      {% for section in sections %}
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-list-check me-2" style="color:#0079C2;"></i>Items</h6>
-          <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Pending items are listed first.</p>
+        <div class="card-header border-bottom d-flex justify-content-between align-items-start" style="background-color:#e8f4fb;">
+          <div>
+            <h6 class="mb-0 fw-semibold">
+              <i class="fa-solid {% if section.kind == 'ungrouped' %}fa-layer-group{% else %}fa-object-group{% endif %} me-2" style="color:#0079C2;"></i>
+              {{ section.label }}
+            </h6>
+            <div class="mt-1" style="font-size:0.75rem;">
+              {% if section.curator_members or section.extra_curators %}
+                <span class="text-muted me-1">Curators:</span>
+                {% for membership in section.curator_members %}
+                  <span class="badge rounded-pill text-bg-light border me-1">{{ membership.user.get_full_name|default:membership.user.email }}</span>
+                {% endfor %}
+                {% for membership in section.extra_curators %}
+                  <span class="badge rounded-pill text-bg-secondary me-1" title="Catalog-wide curator">{{ membership.user.get_full_name|default:membership.user.email }} <i class="fa-solid fa-globe fa-xs"></i></span>
+                {% endfor %}
+              {% else %}
+                <span class="text-muted">No curators assigned yet.</span>
+              {% endif %}
+            </div>
+          </div>
+          {% if is_admin %}
+          <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" style="font-size:0.75rem;"
+                  data-bs-toggle="modal" data-bs-target="#sectionCuratorsModal-{{ section.kind }}-{{ section.catalog_group.pk|default:'ungrouped' }}">
+            <i class="fa-solid fa-users fa-sm me-1"></i>Manage Curators
+          </button>
+          {% endif %}
         </div>
         <div class="card-body p-0">
           <div class="table-responsive">
@@ -58,7 +84,7 @@
                 </tr>
               </thead>
               <tbody>
-                {% for curation_item in curation_items %}
+                {% for curation_item in section.curation_items %}
                 {% with item=curation_item.item meta=curation_item.item.entity_version.metadata %}
                 <tr>
                   <td class="fw-medium">{{ meta.display_name|default:meta.name|default:item.entity.name }}</td>
@@ -76,7 +102,7 @@
                     {% endif %}
                   </td>
                   <td class="text-end">
-                    {% if is_curator %}
+                    {% if section.can_curate %}
                     <a href="{% url 'catalog_item_curate' catalog.pk item.pk %}" class="btn btn-sm btn-outline-secondary">
                       <i class="fa-solid fa-pen-to-square fa-sm"></i>
                     </a>
@@ -85,30 +111,90 @@
                 </tr>
                 {% endwith %}
                 {% empty %}
-                <tr><td colspan="4" class="text-muted small py-3">No items in this catalog yet.</td></tr>
+                <tr><td colspan="4" class="text-muted small py-3">No items in this section.</td></tr>
                 {% endfor %}
               </tbody>
             </table>
           </div>
         </div>
       </div>
+      {% endfor %}
     </div>
 
-    {# Right column — curator assignment (Admin-only) #}
+    {# Right column — catalog-wide curators #}
     <div class="col-lg-4">
       {% if is_admin %}
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-user-shield me-2" style="color:#0079C2;"></i>Curators</h6>
-          <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Users explicitly granted the Curator role on this catalog.</p>
+        <div class="card-header border-bottom d-flex justify-content-between align-items-center" style="background-color:#e8f4fb;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-user-shield me-2" style="color:#0079C2;"></i>Catalog-wide Curators</h6>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#catalogCuratorsModal">
+            <i class="fa-solid fa-users fa-sm me-1"></i>Manage
+          </button>
         </div>
         <div class="card-body">
-          {% include "partials/curators.html" with catalog=catalog curator_members=curator_members %}
+          <p class="text-muted mb-2" style="font-size:0.75rem;">Users granted Curator across ALL sections of this catalog.</p>
+          {% if curator_members %}
+            {% for membership in curator_members %}
+              <span class="badge rounded-pill text-bg-light border me-1 mb-1">{{ membership.user.get_full_name|default:membership.user.email }}</span>
+            {% endfor %}
+          {% else %}
+            <span class="text-muted small">No curators assigned yet.</span>
+          {% endif %}
         </div>
       </div>
       {% endif %}
     </div>
+
   </div>
 
 </div>
+
+{% if is_admin %}
+{# Catalog-wide curators modal #}
+<div class="modal fade" id="catalogCuratorsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold"><i class="fa-solid fa-users me-2"></i>Catalog-wide Curators</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        {% include "partials/curator-scope.html" with curator_members=curator_members add_url=catalog_curator_add_url %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{# Per-section curators modals #}
+{% for section in sections %}
+<div class="modal fade" id="sectionCuratorsModal-{{ section.kind }}-{{ section.catalog_group.pk|default:'ungrouped' }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold"><i class="fa-solid fa-users me-2"></i>Curators — {{ section.label }}</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="section-curators-{{ section.kind }}-{{ section.catalog_group.pk|default:'ungrouped' }}">
+        {% include "partials/curator-scope.html" with curator_members=section.curator_members extra_curators=section.extra_curators add_url=section.add_url %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+<script>
+  // Reload page when any curator-assignment modal closes after a change
+  document.querySelectorAll('#catalogCuratorsModal, [id^="sectionCuratorsModal-"]').forEach(function (modal) {
+    modal.addEventListener('hidden.bs.modal', function () {
+      if (this.dataset.changed === 'true') { window.location.reload(); }
+    });
+    modal.addEventListener('htmx:afterRequest', function () {
+      this.dataset.changed = 'true';
+    });
+    modal.addEventListener('collaboratorGranted', function () {
+      bootstrap.Modal.getInstance(this)?.hide();
+    });
+  });
+</script>
+{% endif %}
 {% endblock content %}
