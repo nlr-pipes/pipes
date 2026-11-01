@@ -4,13 +4,26 @@ from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
-from pipes.access.utils import get_user_role_on_object, user_has_role_on_object
+from pipes.access.utils import (
+    add_group_member,
+    create_and_bind_group,
+    get_user_role_on_object,
+    group_membership_change_blocked_by,
+    remove_group_member,
+    update_group_member_role,
+    user_has_role_on_object,
+)
+from pipes.catalog.models import Catalog
 from pipes.config.models import ConfigRecord
 
 
 def make_role(name, level):
     role, _ = AccessRole.objects.get_or_create(name=name, defaults={'level': level})
     return role
+
+
+def make_catalog(name, user=None):
+    return Catalog.objects.create(name=name, created_by=user)
 
 
 class GetUserRoleTest(TestCase):
@@ -79,3 +92,197 @@ class GetUserRoleTest(TestCase):
             user=self.user, content_type=self.ct, object_id=self.record.pk
         ).update(role=self.viewer)
         self.assertFalse(user_has_role_on_object(self.user, self.record, min_level=3))
+
+
+class CreateAndBindGroupTest(TestCase):
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        self.user = User.objects.create_user(username='creator', password='pass')
+        self.catalog = make_catalog('Cat', user=self.user)
+
+    def test_create_and_bind_group_grants_creator_admin_and_binds_resource(self):
+        group = create_and_bind_group(self.user, self.catalog, 'New Team', 'desc')
+        self.assertEqual(group.name, 'New Team')
+        self.assertTrue(
+            GroupMembership.objects.filter(user=self.user, group=group, role__name='Admin').exists()
+        )
+        ct = ContentType.objects.get_for_model(Catalog)
+        self.assertTrue(
+            GroupResourceBinding.objects.filter(group=group, content_type=ct, object_id=self.catalog.pk).exists()
+        )
+
+
+class AddGroupMemberTest(TestCase):
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        self.viewer_role = make_role('Viewer', 1)
+        self.user = User.objects.create_user(username='member', password='pass')
+        self.group = AccessGroup.objects.create(name='Team')
+
+    def test_add_group_member_creates_membership(self):
+        result = add_group_member(self.group, self.user.pk, self.viewer_role.pk)
+        self.assertIsNone(result)
+        self.assertTrue(
+            GroupMembership.objects.filter(group=self.group, user=self.user, role=self.viewer_role).exists()
+        )
+
+    def test_add_group_member_duplicate_returns_error_string(self):
+        GroupMembership.objects.create(group=self.group, user=self.user, role=self.viewer_role)
+        result = add_group_member(self.group, self.user.pk, self.admin_role.pk)
+        self.assertIsNotNone(result)
+        self.assertIsInstance(result, str)
+
+    def test_add_group_member_invalid_user_returns_error_string(self):
+        result = add_group_member(self.group, 999999, self.viewer_role.pk)
+        self.assertIsNotNone(result)
+        self.assertIsInstance(result, str)
+
+
+class GroupMembershipChangeBlockedByTest(TestCase):
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        self.viewer_role = make_role('Viewer', 1)
+        self.user1 = User.objects.create_user(username='u1', password='pass')
+        self.user2 = User.objects.create_user(username='u2', password='pass')
+        self.user3 = User.objects.create_user(username='u3', password='pass')
+        self.ct = ContentType.objects.get_for_model(Catalog)
+
+    def test_blocked_when_removing_sole_admin_membership(self):
+        catalog = make_catalog('Cat')
+        group = AccessGroup.objects.create(name='G')
+        GroupMembership.objects.create(user=self.user1, group=group, role=self.admin_role)
+        GroupResourceBinding.objects.create(group=group, content_type=self.ct, object_id=catalog.pk)
+
+        result = group_membership_change_blocked_by(group, self.user1.pk, new_role=None)
+        self.assertEqual(result, catalog)
+
+    def test_not_blocked_when_another_admin_membership_remains_in_same_group(self):
+        catalog = make_catalog('Cat')
+        group = AccessGroup.objects.create(name='G')
+        GroupMembership.objects.create(user=self.user1, group=group, role=self.admin_role)
+        GroupMembership.objects.create(user=self.user2, group=group, role=self.admin_role)
+        GroupResourceBinding.objects.create(group=group, content_type=self.ct, object_id=catalog.pk)
+
+        result = group_membership_change_blocked_by(group, self.user1.pk, new_role=None)
+        self.assertIsNone(result)
+
+    def test_not_blocked_when_catalog_has_a_separate_userresourcebinding_admin(self):
+        catalog = make_catalog('Cat')
+        group = AccessGroup.objects.create(name='G')
+        GroupMembership.objects.create(user=self.user1, group=group, role=self.admin_role)
+        GroupResourceBinding.objects.create(group=group, content_type=self.ct, object_id=catalog.pk)
+        UserResourceBinding.objects.create(
+            user=self.user3, content_type=self.ct, object_id=catalog.pk, role=self.admin_role,
+        )
+
+        result = group_membership_change_blocked_by(group, self.user1.pk, new_role=None)
+        self.assertIsNone(result)
+
+    def test_blocked_resource_identified_when_group_bound_to_two_resources(self):
+        catalog_a = make_catalog('CatA')
+        catalog_b = make_catalog('CatB')
+        group = AccessGroup.objects.create(name='G')
+        GroupMembership.objects.create(user=self.user1, group=group, role=self.admin_role)
+        GroupResourceBinding.objects.create(group=group, content_type=self.ct, object_id=catalog_a.pk)
+        GroupResourceBinding.objects.create(group=group, content_type=self.ct, object_id=catalog_b.pk)
+        # catalog_b has separate admin coverage, independent of the group membership being changed
+        UserResourceBinding.objects.create(
+            user=self.user3, content_type=self.ct, object_id=catalog_b.pk, role=self.admin_role,
+        )
+
+        result = group_membership_change_blocked_by(group, self.user1.pk, new_role=None)
+        self.assertEqual(result, catalog_a)
+
+    def test_role_change_away_from_admin_is_checked_same_as_removal(self):
+        catalog = make_catalog('Cat')
+        group = AccessGroup.objects.create(name='G')
+        GroupMembership.objects.create(user=self.user1, group=group, role=self.admin_role)
+        GroupResourceBinding.objects.create(group=group, content_type=self.ct, object_id=catalog.pk)
+
+        result = group_membership_change_blocked_by(group, self.user1.pk, new_role=self.viewer_role)
+        self.assertEqual(result, catalog)
+
+    def test_role_change_to_admin_or_unrelated_change_never_blocks(self):
+        catalog = make_catalog('Cat')
+        group = AccessGroup.objects.create(name='G')
+        GroupMembership.objects.create(user=self.user1, group=group, role=self.viewer_role)
+        GroupResourceBinding.objects.create(group=group, content_type=self.ct, object_id=catalog.pk)
+
+        # promoting the only member to Admin can only add coverage, never remove it
+        result = group_membership_change_blocked_by(group, self.user1.pk, new_role=self.admin_role)
+        self.assertIsNone(result)
+
+        # an unrelated change (Admin -> Admin) when another Admin also covers the resource
+        GroupMembership.objects.filter(group=group, user=self.user1).update(role=self.admin_role)
+        GroupMembership.objects.create(user=self.user2, group=group, role=self.admin_role)
+        result = group_membership_change_blocked_by(group, self.user1.pk, new_role=self.admin_role)
+        self.assertIsNone(result)
+
+
+class RemoveGroupMemberTest(TestCase):
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        self.viewer_role = make_role('Viewer', 1)
+        self.user1 = User.objects.create_user(username='u1', password='pass')
+        self.user2 = User.objects.create_user(username='u2', password='pass')
+        self.ct = ContentType.objects.get_for_model(Catalog)
+
+    def test_remove_group_member_happy_path(self):
+        catalog = make_catalog('Cat')
+        group = AccessGroup.objects.create(name='G')
+        GroupMembership.objects.create(user=self.user1, group=group, role=self.admin_role)
+        GroupMembership.objects.create(user=self.user2, group=group, role=self.admin_role)
+        GroupResourceBinding.objects.create(group=group, content_type=self.ct, object_id=catalog.pk)
+
+        result = remove_group_member(group, self.user1.pk)
+        self.assertIsNone(result)
+        self.assertFalse(GroupMembership.objects.filter(group=group, user=self.user1).exists())
+
+    def test_remove_group_member_blocked_path(self):
+        catalog = make_catalog('Cat')
+        group = AccessGroup.objects.create(name='G')
+        GroupMembership.objects.create(user=self.user1, group=group, role=self.admin_role)
+        GroupResourceBinding.objects.create(group=group, content_type=self.ct, object_id=catalog.pk)
+
+        result = remove_group_member(group, self.user1.pk)
+        self.assertIsNotNone(result)
+        self.assertIn(str(catalog), result)
+        self.assertTrue(GroupMembership.objects.filter(group=group, user=self.user1).exists())
+
+
+class UpdateGroupMemberRoleTest(TestCase):
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        self.viewer_role = make_role('Viewer', 1)
+        self.user1 = User.objects.create_user(username='u1', password='pass')
+        self.user2 = User.objects.create_user(username='u2', password='pass')
+        self.ct = ContentType.objects.get_for_model(Catalog)
+
+    def test_update_group_member_role_happy_path(self):
+        catalog = make_catalog('Cat')
+        group = AccessGroup.objects.create(name='G')
+        GroupMembership.objects.create(user=self.user1, group=group, role=self.admin_role)
+        GroupMembership.objects.create(user=self.user2, group=group, role=self.admin_role)
+        GroupResourceBinding.objects.create(group=group, content_type=self.ct, object_id=catalog.pk)
+
+        result = update_group_member_role(group, self.user1.pk, self.viewer_role.pk)
+        self.assertIsNone(result)
+        membership = GroupMembership.objects.get(group=group, user=self.user1)
+        self.assertEqual(membership.role, self.viewer_role)
+
+    def test_update_group_member_role_blocked_path(self):
+        catalog = make_catalog('Cat')
+        group = AccessGroup.objects.create(name='G')
+        GroupMembership.objects.create(user=self.user1, group=group, role=self.admin_role)
+        GroupResourceBinding.objects.create(group=group, content_type=self.ct, object_id=catalog.pk)
+
+        result = update_group_member_role(group, self.user1.pk, self.viewer_role.pk)
+        self.assertIsNotNone(result)
+        self.assertIn(str(catalog), result)
+        membership = GroupMembership.objects.get(group=group, user=self.user1)
+        self.assertEqual(membership.role, self.admin_role)

@@ -121,6 +121,103 @@ def last_admin_check(resource, exclude_grb_pk=None):
     ).exists()
 
 
+def create_and_bind_group(user, resource, name, description=None):
+    """Create an AccessGroup, grant `user` Admin on it, and bind it to `resource`."""
+    group = AccessGroup.objects.create(name=name, description=description or None)
+    admin_role = AccessRole.objects.get(name='Admin')
+    GroupMembership.objects.create(user=user, group=group, role=admin_role)
+    ct = ContentType.objects.get_for_model(resource)
+    GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=resource.pk)
+    return group
+
+
+def add_group_member(group, user_id, role_id):
+    """Add a user to `group` with the given role. Returns an error string, or None on success."""
+    from django.contrib.auth.models import User
+
+    if not user_id or not role_id:
+        return 'Please select a user and a role.'
+    try:
+        user = User.objects.get(pk=user_id)
+    except User.DoesNotExist:
+        return 'User not found.'
+    try:
+        role = AccessRole.objects.get(pk=role_id)
+    except AccessRole.DoesNotExist:
+        return 'Role not found.'
+
+    _, created = GroupMembership.objects.get_or_create(
+        user=user, group=group, defaults={'role': role},
+    )
+    if not created:
+        return f'{user} is already a member of {group}.'
+    return None
+
+
+def remove_group_member(group, user_id):
+    """Remove a user's membership from `group`. Returns an error string, or None on success/no-op."""
+    resource = group_membership_change_blocked_by(group, user_id, new_role=None)
+    if resource is not None:
+        return f'Cannot remove: {resource} would be left with no Admin.'
+    GroupMembership.objects.filter(group=group, user_id=user_id).delete()
+    return None
+
+
+def update_group_member_role(group, user_id, role_id):
+    """Change a user's role within `group`. Returns an error string, or None on success."""
+    try:
+        role = AccessRole.objects.get(pk=role_id)
+    except AccessRole.DoesNotExist:
+        return 'Role not found.'
+
+    resource = group_membership_change_blocked_by(group, user_id, new_role=role)
+    if resource is not None:
+        return f'Cannot remove: {resource} would be left with no Admin.'
+
+    GroupMembership.objects.filter(group=group, user_id=user_id).update(role=role)
+    return None
+
+
+def _last_admin_check_excluding_membership(resource, group, user_id, new_role):
+    """Return True if at least one Admin binding (level >= 5) would remain on `resource`
+    if the (group, user_id) membership's role were substituted with `new_role`
+    (or removed entirely, if `new_role` is None), while evaluating admin coverage.
+    """
+    ct = ContentType.objects.get_for_model(resource)
+
+    if UserResourceBinding.objects.filter(
+        content_type=ct, object_id=resource.pk, role__level__gte=5
+    ).exists():
+        return True
+
+    new_level = new_role.level if new_role is not None else 0
+
+    grb_qs = GroupResourceBinding.objects.filter(content_type=ct, object_id=resource.pk)
+    for membership in GroupMembership.objects.filter(
+        group__resource_bindings__in=grb_qs,
+    ).select_related('role'):
+        if membership.group_id == group.pk and membership.user_id == int(user_id):
+            level = new_level
+        else:
+            level = membership.role.level
+        if level >= 5:
+            return True
+
+    return False
+
+
+def group_membership_change_blocked_by(group, user_id, new_role):
+    """Return the first resource bound to `group` that would be left with zero Admin
+    coverage if this user's membership in this group were removed (new_role=None) or
+    changed to `new_role`. Returns None if every bound resource stays covered.
+    """
+    for binding in GroupResourceBinding.objects.filter(group=group):
+        resource = binding.content_type.get_object_for_this_type(pk=binding.object_id)
+        if not _last_admin_check_excluding_membership(resource, group, user_id, new_role):
+            return resource
+    return None
+
+
 def mirror_group_binding_add(group, resources):
     """Create a GroupResourceBinding for `group` on each of `resources`, if not already present."""
     for resource in resources:
