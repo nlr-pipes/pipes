@@ -76,7 +76,13 @@
               —
             {% endif %}
           </td>
-          <td class="text-muted small">{{ model.entity.created_at|date:"Y-m-d"|default:"—" }}</td>
+          <td class="text-muted small">
+            {% if model.entity.created_at %}
+            <time data-localize="date" datetime="{{ model.entity.created_at|date:'c' }}">{{ model.entity.created_at|date:"Y-m-d" }}</time>
+            {% else %}
+            —
+            {% endif %}
+          </td>
         </tr>
         {% endfor %}
       </tbody>

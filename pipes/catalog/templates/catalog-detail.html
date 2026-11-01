@@ -429,7 +429,7 @@
           <p class="text-muted mb-1">Created by</p>
           <p class="mb-2">{% if catalog.created_by %}{{ catalog.created_by.get_full_name|default:catalog.created_by.email }}{% else %}—{% endif %}</p>
           <p class="text-muted mb-1">Created</p>
-          <p class="mb-0">{{ catalog.created_at|date:"Y-m-d" }}</p>
+          <p class="mb-0"><time data-localize="date" datetime="{{ catalog.created_at|date:'c' }}">{{ catalog.created_at|date:"Y-m-d" }}</time></p>
         </div>
       </div>
 

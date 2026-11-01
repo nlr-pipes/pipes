@@ -125,7 +125,7 @@
               </td>
               <td class="text-muted">{{ meta.description|default:"—"|truncatechars:80 }}</td>
               <td class="text-muted">{% if meta.version %}v{{ meta.version }}{% else %}—{% endif %}</td>
-              <td class="text-muted">{{ entry.created_at|date:"Y-m-d" }}</td>
+              <td class="text-muted"><time data-localize="date" datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:"Y-m-d" }}</time></td>
             </tr>
             {% endwith %}{% endwith %}
             {% endfor %}

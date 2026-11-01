@@ -106,7 +106,7 @@
             <p class="text-muted mb-1">Submitted by</p>
             <p class="mb-2">{% if entry.created_by %}{{ entry.created_by.get_full_name|default:entry.created_by.email }}{% else %}—{% endif %}</p>
             <p class="text-muted mb-1">Submitted</p>
-            <p class="mb-0">{{ entry.created_at|date:"Y-m-d" }}</p>
+            <p class="mb-0"><time data-localize="date" datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:"Y-m-d" }}</time></p>
           </div>
         </div>
 

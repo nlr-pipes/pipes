@@ -77,7 +77,7 @@
           <td class="text-truncate">
             {% if ds.model_run and ds.model and ds.project_run %}<a href="{% url 'project_model_run_detail' entity.pk ds.model.pk ds.model_run.pk %}">{{ ds.model_run.name }}</a>{% else %}<span class="text-muted">—</span>{% endif %}
           </td>
-          <td class="text-muted small">{{ ds.entity.created_at|date:"Y-m-d" }}</td>
+          <td class="text-muted small"><time data-localize="date" datetime="{{ ds.entity.created_at|date:'c' }}">{{ ds.entity.created_at|date:"Y-m-d" }}</time></td>
         </tr>
         {% endfor %}
       </tbody>

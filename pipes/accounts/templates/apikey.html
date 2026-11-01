@@ -55,12 +55,12 @@
           <dd class="col-sm-9 font-monospace">{{ api_key.prefix }}...</dd>
 
           <dt class="col-sm-3 text-muted small">Created</dt>
-          <dd class="col-sm-9">{{ api_key.created_at|date:"N j, Y" }}</dd>
+          <dd class="col-sm-9"><time data-localize="date" datetime="{{ api_key.created_at|date:'c' }}">{{ api_key.created_at|date:"N j, Y" }}</time></dd>
 
           <dt class="col-sm-3 text-muted small">Last Used</dt>
           <dd class="col-sm-9">
             {% if api_key.last_used_at %}
-              {{ api_key.last_used_at|date:"N j, Y, g:i a" }}
+              <time data-localize="datetime" datetime="{{ api_key.last_used_at|date:'c' }}">{{ api_key.last_used_at|date:"N j, Y, g:i a" }}</time>
             {% else %}
               <span class="text-muted">Never</span>
             {% endif %}

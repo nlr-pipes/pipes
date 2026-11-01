@@ -38,7 +38,7 @@
         {% endwith %}
         {% endif %}
       </td>
-      <td class="text-muted small">{{ membership.created_at|date:"Y-m-d" }}</td>
+      <td class="text-muted small"><time data-localize="date" datetime="{{ membership.created_at|date:'c' }}">{{ membership.created_at|date:"Y-m-d" }}</time></td>
       <td class="text-end">
         {% if can_manage %}
         <form hx-post="{% url 'access_group_member_remove' group.pk membership.user.pk %}"

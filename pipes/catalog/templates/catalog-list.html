@@ -87,7 +87,7 @@
             <span class="mx-1">&middot;</span>
             <i class="fa-solid fa-object-group me-1"></i>{{ cat.total_groups }} group{{ cat.total_groups|pluralize }}
             <span class="mx-1">&middot;</span>
-            {{ cat.created_at|date:"Y-m-d" }}
+            <time data-localize="date" datetime="{{ cat.created_at|date:'c' }}">{{ cat.created_at|date:"Y-m-d" }}</time>
           </div>
         </a>
         {% endfor %}
@@ -127,7 +127,7 @@
                   {{ cat.created_by.get_full_name|default:cat.created_by.email }}
                 {% else %}—{% endif %}
               </td>
-              <td class="text-muted">{{ cat.created_at|date:"Y-m-d" }}</td>
+              <td class="text-muted"><time data-localize="date" datetime="{{ cat.created_at|date:'c' }}">{{ cat.created_at|date:"Y-m-d" }}</time></td>
             </tr>
             {% endfor %}
           </tbody>

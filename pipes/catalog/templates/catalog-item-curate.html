@@ -124,7 +124,7 @@
           </div>
           <div class="card-body small">
             <p class="mb-1">{{ curation_item.curated_by.get_full_name|default:curation_item.curated_by.email }}</p>
-            <p class="text-muted mb-0">{{ curation_item.curated_at|date:"Y-m-d H:i" }}</p>
+            <p class="text-muted mb-0"><time data-localize="datetime" datetime="{{ curation_item.curated_at|date:'c' }}">{{ curation_item.curated_at|date:"Y-m-d H:i" }}</time></p>
           </div>
         </div>
         {% endif %}

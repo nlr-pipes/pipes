@@ -51,7 +51,7 @@
             <td class="ps-4 fw-medium"><a href="{% url 'diagram_record_create' %}?id={{ record.pk }}">{{ record.name }}</a></td>
             <td class="small text-muted">{{ record.family|default:"—" }}</td>
             <td class="small text-muted">{{ record.view|default:"—" }}</td>
-            <td class="text-muted small">{{ record.created_at|date:"Y-m-d" }}</td>
+            <td class="text-muted small"><time data-localize="date" datetime="{{ record.created_at|date:'c' }}">{{ record.created_at|date:"Y-m-d" }}</time></td>
             <td class="text-muted small">{{ record.created_by|default:"—" }}</td>
             <td class="text-end pe-3">
               <a href="{% url 'diagram_record_create' %}?id={{ record.pk }}" class="btn btn-outline-secondary btn-sm">

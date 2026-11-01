@@ -238,7 +238,7 @@
               <span class="text-muted">—</span>
             {% endif %}
           </td>
-          <td class="text-muted small">{{ t.entity.created_at|date:"Y-m-d" }}</td>
+          <td class="text-muted small"><time data-localize="date" datetime="{{ t.entity.created_at|date:'c' }}">{{ t.entity.created_at|date:"Y-m-d" }}</time></td>
         </tr>
         {% endfor %}
       </tbody>

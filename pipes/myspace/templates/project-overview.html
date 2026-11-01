@@ -335,10 +335,10 @@
           <p class="text-muted mb-1">Created by</p>
           <p class="mb-2">{{ entity.created_by.get_full_name|default:entity.created_by.email|default:"—" }}</p>
           <p class="text-muted mb-1">Created</p>
-          <p class="mb-0">{{ entity.created_at|date:"Y-m-d" }}</p>
+          <p class="mb-0"><time data-localize="date" datetime="{{ entity.created_at|date:'c' }}">{{ entity.created_at|date:"Y-m-d" }}</time></p>
           {% if entity.current_version %}
           <p class="text-muted mb-1 mt-2">Last Updated</p>
-          <p class="mb-0">{{ entity.current_version.created_at|date:"Y-m-d" }}</p>
+          <p class="mb-0"><time data-localize="date" datetime="{{ entity.current_version.created_at|date:'c' }}">{{ entity.current_version.created_at|date:"Y-m-d" }}</time></p>
           {% endif %}
         </div>
       </div>
