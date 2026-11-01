@@ -1,3 +1,6 @@
+from importlib import import_module
+
+import django.apps
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
@@ -590,3 +593,112 @@ class CatalogGroupScopedCurationTest(TestCase):
         self.client.force_login(stranger)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 403)
+
+
+class PromoteUngroupedCuratorsMigrationTest(TestCase):
+    """Migration 0006_promote_ungrouped_curators: a one-time data migration
+    that promotes members of a legacy "Curators of {catalog} (Ungrouped)"
+    AccessGroup to catalog-wide Curator status, then deletes the now-empty
+    legacy group (ADR 0021 step 5 / Task 8). Calls the migration module's
+    forward function directly against django.apps.apps, which is an
+    acceptable stand-in for the historical apps registry here since this
+    migration does no schema-shape operations."""
+
+    def setUp(self):
+        migration_module = import_module('pipes.catalog.migrations.0006_promote_ungrouped_curators')
+        self.forward = migration_module.promote_ungrouped_curators_forward
+        make_role('Curator', 4)
+        make_role('Admin', 5)
+
+    def _run_migration(self):
+        self.forward(django.apps.apps, None)
+
+    def test_migration_promotes_ungrouped_members_to_catalog_wide_and_deletes_legacy_group(self):
+        catalog = make_catalog('Cat Ungrouped Promote')
+        alice = User.objects.create_user(username='alice_ungrouped', password='pass')
+
+        curator_role = AccessRole.objects.get(name='Curator')
+        ungrouped_group = AccessGroup.objects.create(name=f'Curators of {catalog.name} (Ungrouped)')
+        bind_group_to_catalog(ungrouped_group, catalog)
+        GroupMembership.objects.create(user=alice, group=ungrouped_group, role=curator_role)
+
+        self._run_migration()
+
+        # The legacy "(Ungrouped)" group no longer exists.
+        self.assertFalse(
+            AccessGroup.objects.filter(name=f'Curators of {catalog.name} (Ungrouped)').exists()
+        )
+
+        # A catalog-wide group now exists with alice as Curator.
+        catalog_wide_group = AccessGroup.objects.get(name=f'Curators of {catalog.name}')
+        ct = ContentType.objects.get_for_model(Catalog)
+        self.assertTrue(
+            GroupResourceBinding.objects.filter(
+                group=catalog_wide_group, content_type=ct, object_id=catalog.pk,
+            ).exists()
+        )
+        membership = GroupMembership.objects.get(user=alice, group=catalog_wide_group)
+        self.assertEqual(membership.role.name, 'Curator')
+
+    def test_migration_does_not_duplicate_membership_for_already_catalog_wide_curator(self):
+        catalog = make_catalog('Cat Bob Dup')
+        bob = User.objects.create_user(username='bob_dup', password='pass')
+        curator_role = AccessRole.objects.get(name='Curator')
+
+        # Catalog-wide group already exists with bob as Curator.
+        catalog_wide_group = AccessGroup.objects.create(name=f'Curators of {catalog.name}')
+        bind_group_to_catalog(catalog_wide_group, catalog)
+        GroupMembership.objects.create(user=bob, group=catalog_wide_group, role=curator_role)
+
+        # The "(Ungrouped)" group ALSO has bob as a member.
+        ungrouped_group = AccessGroup.objects.create(name=f'Curators of {catalog.name} (Ungrouped)')
+        bind_group_to_catalog(ungrouped_group, catalog)
+        GroupMembership.objects.create(user=bob, group=ungrouped_group, role=curator_role)
+
+        # Should not raise IntegrityError.
+        self._run_migration()
+
+        self.assertEqual(
+            GroupMembership.objects.filter(user=bob, group=catalog_wide_group).count(), 1
+        )
+        membership = GroupMembership.objects.get(user=bob, group=catalog_wide_group)
+        self.assertEqual(membership.role.name, 'Curator')
+        self.assertFalse(
+            AccessGroup.objects.filter(name=f'Curators of {catalog.name} (Ungrouped)').exists()
+        )
+
+    def test_migration_leaves_unrelated_groups_untouched(self):
+        catalog = make_catalog('Cat Unrelated')
+        catalog_group = CatalogGroup.objects.create(catalog=catalog, name='Group A')
+        curator_role = AccessRole.objects.get(name='Curator')
+        carol = User.objects.create_user(username='carol_unrelated', password='pass')
+        dave = User.objects.create_user(username='dave_unrelated', password='pass')
+
+        # A per-CatalogGroup dedicated group — should be untouched.
+        per_group_group = AccessGroup.objects.create(name=f'Curators of {catalog.name} / {catalog_group.name}')
+        bind_group_to_catalog_group(per_group_group, catalog_group)
+        GroupMembership.objects.create(user=carol, group=per_group_group, role=curator_role)
+
+        # A plain unrelated collaborator group bound to the catalog — untouched.
+        plain_group = AccessGroup.objects.create(name='Totally Unrelated Team')
+        bind_group_to_catalog(plain_group, catalog)
+        GroupMembership.objects.create(user=dave, group=plain_group, role=curator_role)
+
+        self._run_migration()
+
+        self.assertTrue(
+            AccessGroup.objects.filter(pk=per_group_group.pk).exists()
+        )
+        self.assertTrue(
+            GroupMembership.objects.filter(user=carol, group=per_group_group).exists()
+        )
+        self.assertTrue(
+            AccessGroup.objects.filter(pk=plain_group.pk).exists()
+        )
+        self.assertTrue(
+            GroupMembership.objects.filter(user=dave, group=plain_group).exists()
+        )
+        # No catalog-wide group was created since there was no "(Ungrouped)" group.
+        self.assertFalse(
+            AccessGroup.objects.filter(name=f'Curators of {catalog.name}').exists()
+        )
