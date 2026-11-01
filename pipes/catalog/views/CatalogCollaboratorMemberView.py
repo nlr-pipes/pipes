@@ -11,6 +11,7 @@ from pipes.access.utils import (
     render_collaborators_partial,
     update_group_member_role,
     user_has_role_on_object,
+    user_is_admin_on_every_binding,
 )
 from pipes.catalog.models import Catalog
 
@@ -37,6 +38,12 @@ class CatalogCollaboratorMemberView(LoginRequiredMixin, View):
         group = get_object_or_404(AccessGroup, pk=gid)
         ct = ContentType.objects.get_for_model(Catalog)
         if not GroupResourceBinding.objects.filter(group=group, content_type=ct, object_id=catalog.pk).exists():
+            return catalog, None, HttpResponseForbidden()
+        # Editing the roster changes access on every resource the group is bound to, not
+        # just this one — require group-internal Admin, or resource-admin everywhere the
+        # group reaches, so a catalog Admin can't attach-then-self-promote into
+        # a group to escalate onto unrelated resources.
+        if not user_is_admin_on_every_binding(request.user, group, excluding_resource=catalog):
             return catalog, None, HttpResponseForbidden()
         return catalog, group, None
 

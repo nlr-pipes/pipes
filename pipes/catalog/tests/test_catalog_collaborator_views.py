@@ -317,6 +317,153 @@ class CatalogCollaboratorMemberViewCrossResourceTest(TestCase):
         )
 
 
+class CatalogGroupEscalationTest(TestCase):
+    """Regression coverage for the attach-then-self-promote privilege escalation:
+
+    1. Any user can create their own Catalog and become its Admin.
+    2. Attach an arbitrary group (by guessed id) to that catalog.
+    3. Use the resource-admin member-edit endpoint to add/promote themselves to Admin
+       in that group.
+    4. Thereby gain Admin on every OTHER resource the group is bound to.
+
+    Step 2 is blocked unless the attacker is already a member of the group; step 3 is
+    blocked unless the attacker is group-internal Admin or resource-admin on every
+    other resource the group reaches.
+    """
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        self.viewer_role = make_role('Viewer', 1)
+        self.attacker = User.objects.create_user(username='attacker', password='pass')
+        self.victim_admin = User.objects.create_user(username='victimadmin', password='pass')
+
+        self.attacker_catalog = make_catalog('Attacker Catalog', user=self.attacker)
+        bind_user_as_admin(self.attacker, self.attacker_catalog)
+        self.attacker_catalog_group = make_catalog_group(self.attacker_catalog, 'Mine')
+
+        self.victim_catalog = make_catalog('Victim Catalog', user=self.victim_admin)
+        self.victim_group = AccessGroup.objects.create(name='VictimTeam')
+        ct = ContentType.objects.get_for_model(Catalog)
+        GroupResourceBinding.objects.create(
+            group=self.victim_group, content_type=ct, object_id=self.victim_catalog.pk
+        )
+        GroupMembership.objects.create(
+            group=self.victim_group, user=self.victim_admin, role=self.admin_role
+        )
+
+    def _catalog_ct(self):
+        return ContentType.objects.get_for_model(Catalog)
+
+    def test_attach_group_you_do_not_belong_to_is_rejected_catalog(self):
+        self.client.force_login(self.attacker)
+        response = self.client.post(
+            reverse('catalog_access_group_add', args=[self.attacker_catalog.pk]),
+            {'group_id': self.victim_group.pk},
+        )
+        self.assertContains(response, 'You must be a member of')
+        self.assertFalse(
+            GroupResourceBinding.objects.filter(
+                group=self.victim_group, content_type=self._catalog_ct(),
+                object_id=self.attacker_catalog.pk,
+            ).exists()
+        )
+
+    def test_attach_group_you_do_not_belong_to_is_rejected_catalog_group(self):
+        self.client.force_login(self.attacker)
+        response = self.client.post(
+            reverse(
+                'catalog_group_access_group_add',
+                args=[self.attacker_catalog.pk, self.attacker_catalog_group.pk],
+            ),
+            {'group_id': self.victim_group.pk},
+        )
+        self.assertContains(response, 'You must be a member of')
+        self.assertFalse(
+            GroupResourceBinding.objects.filter(
+                group=self.victim_group,
+                content_type=ContentType.objects.get_for_model(CatalogGroup),
+                object_id=self.attacker_catalog_group.pk,
+            ).exists()
+        )
+
+    def test_viewer_member_cannot_self_promote_via_own_catalog(self):
+        # Attacker is a mere Viewer in victim_group — allowed to attach it to their own
+        # catalog, but must NOT then be able to promote themselves to Admin through it,
+        # because the group is also bound to victim_catalog where they are not Admin.
+        GroupMembership.objects.create(
+            group=self.victim_group, user=self.attacker, role=self.viewer_role
+        )
+        self.client.force_login(self.attacker)
+        response = self.client.post(
+            reverse('catalog_access_group_add', args=[self.attacker_catalog.pk]),
+            {'group_id': self.victim_group.pk},
+        )
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.post(
+            reverse(
+                'catalog_access_group_member_role_update',
+                args=[self.attacker_catalog.pk, self.victim_group.pk, self.attacker.pk],
+            ),
+            {'role_id': self.admin_role.pk},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(
+            GroupMembership.objects.filter(
+                group=self.victim_group, user=self.attacker, role=self.viewer_role
+            ).exists()
+        )
+
+    def test_viewer_member_cannot_self_promote_via_own_catalog_group(self):
+        GroupMembership.objects.create(
+            group=self.victim_group, user=self.attacker, role=self.viewer_role
+        )
+        GroupResourceBinding.objects.create(
+            group=self.victim_group,
+            content_type=ContentType.objects.get_for_model(CatalogGroup),
+            object_id=self.attacker_catalog_group.pk,
+        )
+        self.client.force_login(self.attacker)
+        response = self.client.post(
+            reverse(
+                'catalog_group_access_group_member_role_update',
+                args=[
+                    self.attacker_catalog.pk, self.attacker_catalog_group.pk,
+                    self.victim_group.pk, self.attacker.pk,
+                ],
+            ),
+            {'role_id': self.admin_role.pk},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertTrue(
+            GroupMembership.objects.filter(
+                group=self.victim_group, user=self.attacker, role=self.viewer_role
+            ).exists()
+        )
+
+    def test_admin_on_every_bound_resource_can_edit_membership(self):
+        # Positive control: if the acting user IS Admin on every resource the group
+        # reaches, editing from either resource page is allowed.
+        bind_user_as_admin(self.attacker, self.victim_catalog)
+        GroupResourceBinding.objects.create(
+            group=self.victim_group, content_type=self._catalog_ct(),
+            object_id=self.attacker_catalog.pk,
+        )
+        member = User.objects.create_user(username='newbie', password='pass')
+        self.client.force_login(self.attacker)
+        response = self.client.post(
+            reverse(
+                'catalog_access_group_member_add',
+                args=[self.attacker_catalog.pk, self.victim_group.pk],
+            ),
+            {'user_id': member.pk, 'role_id': self.viewer_role.pk},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(
+            GroupMembership.objects.filter(group=self.victim_group, user=member).exists()
+        )
+
+
 class CatalogGroupCollaboratorCreateViewTest(TestCase):
 
     def setUp(self):

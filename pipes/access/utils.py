@@ -52,6 +52,52 @@ def user_level_in_group(user, group):
     return membership.role.level if membership else 0
 
 
+def user_is_group_member(user, group):
+    """Return True if `user` is a superuser or holds any GroupMembership in `group`."""
+    if not getattr(user, 'pk', None):
+        return False
+    if getattr(user, 'is_superuser', False):
+        return True
+    return GroupMembership.objects.filter(user=user, group=group).exists()
+
+
+def user_is_admin_on_every_binding(user, group, excluding_resource=None):
+    """Return True if `user` may edit `group`'s membership from a resource page.
+
+    Editing a group's roster changes access on EVERY resource the group is bound to, so
+    being resource-admin on just the one resource in the URL is not enough. The user must
+    be a superuser, OR group-internal Admin (level >= 5) of `group`, OR resource-admin
+    (level >= 5) on every resource `group` is bound to other than `excluding_resource`
+    (the resource whose own admin gate the caller has already checked).
+    """
+    # Local import — pipes.catalog depends on pipes.access, not the other way around.
+    from pipes.catalog.models import CatalogGroup
+
+    if getattr(user, 'is_superuser', False):
+        return True
+    if user_level_in_group(user, group) >= 5:
+        return True
+
+    excluded_key = None
+    if excluding_resource is not None:
+        excluded_key = (ContentType.objects.get_for_model(excluding_resource).pk, excluding_resource.pk)
+
+    for binding in GroupResourceBinding.objects.filter(group=group).select_related('content_type'):
+        if (binding.content_type_id, binding.object_id) == excluded_key:
+            continue
+        model = binding.content_type.model_class()
+        resource = model.objects.filter(pk=binding.object_id).first() if model else None
+        if resource is None:
+            # Dangling binding to a deleted resource grants nothing; nothing to protect.
+            continue
+        if isinstance(resource, CatalogGroup):
+            # A CatalogGroup has no own-admin concept — its admin is its parent Catalog's.
+            resource = resource.catalog
+        if not user_has_role_on_object(user, resource, min_level=5):
+            return False
+    return True
+
+
 def collaborators_context(
     request, resource, add_url_name=None, revoke_url_name=None, revoke_url_prefix_args=None, add_url_prefix_args=None,
     create_url_name=None, member_add_url_name=None, member_remove_url_name=None, member_role_update_url_name=None,

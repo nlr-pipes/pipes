@@ -37,6 +37,8 @@ class CatalogAccessGroupAddViewTest(TestCase):
         self.catalog = make_catalog('Cat', user=self.user)
         bind_user_as_admin(self.user, self.catalog)
         self.group = AccessGroup.objects.create(name='TeamA')
+        # Attach is scoped to groups the acting admin belongs to (ADR 0021 §4).
+        GroupMembership.objects.create(group=self.group, user=self.user, role=self.viewer_role)
         self.url = reverse('catalog_access_group_add', args=[self.catalog.pk])
 
     def test_requires_login(self):
