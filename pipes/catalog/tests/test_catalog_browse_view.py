@@ -122,12 +122,16 @@ class CatalogBrowseViewTests(TestCase):
         self.assertContains(resp, 'Curation')
 
     def test_curator_sees_curation_button(self):
-        from pipes.access.models import AccessGroup, GroupMembership
-        from pipes.catalog.utils import get_or_create_curator_group
+        from django.contrib.contenttypes.models import ContentType
+
+        from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding
 
         AccessRole.objects.get_or_create(name='Curator', defaults={'level': 4})
         curator_role = AccessRole.objects.get(name='Curator')
-        group = get_or_create_curator_group(self.catalog)
+        group = AccessGroup.objects.create(name='Totally Normal Team Name')
+        GroupResourceBinding.objects.create(
+            group=group, content_type=ContentType.objects.get_for_model(Catalog), object_id=self.catalog.pk,
+        )
         GroupMembership.objects.create(user=self.other, group=group, role=curator_role)
 
         self.client.force_login(self.other)

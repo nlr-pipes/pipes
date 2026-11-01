@@ -185,117 +185,18 @@ def get_visible_catalogs(user):
     ).distinct()
 
 
-def _find_curator_group(content_type, object_id, name):
-    """Return the one AccessGroup named `name` bound to (content_type, object_id),
-    or None. Matching on content-type+object-id ALONE is not safe once more than
-    one dedicated curator group can be bound to the same (content_type, object_id)
-    pair (e.g. catalog-wide and ungrouped are both bound to (Catalog, catalog.pk)),
-    so every curator-scope lookup pins down the exact group by name too."""
-    from pipes.access.models import GroupResourceBinding
-    binding = GroupResourceBinding.objects.filter(
-        content_type=content_type, object_id=object_id, group__name=name,
-    ).select_related('group').first()
-    return binding.group if binding else None
-
-
-def _get_or_create_curator_group(content_type, object_id, name):
-    """Return the dedicated curator AccessGroup named `name` bound to
-    (content_type, object_id), creating it (and its GroupResourceBinding) on
-    first use. This group exists purely to hold Curator-role GroupMemberships
-    for one curation scope — it is not exposed in the general Access Groups UI
-    as something a user browses or joins independently (see ADR 0020 §2)."""
-    from pipes.access.models import AccessGroup, GroupResourceBinding
-    group = _find_curator_group(content_type, object_id, name)
-    if group:
-        return group
-    group = AccessGroup.objects.create(name=name)
-    GroupResourceBinding.objects.create(group=group, content_type=content_type, object_id=object_id)
-    return group
-
-
-def _user_has_curator_membership(user, group):
-    if group is None:
-        return False
-    from pipes.access.models import GroupMembership
-    return GroupMembership.objects.filter(user=user, group=group, role__name='Curator').exists()
-
-
-def _catalog_wide_curator_group_name(catalog):
-    return f'Curators of {catalog.name}'
-
-
-def _catalog_group_curator_group_name(catalog_group):
-    return f'Curators of {catalog_group.catalog.name} / {catalog_group.name}'
-
-
-def _ungrouped_curator_group_name(catalog):
-    return f'Curators of {catalog.name} (Ungrouped)'
-
-
-def get_or_create_curator_group(catalog):
-    """Return the catalog's dedicated catalog-wide curator AccessGroup, creating
-    it (and its GroupResourceBinding to the catalog) on first use. A member here
-    can curate every section of the catalog (see ADR 0020 §2)."""
-    ct_catalog = ContentType.objects.get_for_model(Catalog)
-    return _get_or_create_curator_group(ct_catalog, catalog.pk, _catalog_wide_curator_group_name(catalog))
-
-
-def get_or_create_group_curator_group(catalog_group):
-    """Return the dedicated curator AccessGroup scoped to just this CatalogGroup
-    ("section"), creating it on first use."""
-    ct_group = ContentType.objects.get_for_model(CatalogGroup)
-    return _get_or_create_curator_group(
-        ct_group, catalog_group.pk, _catalog_group_curator_group_name(catalog_group),
-    )
-
-
-def get_or_create_ungrouped_curator_group(catalog):
-    """Return the dedicated curator AccessGroup scoped to this catalog's
-    ungrouped items (items in no CatalogGroup), creating it on first use. Bound
-    to the same (Catalog, catalog.pk) target as the catalog-wide group — the two
-    are disambiguated purely by group name."""
-    ct_catalog = ContentType.objects.get_for_model(Catalog)
-    return _get_or_create_curator_group(ct_catalog, catalog.pk, _ungrouped_curator_group_name(catalog))
-
-
-def find_curator_group(catalog):
-    """Return the catalog's dedicated catalog-wide curator AccessGroup if it
-    already exists, else None — never creates it. Use this for read-only
-    contexts (e.g. rendering the Curation page) so merely *viewing* a section
-    doesn't silently provision an empty, unused curator group and its
-    GroupResourceBinding; use get_or_create_curator_group only when actually
-    granting a curator."""
-    ct_catalog = ContentType.objects.get_for_model(Catalog)
-    return _find_curator_group(ct_catalog, catalog.pk, _catalog_wide_curator_group_name(catalog))
-
-
-def find_group_curator_group(catalog_group):
-    """Read-only counterpart to get_or_create_group_curator_group — returns
-    None if no curator has ever been assigned to this CatalogGroup yet."""
-    ct_group = ContentType.objects.get_for_model(CatalogGroup)
-    return _find_curator_group(ct_group, catalog_group.pk, _catalog_group_curator_group_name(catalog_group))
-
-
-def find_ungrouped_curator_group(catalog):
-    """Read-only counterpart to get_or_create_ungrouped_curator_group — returns
-    None if no curator has ever been assigned to this catalog's ungrouped
-    scope yet."""
-    ct_catalog = ContentType.objects.get_for_model(Catalog)
-    return _find_curator_group(ct_catalog, catalog.pk, _ungrouped_curator_group_name(catalog))
-
-
 def user_can_curate(user, catalog):
-    """True if user holds an exact Curator GroupMembership in this catalog's
-    dedicated catalog-wide curator group. A catalog-wide Curator can curate
-    every section of the catalog (see ADR 0020 §1-2; group/ungrouped scoping
-    added on top of it).
+    """True if user holds a Curator GroupMembership in ANY AccessGroup bound to
+    this catalog via GroupResourceBinding — a plain role+binding query, the
+    same structural pattern as get_user_role_on_object, with no dedicated or
+    auto-provisioned curator group and no group-name matching (ADR 0021).
 
     Unlike get_user_role_on_catalog_item (which returns the highest role across
     Catalog/CatalogGroup/Entity bindings via >=-threshold checks), this is a
-    deliberate exact-match: holding Admin — even though Admin's level is
-    numerically higher than Curator's — does NOT satisfy this check. Entity-level
-    bindings are never consulted — curation must be explicit per Catalog, not
-    inherited from owning the underlying entity/project.
+    deliberate exact-match on role name: holding Admin — even though Admin's
+    level is numerically higher than Curator's — does NOT satisfy this check.
+    Entity-level bindings are never consulted — curation must be explicit per
+    Catalog, not inherited from owning the underlying entity/project.
 
     Superusers bypass this check, consistent with every other permission check
     in the app.
@@ -304,73 +205,44 @@ def user_can_curate(user, catalog):
         return True
     if not getattr(user, 'pk', None):
         return False
+    from pipes.access.models import GroupMembership
     ct_catalog = ContentType.objects.get_for_model(Catalog)
-    group = _find_curator_group(ct_catalog, catalog.pk, _catalog_wide_curator_group_name(catalog))
-    return _user_has_curator_membership(user, group)
+    return GroupMembership.objects.filter(
+        user=user,
+        role__name='Curator',
+        group__resource_bindings__content_type=ct_catalog,
+        group__resource_bindings__object_id=catalog.pk,
+    ).exists()
 
 
 def user_can_curate_group(user, catalog_group):
-    """True if user holds an exact Curator GroupMembership in this specific
-    CatalogGroup's dedicated curator group. Does NOT fall back to catalog-wide
-    curator status — callers that want "catalog-wide OR this group" should check
-    user_can_curate(user, catalog_group.catalog) separately (see ADR 0020 §1 for
-    why this stays exact-match)."""
+    """Same shape as user_can_curate, scoped to a Curator GroupMembership in
+    any AccessGroup bound to this specific CatalogGroup. Does NOT fall back to
+    catalog-wide curator status — callers that want "catalog-wide OR this
+    group" should check user_can_curate(user, catalog_group.catalog)
+    separately, or call user_can_curate_any_scope (ADR 0021)."""
     if getattr(user, 'is_superuser', False):
         return True
     if not getattr(user, 'pk', None):
         return False
+    from pipes.access.models import GroupMembership
     ct_group = ContentType.objects.get_for_model(CatalogGroup)
-    group = _find_curator_group(ct_group, catalog_group.pk, _catalog_group_curator_group_name(catalog_group))
-    return _user_has_curator_membership(user, group)
-
-
-def user_can_curate_ungrouped(user, catalog):
-    """True if user holds an exact Curator GroupMembership in this catalog's
-    dedicated ungrouped-items curator group. Does NOT fall back to catalog-wide
-    curator status — see user_can_curate_group."""
-    if getattr(user, 'is_superuser', False):
-        return True
-    if not getattr(user, 'pk', None):
-        return False
-    ct_catalog = ContentType.objects.get_for_model(Catalog)
-    group = _find_curator_group(ct_catalog, catalog.pk, _ungrouped_curator_group_name(catalog))
-    return _user_has_curator_membership(user, group)
-
-
-def curator_scope_context(group, add_url_name, remove_url_name, url_args_prefix, extra_members=None, error=None):
-    """Build the template context for one curator-assignment scope's management
-    panel (`partials/curator-scope.html`) — shared by the catalog-wide,
-    per-CatalogGroup, and ungrouped curator Add/Remove views.
-
-    `group` is the scope's own dedicated curator AccessGroup (editable here —
-    each member gets a precomputed `.remove_url`). `extra_members` is an
-    optional read-only list of GroupMembership rows from a *different* scope
-    (e.g. the catalog-wide group, shown inside a group-scoped panel so Admins
-    can see who already has rights there without managing them from this
-    panel) — each is tagged `.is_catalog_wide = True` for display.
-    """
-    from django.urls import reverse
-    members = list(group.memberships.select_related('user').order_by('user__email')) if group else []
-    for m in members:
-        m.remove_url = reverse(remove_url_name, args=url_args_prefix + [m.user.pk])
-    for m in (extra_members or []):
-        m.is_catalog_wide = True
-    return {
-        'curator_members': members,
-        'extra_curators': extra_members or [],
-        'add_url': reverse(add_url_name, args=url_args_prefix),
-        'error': error,
-    }
+    return GroupMembership.objects.filter(
+        user=user,
+        role__name='Curator',
+        group__resource_bindings__content_type=ct_group,
+        group__resource_bindings__object_id=catalog_group.pk,
+    ).exists()
 
 
 def user_can_curate_any_scope(user, catalog):
-    """True if user can curate ANY section of this catalog — catalog-wide, any
-    CatalogGroup, or ungrouped. Used to gate whether the Curation page/entry
-    point is reachable at all; actual per-item edit permission still resolves
-    each scope individually (see CatalogItemCurateView)."""
+    """True if user can curate this catalog — catalog-wide, or any CatalogGroup
+    within it. The former dedicated "ungrouped" scope no longer exists: an item
+    in no CatalogGroup is curatable only via catalog-wide user_can_curate
+    (ADR 0021). Used to gate whether the Curation page/entry point is
+    reachable at all; actual per-item edit permission still resolves each
+    scope individually (see CatalogItemCurateView)."""
     if user_can_curate(user, catalog):
-        return True
-    if user_can_curate_ungrouped(user, catalog):
         return True
     return any(
         user_can_curate_group(user, cg) for cg in CatalogGroup.objects.filter(catalog=catalog)

@@ -6,7 +6,7 @@ from django.utils import timezone
 from django.views import View
 
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
-from pipes.catalog.utils import user_can_curate, user_can_curate_group, user_can_curate_ungrouped
+from pipes.catalog.utils import user_can_curate, user_can_curate_group
 from pipes.family.common.metadata_form import apply_metadata_form_submission, build_metadata_form_fields
 from pipes.family.common.validators import BaseValidator
 from pipes.family.utils import get_catalog_schema_class
@@ -17,10 +17,11 @@ VALID_STATUSES = {s.value for s in CatalogCurationItem.Status}
 class CatalogItemCurateView(LoginRequiredMixin, View):
     """Catalog-scoped curation: change a CatalogItem's curation status/note
     AND its metadata, within one specific catalog. Access requires an
-    exact-match Curator permission at one of three scopes — catalog-wide, the
-    item's own CatalogGroup within this catalog, or (if it's in no group) the
-    catalog's ungrouped scope — never satisfied by Admin alone (see ADR 0020
-    §1/§3).
+    exact-match Curator permission at one of two scopes — catalog-wide, or
+    the item's own CatalogGroup within this catalog — never satisfied by
+    Admin alone (ADR 0021). An item in no CatalogGroup within this catalog is
+    curatable only by a catalog-wide Curator; there is no separate "ungrouped"
+    scope.
 
     Metadata editing here uses the same schema-driven form as
     CatalogItemEditView (pipes/family/common/metadata_form.py) — a curator
@@ -33,9 +34,7 @@ class CatalogItemCurateView(LoginRequiredMixin, View):
         if user_can_curate(user, catalog):
             return True
         item_groups = list(item.catalog_groups.filter(catalog=catalog))
-        if item_groups:
-            return any(user_can_curate_group(user, cg) for cg in item_groups)
-        return user_can_curate_ungrouped(user, catalog)
+        return any(user_can_curate_group(user, cg) for cg in item_groups)
 
     def _resolve(self, request, catalog_pk, pk):
         catalog = get_object_or_404(Catalog, pk=catalog_pk)

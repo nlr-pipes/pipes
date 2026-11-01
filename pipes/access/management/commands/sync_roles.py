@@ -20,7 +20,7 @@ class Command(BaseCommand):
             ("Viewer",      1, "Read-only access to resources and their contents."),
             ("Contributor", 2, "Limited write access. Cannot delete resources."),
             ("Editor",      3, "Full write access including delete. Cannot manage group membership."),
-            ("Curator",     4, "Catalog curation only. May change a catalog item's curation status within catalogs they are explicitly assigned to curate."),
+            ("Curator",     4, "Catalog curation only. May change a catalog item's curation status wherever this role is held in a group bound to that catalog or catalog group."),
             ("Admin",       5, "Full write access plus group management: add/remove members, change roles, delete group."),
         ]
         for name, level, description in roles:
