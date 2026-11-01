@@ -247,3 +247,39 @@ def user_can_curate_any_scope(user, catalog):
     return any(
         user_can_curate_group(user, cg) for cg in CatalogGroup.objects.filter(catalog=catalog)
     )
+
+
+def render_catalog_collaborators(request, catalog, error=None):
+    """Re-render a Catalog's Collaborators panel with the same controls CatalogDetailView renders."""
+    from pipes.access.utils import render_collaborators_partial
+
+    return render_collaborators_partial(
+        request, catalog, 'catalog_access_group_add', 'catalog_access_group_revoke',
+        error=error,
+        create_url_name='catalog_access_group_create',
+        member_add_url_name='catalog_access_group_member_add',
+        member_remove_url_name='catalog_access_group_member_remove',
+        member_role_update_url_name='catalog_access_group_member_role_update',
+    )
+
+
+def render_catalog_group_collaborators(request, catalog_group, error=None):
+    """Re-render a CatalogGroup's Collaborators panel with the same controls CatalogDetailView renders.
+
+    `is_admin` is inherited from the parent Catalog — a CatalogGroup has no own-admin concept.
+    """
+    from pipes.access.utils import render_collaborators_partial, user_has_role_on_object
+
+    catalog = catalog_group.catalog
+    is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=5)
+    return render_collaborators_partial(
+        request, catalog_group, 'catalog_group_access_group_add', 'catalog_group_access_group_revoke',
+        error=error,
+        add_url_prefix_args=[catalog.pk],
+        revoke_url_prefix_args=[catalog.pk],
+        create_url_name='catalog_group_access_group_create',
+        member_add_url_name='catalog_group_access_group_member_add',
+        member_remove_url_name='catalog_group_access_group_member_remove',
+        member_role_update_url_name='catalog_group_access_group_member_role_update',
+        is_admin_override=is_admin,
+    )

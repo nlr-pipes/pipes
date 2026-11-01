@@ -825,3 +825,99 @@ class CatalogGroupCollaboratorMemberViewCrossResourceTest(TestCase):
                 group=self.group_b_only, user=self.victim_user, role=self.viewer_role
             ).exists()
         )
+
+
+class CollaboratorPanelErrorRerenderTest(TestCase):
+    """An HTMX error response must re-render the full panel — "+ New Group", inline
+    role <select>, remove buttons, "Add member", and (for a CatalogGroup) the
+    parent-Catalog-inherited is_admin — not a stripped-down one.
+    """
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        self.viewer_role = make_role('Viewer', 1)
+        self.catalog_admin = User.objects.create_user(username='catadmin', password='pass')
+        self.member_user = User.objects.create_user(username='member', password='pass')
+        self.catalog = make_catalog('Cat', user=self.catalog_admin)
+        bind_user_as_admin(self.catalog_admin, self.catalog)
+        self.catalog_group = make_catalog_group(self.catalog, 'Group A')
+        self.group = AccessGroup.objects.create(name='TeamA')
+        GroupMembership.objects.create(group=self.group, user=self.member_user, role=self.viewer_role)
+
+    def _assert_full_admin_panel(self, response, attach_url, create_url):
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertIn('alert-danger', content)
+        self.assertIn('Create &amp; Attach Group', content)
+        self.assertIn(f'hx-post="{create_url}"', content)
+        self.assertIn(f'hx-post="{attach_url}"', content)
+        self.assertIn('Unbind group', content)
+        self.assertIn('<select name="role_id"', content)
+        self.assertIn('title="Remove member"', content)
+        self.assertIn('Search by email', content)
+
+    def test_catalog_member_view_error_keeps_full_panel(self):
+        GroupResourceBinding.objects.create(
+            group=self.group, content_type=ContentType.objects.get_for_model(Catalog),
+            object_id=self.catalog.pk,
+        )
+        self.client.force_login(self.catalog_admin)
+        response = self.client.post(
+            reverse('catalog_access_group_member_add', args=[self.catalog.pk, self.group.pk]),
+            {'user_id': self.member_user.pk, 'role_id': self.viewer_role.pk},
+        )
+        self.assertContains(response, 'already a member')
+        self._assert_full_admin_panel(
+            response,
+            attach_url=reverse('catalog_access_group_add', args=[self.catalog.pk]),
+            create_url=reverse('catalog_access_group_create', args=[self.catalog.pk]),
+        )
+
+    def test_catalog_group_member_view_error_keeps_full_panel_for_parent_catalog_admin(self):
+        # catalog_admin is a plain (non-superuser) Admin of the parent Catalog with no own
+        # binding on the CatalogGroup — is_admin must still come back True.
+        GroupResourceBinding.objects.create(
+            group=self.group, content_type=ContentType.objects.get_for_model(CatalogGroup),
+            object_id=self.catalog_group.pk,
+        )
+        self.client.force_login(self.catalog_admin)
+        response = self.client.post(
+            reverse(
+                'catalog_group_access_group_member_add',
+                args=[self.catalog.pk, self.catalog_group.pk, self.group.pk],
+            ),
+            {'user_id': self.member_user.pk, 'role_id': self.viewer_role.pk},
+        )
+        self.assertContains(response, 'already a member')
+        self._assert_full_admin_panel(
+            response,
+            attach_url=reverse(
+                'catalog_group_access_group_add', args=[self.catalog.pk, self.catalog_group.pk]
+            ),
+            create_url=reverse(
+                'catalog_group_access_group_create', args=[self.catalog.pk, self.catalog_group.pk]
+            ),
+        )
+
+    def test_catalog_group_create_view_error_attach_form_targets_add_endpoint(self):
+        GroupResourceBinding.objects.create(
+            group=self.group, content_type=ContentType.objects.get_for_model(CatalogGroup),
+            object_id=self.catalog_group.pk,
+        )
+        self.client.force_login(self.catalog_admin)
+        response = self.client.post(
+            reverse(
+                'catalog_group_access_group_create', args=[self.catalog.pk, self.catalog_group.pk]
+            ),
+            {'name': ''},
+        )
+        self.assertContains(response, 'Please enter a group name')
+        self._assert_full_admin_panel(
+            response,
+            attach_url=reverse(
+                'catalog_group_access_group_add', args=[self.catalog.pk, self.catalog_group.pk]
+            ),
+            create_url=reverse(
+                'catalog_group_access_group_create', args=[self.catalog.pk, self.catalog_group.pk]
+            ),
+        )

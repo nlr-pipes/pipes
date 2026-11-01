@@ -3,11 +3,9 @@ from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404
 from django.views import View
 
-from pipes.access.utils import create_and_bind_group, render_collaborators_partial, user_has_role_on_object
+from pipes.access.utils import create_and_bind_group, user_has_role_on_object
 from pipes.catalog.models import Catalog
-
-_ADD_URL = 'catalog_access_group_add'
-_REVOKE_URL = 'catalog_access_group_revoke'
+from pipes.catalog.utils import render_catalog_collaborators
 
 
 class CatalogCollaboratorCreateView(LoginRequiredMixin, View):
@@ -19,9 +17,9 @@ class CatalogCollaboratorCreateView(LoginRequiredMixin, View):
 
         name = request.POST.get('name', '').strip()
         if not name:
-            return render_collaborators_partial(request, catalog, _ADD_URL, _REVOKE_URL, error='Please enter a group name.')
+            return render_catalog_collaborators(request, catalog, error='Please enter a group name.')
 
         description = request.POST.get('description', '').strip()
         create_and_bind_group(request.user, catalog, name, description=description or None)
 
-        return render_collaborators_partial(request, catalog, _ADD_URL, _REVOKE_URL)
+        return render_catalog_collaborators(request, catalog)

@@ -8,15 +8,12 @@ from pipes.access.models import AccessGroup, GroupResourceBinding
 from pipes.access.utils import (
     add_group_member,
     remove_group_member,
-    render_collaborators_partial,
     update_group_member_role,
     user_has_role_on_object,
     user_is_admin_on_every_binding,
 )
 from pipes.catalog.models import CatalogGroup
-
-_ADD_URL = 'catalog_group_access_group_add'
-_REVOKE_URL = 'catalog_group_access_group_revoke'
+from pipes.catalog.utils import render_catalog_group_collaborators
 
 
 class CatalogGroupCollaboratorMemberView(LoginRequiredMixin, View):
@@ -57,10 +54,7 @@ class CatalogGroupCollaboratorMemberView(LoginRequiredMixin, View):
         role_id = request.POST.get('role_id')
         error = add_group_member(group, user_id, role_id)
 
-        return render_collaborators_partial(
-            request, catalog_group, _ADD_URL, _REVOKE_URL, error=error,
-            add_url_prefix_args=[pk], revoke_url_prefix_args=[pk],
-        )
+        return render_catalog_group_collaborators(request, catalog_group, error=error)
 
     def post_remove_member(self, request, pk, cgid, gid, uid):
         catalog_group, group, forbidden = self._get_catalog_group_and_group(request, pk, cgid, gid)
@@ -69,10 +63,7 @@ class CatalogGroupCollaboratorMemberView(LoginRequiredMixin, View):
 
         error = remove_group_member(group, uid)
 
-        return render_collaborators_partial(
-            request, catalog_group, _ADD_URL, _REVOKE_URL, error=error,
-            add_url_prefix_args=[pk], revoke_url_prefix_args=[pk],
-        )
+        return render_catalog_group_collaborators(request, catalog_group, error=error)
 
     def post_update_role(self, request, pk, cgid, gid, uid):
         catalog_group, group, forbidden = self._get_catalog_group_and_group(request, pk, cgid, gid)
@@ -82,7 +73,4 @@ class CatalogGroupCollaboratorMemberView(LoginRequiredMixin, View):
         role_id = request.POST.get('role_id')
         error = update_group_member_role(group, uid, role_id)
 
-        return render_collaborators_partial(
-            request, catalog_group, _ADD_URL, _REVOKE_URL, error=error,
-            add_url_prefix_args=[pk], revoke_url_prefix_args=[pk],
-        )
+        return render_catalog_group_collaborators(request, catalog_group, error=error)
