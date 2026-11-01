@@ -156,3 +156,31 @@ class CatalogDetailViewTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(list(response.context['user_groups']), [])
         self.assertIn('collab_create_url', response.context)
+
+    def test_is_curator_true_for_admin_and_curation_button_rendered(self):
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertTrue(response.context['is_curator'])
+        self.assertContains(response, reverse('catalog_curation', args=[self.catalog.pk]))
+
+    def test_is_curator_true_for_plain_catalog_wide_curator(self):
+        make_role('Curator', 4)
+        curator_user = User.objects.create_user(username='curator', password='pass')
+        group = AccessGroup.objects.create(name='Curation Team')
+        ct = ContentType.objects.get_for_model(Catalog)
+        GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=self.catalog.pk)
+        GroupMembership.objects.create(
+            user=curator_user, group=group, role=AccessRole.objects.get(name='Curator'),
+        )
+        self.client.force_login(curator_user)
+        response = self.client.get(self.url)
+        self.assertTrue(response.context['is_curator'])
+        self.assertContains(response, reverse('catalog_curation', args=[self.catalog.pk]))
+
+    def test_is_curator_false_for_plain_viewer_and_curation_button_absent(self):
+        pub = make_catalog('PubCat3', is_public=True)
+        url = reverse('catalog_detail', args=[pub.pk])
+        self.client.force_login(self.other)
+        response = self.client.get(url)
+        self.assertFalse(response.context['is_curator'])
+        self.assertNotContains(response, reverse('catalog_curation', args=[pub.pk]))

@@ -5,7 +5,7 @@ from django.views import View
 
 from pipes.access.utils import collaborators_context, user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem
-from pipes.catalog.utils import get_visible_catalog_items, get_visible_catalogs
+from pipes.catalog.utils import get_visible_catalog_items, get_visible_catalogs, user_can_curate_any_scope
 from pipes.catalog.views.CatalogCommentAddView import _catalog_comments_context
 
 
@@ -38,6 +38,7 @@ class CatalogDetailView(LoginRequiredMixin, View):
         )
 
         is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=5)
+        is_curator = is_admin or user_can_curate_any_scope(request.user, catalog)
 
         curation_status_by_item_id = dict(
             CatalogCurationItem.objects.filter(catalog=catalog).values_list('item_id', 'status')
@@ -70,6 +71,7 @@ class CatalogDetailView(LoginRequiredMixin, View):
         ctx = {
             'catalog': catalog,
             'is_admin': is_admin,
+            'is_curator': is_curator,
             'groups_with_items': groups_with_items,
             'ungrouped_items': ungrouped_items,
             'all_visible_items': all_visible_items,

@@ -50,6 +50,11 @@
       <a href="{% url 'catalog_browse' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
         <i class="fa-solid fa-eye me-1 fa-sm"></i>Browse
       </a>
+      {% if is_curator %}
+      <a href="{% url 'catalog_curation' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
+        <i class="fa-solid fa-list-check me-1 fa-sm"></i>Curation
+      </a>
+      {% endif %}
       {% if is_admin %}
       <div class="dropdown">
         <button class="btn btn-sm dropdown-toggle" type="button"
