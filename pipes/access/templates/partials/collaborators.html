@@ -5,96 +5,91 @@
   {% endif %}
 
   <h6 class="small fw-semibold text-uppercase text-muted mb-2">Collaborators</h6>
-  {% if collaborator_rows %}
-  {% regroup collaborator_rows by group as modal_collab_grouped %}
-  <div class="table-responsive mb-3">
-    <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
-      <thead>
-        <tr>
-          <th scope="col">Group</th>
-          <th scope="col">Name</th>
-          <th scope="col">Role</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for group_entry in modal_collab_grouped %}
-          {% for row in group_entry.list %}
-          <tr>
-            {% if forloop.first %}
-            <td rowspan="{{ group_entry.list|length }}" class="align-middle fw-medium" style="border-right:2px solid #dee2e6;">
-              {{ group_entry.grouper.name|default:"—" }}
-            </td>
-            {% endif %}
-            <td>
-              <div>{{ row.user.get_full_name|default:row.user.email }}</div>
-              <div class="text-muted" style="font-size:0.7rem;">{{ row.user.email }}</div>
-              <div class="text-muted" style="font-size:0.7rem;">Org: {{ row.user.profile.organization.name|default:"—" }}</div>
-            </td>
-            <td>
-              {% with rn=row.role.name %}
-              <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Owner' or rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">
-                {{ rn }}
-              </span>
-              {% endwith %}
-            </td>
-          </tr>
-          {% endfor %}
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <p class="text-muted small mb-3">No collaborators yet.</p>
-  {% endif %}
 
-  {% if is_admin %}
-  <hr class="my-5">
-
-  <h6 class="small fw-semibold text-uppercase text-muted mb-2">Add a Group</h6>
-  <form hx-post="{{ collab_add_url }}"
-        hx-target="closest .collaborators-panel"
-        hx-swap="outerHTML"
-        class="mb-3">
-    {% csrf_token %}
-    <select name="group_id" class="form-select form-select-sm mb-2" required>
-      <option value="" disabled selected>— Select group —</option>
-      {% for group in user_groups %}
-      <option value="{{ group.pk }}">{{ group.name }}</option>
-      {% endfor %}
-    </select>
-    <button type="submit" class="btn w-100" style="background-color:#0079C2;color:#fff;">
-      Grant Group Access
-    </button>
-  </form>
-
-  <h6 class="small fw-semibold text-uppercase text-muted mb-2">Groups with Access</h6>
   {% if group_bindings %}
-  <ul class="list-unstyled mb-3">
-    {% for binding in group_bindings %}
-    <li class="d-flex justify-content-between align-items-center mb-1 small">
-      <span>{{ binding.group.name }}</span>
-      <span class="d-flex align-items-center gap-2">
-        <span class="badge rounded-pill text-bg-secondary" style="font-size:0.65rem;">
-          {{ binding.group.memberships.count }} member{{ binding.group.memberships.count|pluralize }}
-        </span>
-        <form hx-post="{{ binding.revoke_url }}"
-              hx-target="closest .collaborators-panel"
-              hx-swap="outerHTML">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-link btn-sm text-danger p-0" title="Revoke access">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-        </form>
-      </span>
-    </li>
-    {% endfor %}
-  </ul>
+  {% for binding in group_bindings %}
+  <div class="border rounded p-3 mb-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h6 class="fw-semibold mb-0">{{ binding.group.name }}</h6>
+      {% if is_admin %}
+      <form hx-post="{{ binding.revoke_url }}"
+            hx-target="closest .collaborators-panel"
+            hx-swap="outerHTML">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-link btn-sm text-danger p-0" title="Unbind this group from this resource">
+          <i class="fa-solid fa-link-slash me-1"></i>Unbind group
+        </button>
+      </form>
+      {% endif %}
+    </div>
+    {% include "partials/group-membership-panel.html" with group=binding.group members=binding.members roles=roles member_add_url=binding.member_add_url is_admin=is_admin %}
+  </div>
+  {% endfor %}
   {% else %}
   <p class="text-muted small mb-3">No groups.</p>
   {% endif %}
+
+  {% if catalog_wide_curators %}
+  <div class="border rounded p-3 mb-3 bg-light">
+    <h6 class="fw-semibold mb-2">
+      Catalog-wide Curators <span class="text-muted small fw-normal">(read-only here)</span>
+    </h6>
+    <ul class="list-unstyled mb-0 small">
+      {% for membership in catalog_wide_curators %}
+      <li class="d-flex justify-content-between align-items-center mb-1">
+        <span>
+          {{ membership.user.get_full_name|default:membership.user.email }}
+          <span class="text-muted">({{ membership.user.email }})</span>
+        </span>
+        <span class="badge rounded-pill" style="font-size:0.65rem;background-color:#0079C2;">
+          Curator <span class="fw-normal">[Catalog-wide]</span>
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
   {% endif %}
 
-  <hr class="my-5">
+  {% if is_admin %}
+  <hr class="my-4">
+
+  <div class="row g-3 mb-3">
+    {% if collab_create_url %}
+    <div class="col-md-6">
+      <h6 class="small fw-semibold text-uppercase text-muted mb-2">+ New Group</h6>
+      <form hx-post="{{ collab_create_url }}"
+            hx-target="closest .collaborators-panel"
+            hx-swap="outerHTML">
+        {% csrf_token %}
+        <input type="text" name="name" class="form-control form-control-sm mb-2" placeholder="Group name" required>
+        <input type="text" name="description" class="form-control form-control-sm mb-2" placeholder="Description (optional)">
+        <button type="submit" class="btn btn-sm w-100" style="background-color:#0079C2;color:#fff;">
+          <i class="fa-solid fa-plus me-1"></i>Create &amp; Attach Group
+        </button>
+      </form>
+    </div>
+    {% endif %}
+    <div class="col-md-6">
+      <h6 class="small fw-semibold text-uppercase text-muted mb-2">Attach Existing Group</h6>
+      <form hx-post="{{ collab_add_url }}"
+            hx-target="closest .collaborators-panel"
+            hx-swap="outerHTML">
+        {% csrf_token %}
+        <select name="group_id" class="form-select form-select-sm mb-2" required>
+          <option value="" disabled selected>— Select group —</option>
+          {% for group in user_groups %}
+          <option value="{{ group.pk }}">{{ group.name }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm w-100" style="background-color:#0079C2;color:#fff;">
+          Attach Group
+        </button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <hr class="my-4">
   <a href="{% url 'access_group_list' %}" class="small text-muted">
     <i class="fa-solid fa-arrow-right me-1"></i>Manage your groups
   </a>
