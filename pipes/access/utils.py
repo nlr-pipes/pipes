@@ -52,9 +52,22 @@ def user_level_in_group(user, group):
     return membership.role.level if membership else 0
 
 
-def collaborators_context(request, resource, add_url_name=None, revoke_url_name=None, revoke_url_prefix_args=None, add_url_prefix_args=None):
-    """Return template context dict for the collaborators panel on any resource."""
+def collaborators_context(
+    request, resource, add_url_name=None, revoke_url_name=None, revoke_url_prefix_args=None, add_url_prefix_args=None,
+    create_url_name=None, member_add_url_name=None, member_remove_url_name=None, member_role_update_url_name=None,
+):
+    """Return template context dict for the collaborators panel on any resource.
+
+    All URL-name parameters are optional and default to None — existing callers that only
+    pass `add_url_name`/`revoke_url_name` (e.g. config/domain collaborator panels) continue
+    to work unchanged; the new annotations/keys are simply absent when their URL names are
+    not supplied.
+    """
     from django.urls import reverse
+    # Local import to avoid a hard app-ordering import at module scope (pipes.catalog depends
+    # on pipes.access, not the other way around).
+    from pipes.catalog.models import Catalog, CatalogGroup
+
     ct = ContentType.objects.get_for_model(resource)
 
     group_bindings = list(GroupResourceBinding.objects.filter(
@@ -71,7 +84,7 @@ def collaborators_context(request, resource, add_url_name=None, revoke_url_name=
     memberships_by_group = {}
     for m in GroupMembership.objects.filter(
         group_id__in=bound_group_ids
-    ).select_related('user', 'user__profile__organization', 'role', 'group'):
+    ).select_related('user', 'user__profile__organization', 'role', 'group').order_by('user__email'):
         memberships_by_group.setdefault(m.group_id, []).append(m)
 
     for gb in group_bindings:
@@ -90,15 +103,40 @@ def collaborators_context(request, resource, add_url_name=None, revoke_url_name=
         'is_admin': request.user.is_superuser or user_has_role_on_object(request.user, resource, min_level=5),
         'creator': getattr(resource, 'created_by', None),
         'resource': resource,
+        'roles': AccessRole.objects.all().order_by('level'),
     }
     if add_url_name:
         add_prefix = list(add_url_prefix_args) if add_url_prefix_args else []
         ctx['collab_add_url'] = reverse(add_url_name, args=add_prefix + [resource.pk])
+    if create_url_name:
+        create_prefix = list(add_url_prefix_args) if add_url_prefix_args else []
+        ctx['collab_create_url'] = reverse(create_url_name, args=create_prefix + [resource.pk])
     if revoke_url_name:
         ctx['revoke_url_name'] = revoke_url_name
         prefix = list(revoke_url_prefix_args) if revoke_url_prefix_args else []
         for gb in group_bindings:
             gb.revoke_url = reverse(revoke_url_name, args=prefix + [resource.pk, gb.group_id])
+            gb.members = memberships_by_group.get(gb.group_id, [])
+            if member_add_url_name:
+                gb.member_add_url = reverse(member_add_url_name, args=prefix + [resource.pk, gb.group_id])
+            for m in gb.members:
+                if member_remove_url_name:
+                    m.remove_url = reverse(member_remove_url_name, args=prefix + [resource.pk, gb.group_id, m.user_id])
+                if member_role_update_url_name:
+                    m.role_update_url = reverse(
+                        member_role_update_url_name, args=prefix + [resource.pk, gb.group_id, m.user_id]
+                    )
+
+    if isinstance(resource, CatalogGroup):
+        catalog = resource.catalog
+        catalog_ct = ContentType.objects.get_for_model(Catalog)
+        catalog_group_ids = GroupResourceBinding.objects.filter(
+            content_type=catalog_ct, object_id=catalog.pk
+        ).values_list('group_id', flat=True)
+        ctx['catalog_wide_curators'] = list(GroupMembership.objects.filter(
+            group_id__in=catalog_group_ids, role__name='Curator'
+        ).select_related('user').order_by('user__email'))
+
     return ctx
 
 

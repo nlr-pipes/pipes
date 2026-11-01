@@ -60,6 +60,10 @@ class CatalogDetailView(LoginRequiredMixin, View):
                 revoke_url_name='catalog_group_access_group_revoke',
                 add_url_prefix_args=[catalog.pk],
                 revoke_url_prefix_args=[catalog.pk],
+                create_url_name='catalog_group_access_group_create',
+                member_add_url_name='catalog_group_access_group_member_add',
+                member_remove_url_name='catalog_group_access_group_member_remove',
+                member_role_update_url_name='catalog_group_access_group_member_role_update',
             )
             gw['access']['is_admin'] = is_admin
 
@@ -75,6 +79,10 @@ class CatalogDetailView(LoginRequiredMixin, View):
             request, catalog,
             add_url_name='catalog_access_group_add',
             revoke_url_name='catalog_access_group_revoke',
+            create_url_name='catalog_access_group_create',
+            member_add_url_name='catalog_access_group_member_add',
+            member_remove_url_name='catalog_access_group_member_remove',
+            member_role_update_url_name='catalog_access_group_member_role_update',
         ))
         ctx.update(_catalog_comments_context(catalog, request.user))
         return render(request, 'catalog-detail.html', ctx)

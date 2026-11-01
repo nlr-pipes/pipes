@@ -3,7 +3,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 from django.urls import reverse
 
-from pipes.access.models import AccessRole, UserResourceBinding
+from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
 from pipes.domain.models import Entity, EntityVersion
 
@@ -104,3 +104,55 @@ class CatalogDetailViewTest(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(self.url)
         self.assertIn(item, response.context['all_visible_items'])
+
+    def test_collab_create_url_in_context(self):
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertIn('collab_create_url', response.context)
+
+    def test_group_binding_carries_members_and_roles(self):
+        item = make_catalog_item('X', user=self.user)
+        self.catalog.items.add(item)
+        group = AccessGroup.objects.create(name='G')
+        GroupResourceBinding.objects.create(
+            group=group, content_type=ContentType.objects.get_for_model(Catalog), object_id=self.catalog.pk,
+        )
+        GroupMembership.objects.create(user=self.user, group=group, role=self.admin_role)
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        binding = response.context['group_bindings'][0]
+        self.assertEqual(len(binding.members), 1)
+        self.assertTrue(hasattr(binding.members[0], 'remove_url'))
+
+    def test_catalog_group_panel_shows_catalog_wide_curators(self):
+        make_role('Curator', 4)
+        catalog_group = CatalogGroup.objects.create(catalog=self.catalog, name='GroupA', order=1)
+
+        curator_role = AccessRole.objects.get(name='Curator')
+        curator_group = AccessGroup.objects.create(name='CatalogWideCurators')
+        GroupResourceBinding.objects.create(
+            group=curator_group, content_type=ContentType.objects.get_for_model(Catalog), object_id=self.catalog.pk,
+        )
+        curator_user = User.objects.create_user(username='curator', password='pass')
+        GroupMembership.objects.create(user=curator_user, group=curator_group, role=curator_role)
+
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        gwi = response.context['groups_with_items']
+        self.assertEqual(len(gwi), 1)
+        self.assertEqual(gwi[0]['group'], catalog_group)
+        catalog_wide_curators = gwi[0]['access']['catalog_wide_curators']
+        self.assertEqual(len(catalog_wide_curators), 1)
+        self.assertEqual(catalog_wide_curators[0].user, curator_user)
+
+    def test_user_groups_empty_when_admin_belongs_to_no_groups(self):
+        # The acting admin (self.user, bound as Catalog Admin via UserResourceBinding,
+        # not via any AccessGroup membership) belongs to zero AccessGroups. "Attach
+        # Existing Group"'s picker queryset must come back empty without erroring, and
+        # the page must still return 200 with collab_create_url present (so "+ New
+        # Group" still works).
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context['user_groups']), [])
+        self.assertIn('collab_create_url', response.context)
