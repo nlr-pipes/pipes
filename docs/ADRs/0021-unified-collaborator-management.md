@@ -1,6 +1,7 @@
 # ADR 0021 — Unified Collaborator Management for Catalog and CatalogGroup
 
 **Date:** 2026-10-31
+**Updated:** 2026-11-01
 **Status:** Accepted
 
 ---
@@ -146,7 +147,11 @@ side:
 - **"Attach Existing Group"**: a `<select>` of groups the acting admin already belongs
   to — **unchanged in scope from today's behavior**
   (`AccessGroup.objects.filter(memberships__user=request.user)`); this is not widened to
-  show every group in the system. Once attached, that group's full membership is shown
+  show every group in the system. The scope is enforced server-side, not just by the
+  `<select>`'s contents: the attach views reject (with an inline panel error) any group
+  the acting user is not a member of (`pipes.access.utils.user_is_group_member`;
+  superusers bypass), so a guessed group id cannot be attached. Once attached, that
+  group's full membership is shown
   **explicitly and immediately** on the resource's own page — no more guessing who's in
   a group you just attached.
 
@@ -171,8 +176,22 @@ Because a group is one shared object, editing its membership from any resource i
 attached to is equivalent to editing it from any other resource it's attached to, or from
 its own standalone page — there is no per-resource copy of a group's roster.
 
+Because a roster edit changes access on **every** resource the group is bound to, being
+resource-admin on the one resource in the URL is necessary but not sufficient. The acting
+user must additionally be either group-internal Admin (`user_level_in_group >= 5`) or
+resource-admin on every *other* resource the group is bound to
+(`pipes.access.utils.user_is_admin_on_every_binding`; a `CatalogGroup` binding resolves to
+its parent Catalog's admin, superusers bypass); otherwise the request is refused with 403.
+Without this, an admin of their own catalog could attach a shared group and promote
+themselves to Admin in it, escalating onto every unrelated resource (including
+`Entity`/`ConfigRecord`) that group reaches.
+
 **Removing a member, or changing a member's role away from Admin, must not silently leave
-a bound resource with zero admins.** Before applying either change, every resource the
+a bound resource with zero admins.** The check applies only when the membership being
+edited is currently Admin-level and the edit takes it below Admin — the only kind of edit
+that can remove coverage; edits to non-Admin memberships are never blocked (this keeps a
+group bound only to a `CatalogGroup`, which has no own-admin coverage at all, editable).
+Before applying such a change, every resource the
 group is bound to (via `GroupResourceBinding`, not just the one the admin is currently
 viewing) is checked for whether an Admin-level binding would still remain afterward,
 across all of that resource's `UserResourceBinding`s and every `GroupMembership` reachable
@@ -238,9 +257,17 @@ before this ADR require no migration at all (§1).
   role_id)` (each returning an error string or `None`); a last-admin-safety check that
   generalizes `last_admin_check` to exclude one specific membership across every resource
   a group is bound to, not just one binding.
-- `partials/collaborators.html` is rewritten with "+ New Group" / "Attach Existing Group"
-  as two explicit actions, inline full membership management for every listed group, and
-  (on a `CatalogGroup`) the read-only catalog-wide-Curator addendum.
+- `partials/collaborators.html` becomes a dispatcher: callers that pass
+  `create_url_name` (Catalog/CatalogGroup) render `partials/collaborators-unified.html` —
+  "+ New Group" / "Attach Existing Group" as two explicit actions, inline full membership
+  management for every listed group, and (on a `CatalogGroup`) the read-only
+  catalog-wide-Curator addendum; every other caller (`Entity`/`ConfigRecord`) renders
+  `partials/collaborators-simple.html`, the original attach/detach-only layout, unchanged.
+- HTMX POST re-renders of a Catalog/CatalogGroup panel go through
+  `pipes.catalog.utils.render_catalog_collaborators`/`render_catalog_group_collaborators`,
+  which pass the same URL names as the GET views (and, for a `CatalogGroup`, the parent
+  Catalog's `is_admin` via `render_collaborators_partial(is_admin_override=...)`), so error
+  responses keep every control.
 - `AccessGroupDeleteView`/`access-group-confirm-delete.html` list bound resources + roles
   instead of a count.
 - `Entity`/`ConfigRecord` collaborator panels and the group role picker on
