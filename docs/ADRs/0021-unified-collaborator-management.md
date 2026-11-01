@@ -162,15 +162,17 @@ via "+ New Group" or attached via "Attach Existing Group" — has its membership
 member, remove member, change role) **fully editable right there**, not just visible.
 
 This is gated on **resource-admin** (`user_has_role_on_object(user, resource,
-min_level=5)` — the same check already used for binding/unbinding groups on that panel),
-**not** on the group's own internal-admin status (`user_level_in_group`). Today, editing
-a group's membership from its own standalone page requires being Admin *within that
-specific group*; this ADR adds an alternate path, parallel to ADR 0020 §2's precedent for
-the old dedicated curator groups — a Catalog/CatalogGroup Admin can edit any group bound
-there, regardless of their own standing inside that group, exactly as they can already
-bind/unbind it. This avoids a confusing state where an admin can see a group's roster on
-the resource page but can't act on it without first finding (or being refused) separate
-access to the group's own page.
+min_level=5)` — the same check already used for binding/unbinding groups on that panel)
+as a *baseline*, not requiring the group's own internal-admin status
+(`user_level_in_group`) — but, per the tightening below, resource-admin on the one
+resource in view is necessary, not sufficient, on its own. Today, editing a group's
+membership from its own standalone page requires being Admin *within that specific
+group*; this ADR adds an alternate path, parallel to ADR 0020 §2's precedent for the old
+dedicated curator groups — a Catalog/CatalogGroup Admin can edit any group bound there
+without needing separate standing inside that group, provided the tightened check below
+is also satisfied. This avoids a confusing state where an admin can see a group's roster
+on the resource page but can't act on it without first finding (or being refused)
+separate access to the group's own page.
 
 Because a group is one shared object, editing its membership from any resource it's
 attached to is equivalent to editing it from any other resource it's attached to, or from
@@ -256,7 +258,13 @@ before this ADR require no migration at all (§1).
   `remove_group_member(group, user_id)`, `update_group_member_role(group, user_id,
   role_id)` (each returning an error string or `None`); a last-admin-safety check that
   generalizes `last_admin_check` to exclude one specific membership across every resource
-  a group is bound to, not just one binding.
+  a group is bound to, not just one binding, and only fires when that membership is
+  currently the thing supplying Admin coverage; `user_is_group_member(user, group)`
+  (server-side enforcement of §4's "attach only your own groups") and
+  `user_is_admin_on_every_binding(user, group, excluding_resource=None)` (server-side
+  enforcement of §5's "admin everywhere the group reaches" rule, with superuser and
+  group-internal-Admin bypasses, and `CatalogGroup` bindings resolved to their parent
+  Catalog's admin).
 - `partials/collaborators.html` becomes a dispatcher: callers that pass
   `create_url_name` (Catalog/CatalogGroup) render `partials/collaborators-unified.html` —
   "+ New Group" / "Attach Existing Group" as two explicit actions, inline full membership
