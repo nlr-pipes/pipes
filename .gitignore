@@ -187,6 +187,9 @@ node_modules/
 # Git worktrees
 .worktrees/
 
+# Superpowers SDD scratch workspace
+.superpowers/
+
 # MacOS
 *.DS_Store
 
