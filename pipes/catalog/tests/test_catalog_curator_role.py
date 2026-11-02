@@ -194,8 +194,8 @@ class UserCanCurateUngroupedTest(TestCase):
 
 
 class UserCanCurateAnyScopeTest(TestCase):
-    """user_can_curate_any_scope — true via catalog-wide OR any CatalogGroup
-    membership. The former dedicated 'ungrouped' scope no longer exists."""
+    """user_can_curate_any_scope — true via catalog-wide, any CatalogGroup
+    membership, or the catalog's CatalogUngroupedScope membership (ADR 0022)."""
 
     def setUp(self):
         make_role('Curator', 4)

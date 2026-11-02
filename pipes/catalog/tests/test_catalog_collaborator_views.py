@@ -515,6 +515,43 @@ class CatalogGroupCollaboratorCreateViewTest(TestCase):
         self.assertEqual(AccessGroup.objects.count(), count_before)
 
 
+class CatalogGroupCollaboratorCreateViewInlineRenderingTest(TestCase):
+    """Dual-rendering coverage (ADR 0022): CatalogGroupCollaboratorCreateView (and its
+    three siblings — CatalogGroupAccessGroupAddView/RevokeView,
+    CatalogGroupCollaboratorMemberView) render different template shapes depending on
+    whether the POST body includes `_render=inline` — the Curation page's inline access
+    area (`partials/curation-section-access.html`) vs. catalog-detail.html's unchanged
+    "Group Collaborators" modal (`partials/collaborators.html` -> `collaborators-unified.html`).
+    """
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        self.viewer_role = make_role('Viewer', 1)
+        self.user = User.objects.create_user(username='admin', password='pass')
+        self.catalog = make_catalog('Cat', user=self.user)
+        self.catalog_group = make_catalog_group(self.catalog, 'Group A')
+        bind_user_as_admin(self.user, self.catalog)
+        self.url = reverse(
+            'catalog_group_access_group_create', args=[self.catalog.pk, self.catalog_group.pk]
+        )
+
+    def test_render_inline_marker_renders_inline_shape_not_modal_shape(self):
+        self.client.force_login(self.user)
+        response = self.client.post(self.url, {'name': 'Some New Group', '_render': 'inline'})
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertIn('access-area', content)
+        self.assertNotIn('Attach Existing Group', content)
+
+    def test_no_render_marker_renders_modal_shape_not_inline_shape(self):
+        self.client.force_login(self.user)
+        response = self.client.post(self.url, {'name': 'Some New Group'})
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertIn('Attach Existing Group', content)
+        self.assertNotIn('access-area', content)
+
+
 class CatalogGroupCollaboratorMemberViewTest(TestCase):
 
     def setUp(self):
