@@ -1,5 +1,5 @@
-"""Curator notification resolution logic (see ADR for catalog curator email
-notifications).
+"""Curator notification resolution logic (see ADR 0024 for catalog curator
+email notifications).
 
 `resolve_curator_notifications` is the single source of truth for figuring
 out, for one Catalog, who the curators are (catalog-wide, per-CatalogGroup,
@@ -149,11 +149,20 @@ def resolve_curator_notifications(catalog: Catalog, require_public_approval: boo
     return notifications
 
 
+def _item_display_name(curation_item: CatalogCurationItem) -> str:
+    """Resolve an item's display name the same way the curation page template
+    does: metadata.display_name -> metadata.name -> entity.name."""
+    metadata = curation_item.item.entity_version.metadata or {}
+    return metadata.get('display_name') or metadata.get('name') or curation_item.item.entity.name
+
+
 def _build_sections_context(request, catalog: Catalog, notification: CuratorNotification) -> list[dict]:
-    """Group `notification.items` by section label (preserving first-seen
-    order, matching the curation page's own group-then-ungrouped ordering),
-    rendering each item's kind label, status label, and absolute curate URL
-    for the email template."""
+    """Group `notification.items` by section label, ordering sections by the
+    catalog's own `CatalogGroup` order (`order`, `name`) with "Ungrouped
+    Items" always last — matching the curation page's own group-then-
+    ungrouped ordering — and items within each section alphabetically by
+    display name. Renders each item's kind label, status label, and absolute
+    curate URL for the email template."""
     sections_by_label: dict[str, dict] = {}
     for notify_item in notification.items:
         section = sections_by_label.setdefault(
@@ -162,31 +171,50 @@ def _build_sections_context(request, catalog: Catalog, notification: CuratorNoti
         curation_item = notify_item.curation_item
         entity = curation_item.item.entity
         section['items'].append({
-            'name': curation_item.item.entity_version.metadata.get('name', entity.name),
+            'name': _item_display_name(curation_item),
             'kind_label': get_kind_label(entity.family, entity.kind),
             'status_label': CatalogCurationItem.Status(curation_item.status).label,
             'url': request.build_absolute_uri(
                 reverse('catalog_item_curate', args=[catalog.pk, curation_item.item.pk])
             ),
         })
-    return list(sections_by_label.values())
+
+    group_order = {
+        name: index
+        for index, name in enumerate(
+            CatalogGroup.objects.filter(catalog=catalog).order_by('order', 'name').values_list('name', flat=True)
+        )
+    }
+
+    def _section_rank(section):
+        label = section['label']
+        if label == UNGROUPED_SECTION_LABEL:
+            return (1, len(group_order))
+        return (0, group_order.get(label, len(group_order)))
+
+    sections = list(sections_by_label.values())
+    for section in sections:
+        section['items'].sort(key=lambda item: item['name'])
+    sections.sort(key=_section_rank)
+    return sections
 
 
 def send_notification_email(
     request, catalog: Catalog, notification: CuratorNotification, require_public_approval: bool
 ) -> bool:
     """Render and send one curator notification email. Returns True on
-    success, False on any exception from send_mail (caught and logged,
+    success, False on any exception anywhere in this function — context
+    building, template rendering, or send_mail itself (caught and logged,
     never raised) — a single recipient's delivery failure must not abort
     notifying the rest of the catalog's curators."""
-    context = {
-        'catalog': catalog,
-        'require_public_approval': require_public_approval,
-        'sections': _build_sections_context(request, catalog, notification),
-    }
-    subject = render_to_string('catalog-curation-notify-email-subject.txt', context).strip()
-    body = render_to_string('catalog-curation-notify-email-body.txt', context)
     try:
+        context = {
+            'catalog': catalog,
+            'require_public_approval': require_public_approval,
+            'sections': _build_sections_context(request, catalog, notification),
+        }
+        subject = render_to_string('catalog-curation-notify-email-subject.txt', context).strip()
+        body = render_to_string('catalog-curation-notify-email-body.txt', context)
         send_mail(subject, body, None, [notification.user.email])
         return True
     except Exception:

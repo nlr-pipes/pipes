@@ -30,9 +30,15 @@ class CatalogNotifyCuratorsSendView(LoginRequiredMixin, View):
             if send_notification_email(request, catalog, notification, require_public_approval):
                 sent += 1
 
-        if sent == len(notifications):
-            messages.success(request, f"Emails sent to {sent} curators.")
+        total = len(notifications)
+        if total == 0:
+            messages.info(request, "No curators had pending items to be notified about.")
+        elif sent == total:
+            messages.success(request, f"Emails sent to {sent} curator{'' if sent == 1 else 's'}.")
         else:
-            messages.warning(request, f"Emails sent to {sent} of {len(notifications)} curators.")
+            messages.warning(
+                request,
+                f"Emails sent to {sent} of {total} curator{'' if total == 1 else 's'}.",
+            )
 
         return redirect('catalog_curation', pk=catalog.pk)

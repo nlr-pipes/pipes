@@ -24,8 +24,14 @@ class CatalogNotifyCuratorsPreviewView(LoginRequiredMixin, View):
         require_public_approval = request.POST.get('require_public_approval') == '1'
         notifications = resolve_curator_notifications(catalog, require_public_approval)
 
+        distinct_item_ids = {
+            notify_item.curation_item.item_id
+            for notification in notifications
+            for notify_item in notification.items
+        }
+
         return JsonResponse({
             'recipients': len(notifications),
-            'items': sum(len(n.items) for n in notifications),
+            'items': len(distinct_item_ids),
             'groups': section_count(notifications),
         })

@@ -7,9 +7,7 @@
 (function () {
   'use strict';
 
-  function getCsrfToken() {
-    return document.cookie.match(/csrftoken=([^;]+)/)[1];
-  }
+  const CSRF = (document.querySelector('[name=csrfmiddlewaretoken]') || {}).value || '';
 
   document.addEventListener('DOMContentLoaded', function () {
     const notifyBtn = document.getElementById('notifyCuratorsBtn');
@@ -33,12 +31,15 @@
       fetch(notifyBtn.dataset.previewUrl, {
         method: 'POST',
         headers: {
-          'X-CSRFToken': getCsrfToken(),
+          'X-CSRFToken': CSRF,
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: 'require_public_approval=' + (requirePublicApproval ? '1' : '0'),
       })
         .then(function (response) {
+          if (!response.ok) {
+            throw new Error('Preview request failed with status ' + response.status);
+          }
           return response.json();
         })
         .then(function (data) {
@@ -59,10 +60,15 @@
           }
 
           modal.show();
+        })
+        .catch(function () {
+          alert('Could not load notification preview. Please try again.');
         });
     });
 
     confirmBtn.addEventListener('click', function () {
+      confirmBtn.disabled = true;
+
       const form = document.createElement('form');
       form.method = 'post';
       form.action = notifyBtn.dataset.sendUrl;
@@ -70,7 +76,7 @@
       const csrfInput = document.createElement('input');
       csrfInput.type = 'hidden';
       csrfInput.name = 'csrfmiddlewaretoken';
-      csrfInput.value = getCsrfToken();
+      csrfInput.value = CSRF;
       form.appendChild(csrfInput);
 
       const requireInput = document.createElement('input');

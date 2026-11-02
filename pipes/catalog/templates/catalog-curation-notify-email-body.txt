@@ -1,4 +1,4 @@
-Hello,
+{% autoescape off %}Hello,
 
 The following items in the "{{ catalog.name }}" catalog need your attention as a curator.
 
@@ -13,4 +13,4 @@ The following items in the "{{ catalog.name }}" catalog need your attention as a
 Please also mark qualifying items as "Approved for Public" where appropriate. This requires the item's status to be Curated and both the Database Terms and AI Assistant Terms checkboxes agreed on the item's curate page.
 {% endif %}
 
-— PIPES
+— PIPES{% endautoescape %}

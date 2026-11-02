@@ -132,6 +132,7 @@
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-envelope me-2" style="color:#0079C2;"></i>Notify Curators</h6>
         </div>
         <div class="card-body">
+          {% csrf_token %}
           <p class="text-muted mb-2" style="font-size:0.75rem;">
             Sends each curator with assigned items an email listing what they still need to curate. Each curator only sees their own groups and items.
           </p>

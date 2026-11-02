@@ -1,10 +1,11 @@
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 from django.urls import reverse
 
-from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding
+from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem, CatalogUngroupedScope
 from pipes.catalog.notify import resolve_curator_notifications
 from pipes.domain.models import Entity, EntityVersion
@@ -22,7 +23,7 @@ def bind_curator(resource, user):
     GroupMembership.objects.create(user=user, group=group, role=role)
     GroupResourceBinding.objects.create(
         group=group,
-        content_type=__import__('django.contrib.contenttypes.models', fromlist=['ContentType']).ContentType.objects.get_for_model(resource),
+        content_type=ContentType.objects.get_for_model(resource),
         object_id=resource.pk,
     )
     return group
@@ -98,6 +99,44 @@ class ResolveCuratorNotificationsDedupAndExclusionTest(TestCase):
         self.assertIn(ungrouped_item.pk, item_ids)
 
 
+class ResolveCuratorNotificationsScopeIsolationTest(TestCase):
+    """A curator scoped to exactly one CatalogGroup, or to the catalog's
+    CatalogUngroupedScope, must see only that scope's qualifying items —
+    never another group's or the other scope's items."""
+
+    def setUp(self):
+        self.catalog = Catalog.objects.create(name='Cat')
+        self.group_a = CatalogGroup.objects.create(catalog=self.catalog, name='GroupA')
+        self.group_b = CatalogGroup.objects.create(catalog=self.catalog, name='GroupB')
+        self.item_a = make_item('item-a')
+        self.item_b = make_item('item-b')
+        self.item_ungrouped = make_item('item-ungrouped')
+        self.catalog.items.set([self.item_a, self.item_b, self.item_ungrouped])
+        self.group_a.items.set([self.item_a])
+        self.group_b.items.set([self.item_b])
+
+    def test_group_scoped_curator_sees_only_own_group_items(self):
+        user = User.objects.create_user(username='group-a-curator', email='ga@example.com', password='x')
+        bind_curator(self.group_a, user)
+
+        notifications = resolve_curator_notifications(self.catalog, require_public_approval=False)
+        matching = [n for n in notifications if n.user_id == user.pk]
+        self.assertEqual(len(matching), 1)
+        item_ids = {ni.curation_item.item_id for ni in matching[0].items}
+        self.assertEqual(item_ids, {self.item_a.pk})
+
+    def test_ungrouped_scoped_curator_sees_only_ungrouped_items(self):
+        user = User.objects.create_user(username='ungrouped-curator', email='ug@example.com', password='x')
+        ungrouped_scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
+        bind_curator(ungrouped_scope, user)
+
+        notifications = resolve_curator_notifications(self.catalog, require_public_approval=False)
+        matching = [n for n in notifications if n.user_id == user.pk]
+        self.assertEqual(len(matching), 1)
+        item_ids = {ni.curation_item.item_id for ni in matching[0].items}
+        self.assertEqual(item_ids, {self.item_ungrouped.pk})
+
+
 class SendNotificationEmailTest(TestCase):
     def setUp(self):
         self.catalog = Catalog.objects.create(name='Test Catalog')
@@ -147,12 +186,60 @@ class SendNotificationEmailTest(TestCase):
         self.assertFalse(ok)
 
 
+class SendNotificationEmailSectionOrderTest(TestCase):
+    """Email sections render in catalog-group order (`order`, `name`), with
+    Ungrouped Items last, regardless of the order items are appended to the
+    notification."""
+
+    def setUp(self):
+        self.catalog = Catalog.objects.create(name='Ordered Catalog')
+        self.user = User.objects.create_user(username='cur3', email='cur3@example.com', password='x')
+        self.group_z = CatalogGroup.objects.create(catalog=self.catalog, name='ZGroup', order=2)
+        self.group_a = CatalogGroup.objects.create(catalog=self.catalog, name='AGroup', order=1)
+        self.item_z = make_item('item-in-z')
+        self.item_a = make_item('item-in-a')
+        self.item_ungrouped = make_item('item-loose')
+        self.catalog.items.set([self.item_z, self.item_a, self.item_ungrouped])
+        self.group_z.items.set([self.item_z])
+        self.group_a.items.set([self.item_a])
+
+    def _request(self):
+        from django.test import RequestFactory
+        return RequestFactory().get('/')
+
+    def test_sections_ordered_group_order_then_ungrouped_last(self):
+        from pipes.catalog.notify import NotifyItem, CuratorNotification, send_notification_email, UNGROUPED_SECTION_LABEL
+        from django.core import mail
+
+        curation_z = CatalogCurationItem.objects.get(catalog=self.catalog, item=self.item_z)
+        curation_a = CatalogCurationItem.objects.get(catalog=self.catalog, item=self.item_a)
+        curation_ungrouped = CatalogCurationItem.objects.get(catalog=self.catalog, item=self.item_ungrouped)
+
+        # Items deliberately appended out of expected order: Ungrouped,
+        # ZGroup (order=2), then AGroup (order=1).
+        notification = CuratorNotification(
+            user=self.user,
+            items=[
+                NotifyItem(curation_item=curation_ungrouped, section_label=UNGROUPED_SECTION_LABEL),
+                NotifyItem(curation_item=curation_z, section_label='ZGroup'),
+                NotifyItem(curation_item=curation_a, section_label='AGroup'),
+            ],
+        )
+        ok = send_notification_email(self._request(), self.catalog, notification, require_public_approval=False)
+        self.assertTrue(ok)
+
+        body = mail.outbox[0].body
+        pos_a = body.index('AGroup')
+        pos_z = body.index('ZGroup')
+        pos_ungrouped = body.index(UNGROUPED_SECTION_LABEL)
+        self.assertLess(pos_a, pos_z, 'AGroup (order=1) must render before ZGroup (order=2)')
+        self.assertLess(pos_z, pos_ungrouped, 'Ungrouped Items must render last')
+
+
 class CatalogNotifyCuratorsPreviewViewTest(TestCase):
     def setUp(self):
         self.catalog = Catalog.objects.create(name='Cat')
         self.admin = User.objects.create_user(username='admin', password='x')
-        UserResourceBinding = __import__('pipes.access.models', fromlist=['UserResourceBinding']).UserResourceBinding
-        from django.contrib.contenttypes.models import ContentType
         admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         UserResourceBinding.objects.create(
             user=self.admin, content_type=ContentType.objects.get_for_model(Catalog),
@@ -178,13 +265,26 @@ class CatalogNotifyCuratorsPreviewViewTest(TestCase):
         self.assertEqual(data['items'], 1)
         self.assertEqual(data['groups'], 1)
 
+    def test_items_count_is_distinct_not_recipients_times_items(self):
+        # Two catalog-wide curators both seeing the same pending items: the
+        # "items" count must report distinct items, not recipients x items.
+        second_curator = User.objects.create_user(username='cur2', email='cur2@example.com', password='x')
+        bind_curator(self.catalog, second_curator)
+        extra_items = [make_item(f'extra-{i}') for i in range(5)]
+        self.catalog.items.add(*extra_items)
+
+        self.client.force_login(self.admin)
+        resp = self.client.post(reverse('catalog_notify_curators_preview', args=[self.catalog.pk]))
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data['recipients'], 2)
+        self.assertEqual(data['items'], 6)
+
 
 class CatalogNotifyCuratorsSendViewTest(TestCase):
     def setUp(self):
         self.catalog = Catalog.objects.create(name='Cat')
         self.admin = User.objects.create_user(username='admin2', password='x')
-        from pipes.access.models import UserResourceBinding
-        from django.contrib.contenttypes.models import ContentType
         admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         UserResourceBinding.objects.create(
             user=self.admin, content_type=ContentType.objects.get_for_model(Catalog),
@@ -204,7 +304,7 @@ class CatalogNotifyCuratorsSendViewTest(TestCase):
         from django.core import mail
         self.assertEqual(len(mail.outbox), 1)
         messages = list(resp.context['messages'])
-        self.assertTrue(any('1' in str(m) for m in messages))
+        self.assertTrue(any(str(m) == 'Emails sent to 1 curator.' for m in messages))
 
     def test_non_admin_forbidden(self):
         other = User.objects.create_user(username='other2', password='x')
