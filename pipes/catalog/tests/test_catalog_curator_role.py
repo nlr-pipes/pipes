@@ -522,11 +522,15 @@ class CatalogCurationViewTest(TestCase):
         self.assertEqual(len(curation_items), 1)
         self.assertEqual(curation_items[0].item.pk, self.item.pk)
 
-    def test_ungrouped_items_section_has_no_access_panel(self):
+    def test_ungrouped_items_section_has_empty_access_panel_when_no_scope_row_exists(self):
+        """The Ungrouped section always carries an access panel when visible to the
+        viewer, even with no persisted CatalogUngroupedScope row yet — it just has
+        no group bindings, which the template renders as the empty-state callout."""
         self.client.force_login(self.admin_user)
         response = self.client.get(self.url)
         section = next(s for s in response.context['sections'] if s['kind'] == 'ungrouped')
-        self.assertNotIn('access', section)
+        self.assertIn('access', section)
+        self.assertEqual(section['access']['group_bindings'], [])
 
     def test_admin_sees_all_sections_but_cannot_curate_without_grant(self):
         self.client.force_login(self.admin_user)
@@ -666,8 +670,11 @@ class CatalogGroupScopedCurationTest(TestCase):
             {m.user.email for m in group_b_section['access']['catalog_wide_curators']},
         )
 
-        # Ungrouped section carries no access panel at all.
-        self.assertNotIn('access', sections['Ungrouped Items'])
+        # Ungrouped section always carries an access panel when visible, even with
+        # no persisted CatalogUngroupedScope row yet — just with no group bindings.
+        ungrouped_section = sections['Ungrouped Items']
+        self.assertIn('access', ungrouped_section)
+        self.assertEqual(ungrouped_section['access']['group_bindings'], [])
 
     def test_section_access_panel_matches_catalog_detail_views_shape(self):
         self.client.force_login(self.admin_user)
@@ -838,11 +845,17 @@ class CatalogUngroupedScopeCurationViewTest(TestCase):
         bind_user_as_admin(self.admin_user, self.catalog)
         self.url = reverse('catalog_curation', args=[self.catalog.pk])
 
-    def test_no_access_key_when_no_scope_row_exists(self):
+    def test_access_key_present_but_empty_when_no_scope_row_exists(self):
+        """A catalog whose Ungrouped scope has never been touched (no persisted
+        CatalogUngroupedScope row) must still expose an `access` key for an
+        admin, with no group bindings yet — this is the empty state the
+        template renders as the "+ Access Group" callout, not an absent key."""
         self.client.force_login(self.admin_user)
         response = self.client.get(self.url)
         section = next(s for s in response.context['sections'] if s['kind'] == 'ungrouped')
-        self.assertNotIn('access', section)
+        self.assertIn('access', section)
+        self.assertEqual(section['access']['group_bindings'], [])
+        self.assertTrue(section['access']['is_admin'])
 
     def test_access_key_present_once_scope_row_and_binding_exist(self):
         from pipes.catalog.models import CatalogUngroupedScope
@@ -877,6 +890,19 @@ class CatalogUngroupedScopeCurationViewTest(TestCase):
         section = next(s for s in response.context['sections'] if s['kind'] == 'ungrouped')
         self.assertTrue(section['can_curate'])
         self.assertIn('access', section)
+        self.assertFalse(section['access']['is_admin'])
+
+    def test_admin_sees_add_access_group_empty_state_when_no_scope_row_exists(self):
+        """Regression test for the bug where a catalog whose Ungrouped scope has
+        never been touched rendered NOTHING in the access area (not even the
+        empty-state "+ Access Group" callout), permanently locking out the
+        feature since the only views that create a CatalogUngroupedScope row
+        are POST-only and unreachable without this callout's controls."""
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+        self.assertIn('No access group attached', html)
+        self.assertIn('Create &amp; Attach', html)
 
 
 class CatalogCurationSectionTemplateTest(TestCase):
@@ -903,7 +929,11 @@ class CatalogCurationSectionTemplateTest(TestCase):
         self.client.force_login(self.admin_user)
         response = self.client.get(self.url)
         html = response.content.decode()
-        self.assertIn('Access Group', html)
+        # 'Access Group' alone is a false positive: the unrelated catalog left-sidebar
+        # "Access Groups" settings nav link always contains that substring for any
+        # authenticated user (see test_non_admin_curator_sees_no_mutating_controls's
+        # own comment on the same issue). Assert the actual admin-only control copy.
+        self.assertIn('Create &amp; Attach', html)
 
     def test_populated_group_section_shows_card_with_remove_button(self):
         curator_role = AccessRole.objects.get(name='Curator')

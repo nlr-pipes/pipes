@@ -35,10 +35,15 @@ class CatalogCurationView(LoginRequiredMixin, View):
         curator scoped to this exact CatalogGroup/CatalogUngroupedScope —
         never Admin alone, per ADR 0020 §1).
 
-    The "Ungrouped Items" section carries an `access` key only if a
-    `CatalogUngroupedScope` row already exists for this catalog — this GET
-    view never creates one; get-or-create only happens from the four
-    ungrouped-scope access-management views, on POST.
+    The "Ungrouped Items" section always carries an `access` key whenever the
+    section itself is visible (to an admin, or to anyone who can curate it),
+    even when no `CatalogUngroupedScope` row has been persisted yet — in that
+    case an unsaved, in-memory `CatalogUngroupedScope(catalog=catalog)`
+    instance (pk=None) is passed to `collaborators_context` so the access
+    area renders its empty-state "+ Access Group" callout. This GET view
+    never creates or saves a `CatalogUngroupedScope` row itself; get-or-create
+    only happens from the four ungrouped-scope access-management views, on
+    POST.
 
     A non-admin, non-catalog-wide-curator sees ONLY the sections they are
     explicitly scoped to curate — other sections are omitted entirely, not
@@ -116,9 +121,9 @@ class CatalogCurationView(LoginRequiredMixin, View):
                 'curation_items': [curation_items_by_item_id[i] for i in ungrouped_ids],
             }
             ungrouped_scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first()
-            if ungrouped_scope is not None and (is_admin or ungrouped_can_curate):
+            if is_admin or ungrouped_can_curate:
                 section['access'] = collaborators_context(
-                    request, ungrouped_scope,
+                    request, ungrouped_scope or CatalogUngroupedScope(catalog=catalog),
                     add_url_name='catalog_ungrouped_access_group_add',
                     revoke_url_name='catalog_ungrouped_access_group_revoke',
                     create_url_name='catalog_ungrouped_access_group_create',
