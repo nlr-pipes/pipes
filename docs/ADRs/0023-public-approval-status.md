@@ -101,6 +101,9 @@ save. It:
 
 - Shows the current approval state (who agreed to the terms, when) if the item is
   currently `approved_public`.
+- Shows a warning banner (above the terms checkboxes) reminding the curator to confirm
+  organizational approval and proper licensing before approving for public — a reminder
+  only, not a server-enforced precondition (there is no field backing it).
 - Renders the two terms checkboxes with inline links to the terms pages.
 - Renders its own submit button, "Save & Approve for Public" (`name="approved_public"
   value="1"`, a second submit button in the same `<form>` as the main Save button) — named
