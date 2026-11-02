@@ -210,6 +210,20 @@ class AccessGroupDeleteViewTest(TestCase):
         self.assertContains(resp, catalog_group.name)
         self.assertEqual(len(resp.context['bound_resources']), 2)
 
+    def test_delete_blocked_lists_bound_ungrouped_scope_linked_to_curation_page(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+
+        catalog = Catalog.objects.create(name='Cat UG', created_by=self.owner)
+        scope = CatalogUngroupedScope.objects.create(catalog=catalog)
+        ct = ContentType.objects.get_for_model(CatalogUngroupedScope)
+        GroupResourceBinding.objects.create(group=self.group, content_type=ct, object_id=scope.pk)
+        self.client.force_login(self.owner)
+        resp = self.client.post(reverse('access_group_delete', args=[self.group.pk]))
+        self.assertEqual(resp.status_code, 200)
+        bound = resp.context['bound_resources']
+        self.assertEqual(len(bound), 1)
+        self.assertEqual(bound[0]['url'], reverse('catalog_curation', args=[catalog.pk]))
+
 
 class AccessGroupUpdateViewTest(TestCase):
     def setUp(self):
@@ -388,3 +402,26 @@ class AccessRoleListViewTest(TestCase):
         )
         response = self.client.get(reverse('access_role_list'))
         self.assertEqual(response.context['project_groups'], [])
+
+
+class AccessRoleListViewCatalogUngroupedTest(TestCase):
+
+    def setUp(self):
+        from pipes.catalog.models import Catalog, CatalogUngroupedScope
+
+        self.curator_role = make_role('Curator', 4)
+        self.admin_role = make_role('Admin', 5)
+        self.user = User.objects.create_user(username='cruser', password='pass')
+        self.catalog = Catalog.objects.create(name='Cat Roles UG')
+        self.scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
+        self.group = make_group('UGRolesGroup', self.user, self.curator_role)
+        ct = ContentType.objects.get_for_model(CatalogUngroupedScope)
+        GroupResourceBinding.objects.create(group=self.group, content_type=ct, object_id=self.scope.pk)
+        self.client.force_login(self.user)
+
+    def test_ungrouped_scope_grant_appears_in_catalog_roles(self):
+        response = self.client.get(reverse('catalog_access_role_list'))
+        groups = response.context['catalog_role_groups']
+        self.assertEqual(len(groups), 1)
+        role_names = {row['role'].name for row in groups[0]['rows']}
+        self.assertIn('Curator', role_names)

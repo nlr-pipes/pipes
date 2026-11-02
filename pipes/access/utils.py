@@ -71,7 +71,7 @@ def user_is_admin_on_every_binding(user, group, excluding_resource=None):
     (the resource whose own admin gate the caller has already checked).
     """
     # Local import — pipes.catalog depends on pipes.access, not the other way around.
-    from pipes.catalog.models import CatalogGroup
+    from pipes.catalog.models import CatalogGroup, CatalogUngroupedScope
 
     if getattr(user, 'is_superuser', False):
         return True
@@ -92,6 +92,9 @@ def user_is_admin_on_every_binding(user, group, excluding_resource=None):
             continue
         if isinstance(resource, CatalogGroup):
             # A CatalogGroup has no own-admin concept — its admin is its parent Catalog's.
+            resource = resource.catalog
+        elif isinstance(resource, CatalogUngroupedScope):
+            # Likewise, a CatalogUngroupedScope's admin is its parent Catalog's.
             resource = resource.catalog
         if not user_has_role_on_object(user, resource, min_level=5):
             return False

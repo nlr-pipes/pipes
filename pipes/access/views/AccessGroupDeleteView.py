@@ -10,7 +10,7 @@ from pipes.access.utils import user_level_in_group
 from pipes.access.views.AccessGroupListView import (
     _section_from_request, _group_list_url, _group_detail_url, _group_delete_url,
 )
-from pipes.catalog.models import Catalog, CatalogGroup
+from pipes.catalog.models import Catalog, CatalogGroup, CatalogUngroupedScope
 
 
 def _resource_url(resource):
@@ -19,6 +19,8 @@ def _resource_url(resource):
         return reverse('catalog_detail', args=[resource.pk])
     if isinstance(resource, CatalogGroup):
         return reverse('catalog_detail', args=[resource.catalog_id])
+    if isinstance(resource, CatalogUngroupedScope):
+        return reverse('catalog_curation', args=[resource.catalog_id])
     return None
 
 
