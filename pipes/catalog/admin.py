@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import CatalogItem, Catalog, CatalogGroup
+from .models import CatalogItem, Catalog, CatalogGroup, CatalogUngroupedScope
 
 
 @admin.register(CatalogItem)
@@ -21,3 +21,9 @@ class CatalogGroupAdmin(admin.ModelAdmin):
     list_display = ['id', 'catalog', 'name', 'order']
     list_filter = ['catalog']
     filter_horizontal = ['items']
+
+
+@admin.register(CatalogUngroupedScope)
+class CatalogUngroupedScopeAdmin(admin.ModelAdmin):
+    list_display = ['id', 'catalog']
+    list_filter = ['catalog']

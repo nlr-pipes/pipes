@@ -96,6 +96,23 @@ class CatalogGroup(models.Model):
         return f"{self.catalog.name} / {self.name}"
 
 
+class CatalogUngroupedScope(models.Model):
+    catalog = models.OneToOneField(
+        Catalog,
+        on_delete=models.CASCADE,
+        related_name='ungrouped_scope',
+        verbose_name='Catalog',
+    )
+
+    class Meta:
+        verbose_name = 'Catalog Ungrouped Scope'
+        verbose_name_plural = 'Catalog Ungrouped Scopes'
+        db_table = 'pipes_catalog_ungrouped_scopes'
+
+    def __str__(self):
+        return f"{self.catalog.name} / Ungrouped"
+
+
 class CatalogCurationItem(models.Model):
     """Per-catalog curation status for a CatalogItem (see ADR 0020).
 
