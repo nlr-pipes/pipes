@@ -1,4 +1,3 @@
-{# Reusable sub-partial: one group's full membership roster, inline-editable. Inputs: group, members (annotated GroupMembership list with .remove_url/.role_update_url), roles, member_add_url, is_admin (resource-admin flag — reused as the gate for this panel), render_mode (optional — pass "inline" from the Curation page's inline access area so this panel's forms re-render that shape instead of the default modal shape; omitted entirely by catalog-detail.html's modal call site, preserving its current behavior). #}
 {% if members %}
 <table class="table table-striped table-sm k-table mb-2">
   <thead>
