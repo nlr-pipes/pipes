@@ -73,7 +73,8 @@ def send_public_approval_email(request, catalog, item, curation_item) -> bool:
             'detail_url': detail_url,
         }
         body = render_to_string('catalog-item-public-approval-email.html', context)
-        subject = f'[PIPES] {item_name} approved for public — {catalog.name}'
+        subject_item_name = ' '.join(item_name.split())
+        subject = f'[PIPES] {subject_item_name} approved for public — {catalog.name}'
         cc = _resolve_cc_recipients(catalog, item, request.user)
 
         email = EmailMessage(

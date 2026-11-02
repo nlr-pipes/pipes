@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.test import RequestFactory, TestCase
@@ -88,8 +89,16 @@ class SendPublicApprovalEmailRecipientsTest(TestCase):
     def test_bcc_is_team_email(self):
         send_public_approval_email(self._request(), self.catalog, self.item, self.curation_item)
         from django.core import mail
-        from django.conf import settings
         self.assertEqual(mail.outbox[0].bcc, [settings.PIPES_TEAM_EMAIL])
+
+    def test_body_contains_item_name_metadata_and_links(self):
+        send_public_approval_email(self._request(), self.catalog, self.item, self.curation_item)
+        from django.core import mail
+        body = mail.outbox[0].body
+        self.assertIn('pub_item', body)
+        self.assertIn('Capacity Expansion', body)
+        self.assertIn('/browse/', body)
+        self.assertIn(f'/catalog/models/{self.item.pk}/', body)
 
 
 class SendPublicApprovalEmailEdgeCasesTest(TestCase):
@@ -188,6 +197,19 @@ class CatalogItemCurateViewSendsApprovalEmailTest(TestCase):
         from django.core import mail
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].content_subtype, 'html')
+        self.assertEqual(mail.outbox[0].to, ['curator_wire@example.com'])
+        self.assertEqual(mail.outbox[0].bcc, [settings.PIPES_TEAM_EMAIL])
+
+    def test_send_failure_does_not_block_redirect(self):
+        from unittest.mock import patch
+        self.client.force_login(self.curator_user)
+        with patch('pipes.catalog.public_approval_email.EmailMessage.send', side_effect=Exception('smtp down')):
+            response = self.client.post(self.url, self._base_post(**{
+                'status': 'curated', 'approved_public': '1',
+                'database_terms_agreed': '1', 'assistant_terms_agreed': '1',
+            }))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse('catalog_curation', kwargs={'pk': self.catalog.pk}))
 
     def test_plain_save_sends_no_email(self):
         self.client.force_login(self.curator_user)
