@@ -15,11 +15,17 @@ class CatalogCollaboratorCreateView(LoginRequiredMixin, View):
         if not request.user.is_superuser and not user_has_role_on_object(request.user, catalog, min_level=5):
             return HttpResponseForbidden()
 
+        template_name = (
+            'partials/curation-section-access.html' if request.POST.get('_render') == 'inline' else None
+        )
+
         name = request.POST.get('name', '').strip()
         if not name:
-            return render_catalog_collaborators(request, catalog, error='Please enter a group name.')
+            return render_catalog_collaborators(
+                request, catalog, error='Please enter a group name.', template_name=template_name
+            )
 
         description = request.POST.get('description', '').strip()
         create_and_bind_group(request.user, catalog, name, description=description or None)
 
-        return render_catalog_collaborators(request, catalog)
+        return render_catalog_collaborators(request, catalog, template_name=template_name)

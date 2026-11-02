@@ -1,7 +1,7 @@
 # ADR 0022 — Inline Per-Section Access Area on the Curation Page, and the Ungrouped Binding Scope
 
 **Date:** 2026-11-01
-**Updated:** 2026-11-01
+**Updated:** 2026-11-01, 2026-11-02
 **Status:** Accepted
 
 ---
@@ -37,43 +37,88 @@ to bind against. This ADR reintroduces the ungrouped scope for that purpose.
 
 ## Decision
 
-### 1. The per-section Collaborators panel moves inline — no modal
+### 1. The per-section Collaborators panel moves inline — no modal around the roster
 
 Each `CatalogGroup` section, and the Ungrouped section, renders its access area directly
 in the section's own markup — in place, top to bottom — instead of behind a "Manage
 Collaborators" button and modal. `partials/curation-section-access.html` is the new
-partial that renders this shape: an empty-state callout ("No access group attached") when
-the section has no bound group yet, or one card per bound group when it does, each card
-showing the group's name, an Admin-only "Remove group" button, and that group's full
-membership roster via `partials/group-membership-panel.html` (the same sub-partial already
-used inside the modal-based panel — email / name / role picker / remove, plus the
-search-by-email "Add member" control). A read-only "Catalog-wide Curators" list (tagged
-`[Catalog-wide]`) is shown beneath a `CatalogGroup` section's own group(s), exactly as it
-was in the modal (`collaborators_context`'s `catalog_wide_curators` key, unchanged).
+partial that renders this shape: an "Access Groups" heading, then either an empty-state
+callout or one card per bound group, each card showing the group's name, an Admin-only
+"Detach group" button (worded "Detach," not "Remove," since the action unbinds a
+`GroupResourceBinding` rather than deleting the `AccessGroup` itself), and that group's
+full membership roster inline via `partials/group-membership-panel.html` (the same
+sub-partial already used inside the modal-based panel — email / name / role picker /
+remove, plus the search-by-email "Add member" control, rendered with no surrounding
+modal). A read-only "Catalog-wide Curators" list is shown on the Curation page's own
+right-column card for a non-admin viewer (§1a below), not inline inside each
+`CatalogGroup` section as originally drafted.
 
-Every add/revoke/create/member-edit form inside the inline area still targets
+**Creating a new group or attaching an existing one still opens a small modal**, scoped to
+just that one action — `#createGroupModal-<modal_key>` and `#attachGroupModal-<modal_key>`
+(`modal_key` disambiguates sections: `catalog-wide`, or a `CatalogGroup`/`CatalogUngroupedScope`'s
+own identifying key) — triggered by "Create New Group" / "Attach Existing Group" buttons
+below the roster card(s). This keeps the always-visible roster fully inline (the goal this
+ADR set out to achieve — no click needed to see who curates a section) while the
+less-frequent creation/attachment actions stay in a focused modal rather than crowding the
+section with two inline forms at all times. Each of these two forms posts with
+`hx-target="#section-access-<modal_key>" hx-select="#section-access-<modal_key>"
+hx-swap="outerHTML"`, swapping the whole access area (including itself, re-rendered) and
+closing the modal via a `collaboratorGranted` listener bound once at the document level
+(the swapped panel is a sibling of its own modals in the DOM, not a descendant, so the
+listener is attached to `document.body` where the event always bubbles to). A validation
+error (e.g. "Please enter a group name") re-renders inside the *same still-open* modal via
+an out-of-band `hx-swap-oob` div (`#createGroupModal-error-<modal_key>` /
+`#attachGroupModal-error-<modal_key>`), driven by a `_modal_source` hidden field each form
+carries and `render_collaborators_partial`'s `modal_source` context key — not inside the
+swapped access area where the user wouldn't see it (the modal stays open on error, no
+page-reload listener needed either way).
+
+Every per-member add/remove/role-update form inside the inline roster still targets
 `hx-target="closest .collaborators-panel" hx-swap="outerHTML"`, exactly as the modal-based
-panel did — the swap itself is the visible update, in place in the page, with no modal to
-close and no page-reload listener needed.
+panel did.
 
-**The catalog-wide Collaborators card (right column) is unchanged.** It keeps its existing
-"Manage" button and `#catalogAccessModal` modal exactly as before — this redesign is
-scoped to the per-section areas only.
+**The catalog-wide Collaborators card (right column) also moves to this same inline shape
+for an Admin viewer** — it keeps the heading "Catalog-wide Collaborators" and the
+explanatory copy, but, like a `CatalogGroup` section, now includes
+`partials/curation-section-access.html` directly (`modal_key="catalog-wide"`) rather than
+opening the old `#catalogAccessModal` behind a "Manage" button; that modal and its
+reload-on-close JS are removed from `catalog-curation.html` entirely. A non-admin viewer
+sees a parallel but distinct, always-read-only "Catalog-wide Curators" card instead (§1a).
 
 Because `partials/collaborators.html`, `partials/collaborators-unified.html`, and
 `partials/collaborators-simple.html` (the modal-shaped panels `catalog-detail.html` and
-`Entity`/`ConfigRecord` pages still use) are unchanged, the four existing
-`CatalogGroupAccessGroup*`/`CatalogGroupCollaborator*` views now serve two different
-rendered shapes from the same underlying mutation logic: a hidden `_render=inline` field,
-present only on forms inside `partials/curation-section-access.html`, tells each of these
-views to pass `template_name='partials/curation-section-access.html'` to
-`render_catalog_group_collaborators()` instead of leaving it at its default
-(`partials/collaborators.html`'s modal shape). `partials/group-membership-panel.html`
-gains a `render_mode` parameter for the same reason: included with `render_mode="inline"`
-from the new partial, it threads its own `_render=inline` hidden field into its per-member
-add/remove/role-update forms, so a roster edit started from the inline area re-renders
+`Entity`/`ConfigRecord` pages still use) are unchanged, the existing
+`CatalogAccessGroup*`/`CatalogCollaborator*`/`CatalogGroupAccessGroup*`/`CatalogGroupCollaborator*`
+views now serve two different rendered shapes from the same underlying mutation logic: a
+hidden `_render=inline` field, present only on forms inside
+`partials/curation-section-access.html`, tells each of these views to pass
+`template_name='partials/curation-section-access.html'` to
+`render_catalog_collaborators()`/`render_catalog_group_collaborators()` instead of leaving
+it at its default (`partials/collaborators.html`'s modal shape); `render_catalog_collaborators()`
+(the catalog-wide helper) gains the same `template_name` passthrough for this reason, used
+by the catalog-wide `CatalogAccessGroupAddView`/`RevokeView`/`CatalogCollaboratorCreateView`/
+`CatalogCollaboratorMemberView` exactly as the `CatalogGroup` views already used it.
+`partials/group-membership-panel.html` gains a `render_mode` parameter for the same
+reason: included with `render_mode="inline"` from the new partial, it threads its own
+`_render=inline` hidden field into its per-member add/remove/role-update forms — and
+targets `hx-target="closest .access-area"` rather than `closest .collaborators-panel"` in
+that mode, since the inline roster is swapped as a whole `.access-area` div, not the
+modal's `.collaborators-panel` — so a roster edit started from the inline area re-renders
 back into the inline shape rather than the modal's; `catalog-detail.html`'s modal call
 site omits `render_mode` entirely and keeps rendering its forms exactly as before.
+
+#### 1a. Non-admin "Catalog-wide Curators" card
+
+A non-admin viewer of the Curation page (whether a section-scoped curator or a catalog-wide
+Curator who isn't also Admin) has no business attaching or detaching a catalog-wide group,
+so they don't get the inline access-area shape for the catalog-wide scope at all. Instead
+they see a simpler, always-read-only card — "Catalog-wide Curators" — listing every user who
+holds `Curator` via a group bound directly to the `Catalog` itself (`CatalogCurationView`
+computes this list once, via a plain `GroupMembership` query filtered to catalog-wide
+`GroupResourceBinding`s, and passes it as `catalog_wide_curators` in the page context,
+distinct from `collaborators_context()`'s per-resource `catalog_wide_curators` key used
+inside a `CatalogGroup` section — see §1 above). An empty list renders "No catalog-wide
+curators."
 
 ### 2. One explicit group per section, by default — full multi-group capability retained
 
@@ -202,6 +247,38 @@ last-admin check (§5). The Ungrouped scope is, in other words, now a third peer
 `Catalog` and `CatalogGroup` in every mechanism ADR 0021 built — not a special case bolted
 back on with the old name-matching approach.
 
+### 6. A section-scoped curator must see their own section's uncurated items
+
+`CatalogCurationView` already resolved who can curate which section; `CatalogDetailView`
+and `CatalogBrowseView`, which render the same catalog's items in their "Grouped
+Items"/"Ungrouped Items" lists, did not — each used one catalog-wide
+`status=CURATED`-only filter (an `is_admin`-gated bypass, Admin sees everything, anyone
+else sees only curated items, regardless of which section an uncurated item sits in). A
+curator scoped to exactly one `CatalogGroup` could reach that group's curation queue via
+`/curation/` directly, but the item was invisible on the catalog's own detail/browse
+pages — which a curator reasonably lands on first, and which link to the curate action.
+
+Both views now resolve visibility **per section**: `is_catalog_wide_curator` (Admin or a
+catalog-wide `user_can_curate`) sees every item regardless of status, same as before; for
+each `CatalogGroup`, `group_can_see_uncurated` is `is_catalog_wide_curator or
+user_can_curate_group(user, group)` — a group-scoped curator sees their own group's items
+regardless of status, but another group's items only if curated; the Ungrouped section
+applies the same pattern via `user_can_curate_ungrouped`. This mirrors
+`CatalogCurationView`'s own per-section `can_curate` gating, just applied to item
+visibility instead of to whether the section is shown at all.
+
+### 7. Item detail pages admit a Curator, not only Admin, to an uncurated item
+
+`CatalogModelDetailView`/`CatalogDatasetDetailView` fall back, when an item isn't in the
+curated set, to a second lookup (`curated_only=False`) gated on `role.level >= 5`
+(Admin) — the item-level role `get_user_role_on_catalog_item()` resolves. Curator sits at
+level 4 (ADR 0020 §1), below that gate, so a group-scoped or catalog-wide Curator reviewing
+an item they are specifically there to curate got a 404 on the item they'd just clicked
+through to from `/curation/` or a detail/browse page per §6 above. The gate is now
+`role.level >= 4`, admitting Curator as well as Admin; `ctx['is_admin']` on these views is
+unaffected — it stays a strict `role.level >= 5` check, so a Curator viewing this page sees
+it exactly as before (no Admin-only controls), just without the 404.
+
 ---
 
 ## Consequences
@@ -235,18 +312,36 @@ back on with the old name-matching approach.
   built from either the catalog's persisted `CatalogUngroupedScope` row or, when none
   exists, an unsaved in-memory instance — so a GET never writes to the database regardless
   of whether the section has ever had a group attached.
-- New partial `pipes/access/templates/partials/curation-section-access.html` — the inline,
-  no-modal access area, taking the same context shape `collaborators_context()` already
-  produces. `partials/group-membership-panel.html` gains a `render_mode` parameter so its
-  per-member forms carry a `_render=inline` marker only when included from this new
-  partial. The four `CatalogGroupAccessGroup*`/`CatalogGroupCollaborator*` views detect
-  that same `_render=inline` POST marker and pass
-  `template_name='partials/curation-section-access.html'` to
-  `render_catalog_group_collaborators()` when present, so the one set of views correctly
-  serves both `catalog-detail.html`'s unchanged modal and this page's inline sections.
+- New partial `pipes/access/templates/partials/curation-section-access.html` — the inline
+  roster with small per-action create/attach modals (§1), taking the same context shape
+  `collaborators_context()` already produces plus a `modal_key` to namespace those modals
+  per section. `partials/group-membership-panel.html` gains a `render_mode` parameter so
+  its per-member forms carry a `_render=inline` marker and target `.access-area` (not
+  `.collaborators-panel`) only when included from this new partial. The
+  `CatalogAccessGroup*`/`CatalogCollaborator*`/`CatalogGroupAccessGroup*`/`CatalogGroupCollaborator*`
+  views (catalog-wide and per-group alike) detect that same `_render=inline` POST marker
+  and pass `template_name='partials/curation-section-access.html'` to
+  `render_catalog_collaborators()`/`render_catalog_group_collaborators()` when present, so
+  the one set of views correctly serves both `catalog-detail.html`'s unchanged modal and
+  this page's inline sections; `render_catalog_collaborators()`/`render_collaborators_partial()`
+  gain a `modal_source` context key (from the POST's `_modal_source` field) so a validation
+  error renders back inside whichever of the two per-action modals triggered it.
 - `catalog-curation.html` no longer renders a per-section "Manage Collaborators" button or
-  modal; each section includes `curation-section-access.html` directly. The catalog-wide
-  `#catalogAccessModal` (right column) is unchanged.
+  modal; each section, including the catalog-wide one for an Admin viewer, includes
+  `curation-section-access.html` directly. The old catalog-wide `#catalogAccessModal` and
+  its reload-on-close JS are removed outright. A non-admin viewer sees a separate,
+  always-read-only "Catalog-wide Curators" card instead (§1a), built from a plain
+  `GroupMembership` query in `CatalogCurationView.get()` and passed as a page-level
+  `catalog_wide_curators` context key (distinct from `collaborators_context()`'s
+  per-resource key of the same name, used inside a `CatalogGroup` section).
+- `CatalogDetailView` and `CatalogBrowseView` (§6) resolve item visibility per section —
+  `is_catalog_wide_curator` sees every item; a `CatalogGroup`- or Ungrouped-scoped curator
+  sees their own section's items regardless of curation status, but any other section's
+  items only once curated — rather than one catalog-wide `status=CURATED` filter gated only
+  on `is_admin`.
+- `CatalogModelDetailView`/`CatalogDatasetDetailView` (§7) admit `role.level >= 4`
+  (Curator or Admin) to view an item outside the curated set, not only `role.level >= 5`
+  (Admin); `is_admin` context remains a strict Admin-only check.
 - ADR 0020 §2b/§6 and ADR 0021 §1/§2's statements that the ungrouped scope is permanently
   dropped describe their own time accurately and are not edited; this ADR is the current,
   authoritative record of the scope's (re)existence and shape.

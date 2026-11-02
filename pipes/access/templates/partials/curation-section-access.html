@@ -1,8 +1,10 @@
-<div class="collaborators-panel access-area">
+<div class="collaborators-panel access-area" id="section-access-{{ modal_key }}">
 
   {% if error %}
   <div class="alert alert-danger py-2 px-3 small mb-3">{{ error }}</div>
   {% endif %}
+
+  <p class="small fw-semibold text-uppercase text-muted mb-2">Access Groups</p>
 
   {% if group_bindings %}
     {% for binding in group_bindings %}
@@ -16,7 +18,7 @@
           {% csrf_token %}
           <input type="hidden" name="_render" value="inline">
           <button type="submit" class="btn btn-link btn-sm text-danger p-0">
-            <i class="fa-solid fa-link-slash me-1"></i>Remove group
+            <i class="fa-solid fa-link-slash me-1"></i>Detach group
           </button>
         </form>
         {% endif %}
@@ -30,48 +32,106 @@
     </div>
   {% endif %}
 
-  {% if catalog_wide_curators %}
-  <p class="small fw-semibold text-uppercase text-muted mb-2 mt-3">Catalog-wide Curators</p>
-  <ul class="list-unstyled mb-2">
-    {% for membership in catalog_wide_curators %}
-    <li class="small text-muted">{{ membership.user.get_full_name|default:membership.user.email }}
-      <span class="badge rounded-pill text-bg-secondary" style="font-size:0.6rem;">Catalog-wide</span>
-    </li>
-    {% endfor %}
-  </ul>
-  {% endif %}
-
   {% if is_admin %}
-  <p class="small fw-semibold text-uppercase text-muted mb-2 mt-3">
-    {% if group_bindings %}Attach Another Group{% else %}Access Group{% endif %}
-  </p>
-  <div class="row g-2">
-    <div class="col-md-6">
-      <form hx-post="{{ collab_create_url }}" hx-target="closest .collaborators-panel" hx-swap="outerHTML">
-        {% csrf_token %}
-        <input type="hidden" name="_render" value="inline">
-        <input type="text" name="name" class="form-control form-control-sm mb-2" placeholder="New group name" required>
-        <button type="submit" class="btn btn-sm w-100" style="background-color:#0079C2;color:#fff;">
-          <i class="fa-solid fa-plus me-1"></i>Create &amp; Attach
-        </button>
-      </form>
-    </div>
-    <div class="col-md-6">
-      <form hx-post="{{ collab_add_url }}" hx-target="closest .collaborators-panel" hx-swap="outerHTML">
-        {% csrf_token %}
-        <input type="hidden" name="_render" value="inline">
-        <select name="group_id" class="form-select form-select-sm mb-2" required>
-          <option value="" disabled selected>— Select group —</option>
-          {% for group in user_groups %}
-          <option value="{{ group.pk }}">{{ group.name }}</option>
-          {% endfor %}
-        </select>
-        <button type="submit" class="btn btn-sm w-100" style="background-color:#0079C2;color:#fff;">
-          Attach Existing
-        </button>
-      </form>
-    </div>
+  <div class="d-flex gap-2 mt-3">
+    <button type="button" class="btn btn-sm" style="background-color:#0079C2;color:#fff;"
+            data-bs-toggle="modal" data-bs-target="#createGroupModal-{{ modal_key }}">
+      <i class="fa-solid fa-plus me-1"></i>Create New Group
+    </button>
+    <button type="button" class="btn btn-sm btn-outline-secondary"
+            data-bs-toggle="modal" data-bs-target="#attachGroupModal-{{ modal_key }}">
+      <i class="fa-solid fa-link me-1"></i>Attach Existing Group
+    </button>
   </div>
   {% endif %}
 
 </div>
+
+{% if is_admin %}
+<div class="modal fade" id="createGroupModal-{{ modal_key }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold">Create New Group</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="createGroupModal-error-{{ modal_key }}" hx-swap-oob="true">
+          {% if error and modal_source == 'create' %}
+          <div class="alert alert-danger py-2 px-3 small mb-3">{{ error }}</div>
+          {% endif %}
+        </div>
+        <form hx-post="{{ collab_create_url }}"
+              hx-target="#section-access-{{ modal_key }}"
+              hx-select="#section-access-{{ modal_key }}"
+              hx-swap="outerHTML">
+          {% csrf_token %}
+          <input type="hidden" name="_render" value="inline">
+          <input type="hidden" name="_modal_source" value="create">
+          <div class="mb-3">
+            <label class="form-label small fw-medium">Group name</label>
+            <input type="text" name="name" class="form-control form-control-sm" placeholder="New group name" required>
+          </div>
+          <button type="submit" class="btn w-100" style="background-color:#0079C2;color:#fff;">
+            <i class="fa-solid fa-plus me-1"></i>Create &amp; Attach
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="attachGroupModal-{{ modal_key }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold">Attach Existing Group</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="attachGroupModal-error-{{ modal_key }}" hx-swap-oob="true">
+          {% if error and modal_source == 'attach' %}
+          <div class="alert alert-danger py-2 px-3 small mb-3">{{ error }}</div>
+          {% endif %}
+        </div>
+        <form hx-post="{{ collab_add_url }}"
+              hx-target="#section-access-{{ modal_key }}"
+              hx-select="#section-access-{{ modal_key }}"
+              hx-swap="outerHTML">
+          {% csrf_token %}
+          <input type="hidden" name="_render" value="inline">
+          <input type="hidden" name="_modal_source" value="attach">
+          <div class="mb-3">
+            <label class="form-label small fw-medium">Group</label>
+            <select name="group_id" class="form-select form-select-sm" required>
+              <option value="" disabled selected>— Select group —</option>
+              {% for group in user_groups %}
+              <option value="{{ group.pk }}">{{ group.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="btn w-100 btn-outline-secondary">
+            Attach Existing
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+if (!window._curationAccessCloseBound) {
+  window._curationAccessCloseBound = true;
+  // The swapped panel (#section-access-<key>) is a sibling of its "Create"/"Attach"
+  // modals, not a descendant, so this listens on the document (where the event always
+  // bubbles to) and closes whichever of those modals is currently open.
+  document.body.addEventListener('collaboratorGranted', function () {
+    document.querySelectorAll('.modal.show[id^="createGroupModal-"], .modal.show[id^="attachGroupModal-"]')
+      .forEach(function (modal) {
+        document.activeElement?.blur();
+        bootstrap.Modal.getInstance(modal)?.hide();
+      });
+  });
+}
+</script>
+{% endif %}

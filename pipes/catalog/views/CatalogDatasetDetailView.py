@@ -24,7 +24,9 @@ class CatalogDatasetDetailView(LoginRequiredMixin, View):
                 pk=pk,
             )
             role = get_user_role_on_catalog_item(request.user, entry)
-            if not request.user.is_superuser and (role is None or role.level < 5):
+            # Admin or Curator may view an item not yet curated (e.g. a group-scoped
+            # Curator reviewing an item in their own section, ADR 0020/0021).
+            if not request.user.is_superuser and (role is None or role.level < 4):
                 from django.http import Http404
                 raise Http404
 

@@ -17,7 +17,7 @@
       <td>
         {% if is_admin and membership.role_update_url %}
         <form hx-post="{{ membership.role_update_url }}"
-              hx-target="closest .collaborators-panel"
+              hx-target="{% if render_mode == 'inline' %}closest .access-area{% else %}closest .collaborators-panel{% endif %}"
               hx-swap="outerHTML"
               hx-trigger="change">
           {% csrf_token %}
@@ -40,7 +40,7 @@
       <td class="text-end">
         {% if is_admin and membership.remove_url %}
         <form hx-post="{{ membership.remove_url }}"
-              hx-target="closest .collaborators-panel"
+              hx-target="{% if render_mode == 'inline' %}closest .access-area{% else %}closest .collaborators-panel{% endif %}"
               hx-swap="outerHTML">
           {% csrf_token %}
           {% if render_mode == "inline" %}<input type="hidden" name="_render" value="inline">{% endif %}
@@ -68,12 +68,11 @@
              onfocus="window._activeCollabMemberGroup = {{ group.pk }};"
              hx-get="{% url 'access_user_search' %}"
              hx-trigger="input changed delay:300ms"
-             hx-target="#user-search-results-{{ group.pk }}"
-             hx-include="[name='q']">
+             hx-target="#user-search-results-{{ group.pk }}">
       <div id="user-search-results-{{ group.pk }}" class="position-absolute w-100" style="z-index:100;top:100%;"></div>
     </div>
     <form hx-post="{{ member_add_url }}"
-          hx-target="closest .collaborators-panel"
+          hx-target="{% if render_mode == 'inline' %}closest .access-area{% else %}closest .collaborators-panel{% endif %}"
           hx-swap="outerHTML"
           class="d-flex gap-2 align-items-start">
       {% csrf_token %}

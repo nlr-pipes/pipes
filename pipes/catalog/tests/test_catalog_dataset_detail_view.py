@@ -126,3 +126,28 @@ class CatalogDatasetDetailViewTest(TestCase):
         url = reverse('catalog_dataset_delete', kwargs={'pk': item.pk})
         response = self.client.post(url)
         self.assertEqual(response.status_code, 403)
+
+    def test_catalog_wide_curator_can_view_uncurated_item(self):
+        # Regression: a Curator (level 4, below Admin's level 5) must be able to
+        # view an item that hasn't been curated yet — curation requires looking
+        # at the item first. Previously the fallback path 404'd anyone below
+        # Admin, locking curators out of their own items.
+        from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding
+
+        _, _, item = make_catalog_dataset_entry('uncurated')
+        cat = Catalog.objects.create(name='Priv', is_public=False)
+        cat.items.add(item)
+        # No CatalogCurationItem row with status=CURATED — item stays uncurated.
+
+        curator_role = make_role('Curator', 4)
+        group = AccessGroup.objects.create(name='Curators')
+        GroupResourceBinding.objects.create(
+            group=group, content_type=ContentType.objects.get_for_model(Catalog), object_id=cat.pk,
+        )
+        GroupMembership.objects.create(user=self.user, group=group, role=curator_role)
+
+        self.client.force_login(self.user)
+        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context.get('is_admin', False))

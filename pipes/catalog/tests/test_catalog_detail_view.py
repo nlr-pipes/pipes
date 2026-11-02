@@ -184,3 +184,35 @@ class CatalogDetailViewTest(TestCase):
         response = self.client.get(url)
         self.assertFalse(response.context['is_curator'])
         self.assertNotContains(response, reverse('catalog_curation', args=[pub.pk]))
+
+    def test_group_scoped_curator_does_not_see_other_groups_uncurated_items(self):
+        # Regression: a CatalogGroup-scoped curator must see their own group's
+        # not-yet-curated items but NOT another group's — curator scoping is
+        # per-section here too, same as the browse page.
+        from pipes.catalog.models import CatalogCurationItem
+
+        self.catalog.is_public = True
+        self.catalog.save()
+
+        group_a = CatalogGroup.objects.create(catalog=self.catalog, name='GroupA', order=1)
+        group_b = CatalogGroup.objects.create(catalog=self.catalog, name='GroupB', order=2)
+        item_a = make_catalog_item('item-a', user=self.user)
+        item_b = make_catalog_item('item-b', user=self.user)
+        self.catalog.items.add(item_a, item_b)
+        group_a.items.add(item_a)
+        group_b.items.add(item_b)
+        # Neither item has a CURATED CatalogCurationItem row — both uncurated.
+
+        make_role('Curator', 4)
+        curator_role = AccessRole.objects.get(name='Curator')
+        group_a_curators = AccessGroup.objects.create(name='Group A Curators')
+        ct_cg = ContentType.objects.get_for_model(CatalogGroup)
+        GroupResourceBinding.objects.create(group=group_a_curators, content_type=ct_cg, object_id=group_a.pk)
+        GroupMembership.objects.create(user=self.other, group=group_a_curators, role=curator_role)
+
+        self.client.force_login(self.other)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        gw_by_name = {gd['group'].name: gd['items'] for gd in response.context['groups_with_items']}
+        self.assertIn(item_a, gw_by_name['GroupA'])
+        self.assertNotIn(item_b, gw_by_name.get('GroupB', []))

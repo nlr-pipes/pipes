@@ -327,17 +327,27 @@ def user_can_curate_any_scope(user, catalog):
     )
 
 
-def render_catalog_collaborators(request, catalog, error=None):
-    """Re-render a Catalog's Collaborators panel with the same controls CatalogDetailView renders."""
+def render_catalog_collaborators(request, catalog, error=None, template_name=None):
+    """Re-render a Catalog's Collaborators panel with the same controls CatalogDetailView renders.
+
+    `template_name`, when given, is forwarded to `render_collaborators_partial` —
+    pass `'partials/curation-section-access.html'` for the Curation page's inline
+    (no-modal) catalog-wide panel, or omit it (None) to keep the default modal
+    shape used by `catalog-detail.html`'s "Manage" button.
+    """
     from pipes.access.utils import render_collaborators_partial
 
+    kwargs = {
+        'error': error,
+        'create_url_name': 'catalog_access_group_create',
+        'member_add_url_name': 'catalog_access_group_member_add',
+        'member_remove_url_name': 'catalog_access_group_member_remove',
+        'member_role_update_url_name': 'catalog_access_group_member_role_update',
+    }
+    if template_name:
+        kwargs['template_name'] = template_name
     return render_collaborators_partial(
-        request, catalog, 'catalog_access_group_add', 'catalog_access_group_revoke',
-        error=error,
-        create_url_name='catalog_access_group_create',
-        member_add_url_name='catalog_access_group_member_add',
-        member_remove_url_name='catalog_access_group_member_remove',
-        member_role_update_url_name='catalog_access_group_member_role_update',
+        request, catalog, 'catalog_access_group_add', 'catalog_access_group_revoke', **kwargs,
     )
 
 

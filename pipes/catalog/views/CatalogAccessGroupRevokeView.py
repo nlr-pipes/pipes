@@ -17,17 +17,21 @@ class CatalogAccessGroupRevokeView(LoginRequiredMixin, View):
         if not request.user.is_superuser and not user_has_role_on_object(request.user, catalog, min_level=5):
             return HttpResponseForbidden()
 
+        template_name = (
+            'partials/curation-section-access.html' if request.POST.get('_render') == 'inline' else None
+        )
+
         ct = ContentType.objects.get_for_model(Catalog)
         binding = GroupResourceBinding.objects.filter(
             group_id=gid, content_type=ct, object_id=catalog.pk
         ).first()
 
         if binding is None:
-            return render_catalog_collaborators(request, catalog)
+            return render_catalog_collaborators(request, catalog, template_name=template_name)
 
         if not last_admin_check(catalog, exclude_grb_pk=binding.pk):
             error = 'Cannot revoke: at least one Admin must remain on this catalog.'
-            return render_catalog_collaborators(request, catalog, error=error)
+            return render_catalog_collaborators(request, catalog, error=error, template_name=template_name)
 
         binding.delete()
-        return render_catalog_collaborators(request, catalog)
+        return render_catalog_collaborators(request, catalog, template_name=template_name)

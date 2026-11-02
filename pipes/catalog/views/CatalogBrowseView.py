@@ -1,13 +1,19 @@
 from urllib.parse import urlencode
 
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Prefetch, Q
+from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, render
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem
-from pipes.catalog.utils import get_visible_catalogs, user_can_curate_any_scope
+from pipes.catalog.utils import (
+    get_visible_catalogs,
+    user_can_curate,
+    user_can_curate_any_scope,
+    user_can_curate_group,
+    user_can_curate_ungrouped,
+)
 
 UNGROUPED_FILTER_VALUE = 'ungrouped'
 
@@ -17,19 +23,25 @@ class CatalogBrowseView(LoginRequiredMixin, View):
     def get(self, request, pk):
         catalog = get_object_or_404(get_visible_catalogs(request.user), pk=pk)
         is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=5)
-        is_curator = is_admin or user_can_curate_any_scope(request.user, catalog)
+        is_catalog_wide_curator = is_admin or user_can_curate(request.user, catalog)
+        is_curator = is_catalog_wide_curator or user_can_curate_any_scope(request.user, catalog)
 
-        # Curation status is per-catalog (see ADR 0020) — filter against this
-        # catalog's own CatalogCurationItem rows, not the global CatalogItem.status.
-        status_filter = (
-            Q()
-            if is_admin
-            else Q(curation_entries__catalog=catalog, curation_entries__status=CatalogCurationItem.Status.CURATED)
+        # Curation status is per-catalog (see ADR 0020) — looked up via this catalog's own
+        # CatalogCurationItem rows, not the global CatalogItem.status. A curator needs to see
+        # not-yet-curated items to curate them, same as Admin — CatalogGroup-level RBAC affects
+        # editability, not visibility (ADR 0012). This must be scoped PER SECTION, though: a
+        # group-scoped curator sees uncurated items only in their own group (or catalog-wide,
+        # via is_catalog_wide_curator) — not every other group's uncurated items too.
+        curation_status_by_item_id = dict(
+            CatalogCurationItem.objects.filter(catalog=catalog).values_list('item_id', 'status')
         )
+
+        def _is_curated(item):
+            return curation_status_by_item_id.get(item.pk) == CatalogCurationItem.Status.CURATED
 
         items_prefetch = Prefetch(
             'items',
-            queryset=CatalogItem.objects.filter(status_filter).select_related('entity_version', 'entity'),
+            queryset=CatalogItem.objects.select_related('entity_version', 'entity'),
         )
         groups = list(
             CatalogGroup.objects.filter(catalog=catalog)
@@ -40,18 +52,20 @@ class CatalogBrowseView(LoginRequiredMixin, View):
         grouped_item_ids = set()
         groups_with_items = []
         for group in groups:
-            items = list(group.items.all())
-            for item in items:
-                grouped_item_ids.add(item.pk)
+            group_can_see_uncurated = (
+                is_catalog_wide_curator or user_can_curate_group(request.user, group)
+            )
+            group_items = list(group.items.all())
+            grouped_item_ids.update(i.pk for i in group_items)
+            items = group_items if group_can_see_uncurated else [i for i in group_items if _is_curated(i)]
             groups_with_items.append({'group': group, 'items': items})
 
-        ungrouped_items = list(
-            catalog.items.filter(status_filter).select_related('entity_version', 'entity')
-            .exclude(pk__in=grouped_item_ids)
+        ungrouped_can_see_uncurated = (
+            is_catalog_wide_curator or user_can_curate_ungrouped(request.user, catalog)
         )
-
-        curation_status_by_item_id = dict(
-            CatalogCurationItem.objects.filter(catalog=catalog).values_list('item_id', 'status')
+        ungrouped_qs = catalog.items.select_related('entity_version', 'entity').exclude(pk__in=grouped_item_ids)
+        ungrouped_items = (
+            list(ungrouped_qs) if ungrouped_can_see_uncurated else [i for i in ungrouped_qs if _is_curated(i)]
         )
 
         view_mode = request.GET.get('view', 'grid')

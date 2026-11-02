@@ -5,7 +5,14 @@ from django.views import View
 
 from pipes.access.utils import collaborators_context, user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem
-from pipes.catalog.utils import get_visible_catalog_items, get_visible_catalogs, user_can_curate_any_scope
+from pipes.catalog.utils import (
+    get_visible_catalog_items,
+    get_visible_catalogs,
+    user_can_curate,
+    user_can_curate_any_scope,
+    user_can_curate_group,
+    user_can_curate_ungrouped,
+)
 from pipes.catalog.views.CatalogCommentAddView import _catalog_comments_context
 
 
@@ -13,6 +20,17 @@ class CatalogDetailView(LoginRequiredMixin, View):
 
     def get(self, request, pk, *args, **kwargs):
         catalog = get_object_or_404(get_visible_catalogs(request.user), pk=pk)
+
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=5)
+        is_catalog_wide_curator = is_admin or user_can_curate(request.user, catalog)
+        is_curator = is_catalog_wide_curator or user_can_curate_any_scope(request.user, catalog)
+
+        curation_status_by_item_id = dict(
+            CatalogCurationItem.objects.filter(catalog=catalog).values_list('item_id', 'status')
+        )
+
+        def _is_curated(item):
+            return curation_status_by_item_id.get(item.pk) == CatalogCurationItem.Status.CURATED
 
         items_prefetch = Prefetch(
             'items',
@@ -24,24 +42,26 @@ class CatalogDetailView(LoginRequiredMixin, View):
             .order_by('order', 'name')
         )
 
+        # Curation status is per-catalog (ADR 0020). A section-scoped curator sees
+        # not-yet-curated items only within their own section (or catalog-wide, via
+        # is_catalog_wide_curator) — not every other section's uncurated items too.
         grouped_item_ids = set()
         groups_with_items = []
         for group in groups:
-            items = list(group.items.all())
-            for item in items:
-                grouped_item_ids.add(item.pk)
+            group_can_see_uncurated = (
+                is_catalog_wide_curator or user_can_curate_group(request.user, group)
+            )
+            group_items = list(group.items.all())
+            grouped_item_ids.update(i.pk for i in group_items)
+            items = group_items if group_can_see_uncurated else [i for i in group_items if _is_curated(i)]
             groups_with_items.append({'group': group, 'items': items})
 
-        ungrouped_items = list(
-            catalog.items.select_related('entity_version', 'entity')
-            .exclude(pk__in=grouped_item_ids)
+        ungrouped_can_see_uncurated = (
+            is_catalog_wide_curator or user_can_curate_ungrouped(request.user, catalog)
         )
-
-        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=5)
-        is_curator = is_admin or user_can_curate_any_scope(request.user, catalog)
-
-        curation_status_by_item_id = dict(
-            CatalogCurationItem.objects.filter(catalog=catalog).values_list('item_id', 'status')
+        ungrouped_qs = catalog.items.select_related('entity_version', 'entity').exclude(pk__in=grouped_item_ids)
+        ungrouped_items = (
+            list(ungrouped_qs) if ungrouped_can_see_uncurated else [i for i in ungrouped_qs if _is_curated(i)]
         )
 
         all_visible_items = list(

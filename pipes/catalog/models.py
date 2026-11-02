@@ -153,6 +153,23 @@ class CatalogCurationItem(models.Model):
         verbose_name='Curated By',
     )
     curated_at = models.DateTimeField(null=True, verbose_name='Curated At')
+    approved_public = models.BooleanField(default=False, verbose_name='Approved for Public')
+    database_terms_agreed = models.BooleanField(default=False, verbose_name='Database Terms Agreed')
+    database_terms_agreed_by = models.ForeignKey(
+        User,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name='Database Terms Agreed By',
+    )
+    assistant_terms_agreed = models.BooleanField(default=False, verbose_name='AI Assistant Terms Agreed')
+    assistant_terms_agreed_by = models.ForeignKey(
+        User,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name='AI Assistant Terms Agreed By',
+    )
 
     class Meta:
         verbose_name = 'Catalog Curation Item'

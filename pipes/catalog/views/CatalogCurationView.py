@@ -1,9 +1,11 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import PermissionDenied
 from django.db.models import Case, IntegerField, Prefetch, When
 from django.shortcuts import get_object_or_404, render
 from django.views import View
 
+from pipes.access.models import GroupMembership, GroupResourceBinding
 from pipes.access.utils import collaborators_context, user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem, CatalogUngroupedScope
 from pipes.catalog.utils import user_can_curate, user_can_curate_group, user_can_curate_ungrouped
@@ -138,11 +140,20 @@ class CatalogCurationView(LoginRequiredMixin, View):
         if not sections:
             raise PermissionDenied
 
+        catalog_ct = ContentType.objects.get_for_model(Catalog)
+        catalog_wide_group_ids = GroupResourceBinding.objects.filter(
+            content_type=catalog_ct, object_id=catalog.pk
+        ).values_list('group_id', flat=True)
+        catalog_wide_curators = list(GroupMembership.objects.filter(
+            group_id__in=catalog_wide_group_ids, role__name='Curator'
+        ).select_related('user').order_by('user__email'))
+
         ctx = {
             'catalog': catalog,
             'is_admin': is_admin,
             'is_curator': is_admin or is_catalog_curator or any(s['can_curate'] for s in sections),
             'sections': sections,
+            'catalog_wide_curators': catalog_wide_curators,
         }
         if is_admin:
             ctx['access'] = collaborators_context(

@@ -121,7 +121,7 @@ def collaborators_context(
     from django.urls import reverse
     # Local import to avoid a hard app-ordering import at module scope (pipes.catalog depends
     # on pipes.access, not the other way around).
-    from pipes.catalog.models import Catalog, CatalogGroup
+    from pipes.catalog.models import Catalog, CatalogGroup, CatalogUngroupedScope
 
     url_pk = resource.pk if url_pk_override is None else url_pk_override
     ct = ContentType.objects.get_for_model(resource)
@@ -192,6 +192,11 @@ def collaborators_context(
         ctx['catalog_wide_curators'] = list(GroupMembership.objects.filter(
             group_id__in=catalog_group_ids, role__name='Curator'
         ).select_related('user').order_by('user__email'))
+        ctx['modal_key'] = f'group-{resource.pk}'
+    elif isinstance(resource, CatalogUngroupedScope):
+        ctx['modal_key'] = 'ungrouped'
+    elif isinstance(resource, Catalog):
+        ctx['modal_key'] = 'catalog-wide'
 
     return ctx
 
@@ -372,6 +377,10 @@ def render_collaborators_partial(
     if is_admin_override is not None:
         ctx['is_admin'] = is_admin_override
     ctx['error'] = error
+    # Which modal (if any) this POST originated from — lets the inline curation-page
+    # template echo an error back into the still-open modal via an out-of-band swap,
+    # rather than only updating the hidden panel behind it.
+    ctx['modal_source'] = request.POST.get('_modal_source')
     response = render(request, template_name, ctx)
     if not error:
         response['HX-Trigger'] = _json.dumps({'collaboratorGranted': True})

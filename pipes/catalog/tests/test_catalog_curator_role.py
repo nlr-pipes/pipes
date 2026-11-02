@@ -944,7 +944,7 @@ class CatalogCurationSectionTemplateTest(TestCase):
         response = self.client.get(self.url)
         html = response.content.decode()
         self.assertIn('Group T Reviewers', html)
-        self.assertIn('Remove group', html)
+        self.assertIn('Detach group', html)
 
     def test_non_admin_curator_sees_no_mutating_controls(self):
         curator_role = AccessRole.objects.get(name='Curator')
@@ -956,7 +956,7 @@ class CatalogCurationSectionTemplateTest(TestCase):
         response = self.client.get(self.url)
         html = response.content.decode()
         self.assertIn('Group T Reviewers 2', html)
-        self.assertNotIn('Remove group', html)
+        self.assertNotIn('Detach group', html)
         # "Access Group" (the attach/create controls' section label) is admin-only —
         # note the unrelated left-sidebar "Access Groups" settings link is always
         # present for any authenticated user, so this asserts on the admin-gated

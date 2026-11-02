@@ -17,15 +17,21 @@ class CatalogAccessGroupAddView(LoginRequiredMixin, View):
         if not request.user.is_superuser and not user_has_role_on_object(request.user, catalog, min_level=5):
             return HttpResponseForbidden()
 
+        template_name = (
+            'partials/curation-section-access.html' if request.POST.get('_render') == 'inline' else None
+        )
+
         group_id = request.POST.get('group_id')
         if not group_id:
-            return render_catalog_collaborators(request, catalog, error='Please select a group.')
+            return render_catalog_collaborators(
+                request, catalog, error='Please select a group.', template_name=template_name
+            )
         group = get_object_or_404(AccessGroup, pk=group_id)
         # Attach is scoped to the acting admin's own groups (ADR 0021 §4) — enforced here,
         # not just by the <select>'s contents, so a guessed group id can't be attached.
         if not user_is_group_member(request.user, group):
             error = f'You must be a member of "{group.name}" to attach it.'
-            return render_catalog_collaborators(request, catalog, error=error)
+            return render_catalog_collaborators(request, catalog, error=error, template_name=template_name)
 
         ct = ContentType.objects.get_for_model(Catalog)
         _, created = GroupResourceBinding.objects.get_or_create(
@@ -33,6 +39,6 @@ class CatalogAccessGroupAddView(LoginRequiredMixin, View):
         )
         if not created:
             error = f'"{group.name}" already has access to this catalog.'
-            return render_catalog_collaborators(request, catalog, error=error)
+            return render_catalog_collaborators(request, catalog, error=error, template_name=template_name)
 
-        return render_catalog_collaborators(request, catalog)
+        return render_catalog_collaborators(request, catalog, template_name=template_name)

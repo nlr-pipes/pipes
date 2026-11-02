@@ -44,8 +44,8 @@
         <p class="text-muted small mb-0">in <strong>{{ catalog.name }}</strong></p>
       </div>
     </div>
-    <a href="{% url 'catalog_curation' catalog.pk %}" class="btn btn-sm btn-outline-secondary" style="font-size:0.82rem;">
-      <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Back to Curation
+    <a href="{% url 'catalog_curation' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
+      Curation
     </a>
   </div>
 
@@ -129,14 +129,74 @@
         </div>
         {% endif %}
 
-        <button type="submit" class="btn btn-sm w-100"
+        <button type="submit" class="btn btn-sm w-100 mb-4"
                 style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
           <i class="fa-solid fa-floppy-disk me-1"></i>Save
         </button>
+
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-header border-bottom" style="background-color:#f3e8fb;">
+            <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-globe me-2" style="color:#8E44AD;"></i>Approve for Public</h6>
+          </div>
+          <div class="card-body">
+            {% if curation_item.approved_public %}
+            <p class="small mb-2">
+              <span class="badge me-1" style="font-size:0.65rem;background-color:#8E44AD;">Approved for Public</span>
+            </p>
+            <p class="text-muted small mb-3">
+              Approved by {{ curation_item.database_terms_agreed_by.get_full_name|default:curation_item.database_terms_agreed_by.email }}
+              on <time data-localize="datetime" datetime="{{ curation_item.curated_at|date:'c' }}">{{ curation_item.curated_at|date:"Y-m-d H:i" }}</time>.
+            </p>
+            {% endif %}
+
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" name="database_terms_agreed" value="1" id="id_database_terms_agreed">
+              <label class="form-check-label small" for="id_database_terms_agreed">
+                Please read and agree to the <a href="{% url 'database_terms' %}" target="_blank" rel="noopener">Database Terms</a>.
+              </label>
+            </div>
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" name="assistant_terms_agreed" value="1" id="id_assistant_terms_agreed">
+              <label class="form-check-label small" for="id_assistant_terms_agreed">
+                Please read and agree to the <a href="{% url 'assistant_terms' %}" target="_blank" rel="noopener">AI Assistant Terms</a>.
+              </label>
+            </div>
+
+            <button type="submit" name="approved_public" value="1" id="id_approve_public_btn"
+                    class="btn btn-sm w-100" disabled
+                    style="background-color:#8E44AD;color:#fff;font-size:0.82rem;">
+              <i class="fa-solid fa-globe me-1"></i>Save &amp; Approve for Public
+            </button>
+          </div>
+        </div>
 
       </div>
     </div>
   </form>
 
 </div>
+
+<script>
+  (function() {
+    var statusRadios = document.querySelectorAll('input[name="status"]');
+    var dbTerms = document.getElementById('id_database_terms_agreed');
+    var assistantTerms = document.getElementById('id_assistant_terms_agreed');
+    var approveBtn = document.getElementById('id_approve_public_btn');
+
+    function updateApproveButtonState() {
+      var curatedSelected = false;
+      statusRadios.forEach(function(radio) {
+        if (radio.value === 'curated' && radio.checked) { curatedSelected = true; }
+      });
+      approveBtn.disabled = !(curatedSelected && dbTerms.checked && assistantTerms.checked);
+    }
+
+    statusRadios.forEach(function(radio) {
+      radio.addEventListener('change', updateApproveButtonState);
+    });
+    dbTerms.addEventListener('change', updateApproveButtonState);
+    assistantTerms.addEventListener('change', updateApproveButtonState);
+    updateApproveButtonState();
+  })();
+</script>
 {% endblock content %}

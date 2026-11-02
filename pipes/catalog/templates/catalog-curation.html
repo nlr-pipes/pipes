@@ -34,9 +34,16 @@
         Curation items are organized by section (catalog group). You only see sections you can curate.
       </p>
     </div>
-    <a href="{% url 'catalog_detail' catalog.pk %}" class="btn btn-sm btn-outline-secondary" style="font-size:0.82rem;">
-      <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Back to Catalog
-    </a>
+    <div class="d-flex align-items-center gap-2">
+      <a href="{% url 'catalog_browse' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
+        <i class="fa-solid fa-eye me-1 fa-sm"></i>Browse
+      </a>
+      {% if is_admin %}
+      <a href="{% url 'catalog_detail' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
+        <i class="fa-solid fa-pen-to-square me-1 fa-sm"></i>Manage
+      </a>
+      {% endif %}
+    </div>
   </div>
 
   <div class="row g-4">
@@ -79,6 +86,9 @@
                     {% else %}
                       <span class="badge" style="font-size:0.65rem;background-color:#626D72;color:white;">Uncurated</span>
                     {% endif %}
+                    {% if curation_item.approved_public %}
+                      <span class="badge ms-1" style="font-size:0.65rem;background-color:#8E44AD;">Approved for Public</span>
+                    {% endif %}
                   </td>
                   <td class="text-end">
                     {% if section.can_curate %}
@@ -97,7 +107,7 @@
           </div>
           {% if section.access %}
           <div class="border-top p-3">
-            {% include "partials/curation-section-access.html" with group_bindings=section.access.group_bindings user_groups=section.access.user_groups is_admin=section.access.is_admin collab_add_url=section.access.collab_add_url collab_create_url=section.access.collab_create_url roles=section.access.roles catalog_wide_curators=section.access.catalog_wide_curators only %}
+            {% include "partials/curation-section-access.html" with group_bindings=section.access.group_bindings user_groups=section.access.user_groups is_admin=section.access.is_admin collab_add_url=section.access.collab_add_url collab_create_url=section.access.collab_create_url roles=section.access.roles modal_key=section.access.modal_key only %}
           </div>
           {% endif %}
         </div>
@@ -109,20 +119,29 @@
     <div class="col-lg-4">
       {% if is_admin %}
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom d-flex justify-content-between align-items-center" style="background-color:#e8f4fb;">
+        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-user-shield me-2" style="color:#0079C2;"></i>Catalog-wide Collaborators</h6>
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#catalogAccessModal">
-            <i class="fa-solid fa-users fa-sm me-1"></i>Manage
-          </button>
         </div>
         <div class="card-body">
           <p class="text-muted mb-2" style="font-size:0.75rem;">Groups bound to the catalog as a whole. A Curator role on any of these applies to every section.</p>
-          {% if access.group_bindings %}
-            {% for gb in access.group_bindings %}
-              <span class="badge rounded-pill text-bg-light border me-1 mb-1">{{ gb.group.name }}</span>
+          {% include "partials/curation-section-access.html" with group_bindings=access.group_bindings user_groups=access.user_groups is_admin=access.is_admin collab_add_url=access.collab_add_url collab_create_url=access.collab_create_url roles=access.roles modal_key="catalog-wide" only %}
+        </div>
+      </div>
+      {% else %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-user-shield me-2" style="color:#0079C2;"></i>Catalog-wide Curators</h6>
+        </div>
+        <div class="card-body">
+          <p class="text-muted mb-2" style="font-size:0.75rem;">Curator role held via a group bound to the catalog as a whole — applies to every section.</p>
+          {% if catalog_wide_curators %}
+          <ul class="list-unstyled mb-0">
+            {% for membership in catalog_wide_curators %}
+            <li class="small text-muted mb-1">{{ membership.user.get_full_name|default:membership.user.email }}</li>
             {% endfor %}
+          </ul>
           {% else %}
-            <span class="text-muted small">No groups bound yet.</span>
+          <p class="text-muted small mb-0">No catalog-wide curators.</p>
           {% endif %}
         </div>
       </div>
@@ -132,37 +151,4 @@
   </div>
 
 </div>
-
-{% if is_admin %}
-{# Catalog-wide collaborators modal #}
-<div class="modal fade" id="catalogAccessModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h6 class="modal-title fw-semibold"><i class="fa-solid fa-users me-2"></i>Collaborators — {{ catalog.name }}</h6>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body" id="catalog-collaborators-panel">
-        {% include "partials/collaborators.html" with group_bindings=access.group_bindings user_groups=access.user_groups is_admin=access.is_admin collab_add_url=access.collab_add_url collab_create_url=access.collab_create_url roles=access.roles resource=catalog only %}
-      </div>
-    </div>
-  </div>
-</div>
-
-<script>
-  // Reload page when the catalog-wide collaborators modal closes after a change
-  document.querySelectorAll('#catalogAccessModal').forEach(function (modal) {
-    modal.addEventListener('hidden.bs.modal', function () {
-      if (this.dataset.changed === 'true') { window.location.reload(); }
-    });
-    modal.addEventListener('htmx:afterRequest', function () {
-      this.dataset.changed = 'true';
-    });
-    modal.addEventListener('collaboratorGranted', function () {
-      document.activeElement?.blur();
-      bootstrap.Modal.getInstance(this)?.hide();
-    });
-  });
-</script>
-{% endif %}
 {% endblock content %}

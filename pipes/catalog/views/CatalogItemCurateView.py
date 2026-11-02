@@ -1,3 +1,4 @@
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
@@ -70,11 +71,31 @@ class CatalogItemCurateView(LoginRequiredMixin, View):
 
     def post(self, request, catalog_pk, pk, *args, **kwargs):
         catalog, item, curation_item = self._resolve(request, catalog_pk, pk)
+
         new_status = request.POST.get('status', '').strip()
         if new_status not in VALID_STATUSES:
             return render(
                 request, 'catalog-item-curate.html',
                 self._context(catalog, item, curation_item, error=f'Invalid status: {new_status}'),
+                status=200,
+            )
+
+        approved_public_requested = request.POST.get('approved_public') == '1'
+        database_terms_agreed = request.POST.get('database_terms_agreed') == '1'
+        assistant_terms_agreed = request.POST.get('assistant_terms_agreed') == '1'
+        approved_public = (
+            approved_public_requested
+            and new_status == CatalogCurationItem.Status.CURATED
+            and database_terms_agreed
+            and assistant_terms_agreed
+        )
+        if approved_public_requested and new_status == CatalogCurationItem.Status.CURATED and not approved_public:
+            return render(
+                request, 'catalog-item-curate.html',
+                self._context(
+                    catalog, item, curation_item,
+                    error='You must agree to both the Database Terms and the AI Assistant Terms to approve this item for public.',
+                ),
                 status=200,
             )
 
@@ -97,6 +118,21 @@ class CatalogItemCurateView(LoginRequiredMixin, View):
         curation_item.note = request.POST.get('note', '').strip()
         curation_item.curated_by = request.user
         curation_item.curated_at = timezone.now()
-        curation_item.save(update_fields=['status', 'note', 'curated_by', 'curated_at'])
+        curation_item.approved_public = approved_public
+        curation_item.database_terms_agreed = approved_public
+        curation_item.database_terms_agreed_by = request.user if approved_public else None
+        curation_item.assistant_terms_agreed = approved_public
+        curation_item.assistant_terms_agreed_by = request.user if approved_public else None
 
-        return redirect(reverse('catalog_curation', kwargs={'pk': catalog.pk}))
+        curation_item.save(update_fields=[
+            'status', 'note', 'curated_by', 'curated_at', 'approved_public',
+            'database_terms_agreed', 'database_terms_agreed_by',
+            'assistant_terms_agreed', 'assistant_terms_agreed_by',
+        ])
+
+        if approved_public:
+            messages.success(request, 'Your changes were saved and the item was approved for public.')
+            return redirect(reverse('catalog_curation', kwargs={'pk': catalog.pk}))
+
+        messages.success(request, 'Your changes were saved successfully.')
+        return redirect(reverse('catalog_item_curate', kwargs={'catalog_pk': catalog.pk, 'pk': item.pk}))

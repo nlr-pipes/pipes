@@ -541,7 +541,12 @@ class CatalogGroupCollaboratorCreateViewInlineRenderingTest(TestCase):
         self.assertEqual(response.status_code, 200)
         content = response.content.decode()
         self.assertIn('access-area', content)
-        self.assertNotIn('Attach Existing Group', content)
+        # The inline shape's own "Create New Group"/"Attach Existing Group" controls open
+        # modals (createGroupModal-/attachGroupModal-), rather than the unified panel's
+        # inline forms — that's the actual distinguishing marker now, since both shapes
+        # use the same "Attach Existing Group" copy.
+        self.assertIn('createGroupModal-', content)
+        self.assertIn('attachGroupModal-', content)
 
     def test_no_render_marker_renders_modal_shape_not_inline_shape(self):
         self.client.force_login(self.user)
@@ -550,6 +555,7 @@ class CatalogGroupCollaboratorCreateViewInlineRenderingTest(TestCase):
         content = response.content.decode()
         self.assertIn('Attach Existing Group', content)
         self.assertNotIn('access-area', content)
+        self.assertNotIn('createGroupModal-', content)
 
 
 class CatalogGroupCollaboratorMemberViewTest(TestCase):
