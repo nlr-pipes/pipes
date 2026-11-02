@@ -1,0 +1,16 @@
+Hello,
+
+The following items in the "{{ catalog.name }}" catalog need your attention as a curator.
+
+{% for section in sections %}
+{{ section.label }}
+{% for item in section.items %}
+- {{ item.name }} [{{ item.kind_label }}] — status: {{ item.status_label }}
+  Curate: {{ item.url }}
+{% endfor %}
+{% endfor %}
+{% if require_public_approval %}
+Please also mark qualifying items as "Approved for Public" where appropriate. This requires the item's status to be Curated and both the Database Terms and AI Assistant Terms checkboxes agreed on the item's curate page.
+{% endif %}
+
+— PIPES

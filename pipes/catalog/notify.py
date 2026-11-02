@@ -9,13 +9,20 @@ one should be told about. It mirrors the resolution pattern used by
 than checking a single viewer, then merges all three scopes into one
 deduplicated per-curator notification.
 """
+import logging
 from dataclasses import dataclass, field
 
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
+from django.core.mail import send_mail
+from django.template.loader import render_to_string
+from django.urls import reverse
 
 from pipes.access.models import GroupMembership, GroupResourceBinding
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogUngroupedScope
+from pipes.family.utils import get_kind_label
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -140,6 +147,54 @@ def resolve_curator_notifications(catalog: Catalog, require_public_approval: boo
     ]
     notifications.sort(key=lambda n: n.user.email)
     return notifications
+
+
+def _build_sections_context(request, catalog: Catalog, notification: CuratorNotification) -> list[dict]:
+    """Group `notification.items` by section label (preserving first-seen
+    order, matching the curation page's own group-then-ungrouped ordering),
+    rendering each item's kind label, status label, and absolute curate URL
+    for the email template."""
+    sections_by_label: dict[str, dict] = {}
+    for notify_item in notification.items:
+        section = sections_by_label.setdefault(
+            notify_item.section_label, {'label': notify_item.section_label, 'items': []}
+        )
+        curation_item = notify_item.curation_item
+        entity = curation_item.item.entity
+        section['items'].append({
+            'name': curation_item.item.entity_version.metadata.get('name', entity.name),
+            'kind_label': get_kind_label(entity.family, entity.kind),
+            'status_label': CatalogCurationItem.Status(curation_item.status).label,
+            'url': request.build_absolute_uri(
+                reverse('catalog_item_curate', args=[catalog.pk, curation_item.item.pk])
+            ),
+        })
+    return list(sections_by_label.values())
+
+
+def send_notification_email(
+    request, catalog: Catalog, notification: CuratorNotification, require_public_approval: bool
+) -> bool:
+    """Render and send one curator notification email. Returns True on
+    success, False on any exception from send_mail (caught and logged,
+    never raised) — a single recipient's delivery failure must not abort
+    notifying the rest of the catalog's curators."""
+    context = {
+        'catalog': catalog,
+        'require_public_approval': require_public_approval,
+        'sections': _build_sections_context(request, catalog, notification),
+    }
+    subject = render_to_string('catalog-curation-notify-email-subject.txt', context).strip()
+    body = render_to_string('catalog-curation-notify-email-body.txt', context)
+    try:
+        send_mail(subject, body, None, [notification.user.email])
+        return True
+    except Exception:
+        logger.exception(
+            'Failed to send curation notification email to user %s for catalog %s',
+            notification.user_id, catalog.pk,
+        )
+        return False
 
 
 def section_count(notifications: list[CuratorNotification]) -> int:

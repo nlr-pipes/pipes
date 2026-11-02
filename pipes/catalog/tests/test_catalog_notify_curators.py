@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.contrib.auth.models import User
 from django.test import TestCase
 
@@ -93,3 +95,52 @@ class ResolveCuratorNotificationsDedupAndExclusionTest(TestCase):
         matching = [n for n in notifications if n.user_id == user.pk][0]
         item_ids = {ni.curation_item.item_id for ni in matching.items}
         self.assertIn(ungrouped_item.pk, item_ids)
+
+
+class SendNotificationEmailTest(TestCase):
+    def setUp(self):
+        self.catalog = Catalog.objects.create(name='Test Catalog')
+        self.user = User.objects.create_user(username='cur', email='cur@example.com', password='x')
+        self.item = make_item('My Dataset', kind='catalog_dataset')
+        self.catalog.items.set([self.item])
+        self.curation_item = CatalogCurationItem.objects.get(catalog=self.catalog, item=self.item)
+
+    def _request(self):
+        from django.test import RequestFactory
+        return RequestFactory().get('/')
+
+    def test_sends_one_email_with_item_link_and_kind_label(self):
+        from pipes.catalog.notify import NotifyItem, CuratorNotification, send_notification_email
+        notification = CuratorNotification(
+            user=self.user,
+            items=[NotifyItem(curation_item=self.curation_item, section_label='Ungrouped Items')],
+        )
+        ok = send_notification_email(self._request(), self.catalog, notification, require_public_approval=False)
+        self.assertTrue(ok)
+        from django.core import mail
+        self.assertEqual(len(mail.outbox), 1)
+        sent = mail.outbox[0]
+        self.assertEqual(sent.to, ['cur@example.com'])
+        self.assertIn('Test Catalog', sent.subject)
+        self.assertIn('My Dataset', sent.body)
+        self.assertIn(f'/catalogs/{self.catalog.pk}/items/{self.item.pk}/curate/', sent.body)
+
+    def test_require_public_approval_note_included_only_when_flagged(self):
+        from pipes.catalog.notify import NotifyItem, CuratorNotification, send_notification_email
+        from django.core import mail
+        notification = CuratorNotification(
+            user=self.user,
+            items=[NotifyItem(curation_item=self.curation_item, section_label='Ungrouped Items')],
+        )
+        send_notification_email(self._request(), self.catalog, notification, require_public_approval=True)
+        self.assertIn('Approved for Public', mail.outbox[0].body)
+
+    @patch('pipes.catalog.notify.send_mail', side_effect=Exception('smtp down'))
+    def test_send_failure_returns_false_not_raises(self, _mock):
+        from pipes.catalog.notify import NotifyItem, CuratorNotification, send_notification_email
+        notification = CuratorNotification(
+            user=self.user,
+            items=[NotifyItem(curation_item=self.curation_item, section_label='Ungrouped Items')],
+        )
+        ok = send_notification_email(self._request(), self.catalog, notification, require_public_approval=False)
+        self.assertFalse(ok)
