@@ -1,0 +1,80 @@
+{# Inline (no-modal) access area for one Curation-page section. Takes the same
+   flat variables as partials/collaborators.html: group_bindings, collab_add_url,
+   collab_create_url, user_groups, roles, is_admin, catalog_wide_curators, error. #}
+<div class="collaborators-panel access-area">
+
+  {% if error %}
+  <div class="alert alert-danger py-2 px-3 small mb-3">{{ error }}</div>
+  {% endif %}
+
+  {% if group_bindings %}
+    {% for binding in group_bindings %}
+    <div class="border rounded p-3 mb-2">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-semibold mb-0">{{ binding.group.name }}</h6>
+        {% if is_admin %}
+        <form hx-post="{{ binding.revoke_url }}"
+              hx-target="closest .collaborators-panel"
+              hx-swap="outerHTML">
+          {% csrf_token %}
+          <input type="hidden" name="_render" value="inline">
+          <button type="submit" class="btn btn-link btn-sm text-danger p-0">
+            <i class="fa-solid fa-link-slash me-1"></i>Remove group
+          </button>
+        </form>
+        {% endif %}
+      </div>
+      {% include "partials/group-membership-panel.html" with group=binding.group members=binding.members roles=roles member_add_url=binding.member_add_url is_admin=is_admin render_mode="inline" %}
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="d-flex justify-content-between align-items-center border border-dashed rounded p-3 mb-2">
+      <span class="text-muted small">No access group attached{% if is_admin %} — no one can curate this section yet{% endif %}.</span>
+    </div>
+  {% endif %}
+
+  {% if catalog_wide_curators %}
+  <p class="small fw-semibold text-uppercase text-muted mb-2 mt-3">Catalog-wide Curators</p>
+  <ul class="list-unstyled mb-2">
+    {% for membership in catalog_wide_curators %}
+    <li class="small text-muted">{{ membership.user.get_full_name|default:membership.user.email }}
+      <span class="badge rounded-pill text-bg-secondary" style="font-size:0.6rem;">Catalog-wide</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if is_admin %}
+  <p class="small fw-semibold text-uppercase text-muted mb-2 mt-3">
+    {% if group_bindings %}Attach Another Group{% else %}Access Group{% endif %}
+  </p>
+  <div class="row g-2">
+    <div class="col-md-6">
+      <form hx-post="{{ collab_create_url }}" hx-target="closest .collaborators-panel" hx-swap="outerHTML">
+        {% csrf_token %}
+        <input type="hidden" name="_render" value="inline">
+        <input type="text" name="name" class="form-control form-control-sm mb-2" placeholder="New group name" required>
+        <button type="submit" class="btn btn-sm w-100" style="background-color:#0079C2;color:#fff;">
+          <i class="fa-solid fa-plus me-1"></i>Create &amp; Attach
+        </button>
+      </form>
+    </div>
+    <div class="col-md-6">
+      <form hx-post="{{ collab_add_url }}" hx-target="closest .collaborators-panel" hx-swap="outerHTML">
+        {% csrf_token %}
+        <input type="hidden" name="_render" value="inline">
+        <select name="group_id" class="form-select form-select-sm mb-2" required>
+          <option value="" disabled selected>— Select group —</option>
+          {% for group in user_groups %}
+          <option value="{{ group.pk }}">{{ group.name }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-sm w-100" style="background-color:#0079C2;color:#fff;">
+          Attach Existing
+        </button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+</div>

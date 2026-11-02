@@ -22,4 +22,7 @@ class CatalogGroupAccessGroupRevokeView(LoginRequiredMixin, View):
             group_id=gid, content_type=ct, object_id=catalog_group.pk,
         ).delete()
 
-        return render_catalog_group_collaborators(request, catalog_group)
+        template_name = (
+            'partials/curation-section-access.html' if request.POST.get('_render') == 'inline' else None
+        )
+        return render_catalog_group_collaborators(request, catalog_group, template_name=template_name)

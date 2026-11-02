@@ -13,7 +13,12 @@ from pipes.catalog.utils import render_catalog_group_collaborators
 class CatalogGroupAccessGroupAddView(LoginRequiredMixin, View):
 
     def _render(self, request, catalog_group, error=None):
-        return render_catalog_group_collaborators(request, catalog_group, error=error)
+        template_name = (
+            'partials/curation-section-access.html' if request.POST.get('_render') == 'inline' else None
+        )
+        return render_catalog_group_collaborators(
+            request, catalog_group, error=error, template_name=template_name
+        )
 
     def post(self, request, pk, cgid):
         catalog_group = get_object_or_404(CatalogGroup.objects.select_related('catalog'), pk=cgid)

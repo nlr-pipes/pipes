@@ -54,7 +54,12 @@ class CatalogGroupCollaboratorMemberView(LoginRequiredMixin, View):
         role_id = request.POST.get('role_id')
         error = add_group_member(group, user_id, role_id)
 
-        return render_catalog_group_collaborators(request, catalog_group, error=error)
+        template_name = (
+            'partials/curation-section-access.html' if request.POST.get('_render') == 'inline' else None
+        )
+        return render_catalog_group_collaborators(
+            request, catalog_group, error=error, template_name=template_name
+        )
 
     def post_remove_member(self, request, pk, cgid, gid, uid):
         catalog_group, group, forbidden = self._get_catalog_group_and_group(request, pk, cgid, gid)
@@ -63,7 +68,12 @@ class CatalogGroupCollaboratorMemberView(LoginRequiredMixin, View):
 
         error = remove_group_member(group, uid)
 
-        return render_catalog_group_collaborators(request, catalog_group, error=error)
+        template_name = (
+            'partials/curation-section-access.html' if request.POST.get('_render') == 'inline' else None
+        )
+        return render_catalog_group_collaborators(
+            request, catalog_group, error=error, template_name=template_name
+        )
 
     def post_update_role(self, request, pk, cgid, gid, uid):
         catalog_group, group, forbidden = self._get_catalog_group_and_group(request, pk, cgid, gid)
@@ -73,4 +83,9 @@ class CatalogGroupCollaboratorMemberView(LoginRequiredMixin, View):
         role_id = request.POST.get('role_id')
         error = update_group_member_role(group, uid, role_id)
 
-        return render_catalog_group_collaborators(request, catalog_group, error=error)
+        template_name = (
+            'partials/curation-section-access.html' if request.POST.get('_render') == 'inline' else None
+        )
+        return render_catalog_group_collaborators(
+            request, catalog_group, error=error, template_name=template_name
+        )

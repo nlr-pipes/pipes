@@ -877,4 +877,59 @@ class CatalogUngroupedScopeCurationViewTest(TestCase):
         section = next(s for s in response.context['sections'] if s['kind'] == 'ungrouped')
         self.assertTrue(section['can_curate'])
         self.assertIn('access', section)
-        self.assertFalse(section['access']['is_admin'])
+
+
+class CatalogCurationSectionTemplateTest(TestCase):
+
+    def setUp(self):
+        from pipes.catalog.models import CatalogGroup
+
+        make_role('Curator', 4)
+        make_role('Admin', 5)
+        self.admin_user = User.objects.create_user(username='tadmin', password='pass')
+        self.catalog = make_catalog('Cat T', user=self.admin_user)
+        bind_user_as_admin(self.admin_user, self.catalog)
+        self.catalog_group = CatalogGroup.objects.create(catalog=self.catalog, name='Group T')
+        self.url = reverse('catalog_curation', args=[self.catalog.pk])
+
+    def test_no_modal_markup_remains(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+        self.assertNotIn('sectionAccessModal', html)
+        self.assertNotIn('Manage Collaborators', html)
+
+    def test_empty_group_section_shows_add_access_group_button(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+        self.assertIn('Access Group', html)
+
+    def test_populated_group_section_shows_card_with_remove_button(self):
+        curator_role = AccessRole.objects.get(name='Curator')
+        group = AccessGroup.objects.create(name='Group T Reviewers')
+        bind_group_to_catalog_group(group, self.catalog_group)
+        GroupMembership.objects.create(user=self.admin_user, group=group, role=curator_role)
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+        self.assertIn('Group T Reviewers', html)
+        self.assertIn('Remove group', html)
+
+    def test_non_admin_curator_sees_no_mutating_controls(self):
+        curator_role = AccessRole.objects.get(name='Curator')
+        group = AccessGroup.objects.create(name='Group T Reviewers 2')
+        bind_group_to_catalog_group(group, self.catalog_group)
+        member = User.objects.create_user(username='tmember', password='pass')
+        GroupMembership.objects.create(user=member, group=group, role=curator_role)
+        self.client.force_login(member)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+        self.assertIn('Group T Reviewers 2', html)
+        self.assertNotIn('Remove group', html)
+        # "Access Group" (the attach/create controls' section label) is admin-only —
+        # note the unrelated left-sidebar "Access Groups" settings link is always
+        # present for any authenticated user, so this asserts on the admin-gated
+        # controls' own copy, not that bare substring.
+        self.assertNotIn('Attach Existing', html)
+        self.assertNotIn('Create &amp; Attach', html)

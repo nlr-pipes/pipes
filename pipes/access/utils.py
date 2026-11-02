@@ -345,7 +345,7 @@ def mirror_group_binding_revoke(group, resources):
 def render_collaborators_partial(
     request, resource, add_url_name, revoke_url_name, error=None, revoke_url_prefix_args=None, add_url_prefix_args=None,
     create_url_name=None, member_add_url_name=None, member_remove_url_name=None, member_role_update_url_name=None,
-    is_admin_override=None, url_pk_override=None,
+    is_admin_override=None, url_pk_override=None, template_name='partials/collaborators.html',
 ):
     """Render the collaborators panel partial (HTMX POST response).
 
@@ -353,7 +353,10 @@ def render_collaborators_partial(
     panel keeps every control the GET view rendered. `is_admin_override`, when not None,
     replaces the computed `is_admin` — needed for resources whose admin is inherited
     (a CatalogGroup's admin is its parent Catalog's). `url_pk_override` is forwarded to
-    `collaborators_context` unchanged — see its docstring.
+    `collaborators_context` unchanged — see its docstring. `template_name` defaults to
+    the modal-shaped `partials/collaborators.html` — every existing caller keeps its
+    current behavior unchanged; pass `'partials/curation-section-access.html'` to render
+    the Curation page's inline (no-modal) shape instead.
     """
     import json as _json
     ctx = collaborators_context(
@@ -369,7 +372,7 @@ def render_collaborators_partial(
     if is_admin_override is not None:
         ctx['is_admin'] = is_admin_override
     ctx['error'] = error
-    response = render(request, 'partials/collaborators.html', ctx)
+    response = render(request, template_name, ctx)
     if not error:
         response['HX-Trigger'] = _json.dumps({'collaboratorGranted': True})
     return response

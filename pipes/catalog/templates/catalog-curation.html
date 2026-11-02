@@ -50,12 +50,6 @@
             <i class="fa-solid {% if section.kind == 'ungrouped' %}fa-layer-group{% else %}fa-object-group{% endif %} me-2" style="color:#0079C2;"></i>
             {{ section.label }}
           </h6>
-          {% if section.access %}
-          <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" style="font-size:0.75rem;"
-                  data-bs-toggle="modal" data-bs-target="#sectionAccessModal-{{ section.catalog_group.pk }}">
-            <i class="fa-solid fa-users fa-sm me-1"></i>Manage Collaborators
-          </button>
-          {% endif %}
         </div>
         <div class="card-body p-0">
           <div class="table-responsive">
@@ -101,6 +95,11 @@
               </tbody>
             </table>
           </div>
+          {% if section.access %}
+          <div class="border-top p-3">
+            {% include "partials/curation-section-access.html" with group_bindings=section.access.group_bindings user_groups=section.access.user_groups is_admin=section.access.is_admin collab_add_url=section.access.collab_add_url collab_create_url=section.access.collab_create_url roles=section.access.roles catalog_wide_curators=section.access.catalog_wide_curators only %}
+          </div>
+          {% endif %}
         </div>
       </div>
       {% endfor %}
@@ -150,28 +149,9 @@
   </div>
 </div>
 
-{# Per-section (CatalogGroup) collaborators modals #}
-{% for section in sections %}
-{% if section.access %}
-<div class="modal fade" id="sectionAccessModal-{{ section.catalog_group.pk }}" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h6 class="modal-title fw-semibold"><i class="fa-solid fa-users me-2"></i>Collaborators — {{ section.label }}</h6>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body" id="section-collaborators-{{ section.catalog_group.pk }}">
-        {% include "partials/collaborators.html" with group_bindings=section.access.group_bindings user_groups=section.access.user_groups is_admin=section.access.is_admin collab_add_url=section.access.collab_add_url collab_create_url=section.access.collab_create_url roles=section.access.roles catalog_wide_curators=section.access.catalog_wide_curators resource=section.catalog_group only %}
-      </div>
-    </div>
-  </div>
-</div>
-{% endif %}
-{% endfor %}
-
 <script>
-  // Reload page when any collaborators modal closes after a change
-  document.querySelectorAll('#catalogAccessModal, [id^="sectionAccessModal-"]').forEach(function (modal) {
+  // Reload page when the catalog-wide collaborators modal closes after a change
+  document.querySelectorAll('#catalogAccessModal').forEach(function (modal) {
     modal.addEventListener('hidden.bs.modal', function () {
       if (this.dataset.changed === 'true') { window.location.reload(); }
     });

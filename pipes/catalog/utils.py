@@ -290,7 +290,11 @@ def render_catalog_collaborators(request, catalog, error=None):
 def render_catalog_ungrouped_collaborators(request, catalog, error=None):
     """Re-render a Catalog's Ungrouped-scope Collaborators panel. Lazily
     get-or-creates the CatalogUngroupedScope row — called only from mutating
-    (POST) paths, never from the GET curation page."""
+    (POST) paths, never from the GET curation page.
+
+    This scope has no legacy (modal) caller at all — it always renders the
+    Curation page's inline access-area shape.
+    """
     from pipes.access.utils import render_collaborators_partial, user_has_role_on_object
     from pipes.catalog.models import CatalogUngroupedScope
 
@@ -309,26 +313,37 @@ def render_catalog_ungrouped_collaborators(request, catalog, error=None):
         member_role_update_url_name='catalog_ungrouped_access_group_member_role_update',
         is_admin_override=is_admin,
         url_pk_override=catalog.pk,
+        template_name='partials/curation-section-access.html',
     )
 
 
-def render_catalog_group_collaborators(request, catalog_group, error=None):
+def render_catalog_group_collaborators(request, catalog_group, error=None, template_name=None):
     """Re-render a CatalogGroup's Collaborators panel with the same controls CatalogDetailView renders.
 
     `is_admin` is inherited from the parent Catalog — a CatalogGroup has no own-admin concept.
+
+    `template_name`, when given, is forwarded to `render_collaborators_partial` —
+    pass `'partials/curation-section-access.html'` for the Curation page's inline
+    (no-modal) shape, or omit it (None) to keep the default modal shape used by
+    `catalog-detail.html`'s "Group Collaborators" modal.
     """
     from pipes.access.utils import render_collaborators_partial, user_has_role_on_object
 
     catalog = catalog_group.catalog
     is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=5)
+    kwargs = {
+        'error': error,
+        'add_url_prefix_args': [catalog.pk],
+        'revoke_url_prefix_args': [catalog.pk],
+        'create_url_name': 'catalog_group_access_group_create',
+        'member_add_url_name': 'catalog_group_access_group_member_add',
+        'member_remove_url_name': 'catalog_group_access_group_member_remove',
+        'member_role_update_url_name': 'catalog_group_access_group_member_role_update',
+        'is_admin_override': is_admin,
+    }
+    if template_name:
+        kwargs['template_name'] = template_name
     return render_collaborators_partial(
         request, catalog_group, 'catalog_group_access_group_add', 'catalog_group_access_group_revoke',
-        error=error,
-        add_url_prefix_args=[catalog.pk],
-        revoke_url_prefix_args=[catalog.pk],
-        create_url_name='catalog_group_access_group_create',
-        member_add_url_name='catalog_group_access_group_member_add',
-        member_remove_url_name='catalog_group_access_group_member_remove',
-        member_role_update_url_name='catalog_group_access_group_member_role_update',
-        is_admin_override=is_admin,
+        **kwargs,
     )
