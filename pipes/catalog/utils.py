@@ -235,14 +235,38 @@ def user_can_curate_group(user, catalog_group):
     ).exists()
 
 
+def user_can_curate_ungrouped(user, catalog):
+    """Same shape as user_can_curate_group, scoped to this catalog's
+    CatalogUngroupedScope row (if one exists — a catalog with no scope row
+    has nothing bound, so nobody is ungrouped-scope curator yet). Does NOT
+    fall back to catalog-wide curator status."""
+    if getattr(user, 'is_superuser', False):
+        return True
+    if not getattr(user, 'pk', None):
+        return False
+    from pipes.access.models import GroupMembership
+    from pipes.catalog.models import CatalogUngroupedScope
+    scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first()
+    if scope is None:
+        return False
+    ct_scope = ContentType.objects.get_for_model(CatalogUngroupedScope)
+    return GroupMembership.objects.filter(
+        user=user,
+        role__name='Curator',
+        group__resource_bindings__content_type=ct_scope,
+        group__resource_bindings__object_id=scope.pk,
+    ).exists()
+
+
 def user_can_curate_any_scope(user, catalog):
-    """True if user can curate this catalog — catalog-wide, or any CatalogGroup
-    within it. The former dedicated "ungrouped" scope no longer exists: an item
-    in no CatalogGroup is curatable only via catalog-wide user_can_curate
-    (ADR 0021). Used to gate whether the Curation page/entry point is
-    reachable at all; actual per-item edit permission still resolves each
-    scope individually (see CatalogItemCurateView)."""
+    """True if user can curate this catalog — catalog-wide, via this catalog's
+    CatalogUngroupedScope row, or via any CatalogGroup within it. Used to gate
+    whether the Curation page/entry point is reachable at all; actual
+    per-item edit permission still resolves each scope individually (see
+    CatalogItemCurateView)."""
     if user_can_curate(user, catalog):
+        return True
+    if user_can_curate_ungrouped(user, catalog):
         return True
     return any(
         user_can_curate_group(user, cg) for cg in CatalogGroup.objects.filter(catalog=catalog)

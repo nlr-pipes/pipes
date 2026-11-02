@@ -143,6 +143,56 @@ class UserCanCurateGroupTest(TestCase):
         self.assertFalse(user_can_curate(self.user, self.catalog))
 
 
+class UserCanCurateUngroupedTest(TestCase):
+
+    def setUp(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+
+        make_role('Curator', 4)
+        make_role('Admin', 5)
+        self.user = User.objects.create_user(username='ucurator', password='pass')
+        self.catalog = make_catalog('Cat U')
+        self.scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
+
+    def test_false_when_no_scope_row_exists(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+        from pipes.catalog.utils import user_can_curate_ungrouped
+
+        other_catalog = make_catalog('Cat U2')
+        self.assertFalse(CatalogUngroupedScope.objects.filter(catalog=other_catalog).exists())
+        self.assertFalse(user_can_curate_ungrouped(self.user, other_catalog))
+
+    def test_true_for_curator_membership_bound_to_scope(self):
+        from pipes.catalog.utils import user_can_curate_ungrouped
+
+        curator_role = AccessRole.objects.get(name='Curator')
+        group = AccessGroup.objects.create(name='Ungrouped Reviewers')
+        ct = ContentType.objects.get_for_model(type(self.scope))
+        GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=self.scope.pk)
+        GroupMembership.objects.create(user=self.user, group=group, role=curator_role)
+        self.assertTrue(user_can_curate_ungrouped(self.user, self.catalog))
+
+    def test_admin_role_alone_does_not_satisfy(self):
+        from pipes.catalog.utils import user_can_curate_ungrouped
+
+        admin_role = AccessRole.objects.get(name='Admin')
+        group = AccessGroup.objects.create(name='Ungrouped Admins')
+        ct = ContentType.objects.get_for_model(type(self.scope))
+        GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=self.scope.pk)
+        GroupMembership.objects.create(user=self.user, group=group, role=admin_role)
+        self.assertFalse(user_can_curate_ungrouped(self.user, self.catalog))
+
+    def test_user_can_curate_any_scope_true_via_ungrouped(self):
+        from pipes.catalog.utils import user_can_curate_any_scope
+
+        curator_role = AccessRole.objects.get(name='Curator')
+        group = AccessGroup.objects.create(name='Ungrouped Reviewers 2')
+        ct = ContentType.objects.get_for_model(type(self.scope))
+        GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=self.scope.pk)
+        GroupMembership.objects.create(user=self.user, group=group, role=curator_role)
+        self.assertTrue(user_can_curate_any_scope(self.user, self.catalog))
+
+
 class UserCanCurateAnyScopeTest(TestCase):
     """user_can_curate_any_scope — true via catalog-wide OR any CatalogGroup
     membership. The former dedicated 'ungrouped' scope no longer exists."""
@@ -301,10 +351,11 @@ class CatalogItemCurateViewMetadataTest(TestCase):
 
 class CatalogItemCurateViewScopedTest(TestCase):
     """A group-scoped curator can curate only items in their group. An item in
-    no CatalogGroup within this catalog ("ungrouped") is curatable only by a
-    catalog-wide Curator — there is no separate ungrouped scope (ADR 0021
-    step 5: the former user_can_curate_ungrouped branch is gone). Admin alone
-    (no Curator grant anywhere) still gets 403."""
+    no CatalogGroup within this catalog ("ungrouped") is curatable by a
+    catalog-wide Curator, or by a Curator bound to that catalog's
+    CatalogUngroupedScope row (see UserCanCurateUngroupedTest and the
+    ungrouped-scope-curator tests below). Admin alone (no Curator grant
+    anywhere) still gets 403."""
 
     def setUp(self):
         make_role('Curator', 4)
@@ -376,6 +427,36 @@ class CatalogItemCurateViewScopedTest(TestCase):
         self.assertEqual(self.client.get(self.url(self.item_a)).status_code, 403)
         self.assertEqual(self.client.get(self.url(self.item_b)).status_code, 403)
         self.assertEqual(self.client.get(self.url(self.item_u)).status_code, 403)
+
+    def test_ungrouped_scope_curator_can_curate_ungrouped_item(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+
+        scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
+        ungrouped_curator = User.objects.create_user(username='ugcurator', password='pass')
+        curator_role = AccessRole.objects.get(name='Curator')
+        group = AccessGroup.objects.create(name='UG Reviewers')
+        ct = ContentType.objects.get_for_model(CatalogUngroupedScope)
+        GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=scope.pk)
+        GroupMembership.objects.create(user=ungrouped_curator, group=group, role=curator_role)
+
+        self.client.force_login(ungrouped_curator)
+        response = self.client.get(self.url(self.item_u))
+        self.assertEqual(response.status_code, 200)
+
+    def test_ungrouped_scope_curator_gets_403_on_grouped_item(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+
+        scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
+        ungrouped_curator = User.objects.create_user(username='ugcurator2', password='pass')
+        curator_role = AccessRole.objects.get(name='Curator')
+        group = AccessGroup.objects.create(name='UG Reviewers 2')
+        ct = ContentType.objects.get_for_model(CatalogUngroupedScope)
+        GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=scope.pk)
+        GroupMembership.objects.create(user=ungrouped_curator, group=group, role=curator_role)
+
+        self.client.force_login(ungrouped_curator)
+        response = self.client.get(self.url(self.item_a))
+        self.assertEqual(response.status_code, 403)
 
 
 
