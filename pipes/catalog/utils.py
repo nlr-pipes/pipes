@@ -287,6 +287,31 @@ def render_catalog_collaborators(request, catalog, error=None):
     )
 
 
+def render_catalog_ungrouped_collaborators(request, catalog, error=None):
+    """Re-render a Catalog's Ungrouped-scope Collaborators panel. Lazily
+    get-or-creates the CatalogUngroupedScope row — called only from mutating
+    (POST) paths, never from the GET curation page."""
+    from pipes.access.utils import render_collaborators_partial, user_has_role_on_object
+    from pipes.catalog.models import CatalogUngroupedScope
+
+    scope, _ = CatalogUngroupedScope.objects.get_or_create(catalog=catalog)
+    is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=5)
+    # The ungrouped-scope URL scheme is keyed only on the parent Catalog's pk (one scope
+    # row per catalog, no separate id segment) — url_pk_override swaps `scope.pk` for
+    # `catalog.pk` as the final path segment while bindings are still queried against
+    # `scope` itself.
+    return render_collaborators_partial(
+        request, scope, 'catalog_ungrouped_access_group_add', 'catalog_ungrouped_access_group_revoke',
+        error=error,
+        create_url_name='catalog_ungrouped_access_group_create',
+        member_add_url_name='catalog_ungrouped_access_group_member_add',
+        member_remove_url_name='catalog_ungrouped_access_group_member_remove',
+        member_role_update_url_name='catalog_ungrouped_access_group_member_role_update',
+        is_admin_override=is_admin,
+        url_pk_override=catalog.pk,
+    )
+
+
 def render_catalog_group_collaborators(request, catalog_group, error=None):
     """Re-render a CatalogGroup's Collaborators panel with the same controls CatalogDetailView renders.
 

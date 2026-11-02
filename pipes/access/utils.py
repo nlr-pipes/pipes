@@ -101,6 +101,7 @@ def user_is_admin_on_every_binding(user, group, excluding_resource=None):
 def collaborators_context(
     request, resource, add_url_name=None, revoke_url_name=None, revoke_url_prefix_args=None, add_url_prefix_args=None,
     create_url_name=None, member_add_url_name=None, member_remove_url_name=None, member_role_update_url_name=None,
+    url_pk_override=None,
 ):
     """Return template context dict for the collaborators panel on any resource.
 
@@ -108,12 +109,18 @@ def collaborators_context(
     pass `add_url_name`/`revoke_url_name` (e.g. config/domain collaborator panels) continue
     to work unchanged; the new annotations/keys are simply absent when their URL names are
     not supplied.
+
+    `url_pk_override`, when not None, replaces `resource.pk` as the final path segment in
+    every generated URL, while bindings are still queried against `resource` itself. Needed
+    for a resource whose URL scheme has no id segment of its own — e.g. CatalogUngroupedScope,
+    where the URLs are keyed only on the parent Catalog's pk (one scope per catalog).
     """
     from django.urls import reverse
     # Local import to avoid a hard app-ordering import at module scope (pipes.catalog depends
     # on pipes.access, not the other way around).
     from pipes.catalog.models import Catalog, CatalogGroup
 
+    url_pk = resource.pk if url_pk_override is None else url_pk_override
     ct = ContentType.objects.get_for_model(resource)
 
     group_bindings = list(GroupResourceBinding.objects.filter(
@@ -153,24 +160,24 @@ def collaborators_context(
     }
     if add_url_name:
         add_prefix = list(add_url_prefix_args) if add_url_prefix_args else []
-        ctx['collab_add_url'] = reverse(add_url_name, args=add_prefix + [resource.pk])
+        ctx['collab_add_url'] = reverse(add_url_name, args=add_prefix + [url_pk])
     if create_url_name:
         create_prefix = list(add_url_prefix_args) if add_url_prefix_args else []
-        ctx['collab_create_url'] = reverse(create_url_name, args=create_prefix + [resource.pk])
+        ctx['collab_create_url'] = reverse(create_url_name, args=create_prefix + [url_pk])
     if revoke_url_name:
         ctx['revoke_url_name'] = revoke_url_name
         prefix = list(revoke_url_prefix_args) if revoke_url_prefix_args else []
         for gb in group_bindings:
-            gb.revoke_url = reverse(revoke_url_name, args=prefix + [resource.pk, gb.group_id])
+            gb.revoke_url = reverse(revoke_url_name, args=prefix + [url_pk, gb.group_id])
             gb.members = memberships_by_group.get(gb.group_id, [])
             if member_add_url_name:
-                gb.member_add_url = reverse(member_add_url_name, args=prefix + [resource.pk, gb.group_id])
+                gb.member_add_url = reverse(member_add_url_name, args=prefix + [url_pk, gb.group_id])
             for m in gb.members:
                 if member_remove_url_name:
-                    m.remove_url = reverse(member_remove_url_name, args=prefix + [resource.pk, gb.group_id, m.user_id])
+                    m.remove_url = reverse(member_remove_url_name, args=prefix + [url_pk, gb.group_id, m.user_id])
                 if member_role_update_url_name:
                     m.role_update_url = reverse(
-                        member_role_update_url_name, args=prefix + [resource.pk, gb.group_id, m.user_id]
+                        member_role_update_url_name, args=prefix + [url_pk, gb.group_id, m.user_id]
                     )
 
     if isinstance(resource, CatalogGroup):
@@ -335,14 +342,15 @@ def mirror_group_binding_revoke(group, resources):
 def render_collaborators_partial(
     request, resource, add_url_name, revoke_url_name, error=None, revoke_url_prefix_args=None, add_url_prefix_args=None,
     create_url_name=None, member_add_url_name=None, member_remove_url_name=None, member_role_update_url_name=None,
-    is_admin_override=None,
+    is_admin_override=None, url_pk_override=None,
 ):
     """Render the collaborators panel partial (HTMX POST response).
 
     Accepts the same optional URL names as `collaborators_context` so the re-rendered
     panel keeps every control the GET view rendered. `is_admin_override`, when not None,
     replaces the computed `is_admin` — needed for resources whose admin is inherited
-    (a CatalogGroup's admin is its parent Catalog's).
+    (a CatalogGroup's admin is its parent Catalog's). `url_pk_override` is forwarded to
+    `collaborators_context` unchanged — see its docstring.
     """
     import json as _json
     ctx = collaborators_context(
@@ -353,6 +361,7 @@ def render_collaborators_partial(
         member_add_url_name=member_add_url_name,
         member_remove_url_name=member_remove_url_name,
         member_role_update_url_name=member_role_update_url_name,
+        url_pk_override=url_pk_override,
     )
     if is_admin_override is not None:
         ctx['is_admin'] = is_admin_override
