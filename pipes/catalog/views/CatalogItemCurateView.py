@@ -7,6 +7,7 @@ from django.utils import timezone
 from django.views import View
 
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
+from pipes.catalog.public_approval_email import send_public_approval_email
 from pipes.catalog.utils import user_can_curate, user_can_curate_group, user_can_curate_ungrouped
 from pipes.family.common.metadata_form import apply_metadata_form_submission, build_metadata_form_fields
 from pipes.family.common.validators import BaseValidator
@@ -131,6 +132,7 @@ class CatalogItemCurateView(LoginRequiredMixin, View):
         ])
 
         if approved_public:
+            send_public_approval_email(request, catalog, item, curation_item)
             messages.success(request, 'Your changes were saved and the item was approved for public.')
             return redirect(reverse('catalog_curation', kwargs={'pk': catalog.pk}))
 

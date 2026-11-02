@@ -1,8 +1,9 @@
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.test import RequestFactory, TestCase
+from django.urls import reverse
 
-from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding
+from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem
 from pipes.catalog.public_approval_email import send_public_approval_email
 from pipes.domain.models import Entity, EntityVersion
@@ -124,3 +125,81 @@ class SendPublicApprovalEmailEdgeCasesTest(TestCase):
         with patch('pipes.catalog.public_approval_email.EmailMessage.send', side_effect=Exception('smtp down')):
             result = send_public_approval_email(self._request(user), self.catalog, self.item, self.curation_item)
         self.assertFalse(result)
+
+
+class CatalogItemCurateViewSendsApprovalEmailTest(TestCase):
+    """Integration tests wiring send_public_approval_email into the
+    CatalogItemCurateView POST handler — email fires exactly once on a
+    successful public approval, never on a plain Save or a rejected
+    approval attempt."""
+
+    def setUp(self):
+        make_role('Curator', 4)
+        make_role('Admin', 5)
+        Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default', 'version': '1.0.0',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
+        )
+        self.admin_user = User.objects.create_user(username='admin_wire', password='pass')
+        self.curator_user = User.objects.create_user(
+            username='curator_wire', email='curator_wire@example.com', password='pass',
+        )
+        self.catalog = Catalog.objects.create(name='Cat Wire', created_by=self.admin_user)
+
+        admin_role = AccessRole.objects.get(name='Admin')
+        ct_catalog = ContentType.objects.get_for_model(Catalog)
+        UserResourceBinding.objects.get_or_create(
+            user=self.admin_user, content_type=ct_catalog, object_id=self.catalog.pk,
+            defaults={'role': admin_role},
+        )
+
+        curator_role = AccessRole.objects.get(name='Curator')
+        group = AccessGroup.objects.create(name='Cat Wire Reviewers')
+        GroupResourceBinding.objects.create(group=group, content_type=ct_catalog, object_id=self.catalog.pk)
+        GroupMembership.objects.create(user=self.curator_user, group=group, role=curator_role)
+
+        e = Entity.objects.create(family='default', kind='catalog_model', name='wire_model', created_by=self.admin_user)
+        self.ev = EntityVersion.objects.create(
+            entity=e, version=1, is_current=True,
+            metadata={'name': 'wire_model', 'catalog_schema': 'default_catalog_model', 'type': 'Capacity Expansion',
+                      'description': 'desc', 'requirements': {}, 'other': {}},
+        )
+        self.item = CatalogItem.objects.create(entity=e, entity_version=self.ev, created_by=self.admin_user)
+        self.catalog.items.add(self.item)
+
+        self.url = reverse('catalog_item_curate', args=[self.catalog.pk, self.item.pk])
+
+    def _base_post(self, **overrides):
+        post = {
+            'name': 'wire_model', 'catalog_schema': 'default_catalog_model',
+            'type': 'Capacity Expansion', 'description': 'desc',
+            'note': '',
+        }
+        post.update(overrides)
+        return post
+
+    def test_successful_public_approval_sends_one_email(self):
+        self.client.force_login(self.curator_user)
+        self.client.post(self.url, self._base_post(**{
+            'status': 'curated', 'approved_public': '1',
+            'database_terms_agreed': '1', 'assistant_terms_agreed': '1',
+        }))
+        from django.core import mail
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].content_subtype, 'html')
+
+    def test_plain_save_sends_no_email(self):
+        self.client.force_login(self.curator_user)
+        self.client.post(self.url, self._base_post(status='curated'))
+        from django.core import mail
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_rejected_approval_attempt_sends_no_email(self):
+        self.client.force_login(self.curator_user)
+        self.client.post(self.url, self._base_post(**{
+            'status': 'curated', 'approved_public': '1', 'assistant_terms_agreed': '1',
+            # database_terms_agreed omitted -> rejected
+        }))
+        from django.core import mail
+        self.assertEqual(len(mail.outbox), 0)
