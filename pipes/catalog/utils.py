@@ -12,9 +12,14 @@ def get_visible_catalog_items(user, kind, curated_only=True, catalog=None):
       1. Item belongs to a Catalog with is_public=True
       2. User has a UserResourceBinding on any Catalog containing the item
       3. User has a GroupResourceBinding (via group membership) on any Catalog containing the item
-      4. User has a direct UserResourceBinding on the underlying Entity (publisher auto-binding)
-      5. User has a GroupResourceBinding (via group membership) on the underlying Entity
-      6. User is a superuser (sees everything)
+      4. User has a GroupResourceBinding (via group membership) on a CatalogGroup or
+         CatalogUngroupedScope belonging to a Catalog containing the item — CatalogGroup-level
+         RBAC affects editability, not visibility (ADR 0012 §6), so this grants visibility to
+         every item in that Catalog, same as a direct Catalog-level binding, not just the items
+         in that specific CatalogGroup
+      5. User has a direct UserResourceBinding on the underlying Entity (publisher auto-binding)
+      6. User has a GroupResourceBinding (via group membership) on the underlying Entity
+      7. User is a superuser (sees everything)
 
     If curated_only=True (default), further filters to items curated via
     CatalogCurationItem — curation status is per-catalog, not a single global
@@ -48,8 +53,11 @@ def get_visible_catalog_items(user, kind, curated_only=True, catalog=None):
         return base_qs
 
     from pipes.access.models import GroupResourceBinding, UserResourceBinding
+    from pipes.catalog.models import CatalogUngroupedScope
 
     ct_catalog = ContentType.objects.get_for_model(Catalog)
+    ct_group = ContentType.objects.get_for_model(CatalogGroup)
+    ct_ungrouped = ContentType.objects.get_for_model(CatalogUngroupedScope)
     ct_entity = ContentType.objects.get_for_model(Entity)
 
     # Catalogs the user can access directly via UserResourceBinding
@@ -63,6 +71,25 @@ def get_visible_catalog_items(user, kind, curated_only=True, catalog=None):
         content_type=ct_catalog,
         group__memberships__user=user,
     ).values_list('object_id', flat=True)
+
+    # Catalogs reachable via a GroupResourceBinding on one of their CatalogGroups
+    # or their CatalogUngroupedScope — same parent-Catalog resolution get_visible_catalogs
+    # uses, so a section-scoped grant sees every item in the catalog, not just its section.
+    catgroup_ids = GroupResourceBinding.objects.filter(
+        content_type=ct_group,
+        group__memberships__user=user,
+    ).values_list('object_id', flat=True)
+    catgroup_catalog_ids = CatalogGroup.objects.filter(
+        pk__in=catgroup_ids,
+    ).values_list('catalog_id', flat=True)
+
+    ungrouped_scope_ids = GroupResourceBinding.objects.filter(
+        content_type=ct_ungrouped,
+        group__memberships__user=user,
+    ).values_list('object_id', flat=True)
+    ungrouped_catalog_ids = CatalogUngroupedScope.objects.filter(
+        pk__in=ungrouped_scope_ids,
+    ).values_list('catalog_id', flat=True)
 
     # Direct UserResourceBinding on the underlying Entity itself (publisher auto-binding)
     direct_entity_ids = UserResourceBinding.objects.filter(
@@ -80,6 +107,8 @@ def get_visible_catalog_items(user, kind, curated_only=True, catalog=None):
         Q(catalogs__is_public=True) |
         Q(catalogs__id__in=direct_catalog_ids) |
         Q(catalogs__id__in=group_catalog_ids) |
+        Q(catalogs__id__in=catgroup_catalog_ids) |
+        Q(catalogs__id__in=ungrouped_catalog_ids) |
         Q(entity__pk__in=direct_entity_ids) |
         Q(entity__pk__in=group_entity_ids)
     )
@@ -158,7 +187,12 @@ def get_visible_catalogs(user):
       1. Catalog.is_public=True
       2. User has UserResourceBinding on the Catalog
       3. User has GroupResourceBinding via group membership on the Catalog
-      4. User is superuser (sees all)
+      4. User has GroupResourceBinding via group membership on a CatalogGroup
+         or CatalogUngroupedScope belonging to the Catalog — a section-scoped
+         grant (e.g. Curator on one CatalogGroup) is otherwise unreachable from
+         anywhere but a direct /curation/ URL, since user_can_curate_any_scope
+         already treats these as valid grants on the parent catalog.
+      5. User is superuser (sees all)
     """
     if not user.is_authenticated:
         return Catalog.objects.filter(is_public=True)
@@ -167,8 +201,11 @@ def get_visible_catalogs(user):
         return Catalog.objects.all()
 
     from pipes.access.models import GroupResourceBinding, UserResourceBinding
+    from pipes.catalog.models import CatalogUngroupedScope
 
     ct = ContentType.objects.get_for_model(Catalog)
+    ct_group = ContentType.objects.get_for_model(CatalogGroup)
+    ct_ungrouped = ContentType.objects.get_for_model(CatalogUngroupedScope)
 
     direct_ids = UserResourceBinding.objects.filter(
         user=user,
@@ -180,8 +217,25 @@ def get_visible_catalogs(user):
         group__memberships__user=user,
     ).values_list('object_id', flat=True)
 
+    catgroup_ids = GroupResourceBinding.objects.filter(
+        content_type=ct_group,
+        group__memberships__user=user,
+    ).values_list('object_id', flat=True)
+    catgroup_catalog_ids = CatalogGroup.objects.filter(
+        pk__in=catgroup_ids,
+    ).values_list('catalog_id', flat=True)
+
+    ungrouped_scope_ids = GroupResourceBinding.objects.filter(
+        content_type=ct_ungrouped,
+        group__memberships__user=user,
+    ).values_list('object_id', flat=True)
+    ungrouped_catalog_ids = CatalogUngroupedScope.objects.filter(
+        pk__in=ungrouped_scope_ids,
+    ).values_list('catalog_id', flat=True)
+
     return Catalog.objects.filter(
         Q(is_public=True) | Q(pk__in=direct_ids) | Q(pk__in=group_ids)
+        | Q(pk__in=catgroup_catalog_ids) | Q(pk__in=ungrouped_catalog_ids)
     ).distinct()
 
 

@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×2)
 **Status:** Accepted
 
 ---
@@ -253,11 +253,18 @@ A `CatalogItem` is visible to a user if any of the following:
 1. It belongs to a `Catalog` with `is_public=True`
 2. The user has a `UserResourceBinding` on any `Catalog` containing it
 3. The user has a `GroupResourceBinding` (via membership) on any `Catalog` containing it
-4. The user has a direct `UserResourceBinding` on the underlying `Entity` (publisher auto-binding)
-5. The user has a `GroupResourceBinding` (via membership) on the underlying `Entity`
-6. The user is a superuser
+4. The user has a `GroupResourceBinding` (via membership) on any `CatalogGroup` or
+   `CatalogUngroupedScope` belonging to a `Catalog` containing it — resolved back to the
+   parent `Catalog`, the same way `get_visible_catalogs()` resolves catalog-level
+   visibility (§10); a section-scoped grant (e.g. Curator on one `CatalogGroup`) sees
+   every item in that catalog, not only the items in that specific section, since §6's
+   "CatalogGroup-level RBAC affects editability only, not visibility" still applies —
+   visibility is resolved at the `Catalog` level regardless of which binding grants it
+5. The user has a direct `UserResourceBinding` on the underlying `Entity` (publisher auto-binding)
+6. The user has a `GroupResourceBinding` (via membership) on the underlying `Entity`
+7. The user is a superuser
 
-Items belonging to no `Catalog` are unlisted (only conditions 4-6 apply).
+Items belonging to no `Catalog` are unlisted (only conditions 5-7 apply).
 
 ---
 
@@ -324,7 +331,7 @@ Items in `Catalog.items` but in no `CatalogGroup` appear in an "Ungrouped" secti
 
 `CatalogListView` — authenticated-only (`LoginRequiredMixin`). Template: `catalog-list.html`.
 
-- Visibility: `get_visible_catalogs(user)` — public catalogs + `UserResourceBinding`/`GroupResourceBinding` on `Catalog` + superuser sees all
+- Visibility: `get_visible_catalogs(user)` — public catalogs + `UserResourceBinding`/`GroupResourceBinding` on `Catalog` + `GroupResourceBinding` on any of the catalog's `CatalogGroup`s or its `CatalogUngroupedScope` (resolved back to the parent `Catalog`, since a section-scoped grant — e.g. Curator on one `CatalogGroup` — must make the catalog itself discoverable here, on `CatalogDetailView`, and on `CatalogBrowseView`, not just reachable by typing the `/curation/` URL directly) + superuser sees all
 - Each catalog annotated with `total_items` (Count distinct) and `total_groups` (Count distinct) via queryset `annotate()`
 - List/grid toggle via `?view=` param; default `'list'`
 - List view: `k-table` with Name, Description, Visibility, Items, Groups, Created by, Created columns
