@@ -579,6 +579,14 @@ class CatalogCurationViewNoEagerGroupCreationTest(TestCase):
         sections = {s['label']: s for s in response.context['sections']}
         self.assertEqual(sections['Group X']['access']['group_bindings'], [])
 
+    def test_viewing_page_as_admin_creates_no_ungrouped_scope(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+
+        before = CatalogUngroupedScope.objects.count()
+        self.client.force_login(self.admin_user)
+        self.client.get(self.url)
+        self.assertEqual(CatalogUngroupedScope.objects.count(), before)
+
 
 class CatalogGroupScopedCurationTest(TestCase):
     """Requirements 1/2/4: a group-scoped curator sees ONLY their assigned
@@ -783,3 +791,90 @@ class PromoteUngroupedCuratorsMigrationTest(TestCase):
         self.assertFalse(
             AccessGroup.objects.filter(name=f'Curators of {catalog.name}').exists()
         )
+
+
+class CatalogGroupScopedCurationNonAdminAccessTest(TestCase):
+    """A scoped (non-admin) curator must see their section's access dict
+    read-only (group name + roster), not just can_curate — the GET view
+    must widen its access-building gate from is_admin-only to
+    is_admin-or-can_curate."""
+
+    def setUp(self):
+        from pipes.catalog.models import CatalogGroup
+
+        make_role('Curator', 4)
+        make_role('Admin', 5)
+        self.admin_user = User.objects.create_user(username='nadmin', password='pass')
+        self.group_curator = User.objects.create_user(username='ncurator', password='pass')
+        self.catalog = make_catalog('Cat N', user=self.admin_user)
+        bind_user_as_admin(self.admin_user, self.catalog)
+        self.catalog_group = CatalogGroup.objects.create(catalog=self.catalog, name='Group N')
+
+        curator_role = AccessRole.objects.get(name='Curator')
+        group = AccessGroup.objects.create(name='Group N Reviewers')
+        bind_group_to_catalog_group(group, self.catalog_group)
+        GroupMembership.objects.create(user=self.group_curator, group=group, role=curator_role)
+
+        self.url = reverse('catalog_curation', args=[self.catalog.pk])
+
+    def test_non_admin_curator_sees_own_section_access_readonly(self):
+        self.client.force_login(self.group_curator)
+        response = self.client.get(self.url)
+        sections = {s['label']: s for s in response.context['sections']}
+        self.assertIn('access', sections['Group N'])
+        self.assertFalse(sections['Group N']['access']['is_admin'])
+        self.assertEqual(len(sections['Group N']['access']['group_bindings']), 1)
+
+
+class CatalogUngroupedScopeCurationViewTest(TestCase):
+
+    def setUp(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+
+        make_role('Curator', 4)
+        make_role('Admin', 5)
+        self.admin_user = User.objects.create_user(username='uvadmin', password='pass')
+        self.catalog = make_catalog('Cat UV', user=self.admin_user)
+        bind_user_as_admin(self.admin_user, self.catalog)
+        self.url = reverse('catalog_curation', args=[self.catalog.pk])
+
+    def test_no_access_key_when_no_scope_row_exists(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        section = next(s for s in response.context['sections'] if s['kind'] == 'ungrouped')
+        self.assertNotIn('access', section)
+
+    def test_access_key_present_once_scope_row_and_binding_exist(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+
+        scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
+        curator_role = AccessRole.objects.get(name='Curator')
+        group = AccessGroup.objects.create(name='UV Reviewers')
+        ct = ContentType.objects.get_for_model(CatalogUngroupedScope)
+        GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=scope.pk)
+        GroupMembership.objects.create(user=self.admin_user, group=group, role=curator_role)
+
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        section = next(s for s in response.context['sections'] if s['kind'] == 'ungrouped')
+        self.assertIn('access', section)
+        self.assertTrue(section['access']['is_admin'])
+        self.assertEqual(len(section['access']['group_bindings']), 1)
+
+    def test_non_admin_ungrouped_curator_sees_section_readonly(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+
+        scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
+        ungrouped_curator = User.objects.create_user(username='uvcurator', password='pass')
+        curator_role = AccessRole.objects.get(name='Curator')
+        group = AccessGroup.objects.create(name='UV Reviewers 2')
+        ct = ContentType.objects.get_for_model(CatalogUngroupedScope)
+        GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=scope.pk)
+        GroupMembership.objects.create(user=ungrouped_curator, group=group, role=curator_role)
+
+        self.client.force_login(ungrouped_curator)
+        response = self.client.get(self.url)
+        section = next(s for s in response.context['sections'] if s['kind'] == 'ungrouped')
+        self.assertTrue(section['can_curate'])
+        self.assertIn('access', section)
+        self.assertFalse(section['access']['is_admin'])

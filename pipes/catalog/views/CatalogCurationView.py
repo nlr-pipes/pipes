@@ -5,8 +5,8 @@ from django.shortcuts import get_object_or_404, render
 from django.views import View
 
 from pipes.access.utils import collaborators_context, user_has_role_on_object
-from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem
-from pipes.catalog.utils import user_can_curate, user_can_curate_group
+from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem, CatalogUngroupedScope
+from pipes.catalog.utils import user_can_curate, user_can_curate_group, user_can_curate_ungrouped
 
 # Pending items (uncurated, then in_curation) sort before curated ones.
 _STATUS_ORDER = Case(
@@ -23,18 +23,22 @@ class CatalogCurationView(LoginRequiredMixin, View):
 
     Curator is a plain role+binding check (no dedicated auto-named curator
     groups) — see ADR 0021. Each section independently gates:
-      - collaborator/role management (Admin-only — Admin manages every
-        section, even ones they can't personally curate), via the same
-        `collaborators_context()`/`partials/collaborators.html` panel used
-        by CatalogDetailView, reused unchanged here.
+      - collaborator/role management: Admin always sees it; a non-admin
+        curator scoped to that exact section (CatalogGroup or the
+        CatalogUngroupedScope) sees the same panel read-only (template
+        rendering of the read-only state lands in a later task), via the
+        same `collaborators_context()`/`partials/collaborators.html` panel
+        used by CatalogDetailView, reused here with `access['is_admin']`
+        always reflecting the viewer's own catalog-wide admin status.
       - the item list + edit action (visible/enabled only for a viewer who
         can curate THIS specific section: catalog-wide curator, or a
-        curator scoped to this exact CatalogGroup — never Admin alone, per
-        ADR 0020 §1).
+        curator scoped to this exact CatalogGroup/CatalogUngroupedScope —
+        never Admin alone, per ADR 0020 §1).
 
-    The "Ungrouped Items" section carries no `access` key at all — the
-    distinct ungrouped curator scope is dropped (ADR 0021 §2); ungrouped
-    items are curatable only by a catalog-wide Curator.
+    The "Ungrouped Items" section carries an `access` key only if a
+    `CatalogUngroupedScope` row already exists for this catalog — this GET
+    view never creates one; get-or-create only happens from the four
+    ungrouped-scope access-management views, on POST.
 
     A non-admin, non-catalog-wide-curator sees ONLY the sections they are
     explicitly scoped to curate — other sections are omitted entirely, not
@@ -83,7 +87,7 @@ class CatalogCurationView(LoginRequiredMixin, View):
                 'can_curate': can_curate,
                 'curation_items': [curation_items_by_item_id[i] for i in item_ids if i in curation_items_by_item_id],
             }
-            if is_admin:
+            if is_admin or can_curate:
                 section['access'] = collaborators_context(
                     request, cg,
                     add_url_name='catalog_group_access_group_add',
@@ -98,9 +102,9 @@ class CatalogCurationView(LoginRequiredMixin, View):
                 section['access']['is_admin'] = is_admin
             sections.append(section)
 
-        # Ungrouped items are curatable only by a catalog-wide Curator — the
-        # distinct ungrouped scope no longer exists (ADR 0021 §2).
-        ungrouped_can_curate = is_catalog_curator
+        # Ungrouped items are curatable only by a catalog-wide Curator or an
+        # ungrouped-scope Curator (the dedicated CatalogUngroupedScope binding).
+        ungrouped_can_curate = is_catalog_curator or user_can_curate_ungrouped(user, catalog)
         ungrouped_visible = is_admin or ungrouped_can_curate
         if ungrouped_visible:
             ungrouped_ids = [i for i in curation_items_by_item_id if i not in grouped_item_ids]
@@ -111,6 +115,19 @@ class CatalogCurationView(LoginRequiredMixin, View):
                 'can_curate': ungrouped_can_curate,
                 'curation_items': [curation_items_by_item_id[i] for i in ungrouped_ids],
             }
+            ungrouped_scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first()
+            if ungrouped_scope is not None and (is_admin or ungrouped_can_curate):
+                section['access'] = collaborators_context(
+                    request, ungrouped_scope,
+                    add_url_name='catalog_ungrouped_access_group_add',
+                    revoke_url_name='catalog_ungrouped_access_group_revoke',
+                    create_url_name='catalog_ungrouped_access_group_create',
+                    member_add_url_name='catalog_ungrouped_access_group_member_add',
+                    member_remove_url_name='catalog_ungrouped_access_group_member_remove',
+                    member_role_update_url_name='catalog_ungrouped_access_group_member_role_update',
+                    url_pk_override=catalog.pk,
+                )
+                section['access']['is_admin'] = is_admin
             sections.append(section)
 
         if not sections:
