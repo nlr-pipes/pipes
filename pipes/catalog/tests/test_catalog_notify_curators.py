@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.test import TestCase
+from django.urls import reverse
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem, CatalogUngroupedScope
@@ -144,3 +145,69 @@ class SendNotificationEmailTest(TestCase):
         )
         ok = send_notification_email(self._request(), self.catalog, notification, require_public_approval=False)
         self.assertFalse(ok)
+
+
+class CatalogNotifyCuratorsPreviewViewTest(TestCase):
+    def setUp(self):
+        self.catalog = Catalog.objects.create(name='Cat')
+        self.admin = User.objects.create_user(username='admin', password='x')
+        UserResourceBinding = __import__('pipes.access.models', fromlist=['UserResourceBinding']).UserResourceBinding
+        from django.contrib.contenttypes.models import ContentType
+        admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
+        UserResourceBinding.objects.create(
+            user=self.admin, content_type=ContentType.objects.get_for_model(Catalog),
+            object_id=self.catalog.pk, role=admin_role,
+        )
+        self.curator = User.objects.create_user(username='cur', email='cur@example.com', password='x')
+        bind_curator(self.catalog, self.curator)
+        item = make_item('i1')
+        self.catalog.items.set([item])
+
+    def test_non_admin_forbidden(self):
+        other = User.objects.create_user(username='other', password='x')
+        self.client.force_login(other)
+        resp = self.client.post(reverse('catalog_notify_curators_preview', args=[self.catalog.pk]))
+        self.assertEqual(resp.status_code, 403)
+
+    def test_admin_gets_counts(self):
+        self.client.force_login(self.admin)
+        resp = self.client.post(reverse('catalog_notify_curators_preview', args=[self.catalog.pk]))
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data['recipients'], 1)
+        self.assertEqual(data['items'], 1)
+        self.assertEqual(data['groups'], 1)
+
+
+class CatalogNotifyCuratorsSendViewTest(TestCase):
+    def setUp(self):
+        self.catalog = Catalog.objects.create(name='Cat')
+        self.admin = User.objects.create_user(username='admin2', password='x')
+        from pipes.access.models import UserResourceBinding
+        from django.contrib.contenttypes.models import ContentType
+        admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
+        UserResourceBinding.objects.create(
+            user=self.admin, content_type=ContentType.objects.get_for_model(Catalog),
+            object_id=self.catalog.pk, role=admin_role,
+        )
+        self.curator = User.objects.create_user(username='cur2', email='cur2@example.com', password='x')
+        bind_curator(self.catalog, self.curator)
+        item = make_item('i2')
+        self.catalog.items.set([item])
+
+    def test_send_emails_and_redirects_with_message(self):
+        self.client.force_login(self.admin)
+        resp = self.client.post(
+            reverse('catalog_notify_curators_send', args=[self.catalog.pk]),
+            follow=True,
+        )
+        from django.core import mail
+        self.assertEqual(len(mail.outbox), 1)
+        messages = list(resp.context['messages'])
+        self.assertTrue(any('1' in str(m) for m in messages))
+
+    def test_non_admin_forbidden(self):
+        other = User.objects.create_user(username='other2', password='x')
+        self.client.force_login(other)
+        resp = self.client.post(reverse('catalog_notify_curators_send', args=[self.catalog.pk]))
+        self.assertEqual(resp.status_code, 403)

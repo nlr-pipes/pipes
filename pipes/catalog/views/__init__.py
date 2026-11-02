@@ -32,3 +32,5 @@ from .CatalogCommentEditView import CatalogCommentEditView
 
 from .CatalogItemCurateView import CatalogItemCurateView
 from .CatalogCurationView import CatalogCurationView
+from .CatalogNotifyCuratorsPreviewView import CatalogNotifyCuratorsPreviewView
+from .CatalogNotifyCuratorsSendView import CatalogNotifyCuratorsSendView
