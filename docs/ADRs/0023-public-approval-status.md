@@ -1,7 +1,7 @@
 # ADR 0023 — Public Approval Flag with Terms Agreement Gate
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-02
+**Updated:** 2026-11-02, 2026-11-02, 2026-11-02
 **Status:** Accepted
 
 ---
@@ -182,3 +182,53 @@ useful.
 - The page header's former "← Back to Curation" outline link is now a filled blue
   (`#0079C2`) "Curation" button, matching the page's other primary actions rather than
   reading as a secondary/muted affordance.
+
+---
+
+## Addendum: Public-approval confirmation email
+
+A successful save that sets `approved_public=True` triggers a confirmation email —
+`pipes/catalog/public_approval_email.py:send_public_approval_email(request, catalog, item,
+curation_item)`, called from `CatalogItemCurateView.post()` immediately after the
+`CatalogCurationItem` save, only on the branch where `approved_public` is actually `True`
+for that request (never on a plain Save, never on a rejected approval attempt).
+
+**Recipients:**
+- **To:** the acting curator (`request.user`) — the email is a receipt for the action they
+  just took.
+- **Cc:** every other curator who can see this item, deduplicated by user and with the
+  acting curator excluded — the union of catalog-wide curators (`_curators_for_resource
+  (catalog)`) and the curators of every `CatalogGroup` (within this catalog) the item
+  belongs to. This reuses `pipes/catalog/notify.py:_curators_for_resource`, the same
+  per-scope curator lookup ADR 0024's notification feature uses, rather than a second
+  implementation.
+- **Bcc:** `settings.PIPES_TEAM_EMAIL` (new setting, default `pipes@nlr.gov`, overridable via
+  the `PIPES_TEAM_EMAIL` env var) — the PIPES team gets a copy of every public approval
+  without being a visible recipient.
+
+**Body:** an HTML email (`catalog-item-public-approval-email.html`) built from the exact
+same `build_metadata_sections(item.entity_version.metadata, schema_class)` data the public
+detail page (`catalog-model-detail.html`/`catalog-dataset-detail.html`) renders — no
+additional fields beyond what's already shown publicly, since the whole point of the email
+is "here is a record of what is now public." It links out to the catalog's browse page and
+the item's own detail page (both built via `request.build_absolute_uri(reverse(...))` so
+links work outside the request's host assumptions).
+
+**Fire-and-log, never raises.** `send_public_approval_email` wraps its entire body (schema
+resolution, rendering, recipient resolution, and the actual `EmailMessage.send()` call) in a
+single `try`/`except Exception`, logging and returning `False` on any failure — a send
+failure (or a user with no email) never raises back into `CatalogItemCurateView.post()`, so
+it can never block the save that already succeeded, the `messages.success()` banner, or the
+redirect to `catalog_curation`. The acting curator seeing "approved for public" and landing
+back on the curation list is true regardless of whether the email actually went out; the
+only user-visible trace of a failure is the log line.
+
+**Subject-line sanitization.** The subject embeds the item's display name
+(`_item_display_name`, same resolution order as `notify.py`'s own helper:
+`metadata.display_name` → `metadata.name` → `entity.name`). Email header values can't
+contain raw `\r`/`\n` — Django's header validation raises `BadHeaderError` if they do, which
+the `try`/`except` above would otherwise swallow silently (no crash, but also no email, with
+nothing surfacing the cause). The subject-line name is sanitized via
+`' '.join(item_name.split())` (collapses any whitespace, including embedded newlines, to
+single spaces) before being interpolated into the subject; the HTML body uses the
+unsanitized name as-is, since newlines in rendered HTML text are harmless.
