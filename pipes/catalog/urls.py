@@ -34,6 +34,8 @@ from .views import (
     CatalogCommentEditView,
     CatalogItemCurateView,
     CatalogCurationView,
+    CatalogNotifyCuratorsPreviewView,
+    CatalogNotifyCuratorsSendView,
 )
 
 
@@ -134,4 +136,6 @@ urlpatterns = [
     # Curation (ADR 0020, ADR 0021)
     path('catalogs/<int:pk>/curation/', CatalogCurationView.as_view(), name='catalog_curation'),
     path('catalogs/<int:catalog_pk>/items/<int:pk>/curate/', CatalogItemCurateView.as_view(), name='catalog_item_curate'),
+    path('catalogs/<int:pk>/notify-curators/preview/', CatalogNotifyCuratorsPreviewView.as_view(), name='catalog_notify_curators_preview'),
+    path('catalogs/<int:pk>/notify-curators/send/', CatalogNotifyCuratorsSendView.as_view(), name='catalog_notify_curators_send'),
 ]
