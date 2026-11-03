@@ -328,11 +328,11 @@
       {# Visibility card #}
       {% if is_admin %}
       <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom py-2" style="background-color:#f8f9fa;">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-eye me-2" style="color:#0079C2;"></i>Visibility</h6>
+        <div class="card-header border-bottom" style="background-color:#f3e8fb;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-globe me-2" style="color:#8E44AD;"></i>Visibility</h6>
         </div>
-        <div class="card-body small">
-          <form method="post" action="{% url 'catalog_update' catalog.pk %}">
+        <div class="card-body">
+          <form method="post" action="{% url 'catalog_update' catalog.pk %}" id="visibility-form">
             {% csrf_token %}
             <input type="hidden" name="name" value="{{ catalog.name }}">
             <input type="hidden" name="description" value="{{ catalog.description }}">
@@ -346,20 +346,47 @@
             {% for item in ungrouped_items %}
               <input type="hidden" name="ungrouped_items" value="{{ item.pk }}">
             {% endfor %}
-            <div class="form-check form-switch mb-3">
-              <input class="form-check-input" type="checkbox" id="vis-public" name="is_public"
-                     {% if catalog.is_public %}checked{% endif %}
-                     onchange="this.form.submit()">
-              <label class="form-check-label" for="vis-public">
-                {% if catalog.is_public %}Public{% else %}Private{% endif %}
+
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="radio" name="is_public" value="private" id="vis-private"
+                     {% if not catalog.is_public %}checked{% endif %}>
+              <label class="form-check-label small" for="vis-private">
+                Private — only bound access groups can see this catalog.
               </label>
             </div>
-            <p class="text-muted mb-0" style="font-size:0.75rem;">
-              {% if catalog.is_public %}All users can see this catalog.{% else %}Only bound access groups can see this catalog.{% endif %}
-            </p>
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="radio" name="is_public" value="public" id="vis-public"
+                     {% if catalog.is_public %}checked{% endif %}>
+              <label class="form-check-label small" for="vis-public">
+                Public — all users can see this catalog.
+              </label>
+            </div>
+
+            <div class="alert alert-warning small mb-3" role="alert">
+              <i class="fa-solid fa-triangle-exclamation me-2"></i>Making this catalog public will expose every curated and approved-for-public item in it to anyone on the internet, not just logged-in users.
+            </div>
+
+            <button type="submit" id="vis-save-btn" class="btn btn-sm w-100" style="background-color:#8E44AD;color:#fff;font-size:0.82rem;">
+              <i class="fa-solid fa-globe me-1"></i><span id="vis-save-btn-label"></span>
+            </button>
           </form>
         </div>
       </div>
+      <script>
+        (function () {
+          var privateRadio = document.getElementById('vis-private');
+          var publicRadio = document.getElementById('vis-public');
+          var label = document.getElementById('vis-save-btn-label');
+
+          function updateLabel() {
+            label.textContent = publicRadio.checked ? 'Save & Make Public' : 'Save & Make Private';
+          }
+
+          privateRadio.addEventListener('change', updateLabel);
+          publicRadio.addEventListener('change', updateLabel);
+          updateLabel();
+        })();
+      </script>
       {% endif %}
 
       {# Collaborators #}

@@ -61,9 +61,17 @@ class CatalogUpdateViewTest(TestCase):
 
     def test_updates_is_public(self):
         self.client.force_login(self.user)
-        self.client.post(self.url, {'name': 'Cat', 'is_public': 'on'})
+        self.client.post(self.url, {'name': 'Cat', 'is_public': 'public'})
         self.catalog.refresh_from_db()
         self.assertTrue(self.catalog.is_public)
+
+    def test_private_radio_value_sets_is_public_false(self):
+        self.catalog.is_public = True
+        self.catalog.save(update_fields=['is_public'])
+        self.client.force_login(self.user)
+        self.client.post(self.url, {'name': 'Cat', 'is_public': 'private'})
+        self.catalog.refresh_from_db()
+        self.assertFalse(self.catalog.is_public)
 
     def test_creates_new_group(self):
         self.client.force_login(self.user)

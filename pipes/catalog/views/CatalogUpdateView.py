@@ -23,7 +23,7 @@ class CatalogUpdateView(LoginRequiredMixin, View):
         if not name:
             return HttpResponseBadRequest('Name is required.')
         description = request.POST.get('description', '').strip()
-        is_public = request.POST.get('is_public') == 'on'
+        is_public = request.POST.get('is_public') == 'public'
 
         # Kept existing group PKs and their new names
         kept_group_ids = request.POST.getlist('group_ids')
