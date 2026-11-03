@@ -154,13 +154,15 @@
             </div>
 
             <div class="form-check mb-2">
-              <input class="form-check-input" type="checkbox" name="database_terms_agreed" value="1" id="id_database_terms_agreed">
+              <input class="form-check-input" type="checkbox" name="database_terms_agreed" value="1" id="id_database_terms_agreed"
+                     {% if curation_item.database_terms_agreed %}checked{% endif %}>
               <label class="form-check-label small" for="id_database_terms_agreed">
                 Please read and agree to the <a href="{% url 'database_terms' %}" target="_blank" rel="noopener">Database Terms</a>.
               </label>
             </div>
             <div class="form-check mb-3">
-              <input class="form-check-input" type="checkbox" name="assistant_terms_agreed" value="1" id="id_assistant_terms_agreed">
+              <input class="form-check-input" type="checkbox" name="assistant_terms_agreed" value="1" id="id_assistant_terms_agreed"
+                     {% if curation_item.assistant_terms_agreed %}checked{% endif %}>
               <label class="form-check-label small" for="id_assistant_terms_agreed">
                 Please read and agree to the <a href="{% url 'assistant_terms' %}" target="_blank" rel="noopener">AI Assistant Terms</a>.
               </label>

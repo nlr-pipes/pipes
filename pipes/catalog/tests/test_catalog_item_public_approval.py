@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
@@ -207,6 +209,31 @@ class CatalogItemCurateViewPublicApprovalTest(TestCase):
         html = response.content.decode()
         self.assertIn(reverse('database_terms'), html)
         self.assertIn(reverse('assistant_terms'), html)
+
+    def test_approved_item_shows_terms_checkboxes_as_checked_on_reload(self):
+        self.client.force_login(self.curator_user)
+        self.client.post(self.url, self._base_post(**{
+            'status': 'curated',
+            'approved_public': '1',
+            'database_terms_agreed': '1',
+            'assistant_terms_agreed': '1',
+        }))
+
+        response = self.client.get(self.url)
+        html = response.content.decode()
+        db_checkbox = re.search(r'<input[^>]*id="id_database_terms_agreed"[^>]*>', html).group()
+        assistant_checkbox = re.search(r'<input[^>]*id="id_assistant_terms_agreed"[^>]*>', html).group()
+        self.assertIn('checked', db_checkbox)
+        self.assertIn('checked', assistant_checkbox)
+
+    def test_unapproved_item_shows_terms_checkboxes_as_unchecked(self):
+        self.client.force_login(self.curator_user)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+        db_checkbox = re.search(r'<input[^>]*id="id_database_terms_agreed"[^>]*>', html).group()
+        assistant_checkbox = re.search(r'<input[^>]*id="id_assistant_terms_agreed"[^>]*>', html).group()
+        self.assertNotIn('checked', db_checkbox)
+        self.assertNotIn('checked', assistant_checkbox)
 
     def test_normal_save_redirects_back_to_same_curate_page_with_success_message(self):
         self.client.force_login(self.curator_user)
