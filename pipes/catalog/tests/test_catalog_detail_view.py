@@ -216,3 +216,16 @@ class CatalogDetailViewTest(TestCase):
         gw_by_name = {gd['group'].name: gd['items'] for gd in response.context['groups_with_items']}
         self.assertIn(item_a, gw_by_name['GroupA'])
         self.assertNotIn(item_b, gw_by_name.get('GroupB', []))
+
+    def test_item_edit_form_hidden_is_public_input_matches_catalog_state(self):
+        """Regression: catalog-detail.html's item-editing form (catalog-edit-form)
+        carries its own hidden is_public input, separate from the dedicated
+        visibility-form's radio buttons. It must render 'public'/'private'
+        (matching CatalogUpdateView.post()'s expected POST value) rather than
+        a stale 'on'/absent checkbox value — otherwise every item add/remove
+        on an already-public catalog silently flips it back to private."""
+        self.catalog.is_public = True
+        self.catalog.save(update_fields=['is_public'])
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertContains(response, '<input type="hidden" name="is_public" value="public">')

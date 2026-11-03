@@ -73,6 +73,41 @@ class CatalogUpdateViewTest(TestCase):
         self.catalog.refresh_from_db()
         self.assertFalse(self.catalog.is_public)
 
+    def test_adding_item_with_is_public_public_keeps_catalog_public(self):
+        """A plain item add/remove submission (catalog-detail.html's
+        catalog-edit-form) must carry is_public='public' for an
+        already-public catalog to stay public — see the template-level
+        regression test in test_catalog_detail_view.py, which asserts the
+        form actually renders that value rather than a stale 'on'."""
+        self.catalog.is_public = True
+        self.catalog.save(update_fields=['is_public'])
+        item = make_item('new_item')
+        self.client.force_login(self.user)
+        self.client.post(self.url, {
+            'name': self.catalog.name,
+            'is_public': 'public',
+            'ungrouped_items': str(item.pk),
+        })
+        self.catalog.refresh_from_db()
+        self.assertTrue(self.catalog.is_public)
+        self.assertIn(item, self.catalog.items.all())
+
+    def test_adding_item_with_stale_on_value_does_not_keep_catalog_public(self):
+        """Documents the actual bug: before the template fix, catalog-edit-form
+        sent is_public='on' for a public catalog (a leftover from the
+        pre-radio-redesign checkbox convention). CatalogUpdateView.post()
+        only recognizes 'public', so this payload incorrectly flips the
+        catalog private — this test pins that this exact payload no longer
+        reaches the view in production (enforced by the template test), and
+        documents why the view's own strict 'public'-only check is correct
+        to keep even though it looks surprising in isolation."""
+        self.catalog.is_public = True
+        self.catalog.save(update_fields=['is_public'])
+        self.client.force_login(self.user)
+        self.client.post(self.url, {'name': self.catalog.name, 'is_public': 'on'})
+        self.catalog.refresh_from_db()
+        self.assertFalse(self.catalog.is_public)
+
     def test_creates_new_group(self):
         self.client.force_login(self.user)
         self.client.post(self.url, {'name': 'Cat', 'new_group_names': ['NewGroup']})

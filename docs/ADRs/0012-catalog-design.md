@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×2)
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3)
 **Status:** Accepted
 
 ---
@@ -626,3 +626,35 @@ green (`#7DA544`). Shown only on pages with a single catalog in context (ADR 002
 - `ConfigSubmitAPI` accepts optional `catalog` param (default: no catalog)
 - All catalog templates use `kind_labels.catalog_model` / `kind_labels.catalog_dataset` for family-aware labels
 - `catalog.css` independent stylesheet; includes `.k-detail-table` rules
+
+## Addendum: Visibility control is radio buttons, and `is_public` has two independent POST paths
+
+`catalog-detail.html`'s Visibility card (Admin-only) renders Private/Public as two radio
+inputs (`name="is_public"`, values `"private"`/`"public"`) rather than an auto-submitting
+toggle checkbox, with a warning that making the catalog public exposes every curated and
+`approved_public` item in it to anyone on the internet (ADR 0025), and a single "Save &
+Make Public"/"Save & Make Private" button whose label tracks the selected radio.
+`CatalogUpdateView.post()` reads `is_public = request.POST.get('is_public') == 'public'` —
+an exact-match check against the radio's own value, not the checkbox convention
+(`'on'`/absent) the view previously read.
+
+**Two separate `<form>`s on the same page both POST to `catalog_update`:** the dedicated
+visibility form above, and `catalog-edit-form` — the page's main item/group-editing form,
+submitted both on manual save and via `autoSave()`'s background `fetch()` whenever an item
+or group changes. Each form carries its *own* hidden `is_public` input, since only one of
+the two forms is ever submitted per action and each must independently preserve the
+catalog's current visibility if the admin isn't touching it in that particular submission.
+Both hidden/radio inputs render the exact same `"public"`/`"private"` value for the current
+`catalog.is_public` state — **this was the source of a real bug**: when the visibility
+control was redesigned from checkbox to radio, `catalog-edit-form`'s hidden input was left
+behind rendering the old checkbox convention
+(`{% if catalog.is_public %}<input ... value="on">{% endif %}`), so adding or removing an
+item on an already-public catalog submitted `is_public=on` — a value
+`CatalogUpdateView.post()`'s new `== 'public'` check doesn't recognize — silently flipping
+the catalog to private on every item edit. Fixed by rendering the same
+`"public"`/`"private"` value unconditionally
+(`<input type="hidden" name="is_public" value="{% if catalog.is_public %}public{% else %}private{% endif %}">`),
+matching the visibility form's own radios exactly. A template-level regression test
+(`test_catalog_detail_view.py`) asserts the rendered hidden input's literal value against
+`catalog.is_public`, specifically to catch a future redesign of either form drifting out of
+sync with the other or with the view's expected POST value again.

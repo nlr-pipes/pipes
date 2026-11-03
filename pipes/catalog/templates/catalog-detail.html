@@ -113,7 +113,7 @@
         {% csrf_token %}
         <input type="hidden" name="name" value="{{ catalog.name }}">
         <input type="hidden" name="description" value="{{ catalog.description }}">
-        {% if catalog.is_public %}<input type="hidden" name="is_public" value="on">{% endif %}
+        <input type="hidden" name="is_public" value="{% if catalog.is_public %}public{% else %}private{% endif %}">
       {% endif %}
 
       {# Ungrouped Items #}
