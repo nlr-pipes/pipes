@@ -4,11 +4,11 @@
   <div class="alert alert-danger py-2 px-3 small mb-3">{{ error }}</div>
   {% endif %}
 
-  <p class="small fw-semibold text-uppercase text-muted mb-2">Access Groups</p>
+  <p class="access-area-label mb-2">Access Groups</p>
 
   {% if group_bindings %}
     {% for binding in group_bindings %}
-    <div class="border rounded p-3 mb-2">
+    <div class="access-group-block{% if not forloop.last %} access-group-block-divider{% endif %}">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <h6 class="fw-semibold mb-0">{{ binding.group.name }}</h6>
         {% if is_admin %}
@@ -27,7 +27,7 @@
     </div>
     {% endfor %}
   {% else %}
-    <div class="d-flex justify-content-between align-items-center border border-dashed rounded p-3 mb-2">
+    <div class="access-group-empty-state">
       <span class="text-muted small">No access group attached{% if is_admin %} — no one can curate this section yet{% endif %}.</span>
     </div>
   {% endif %}

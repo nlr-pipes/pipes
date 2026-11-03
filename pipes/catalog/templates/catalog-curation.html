@@ -51,21 +51,29 @@
     {# Left column — per-section curation item lists #}
     <div class="col-lg-8">
       {% for section in sections %}
-      <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom d-flex justify-content-between align-items-center" style="background-color:#e8f4fb;">
-          <h6 class="mb-0 fw-semibold">
+      <div class="card border-0 shadow-sm curation-section-card">
+        <div class="card-header border-bottom curation-section-header" style="background-color:#e8f4fb;">
+          <h5 class="mb-0 fw-semibold">
             <i class="fa-solid {% if section.kind == 'ungrouped' %}fa-layer-group{% else %}fa-object-group{% endif %} me-2" style="color:#0079C2;"></i>
             {{ section.label }}
-          </h6>
+          </h5>
         </div>
         <div class="card-body p-0">
           <div class="table-responsive">
-            <table class="table table-sm k-table mb-0" style="font-size:0.85rem;">
+            <table class="table table-sm k-table mb-0 curation-item-table">
+              <colgroup>
+                <col>
+                <col style="width:100px;">
+                <col style="width:100px;">
+                <col style="width:140px;">
+                <col style="width:48px;">
+              </colgroup>
               <thead class="table-light">
                 <tr>
                   <th>Name</th>
                   <th>Kind</th>
-                  <th style="width:120px;">Status</th>
+                  <th>Status</th>
+                  <th>Approved</th>
                   <th></th>
                 </tr>
               </thead>
@@ -73,9 +81,9 @@
                 {% for curation_item in section.curation_items %}
                 {% with item=curation_item.item meta=curation_item.item.entity_version.metadata %}
                 <tr>
-                  <td class="fw-medium">{{ meta.display_name|default:meta.name|default:item.entity.name }}</td>
-                  <td>
-                    <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 text-muted fa-sm"></i>
+                  <td class="fw-medium curation-item-name">{{ meta.display_name|default:meta.name|default:item.entity.name }}</td>
+                  <td class="text-muted">
+                    <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %} me-1 fa-sm"></i>
                     {% if item.entity.kind == 'catalog_model' %}{{ kind_labels_singular.catalog_model|default:"Model" }}{% else %}{{ kind_labels_singular.catalog_dataset|default:"Dataset" }}{% endif %}
                   </td>
                   <td>
@@ -86,8 +94,12 @@
                     {% else %}
                       <span class="badge" style="font-size:0.65rem;background-color:#626D72;color:white;">Uncurated</span>
                     {% endif %}
+                  </td>
+                  <td>
                     {% if curation_item.approved_public %}
-                      <span class="badge ms-1" style="font-size:0.65rem;background-color:#8E44AD;">Approved for Public</span>
+                      <span class="badge" style="font-size:0.65rem;background-color:#8E44AD;">Approved for Public</span>
+                    {% else %}
+                      <span class="text-muted small">—</span>
                     {% endif %}
                   </td>
                   <td class="text-end">
@@ -100,13 +112,13 @@
                 </tr>
                 {% endwith %}
                 {% empty %}
-                <tr><td colspan="4" class="text-muted small py-3">No items in this section.</td></tr>
+                <tr><td colspan="5" class="text-muted small py-3">No items in this section.</td></tr>
                 {% endfor %}
               </tbody>
             </table>
           </div>
           {% if section.access %}
-          <div class="border-top p-3">
+          <div class="curation-section-access-wrap">
             {% include "partials/curation-section-access.html" with group_bindings=section.access.group_bindings user_groups=section.access.user_groups is_admin=section.access.is_admin collab_add_url=section.access.collab_add_url collab_create_url=section.access.collab_create_url roles=section.access.roles modal_key=section.access.modal_key only %}
           </div>
           {% endif %}
