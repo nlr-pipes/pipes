@@ -20,12 +20,20 @@ def make_catalog(name, is_public=False, user=None):
     return Catalog.objects.create(name=name, is_public=is_public, created_by=user)
 
 
-def make_catalog_item(catalog, user=None):
-    e = Entity.objects.create(family='default', kind='catalog_model', name=f'e-{catalog.name}', created_by=user)
+def make_catalog_item(catalog, user=None, name=None):
+    name = name or f'e-{catalog.name}-{CatalogItem.objects.count()}'
+    e = Entity.objects.create(family='default', kind='catalog_model', name=name, created_by=user)
     ev = EntityVersion.objects.create(entity=e, version=1, is_current=True, metadata={'name': e.name})
     item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
     catalog.items.add(item)
     return item
+
+
+def set_curation(catalog, item, status='curated', approved_public=False):
+    from pipes.catalog.models import CatalogCurationItem
+    CatalogCurationItem.objects.update_or_create(
+        catalog=catalog, item=item, defaults={'status': status, 'approved_public': approved_public},
+    )
 
 
 class CatalogListViewTest(TestCase):
@@ -104,6 +112,58 @@ class CatalogListViewTest(TestCase):
         response = self.client.get(self.url)
         cat_ctx = next(c for c in response.context['catalogs'] if c.name == 'WithGroups')
         self.assertEqual(cat_ctx.total_groups, 2)
+
+    def test_anonymous_total_items_counts_only_approved_public(self):
+        """Regression: the public /catalogs/ listing's item/group counts must
+        reflect what an anonymous visitor can actually see (curated AND
+        approved_public, ADR 0023/0025) — not every item ever added to the
+        catalog, which includes drafts, uncurated items, and curated-but-not-
+        yet-approved items no anonymous visitor will ever be shown."""
+        cat = make_catalog('Test Catalog', is_public=True)
+        approved_1 = make_catalog_item(cat, name='approved-1')
+        approved_2 = make_catalog_item(cat, name='approved-2')
+        curated_not_approved = make_catalog_item(cat, name='curated-not-approved')
+        uncurated = make_catalog_item(cat, name='uncurated')
+        set_curation(cat, approved_1, status='curated', approved_public=True)
+        set_curation(cat, approved_2, status='curated', approved_public=True)
+        set_curation(cat, curated_not_approved, status='curated', approved_public=False)
+        # uncurated gets no explicit set_curation call — stays at the default
+        # 'uncurated' status, approved_public=False.
+
+        response = self.client.get(self.url)
+        cat_ctx = next(c for c in response.context['catalogs'] if c.name == 'Test Catalog')
+        self.assertEqual(cat_ctx.total_items, 2)
+
+    def test_anonymous_total_groups_counts_only_groups_with_approved_public_items(self):
+        """A group whose only items are not approved_public must not count
+        toward the public total_groups — same reasoning as total_items."""
+        cat = make_catalog('Test Catalog', is_public=True)
+        group_with_public_item = CatalogGroup.objects.create(catalog=cat, name='G1', order=1)
+        group_without_public_item = CatalogGroup.objects.create(catalog=cat, name='G2', order=2)
+        approved = make_catalog_item(cat, name='approved')
+        not_approved = make_catalog_item(cat, name='not-approved')
+        group_with_public_item.items.add(approved)
+        group_without_public_item.items.add(not_approved)
+        set_curation(cat, approved, status='curated', approved_public=True)
+        set_curation(cat, not_approved, status='curated', approved_public=False)
+
+        response = self.client.get(self.url)
+        cat_ctx = next(c for c in response.context['catalogs'] if c.name == 'Test Catalog')
+        self.assertEqual(cat_ctx.total_groups, 1)
+
+    def test_authenticated_total_items_counts_all_items_regardless_of_approval(self):
+        """An authenticated (non-public) viewer still sees the raw total —
+        this view is for catalog management, where an admin needs to see
+        every item, not just the publicly-approved subset."""
+        cat = make_catalog('WithMixedItems', is_public=True)
+        approved = make_catalog_item(cat, name='approved')
+        not_approved = make_catalog_item(cat, name='not-approved')
+        set_curation(cat, approved, status='curated', approved_public=True)
+        set_curation(cat, not_approved, status='uncurated', approved_public=False)
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        cat_ctx = next(c for c in response.context['catalogs'] if c.name == 'WithMixedItems')
+        self.assertEqual(cat_ctx.total_items, 2)
 
     def test_default_view_mode_is_list(self):
         self.client.force_login(self.user)

@@ -1,6 +1,7 @@
-from django.db.models import Count
+from django.db.models import Count, F, Q
 from django.views.generic import TemplateView
 
+from pipes.catalog.models import CatalogCurationItem
 from pipes.catalog.utils import get_visible_catalogs
 
 
@@ -23,11 +24,40 @@ class CatalogListView(TemplateView):
 
         q = self.request.GET.get('q', '').strip()
 
-        catalogs = list(
-            get_visible_catalogs(user)
-            .annotate(total_items=Count('items', distinct=True), total_groups=Count('groups', distinct=True))
-            .select_related('created_by')
-        )
+        base_qs = get_visible_catalogs(user)
+        if is_public_view:
+            # An anonymous visitor can only ever see curated-AND-approved_public
+            # items (ADR 0023/0025) — the stats shown alongside each catalog
+            # must reflect that, not every item/group ever added to it
+            # (drafts, uncurated items, and curated-but-not-yet-approved items
+            # are invisible to this viewer and must not inflate the count).
+            # items__curation_entries__catalog=F('pk') scopes the curation
+            # row to *this* catalog specifically — an item can belong to (and
+            # be curated differently in) more than one catalog.
+            approved_public_filter = Q(
+                items__curation_entries__catalog=F('pk'),
+                items__curation_entries__status=CatalogCurationItem.Status.CURATED,
+                items__curation_entries__approved_public=True,
+            )
+            approved_public_group_filter = Q(
+                groups__items__curation_entries__catalog=F('pk'),
+                groups__items__curation_entries__status=CatalogCurationItem.Status.CURATED,
+                groups__items__curation_entries__approved_public=True,
+            )
+            catalogs = list(
+                base_qs
+                .annotate(
+                    total_items=Count('items', filter=approved_public_filter, distinct=True),
+                    total_groups=Count('groups', filter=approved_public_group_filter, distinct=True),
+                )
+                .select_related('created_by')
+            )
+        else:
+            catalogs = list(
+                base_qs
+                .annotate(total_items=Count('items', distinct=True), total_groups=Count('groups', distinct=True))
+                .select_related('created_by')
+            )
 
         if q:
             q_lower = q.lower()
