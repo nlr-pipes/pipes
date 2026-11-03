@@ -1,7 +1,7 @@
 # ADR 0023 — Public Approval Flag with Terms Agreement Gate
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-02, 2026-11-02
+**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02
 **Status:** Accepted
 
 ---
@@ -232,3 +232,14 @@ nothing surfacing the cause). The subject-line name is sanitized via
 `' '.join(item_name.split())` (collapses any whitespace, including embedded newlines, to
 single spaces) before being interpolated into the subject; the HTML body uses the
 unsanitized name as-is, since newlines in rendered HTML text are harmless.
+
+## Addendum: terms checkboxes reflect saved state on reload
+
+`catalog-item-curate.html`'s two terms checkboxes (`id_database_terms_agreed`,
+`id_assistant_terms_agreed`) now render `checked` when
+`curation_item.database_terms_agreed`/`.assistant_terms_agreed` is `True` — previously they
+were unconditionally unchecked on every page load, even immediately after a successful
+"Save & Approve for Public," which looked like the agreement hadn't been recorded. The
+existing page-load JS (`updateApproveButtonState()`, already called once on load) now
+correctly computes the "Save & Approve for Public" button's disabled state against the
+real, persisted checkbox state rather than always starting from "both unchecked."
