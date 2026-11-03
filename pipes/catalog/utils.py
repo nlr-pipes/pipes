@@ -5,7 +5,7 @@ from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
 from pipes.domain.models import Entity
 
 
-def get_visible_catalog_items(user, kind, curated_only=True, catalog=None):
+def get_visible_catalog_items(user, kind, curated_only=True, catalog=None, require_approved_public=False):
     """Return CatalogItem queryset visible to user for the given entity kind.
 
     Visibility rules (OR):
@@ -30,6 +30,13 @@ def get_visible_catalog_items(user, kind, curated_only=True, catalog=None):
     An item in no Catalog at all has no CatalogCurationItem row and is never
     considered curated, so curated_only=True excludes it entirely.
     Pass curated_only=False to include uncurated and in_curation items (admin use).
+
+    Pass require_approved_public=True to additionally require
+    CatalogCurationItem.approved_public=True (ADR 0023) — "curated" alone
+    only means internally reviewed, not cleared for public internet
+    exposure. Callers reachable by anonymous visitors should always pass
+    True here; a logged-in, non-admin internal user may still see a
+    curated-but-not-yet-approved item.
     """
     from pipes.catalog.models import CatalogCurationItem
     base_qs = CatalogItem.objects.filter(entity__kind=kind)
@@ -42,6 +49,16 @@ def get_visible_catalog_items(user, kind, curated_only=True, catalog=None):
         else:
             base_qs = base_qs.filter(
                 curation_entries__status=CatalogCurationItem.Status.CURATED
+            ).distinct()
+    if require_approved_public:
+        if catalog is not None:
+            base_qs = base_qs.filter(
+                curation_entries__catalog=catalog,
+                curation_entries__approved_public=True,
+            )
+        else:
+            base_qs = base_qs.filter(
+                curation_entries__approved_public=True
             ).distinct()
 
     if not user.is_authenticated:

@@ -1,6 +1,5 @@
 from urllib.parse import urlencode
 
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, render
 from django.views import View
@@ -18,13 +17,20 @@ from pipes.catalog.utils import (
 UNGROUPED_FILTER_VALUE = 'ungrouped'
 
 
-class CatalogBrowseView(LoginRequiredMixin, View):
+class CatalogBrowseView(View):
+    """Browse page for one catalog. Anonymous visitors may reach this page
+    only for a public catalog (enforced by get_visible_catalogs, same as
+    CatalogListView) and always see the curated-only, non-curator view —
+    every curator/admin check below resolves to False for an unauthenticated
+    user (user_has_role_on_object and user_can_curate* all require a user
+    pk), so no extra anonymous-specific branching is needed here."""
 
     def get(self, request, pk):
         catalog = get_object_or_404(get_visible_catalogs(request.user), pk=pk)
         is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=5)
         is_catalog_wide_curator = is_admin or user_can_curate(request.user, catalog)
         is_curator = is_catalog_wide_curator or user_can_curate_any_scope(request.user, catalog)
+        is_public_view = not request.user.is_authenticated
 
         # Curation status is per-catalog (see ADR 0020) — looked up via this catalog's own
         # CatalogCurationItem rows, not the global CatalogItem.status. A curator needs to see
@@ -35,9 +41,19 @@ class CatalogBrowseView(LoginRequiredMixin, View):
         curation_status_by_item_id = dict(
             CatalogCurationItem.objects.filter(catalog=catalog).values_list('item_id', 'status')
         )
+        # Anonymous visitors additionally require approved_public=True (ADR 0023) —
+        # "curated" alone only means internally reviewed, not cleared for public
+        # internet exposure.
+        approved_public_by_item_id = dict(
+            CatalogCurationItem.objects.filter(catalog=catalog).values_list('item_id', 'approved_public')
+        )
 
         def _is_curated(item):
-            return curation_status_by_item_id.get(item.pk) == CatalogCurationItem.Status.CURATED
+            if curation_status_by_item_id.get(item.pk) != CatalogCurationItem.Status.CURATED:
+                return False
+            if is_public_view:
+                return approved_public_by_item_id.get(item.pk, False)
+            return True
 
         items_prefetch = Prefetch(
             'items',
@@ -172,5 +188,7 @@ class CatalogBrowseView(LoginRequiredMixin, View):
             'list_qs': _qs(view='list'),
             'grid_qs': _qs(view='grid'),
             'right_sidebar_hidden': True,
+            'left_sidebar_hidden': is_public_view,
+            'is_public_view': is_public_view,
             'curation_status_by_item_id': curation_status_by_item_id,
         })

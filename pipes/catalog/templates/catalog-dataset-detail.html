@@ -20,10 +20,77 @@
 {% endblock sub_nav %}
 
 {% block left_sidebar %}
+  {% if not is_public_view %}
   {% include "catalog-left-sidebar.html" %}
+  {% endif %}
 {% endblock left_sidebar %}
 
 {% block content %}
+{% if is_public_view %}
+<div class="container my-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-3 gap-3">
+    {% if public_catalog %}
+      <span class="fw-semibold">
+        <a href="{% url 'catalog_browse' public_catalog.pk %}" class="text-decoration-none">
+          <i class="fa-solid fa-layer-group me-1"></i>{{ public_catalog.name }}
+        </a>
+        {% if public_catalog_group %}
+          <span class="text-muted fw-normal">/ {{ public_catalog_group.name }}</span>
+        {% endif %}
+      </span>
+    {% else %}
+      <span></span>
+    {% endif %}
+    {% if public_catalog %}
+    <a href="{% url 'catalog_browse' public_catalog.pk %}" class="btn btn-sm btn-outline-secondary text-nowrap">
+      <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Back to Catalog
+    </a>
+    {% endif %}
+  </div>
+
+  <div class="mb-4">
+    <h4 class="mb-0 fw-semibold"><span class="text-muted fw-normal">[{{ kind_label|default:"Dataset" }}]</span> {{ meta.display_name|default:meta.name }}</h4>
+    {% if meta.description %}
+      <p class="text-muted small mb-0 mt-1">{{ meta.description }}</p>
+    {% endif %}
+  </div>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-0">
+      <table class="table table-bordered mb-0 k-detail-table">
+        <colgroup>
+          <col style="width:200px">
+          <col>
+        </colgroup>
+        {% for section in metadata_sections %}
+        <tr>
+          <td colspan="2" class="table-light fw-semibold section-header">
+            <i class="fa-solid {% if section.title == 'details' %}fa-circle-info{% else %}fa-layer-group{% endif %} me-2" style="color:#0079C2;"></i>{{ section.title|pretty_key }}
+          </td>
+        </tr>
+        {% if section.kind == 'rows' %}
+          {% for k, v in section.rows %}
+          <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
+          {% endfor %}
+        {% else %}
+          <tr><td colspan="2">{{ section.value|nested_value }}</td></tr>
+        {% endif %}
+        {% endfor %}
+      </table>
+    </div>
+  </div>
+
+  {% if public_catalog %}
+  <div class="text-center mb-2">
+    <a href="{% url 'catalog_browse' public_catalog.pk %}" class="btn btn-sm btn-outline-secondary">
+      <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Back to Catalog
+    </a>
+  </div>
+  {% endif %}
+
+</div>
+{% else %}
 <div class="container-fluid px-4 my-4">
 
   {# Page header #}
@@ -224,6 +291,7 @@
     </div>
   </div>
 </div>
+{% endif %}
 
 {# Delete modal #}
 {% if is_admin %}

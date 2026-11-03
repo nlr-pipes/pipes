@@ -155,7 +155,10 @@ def collaborators_context(
     ctx = {
         'group_bindings': group_bindings,
         'collaborator_rows': collaborator_rows,
-        'user_groups': AccessGroup.objects.filter(memberships__user=request.user).distinct(),
+        'user_groups': (
+            AccessGroup.objects.filter(memberships__user=request.user).distinct()
+            if request.user.is_authenticated else AccessGroup.objects.none()
+        ),
         'is_admin': request.user.is_superuser or user_has_role_on_object(request.user, resource, min_level=5),
         'creator': getattr(resource, 'created_by', None),
         'resource': resource,

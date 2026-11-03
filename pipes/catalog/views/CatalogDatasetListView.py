@@ -18,7 +18,10 @@ class CatalogDatasetListView(TemplateView):
         is_admin = user.is_superuser if hasattr(user, 'is_superuser') else False
 
         items = list(
-            get_visible_catalog_items(user, 'catalog_dataset', curated_only=not is_admin)
+            get_visible_catalog_items(
+                user, 'catalog_dataset', curated_only=not is_admin,
+                require_approved_public=not user.is_authenticated,
+            )
             .select_related('entity_version')
         )
 

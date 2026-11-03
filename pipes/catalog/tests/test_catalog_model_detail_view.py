@@ -24,12 +24,13 @@ def make_catalog_model_entry(name, user=None):
     return e, ev, item
 
 
-def make_public_catalog(items, user=None):
+def make_public_catalog(items, user=None, approved_public=True):
     cat = Catalog.objects.create(name='Public', is_public=True, created_by=user)
     cat.items.set(items)
     for item in items:
         CatalogCurationItem.objects.update_or_create(
-            catalog=cat, item=item, defaults={'status': CatalogCurationItem.Status.CURATED},
+            catalog=cat, item=item,
+            defaults={'status': CatalogCurationItem.Status.CURATED, 'approved_public': approved_public},
         )
     return cat
 
@@ -40,12 +41,36 @@ class CatalogModelDetailViewTest(TestCase):
         self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='u1', password='pass')
 
-    def test_login_required(self):
+    def test_anonymous_can_view_curated_and_approved_public_item(self):
         e, ev, item = make_catalog_model_entry('m1', user=self.user)
         make_public_catalog([item])
         url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context['is_public_view'])
+
+    def test_anonymous_gets_404_for_uncurated_item(self):
+        e, ev, item = make_catalog_model_entry('m2', user=self.user)
+        Catalog.objects.create(name='Priv', is_public=False).items.add(item)
+        url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_anonymous_gets_404_for_curated_but_not_approved_public_item(self):
+        e, ev, item = make_catalog_model_entry('m3', user=self.user)
+        make_public_catalog([item], approved_public=False)
+        url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_authenticated_non_admin_can_view_curated_but_not_approved_public_item(self):
+        e, ev, item = make_catalog_model_entry('m4', user=self.user)
+        make_public_catalog([item], approved_public=False)
+        other = User.objects.create_user(username='u2', password='pass')
+        self.client.force_login(other)
+        url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
 
     def test_owner_can_view_own_unlisted_item(self):
         e, ev, item = make_catalog_model_entry('m1', user=self.user)

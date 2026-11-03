@@ -11,9 +11,14 @@ class CatalogView(TemplateView):
         user = self.request.user
         is_admin = user.is_superuser
         curated_only = not is_admin
+        require_approved_public = not user.is_authenticated
 
-        model_qs = get_visible_catalog_items(user, 'catalog_model', curated_only=curated_only)
-        dataset_qs = get_visible_catalog_items(user, 'catalog_dataset', curated_only=curated_only)
+        model_qs = get_visible_catalog_items(
+            user, 'catalog_model', curated_only=curated_only, require_approved_public=require_approved_public,
+        )
+        dataset_qs = get_visible_catalog_items(
+            user, 'catalog_dataset', curated_only=curated_only, require_approved_public=require_approved_public,
+        )
 
         context['recent_catalog_models'] = (
             model_qs.select_related('entity_version').order_by('-created_at')[:5]

@@ -44,10 +44,15 @@ class CatalogBrowseViewTests(TestCase):
 
         self.url = reverse('catalog_browse', args=[self.catalog.pk])
 
-    def test_redirects_anonymous(self):
+    def test_anonymous_gets_404_for_private_catalog(self):
         resp = self.client.get(self.url)
-        self.assertEqual(resp.status_code, 302)
-        self.assertIn('/login', resp['Location'])
+        self.assertEqual(resp.status_code, 404)
+
+    def test_anonymous_can_browse_public_catalog(self):
+        self.catalog.is_public = True
+        self.catalog.save(update_fields=['is_public'])
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 200)
 
     def test_404_for_non_visible_catalog(self):
         self.client.force_login(self.other)

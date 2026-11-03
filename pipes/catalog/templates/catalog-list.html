@@ -17,10 +17,55 @@
 {% endblock sub_nav %}
 
 {% block left_sidebar %}
+  {% if not is_public_view %}
   {% include "catalog-left-sidebar.html" %}
+  {% endif %}
 {% endblock left_sidebar %}
 
 {% block content %}
+{% if is_public_view %}
+<div class="container my-4">
+
+  <div class="mb-4">
+    <h1 class="h3 mb-1 fw-bold">Public Catalogs</h1>
+    <p class="text-muted small mb-0">{{ total_count }} catalog{{ total_count|pluralize }} open to the public</p>
+  </div>
+
+  {% if catalogs %}
+  <div class="d-flex flex-column gap-3">
+    {% for cat in catalogs %}
+    <a href="{% url 'catalog_browse' cat.pk %}" class="catalog-public-list-row text-decoration-none">
+      <div class="d-flex align-items-start gap-3">
+        <div class="catalog-card-avatar flex-shrink-0">
+          <i class="fa-solid fa-layer-group"></i>
+        </div>
+        <div class="flex-grow-1">
+          <div class="d-flex align-items-center gap-2">
+            <span class="catalog-public-list-name">{{ cat.name }}</span>
+            <span class="catalog-public-badge">Public</span>
+          </div>
+          {% if cat.description %}
+          <p class="text-muted small mb-1 mt-1">{{ cat.description|truncatechars:200 }}</p>
+          {% endif %}
+          <div class="text-muted" style="font-size:0.78rem;">
+            <i class="fa-solid fa-cube me-1"></i>{{ cat.total_items }} item{{ cat.total_items|pluralize }}
+            <span class="mx-1">&middot;</span>
+            <i class="fa-solid fa-object-group me-1"></i>{{ cat.total_groups }} group{{ cat.total_groups|pluralize }}
+          </div>
+        </div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="text-center py-5">
+    <i class="fa-solid fa-layer-group text-muted" style="font-size:4rem;opacity:0.2;"></i>
+    <p class="fw-semibold mt-3 mb-0">No public catalogs are available right now.</p>
+  </div>
+  {% endif %}
+
+</div>
+{% else %}
 <div class="container-fluid">
   <div class="m-3">
 
@@ -150,4 +195,5 @@
 
   </div>
 </div>
+{% endif %}
 {% endblock content %}

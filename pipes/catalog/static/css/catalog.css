@@ -442,3 +442,106 @@
 .btn-pipes-blue:hover { background-color:#005f99;color:#fff;box-shadow:0 2px 6px rgba(0,121,194,.35); }
 .btn-pipes-blue:focus-visible { outline:2px solid #0079C2;outline-offset:2px; }
 
+/* Curation page — per-section cards, item table, access-group listing */
+
+.curation-section-card {
+    margin-bottom: 2rem;
+}
+
+.curation-section-card:last-child {
+    margin-bottom: 0;
+}
+
+.curation-section-header {
+    padding: 1rem 1.25rem;
+}
+
+.curation-section-header h5 {
+    font-size: 1.1rem;
+    letter-spacing: 0.01em;
+}
+
+.curation-item-table {
+    font-size: 0.85rem;
+    table-layout: fixed;
+}
+
+.curation-item-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.curation-section-access-wrap {
+    border-top: 1px solid #e9ecef;
+    padding: 1.25rem;
+}
+
+.access-area-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #6c757d;
+    margin-bottom: 0.75rem;
+}
+
+/* A flat divider between group blocks reads as one continuous, organized list
+   rather than a stack of nested boxes-within-boxes. */
+.access-group-block {
+    padding: 0.75rem 0;
+}
+
+.access-group-block:first-child {
+    padding-top: 0;
+}
+
+.access-group-block-divider {
+    border-bottom: 1px solid #f1f3f5;
+}
+
+.access-group-empty-state {
+    padding: 0.75rem 0;
+    color: #6c757d;
+}
+
+.membership-table {
+    font-size: 0.8rem;
+}
+
+.membership-table th {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #6c757d;
+    border-top: none;
+    padding-top: 0;
+}
+
+.membership-table td {
+    vertical-align: middle;
+}
+
+/* Public catalog list — full-width rows, top to bottom (no grid), for
+   anonymous visitors browsing the narrow, unauthenticated layout. */
+.catalog-public-list-row {
+    display: block;
+    width: 100%;
+    background: #fff;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 1.25rem 1.5rem;
+    color: inherit;
+    transition: box-shadow .15s ease, border-color .15s ease;
+}
+
+.catalog-public-list-row:hover {
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    border-color: #0079C2;
+}
+
+.catalog-public-list-name {
+    font-weight: 600;
+    font-size: 1.05rem;
+    color: #212529;
+}
+

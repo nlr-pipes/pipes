@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% load pipes_tags %}
+{% load catalog_tags %}
 
 {% block title %}{{ catalog.name }} | Browse | PIPES{% endblock %}
 
@@ -10,7 +11,9 @@
 {% endblock extra_styles %}
 
 {% block left_sidebar %}
+  {% if not is_public_view %}
   {% include "catalog-left-sidebar.html" %}
+  {% endif %}
 {% endblock left_sidebar %}
 
 {% block sub_nav %}
@@ -30,7 +33,7 @@
 {% endblock sub_nav %}
 
 {% block content %}
-<div class="container-fluid px-4 my-4">
+<div class="{% if is_public_view %}container{% else %}container-fluid px-4{% endif %} my-4">
 
   {# Page header #}
   <div class="d-flex justify-content-between align-items-center mb-4">
@@ -224,7 +227,7 @@
             </td>
             <td class="k-col-shrink">
               <span class="badge" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
-                {% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}
+                {{ item|item_kind_label }}
               </span>
             </td>
             <td class="k-col-shrink">
@@ -260,7 +263,7 @@
         <div>
           <div class="catalog-card-name">{{ meta.display_name|default:meta.name }}</div>
           <span class="badge mt-1" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
-            {% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}
+            {{ item|item_kind_label }}
           </span>
           {% if type_val %}
             <span class="catalog-type-badge mt-1 ms-1
@@ -336,7 +339,7 @@
             </td>
             <td class="k-col-shrink">
               <span class="badge" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
-                {% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}
+                {{ item|item_kind_label }}
               </span>
             </td>
             <td class="k-col-shrink">
@@ -372,7 +375,7 @@
         <div>
           <div class="catalog-card-name">{{ meta.display_name|default:meta.name }}</div>
           <span class="badge mt-1" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
-            {% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}
+            {{ item|item_kind_label }}
           </span>
           {% if type_val %}
             <span class="catalog-type-badge mt-1 ms-1

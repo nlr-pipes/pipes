@@ -31,13 +31,14 @@ def make_item(entity, entity_version, user=None):
     )
 
 
-def make_catalog(name, is_public=False, items=None, user=None):
+def make_catalog(name, is_public=False, items=None, user=None, approved_public=True):
     cat = Catalog.objects.create(name=name, is_public=is_public, created_by=user)
     if items:
         cat.items.set(items)
         for item in items:
             CatalogCurationItem.objects.update_or_create(
-                catalog=cat, item=item, defaults={'status': CatalogCurationItem.Status.CURATED},
+                catalog=cat, item=item,
+                defaults={'status': CatalogCurationItem.Status.CURATED, 'approved_public': approved_public},
             )
     return cat
 

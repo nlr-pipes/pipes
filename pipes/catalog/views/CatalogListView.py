@@ -1,16 +1,22 @@
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Count
 from django.views.generic import TemplateView
 
 from pipes.catalog.utils import get_visible_catalogs
 
 
-class CatalogListView(LoginRequiredMixin, TemplateView):
+class CatalogListView(TemplateView):
+    """Lists catalogs visible to the viewer. Anonymous visitors see only
+    public catalogs (enforced by get_visible_catalogs), rendered in a narrow,
+    single-column layout with no sidebar — same convention as other public
+    pages (e.g. pipes/docs). Authenticated users keep the existing fluid
+    list/grid layout with search and catalog creation."""
     template_name = "catalog-list.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
+        is_public_view = not user.is_authenticated
+
         view_mode = self.request.GET.get('view', 'list')
         if view_mode not in ('list', 'grid'):
             view_mode = 'list'
@@ -35,4 +41,8 @@ class CatalogListView(LoginRequiredMixin, TemplateView):
         context['total_count'] = len(catalogs)
         context['view_mode'] = view_mode
         context['q'] = q
+        context['is_public_view'] = is_public_view
+        if is_public_view:
+            context['left_sidebar_hidden'] = True
+            context['right_sidebar_hidden'] = True
         return context

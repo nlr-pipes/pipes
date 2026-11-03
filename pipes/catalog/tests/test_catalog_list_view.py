@@ -35,9 +35,16 @@ class CatalogListViewTest(TestCase):
         self.url = reverse('catalog_list')
         self.user = User.objects.create_user(username='u1', password='pass')
 
-    def test_login_required(self):
+    def test_anonymous_can_access_public_view(self):
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context['is_public_view'])
+
+    def test_anonymous_sees_only_public_catalogs(self):
+        public_cat = make_catalog('Public', is_public=True)
+        make_catalog('Private', is_public=False)
+        response = self.client.get(self.url)
+        self.assertEqual(list(response.context['catalogs']), [public_cat])
 
     def test_authenticated_user_can_access(self):
         self.client.force_login(self.user)
