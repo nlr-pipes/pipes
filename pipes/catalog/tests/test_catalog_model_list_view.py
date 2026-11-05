@@ -99,10 +99,11 @@ class CatalogModelListViewTest(TestCase):
         names = [e.entity_version.metadata['name'] for e in response.context['entries']]
         self.assertEqual(names, sorted(names, key=str.lower))
 
-    def test_unlisted_item_not_visible_even_via_entity_binding(self):
+    def test_unlisted_item_visible_via_entity_binding(self):
         """An item in no Catalog has no CatalogCurationItem row to be curated
-        in, so curated_only=True excludes it entirely — even for a user with
-        an entity-level binding on it."""
+        in, but the inventory view now passes curated_only=False — a user
+        with an entity-level binding on it still sees it, even though it is
+        not curated in any catalog (ADR-driving task: inventory merge)."""
         e, _, item = make_catalog_model('private_m', user=self.user)
         ct = ContentType.objects.get_for_model(Entity)
         UserResourceBinding.objects.create(
@@ -112,7 +113,7 @@ class CatalogModelListViewTest(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(self.url)
         pks = [entry.pk for entry in response.context['entries']]
-        self.assertNotIn(item.pk, pks)
+        self.assertIn(item.pk, pks)
 
     def test_filtered_count_reflects_filter(self):
         _, _, m1 = make_catalog_model('m1', type_val='Capacity Expansion')
@@ -273,3 +274,34 @@ class CatalogModelListConfigsInFlightTests(TestCase):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(list(response.context['configs_in_flight']), [])
+
+
+class CatalogModelListInventoryVisibilityTests(TestCase):
+    def setUp(self):
+        self.url = reverse('catalog_model_list')
+        self.admin_role = make_role('Admin', 5)
+        self.user = User.objects.create_user(username='inv_user', password='pass')
+
+    def test_uncurated_item_visible_to_bound_user(self):
+        entity, _, item = make_catalog_model('uncurated_m', user=self.user)
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=self.user, content_type=ct, object_id=entity.pk, role=self.admin_role,
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        pks = [e.pk for e in response.context['entries']]
+        self.assertIn(item.pk, pks)
+
+    def test_item_curation_chips_present_on_entry(self):
+        entity, _, item = make_catalog_model('chip_m', user=self.user)
+        catalog = Catalog.objects.create(name='Grid Mod')
+        CatalogCurationItem.objects.create(catalog=catalog, item=item, status=CatalogCurationItem.Status.CURATED)
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=self.user, content_type=ct, object_id=entity.pk, role=self.admin_role,
+        )
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        entry = next(e for e in response.context['entries'] if e.pk == item.pk)
+        self.assertEqual(entry.curation_chips[0]['catalog_name'], 'Grid Mod')

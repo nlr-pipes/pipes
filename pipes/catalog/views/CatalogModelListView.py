@@ -5,7 +5,7 @@ from django.views.generic import TemplateView
 from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.config_intake import extract_model_names
-from pipes.catalog.utils import get_visible_catalog_items
+from pipes.catalog.utils import get_curation_chips, get_visible_catalog_items
 from pipes.config.models import ConfigRecord
 
 
@@ -53,7 +53,7 @@ class CatalogModelListView(TemplateView):
 
         items = list(
             get_visible_catalog_items(
-                user, 'catalog_model', curated_only=not is_admin,
+                user, 'catalog_model', curated_only=False,
                 require_approved_public=not user.is_authenticated,
             )
             .select_related('entity_version')
@@ -83,6 +83,9 @@ class CatalogModelListView(TemplateView):
             entries,
             key=lambda e: (e.entity_version.metadata.get('name') or '').lower()
         )
+
+        for entry in entries:
+            entry.curation_chips = get_curation_chips(entry)
 
         context['entries'] = entries
         context['all_types'] = all_types
