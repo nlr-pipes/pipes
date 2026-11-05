@@ -545,3 +545,66 @@
     color: #212529;
 }
 
+/* Configs-in-flight / inventory sections — section headers, badges, chips */
+.section-head {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.section-head i {
+    color: #0079C2;
+    font-size: 1.1rem;
+}
+
+.section-head h2 {
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: #212529;
+    margin: 0;
+}
+
+hr.divider {
+    border-top: 1px solid #dee2e6;
+    margin: 0 0 1rem 0;
+}
+
+.badge-pill {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: #e2e6ea;
+    color: #3d4349;
+    white-space: nowrap;
+}
+
+.badge-pill.badge-draft {
+    background: #fde8cc;
+    color: #7a3d00;
+}
+
+.badge-pill.badge-public {
+    background: #d1e7dd;
+    color: #0a3622;
+}
+
+.catalog-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.25rem;
+}
+
+.catalog-chip:last-child {
+    margin-bottom: 0;
+}
+
+.no-catalog {
+    color: #6c757d;
+    font-size: 0.8125rem;
+}
+

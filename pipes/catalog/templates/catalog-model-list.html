@@ -90,6 +90,55 @@
     </div>
     {% endif %}
 
+    <div class="section-head">
+      <i class="fa-solid fa-file-pen"></i>
+      <h2>Configs in Flight</h2>
+    </div>
+    <hr class="divider">
+    {% if configs_in_flight %}
+    <div class="table-responsive mb-4">
+      <table class="table k-table">
+        <thead>
+          <tr><th>Model Name</th><th>Config</th><th>Status</th><th>Family</th><th>Created By</th><th>Created</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for flight in configs_in_flight %}
+            {% for model_name in flight.model_names %}
+            <tr>
+              <td>
+                {{ model_name }}
+                {% if flight.parse_failed %}<span class="badge-pill badge-draft" title="Could not parse this config's content">Unable to parse</span>{% endif %}
+              </td>
+              {% if forloop.first %}
+              <td rowspan="{{ flight.model_names|length }}">
+                <a href="{% url 'myspace_config_record_update' flight.config.pk %}">{{ flight.config.name }}</a>
+              </td>
+              <td rowspan="{{ flight.model_names|length }}">
+                <span class="badge-pill">{{ flight.config.get_status_display }}</span>
+              </td>
+              <td rowspan="{{ flight.model_names|length }}">{{ flight.config.family }}</td>
+              <td rowspan="{{ flight.model_names|length }}">{{ flight.config.created_by }}</td>
+              <td rowspan="{{ flight.model_names|length }}" class="text-muted">{{ flight.config.created_at|date:"Y-m-d" }}</td>
+              <td rowspan="{{ flight.model_names|length }}">
+                {% if flight.can_edit %}<a href="{% url 'myspace_config_record_update' flight.config.pk %}">Edit / Submit →</a>{% endif %}
+              </td>
+              {% endif %}
+            </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-muted small mb-4">No draft or validated model configs.</p>
+    {% endif %}
+
+    <div class="section-head">
+      <i class="fa-solid fa-boxes-stacked"></i>
+      <h2>Inventory</h2>
+    </div>
+    <hr class="divider">
+
     {% if entries %}
 
       {% if view_mode == 'list' %}
@@ -101,6 +150,8 @@
               <th>Name</th>
               <th>Type</th>
               <th>Description</th>
+              <th>Public</th>
+              <th>Catalogs &amp; Curation Status</th>
               <th>Created</th>
             </tr>
           </thead>
@@ -124,6 +175,21 @@
                 {% else %}—{% endif %}
               </td>
               <td class="text-muted">{{ meta.description|to_display_text|default:"—"|truncatechars:80 }}</td>
+              <td>
+                {% if entry.approved_public %}<span class="badge-pill badge-public">Approved public</span>{% else %}—{% endif %}
+              </td>
+              <td>
+                {% if entry.curation_chips %}
+                  {% for chip in entry.curation_chips %}
+                    <div class="catalog-chip">
+                      <a href="{% url 'catalog_detail' chip.catalog_id %}">{{ chip.catalog_name }}</a>
+                      <span class="badge-pill">{{ chip.status_label }}</span>
+                    </div>
+                  {% endfor %}
+                {% else %}
+                  <span class="no-catalog">Not added to any catalog yet</span>
+                {% endif %}
+              </td>
               <td class="text-muted"><time data-localize="date" datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:"Y-m-d" }}</time></td>
             </tr>
             {% endwith %}{% endwith %}

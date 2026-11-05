@@ -305,3 +305,34 @@ class CatalogModelListInventoryVisibilityTests(TestCase):
         response = self.client.get(self.url)
         entry = next(e for e in response.context['entries'] if e.pk == item.pk)
         self.assertEqual(entry.curation_chips[0]['catalog_name'], 'Grid Mod')
+
+
+class CatalogModelListTemplateRenderTests(TestCase):
+    def test_page_renders_configs_in_flight_and_inventory_sections(self):
+        self.contributor_role = make_role('Contributor', 2)
+        user = User.objects.create_user(username='render_user', password='pass')
+        record = ConfigRecord.objects.create(
+            name='render-draft', data='{"catalog_models": [{"name": "Render Model"}]}',
+            format='JSON', family='default', is_catalog=True,
+            context_kind='catalog_model', status=ConfigRecord.Status.DRAFT,
+        )
+        ct = ContentType.objects.get_for_model(ConfigRecord)
+        UserResourceBinding.objects.create(user=user, content_type=ct, object_id=record.pk, role=self.contributor_role)
+        self.client.force_login(user)
+        response = self.client.get(reverse('catalog_model_list'))
+        self.assertContains(response, 'Configs in Flight')
+        self.assertContains(response, 'Render Model')
+        self.assertContains(response, 'Inventory')
+
+    def test_parse_failed_config_shows_unable_to_parse_indicator(self):
+        self.contributor_role = make_role('Contributor', 2)
+        user = User.objects.create_user(username='render_broken_user', password='pass')
+        record = ConfigRecord.objects.create(
+            name='broken-render', data='{not valid', format='JSON', family='default',
+            is_catalog=True, context_kind='catalog_model', status=ConfigRecord.Status.DRAFT,
+        )
+        ct = ContentType.objects.get_for_model(ConfigRecord)
+        UserResourceBinding.objects.create(user=user, content_type=ct, object_id=record.pk, role=self.contributor_role)
+        self.client.force_login(user)
+        response = self.client.get(reverse('catalog_model_list'))
+        self.assertContains(response, 'Unable to parse')
