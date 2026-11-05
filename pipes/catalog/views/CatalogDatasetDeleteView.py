@@ -11,7 +11,7 @@ from pipes.catalog.utils import get_user_role_on_catalog_item, get_visible_catal
 class CatalogDatasetDeleteView(LoginRequiredMixin, View):
     def post(self, request, pk, *args, **kwargs):
         entry = get_object_or_404(
-            get_visible_catalog_items(request.user, 'catalog_dataset').select_related('entity')
+            get_visible_catalog_items(request.user, 'catalog_dataset', curated_only=False).select_related('entity')
             .prefetch_related('catalog_groups', 'catalogs'),
             pk=pk,
         )
