@@ -39,9 +39,6 @@
       </div>
     </form>
     {% endif %}
-    <a href="{% url 'myspace_config_record_create' %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
-      <i class="fa-solid fa-plus me-1"></i>New Config
-    </a>
   </div>
 
   <div class="card border-0">
@@ -99,9 +96,6 @@
         <a href="." class="btn btn-outline-secondary">Clear search</a>
       {% else %}
         <p class="text-muted mb-3">No config records found.</p>
-        <a href="{% url 'myspace_config_record_create' %}" class="btn" style="background-color:#0079C2;color:#fff;">
-          <i class="fa-solid fa-plus me-1"></i>Upload your first config
-        </a>
       {% endif %}
     </div>
     {% endif %}
