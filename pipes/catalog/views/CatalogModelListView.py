@@ -12,7 +12,7 @@ from pipes.config.models import ConfigRecord
 def _configs_in_flight(user, context_kind):
     ct_config = ContentType.objects.get_for_model(ConfigRecord)
     base = ConfigRecord.objects.filter(
-        is_catalog=True, context_kind=context_kind,
+        context_kind=context_kind,
         status__in=[ConfigRecord.Status.DRAFT, ConfigRecord.Status.VALIDATED],
     )
     if not user.is_superuser:
