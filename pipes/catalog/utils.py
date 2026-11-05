@@ -125,6 +125,27 @@ def get_visible_catalog_items(user, kind, curated_only=True, catalog=None, requi
     return base_qs.filter(visible_q).distinct()
 
 
+def get_curation_chips(catalog_item):
+    """Return one dict per catalog this item belongs to, with that catalog's
+    curation status, ordered by catalog name."""
+    from pipes.catalog.models import CatalogCurationItem
+    entries = (
+        CatalogCurationItem.objects
+        .filter(item=catalog_item)
+        .select_related('catalog')
+        .order_by('catalog__name')
+    )
+    return [
+        {
+            'catalog_id': e.catalog_id,
+            'catalog_name': e.catalog.name,
+            'status': e.status,
+            'status_label': CatalogCurationItem.Status(e.status).label,
+        }
+        for e in entries
+    ]
+
+
 def get_user_role_on_catalog_item(user, catalog_item):
     """Return the highest AccessRole the user holds over a CatalogItem.
 
