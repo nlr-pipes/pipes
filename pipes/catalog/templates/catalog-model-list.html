@@ -34,7 +34,7 @@
             {{ filtered_count }} model{{ filtered_count|pluralize }} matching <strong>{{ active_type }}</strong>
             &mdash; <a href="{% url 'catalog_model_list' %}?view={{ view_mode }}">clear filter</a>
           {% else %}
-            {{ total_count }} model{{ total_count|pluralize }} published
+            {{ total_count }} model{{ total_count|pluralize }} in inventory
           {% endif %}
         </p>
       </div>
@@ -161,7 +161,11 @@
             {% with type_val=meta.type|default:"" %}
             <tr>
               <td>
-                <a href="{% url 'catalog_model_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a>
+                {% if entry.detail_viewable %}
+                  <a href="{% url 'catalog_model_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a>
+                {% else %}
+                  {{ meta.display_name|default:meta.name }}
+                {% endif %}
               </td>
               <td>
                 {% if type_val %}
@@ -204,7 +208,11 @@
         {% for entry in entries %}
           {% with meta=entry.entity_version.metadata %}
           {% with type_val=meta.type|default:"" %}
+          {% if entry.detail_viewable %}
           <a href="{% url 'catalog_model_detail' entry.pk %}" class="catalog-model-card">
+          {% else %}
+          <div class="catalog-model-card">
+          {% endif %}
             <div class="catalog-card-avatar">
               <i class="fa-solid fa-cube"></i>
             </div>
@@ -225,7 +233,11 @@
             {% if meta.description %}
               <div class="catalog-card-description">{{ meta.description|to_display_text }}</div>
             {% endif %}
+          {% if entry.detail_viewable %}
           </a>
+          {% else %}
+          </div>
+          {% endif %}
           {% endwith %}{% endwith %}
         {% endfor %}
       </div>
@@ -243,7 +255,7 @@
             No {{ kind_labels.catalog_model|default:"models" }} match the type <strong>{{ active_type }}</strong>.
             <a href="{% url 'catalog_model_list' %}?view={{ view_mode }}">View all {{ kind_labels.catalog_model|default:"models" }}</a>
           {% else %}
-            No catalog {{ kind_labels.catalog_model|default:"models" }} have been published yet.
+            No catalog {{ kind_labels.catalog_model|default:"models" }} in inventory yet.
           {% endif %}
         </p>
       </div>

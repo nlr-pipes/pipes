@@ -315,9 +315,16 @@ class CatalogModelListInventoryVisibilityTests(TestCase):
         entity, _, item = make_catalog_model('chip_m', user=self.user)
         catalog = Catalog.objects.create(name='Grid Mod')
         CatalogCurationItem.objects.create(catalog=catalog, item=item, status=CatalogCurationItem.Status.CURATED)
-        ct = ContentType.objects.get_for_model(Entity)
+        ct_entity = ContentType.objects.get_for_model(Entity)
         UserResourceBinding.objects.create(
-            user=self.user, content_type=ct, object_id=entity.pk, role=self.admin_role,
+            user=self.user, content_type=ct_entity, object_id=entity.pk, role=self.admin_role,
+        )
+        # Chips are now visibility-filtered (Finding #1, final review) — the
+        # user must also be able to see the "Grid Mod" catalog itself (not
+        # just the underlying entity) for its chip to render.
+        ct_catalog = ContentType.objects.get_for_model(Catalog)
+        UserResourceBinding.objects.create(
+            user=self.user, content_type=ct_catalog, object_id=catalog.pk, role=self.admin_role,
         )
         self.client.force_login(self.user)
         response = self.client.get(self.url)
@@ -354,3 +361,135 @@ class CatalogModelListTemplateRenderTests(TestCase):
         self.client.force_login(user)
         response = self.client.get(reverse('catalog_model_list'))
         self.assertContains(response, 'Unable to parse')
+
+
+class CatalogModelListPrivateCatalogChipLeakTests(TestCase):
+    """Regression for Finding #1 (final review): a private catalog's chip
+    must not leak to a viewer who can't see that catalog, even when the same
+    item is also visible via a public catalog."""
+
+    def setUp(self):
+        self.url = reverse('catalog_model_list')
+        self.unbound_user = User.objects.create_user(username='unbound', password='pass')
+
+    def test_private_catalog_name_not_rendered_for_anonymous_or_unbound_user(self):
+        _, _, item = make_catalog_model('dual_m')
+        make_public_catalog([item])
+        private_catalog = Catalog.objects.create(name='Secret Program', is_public=False)
+        CatalogCurationItem.objects.create(
+            catalog=private_catalog, item=item, status=CatalogCurationItem.Status.CURATED,
+        )
+
+        for is_logged_in in (False, True):
+            if is_logged_in:
+                self.client.force_login(self.unbound_user)
+            else:
+                self.client.logout()
+            response = self.client.get(self.url)
+            pks = [e.pk for e in response.context['entries']]
+            self.assertIn(item.pk, pks, 'item should still show, it is visible via the public catalog')
+            self.assertNotContains(response, 'Secret Program')
+            entry = next(e for e in response.context['entries'] if e.pk == item.pk)
+            chip_catalog_names = {c['catalog_name'] for c in entry.curation_chips}
+            self.assertEqual(chip_catalog_names, {'Public'})
+
+
+class CatalogModelListDetailLinkGatingTests(TestCase):
+    """Regression for Finding #2 (final review): an Inventory row for an
+    uncurated item must render its name as plain text (no link) for a
+    non-Curator viewer, since CatalogModelDetailView 404s for them, but must
+    render a link for a superuser or Curator+."""
+
+    def setUp(self):
+        self.url = reverse('catalog_model_list')
+        self.admin_role = make_role('Admin', 5)
+        self.curator_role = make_role('Curator', 4)
+        self.contributor_role = make_role('Contributor', 2)
+
+    def test_uncurated_item_not_linked_for_non_curator_but_linked_for_curator_and_superuser(self):
+        entity, _, item = make_catalog_model('gated_m')
+        ct_entity = ContentType.objects.get_for_model(Entity)
+
+        contributor = User.objects.create_user(username='contrib', password='pass')
+        UserResourceBinding.objects.create(
+            user=contributor, content_type=ct_entity, object_id=entity.pk, role=self.contributor_role,
+        )
+        self.client.force_login(contributor)
+        response = self.client.get(self.url)
+        detail_url = reverse('catalog_model_detail', args=[item.pk])
+        self.assertNotContains(response, f'href="{detail_url}"')
+        entry = next(e for e in response.context['entries'] if e.pk == item.pk)
+        self.assertFalse(entry.detail_viewable)
+
+        curator = User.objects.create_user(username='curator', password='pass')
+        UserResourceBinding.objects.create(
+            user=curator, content_type=ct_entity, object_id=entity.pk, role=self.curator_role,
+        )
+        self.client.force_login(curator)
+        response = self.client.get(self.url)
+        self.assertContains(response, f'href="{detail_url}"')
+        entry = next(e for e in response.context['entries'] if e.pk == item.pk)
+        self.assertTrue(entry.detail_viewable)
+
+        superuser = User.objects.create_superuser(username='su', password='pass', email='su@example.com')
+        self.client.force_login(superuser)
+        response = self.client.get(self.url)
+        self.assertContains(response, f'href="{detail_url}"')
+        entry = next(e for e in response.context['entries'] if e.pk == item.pk)
+        self.assertTrue(entry.detail_viewable)
+
+
+class CatalogModelListUncuratedPublicCatalogVisibilityTests(TestCase):
+    """Regression for Finding #3 (final review): an uncurated item in a
+    public catalog must NOT be visible to an authenticated user with no
+    actual RBAC binding — public-catalog membership alone no longer grants
+    uncurated-item visibility in Inventory. A bound user (or superuser)
+    still sees it, per this plan's core feature."""
+
+    def setUp(self):
+        self.url = reverse('catalog_model_list')
+        self.admin_role = make_role('Admin', 5)
+
+    def test_unbound_user_does_not_see_uncurated_item_in_public_catalog(self):
+        entity, _, item = make_catalog_model('uncurated_public_m')
+        public_catalog = Catalog.objects.create(name='Open Catalog', is_public=True)
+        public_catalog.items.set([item])
+        # Explicitly leave the auto-seeded CatalogCurationItem row at its
+        # default UNCURATED status (ADR 0020/0026) — not curated anywhere.
+        self.assertTrue(
+            CatalogCurationItem.objects.filter(
+                catalog=public_catalog, item=item, status=CatalogCurationItem.Status.UNCURATED,
+            ).exists()
+        )
+
+        unbound_user = User.objects.create_user(username='unbound2', password='pass')
+        self.client.force_login(unbound_user)
+        response = self.client.get(self.url)
+        pks = [e.pk for e in response.context['entries']]
+        self.assertNotIn(item.pk, pks)
+
+    def test_bound_user_still_sees_uncurated_item_in_public_catalog(self):
+        entity, _, item = make_catalog_model('uncurated_public_bound_m')
+        public_catalog = Catalog.objects.create(name='Open Catalog 2', is_public=True)
+        public_catalog.items.set([item])
+
+        bound_user = User.objects.create_user(username='bound2', password='pass')
+        ct_entity = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=bound_user, content_type=ct_entity, object_id=entity.pk, role=self.admin_role,
+        )
+        self.client.force_login(bound_user)
+        response = self.client.get(self.url)
+        pks = [e.pk for e in response.context['entries']]
+        self.assertIn(item.pk, pks)
+
+    def test_superuser_still_sees_uncurated_item_in_public_catalog(self):
+        _, _, item = make_catalog_model('uncurated_public_su_m')
+        public_catalog = Catalog.objects.create(name='Open Catalog 3', is_public=True)
+        public_catalog.items.set([item])
+
+        superuser = User.objects.create_superuser(username='su2', password='pass', email='su2@example.com')
+        self.client.force_login(superuser)
+        response = self.client.get(self.url)
+        pks = [e.pk for e in response.context['entries']]
+        self.assertIn(item.pk, pks)

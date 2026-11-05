@@ -33,7 +33,7 @@
             {{ filtered_count }} dataset{{ filtered_count|pluralize }} matching <strong>{{ active_format }}</strong>
             &mdash; <a href="{% url 'catalog_dataset_list' %}?view={{ view_mode }}">clear filter</a>
           {% else %}
-            {{ total_count }} dataset{{ total_count|pluralize }} published
+            {{ total_count }} dataset{{ total_count|pluralize }} in inventory
           {% endif %}
         </p>
       </div>
@@ -98,7 +98,7 @@
     <div class="table-responsive mb-4">
       <table class="table k-table">
         <thead>
-          <tr><th>Model Name</th><th>Config</th><th>Status</th><th>Family</th><th>Created By</th><th>Created</th><th></th></tr>
+          <tr><th>Dataset Name</th><th>Config</th><th>Status</th><th>Family</th><th>Created By</th><th>Created</th><th></th></tr>
         </thead>
         <tbody>
           {% for flight in configs_in_flight %}
@@ -161,7 +161,11 @@
             {% with fmt_val=meta.data_format|default:"" %}
             <tr>
               <td>
-                <a href="{% url 'catalog_dataset_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a>
+                {% if entry.detail_viewable %}
+                  <a href="{% url 'catalog_dataset_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a>
+                {% else %}
+                  {{ meta.display_name|default:meta.name }}
+                {% endif %}
               </td>
               <td>
                 {% if fmt_val %}
@@ -205,7 +209,11 @@
         {% for entry in entries %}
           {% with meta=entry.entity_version.metadata %}
           {% with fmt_val=meta.data_format|default:"" %}
+          {% if entry.detail_viewable %}
           <a href="{% url 'catalog_dataset_detail' entry.pk %}" class="catalog-model-card catalog-dataset-card">
+          {% else %}
+          <div class="catalog-model-card catalog-dataset-card">
+          {% endif %}
             <div class="catalog-card-avatar">
               <i class="fa-solid fa-database"></i>
             </div>
@@ -231,7 +239,11 @@
                 <i class="fa-solid fa-code-branch"></i> v{{ meta.version }}
               </div>
             {% endif %}
+          {% if entry.detail_viewable %}
           </a>
+          {% else %}
+          </div>
+          {% endif %}
           {% endwith %}{% endwith %}
         {% endfor %}
       </div>
@@ -249,7 +261,7 @@
             No {{ kind_labels.catalog_dataset|default:"datasets" }} match the format <strong>{{ active_format }}</strong>.
             <a href="{% url 'catalog_dataset_list' %}?view={{ view_mode }}">View all {{ kind_labels.catalog_dataset|default:"datasets" }}</a>
           {% else %}
-            No catalog {{ kind_labels.catalog_dataset|default:"datasets" }} have been published yet.
+            No catalog {{ kind_labels.catalog_dataset|default:"datasets" }} in inventory yet.
           {% endif %}
         </p>
       </div>

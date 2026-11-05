@@ -5,7 +5,8 @@ from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
 from pipes.domain.models import Entity
 
 
-def get_visible_catalog_items(user, kind, curated_only=True, catalog=None, require_approved_public=False):
+def get_visible_catalog_items(user, kind, curated_only=True, catalog=None, require_approved_public=False,
+                               require_binding_for_uncurated=False):
     """Return CatalogItem queryset visible to user for the given entity kind.
 
     Visibility rules (OR):
@@ -38,8 +39,33 @@ def get_visible_catalog_items(user, kind, curated_only=True, catalog=None, requi
     never needs the catalog= scoping curated_only uses. Callers reachable by
     anonymous visitors should always pass True here; a logged-in, non-admin
     internal user may still see a curated-but-not-yet-approved item.
+
+    Pass require_binding_for_uncurated=True (only meaningful together with
+    curated_only=False) to narrow visibility of UNCURATED items to an actual
+    RBAC binding (Catalog/CatalogGroup/CatalogUngroupedScope/Entity), excluding
+    public-catalog-membership alone from granting visibility to an uncurated
+    item. Curated items are unaffected and keep the full visibility rule set
+    (including public-catalog membership) — this flag only tightens the
+    uncurated half of the curated_only=False union. Used by the catalog
+    Inventory sections (ADR 0026), which intend "any RBAC-bound user sees
+    every item regardless of curation status" — not "any authenticated user
+    sees every uncurated item in a public catalog".
     """
     from pipes.catalog.models import CatalogCurationItem
+
+    if require_binding_for_uncurated:
+        if curated_only or catalog is not None:
+            raise ValueError(
+                'require_binding_for_uncurated is only meaningful with curated_only=False and catalog=None'
+            )
+        curated_qs = get_visible_catalog_items(
+            user, kind, curated_only=True, require_approved_public=require_approved_public,
+        )
+        uncurated_qs = _get_visible_catalog_items_uncurated_binding_only(
+            user, kind, require_approved_public=require_approved_public,
+        )
+        return (curated_qs | uncurated_qs).distinct()
+
     base_qs = CatalogItem.objects.filter(entity__kind=kind)
     if curated_only:
         if catalog is not None:
@@ -125,13 +151,99 @@ def get_visible_catalog_items(user, kind, curated_only=True, catalog=None, requi
     return base_qs.filter(visible_q).distinct()
 
 
-def get_curation_chips(catalog_item):
-    """Return one dict per catalog this item belongs to, with that catalog's
-    curation status, ordered by catalog name."""
+def _get_visible_catalog_items_uncurated_binding_only(user, kind, require_approved_public=False):
+    """Internal helper for get_visible_catalog_items(require_binding_for_uncurated=True).
+
+    Returns UNCURATED (not curated-in-any-catalog) items of `kind` visible to
+    `user` via an actual RBAC binding — Catalog/CatalogGroup/CatalogUngroupedScope/
+    Entity — deliberately excluding the public-catalog-membership rule that
+    get_visible_catalog_items otherwise applies uniformly. Anonymous users have
+    no bindings, so this always returns an empty queryset for them.
+    """
     from pipes.catalog.models import CatalogCurationItem
+
+    base_qs = CatalogItem.objects.filter(entity__kind=kind).exclude(
+        curation_entries__status=CatalogCurationItem.Status.CURATED
+    ).distinct()
+    if require_approved_public:
+        base_qs = base_qs.filter(approved_public=True)
+
+    if not user.is_authenticated:
+        return base_qs.none()
+
+    if user.is_superuser:
+        return base_qs
+
+    from pipes.access.models import GroupResourceBinding, UserResourceBinding
+    from pipes.catalog.models import CatalogUngroupedScope
+
+    ct_catalog = ContentType.objects.get_for_model(Catalog)
+    ct_group = ContentType.objects.get_for_model(CatalogGroup)
+    ct_ungrouped = ContentType.objects.get_for_model(CatalogUngroupedScope)
+    ct_entity = ContentType.objects.get_for_model(Entity)
+
+    direct_catalog_ids = UserResourceBinding.objects.filter(
+        user=user, content_type=ct_catalog,
+    ).values_list('object_id', flat=True)
+
+    group_catalog_ids = GroupResourceBinding.objects.filter(
+        content_type=ct_catalog,
+        group__memberships__user=user,
+    ).values_list('object_id', flat=True)
+
+    catgroup_ids = GroupResourceBinding.objects.filter(
+        content_type=ct_group,
+        group__memberships__user=user,
+    ).values_list('object_id', flat=True)
+    catgroup_catalog_ids = CatalogGroup.objects.filter(
+        pk__in=catgroup_ids,
+    ).values_list('catalog_id', flat=True)
+
+    ungrouped_scope_ids = GroupResourceBinding.objects.filter(
+        content_type=ct_ungrouped,
+        group__memberships__user=user,
+    ).values_list('object_id', flat=True)
+    ungrouped_catalog_ids = CatalogUngroupedScope.objects.filter(
+        pk__in=ungrouped_scope_ids,
+    ).values_list('catalog_id', flat=True)
+
+    direct_entity_ids = UserResourceBinding.objects.filter(
+        user=user, content_type=ct_entity,
+    ).values_list('object_id', flat=True)
+
+    group_entity_ids = GroupResourceBinding.objects.filter(
+        content_type=ct_entity,
+        group__memberships__user=user,
+    ).values_list('object_id', flat=True)
+
+    visible_q = (
+        Q(catalogs__id__in=direct_catalog_ids) |
+        Q(catalogs__id__in=group_catalog_ids) |
+        Q(catalogs__id__in=catgroup_catalog_ids) |
+        Q(catalogs__id__in=ungrouped_catalog_ids) |
+        Q(entity__pk__in=direct_entity_ids) |
+        Q(entity__pk__in=group_entity_ids)
+    )
+    return base_qs.filter(visible_q).distinct()
+
+
+def get_curation_chips(catalog_item, user, visible_catalog_ids=None):
+    """Return one dict per catalog this item belongs to, with that catalog's
+    curation status, ordered by catalog name — restricted to catalogs `user`
+    can actually see (via get_visible_catalogs), so a private catalog's name
+    and curation status never leak to an anonymous visitor or an unbound
+    logged-in user (Finding #1, final review).
+
+    Pass `visible_catalog_ids` (an iterable/queryset of Catalog pks) to reuse
+    a single get_visible_catalogs(user) computation across many items in a
+    loop, instead of recomputing it per call.
+    """
+    from pipes.catalog.models import CatalogCurationItem
+    if visible_catalog_ids is None:
+        visible_catalog_ids = get_visible_catalogs(user).values_list('pk', flat=True)
     entries = (
         CatalogCurationItem.objects
-        .filter(item=catalog_item)
+        .filter(item=catalog_item, catalog_id__in=visible_catalog_ids)
         .select_related('catalog')
         .order_by('catalog__name')
     )
