@@ -560,10 +560,15 @@
 }
 
 .section-head h2 {
-    font-size: 1.15rem;
+    font-size: 1rem;
     font-weight: 600;
     color: #212529;
     margin: 0;
+}
+
+.k-table th,
+.k-table td {
+    font-size: 0.875rem;
 }
 
 hr.divider {
