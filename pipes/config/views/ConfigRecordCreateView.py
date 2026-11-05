@@ -192,7 +192,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
                 format=fmt,
                 family=family,
                 status=ConfigRecord.Status.DRAFT,
-                is_catalog=(section == 'catalog'),
+                is_catalog=False,
                 anchor=anchor_entity,
                 context_kind=context_kind or None,
                 created_by=request.user,
@@ -202,8 +202,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
             ctx['errors'] = [f'A config record named "{name}" already exists. Please choose a different name.']
             return render(request, 'config-record-create.html', ctx)
 
-        update_url_name = 'catalog_config_record_update' if section == 'catalog' else 'myspace_config_record_update'
-        update_url = reverse(update_url_name, kwargs={'pk': record.pk})
+        update_url = reverse('myspace_config_record_update', kwargs={'pk': record.pk})
         params = []
         if context_kind:
             params.append(f'kind={context_kind}')

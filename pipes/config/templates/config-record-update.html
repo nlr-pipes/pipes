@@ -9,9 +9,6 @@
       {% if section == 'myspace' %}
         <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
         <li class="breadcrumb-item"><a href="{% url 'myspace_config_record_list' %}">Configs</a></li>
-      {% elif section == 'catalog' %}
-        <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
-        <li class="breadcrumb-item"><a href="{% url 'catalog_config_record_list' %}">Configs</a></li>
       {% endif %}
       <li class="breadcrumb-item active" aria-current="page">{{ record.name }}</li>
     </ol>
@@ -25,11 +22,7 @@
 {% endblock extra_styles %}
 
 {% block left_sidebar %}
-  {% if section == 'catalog' %}
-    {% include "catalog-left-sidebar.html" %}
-  {% else %}
-    {% include "myspace-left-sidebar.html" %}
-  {% endif %}
+  {% include "myspace-left-sidebar.html" %}
 {% endblock left_sidebar %}
 
 {% block content %}
@@ -92,7 +85,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-          <form method="post" action="{% if section == 'catalog' %}{% url 'catalog_config_record_delete' record.pk %}{% else %}{% url 'myspace_config_record_delete' record.pk %}{% endif %}">
+          <form method="post" action="{% url 'myspace_config_record_delete' record.pk %}">
             {% csrf_token %}
             <button type="submit" class="btn btn-danger btn-sm"><i class="fa-solid fa-trash me-1"></i>Delete</button>
           </form>
@@ -221,7 +214,7 @@
                     {% if record.status == 'SUBMITTED' or not is_contributor %}disabled{% endif %}>
               <i class="fa-solid fa-floppy-disk me-1"></i>Save
             </button>
-            <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_list' %}{% else %}{% url 'myspace_config_record_list' %}{% endif %}"
+            <a href="{% url 'myspace_config_record_list' %}"
                class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center" style="height:40px; width:110px;">
               <i class="fa-solid fa-xmark me-1"></i>Cancel
             </a>

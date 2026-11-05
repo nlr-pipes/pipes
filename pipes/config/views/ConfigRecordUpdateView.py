@@ -70,8 +70,7 @@ def _ingest_catalog_items(validator, record, kind, family, user, catalog=None):
 
 
 def _update_url(section, pk):
-    name = 'catalog_config_record_update' if section == 'catalog' else 'myspace_config_record_update'
-    return reverse(name, kwargs={'pk': pk})
+    return reverse('myspace_config_record_update', kwargs={'pk': pk})
 
 
 def _resolve_context_kind(request, record):

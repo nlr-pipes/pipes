@@ -7,9 +7,6 @@
       {% if section == 'myspace' %}
         <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
         <li class="breadcrumb-item active" aria-current="page">Configs</li>
-      {% elif section == 'catalog' %}
-        <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
-        <li class="breadcrumb-item active" aria-current="page">Configs</li>
       {% else %}
         <li class="breadcrumb-item active" aria-current="page">Configs</li>
       {% endif %}
@@ -18,11 +15,7 @@
 {% endblock sub_nav %}
 
 {% block left_sidebar %}
-  {% if section == 'catalog' %}
-    {% include "catalog-left-sidebar.html" %}
-  {% else %}
-    {% include "myspace-left-sidebar.html" %}
-  {% endif %}
+  {% include "myspace-left-sidebar.html" %}
 {% endblock left_sidebar %}
 
 {% block content %}
@@ -46,11 +39,9 @@
       </div>
     </form>
     {% endif %}
-    {% if section != 'myspace' and section != 'catalog' %}
-    <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_create' %}{% else %}{% url 'myspace_config_record_create' %}{% endif %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
+    <a href="{% url 'myspace_config_record_create' %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
       <i class="fa-solid fa-plus me-1"></i>New Config
     </a>
-    {% endif %}
   </div>
 
   <div class="card border-0">
@@ -81,7 +72,7 @@
           {% for record in config_records %}
           <tr>
             <td class="ps-4 text-muted small">{{ record.effective_context_kind|default:"project"|kind_label:kind_labels_singular }}</td>
-            <td class="fw-medium"><a href="{% if section == 'catalog' %}{% url 'catalog_config_record_update' record.pk %}{% else %}{% url 'myspace_config_record_update' record.pk %}{% endif %}{% if record.effective_context_kind %}?kind={{ record.effective_context_kind }}{% if record.anchor %}&anchor={{ record.anchor.pk }}{% endif %}{% endif %}">{{ record.name }}</a></td>
+            <td class="fw-medium"><a href="{% url 'myspace_config_record_update' record.pk %}{% if record.effective_context_kind %}?kind={{ record.effective_context_kind }}{% if record.anchor %}&anchor={{ record.anchor.pk }}{% endif %}{% endif %}">{{ record.name }}</a></td>
             <td class="small text-muted">{{ record.family|default:"—" }}</td>
             <td><span class="badge bg-light text-dark border">{{ record.format }}</span></td>
             <td>
@@ -108,11 +99,9 @@
         <a href="." class="btn btn-outline-secondary">Clear search</a>
       {% else %}
         <p class="text-muted mb-3">No config records found.</p>
-        {% if section != 'myspace' and section != 'catalog' %}
-        <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_create' %}{% else %}{% url 'myspace_config_record_create' %}{% endif %}" class="btn" style="background-color:#0079C2;color:#fff;">
+        <a href="{% url 'myspace_config_record_create' %}" class="btn" style="background-color:#0079C2;color:#fff;">
           <i class="fa-solid fa-plus me-1"></i>Upload your first config
         </a>
-        {% endif %}
       {% endif %}
     </div>
     {% endif %}

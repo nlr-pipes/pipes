@@ -11,13 +11,11 @@ from pipes.config.views.ConfigRecordListView import _section_from_request
 
 
 def _update_url(section, pk):
-    name = 'catalog_config_record_update' if section == 'catalog' else 'myspace_config_record_update'
-    return reverse(name, kwargs={'pk': pk})
+    return reverse('myspace_config_record_update', kwargs={'pk': pk})
 
 
 def _list_url(section):
-    name = 'catalog_config_record_list' if section == 'catalog' else 'myspace_config_record_list'
-    return reverse(name)
+    return reverse('myspace_config_record_list')
 
 
 class ConfigRecordDeleteView(LoginRequiredMixin, View):

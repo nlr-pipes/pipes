@@ -1,7 +1,7 @@
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
-from django.urls import reverse
+from django.urls import reverse, NoReverseMatch
 
 from pipes.access.models import AccessRole, UserResourceBinding
 from pipes.config.models import ConfigRecord
@@ -65,3 +65,13 @@ class ConfigRecordListViewTest(TestCase):
         response = self.client.get(reverse('myspace_config_record_list'))
         self.assertEqual(response.status_code, 302)
         self.assertIn('/account/login/', response['Location'])
+
+
+class CatalogConfigRoutesRetiredTests(TestCase):
+    def test_catalog_config_record_list_url_no_longer_resolves(self):
+        with self.assertRaises(NoReverseMatch):
+            reverse('catalog_config_record_list')
+
+    def test_catalog_config_record_create_url_no_longer_resolves(self):
+        with self.assertRaises(NoReverseMatch):
+            reverse('catalog_config_record_create')

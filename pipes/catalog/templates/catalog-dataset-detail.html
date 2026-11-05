@@ -193,7 +193,7 @@
             {% for cfg in source_configs %}
             <div class="d-flex justify-content-between align-items-start mb-2">
               <div>
-                <p class="mb-0 fw-medium"><a href="{% url 'catalog_config_record_update' cfg.pk %}?kind={{ cfg.context_kind }}">{{ cfg.name }}</a></p>
+                <p class="mb-0 fw-medium"><a href="{% url 'myspace_config_record_update' cfg.pk %}?kind={{ cfg.context_kind }}">{{ cfg.name }}</a></p>
                 <p class="text-muted mb-0">{{ cfg.format }}
                   &middot;
                   {% if cfg.status == 'SUBMITTED' %}
@@ -205,7 +205,7 @@
                   {% endif %}
                 </p>
               </div>
-              <a href="{% url 'catalog_config_record_update' cfg.pk %}?kind={{ cfg.context_kind }}" class="btn btn-sm btn-outline-secondary ms-2" title="View config">
+              <a href="{% url 'myspace_config_record_update' cfg.pk %}?kind={{ cfg.context_kind }}" class="btn btn-sm btn-outline-secondary ms-2" title="View config">
                 <i class="fa-solid fa-arrow-up-right-from-square"></i>
               </a>
             </div>
