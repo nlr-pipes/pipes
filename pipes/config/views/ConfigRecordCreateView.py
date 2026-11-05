@@ -1,12 +1,12 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import IntegrityError
 from django.shortcuts import render, redirect
-from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.config.models import ConfigRecord
 from pipes.config.views.ConfigRecordListView import _section_from_request
+from pipes.config.views.ConfigRecordUpdateView import _list_url, _update_url
 from pipes.domain.models import Entity
 from pipes.family.models import FamilyKind
 
@@ -95,6 +95,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
             'anchor_entity': anchor_entity,
             'context_kind': context_kind,
             'anchor_ancestors': anchor_ancestors,
+            'list_url': _list_url(section),
         }
         return render(request, 'config-record-create.html', ctx)
 
@@ -174,6 +175,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
             'anchor_entity': anchor_entity,
             'context_kind': context_kind,
             'anchor_ancestors': anchor_ancestors,
+            'list_url': _list_url(section),
         }
 
         if not name:
@@ -202,7 +204,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
             ctx['errors'] = [f'A config record named "{name}" already exists. Please choose a different name.']
             return render(request, 'config-record-create.html', ctx)
 
-        update_url = reverse('myspace_config_record_update', kwargs={'pk': record.pk})
+        update_url = _update_url(section, record.pk)
         params = []
         if context_kind:
             params.append(f'kind={context_kind}')

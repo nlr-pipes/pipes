@@ -8,7 +8,13 @@
     <ol class="breadcrumb mb-0 small">
       {% if section == 'myspace' %}
         <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-        <li class="breadcrumb-item"><a href="{% url 'myspace_config_record_list' %}">Configs</a></li>
+        <li class="breadcrumb-item"><a href="{{ list_url }}">Configs</a></li>
+      {% elif section == 'catalog_model' %}
+        <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
+        <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.catalog_model|default:"Models" }}</a></li>
+      {% elif section == 'catalog_dataset' %}
+        <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
+        <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.catalog_dataset|default:"Datasets" }}</a></li>
       {% endif %}
       <li class="breadcrumb-item active" aria-current="page">{{ record.name }}</li>
     </ol>
@@ -22,7 +28,11 @@
 {% endblock extra_styles %}
 
 {% block left_sidebar %}
-  {% include "myspace-left-sidebar.html" %}
+  {% if section == 'catalog_model' or section == 'catalog_dataset' %}
+    {% include "catalog-left-sidebar.html" %}
+  {% else %}
+    {% include "myspace-left-sidebar.html" %}
+  {% endif %}
 {% endblock left_sidebar %}
 
 {% block content %}
@@ -44,7 +54,7 @@
     </div>
     <div class="d-flex gap-2 align-items-center">
       <a href="#" class="btn btn-sm btn-outline-secondary" style="font-size:0.82rem;"
-         onclick="history.length > 1 ? history.back() : location.href='{% url 'myspace_config_record_list' %}'; return false;">
+         onclick="history.length > 1 ? history.back() : location.href='{{ list_url }}'; return false;">
         <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Back
       </a>
       {% if linked_entity %}
@@ -85,7 +95,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-          <form method="post" action="{% url 'myspace_config_record_delete' record.pk %}">
+          <form method="post" action="{{ delete_url }}">
             {% csrf_token %}
             <button type="submit" class="btn btn-danger btn-sm"><i class="fa-solid fa-trash me-1"></i>Delete</button>
           </form>
@@ -214,7 +224,7 @@
                     {% if record.status == 'SUBMITTED' or not is_contributor %}disabled{% endif %}>
               <i class="fa-solid fa-floppy-disk me-1"></i>Save
             </button>
-            <a href="{% url 'myspace_config_record_list' %}"
+            <a href="{{ list_url }}"
                class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center" style="height:40px; width:110px;">
               <i class="fa-solid fa-xmark me-1"></i>Cancel
             </a>

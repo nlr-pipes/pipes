@@ -66,7 +66,7 @@
             <i class="fa-solid fa-table-cells"></i>
           </a>
         </div>
-        <a href="{% url 'myspace_config_record_create' %}?kind=catalog_model"
+        <a href="{% url 'catalog_model_config_record_create' %}?kind=catalog_model"
            class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
           <i class="fa-solid fa-plus me-1"></i>{{ kind_labels.catalog_model|default:"Models" }}
         </a>
@@ -111,7 +111,7 @@
               </td>
               {% if forloop.first %}
               <td rowspan="{{ flight.model_names|length }}">
-                <a href="{% url 'myspace_config_record_update' flight.config.pk %}">{{ flight.config.name }}</a>
+                <a href="{% url 'catalog_model_config_record_update' flight.config.pk %}">{{ flight.config.name }}</a>
               </td>
               <td rowspan="{{ flight.model_names|length }}">
                 <span class="badge-pill">{{ flight.config.get_status_display }}</span>
@@ -120,7 +120,7 @@
               <td rowspan="{{ flight.model_names|length }}">{{ flight.config.created_by }}</td>
               <td rowspan="{{ flight.model_names|length }}" class="text-muted">{{ flight.config.created_at|date:"Y-m-d" }}</td>
               <td rowspan="{{ flight.model_names|length }}">
-                {% if flight.can_edit %}<a href="{% url 'myspace_config_record_update' flight.config.pk %}">Edit / Submit →</a>{% endif %}
+                {% if flight.can_edit %}<a href="{% url 'catalog_model_config_record_update' flight.config.pk %}">Edit / Submit →</a>{% endif %}
               </td>
               {% endif %}
             </tr>
@@ -135,7 +135,7 @@
 
     <div class="section-head">
       <i class="fa-solid fa-boxes-stacked"></i>
-      <h2>Inventory</h2>
+      <h2>Model Inventory</h2>
     </div>
     <hr class="divider">
 
@@ -149,7 +149,6 @@
             <tr>
               <th>Name</th>
               <th>Type</th>
-              <th>Description</th>
               <th>Public</th>
               <th>Catalogs &amp; Curation Status</th>
               <th>Created</th>
@@ -178,7 +177,6 @@
                   </span>
                 {% else %}—{% endif %}
               </td>
-              <td class="text-muted">{{ meta.description|to_display_text|default:"—"|truncatechars:80 }}</td>
               <td>
                 {% if entry.approved_public %}<span class="badge-pill badge-public">Approved public</span>{% else %}—{% endif %}
               </td>

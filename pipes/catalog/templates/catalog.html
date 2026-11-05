@@ -208,13 +208,13 @@
         <div class="col-lg-6">
           <div class="card h-100 shadow-sm border-0">
             <div class="card-body p-4">
-              <a href="{% url 'myspace_config_record_create' %}?kind=catalog_model" class="text-decoration-none">
+              <a href="{% url 'catalog_model_config_record_create' %}?kind=catalog_model" class="text-decoration-none">
                 <div class="catalog-option-icon mb-4">
                   <i class="fa-solid fa-cube"></i>
                 </div>
               </a>
               <h3 class="h4 mb-3">
-                <a href="{% url 'myspace_config_record_create' %}?kind=catalog_model" class="text-decoration-none text-dark">
+                <a href="{% url 'catalog_model_config_record_create' %}?kind=catalog_model" class="text-decoration-none text-dark">
                   {{ kind_labels.catalog_model|default:"Models" }} from Config
                 </a>
               </h3>
@@ -222,7 +222,7 @@
                 Define one or more catalog {{ kind_labels.catalog_model|default:"models" }} in a TOML, JSON, or YAML config file and submit them directly to the catalog.
               </p>
               <div class="pt-3 border-top">
-                <a href="{% url 'myspace_config_record_create' %}?kind=catalog_model" class="catalog-action-link text-primary fw-semibold text-decoration-none">
+                <a href="{% url 'catalog_model_config_record_create' %}?kind=catalog_model" class="catalog-action-link text-primary fw-semibold text-decoration-none">
                   <i class="fa-solid fa-upload"></i>
                   Add Catalog {{ kind_labels_singular.catalog_model|default:"Model" }}
                   <i class="fa-solid fa-arrow-right"></i>
@@ -235,13 +235,13 @@
         <div class="col-lg-6">
           <div class="card h-100 shadow-sm border-0">
             <div class="card-body p-4">
-              <a href="{% url 'myspace_config_record_create' %}?kind=catalog_dataset" class="text-decoration-none">
+              <a href="{% url 'catalog_dataset_config_record_create' %}?kind=catalog_dataset" class="text-decoration-none">
                 <div class="catalog-option-icon catalog-option-icon-dataset mb-4">
                   <i class="fa-solid fa-database"></i>
                 </div>
               </a>
               <h3 class="h4 mb-3">
-                <a href="{% url 'myspace_config_record_create' %}?kind=catalog_dataset" class="text-decoration-none text-dark">
+                <a href="{% url 'catalog_dataset_config_record_create' %}?kind=catalog_dataset" class="text-decoration-none text-dark">
                   {{ kind_labels.catalog_dataset|default:"Datasets" }} from Config
                 </a>
               </h3>
@@ -249,7 +249,7 @@
                 Define one or more catalog {{ kind_labels.catalog_dataset|default:"datasets" }} in a TOML, JSON, or YAML config file and submit them directly to the catalog.
               </p>
               <div class="pt-3 border-top">
-                <a href="{% url 'myspace_config_record_create' %}?kind=catalog_dataset" class="catalog-action-link text-primary fw-semibold text-decoration-none">
+                <a href="{% url 'catalog_dataset_config_record_create' %}?kind=catalog_dataset" class="catalog-action-link text-primary fw-semibold text-decoration-none">
                   <i class="fa-solid fa-upload"></i>
                   Add Catalog {{ kind_labels_singular.catalog_dataset|default:"Dataset" }}
                   <i class="fa-solid fa-arrow-right"></i>

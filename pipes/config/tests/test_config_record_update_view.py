@@ -117,6 +117,28 @@ class ConfigRecordUpdateViewPostTest(TestCase):
         self.assertEqual(self.record.status, ConfigRecord.Status.SUBMITTED)
         self.assertIn('overview', response['Location'])
 
+    def test_resubmitting_an_already_submitted_config_does_not_create_duplicate_entities(self):
+        """A browser-back then re-submit (or any replayed submit POST) on an
+        already-SUBMITTED record must be a no-op, not re-run ingestion."""
+        self.client.post(self.url, {
+            'action': 'validate', 'name': 'upd-cfg', 'format': 'TOML', 'content': TOML_FIXTURE,
+        })
+        self.client.post(self.url, {
+            'action': 'submit', 'name': 'upd-cfg', 'format': 'TOML', 'content': TOML_FIXTURE,
+        })
+        self.record.refresh_from_db()
+        self.assertEqual(self.record.status, ConfigRecord.Status.SUBMITTED)
+        entity_count_after_first_submit = self.record.entities.count()
+        self.assertGreater(entity_count_after_first_submit, 0)
+
+        response = self.client.post(self.url, {
+            'action': 'submit', 'name': 'upd-cfg', 'format': 'TOML', 'content': TOML_FIXTURE,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.record.refresh_from_db()
+        self.assertEqual(self.record.status, ConfigRecord.Status.SUBMITTED)
+        self.assertEqual(self.record.entities.count(), entity_count_after_first_submit)
+
 
 class ConfigRecordUpdateViewContextBannerTest(TestCase):
 

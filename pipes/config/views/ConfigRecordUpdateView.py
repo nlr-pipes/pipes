@@ -70,7 +70,27 @@ def _ingest_catalog_items(validator, record, kind, family, user, catalog=None):
 
 
 def _update_url(section, pk):
-    return reverse('myspace_config_record_update', kwargs={'pk': pk})
+    url_name = {
+        'catalog_model': 'catalog_model_config_record_update',
+        'catalog_dataset': 'catalog_dataset_config_record_update',
+    }.get(section, 'myspace_config_record_update')
+    return reverse(url_name, kwargs={'pk': pk})
+
+
+def _list_url(section):
+    url_name = {
+        'catalog_model': 'catalog_model_list',
+        'catalog_dataset': 'catalog_dataset_list',
+    }.get(section, 'myspace_config_record_list')
+    return reverse(url_name)
+
+
+def _delete_url(section, pk):
+    url_name = {
+        'catalog_model': 'catalog_model_config_record_delete',
+        'catalog_dataset': 'catalog_dataset_config_record_delete',
+    }.get(section, 'myspace_config_record_delete')
+    return reverse(url_name, kwargs={'pk': pk})
 
 
 def _resolve_context_kind(request, record):
@@ -164,6 +184,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             'anchor_entity': anchor_entity,
             'is_contributor': is_contributor,
             'is_admin': is_admin,
+            'list_url': _list_url(section),
+            'delete_url': _delete_url(section, record.pk),
         }
         if record.status == ConfigRecord.Status.SUBMITTED:
             ctx['linked_entity'] = record.entities.filter(kind='project').first()
@@ -210,6 +232,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             'anchor_entity': anchor_entity,
             'is_contributor': is_contributor,
             'is_admin': is_admin,
+            'list_url': _list_url(section),
+            'delete_url': _delete_url(section, record.pk),
         }
         ctx.update(_comments_context(record, request.user))
 
@@ -335,6 +359,10 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                 return render(request, 'config-record-update.html', ctx)
 
         # Submit
+        if record.status == ConfigRecord.Status.SUBMITTED:
+            messages.info(request, f'"{record.name}" has already been submitted.')
+            return redirect(_update_url(section, record.pk))
+
         if not content:
             ctx['errors'] = ['Configuration content is required.']
             ctx.update(collaborators_context(request, record,
@@ -377,7 +405,7 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             ))
             return render(request, 'config-record-update.html', ctx)
 
-        if record.status not in (ConfigRecord.Status.VALIDATED, ConfigRecord.Status.SUBMITTED):
+        if record.status != ConfigRecord.Status.VALIDATED:
             ctx['errors'] = ['Please save and validate the config before submitting.']
             ctx.update(collaborators_context(request, record,
                 add_url_name='config_record_access_group_add',
@@ -848,7 +876,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                 total = len(entity_pks)
                 kind_label = 'model' if context_kind == 'catalog_model' else 'dataset'
                 messages.success(request, f'Config submitted and {total} catalog {kind_label}{"" if total == 1 else "s"} published.')
-                return redirect(reverse('catalog'))
+                list_url_name = 'catalog_model_list' if context_kind == 'catalog_model' else 'catalog_dataset_list'
+                return redirect(reverse(list_url_name))
 
             except IntegrityError:
                 ctx['errors'] = [f'A catalog item with that name already exists.']
