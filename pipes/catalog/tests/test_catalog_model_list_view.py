@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from pipes.access.models import AccessRole, UserResourceBinding
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
+from pipes.config.models import ConfigRecord
 from pipes.domain.models import Entity, EntityVersion
 
 
@@ -146,3 +147,129 @@ class CatalogModelListViewTest(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(self.url + '?view=table')
         self.assertEqual(response.context["view_mode"], "list")
+
+
+class CatalogModelListConfigsInFlightTests(TestCase):
+    def setUp(self):
+        self.url = reverse('catalog_model_list')
+        self.contributor_role = make_role('Contributor', 2)
+        self.viewer_role = make_role('Viewer', 1)
+        self.user = User.objects.create_user(username='flight_user', password='pass')
+
+    def _bind(self, user, record, role):
+        ct = ContentType.objects.get_for_model(ConfigRecord)
+        UserResourceBinding.objects.create(user=user, content_type=ct, object_id=record.pk, role=role)
+
+    def test_draft_config_appears_in_configs_in_flight(self):
+        record = ConfigRecord.objects.create(
+            name='wind-draft', data='{"catalog_models": [{"name": "Wind 2030"}]}',
+            format='JSON', family='default', is_catalog=True,
+            context_kind='catalog_model', status=ConfigRecord.Status.DRAFT,
+        )
+        self._bind(self.user, record, self.contributor_role)
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        flight = response.context['configs_in_flight']
+        self.assertEqual(len(flight), 1)
+        self.assertEqual(flight[0]['config'].pk, record.pk)
+        self.assertEqual(flight[0]['model_names'], ['Wind 2030'])
+        self.assertTrue(flight[0]['can_edit'])
+
+    def test_submitted_config_does_not_appear(self):
+        record = ConfigRecord.objects.create(
+            name='wind-submitted', data='{}', format='JSON', family='default',
+            is_catalog=True, context_kind='catalog_model', status=ConfigRecord.Status.SUBMITTED,
+        )
+        self._bind(self.user, record, self.contributor_role)
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertEqual(list(response.context['configs_in_flight']), [])
+
+    def test_dataset_context_kind_does_not_appear_on_model_page(self):
+        record = ConfigRecord.objects.create(
+            name='dataset-draft', data='{}', format='JSON', family='default',
+            is_catalog=True, context_kind='catalog_dataset', status=ConfigRecord.Status.DRAFT,
+        )
+        self._bind(self.user, record, self.contributor_role)
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertEqual(list(response.context['configs_in_flight']), [])
+
+    def test_unbound_user_does_not_see_others_draft(self):
+        other = User.objects.create_user(username='owner2', password='pass')
+        record = ConfigRecord.objects.create(
+            name='private-draft', data='{}', format='JSON', family='default',
+            is_catalog=True, context_kind='catalog_model', status=ConfigRecord.Status.DRAFT,
+        )
+        self._bind(other, record, self.contributor_role)
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertEqual(list(response.context['configs_in_flight']), [])
+
+    def test_viewer_role_cannot_edit(self):
+        record = ConfigRecord.objects.create(
+            name='viewer-draft', data='{}', format='JSON', family='default',
+            is_catalog=True, context_kind='catalog_model', status=ConfigRecord.Status.DRAFT,
+        )
+        self._bind(self.user, record, self.viewer_role)
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertFalse(response.context['configs_in_flight'][0]['can_edit'])
+
+    def test_unparseable_config_falls_back_to_record_name_without_erroring(self):
+        record = ConfigRecord.objects.create(
+            name='broken-draft', data='{not valid', format='JSON', family='default',
+            is_catalog=True, context_kind='catalog_model', status=ConfigRecord.Status.DRAFT,
+        )
+        self._bind(self.user, record, self.contributor_role)
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        flight = response.context['configs_in_flight'][0]
+        self.assertEqual(flight['model_names'], ['broken-draft'])
+        self.assertTrue(flight['parse_failed'])
+
+    def test_empty_draft_is_not_flagged_as_parse_failure(self):
+        record = ConfigRecord.objects.create(
+            name='empty-draft', data='{}', format='JSON', family='default',
+            is_catalog=True, context_kind='catalog_model', status=ConfigRecord.Status.DRAFT,
+        )
+        self._bind(self.user, record, self.contributor_role)
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        flight = response.context['configs_in_flight'][0]
+        self.assertEqual(flight['model_names'], ['empty-draft'])
+        self.assertFalse(flight['parse_failed'])
+
+    def test_duplicate_model_name_across_two_configs_yields_two_entries(self):
+        """Rowspan grouping is per-ConfigRecord, not per-name: two distinct
+        ConfigRecords that happen to contain the same model name must each
+        produce their own entry in configs_in_flight, not be merged."""
+        record1 = ConfigRecord.objects.create(
+            name='config-a', data='{"catalog_models": [{"name": "Same Name"}]}',
+            format='JSON', family='default', is_catalog=True,
+            context_kind='catalog_model', status=ConfigRecord.Status.DRAFT,
+        )
+        record2 = ConfigRecord.objects.create(
+            name='config-b', data='{"catalog_models": [{"name": "Same Name"}]}',
+            format='JSON', family='default', is_catalog=True,
+            context_kind='catalog_model', status=ConfigRecord.Status.DRAFT,
+        )
+        self._bind(self.user, record1, self.contributor_role)
+        self._bind(self.user, record2, self.contributor_role)
+        self.client.force_login(self.user)
+        response = self.client.get(self.url)
+        flight = response.context['configs_in_flight']
+        self.assertEqual(len(flight), 2)
+        pks = {entry['config'].pk for entry in flight}
+        self.assertEqual(pks, {record1.pk, record2.pk})
+        self.assertTrue(all(entry['model_names'] == ['Same Name'] for entry in flight))
+
+    def test_anonymous_user_gets_empty_configs_in_flight_without_error(self):
+        ConfigRecord.objects.create(
+            name='anon-draft', data='{}', format='JSON', family='default',
+            is_catalog=True, context_kind='catalog_model', status=ConfigRecord.Status.DRAFT,
+        )
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context['configs_in_flight']), [])
