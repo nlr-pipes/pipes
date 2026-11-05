@@ -1,7 +1,7 @@
 # ADR 0005 — Config and Diagram Intake
 
 **Date:** 2026-05-12
-**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11, 2026-06-15, 2026-06-18, 2026-06-23, 2026-07-02, 2026-07-31, 2026-08-03
+**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11, 2026-06-15, 2026-06-18, 2026-06-23, 2026-07-02, 2026-07-31, 2026-08-03, 2026-11-05
 **Status:** Accepted
 
 ---
@@ -411,9 +411,16 @@ GET  /myspace/configs/create/      → Create page — name/format/content only 
 POST /myspace/configs/create/      → Create ConfigRecord, redirect to update view
 GET  /myspace/configs/<id>/        → Update page — full editor (ConfigRecordUpdateView)
 POST /myspace/configs/<id>/        → Save (action=save), Validate (action=validate), or Submit (action=submit)
-GET  /catalog/configs/             → Catalog ConfigRecord listing
-GET  /catalog/configs/create/      → Catalog create page
-GET  /catalog/configs/<id>/        → Catalog update page
+```
+
+There is no standalone catalog-section config list/create/update route — config creation and
+editing for catalog-bound records (`catalog_model`/`catalog_dataset` context kinds) goes through
+the same `myspace_config_record_create`/`_update` routes above, via `?kind=catalog_model` or
+`?kind=catalog_dataset`. The catalog model/dataset list pages (`/catalog/models/`,
+`/catalog/datasets/`) surface these records inline in a "Configs in Flight" section rather than
+linking to a separate catalog-section page (ADR 0026).
+
+```
 
 # REST API
 POST /api/config/submit/             → Save + validate + create entities (atomic)

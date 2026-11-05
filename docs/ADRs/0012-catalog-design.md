@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3)
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05
 **Status:** Accepted
 
 ---
@@ -435,8 +435,11 @@ action is triggered from a confirmation modal on `catalog-detail.html` (Actions 
 `catalog-left-sidebar.html` sections:
 - **My Catalog** — Catalogs (→ `catalog_list`)
 - **My Items** — Models (→ `catalog_model_list`); Datasets (→ `catalog_dataset_list`)
-- **My Sources** — Configs (→ `catalog_config_record_list`)
 - **Settings** — Access Groups (→ `catalog_access_group_list`), Access Roles (→ `catalog_access_role_list`)
+
+There is no "Sources" entry — `catalog_model_list`/`catalog_dataset_list` each render a "Configs
+in Flight" section inline (ADR 0026), so there is no separate catalog-section config list page to
+link to.
 
 ### 15. Catalog Access Roles Page (`/catalog/roles/`)
 
@@ -514,10 +517,12 @@ GET       /catalog/models/                     → CatalogModelListView (?type= 
 GET       /catalog/models/<pk>/                → CatalogModelDetailView                  (catalog_model_detail)
 GET       /catalog/datasets/                   → CatalogDatasetListView (?format= filter) (catalog_dataset_list)
 GET       /catalog/datasets/<pk>/              → CatalogDatasetDetailView                (catalog_dataset_detail)
-GET       /catalog/configs/                    → Catalog ConfigRecord listing
-GET       /catalog/configs/create/             → Catalog config create (?kind=catalog_model|catalog_dataset)
-GET       /catalog/configs/<id>/               → Catalog config update/submit
 ```
+
+There is no standalone `/catalog/configs/*` route — config creation/editing for catalog-bound
+records goes through `myspace_config_record_create`/`_update` (`?kind=catalog_model|catalog_dataset`),
+and `catalog_model_list`/`catalog_dataset_list` surface those records inline in a "Configs in
+Flight" section (ADR 0026).
 
 ### 19. Catalog Comments
 
