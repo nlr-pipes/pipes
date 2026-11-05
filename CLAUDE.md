@@ -70,8 +70,9 @@ pipes/
 │   │   ├── tests/              # test_backends.py, test_tools.py, test_consumer.py
 │   │   ├── tools/              # myspace.py, catalog.py, docs.py, config.py
 │   │   └── urls.py             # HTTP URL patterns
-│   ├── catalog/                # Catalog/CatalogGroup/CatalogItem/CatalogCurationItem models; curation workflow + collaborator mgmt (see ADRs 0012, 0016, 0019-0025)
+│   ├── catalog/                # Catalog/CatalogGroup/CatalogItem/CatalogCurationItem models; curation workflow + collaborator mgmt (see ADRs 0012, 0016, 0019-0026)
 │   │   ├── apis/               # Read-only catalog REST endpoints (ADR 0019)
+│   │   ├── config_intake.py    # extract_model_names() — parses ConfigRecord content for Configs-in-Flight (ADR 0026)
 │   │   └── serializers.py      # DRF serializers for catalog API
 │   ├── comments/               # Generic Comment model; CommentPanelMixin + base Add/Edit/Delete views, shared across config/catalog
 │   │   ├── migrations/         # 0001_initial, 0002_comment_updated_at
