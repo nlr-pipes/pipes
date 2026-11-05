@@ -5,7 +5,9 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.catalog.utils import get_user_role_on_catalog_item, get_visible_catalog_items
-from pipes.family.common.metadata_form import apply_metadata_form_submission, build_metadata_form_fields
+from pipes.family.common.metadata_form import (
+    apply_metadata_form_submission, build_metadata_form_fields, validate_required_non_empty_fields,
+)
 from pipes.family.common.validators import BaseValidator
 from pipes.family.utils import get_catalog_schema_class
 
@@ -33,7 +35,7 @@ class CatalogItemEditView(LoginRequiredMixin, View):
     def _resolve(self, request, pk, kind):
         qs = get_visible_catalog_items(request.user, kind, curated_only=False)
         entry = get_object_or_404(
-            qs.select_related('entity', 'entity_version', 'created_by')
+            qs.select_related('entity', 'entity_version', 'created_by', 'entity_version__updated_by')
             .prefetch_related('catalog_groups', 'catalogs'),
             pk=pk,
         )
@@ -87,15 +89,18 @@ class CatalogItemEditView(LoginRequiredMixin, View):
         # errors are formatted exactly like everywhere else in the app.
         edit_validator_class = type('_CatalogItemEditValidator', (BaseValidator,), {'SCHEMA_CLASS': schema_class})
         validator = edit_validator_class(new_metadata)
-        if not validator.validate():
+        non_empty_errors = validate_required_non_empty_fields(new_metadata, schema_class)
+        if not validator.validate() or non_empty_errors:
+            errors = validator.errors + non_empty_errors
             return render(
                 request, 'catalog-item-edit.html',
-                self._context(entry, kind, error='; '.join(validator.errors)),
+                self._context(entry, kind, error='; '.join(errors)),
                 status=200,
             )
 
         ev = entry.entity_version
         ev.metadata = new_metadata
-        ev.save(update_fields=['metadata'])
+        ev.updated_by = request.user
+        ev.save(update_fields=['metadata', 'updated_at', 'updated_by'])
 
         return redirect(reverse(DETAIL_URL_NAMES[kind], kwargs={'pk': entry.pk}))

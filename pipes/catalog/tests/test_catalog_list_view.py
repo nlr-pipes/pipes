@@ -32,8 +32,9 @@ def make_catalog_item(catalog, user=None, name=None):
 def set_curation(catalog, item, status='curated', approved_public=False):
     from pipes.catalog.models import CatalogCurationItem
     CatalogCurationItem.objects.update_or_create(
-        catalog=catalog, item=item, defaults={'status': status, 'approved_public': approved_public},
+        catalog=catalog, item=item, defaults={'status': status},
     )
+    CatalogItem.objects.filter(pk=item.pk).update(approved_public=approved_public)
 
 
 class CatalogListViewTest(TestCase):

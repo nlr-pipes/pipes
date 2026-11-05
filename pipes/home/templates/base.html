@@ -223,7 +223,7 @@
     <!-- Footer -->
     <footer class="gov-site-footer">
       <div class="footer-top-links">
-        <div class="container">
+        <div class="{% if request.user.is_authenticated %}container-fluid{% else %}container{% endif %}">
           <div class="row">
             <div class="col">
               <ul class="footer-top-links-list">
@@ -235,7 +235,7 @@
         </div>
       </div>
       <div class="footer-top">
-        <div class="container">
+        <div class="{% if request.user.is_authenticated %}container-fluid{% else %}container{% endif %}">
           <div class="row">
             <div id="Footer_T3D11F99E001_Col00" class="col-12 col-lg-5 sf_colsIn">
               <div>
@@ -258,7 +258,7 @@
       </div>
 
       <div class="footer-bottom">
-        <div class="container">
+        <div class="{% if request.user.is_authenticated %}container-fluid{% else %}container{% endif %}">
           <div class="row">
             <div id="Footer_T3D11F99E001_Col02" class="col-md-4 col-lg-5 sf_colsIn">
               <a href="https://www.nlr.gov/webmaster" target="_blank" rel="noopener noreferrer">Contact Us</a>

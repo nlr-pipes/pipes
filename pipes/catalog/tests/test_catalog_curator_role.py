@@ -317,7 +317,9 @@ class CatalogItemCurateViewMetadataTest(TestCase):
         self.ev = EntityVersion.objects.create(
             entity=e, version=1, is_current=True,
             metadata={'name': 'm2', 'catalog_schema': 'default_catalog_model', 'type': 'Capacity Expansion',
-                      'description': 'old desc', 'requirements': {}, 'other': {}},
+                      'description': 'old desc', 'requirements': {}, 'other': {},
+                      'authors': [{'first_name': 'A', 'last_name': 'Author', 'email': 'a@example.com',
+                                   'organization': 'NLR'}]},
         )
         self.item = CatalogItem.objects.create(entity=e, entity_version=self.ev, created_by=self.admin_user)
         self.catalog.items.add(self.item)

@@ -26,38 +26,39 @@
 {% block content %}
 <div class="container-fluid px-4 my-4">
 
-  {# Page header #}
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div class="d-flex align-items-center gap-3">
-      <div class="catalog-card-avatar flex-shrink-0">
-        <i class="fa-solid fa-layer-group"></i>
-      </div>
-      <div>
-        <div class="d-flex align-items-center gap-2 mb-1">
-          <h4 class="mb-0 fw-semibold">{{ catalog.name }}</h4>
-          {% if catalog.is_public %}
-            <span class="catalog-public-badge">Public</span>
-          {% else %}
-            <span class="badge bg-secondary" style="font-size:0.7rem;">Private</span>
+  <div class="row g-4 mb-0">
+    <div class="col-lg-8">
+      <div class="d-flex align-items-center gap-3">
+        <div class="catalog-card-avatar flex-shrink-0">
+          <i class="fa-solid fa-layer-group"></i>
+        </div>
+        <div style="min-width:0;">
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <h4 class="mb-0 fw-semibold">{{ catalog.name }}</h4>
+            {% if catalog.is_public %}
+              <span class="catalog-public-badge">Public</span>
+            {% else %}
+              <span class="badge bg-secondary" style="font-size:0.7rem;">Private</span>
+            {% endif %}
+          </div>
+          {% if catalog.description %}
+            <p class="text-muted small mb-0">{{ catalog.description }}</p>
           {% endif %}
         </div>
-        {% if catalog.description %}
-          <p class="text-muted small mb-0">{{ catalog.description }}</p>
-        {% endif %}
       </div>
     </div>
-    <div class="d-flex align-items-center gap-2">
-      <a href="{% url 'catalog_browse' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
+    <div class="col-lg-4 d-flex align-items-start justify-content-end gap-2">
+      <a href="{% url 'catalog_browse' catalog.pk %}" class="btn btn-sm text-nowrap" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
         <i class="fa-solid fa-eye me-1 fa-sm"></i>Browse
       </a>
       {% if is_curator %}
-      <a href="{% url 'catalog_curation' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
+      <a href="{% url 'catalog_curation' catalog.pk %}" class="btn btn-sm text-nowrap" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
         <i class="fa-solid fa-list-check me-1 fa-sm"></i>Curation
       </a>
       {% endif %}
       {% if is_admin %}
       <div class="dropdown">
-        <button class="btn btn-sm dropdown-toggle" type="button"
+        <button class="btn btn-sm dropdown-toggle text-nowrap" type="button"
                 style="background-color:#0079C2;color:#fff;"
                 data-bs-toggle="dropdown" aria-expanded="false">
           <i class="fa-solid fa-gear me-1 fa-sm"></i>Actions
@@ -88,10 +89,17 @@
     </div>
   </div>
 
+  <div class="mb-4"></div>
+
   <div class="row g-4">
 
     {# Left column #}
     <div class="col-lg-8">
+
+      {% if is_admin %}
+      <form method="post" action="{% url 'catalog_update' catalog.pk %}" id="catalog-edit-form">
+        {% csrf_token %}
+      {% endif %}
 
       {# Catalog Info #}
       <div class="card border-0 shadow-sm mb-4">
@@ -101,18 +109,32 @@
         <div class="card-body p-0">
           <table class="table table-bordered mb-0 k-detail-table">
             <colgroup><col style="width:160px"><col></colgroup>
-            <tr><td class="text-muted">Name</td><td>{{ catalog.name }}</td></tr>
-            <tr><td class="text-muted">Description</td><td>{{ catalog.description|default:"—" }}</td></tr>
+            <tr>
+              <td class="text-muted">Name</td>
+              <td>
+                {% if is_admin %}
+                <input type="text" class="form-control form-control-sm" name="name" id="catalog-name-input" value="{{ catalog.name }}" required>
+                {% else %}
+                {{ catalog.name }}
+                {% endif %}
+              </td>
+            </tr>
+            <tr>
+              <td class="text-muted">Description</td>
+              <td>
+                {% if is_admin %}
+                <textarea class="form-control form-control-sm" name="description" id="catalog-description-input" rows="2">{{ catalog.description }}</textarea>
+                {% else %}
+                {{ catalog.description|default:"—" }}
+                {% endif %}
+              </td>
+            </tr>
             <tr><td class="text-muted">Visibility</td><td>{% if catalog.is_public %}<span class="catalog-public-badge">Public</span>{% else %}<span class="badge bg-secondary" style="font-size:0.7rem;">Private</span>{% endif %}</td></tr>
           </table>
         </div>
       </div>
 
       {% if is_admin %}
-      <form method="post" action="{% url 'catalog_update' catalog.pk %}" id="catalog-edit-form">
-        {% csrf_token %}
-        <input type="hidden" name="name" value="{{ catalog.name }}">
-        <input type="hidden" name="description" value="{{ catalog.description }}">
         <input type="hidden" name="is_public" value="{% if catalog.is_public %}public{% else %}private{% endif %}">
       {% endif %}
 
@@ -702,9 +724,9 @@ const ALL_ITEMS = [
     }
   });
 
-  // ---- Group name auto-save on blur ----
+  // ---- Group name / catalog name / description auto-save on blur ----
   document.addEventListener('blur', function (e) {
-    if (e.target.matches('input[name="group_names"]')) {
+    if (e.target.matches('input[name="group_names"], #catalog-name-input, #catalog-description-input')) {
       autoSave();
     }
   }, true);

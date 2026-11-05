@@ -23,6 +23,12 @@ from pipes.family.common.schema_introspection import (
 # other field, on any schema, is shown.
 _HEADER_FIELDS = frozenset({'name', 'display_name', 'description'})
 
+# Fields that must always render a section, even when empty — the normal
+# "skip empty values" rule (every other field on every schema) doesn't apply
+# to these, so a viewer always sees the field rather than it silently
+# disappearing because nobody filled it in yet.
+_ALWAYS_SHOWN_FIELDS = frozenset({'authors'})
+
 
 def _classify_by_annotation(annotation):
     """Return 'nested_list', 'nested', 'dict', or 'scalar' for a schema field's
@@ -78,10 +84,10 @@ def build_metadata_sections(meta: dict, schema_class=None) -> list:
     for field_name in field_names:
         if field_name in _HEADER_FIELDS:
             continue
-        if field_name not in meta:
-            continue
-        value = meta[field_name]
+        value = meta.get(field_name)
         if value in (None, '', [], {}):
+            if field_name in _ALWAYS_SHOWN_FIELDS:
+                structured_sections.append({'title': field_name, 'kind': 'block', 'value': 'Unknown'})
             continue
 
         if schema_class is not None:

@@ -54,7 +54,7 @@ The `project_list` URL pattern carries no `family` kwarg; family is read from th
 
 The family selector is rendered in `base.html` inside the subnav `<nav>` bar, on the right side (`ms-auto`), visible on all authenticated pages.
 
-**Visual design:** Borderless, transparent button. Shows `fa-people-roof` icon, the active family's `display_name`, its `version` in muted text, and a `fa-chevron-down` caret. Expands to a Bootstrap dropdown on click.
+**Visual design:** Borderless, transparent button showing the active family's `display_name`, its `version` in muted text, and a caret. Expands to a Bootstrap dropdown on click.
 
 **Dropdown contents:**
 - Header: "FAMILY OPTIONS" (uppercase muted label, not clickable)

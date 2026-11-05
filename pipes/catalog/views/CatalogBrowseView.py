@@ -41,18 +41,15 @@ class CatalogBrowseView(View):
         curation_status_by_item_id = dict(
             CatalogCurationItem.objects.filter(catalog=catalog).values_list('item_id', 'status')
         )
-        # Anonymous visitors additionally require approved_public=True (ADR 0023) —
-        # "curated" alone only means internally reviewed, not cleared for public
-        # internet exposure.
-        approved_public_by_item_id = dict(
-            CatalogCurationItem.objects.filter(catalog=catalog).values_list('item_id', 'approved_public')
-        )
-
         def _is_curated(item):
             if curation_status_by_item_id.get(item.pk) != CatalogCurationItem.Status.CURATED:
                 return False
             if is_public_view:
-                return approved_public_by_item_id.get(item.pk, False)
+                # Anonymous visitors additionally require approved_public=True
+                # (ADR 0023) — "curated" alone only means internally reviewed,
+                # not cleared for public internet exposure. approved_public is
+                # global to the item (CatalogItem.approved_public), not per-catalog.
+                return item.approved_public
             return True
 
         items_prefetch = Prefetch(

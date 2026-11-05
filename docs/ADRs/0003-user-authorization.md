@@ -190,7 +190,7 @@ members hold Curator on the parent `Catalog` (tagged "Catalog-wide") — context
 `catalog_wide_curators` — since a catalog-wide Curator can also curate that group's items but
 would not otherwise show up on the group's own panel.
 
-**Collaborators inline card (all resource detail pages):** Identical grouped layout — `{% regroup collaborator_rows by group %}`, Group first with `rowspan`, Name+Org sub-line (`font-size:0.7rem`), Role badge. Creator row pinned first (Group "—", Creator badge in `#0079C2`). "Manage" button (Admin only, `type="button"`) opens the collaborators `modal-xl`. On close, Alpine.js `changed` flag triggers `window.location.reload()` so the inline card reflects the new state. `collaboratorGranted` custom event auto-closes the modal after a successful grant. Card header background `#f8f9fa` (light gray), consistent across all pages (config-record-update, catalog-detail, project-overview, catalog-model-detail, catalog-dataset-detail).
+**Collaborators inline card (all resource detail pages):** Identical grouped layout — grouped by `AccessGroup`, Creator row pinned first (Creator badge in `#0079C2`). "Manage" button (Admin only) opens the collaborators modal. On close, an Alpine.js `changed` flag triggers a page reload so the inline card reflects the new state. A `collaboratorGranted` custom event auto-closes the modal after a successful grant. Card header background `#f8f9fa` (light gray), consistent across all pages (config-record-update, catalog-detail, project-overview, catalog-model-detail, catalog-dataset-detail).
 
 ### UI button visibility
 
@@ -275,8 +275,8 @@ GroupMembership.filter(
 
 #### Navigation
 
-The **Settings** link in the top navigation bar (between Catalog and Documentation, `fa-gear` icon)
-is the entry point to the access management section. It links to `access_group_list`.
+The **Settings** link in the top navigation bar is the entry point to the access
+management section. It links to `access_group_list`.
 
 The `access-left-sidebar.html` sidebar is used by all access pages and provides two nav items:
 - **My Groups** (`access_group_list`) — active on list, detail, and create pages

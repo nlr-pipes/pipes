@@ -50,8 +50,18 @@ def _render_dict(data, depth):
 def _render_dict_list(items, depth):
     cards = ''
     for idx, item in enumerate(items, start=1):
-        title = item.get('name') or f'Item {idx}'
-        body = {k: v for k, v in item.items() if k != 'name'}
+        if item.get('name'):
+            title = item['name']
+            body = {k: v for k, v in item.items() if k != 'name'}
+        elif item.get('first_name') or item.get('last_name'):
+            # Person-shaped item (e.g. an author/team member) with no 'name'
+            # field of its own — title from first/last name instead of a
+            # generic "Item N".
+            title = ' '.join(filter(None, [item.get('first_name'), item.get('last_name')]))
+            body = {k: v for k, v in item.items() if k not in ('first_name', 'last_name')}
+        else:
+            title = f'Item {idx}'
+            body = item
         cards += (
             '<div class="border rounded p-2 mb-2" style="background-color:#f8f9fa;">'
             f'<div class="fw-semibold small mb-1">{escape(title)}</div>'

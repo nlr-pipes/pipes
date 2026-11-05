@@ -32,11 +32,12 @@ def get_visible_catalog_items(user, kind, curated_only=True, catalog=None, requi
     Pass curated_only=False to include uncurated and in_curation items (admin use).
 
     Pass require_approved_public=True to additionally require
-    CatalogCurationItem.approved_public=True (ADR 0023) — "curated" alone
-    only means internally reviewed, not cleared for public internet
-    exposure. Callers reachable by anonymous visitors should always pass
-    True here; a logged-in, non-admin internal user may still see a
-    curated-but-not-yet-approved item.
+    CatalogItem.approved_public=True (ADR 0023) — "curated" alone only means
+    internally reviewed, not cleared for public internet exposure.
+    approved_public is global to the item, not per-catalog, so this check
+    never needs the catalog= scoping curated_only uses. Callers reachable by
+    anonymous visitors should always pass True here; a logged-in, non-admin
+    internal user may still see a curated-but-not-yet-approved item.
     """
     from pipes.catalog.models import CatalogCurationItem
     base_qs = CatalogItem.objects.filter(entity__kind=kind)
@@ -51,15 +52,7 @@ def get_visible_catalog_items(user, kind, curated_only=True, catalog=None, requi
                 curation_entries__status=CatalogCurationItem.Status.CURATED
             ).distinct()
     if require_approved_public:
-        if catalog is not None:
-            base_qs = base_qs.filter(
-                curation_entries__catalog=catalog,
-                curation_entries__approved_public=True,
-            )
-        else:
-            base_qs = base_qs.filter(
-                curation_entries__approved_public=True
-            ).distinct()
+        base_qs = base_qs.filter(approved_public=True)
 
     if not user.is_authenticated:
         # Anonymous users: only items in public catalogs

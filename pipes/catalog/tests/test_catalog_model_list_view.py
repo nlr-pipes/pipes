@@ -36,8 +36,9 @@ def make_public_catalog(items):
     for item in items:
         CatalogCurationItem.objects.update_or_create(
             catalog=cat, item=item,
-            defaults={'status': CatalogCurationItem.Status.CURATED, 'approved_public': True},
+            defaults={'status': CatalogCurationItem.Status.CURATED},
         )
+        CatalogItem.objects.filter(pk=item.pk).update(approved_public=True)
     return cat
 
 

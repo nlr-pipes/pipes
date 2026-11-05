@@ -68,14 +68,16 @@ def _curators_for_resource(resource):
 def _qualifying_curation_items(catalog, require_public_approval):
     """CatalogCurationItem rows for `catalog` that still need curator
     attention: always uncurated/in_curation, plus curated-but-not-yet-
-    approved-for-public when `require_public_approval` is True."""
+    approved-for-public when `require_public_approval` is True.
+    approved_public is global to the item (CatalogItem.approved_public), not
+    per-catalog."""
     statuses = [CatalogCurationItem.Status.UNCURATED, CatalogCurationItem.Status.IN_CURATION]
     qs = CatalogCurationItem.objects.filter(
         catalog=catalog, status__in=statuses,
     ).select_related('item__entity', 'item__entity_version')
     if require_public_approval:
         approval_qs = CatalogCurationItem.objects.filter(
-            catalog=catalog, status=CatalogCurationItem.Status.CURATED, approved_public=False,
+            catalog=catalog, status=CatalogCurationItem.Status.CURATED, item__approved_public=False,
         ).select_related('item__entity', 'item__entity_version')
         return {c.item_id: c for c in qs} | {c.item_id: c for c in approval_qs}
     return {c.item_id: c for c in qs}

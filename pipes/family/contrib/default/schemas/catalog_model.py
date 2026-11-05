@@ -2,6 +2,8 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from pipes.family.common.schemas import Author
+
 
 class CatalogModelSchema(BaseModel):
     """Schema for a standalone catalog model entry."""
@@ -30,6 +32,10 @@ class CatalogModelSchema(BaseModel):
     requirements: dict = Field(
         default={},
         description="Model-specific computational or data requirements.",
+    )
+    authors: list[Author] = Field(
+        default=[],
+        description="Author(s) of this catalog entry (first name, last name, email, organization — all required per author).",
     )
     other: dict = Field(
         default={},

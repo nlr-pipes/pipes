@@ -36,26 +36,27 @@
 <div class="{% if is_public_view %}container{% else %}container-fluid px-4{% endif %} my-4">
 
   {# Page header #}
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div class="d-flex align-items-center gap-3">
-      <div class="catalog-card-avatar flex-shrink-0">
-        <i class="fa-solid fa-layer-group"></i>
-      </div>
-      <div>
-        <div class="d-flex align-items-center gap-2 mb-1">
-          <h4 class="mb-0 fw-semibold">{{ catalog.name }}</h4>
-          {% if catalog.is_public %}
-            <span class="catalog-public-badge">Public</span>
-          {% else %}
-            <span class="badge bg-secondary" style="font-size:0.7rem;">Private</span>
+  <div class="mb-4">
+    <div class="d-flex justify-content-between align-items-start flex-nowrap">
+      <div class="d-flex align-items-start gap-3" style="min-width:0;flex:1 1 auto;">
+        <div class="catalog-card-avatar flex-shrink-0">
+          <i class="fa-solid fa-layer-group"></i>
+        </div>
+        <div style="min-width:0;">
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <h4 class="mb-0 fw-semibold">{{ catalog.name }}</h4>
+            {% if catalog.is_public %}
+              <span class="catalog-public-badge flex-shrink-0">Public</span>
+            {% else %}
+              <span class="badge bg-secondary flex-shrink-0" style="font-size:0.7rem;">Private</span>
+            {% endif %}
+          </div>
+          {% if catalog.description %}
+            <p class="text-muted small mb-0" style="overflow-wrap:break-word;">{{ catalog.description }}</p>
           {% endif %}
         </div>
-        {% if catalog.description %}
-          <p class="text-muted small mb-0">{{ catalog.description }}</p>
-        {% endif %}
       </div>
-    </div>
-    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <div class="d-flex align-items-center gap-2 flex-wrap" style="flex:0 0 auto;">
       {% if has_items or q or has_active_filters %}
       <form method="get">
         <input type="hidden" name="view" value="{{ view_mode }}">
@@ -155,6 +156,7 @@
       </a>
       {% endif %}
     </div>
+    </div>
   </div>
 
   {% if active_filters %}
@@ -193,7 +195,13 @@
 
     {% if view_mode == 'list' %}
     <div class="table-responsive">
-      <table class="table table-sm k-table mb-0" style="font-size:0.85rem;width:100%;">
+      <table class="table table-sm k-table mb-0" style="font-size:0.85rem;width:100%;table-layout:fixed;">
+        <colgroup>
+          <col style="width:20%">
+          <col style="width:12%">
+          <col style="width:12%">
+          <col style="width:56%">
+        </colgroup>
         <thead class="table-light">
           <tr>
             <th class="k-col-shrink">Name</th>
@@ -305,7 +313,13 @@
 
     {% if view_mode == 'list' %}
     <div class="table-responsive">
-      <table class="table table-sm k-table mb-0" style="font-size:0.85rem;width:100%;">
+      <table class="table table-sm k-table mb-0" style="font-size:0.85rem;width:100%;table-layout:fixed;">
+        <colgroup>
+          <col style="width:20%">
+          <col style="width:12%">
+          <col style="width:12%">
+          <col style="width:56%">
+        </colgroup>
         <thead class="table-light">
           <tr>
             <th class="k-col-shrink">Name</th>

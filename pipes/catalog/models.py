@@ -5,6 +5,13 @@ from pipes.comments.models import Comment
 
 
 class CatalogItem(models.Model):
+    """`approved_public`/`published_by`/`published_at` are global to the
+    item, not per-catalog — unlike curation `status` (see
+    CatalogCurationItem), an item approved for public is public regardless
+    of which catalog it's viewed through. `published_by`/`published_at` are
+    stamped together with `approved_public` turning True and cleared
+    together with it turning False, mirroring `curated_by`/`curated_at`'s
+    relationship to curation status."""
     entity = models.ForeignKey(
         'domain.Entity',
         on_delete=models.CASCADE,
@@ -26,6 +33,15 @@ class CatalogItem(models.Model):
         verbose_name='Created By',
     )
     note = models.TextField(blank=True, verbose_name='Note')
+    approved_public = models.BooleanField(default=False, verbose_name='Approved for Public')
+    published_by = models.ForeignKey(
+        User,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name='Published By',
+    )
+    published_at = models.DateTimeField(null=True, verbose_name='Published At')
 
     class Meta:
         verbose_name = 'Catalog Item'
@@ -116,10 +132,11 @@ class CatalogUngroupedScope(models.Model):
 class CatalogCurationItem(models.Model):
     """Per-catalog curation status for a CatalogItem (see ADR 0020).
 
-    CatalogItem carries no curation state of its own — the authoritative,
-    catalog-specific curation state lives here, one row per (catalog, item)
-    pair, so curating an item in one catalog never affects its status in
-    another catalog that happens to contain the same item.
+    Curation `status`/`note`/`curated_by`/`curated_at` stay per-catalog —
+    curating an item in one catalog never affects its status in another
+    catalog that happens to contain the same item. Public-approval state
+    (`CatalogItem.approved_public`/`published_by`/`published_at`) is global,
+    not per-catalog — see CatalogItem.
     """
     class Status(models.TextChoices):
         UNCURATED   = 'uncurated',   'Uncurated'
@@ -153,23 +170,6 @@ class CatalogCurationItem(models.Model):
         verbose_name='Curated By',
     )
     curated_at = models.DateTimeField(null=True, verbose_name='Curated At')
-    approved_public = models.BooleanField(default=False, verbose_name='Approved for Public')
-    database_terms_agreed = models.BooleanField(default=False, verbose_name='Database Terms Agreed')
-    database_terms_agreed_by = models.ForeignKey(
-        User,
-        null=True,
-        on_delete=models.SET_NULL,
-        related_name='+',
-        verbose_name='Database Terms Agreed By',
-    )
-    assistant_terms_agreed = models.BooleanField(default=False, verbose_name='AI Assistant Terms Agreed')
-    assistant_terms_agreed_by = models.ForeignKey(
-        User,
-        null=True,
-        on_delete=models.SET_NULL,
-        related_name='+',
-        verbose_name='AI Assistant Terms Agreed By',
-    )
 
     class Meta:
         verbose_name = 'Catalog Curation Item'

@@ -106,7 +106,11 @@
             <p class="text-muted mb-1">Submitted by</p>
             <p class="mb-2">{% if entry.created_by %}{{ entry.created_by.get_full_name|default:entry.created_by.email }}{% else %}—{% endif %}</p>
             <p class="text-muted mb-1">Submitted</p>
-            <p class="mb-0"><time data-localize="date" datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:"Y-m-d" }}</time></p>
+            <p class="mb-2"><time data-localize="date" datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:"Y-m-d" }}</time></p>
+            <p class="text-muted mb-1">Last updated by</p>
+            <p class="mb-2">{% if entry.entity_version.updated_by %}{{ entry.entity_version.updated_by.get_full_name|default:entry.entity_version.updated_by.email }}{% else %}—{% endif %}</p>
+            <p class="text-muted mb-1">Last updated at</p>
+            <p class="mb-0"><time data-localize="datetime" datetime="{{ entry.entity_version.updated_at|date:'c' }}">{{ entry.entity_version.updated_at|date:"Y-m-d H:i" }}</time></p>
           </div>
         </div>
 

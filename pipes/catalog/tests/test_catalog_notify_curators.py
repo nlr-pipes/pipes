@@ -45,9 +45,10 @@ class ResolveCuratorNotificationsStatusFilterTest(TestCase):
         CatalogCurationItem.objects.filter(catalog=self.catalog, item=self.item_in_curation).update(
             status=CatalogCurationItem.Status.IN_CURATION)
         CatalogCurationItem.objects.filter(catalog=self.catalog, item=self.item_curated_not_approved).update(
-            status=CatalogCurationItem.Status.CURATED, approved_public=False)
+            status=CatalogCurationItem.Status.CURATED)
         CatalogCurationItem.objects.filter(catalog=self.catalog, item=self.item_curated_approved).update(
-            status=CatalogCurationItem.Status.CURATED, approved_public=True)
+            status=CatalogCurationItem.Status.CURATED)
+        CatalogItem.objects.filter(pk=self.item_curated_approved.pk).update(approved_public=True)
 
     def test_default_excludes_curated_items(self):
         notifications = resolve_curator_notifications(self.catalog, require_public_approval=False)

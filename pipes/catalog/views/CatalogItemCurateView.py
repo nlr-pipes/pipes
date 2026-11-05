@@ -9,7 +9,9 @@ from django.views import View
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
 from pipes.catalog.public_approval_email import send_public_approval_email
 from pipes.catalog.utils import user_can_curate, user_can_curate_group, user_can_curate_ungrouped
-from pipes.family.common.metadata_form import apply_metadata_form_submission, build_metadata_form_fields
+from pipes.family.common.metadata_form import (
+    apply_metadata_form_submission, build_metadata_form_fields, validate_required_non_empty_fields,
+)
 from pipes.family.common.validators import BaseValidator
 from pipes.family.utils import get_catalog_schema_class
 
@@ -42,7 +44,7 @@ class CatalogItemCurateView(LoginRequiredMixin, View):
     def _resolve(self, request, catalog_pk, pk):
         catalog = get_object_or_404(Catalog, pk=catalog_pk)
         item = get_object_or_404(
-            CatalogItem.objects.select_related('entity', 'entity_version'),
+            CatalogItem.objects.select_related('entity', 'entity_version', 'entity_version__updated_by'),
             pk=pk, catalogs__pk=catalog_pk,
         )
         if not self._can_curate_item(request.user, catalog, item):
@@ -82,23 +84,7 @@ class CatalogItemCurateView(LoginRequiredMixin, View):
             )
 
         approved_public_requested = request.POST.get('approved_public') == '1'
-        database_terms_agreed = request.POST.get('database_terms_agreed') == '1'
-        assistant_terms_agreed = request.POST.get('assistant_terms_agreed') == '1'
-        approved_public = (
-            approved_public_requested
-            and new_status == CatalogCurationItem.Status.CURATED
-            and database_terms_agreed
-            and assistant_terms_agreed
-        )
-        if approved_public_requested and new_status == CatalogCurationItem.Status.CURATED and not approved_public:
-            return render(
-                request, 'catalog-item-curate.html',
-                self._context(
-                    catalog, item, curation_item,
-                    error='You must agree to both the Database Terms and the AI Assistant Terms to approve this item for public.',
-                ),
-                status=200,
-            )
+        approved_public = approved_public_requested and new_status == CatalogCurationItem.Status.CURATED
 
         schema_class = get_catalog_schema_class(item.entity.family, item.entity.kind)
         if schema_class is not None:
@@ -106,30 +92,46 @@ class CatalogItemCurateView(LoginRequiredMixin, View):
             new_metadata = apply_metadata_form_submission(ev.metadata, schema_class, request.POST)
             edit_validator_class = type('_CatalogItemCurateValidator', (BaseValidator,), {'SCHEMA_CLASS': schema_class})
             validator = edit_validator_class(new_metadata)
-            if not validator.validate():
+            non_empty_errors = validate_required_non_empty_fields(new_metadata, schema_class)
+            if not validator.validate() or non_empty_errors:
+                errors = validator.errors + non_empty_errors
                 return render(
                     request, 'catalog-item-curate.html',
-                    self._context(catalog, item, curation_item, error='; '.join(validator.errors)),
+                    self._context(catalog, item, curation_item, error='; '.join(errors)),
                     status=200,
                 )
             ev.metadata = new_metadata
-            ev.save(update_fields=['metadata'])
+            ev.updated_by = request.user
+            ev.save(update_fields=['metadata', 'updated_at', 'updated_by'])
 
         curation_item.status = new_status
         curation_item.note = request.POST.get('note', '').strip()
         curation_item.curated_by = request.user
         curation_item.curated_at = timezone.now()
-        curation_item.approved_public = approved_public
-        curation_item.database_terms_agreed = approved_public
-        curation_item.database_terms_agreed_by = request.user if approved_public else None
-        curation_item.assistant_terms_agreed = approved_public
-        curation_item.assistant_terms_agreed_by = request.user if approved_public else None
+        curation_item.save(update_fields=['status', 'note', 'curated_by', 'curated_at'])
 
-        curation_item.save(update_fields=[
-            'status', 'note', 'curated_by', 'curated_at', 'approved_public',
-            'database_terms_agreed', 'database_terms_agreed_by',
-            'assistant_terms_agreed', 'assistant_terms_agreed_by',
-        ])
+        # approved_public is global to the item (CatalogItem.approved_public,
+        # not per-catalog, see ADR 0023 addendum) — this catalog's curate
+        # flow is still the only place that can set or clear it. Status
+        # reverting away from 'curated' *in this catalog* clears it, same
+        # trigger point as before, just writing to the new location; staying
+        # 'curated' here without requesting approval leaves an existing
+        # approved_public (possibly set via another catalog's curator) alone
+        # rather than silently clearing it.
+        item_update_fields = []
+        if new_status != CatalogCurationItem.Status.CURATED:
+            if item.approved_public:
+                item.approved_public = False
+                item.published_by = None
+                item.published_at = None
+                item_update_fields = ['approved_public', 'published_by', 'published_at']
+        elif approved_public:
+            item.approved_public = True
+            item.published_by = request.user
+            item.published_at = timezone.now()
+            item_update_fields = ['approved_public', 'published_by', 'published_at']
+        if item_update_fields:
+            item.save(update_fields=item_update_fields)
 
         if approved_public:
             send_public_approval_email(request, catalog, item, curation_item)

@@ -334,16 +334,16 @@ Items in `Catalog.items` but in no `CatalogGroup` appear in an "Ungrouped" secti
 - Visibility: `get_visible_catalogs(user)` — public catalogs + `UserResourceBinding`/`GroupResourceBinding` on `Catalog` + `GroupResourceBinding` on any of the catalog's `CatalogGroup`s or its `CatalogUngroupedScope` (resolved back to the parent `Catalog`, since a section-scoped grant — e.g. Curator on one `CatalogGroup` — must make the catalog itself discoverable here, on `CatalogDetailView`, and on `CatalogBrowseView`, not just reachable by typing the `/curation/` URL directly) + superuser sees all
 - Each catalog annotated with `total_items` (Count distinct) and `total_groups` (Count distinct) via queryset `annotate()`
 - List/grid toggle via `?view=` param; default `'list'`
-- List view: `k-table` with Name, Description, Visibility, Items, Groups, Created by, Created columns
-- Grid view: `.catalog-card-grid` with `fa-layer-group` avatar, name, description, visibility badge, footer stats
+- List view: Name, Description, Visibility, Items, Groups, Created by, Created columns
+- Grid view: avatar, name, description, visibility badge, footer stats
 - Breadcrumb: single "Catalogs" active item (no parent link)
 - Catalog name/card links to `catalog_browse` (not `catalog_detail`)
 
 ### 11. Model and Dataset List Views
 
-`CatalogModelListView` at `/catalog/models/` — "Model Catalog" heading, list/grid toggle (default list), `?type=` server-side filter, `fa-cube` icon. List view columns: Name, Type badge, Description, Created — no Status column, since this page is catalog-agnostic and curation status is per-catalog (ADR 0020 §4). `?q=` searches the full `entity_version.metadata` dict stringified (matches any field).
+`CatalogModelListView` at `/catalog/models/` — "Model Catalog" heading, list/grid toggle (default list), `?type=` server-side filter. List view columns: Name, Type badge, Description, Created — no Status column, since this page is catalog-agnostic and curation status is per-catalog (ADR 0020 §4). `?q=` searches the full `entity_version.metadata` dict stringified (matches any field).
 
-`CatalogDatasetListView` at `/catalog/datasets/` — "Dataset Catalog" heading, list/grid toggle (default list), `?format=` filter by `data_format`, green `fa-database` avatar. List view columns: Name, Format badge, Description, Version, Created — no Status column, same reason. `?q=` searches the full `entity_version.metadata` dict stringified (matches any field).
+`CatalogDatasetListView` at `/catalog/datasets/` — "Dataset Catalog" heading, list/grid toggle (default list), `?format=` filter by `data_format`. List view columns: Name, Format badge, Description, Version, Created — no Status column, same reason. `?q=` searches the full `entity_version.metadata` dict stringified (matches any field).
 
 Both views use `get_visible_catalog_items(user, kind)` from `pipes/catalog/utils.py`. View mode preserved across filter, clear-filter, and empty-state navigation links.
 
@@ -363,17 +363,15 @@ users.
 - **`?q=`:** filters items in-memory by `str(entity_version.metadata).lower()` — matches any metadata field across both grouped and ungrouped items
 - **Breadcrumb:** `Catalogs → [catalog.name] → Browse`; catalog name links to `catalog_detail`
   for admins only (plain text for non-admins)
-- **Page header:** `fa-layer-group` avatar + catalog name + Public/Private badge (left); list/grid
-  toggle + admin-only Actions dropdown with `fa-gear` icon (right); Actions dropdown contains
-  "Manage Catalog" item (links to `catalog_detail`) with `fa-pen-to-square` icon
+- **Page header:** avatar + catalog name + Public/Private badge (left); list/grid
+  toggle + admin-only Actions dropdown (right); Actions dropdown contains
+  "Manage Catalog" item (links to `catalog_detail`)
 - **Groups:** each rendered with `border-left: 3px solid #0079C2` left rail; only groups with
   items are shown (`{% if gd.items %}` guard); ungrouped items rendered last under "Other Items"
   with a grey left rail; empty state ("This catalog has no items yet.") shown when `has_items` is
   false
-- **List view:** `table table-sm k-table` per section; Name (linked), Kind badge, Description
-  (truncated 120 chars)
-- **Grid view:** `.catalog-card-grid`; per item: avatar (`fa-cube` / `fa-database`), name
-  (linked), kind badge, description snippet (truncated 100 chars)
+- **List view:** per section; Name (linked), Kind badge, Description (truncated 120 chars)
+- **Grid view:** per item: avatar, name (linked), kind badge, description snippet (truncated 100 chars)
 - **Item links:** `catalog_model_detail` and `catalog_dataset_detail` (both take `item.pk`)
 - No editing, access management, or collaborator UI
 
@@ -479,7 +477,7 @@ metadata so metadata is preserved through every auto-save.
 
 **Group section layout:** Each group is rendered as a left-rail section (`border-left: 3px solid #0079C2`, no border box). The group header row contains an editable group name input (auto-saves on blur) and two buttons: **Group Collaborators** (opens per-group collaborators modal) and **Remove**. Per-group `CatalogGroupAccessGroupAddView` / `CatalogGroupAccessGroupRevokeView` are used for HTMX add/revoke inside the modal.
 
-**Left column card names:** "Ungrouped Items" (items not in any group) and "Grouped Items" (all groups and their items). Both tables use columns: Name, Kind, Status, Description (+ action button for admins). Column widths: Name 35%, Kind 12%, Status 90px, Description fills remainder. The Kind column renders the family-aware singular label (`kind_labels_singular.catalog_model` / `kind_labels_singular.catalog_dataset`, e.g. IFAC's "Tool" for `catalog_model`) rather than the hardcoded kind name — same convention in the item-picker modal, driven by `KIND_LABEL_MODEL` / `KIND_LABEL_DATASET` JS constants rendered from the same context values.
+**Left column card names:** "Ungrouped Items" (items not in any group) and "Grouped Items" (all groups and their items). Both tables use columns: Name, Kind, Status, Description (+ action button for admins). The Kind column renders the family-aware singular label (`kind_labels_singular.catalog_model` / `kind_labels_singular.catalog_dataset`, e.g. IFAC's "Tool" for `catalog_model`) rather than the hardcoded kind name — same convention in the item-picker modal.
 
 **Collaborators card:** Displays grouped collaborator table (Group | Name+Org | Role) identical to the config-record-update page pattern (see ADR 0003). Creator row pinned first with a Creator badge. "Manage" button (Admin only) opens `#catalogAccessModal` (`modal-xl`). On modal close, Alpine.js `changed` flag triggers `window.location.reload()`. `collaboratorGranted` custom event auto-closes the modal after a successful grant. `CatalogDetailView.get()` calls `collaborators_context(request, catalog)` and merges the result into the page context.
 

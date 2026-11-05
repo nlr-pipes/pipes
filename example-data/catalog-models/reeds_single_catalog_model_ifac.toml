@@ -25,6 +25,12 @@ assumptions = [
 ]
 features = ["least-cost capacity expansion", "transmission planning", "storage co-optimization"]
 
+[[catalog_models.authors]]
+first_name = "Pat"
+last_name = "Sullivan"
+email = "reeds-support@nlr.gov"
+organization = "NLR"
+
 [[catalog_models.expected_scenarios]]
 name = "high_solar_moderate_load"
 description = "High solar penetration with moderate electrification load growth."

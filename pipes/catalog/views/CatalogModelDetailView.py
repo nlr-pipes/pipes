@@ -25,7 +25,7 @@ class CatalogModelDetailView(View):
         qs = get_visible_catalog_items(
             request.user, 'catalog_model', curated_only=True, require_approved_public=is_public_view,
         )
-        entry = qs.select_related('entity', 'entity_version', 'created_by').prefetch_related(
+        entry = qs.select_related('entity', 'entity_version', 'created_by', 'entity_version__updated_by').prefetch_related(
             'catalog_groups', 'catalogs'
         ).filter(pk=pk).first()
 
@@ -33,7 +33,7 @@ class CatalogModelDetailView(View):
             # Item not found in curated set — check if user is admin and item exists but not yet curated
             qs_all = get_visible_catalog_items(request.user, 'catalog_model', curated_only=False)
             entry = get_object_or_404(
-                qs_all.select_related('entity', 'entity_version', 'created_by')
+                qs_all.select_related('entity', 'entity_version', 'created_by', 'entity_version__updated_by')
                 .prefetch_related('catalog_groups', 'catalogs'),
                 pk=pk,
             )

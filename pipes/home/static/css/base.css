@@ -234,7 +234,7 @@ footer.gov-site-footer a:hover, footer.gov-site-footer a:focus {
 footer.gov-site-footer .footer-top-links {
   background: #ebe7e3;
   padding: 10px 0;
-  border-bottom: 2px solid #a8a095;
+  border-bottom: 1px solid #a8a095;
 }
 footer.gov-site-footer .footer-top-links-list {
   margin: 0;
@@ -245,12 +245,11 @@ footer.gov-site-footer .footer-top-links-list {
   gap: 28px;
 }
 footer.gov-site-footer .footer-top-links-list a {
-  color: #0079C2;
+  color: #000;
   font-size: 12px;
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   text-decoration: none;
   padding-bottom: 2px;
   border-bottom: 1px solid transparent;
@@ -258,9 +257,9 @@ footer.gov-site-footer .footer-top-links-list a {
 }
 footer.gov-site-footer .footer-top-links-list a:hover,
 footer.gov-site-footer .footer-top-links-list a:focus {
-  color: #005580;
+  color: #000;
   border-bottom-color: #a8a095;
-  text-decoration: none;
+  text-decoration: underline;
 }
 footer.gov-site-footer .footer-top {
   background: #ebe7e3;

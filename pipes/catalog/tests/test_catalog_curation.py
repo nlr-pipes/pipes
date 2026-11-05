@@ -15,7 +15,9 @@ def make_item(name='test', user=None):
     ev = EntityVersion.objects.create(
         entity=e, version=1, is_current=True,
         metadata={'name': name, 'type': 'Capacity Expansion', 'description': 'desc',
-                  'requirements': {}, 'other': {}},
+                  'requirements': {}, 'other': {},
+                  'authors': [{'first_name': 'A', 'last_name': 'Author', 'email': 'a@example.com',
+                               'organization': 'NLR'}]},
     )
     return CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
 
@@ -109,7 +111,9 @@ class CatalogItemEditViewTest(TestCase):
             metadata={'name': 'test_model', 'catalog_schema': 'default_catalog_model',
                       'type': 'Capacity Expansion',
                       'description': 'old desc', 'requirements': {},
-                      'other': {'license': 'open-source', 'build_number': 7}},
+                      'other': {'license': 'open-source', 'build_number': 7},
+                      'authors': [{'first_name': 'A', 'last_name': 'Author', 'email': 'a@example.com',
+                                   'organization': 'NLR'}]},
         )
         self.item = CatalogItem.objects.create(
             entity=e, entity_version=self.ev, created_by=self.admin_user,
@@ -335,6 +339,8 @@ class CatalogItemEditViewIfacSchemaTest(TestCase):
                 'prime_organization': 'NLR', 'maturity': maturity, 'teams': self.teams,
                 'expected_scenarios': [{'name': 's1', 'description': 'd'}],
                 'requirements': self.requirements,
+                'authors': [{'first_name': 'A', 'last_name': 'Author', 'email': 'a@example.com',
+                             'organization': 'NLR'}],
             },
         )
         self.item = CatalogItem.objects.create(

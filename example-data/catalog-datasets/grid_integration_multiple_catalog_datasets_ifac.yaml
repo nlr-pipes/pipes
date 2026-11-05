@@ -22,6 +22,12 @@ catalog_datasets:
     relevant_links:
       - "https://github.com/NLR/dsgrid"
 
+    authors:
+      - first_name: Jordan
+        last_name: Lee
+        email: "dsgrid@nlr.gov"
+        organization: NLR
+
     location:
       system_type: nrel_hpc
       storage_path: /projects/pipes/catalog/dsgrid/wecc_demand_2025_baseline
@@ -52,6 +58,12 @@ catalog_datasets:
     relevant_links:
       - "https://www.energyexemplar.com/plexos"
 
+    authors:
+      - first_name: Morgan
+        last_name: Reyes
+        email: "plexos-team@nlr.gov"
+        organization: Energy Exemplar
+
     location:
       system_type: nrel_hpc
       storage_path: /projects/pipes/catalog/plexos/wecc_generation_dispatch_2025
@@ -81,6 +93,12 @@ catalog_datasets:
     resource_url: "https://data.openei.org/submissions/ev-charging-2030"
     relevant_links:
       - "https://www.nlr.gov/transportation/tempo.html"
+
+    authors:
+      - first_name: Taylor
+        last_name: Kim
+        email: "tempo@nlr.gov"
+        organization: NLR
 
     location:
       system_type: nrel_hpc

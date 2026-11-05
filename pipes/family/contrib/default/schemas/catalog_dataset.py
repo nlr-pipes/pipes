@@ -2,7 +2,7 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from pipes.family.common.schemas import SourceCode, TemporalInfo, SpatialInfo
+from pipes.family.common.schemas import Author, SourceCode, TemporalInfo, SpatialInfo
 
 
 class CatalogDatasetSchema(BaseModel):
@@ -78,6 +78,10 @@ class CatalogDatasetSchema(BaseModel):
     schema_info: dict = Field(
         default={},
         description="Column/field schema description of the dataset.",
+    )
+    authors: list[Author] = Field(
+        default=[],
+        description="Author(s) of this catalog entry (first name, last name, email, organization — all required per author).",
     )
     other: dict = Field(
         default={},

@@ -31,18 +31,20 @@ class CatalogListView(TemplateView):
             # must reflect that, not every item/group ever added to it
             # (drafts, uncurated items, and curated-but-not-yet-approved items
             # are invisible to this viewer and must not inflate the count).
-            # items__curation_entries__catalog=F('pk') scopes the curation
-            # row to *this* catalog specifically — an item can belong to (and
-            # be curated differently in) more than one catalog.
+            # approved_public is global to the item (CatalogItem.approved_public,
+            # not per-catalog), but curation status still is, so the status half
+            # of this filter must stay scoped to *this* catalog specifically —
+            # an item can belong to (and be curated differently in) more than
+            # one catalog.
             approved_public_filter = Q(
                 items__curation_entries__catalog=F('pk'),
                 items__curation_entries__status=CatalogCurationItem.Status.CURATED,
-                items__curation_entries__approved_public=True,
+                items__approved_public=True,
             )
             approved_public_group_filter = Q(
                 groups__items__curation_entries__catalog=F('pk'),
                 groups__items__curation_entries__status=CatalogCurationItem.Status.CURATED,
-                groups__items__curation_entries__approved_public=True,
+                groups__items__approved_public=True,
             )
             catalogs = list(
                 base_qs

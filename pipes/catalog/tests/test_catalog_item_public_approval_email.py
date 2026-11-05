@@ -30,7 +30,9 @@ def make_item(name='pub_item'):
     ev = EntityVersion.objects.create(
         entity=e, version=1, is_current=True,
         metadata={'name': name, 'catalog_schema': 'default_catalog_model', 'type': 'Capacity Expansion',
-                  'description': 'desc', 'requirements': {}, 'other': {}},
+                  'description': 'desc', 'requirements': {}, 'other': {},
+                  'authors': [{'first_name': 'A', 'last_name': 'Author', 'email': 'a@example.com',
+                               'organization': 'NLR'}]},
     )
     return CatalogItem.objects.create(entity=e, entity_version=ev)
 
@@ -63,8 +65,10 @@ class SendPublicApprovalEmailRecipientsTest(TestCase):
         # constraint on (catalog, item).
         self.curation_item, _ = CatalogCurationItem.objects.update_or_create(
             catalog=self.catalog, item=self.item,
-            defaults={'status': CatalogCurationItem.Status.CURATED, 'approved_public': True},
+            defaults={'status': CatalogCurationItem.Status.CURATED},
         )
+        self.item.approved_public = True
+        self.item.save(update_fields=['approved_public'])
 
     def _request(self):
         req = RequestFactory().get('/')
@@ -113,8 +117,10 @@ class SendPublicApprovalEmailEdgeCasesTest(TestCase):
         self.catalog.items.add(self.item)
         self.curation_item, _ = CatalogCurationItem.objects.update_or_create(
             catalog=self.catalog, item=self.item,
-            defaults={'status': CatalogCurationItem.Status.CURATED, 'approved_public': True},
+            defaults={'status': CatalogCurationItem.Status.CURATED},
         )
+        self.item.approved_public = True
+        self.item.save(update_fields=['approved_public'])
 
     def _request(self, user):
         req = RequestFactory().get('/')
@@ -172,7 +178,9 @@ class CatalogItemCurateViewSendsApprovalEmailTest(TestCase):
         self.ev = EntityVersion.objects.create(
             entity=e, version=1, is_current=True,
             metadata={'name': 'wire_model', 'catalog_schema': 'default_catalog_model', 'type': 'Capacity Expansion',
-                      'description': 'desc', 'requirements': {}, 'other': {}},
+                      'description': 'desc', 'requirements': {}, 'other': {},
+                      'authors': [{'first_name': 'A', 'last_name': 'Author', 'email': 'a@example.com',
+                                   'organization': 'NLR'}]},
         )
         self.item = CatalogItem.objects.create(entity=e, entity_version=self.ev, created_by=self.admin_user)
         self.catalog.items.add(self.item)
@@ -192,7 +200,6 @@ class CatalogItemCurateViewSendsApprovalEmailTest(TestCase):
         self.client.force_login(self.curator_user)
         self.client.post(self.url, self._base_post(**{
             'status': 'curated', 'approved_public': '1',
-            'database_terms_agreed': '1', 'assistant_terms_agreed': '1',
         }))
         from django.core import mail
         self.assertEqual(len(mail.outbox), 1)
@@ -206,7 +213,6 @@ class CatalogItemCurateViewSendsApprovalEmailTest(TestCase):
         with patch('pipes.catalog.public_approval_email.EmailMessage.send', side_effect=Exception('smtp down')):
             response = self.client.post(self.url, self._base_post(**{
                 'status': 'curated', 'approved_public': '1',
-                'database_terms_agreed': '1', 'assistant_terms_agreed': '1',
             }))
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, reverse('catalog_curation', kwargs={'pk': self.catalog.pk}))
@@ -217,11 +223,10 @@ class CatalogItemCurateViewSendsApprovalEmailTest(TestCase):
         from django.core import mail
         self.assertEqual(len(mail.outbox), 0)
 
-    def test_rejected_approval_attempt_sends_no_email(self):
+    def test_non_curated_status_with_approval_requested_sends_no_email(self):
         self.client.force_login(self.curator_user)
         self.client.post(self.url, self._base_post(**{
-            'status': 'curated', 'approved_public': '1', 'assistant_terms_agreed': '1',
-            # database_terms_agreed omitted -> rejected
+            'status': 'in_curation', 'approved_public': '1',
         }))
         from django.core import mail
         self.assertEqual(len(mail.outbox), 0)

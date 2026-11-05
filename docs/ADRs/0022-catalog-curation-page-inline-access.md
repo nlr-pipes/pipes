@@ -44,8 +44,8 @@ in the section's own markup — in place, top to bottom — instead of behind a 
 Collaborators" button and modal. `partials/curation-section-access.html` is the new
 partial that renders this shape: an "Access Groups" heading, then either an empty-state
 callout or one card per bound group, each card showing the group's name, an Admin-only
-"Detach group" button (worded "Detach," not "Remove," since the action unbinds a
-`GroupResourceBinding` rather than deleting the `AccessGroup` itself), and that group's
+"Detach group" action (unbinds the `GroupResourceBinding`, does not delete the
+`AccessGroup` itself), and that group's
 full membership roster inline via `partials/group-membership-panel.html` (the same
 sub-partial already used inside the modal-based panel — email / name / role picker /
 remove, plus the search-by-email "Add member" control, rendered with no surrounding
@@ -54,24 +54,21 @@ right-column card for a non-admin viewer (§1a below), not inline inside each
 `CatalogGroup` section as originally drafted.
 
 **Creating a new group or attaching an existing one still opens a small modal**, scoped to
-just that one action — `#createGroupModal-<modal_key>` and `#attachGroupModal-<modal_key>`
-(`modal_key` disambiguates sections: `catalog-wide`, or a `CatalogGroup`/`CatalogUngroupedScope`'s
-own identifying key) — triggered by "Create New Group" / "Attach Existing Group" buttons
-below the roster card(s). This keeps the always-visible roster fully inline (the goal this
-ADR set out to achieve — no click needed to see who curates a section) while the
-less-frequent creation/attachment actions stay in a focused modal rather than crowding the
-section with two inline forms at all times. Each of these two forms posts with
-`hx-target="#section-access-<modal_key>" hx-select="#section-access-<modal_key>"
-hx-swap="outerHTML"`, swapping the whole access area (including itself, re-rendered) and
-closing the modal via a `collaboratorGranted` listener bound once at the document level
-(the swapped panel is a sibling of its own modals in the DOM, not a descendant, so the
-listener is attached to `document.body` where the event always bubbles to). A validation
-error (e.g. "Please enter a group name") re-renders inside the *same still-open* modal via
-an out-of-band `hx-swap-oob` div (`#createGroupModal-error-<modal_key>` /
-`#attachGroupModal-error-<modal_key>`), driven by a `_modal_source` hidden field each form
-carries and `render_collaborators_partial`'s `modal_source` context key — not inside the
-swapped access area where the user wouldn't see it (the modal stays open on error, no
-page-reload listener needed either way).
+just that one action, keyed per section (`modal_key`: `catalog-wide`, or a
+`CatalogGroup`/`CatalogUngroupedScope`'s own identifying key) — triggered by "Create New
+Group" / "Attach Existing Group" buttons below the roster card(s). This keeps the
+always-visible roster fully inline (the goal this ADR set out to achieve — no click needed
+to see who curates a section) while the less-frequent creation/attachment actions stay in
+a focused modal rather than crowding the section with two inline forms at all times. Each
+of these two forms is an HTMX POST that swaps the whole access area (including itself,
+re-rendered) and closes the modal via a `collaboratorGranted` listener bound once at the
+document level (the swapped panel is a sibling of its own modals in the DOM, not a
+descendant, so the listener must be attached at the document level to reliably catch the
+bubbled event). A validation error (e.g. "Please enter a group name") re-renders inside the
+*same still-open* modal via an out-of-band swap, driven by a `_modal_source` hidden field
+each form carries and `render_collaborators_partial`'s `modal_source` context key — not
+inside the swapped access area where the user wouldn't see it (the modal stays open on
+error, no page-reload listener needed either way).
 
 Every per-member add/remove/role-update form inside the inline roster still targets
 `hx-target="closest .collaborators-panel" hx-swap="outerHTML"`, exactly as the modal-based
@@ -100,12 +97,11 @@ by the catalog-wide `CatalogAccessGroupAddView`/`RevokeView`/`CatalogCollaborato
 `CatalogCollaboratorMemberView` exactly as the `CatalogGroup` views already used it.
 `partials/group-membership-panel.html` gains a `render_mode` parameter for the same
 reason: included with `render_mode="inline"` from the new partial, it threads its own
-`_render=inline` hidden field into its per-member add/remove/role-update forms — and
-targets `hx-target="closest .access-area"` rather than `closest .collaborators-panel"` in
-that mode, since the inline roster is swapped as a whole `.access-area` div, not the
-modal's `.collaborators-panel` — so a roster edit started from the inline area re-renders
-back into the inline shape rather than the modal's; `catalog-detail.html`'s modal call
-site omits `render_mode` entirely and keeps rendering its forms exactly as before.
+`_render=inline` hidden field into its per-member add/remove/role-update forms and targets
+the inline access area rather than the modal's panel container in that mode, so a roster
+edit started from the inline area re-renders back into the inline shape rather than the
+modal's; `catalog-detail.html`'s modal call site omits `render_mode` entirely and keeps
+rendering its forms exactly as before.
 
 #### 1a. Non-admin "Catalog-wide Curators" card
 
