@@ -74,7 +74,7 @@ INSTALLED_APPS = [
     "pipes.domain",
     "pipes.family",
     "pipes.home",
-    "pipes.myspace",
+    "pipes.project",
 ]
 
 
@@ -296,7 +296,7 @@ LOGGING = {
 
 # Authentication settings
 LOGIN_URL = "/account/login/"
-LOGIN_REDIRECT_URL = "/myspace/"
+LOGIN_REDIRECT_URL = "/myproject/"
 LOGOUT_REDIRECT_URL = "/"
 
 

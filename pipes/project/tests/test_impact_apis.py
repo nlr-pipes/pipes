@@ -166,7 +166,7 @@ class ImpactApplyAPITest(TestCase):
         mock_plan = ImpactPlan(entity=self.project, change_summary=[], impacts=[], can_apply=False)
         new_meta = dict(self.project.current_version.metadata)
         new_meta['scheduled_end'] = '2026-11-01'
-        with patch('pipes.myspace.apis.ImpactApplyAPI.ImpactAnalyzer') as MockAnalyzer:
+        with patch('pipes.project.apis.ImpactApplyAPI.ImpactAnalyzer') as MockAnalyzer:
             MockAnalyzer.return_value.analyze.return_value = mock_plan
             resp = self.client.post(
                 reverse('api_pipeline_apply', args=[self.project.pk]),

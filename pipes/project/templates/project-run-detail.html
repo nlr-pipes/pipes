@@ -2,7 +2,7 @@
 {% load static config_tags %}
 
 {% block extra_styles %}
-  <link rel="stylesheet" href="{% static 'css/myspace.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
   <style>
     #projectrun-wrapper {
       display: flex;
@@ -43,7 +43,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MyProject</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_list' %}">{{ kind_labels.project|default:"Projects" }}</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_run_list' entity.pk %}">{{ kind_labels.project_run|default:"Project Runs" }}</a></li>

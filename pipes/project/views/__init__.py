@@ -1,4 +1,4 @@
-from .MyspaceView import MyspaceView
+from .MyProjectView import MyProjectView
 from .ProjectAccessGroupListView import ProjectAccessGroupListView
 from .ProjectAccessRoleListView import ProjectAccessRoleListView
 from .ProjectDatasetDeleteView import ProjectDatasetDeleteView

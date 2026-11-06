@@ -4,7 +4,7 @@
 {% block title %}Timeline — PIPES{% endblock %}
 
 {% block extra_styles %}
-  <link rel="stylesheet" href="{% static 'css/myspace.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/gantt/frappe-gantt.css' %}">
   <style>
     #gantt-here { border-radius: 6px; overflow: auto; --g-arrow-color: #c0c8d0; }
@@ -34,7 +34,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MyProject</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
       <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.project|default:"Projects" }}</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
       <li class="breadcrumb-item active" aria-current="page">Timeline</li>

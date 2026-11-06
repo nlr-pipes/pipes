@@ -12,9 +12,9 @@ from pipes.docs.models import SideDoc
 from pipes.domain.models import Entity
 
 
-class MyspaceView(LoginRequiredMixin, TemplateView):
-    template_name = "myspace.html"
-    doc_page_slug = "myspace"
+class MyProjectView(LoginRequiredMixin, TemplateView):
+    template_name = "myproject.html"
+    doc_page_slug = "myproject"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

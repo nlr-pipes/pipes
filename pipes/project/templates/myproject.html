@@ -3,28 +3,28 @@
 {% load static %}
 
 {% block title %}
-  MySpace | PIPES
+  MyProject | PIPES
 {% endblock title %}
 
 {% block extra_styles %}
-  <link rel="stylesheet" href="{% static 'css/myspace.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
 {% endblock extra_styles %}
 
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'myspace' %}">MyProject</a></li>
+      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'myproject' %}">MyProject</a></li>
     </ol>
   </nav>
 {% endblock sub_nav %}
 
 {% block left_sidebar %}
-  {% include "myspace-left-sidebar.html" %}
+  {% include "myproject-left-sidebar.html" %}
 {% endblock left_sidebar %}
 
 {% block content %}
   <!-- Hero Header -->
-  <div class="myspace-hero m-3">
+  <div class="myproject-hero m-3">
     <div class="hero-content">
       <h1 class="hero-title">
         Welcome to PIPES!

@@ -1,14 +1,14 @@
 from django.urls import path
 
-from .views import MyspaceView
-from pipes.myspace.apis.PipelineLoadAPI import PipelineLoadAPI
-from pipes.myspace.apis.PipelineSaveAPI import PipelineSaveAPI
-from pipes.myspace.apis.PipelineMetadataAPI import PipelineMetadataAPI
-from pipes.myspace.apis.ProjectRunLoadAPI import ProjectRunLoadAPI
-from pipes.myspace.apis.ProjectRunSaveAPI import ProjectRunSaveAPI
-from pipes.myspace.apis.ImpactAnalyzeAPI import ImpactAnalyzeAPI
-from pipes.myspace.apis.ImpactApplyAPI import ImpactApplyAPI
-from pipes.myspace.views import (
+from .views import MyProjectView
+from pipes.project.apis.PipelineLoadAPI import PipelineLoadAPI
+from pipes.project.apis.PipelineSaveAPI import PipelineSaveAPI
+from pipes.project.apis.PipelineMetadataAPI import PipelineMetadataAPI
+from pipes.project.apis.ProjectRunLoadAPI import ProjectRunLoadAPI
+from pipes.project.apis.ProjectRunSaveAPI import ProjectRunSaveAPI
+from pipes.project.apis.ImpactAnalyzeAPI import ImpactAnalyzeAPI
+from pipes.project.apis.ImpactApplyAPI import ImpactApplyAPI
+from pipes.project.views import (
     ProjectAccessGroupListView,
     ProjectAccessRoleListView,
     ProjectDatasetDeleteView,
@@ -36,7 +36,7 @@ from pipes.myspace.views import (
 )
 
 urlpatterns = [
-    path('myspace/', MyspaceView.as_view(), name='myspace'),
+    path('myproject/', MyProjectView.as_view(), name='myproject'),
 
     path("api/pipeline/<int:project_pk>/",
          PipelineLoadAPI.as_view(), name="api_pipeline_load"),
@@ -54,9 +54,9 @@ urlpatterns = [
     path("api/projectrun/<int:run_pk>/save/",
          ProjectRunSaveAPI.as_view(), name="api_projectrun_save"),
 
-    path("myspace/projects/",
+    path("myproject/projects/",
          ProjectListView.as_view(), name="project_list"),
-    path("myspace/milestones/",
+    path("myproject/milestones/",
          ProjectMilestoneListView.as_view(), name="project_milestone_list"),
     path("project/<int:pk>/overview/",
          ProjectOverviewView.as_view(), name="project_overview"),
