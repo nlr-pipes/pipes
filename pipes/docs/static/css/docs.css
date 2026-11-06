@@ -8,7 +8,7 @@
 /* Schema Reference entries can carry long names (e.g. full Pydantic model
    paths/titles) that overflow the shared #left-sidebar's 160px label width
    at the base 0.875rem font-size. Scoped to .docs-left-sidebar only, so
-   other pages sharing #left-sidebar (catalog, myspace) are unaffected. */
+   other pages sharing #left-sidebar (catalog, myproject) are unaffected. */
 #left-sidebar .docs-left-sidebar .nav-link,
 #left-sidebar .docs-left-sidebar .left-sidebar-section-title,
 .docs-inline-sidebar .docs-left-sidebar .nav-link,

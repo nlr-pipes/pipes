@@ -33,10 +33,10 @@ def _get_agent_executor(user, family='default', family_display='Default', family
     from pipes.assistant.tools.catalog import search_catalog as _search_catalog
     from pipes.assistant.tools.config import search_config_records as _search_config_records
     from pipes.assistant.tools.docs import search_docs as _search_docs
-    from pipes.assistant.tools.myspace import get_model_detail as _get_model_detail
-    from pipes.assistant.tools.myspace import get_project_detail as _get_project_detail
-    from pipes.assistant.tools.myspace import get_project_run_detail as _get_project_run_detail
-    from pipes.assistant.tools.myspace import search_projects as _search_projects
+    from pipes.assistant.tools.project import get_model_detail as _get_model_detail
+    from pipes.assistant.tools.project import get_project_detail as _get_project_detail
+    from pipes.assistant.tools.project import get_project_run_detail as _get_project_run_detail
+    from pipes.assistant.tools.project import search_projects as _search_projects
 
     llm = get_llm_for_backend(settings.PIPES_ASSISTANT_BACKEND)
     system_prompt = build_system_prompt(family_display, family_labels or {})
