@@ -102,7 +102,7 @@ class SendPublicApprovalEmailRecipientsTest(TestCase):
         self.assertIn('pub_item', body)
         self.assertIn('Capacity Expansion', body)
         self.assertIn('/browse/', body)
-        self.assertIn(f'/catalog/models/{self.item.pk}/', body)
+        self.assertIn(f'/mycatalog/models/{self.item.pk}/', body)
 
 
 class SendPublicApprovalEmailEdgeCasesTest(TestCase):

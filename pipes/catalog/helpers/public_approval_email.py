@@ -58,7 +58,7 @@ def send_public_approval_email(request, catalog, item, curation_item) -> bool:
         schema_class = get_catalog_schema_class(item.entity.family, item.entity.kind)
         sections = build_metadata_sections(item.entity_version.metadata, schema_class)
         browse_url = request.build_absolute_uri(reverse('catalog_browse', kwargs={'pk': catalog.pk}))
-        detail_url_name = 'catalog_model_detail' if item.entity.kind == 'catalog_model' else 'catalog_dataset_detail'
+        detail_url_name = 'mycatalog_model_detail' if item.entity.kind == 'catalog_model' else 'mycatalog_dataset_detail'
         detail_url = request.build_absolute_uri(reverse(detail_url_name, kwargs={'pk': item.pk}))
         item_name = _item_display_name(item)
         kind_label = get_kind_label(item.entity.family, item.entity.kind)

@@ -79,8 +79,8 @@ def _update_url(section, pk):
 
 def _list_url(section):
     url_name = {
-        'mycatalog_model': 'catalog_model_list',
-        'mycatalog_dataset': 'catalog_dataset_list',
+        'mycatalog_model': 'mycatalog_model_list',
+        'mycatalog_dataset': 'mycatalog_dataset_list',
     }.get(section, 'myproject_config_record_list')
     return reverse(url_name)
 
@@ -876,7 +876,7 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                 total = len(entity_pks)
                 kind_label = 'model' if context_kind == 'catalog_model' else 'dataset'
                 messages.success(request, f'Config submitted and {total} catalog {kind_label}{"" if total == 1 else "s"} published.')
-                list_url_name = 'catalog_model_list' if context_kind == 'catalog_model' else 'catalog_dataset_list'
+                list_url_name = 'mycatalog_model_list' if context_kind == 'catalog_model' else 'mycatalog_dataset_list'
                 return redirect(reverse(list_url_name))
 
             except IntegrityError:

@@ -11,7 +11,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'catalog' %}">MyCatalog</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
       <li class="breadcrumb-item active" aria-current="page">{{ kind_labels.catalog_dataset|default:"Datasets" }}</li>
     </ol>
   </nav>
@@ -31,7 +31,7 @@
         <p class="text-muted small mb-0">
           {% if active_format %}
             {{ filtered_count }} dataset{{ filtered_count|pluralize }} matching <strong>{{ active_format }}</strong>
-            &mdash; <a href="{% url 'catalog_dataset_list' %}?view={{ view_mode }}">clear filter</a>
+            &mdash; <a href="{% url 'mycatalog_dataset_list' %}?view={{ view_mode }}">clear filter</a>
           {% else %}
             {{ total_count }} dataset{{ total_count|pluralize }} in inventory
           {% endif %}
@@ -47,7 +47,7 @@
             <i class="fa-solid fa-magnifying-glass text-muted"></i>
           </button>
           {% if q %}
-            <a href="{% url 'catalog_dataset_list' %}?{% if active_format %}format={{ active_format|urlencode }}&{% endif %}view={{ view_mode }}" class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
+            <a href="{% url 'mycatalog_dataset_list' %}?{% if active_format %}format={{ active_format|urlencode }}&{% endif %}view={{ view_mode }}" class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
           {% endif %}
         </div>
       </form>
@@ -76,12 +76,12 @@
     {% if all_formats %}
     <div class="catalog-filter-bar mb-4">
       <span class="catalog-filter-bar-label">Filter by Format</span>
-      <a href="{% url 'catalog_dataset_list' %}?view={{ view_mode }}"
+      <a href="{% url 'mycatalog_dataset_list' %}?view={{ view_mode }}"
          class="catalog-filter-pill {% if not active_format %}active{% endif %}">
         All
       </a>
       {% for fmt_val in all_formats %}
-        <a href="{% url 'catalog_dataset_list' %}?format={{ fmt_val|urlencode }}&view={{ view_mode }}"
+        <a href="{% url 'mycatalog_dataset_list' %}?format={{ fmt_val|urlencode }}&view={{ view_mode }}"
            class="catalog-filter-pill {% if active_format == fmt_val %}active{% endif %}">
           {{ fmt_val }}
         </a>
@@ -161,7 +161,7 @@
             <tr>
               <td>
                 {% if entry.detail_viewable %}
-                  <a href="{% url 'catalog_dataset_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a>
+                  <a href="{% url 'mycatalog_dataset_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a>
                 {% else %}
                   {{ meta.display_name|default:meta.name }}
                 {% endif %}
@@ -208,7 +208,7 @@
           {% with meta=entry.entity_version.metadata %}
           {% with fmt_val=meta.data_format|default:"" %}
           {% if entry.detail_viewable %}
-          <a href="{% url 'catalog_dataset_detail' entry.pk %}" class="catalog-model-card catalog-dataset-card">
+          <a href="{% url 'mycatalog_dataset_detail' entry.pk %}" class="catalog-model-card catalog-dataset-card">
           {% else %}
           <div class="catalog-model-card catalog-dataset-card">
           {% endif %}
@@ -254,10 +254,10 @@
         <p class="small">
           {% if q %}
             No {{ kind_labels.catalog_dataset|default:"datasets" }} match "<strong>{{ q }}</strong>".
-            <a href="{% url 'catalog_dataset_list' %}?{% if active_format %}format={{ active_format|urlencode }}&{% endif %}view={{ view_mode }}">Clear search</a>
+            <a href="{% url 'mycatalog_dataset_list' %}?{% if active_format %}format={{ active_format|urlencode }}&{% endif %}view={{ view_mode }}">Clear search</a>
           {% elif active_format %}
             No {{ kind_labels.catalog_dataset|default:"datasets" }} match the format <strong>{{ active_format }}</strong>.
-            <a href="{% url 'catalog_dataset_list' %}?view={{ view_mode }}">View all {{ kind_labels.catalog_dataset|default:"datasets" }}</a>
+            <a href="{% url 'mycatalog_dataset_list' %}?view={{ view_mode }}">View all {{ kind_labels.catalog_dataset|default:"datasets" }}</a>
           {% else %}
             No catalog {{ kind_labels.catalog_dataset|default:"datasets" }} in inventory yet.
           {% endif %}

@@ -19,7 +19,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'catalog' %}">MyCatalog</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
       <li class="breadcrumb-item"><a href="{% url 'catalog_list' %}">Catalogs</a></li>
       <li class="breadcrumb-item">
         {% if is_admin %}
@@ -218,7 +218,7 @@
           <tr>
             <td class="k-col-shrink">
               <div class="k-name-cell">
-                <a class="k-name-text" href="{% if item.entity.kind == 'catalog_model' %}{% url 'catalog_model_detail' item.pk %}{% else %}{% url 'catalog_dataset_detail' item.pk %}{% endif %}">
+                <a class="k-name-text" href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}">
                   {{ meta.display_name|default:meta.name }}
                 </a>
                 {% if is_admin %}
@@ -263,7 +263,7 @@
       {% for item in gd.items %}
       {% with meta=item.entity_version.metadata %}
       {% with type_val=meta.type|default:"" %}
-      <a href="{% if item.entity.kind == 'catalog_model' %}{% url 'catalog_model_detail' item.pk %}{% else %}{% url 'catalog_dataset_detail' item.pk %}{% endif %}"
+      <a href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}"
          class="catalog-model-card"
          {% if meta.description %}title="{{ meta.description|to_display_text }}"{% endif %}>
         <div class="catalog-card-avatar">
@@ -336,7 +336,7 @@
           <tr>
             <td class="k-col-shrink">
               <div class="k-name-cell">
-                <a class="k-name-text" href="{% if item.entity.kind == 'catalog_model' %}{% url 'catalog_model_detail' item.pk %}{% else %}{% url 'catalog_dataset_detail' item.pk %}{% endif %}">
+                <a class="k-name-text" href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}">
                   {{ meta.display_name|default:meta.name }}
                 </a>
                 {% if is_admin %}
@@ -381,7 +381,7 @@
       {% for item in ungrouped_items %}
       {% with meta=item.entity_version.metadata %}
       {% with type_val=meta.type|default:"" %}
-      <a href="{% if item.entity.kind == 'catalog_model' %}{% url 'catalog_model_detail' item.pk %}{% else %}{% url 'catalog_dataset_detail' item.pk %}{% endif %}"
+      <a href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}"
          class="catalog-model-card"
          {% if meta.description %}title="{{ meta.description|to_display_text }}"{% endif %}>
         <div class="catalog-card-avatar">

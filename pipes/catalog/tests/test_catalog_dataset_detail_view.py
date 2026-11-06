@@ -44,7 +44,7 @@ class CatalogDatasetDetailViewTest(TestCase):
     def test_anonymous_can_view_curated_and_approved_public_item(self):
         e, ev, item = make_catalog_dataset_entry('d1', user=self.user)
         make_public_catalog([item])
-        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context['is_public_view'])
@@ -52,14 +52,14 @@ class CatalogDatasetDetailViewTest(TestCase):
     def test_anonymous_gets_404_for_uncurated_item(self):
         e, ev, item = make_catalog_dataset_entry('d2', user=self.user)
         Catalog.objects.create(name='Priv', is_public=False).items.add(item)
-        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 404)
 
     def test_anonymous_gets_404_for_curated_but_not_approved_public_item(self):
         e, ev, item = make_catalog_dataset_entry('d3', user=self.user)
         make_public_catalog([item], approved_public=False)
-        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 404)
 
@@ -68,7 +68,7 @@ class CatalogDatasetDetailViewTest(TestCase):
         make_public_catalog([item], approved_public=False)
         other = User.objects.create_user(username='u2', password='pass')
         self.client.force_login(other)
-        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
 
@@ -79,7 +79,7 @@ class CatalogDatasetDetailViewTest(TestCase):
             user=self.user, content_type=ct, object_id=e.pk, role=self.admin_role,
         )
         self.client.force_login(self.user)
-        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
 
@@ -87,14 +87,14 @@ class CatalogDatasetDetailViewTest(TestCase):
         _, _, item = make_catalog_dataset_entry('pub')
         make_public_catalog([item])
         self.client.force_login(self.user)
-        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
 
     def test_user_cannot_view_unlisted_item_without_binding(self):
         _, _, item = make_catalog_dataset_entry('priv')
         self.client.force_login(self.user)
-        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 404)
 
@@ -102,7 +102,7 @@ class CatalogDatasetDetailViewTest(TestCase):
         _, _, item = make_catalog_dataset_entry('pub')
         make_public_catalog([item])
         self.client.force_login(self.user)
-        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertIn('meta', response.context)
         self.assertEqual(response.context['meta']['name'], 'pub')
@@ -114,7 +114,7 @@ class CatalogDatasetDetailViewTest(TestCase):
             user=self.user, content_type=ct, object_id=e.pk, role=self.admin_role,
         )
         self.client.force_login(self.user)
-        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertContains(response, 'Manage')
 
@@ -122,7 +122,7 @@ class CatalogDatasetDetailViewTest(TestCase):
         _, _, item = make_catalog_dataset_entry('pub')
         make_public_catalog([item])
         self.client.force_login(self.user)
-        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertNotContains(response, '>Manage<')
 
@@ -134,7 +134,7 @@ class CatalogDatasetDetailViewTest(TestCase):
             user=self.user, content_type=ct, object_id=e.pk, role=self.admin_role,
         )
         self.client.force_login(self.user)
-        url = reverse('catalog_dataset_delete', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_delete', kwargs={'pk': item.pk})
         response = self.client.post(url)
         self.assertEqual(response.status_code, 302)
         self.assertFalse(CatalogItem.objects.filter(pk=item.pk).exists())
@@ -149,7 +149,7 @@ class CatalogDatasetDetailViewTest(TestCase):
             user=self.user, content_type=ct, object_id=e.pk, role=viewer_role,
         )
         self.client.force_login(self.user)
-        url = reverse('catalog_dataset_delete', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_delete', kwargs={'pk': item.pk})
         response = self.client.post(url)
         self.assertEqual(response.status_code, 403)
 
@@ -173,7 +173,7 @@ class CatalogDatasetDetailViewTest(TestCase):
         GroupMembership.objects.create(user=self.user, group=group, role=curator_role)
 
         self.client.force_login(self.user)
-        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.context.get('is_admin', False))
@@ -191,7 +191,7 @@ class CatalogDatasetDetailViewPublicationStatusTest(TestCase):
         make_public_catalog([item], user=self.user, approved_public=True)
         CatalogItem.objects.filter(pk=item.pk).update(published_by=self.user)
         self.client.force_login(self.user)
-        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertContains(response, 'Approved for Public')
         self.assertContains(response, 'Approved for Public By')
@@ -202,7 +202,7 @@ class CatalogDatasetDetailViewPublicationStatusTest(TestCase):
         e, ev, item = make_catalog_dataset_entry('ds_pub2', user=self.user)
         make_public_catalog([item], approved_public=True)
         CatalogItem.objects.filter(pk=item.pk).update(published_by=self.user)
-        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Published At')
@@ -235,7 +235,7 @@ class CatalogDatasetDetailViewTeamContactsTest(TestCase):
         item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=self.user)
         make_public_catalog([item], user=self.user)
         self.client.force_login(self.user)
-        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        url = reverse('mycatalog_dataset_detail', kwargs={'pk': item.pk})
         response = self.client.get(url)
         self.assertContains(response, 'Team, Authors')
         self.assertContains(response, 'Ada Lovelace')

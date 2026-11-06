@@ -45,7 +45,7 @@ class CatalogDatasetListViewTest(TestCase):
 
     def setUp(self):
         self.admin_role = make_role('Admin', 5)
-        self.url = reverse('catalog_dataset_list')
+        self.url = reverse('mycatalog_dataset_list')
         self.user = User.objects.create_user(username='u1', password='pass')
 
     def test_anonymous_sees_items_in_public_catalog(self):
@@ -141,7 +141,7 @@ class CatalogDatasetListViewTest(TestCase):
 
 class CatalogDatasetListConfigsInFlightTests(TestCase):
     def setUp(self):
-        self.url = reverse('catalog_dataset_list')
+        self.url = reverse('mycatalog_dataset_list')
         self.contributor_role = make_role('Contributor', 2)
         self.viewer_role = make_role('Viewer', 1)
         self.user = User.objects.create_user(username='flight_user', password='pass')
@@ -285,7 +285,7 @@ class CatalogDatasetListConfigsInFlightTests(TestCase):
 
 class CatalogDatasetListInventoryVisibilityTests(TestCase):
     def setUp(self):
-        self.url = reverse('catalog_dataset_list')
+        self.url = reverse('mycatalog_dataset_list')
         self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='inv_user', password='pass')
 
@@ -333,7 +333,7 @@ class CatalogDatasetListTemplateRenderTests(TestCase):
         ct = ContentType.objects.get_for_model(ConfigRecord)
         UserResourceBinding.objects.create(user=user, content_type=ct, object_id=record.pk, role=self.contributor_role)
         self.client.force_login(user)
-        response = self.client.get(reverse('catalog_dataset_list'))
+        response = self.client.get(reverse('mycatalog_dataset_list'))
         self.assertContains(response, 'Configs in Flight')
         self.assertContains(response, 'Render Dataset')
         self.assertContains(response, 'Inventory')
@@ -348,7 +348,7 @@ class CatalogDatasetListTemplateRenderTests(TestCase):
         ct = ContentType.objects.get_for_model(ConfigRecord)
         UserResourceBinding.objects.create(user=user, content_type=ct, object_id=record.pk, role=self.contributor_role)
         self.client.force_login(user)
-        response = self.client.get(reverse('catalog_dataset_list'))
+        response = self.client.get(reverse('mycatalog_dataset_list'))
         self.assertContains(response, 'Unable to parse')
 
 
@@ -358,7 +358,7 @@ class CatalogDatasetListPrivateCatalogChipLeakTests(TestCase):
     item is also visible via a public catalog."""
 
     def setUp(self):
-        self.url = reverse('catalog_dataset_list')
+        self.url = reverse('mycatalog_dataset_list')
         self.unbound_user = User.objects.create_user(username='unbound_ds', password='pass')
 
     def test_private_catalog_name_not_rendered_for_anonymous_or_unbound_user(self):
@@ -390,7 +390,7 @@ class CatalogDatasetListDetailLinkGatingTests(TestCase):
     must render a link for a superuser or Curator+."""
 
     def setUp(self):
-        self.url = reverse('catalog_dataset_list')
+        self.url = reverse('mycatalog_dataset_list')
         self.admin_role = make_role('Admin', 5)
         self.curator_role = make_role('Curator', 4)
         self.contributor_role = make_role('Contributor', 2)
@@ -405,7 +405,7 @@ class CatalogDatasetListDetailLinkGatingTests(TestCase):
         )
         self.client.force_login(contributor)
         response = self.client.get(self.url)
-        detail_url = reverse('catalog_dataset_detail', args=[item.pk])
+        detail_url = reverse('mycatalog_dataset_detail', args=[item.pk])
         self.assertNotContains(response, f'href="{detail_url}"')
         entry = next(e for e in response.context['entries'] if e.pk == item.pk)
         self.assertFalse(entry.detail_viewable)
@@ -436,7 +436,7 @@ class CatalogDatasetListUncuratedPublicCatalogVisibilityTests(TestCase):
     still sees it, per this plan's core feature."""
 
     def setUp(self):
-        self.url = reverse('catalog_dataset_list')
+        self.url = reverse('mycatalog_dataset_list')
         self.admin_role = make_role('Admin', 5)
 
     def test_unbound_user_does_not_see_uncurated_item_in_public_catalog(self):

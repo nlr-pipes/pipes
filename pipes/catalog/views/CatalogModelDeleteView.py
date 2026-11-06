@@ -24,4 +24,4 @@ class CatalogModelDeleteView(LoginRequiredMixin, View):
             # entry.delete() first to release the PROTECT FK on entity_version before entity.delete()
             entry.delete()
             entity.delete()
-        return redirect(reverse('catalog_model_list'))
+        return redirect(reverse('mycatalog_model_list'))

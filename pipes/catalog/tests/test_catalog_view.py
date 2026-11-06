@@ -48,7 +48,7 @@ class CatalogViewTest(TestCase):
 
     def setUp(self):
         self.admin_role = make_role('Admin', 5)
-        self.url = reverse('catalog')
+        self.url = reverse('mycatalog')
         self.user = User.objects.create_user(username='u1', password='pass')
 
     def test_page_loads_for_anonymous(self):

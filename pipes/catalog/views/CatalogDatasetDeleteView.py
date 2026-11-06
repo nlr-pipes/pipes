@@ -24,4 +24,4 @@ class CatalogDatasetDeleteView(LoginRequiredMixin, View):
             # entry.delete() first to release the PROTECT FK on entity_version before entity.delete()
             entry.delete()
             entity.delete()
-        return redirect(reverse('catalog_dataset_list'))
+        return redirect(reverse('mycatalog_dataset_list'))

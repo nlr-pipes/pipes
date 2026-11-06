@@ -130,7 +130,7 @@ class CatalogItemEditViewTest(TestCase):
             user=self.viewer_user, content_type=ct_entity, object_id=e.pk,
             defaults={'role': self.viewer_role},
         )
-        self.model_edit_url = reverse('catalog_model_edit', kwargs={'pk': self.item.pk})
+        self.model_edit_url = reverse('mycatalog_model_edit', kwargs={'pk': self.item.pk})
 
     def test_login_required(self):
         response = self.client.get(self.model_edit_url)
@@ -351,7 +351,7 @@ class CatalogItemEditViewIfacSchemaTest(TestCase):
             user=self.admin_user, content_type=ct_entity, object_id=e.pk,
             defaults={'role': self.admin_role},
         )
-        self.edit_url = reverse('catalog_model_edit', kwargs={'pk': self.item.pk})
+        self.edit_url = reverse('mycatalog_model_edit', kwargs={'pk': self.item.pk})
 
     def _base_post(self, **overrides):
         post = {

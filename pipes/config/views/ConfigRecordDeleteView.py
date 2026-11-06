@@ -20,8 +20,8 @@ def _update_url(section, pk):
 
 def _list_url(section):
     url_name = {
-        'mycatalog_model': 'catalog_model_list',
-        'mycatalog_dataset': 'catalog_dataset_list',
+        'mycatalog_model': 'mycatalog_model_list',
+        'mycatalog_dataset': 'mycatalog_dataset_list',
     }.get(section, 'myproject_config_record_list')
     return reverse(url_name)
 

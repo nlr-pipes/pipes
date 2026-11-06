@@ -10,10 +10,10 @@
         <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
         <li class="breadcrumb-item"><a href="{{ list_url }}">Configs</a></li>
       {% elif section == 'mycatalog_model' %}
-        <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">Catalog</a></li>
         <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.catalog_model|default:"Models" }}</a></li>
       {% elif section == 'mycatalog_dataset' %}
-        <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">Catalog</a></li>
         <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.catalog_dataset|default:"Datasets" }}</a></li>
       {% endif %}
       <li class="breadcrumb-item active" aria-current="page">{{ record.name }}</li>

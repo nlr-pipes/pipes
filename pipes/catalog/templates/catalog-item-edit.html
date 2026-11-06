@@ -16,13 +16,13 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'catalog' %}">MyCatalog</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
       {% if kind == 'catalog_model' %}
-        <li class="breadcrumb-item"><a href="{% url 'catalog_model_list' %}">{{ kind_labels.catalog_model|default:"Models" }}</a></li>
-        <li class="breadcrumb-item"><a href="{% url 'catalog_model_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'mycatalog_model_list' %}">{{ kind_labels.catalog_model|default:"Models" }}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'mycatalog_model_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a></li>
       {% else %}
-        <li class="breadcrumb-item"><a href="{% url 'catalog_dataset_list' %}">{{ kind_labels.catalog_dataset|default:"Datasets" }}</a></li>
-        <li class="breadcrumb-item"><a href="{% url 'catalog_dataset_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'mycatalog_dataset_list' %}">{{ kind_labels.catalog_dataset|default:"Datasets" }}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'mycatalog_dataset_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a></li>
       {% endif %}
       <li class="breadcrumb-item active" aria-current="page">Edit</li>
     </ol>
@@ -50,7 +50,7 @@
         </div>
       </div>
     </div>
-    <a href="{% if kind == 'catalog_model' %}{% url 'catalog_model_detail' entry.pk %}{% else %}{% url 'catalog_dataset_detail' entry.pk %}{% endif %}"
+    <a href="{% if kind == 'catalog_model' %}{% url 'mycatalog_model_detail' entry.pk %}{% else %}{% url 'mycatalog_dataset_detail' entry.pk %}{% endif %}"
        class="btn btn-sm btn-outline-secondary" style="font-size:0.82rem;">
       <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Back
     </a>

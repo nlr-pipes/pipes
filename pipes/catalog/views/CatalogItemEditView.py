@@ -12,8 +12,8 @@ from pipes.family.common.validators import BaseValidator
 from pipes.family.utils import get_catalog_schema_class
 
 DETAIL_URL_NAMES = {
-    'catalog_model': 'catalog_model_detail',
-    'catalog_dataset': 'catalog_dataset_detail',
+    'catalog_model': 'mycatalog_model_detail',
+    'catalog_dataset': 'mycatalog_dataset_detail',
 }
 
 

@@ -11,7 +11,7 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item active" aria-current="page">
-        <a href="{% url 'catalog' %}">MyCatalog</a>
+        <a href="{% url 'mycatalog' %}">MyCatalog</a>
       </li>
     </ol>
   </nav>
@@ -84,7 +84,7 @@
                   <i class="fa-solid fa-cube text-primary"></i>
                   Recent {{ kind_labels.catalog_model|default:"Models" }}
                 </h3>
-                <a href="{% url 'catalog_model_list' %}" class="btn btn-sm btn-outline-primary">
+                <a href="{% url 'mycatalog_model_list' %}" class="btn btn-sm btn-outline-primary">
                   View all <i class="fa-solid fa-arrow-right"></i>
                 </a>
               </div>
@@ -99,7 +99,7 @@
                       </div>
                       <div class="flex-grow-1">
                         <div class="d-flex align-items-center gap-2">
-                          <a href="{% url 'catalog_model_detail' entry.pk %}" class="catalog-entry-name text-decoration-none">
+                          <a href="{% url 'mycatalog_model_detail' entry.pk %}" class="catalog-entry-name text-decoration-none">
                             {{ entry.entity_version.metadata.name }}
                           </a>
                         </div>
@@ -139,7 +139,7 @@
                   <i class="fa-solid fa-database" style="color:#7DA544;"></i>
                   Recent {{ kind_labels.catalog_dataset|default:"Datasets" }}
                 </h3>
-                <a href="{% url 'catalog_dataset_list' %}" class="btn btn-sm btn-outline-primary">
+                <a href="{% url 'mycatalog_dataset_list' %}" class="btn btn-sm btn-outline-primary">
                   View all <i class="fa-solid fa-arrow-right"></i>
                 </a>
               </div>
@@ -154,7 +154,7 @@
                       </div>
                       <div class="flex-grow-1">
                         <div class="d-flex align-items-center gap-2">
-                          <a href="{% url 'catalog_dataset_detail' entry.pk %}" class="catalog-entry-name text-decoration-none">
+                          <a href="{% url 'mycatalog_dataset_detail' entry.pk %}" class="catalog-entry-name text-decoration-none">
                             {{ entry.entity_version.metadata.name }}
                           </a>
                         </div>

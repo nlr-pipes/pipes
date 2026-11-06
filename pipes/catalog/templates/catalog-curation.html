@@ -12,7 +12,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'catalog' %}">MyCatalog</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
       <li class="breadcrumb-item"><a href="{% url 'catalog_list' %}">Catalogs</a></li>
       <li class="breadcrumb-item"><a href="{% url 'catalog_browse' catalog.pk %}">{{ catalog.name }}</a></li>
       <li class="breadcrumb-item active" aria-current="page">Curation</li>
