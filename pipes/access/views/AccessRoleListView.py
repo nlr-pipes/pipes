@@ -16,8 +16,8 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
         ctx = super().get_context_data(**kwargs)
         section = _section_from_request(self.request)
         ctx['section'] = section
-        if section == 'myspace':
-            ctx['group_detail_url_name'] = 'myspace_access_group_detail'
+        if section == 'myproject':
+            ctx['group_detail_url_name'] = 'myproject_access_group_detail'
         elif section == 'catalog':
             ctx['group_detail_url_name'] = 'catalog_access_group_detail'
         else:

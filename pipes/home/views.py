@@ -7,7 +7,7 @@ class HomeView(TemplateView):
 
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated:
-            return redirect('myspace')
+            return redirect('myproject')
         return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):

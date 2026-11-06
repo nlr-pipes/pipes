@@ -33,13 +33,13 @@ urlpatterns = [
     path('settings/groups/<int:pk>/edit/', AccessGroupUpdateView.as_view(), name='access_group_update'),
     path('settings/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='access_group_delete'),
 
-    # MySpace-scoped Settings
-    path('myspace/roles/', AccessRoleListView.as_view(), name='myspace_access_role_list'),
-    path('myspace/groups/', AccessGroupListView.as_view(), name='myspace_access_group_list'),
-    path('myspace/groups/create/', AccessGroupCreateView.as_view(), name='myspace_access_group_create'),
-    path('myspace/groups/<int:pk>/', AccessGroupDetailView.as_view(), name='myspace_access_group_detail'),
-    path('myspace/groups/<int:pk>/edit/', AccessGroupUpdateView.as_view(), name='myspace_access_group_update'),
-    path('myspace/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='myspace_access_group_delete'),
+    # MyProject-scoped Settings
+    path('myproject/roles/', AccessRoleListView.as_view(), name='myproject_access_role_list'),
+    path('myproject/groups/', AccessGroupListView.as_view(), name='myproject_access_group_list'),
+    path('myproject/groups/create/', AccessGroupCreateView.as_view(), name='myproject_access_group_create'),
+    path('myproject/groups/<int:pk>/', AccessGroupDetailView.as_view(), name='myproject_access_group_detail'),
+    path('myproject/groups/<int:pk>/edit/', AccessGroupUpdateView.as_view(), name='myproject_access_group_update'),
+    path('myproject/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='myproject_access_group_delete'),
 
     # Catalog-scoped Settings
     path('catalog/roles/', AccessRoleListView.as_view(), name='catalog_access_role_list'),
