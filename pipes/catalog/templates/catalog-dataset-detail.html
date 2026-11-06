@@ -12,7 +12,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'catalog' %}">MyCatalog</a></li>
       <li class="breadcrumb-item"><a href="{% url 'catalog_dataset_list' %}">{{ kind_labels.catalog_dataset|default:"Datasets" }}</a></li>
       <li class="breadcrumb-item active" aria-current="page">{{ kind_labels_singular.catalog_dataset|default:"Dataset" }}[{{ entry.pk }}]</li>
     </ol>
