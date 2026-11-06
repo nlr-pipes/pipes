@@ -297,7 +297,7 @@ see the group in the list but the detail page is read-only.
 The group detail page's Actions dropdown (Admin/level-5 members only, same gate as
 add/remove member) has an **Edit Group** item above the Danger Zone, linking to
 `/access/groups/<pk>/edit/` (section-aware: `/myproject/groups/<pk>/edit/`,
-`/catalog/groups/<pk>/edit/`). A plain name/description form (same shape as
+`/mycatalog/groups/<pk>/edit/`). A plain name/description form (same shape as
 `access-group-create.html`) — saves and redirects back to the detail page; a blank name
 re-renders the form with an error, same validation as group creation.
 
@@ -329,10 +329,10 @@ partial description under **GroupResourceBinding** above for the full mechanics,
 the design rationale (including the last-admin-safety check that blocks an edit which would leave
 any bound resource with zero Admins).
 
-#### My Roles (`/access/roles/`, `/myproject/roles/`, `/catalog/roles/`)
+#### My Roles (`/access/roles/`, `/myproject/roles/`, `/mycatalog/roles/`)
 
 `AccessRoleListView` is section-aware via `_section_from_request`. When accessed from the
-catalog section (`/catalog/roles/`), it renders catalog-specific roles; otherwise it shows
+catalog section (`/mycatalog/roles/`), it renders catalog-specific roles; otherwise it shows
 project roles.
 
 **Project roles** (`/myproject/roles/`): shows all projects the requesting user has access to —
@@ -342,7 +342,7 @@ Description shows the access group's own description when the row is group-based
 Context key: `project_groups` — list of `{project, rowspan, rows[{group, group_label, role, role_description}]}`.
 Only the active session family's project entities are shown.
 
-**Catalog roles** (`/catalog/roles/`): shows one card per `Catalog` the user has any binding on.
+**Catalog roles** (`/mycatalog/roles/`): shows one card per `Catalog` the user has any binding on.
 Superusers see all catalogs with an implicit Admin role.
 Each card has a flat table with five columns: Catalog | Catalog Group | Access Group | Description | My Role.
 Description shows the access group's own description when group-based; "Direct resource binding" for direct bindings.

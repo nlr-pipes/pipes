@@ -71,24 +71,24 @@ def _ingest_catalog_items(validator, record, kind, family, user, catalog=None):
 
 def _update_url(section, pk):
     url_name = {
-        'catalog_model': 'catalog_model_config_record_update',
-        'catalog_dataset': 'catalog_dataset_config_record_update',
+        'mycatalog_model': 'mycatalog_model_config_record_update',
+        'mycatalog_dataset': 'mycatalog_dataset_config_record_update',
     }.get(section, 'myproject_config_record_update')
     return reverse(url_name, kwargs={'pk': pk})
 
 
 def _list_url(section):
     url_name = {
-        'catalog_model': 'catalog_model_list',
-        'catalog_dataset': 'catalog_dataset_list',
+        'mycatalog_model': 'catalog_model_list',
+        'mycatalog_dataset': 'catalog_dataset_list',
     }.get(section, 'myproject_config_record_list')
     return reverse(url_name)
 
 
 def _delete_url(section, pk):
     url_name = {
-        'catalog_model': 'catalog_model_config_record_delete',
-        'catalog_dataset': 'catalog_dataset_config_record_delete',
+        'mycatalog_model': 'mycatalog_model_config_record_delete',
+        'mycatalog_dataset': 'mycatalog_dataset_config_record_delete',
     }.get(section, 'myproject_config_record_delete')
     return reverse(url_name, kwargs={'pk': pk})
 

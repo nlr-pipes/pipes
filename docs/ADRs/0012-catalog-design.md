@@ -435,7 +435,7 @@ action is triggered from a confirmation modal on `catalog-detail.html` (Actions 
 `catalog-left-sidebar.html` sections:
 - **My Catalog** — Catalogs (→ `catalog_list`)
 - **My Items** — Models (→ `catalog_model_list`); Datasets (→ `catalog_dataset_list`)
-- **Settings** — Access Groups (→ `catalog_access_group_list`), Access Roles (→ `catalog_access_role_list`)
+- **Settings** — Access Groups (→ `mycatalog_access_group_list`), Access Roles (→ `mycatalog_access_role_list`)
 
 There is no "Sources" entry — `catalog_model_list`/`catalog_dataset_list` each render a "Configs
 in Flight" section inline (ADR 0026), so there is no separate catalog-section config list page to

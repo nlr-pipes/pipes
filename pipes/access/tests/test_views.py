@@ -420,7 +420,7 @@ class AccessRoleListViewCatalogUngroupedTest(TestCase):
         self.client.force_login(self.user)
 
     def test_ungrouped_scope_grant_appears_in_catalog_roles(self):
-        response = self.client.get(reverse('catalog_access_role_list'))
+        response = self.client.get(reverse('mycatalog_access_role_list'))
         groups = response.context['catalog_role_groups']
         self.assertEqual(len(groups), 1)
         role_names = {row['role'].name for row in groups[0]['rows']}

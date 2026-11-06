@@ -9,10 +9,10 @@
       {% if section == 'myproject' %}
         <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
         <li class="breadcrumb-item"><a href="{{ list_url }}">Configs</a></li>
-      {% elif section == 'catalog_model' %}
+      {% elif section == 'mycatalog_model' %}
         <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
         <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.catalog_model|default:"Models" }}</a></li>
-      {% elif section == 'catalog_dataset' %}
+      {% elif section == 'mycatalog_dataset' %}
         <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
         <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.catalog_dataset|default:"Datasets" }}</a></li>
       {% endif %}
@@ -28,7 +28,7 @@
 {% endblock extra_styles %}
 
 {% block left_sidebar %}
-  {% if section == 'catalog_model' or section == 'catalog_dataset' %}
+  {% if section == 'mycatalog_model' or section == 'mycatalog_dataset' %}
     {% include "catalog-left-sidebar.html" %}
   {% else %}
     {% include "myproject-left-sidebar.html" %}

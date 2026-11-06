@@ -12,10 +12,10 @@ def _section_from_request(request):
     url_name = request.resolver_match.url_name if request.resolver_match else ''
     if url_name.startswith('myproject_'):
         return 'myproject'
-    if url_name.startswith('catalog_model_'):
-        return 'catalog_model'
-    if url_name.startswith('catalog_dataset_'):
-        return 'catalog_dataset'
+    if url_name.startswith('mycatalog_model_'):
+        return 'mycatalog_model'
+    if url_name.startswith('mycatalog_dataset_'):
+        return 'mycatalog_dataset'
     return ''
 
 

@@ -110,26 +110,26 @@ In their place, `pipes/config/urls.py` defines per-kind create/update/delete rou
 reuse the same `ConfigRecordCreateView`/`UpdateView`/`DeleteView` classes under new URL
 prefixes and names:
 
-- `catalog/models/configs/create/` → `catalog_model_config_record_create`
-- `catalog/models/configs/<int:pk>/` → `catalog_model_config_record_update`
-- `catalog/models/configs/<int:pk>/delete/` → `catalog_model_config_record_delete`
-- `catalog/datasets/configs/create/` → `catalog_dataset_config_record_create`
-- `catalog/datasets/configs/<int:pk>/` → `catalog_dataset_config_record_update`
-- `catalog/datasets/configs/<int:pk>/delete/` → `catalog_dataset_config_record_delete`
+- `mycatalog/models/configs/create/` → `mycatalog_model_config_record_create`
+- `mycatalog/models/configs/<int:pk>/` → `mycatalog_model_config_record_update`
+- `mycatalog/models/configs/<int:pk>/delete/` → `mycatalog_model_config_record_delete`
+- `mycatalog/datasets/configs/create/` → `mycatalog_dataset_config_record_create`
+- `mycatalog/datasets/configs/<int:pk>/` → `mycatalog_dataset_config_record_update`
+- `mycatalog/datasets/configs/<int:pk>/delete/` → `mycatalog_dataset_config_record_delete`
 
 `_section_from_request` (`pipes/config/views/ConfigRecordListView.py`) resolves a request's
-section from its resolved URL name prefix: `catalog_model_` → `'catalog_model'`,
-`catalog_dataset_` → `'catalog_dataset'`, `myproject_` → `'myproject'`. `ConfigRecordUpdateView`
+section from its resolved URL name prefix: `mycatalog_model_` → `'mycatalog_model'`,
+`mycatalog_dataset_` → `'mycatalog_dataset'`, `myproject_` → `'myproject'`. `ConfigRecordUpdateView`
 and `ConfigRecordDeleteView` each hold a small `section → URL name` lookup
 (`_update_url`/`_list_url`/`_delete_url`) so every redirect, the Cancel button, the Delete
 confirmation form, and the breadcrumb/left-sidebar choice resolve to the section the request
 actually came in on, rather than always falling back to the myproject routes. The Configs in
 Flight "Edit / Submit" link and the catalog list pages' "+ New Model/Dataset Config" button
-both link to the matching `catalog_model_config_record_*`/`catalog_dataset_config_record_*`
+both link to the matching `mycatalog_model_config_record_*`/`mycatalog_dataset_config_record_*`
 route for that kind (not `myproject_config_record_create`). `config-record-update.html` and
 `config-record-create.html` render the catalog left sidebar
 (`catalog-left-sidebar.html`) and a Catalog → Models/Datasets breadcrumb when `section` is
-`catalog_model`/`catalog_dataset`, the myproject sidebar/breadcrumb otherwise. The catalog
+`mycatalog_model`/`mycatalog_dataset`, the myproject sidebar/breadcrumb otherwise. The catalog
 left sidebar no longer has a "Sources" section — its one entry point, a link to the retired
 list page, no longer exists; `catalog-left-sidebar.html`'s Models/Datasets links highlight
 active based on any URL name containing `catalog_model`/`catalog_dataset`, not an exact-name
@@ -180,7 +180,7 @@ modal's POST resolved against a queryset that excluded uncurated items entirely.
   corresponding kind's catalog list page. A config whose `context_kind` is
   `catalog_model`/`catalog_dataset` is edited via the same `ConfigRecordUpdateView`/
   `config-record-update.html` view/template used for every other config kind, reached
-  through its own `catalog_model_config_record_update`/`catalog_dataset_config_record_update`
+  through its own `mycatalog_model_config_record_update`/`mycatalog_dataset_config_record_update`
   route (§5) rather than `myproject_config_record_update` — the view/template code is shared,
   only the URL and the section-dependent chrome (breadcrumb, sidebar, redirects) differ.
 - Resubmitting an already-`SUBMITTED` config (§6) is a safe no-op for every `context_kind`,

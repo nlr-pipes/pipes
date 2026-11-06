@@ -8,8 +8,8 @@ def _section_from_request(request):
     url_name = request.resolver_match.url_name if request.resolver_match else ''
     if url_name.startswith('myproject_'):
         return 'myproject'
-    if url_name.startswith('catalog_'):
-        return 'catalog'
+    if url_name.startswith('mycatalog_'):
+        return 'mycatalog'
     return ''
 
 
@@ -17,8 +17,8 @@ def _group_list_url(section):
     from django.urls import reverse
     if section == 'myproject':
         return reverse('myproject_access_group_list')
-    if section == 'catalog':
-        return reverse('catalog_access_group_list')
+    if section == 'mycatalog':
+        return reverse('mycatalog_access_group_list')
     return reverse('access_group_list')
 
 
@@ -26,8 +26,8 @@ def _group_detail_url(section, pk):
     from django.urls import reverse
     if section == 'myproject':
         return reverse('myproject_access_group_detail', args=[pk])
-    if section == 'catalog':
-        return reverse('catalog_access_group_detail', args=[pk])
+    if section == 'mycatalog':
+        return reverse('mycatalog_access_group_detail', args=[pk])
     return reverse('access_group_detail', args=[pk])
 
 
@@ -35,8 +35,8 @@ def _group_create_url(section):
     from django.urls import reverse
     if section == 'myproject':
         return reverse('myproject_access_group_create')
-    if section == 'catalog':
-        return reverse('catalog_access_group_create')
+    if section == 'mycatalog':
+        return reverse('mycatalog_access_group_create')
     return reverse('access_group_create')
 
 
@@ -44,8 +44,8 @@ def _group_delete_url(section, pk):
     from django.urls import reverse
     if section == 'myproject':
         return reverse('myproject_access_group_delete', args=[pk])
-    if section == 'catalog':
-        return reverse('catalog_access_group_delete', args=[pk])
+    if section == 'mycatalog':
+        return reverse('mycatalog_access_group_delete', args=[pk])
     return reverse('access_group_delete', args=[pk])
 
 
@@ -53,8 +53,8 @@ def _group_update_url(section, pk):
     from django.urls import reverse
     if section == 'myproject':
         return reverse('myproject_access_group_update', args=[pk])
-    if section == 'catalog':
-        return reverse('catalog_access_group_update', args=[pk])
+    if section == 'mycatalog':
+        return reverse('mycatalog_access_group_update', args=[pk])
     return reverse('access_group_update', args=[pk])
 
 
@@ -85,8 +85,8 @@ class AccessGroupListView(LoginRequiredMixin, ListView):
         ctx['group_create_url'] = _group_create_url(section)
         if section == 'myproject':
             ctx['group_detail_url_name'] = 'myproject_access_group_detail'
-        elif section == 'catalog':
-            ctx['group_detail_url_name'] = 'catalog_access_group_detail'
+        elif section == 'mycatalog':
+            ctx['group_detail_url_name'] = 'mycatalog_access_group_detail'
         else:
             ctx['group_detail_url_name'] = 'access_group_detail'
         user = self.request.user

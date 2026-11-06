@@ -41,13 +41,13 @@ urlpatterns = [
     path('myproject/groups/<int:pk>/edit/', AccessGroupUpdateView.as_view(), name='myproject_access_group_update'),
     path('myproject/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='myproject_access_group_delete'),
 
-    # Catalog-scoped Settings
-    path('catalog/roles/', AccessRoleListView.as_view(), name='catalog_access_role_list'),
-    path('catalog/groups/', AccessGroupListView.as_view(), name='catalog_access_group_list'),
-    path('catalog/groups/create/', AccessGroupCreateView.as_view(), name='catalog_access_group_create'),
-    path('catalog/groups/<int:pk>/', AccessGroupDetailView.as_view(), name='catalog_access_group_detail'),
-    path('catalog/groups/<int:pk>/edit/', AccessGroupUpdateView.as_view(), name='catalog_access_group_update'),
-    path('catalog/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='catalog_access_group_delete'),
+    # MyCatalog-scoped Settings
+    path('mycatalog/roles/', AccessRoleListView.as_view(), name='mycatalog_access_role_list'),
+    path('mycatalog/groups/', AccessGroupListView.as_view(), name='mycatalog_access_group_list'),
+    path('mycatalog/groups/create/', AccessGroupCreateView.as_view(), name='mycatalog_access_group_create'),
+    path('mycatalog/groups/<int:pk>/', AccessGroupDetailView.as_view(), name='mycatalog_access_group_detail'),
+    path('mycatalog/groups/<int:pk>/edit/', AccessGroupUpdateView.as_view(), name='mycatalog_access_group_update'),
+    path('mycatalog/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='mycatalog_access_group_delete'),
 
     # Section-agnostic sub-routes (HTMX member management — no section context needed)
     path('settings/groups/<int:pk>/members/add/', _add_member, name='access_group_member_add'),

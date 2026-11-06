@@ -18,8 +18,8 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
         ctx['section'] = section
         if section == 'myproject':
             ctx['group_detail_url_name'] = 'myproject_access_group_detail'
-        elif section == 'catalog':
-            ctx['group_detail_url_name'] = 'catalog_access_group_detail'
+        elif section == 'mycatalog':
+            ctx['group_detail_url_name'] = 'mycatalog_access_group_detail'
         else:
             ctx['group_detail_url_name'] = 'access_group_detail'
         user = self.request.user
@@ -27,7 +27,7 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
         q = self.request.GET.get('q', '').strip()
         ctx['q'] = q
 
-        if section == 'catalog':
+        if section == 'mycatalog':
             groups = self._build_catalog_roles(user)
             if q:
                 q_lower = q.lower()
