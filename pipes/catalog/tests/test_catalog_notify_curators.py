@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem, CatalogUngroupedScope
-from pipes.catalog.notify import resolve_curator_notifications
+from pipes.catalog.helpers.notify import resolve_curator_notifications
 from pipes.domain.models import Entity, EntityVersion
 
 
@@ -151,7 +151,7 @@ class SendNotificationEmailTest(TestCase):
         return RequestFactory().get('/')
 
     def test_sends_one_email_with_item_link_and_kind_label(self):
-        from pipes.catalog.notify import NotifyItem, CuratorNotification, send_notification_email
+        from pipes.catalog.helpers.notify import NotifyItem, CuratorNotification, send_notification_email
         notification = CuratorNotification(
             user=self.user,
             items=[NotifyItem(curation_item=self.curation_item, section_label='Ungrouped Items')],
@@ -167,7 +167,7 @@ class SendNotificationEmailTest(TestCase):
         self.assertIn(f'/catalogs/{self.catalog.pk}/items/{self.item.pk}/curate/', sent.body)
 
     def test_require_public_approval_note_included_only_when_flagged(self):
-        from pipes.catalog.notify import NotifyItem, CuratorNotification, send_notification_email
+        from pipes.catalog.helpers.notify import NotifyItem, CuratorNotification, send_notification_email
         from django.core import mail
         notification = CuratorNotification(
             user=self.user,
@@ -176,9 +176,9 @@ class SendNotificationEmailTest(TestCase):
         send_notification_email(self._request(), self.catalog, notification, require_public_approval=True)
         self.assertIn('Approved for Public', mail.outbox[0].body)
 
-    @patch('pipes.catalog.notify.send_mail', side_effect=Exception('smtp down'))
+    @patch('pipes.catalog.helpers.notify.send_mail', side_effect=Exception('smtp down'))
     def test_send_failure_returns_false_not_raises(self, _mock):
-        from pipes.catalog.notify import NotifyItem, CuratorNotification, send_notification_email
+        from pipes.catalog.helpers.notify import NotifyItem, CuratorNotification, send_notification_email
         notification = CuratorNotification(
             user=self.user,
             items=[NotifyItem(curation_item=self.curation_item, section_label='Ungrouped Items')],
@@ -209,7 +209,7 @@ class SendNotificationEmailSectionOrderTest(TestCase):
         return RequestFactory().get('/')
 
     def test_sections_ordered_group_order_then_ungrouped_last(self):
-        from pipes.catalog.notify import NotifyItem, CuratorNotification, send_notification_email, UNGROUPED_SECTION_LABEL
+        from pipes.catalog.helpers.notify import NotifyItem, CuratorNotification, send_notification_email, UNGROUPED_SECTION_LABEL
         from django.core import mail
 
         curation_z = CatalogCurationItem.objects.get(catalog=self.catalog, item=self.item_z)

@@ -10,7 +10,7 @@ from pipes.access.models import (
     AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding,
 )
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem
-from pipes.catalog.utils import user_can_curate, user_can_curate_any_scope, user_can_curate_group
+from pipes.catalog.helpers.utils import user_can_curate, user_can_curate_any_scope, user_can_curate_group
 from pipes.domain.models import Entity, EntityVersion
 
 
@@ -156,14 +156,14 @@ class UserCanCurateUngroupedTest(TestCase):
 
     def test_false_when_no_scope_row_exists(self):
         from pipes.catalog.models import CatalogUngroupedScope
-        from pipes.catalog.utils import user_can_curate_ungrouped
+        from pipes.catalog.helpers.utils import user_can_curate_ungrouped
 
         other_catalog = make_catalog('Cat U2')
         self.assertFalse(CatalogUngroupedScope.objects.filter(catalog=other_catalog).exists())
         self.assertFalse(user_can_curate_ungrouped(self.user, other_catalog))
 
     def test_true_for_curator_membership_bound_to_scope(self):
-        from pipes.catalog.utils import user_can_curate_ungrouped
+        from pipes.catalog.helpers.utils import user_can_curate_ungrouped
 
         curator_role = AccessRole.objects.get(name='Curator')
         group = AccessGroup.objects.create(name='Ungrouped Reviewers')
@@ -173,7 +173,7 @@ class UserCanCurateUngroupedTest(TestCase):
         self.assertTrue(user_can_curate_ungrouped(self.user, self.catalog))
 
     def test_admin_role_alone_does_not_satisfy(self):
-        from pipes.catalog.utils import user_can_curate_ungrouped
+        from pipes.catalog.helpers.utils import user_can_curate_ungrouped
 
         admin_role = AccessRole.objects.get(name='Admin')
         group = AccessGroup.objects.create(name='Ungrouped Admins')
@@ -183,7 +183,7 @@ class UserCanCurateUngroupedTest(TestCase):
         self.assertFalse(user_can_curate_ungrouped(self.user, self.catalog))
 
     def test_user_can_curate_any_scope_true_via_ungrouped(self):
-        from pipes.catalog.utils import user_can_curate_any_scope
+        from pipes.catalog.helpers.utils import user_can_curate_any_scope
 
         curator_role = AccessRole.objects.get(name='Curator')
         group = AccessGroup.objects.create(name='Ungrouped Reviewers 2')

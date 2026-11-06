@@ -5,7 +5,7 @@ from django.views import View
 
 from pipes.access.utils import collaborators_context, user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem
-from pipes.catalog.utils import (
+from pipes.catalog.helpers.utils import (
     get_visible_catalog_items,
     get_visible_catalogs,
     user_can_curate,

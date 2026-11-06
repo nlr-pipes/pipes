@@ -7,7 +7,7 @@ from drf_spectacular.types import OpenApiTypes
 
 from pipes.accounts.auth import APIKeyAuthentication
 from pipes.catalog.serializers import CatalogItemSlimSerializer, CatalogItemFullSerializer
-from pipes.catalog.utils import get_visible_catalog_items
+from pipes.catalog.helpers.utils import get_visible_catalog_items
 
 
 class CatalogItemListAPI(APIView):

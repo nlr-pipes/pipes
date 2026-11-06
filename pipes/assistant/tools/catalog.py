@@ -1,4 +1,4 @@
-from pipes.catalog.utils import get_visible_catalog_items
+from pipes.catalog.helpers.utils import get_visible_catalog_items
 
 
 def search_catalog(user, query="", kind="catalog_model", family='default'):

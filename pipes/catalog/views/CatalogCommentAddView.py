@@ -4,7 +4,7 @@ from django.urls import reverse
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import Catalog
-from pipes.catalog.utils import get_visible_catalogs
+from pipes.catalog.helpers.utils import get_visible_catalogs
 from pipes.comments.models import Comment
 from pipes.comments.views import CommentAddBaseView
 

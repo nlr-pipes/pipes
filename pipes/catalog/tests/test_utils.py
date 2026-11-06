@@ -4,7 +4,7 @@ from django.test import TestCase
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding
 from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem, CatalogUngroupedScope
-from pipes.catalog.utils import (
+from pipes.catalog.helpers.utils import (
     get_user_role_on_catalog_item, get_visible_catalog_items, get_visible_catalogs,
 )
 from pipes.domain.models import Entity, EntityVersion

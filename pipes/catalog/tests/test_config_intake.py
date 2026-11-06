@@ -1,6 +1,6 @@
 from django.test import TestCase
 from pipes.config.models import ConfigRecord
-from pipes.catalog.config_intake import extract_model_names
+from pipes.catalog.helpers.config_intake import extract_model_names
 
 
 class ExtractModelNamesTests(TestCase):

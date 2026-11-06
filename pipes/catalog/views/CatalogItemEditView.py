@@ -4,8 +4,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views import View
 
-from pipes.catalog.utils import get_user_role_on_catalog_item, get_visible_catalog_items
-from pipes.family.common.metadata_form import (
+from pipes.catalog.helpers.utils import get_user_role_on_catalog_item, get_visible_catalog_items
+from pipes.family.helpers.metadata_form import (
     apply_metadata_form_submission, build_metadata_form_fields, validate_required_non_empty_fields,
 )
 from pipes.family.common.validators import BaseValidator

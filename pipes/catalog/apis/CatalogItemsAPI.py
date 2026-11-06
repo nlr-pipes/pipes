@@ -12,7 +12,7 @@ from pipes.catalog.serializers import (
     CatalogItemSlimSerializer,
     CatalogItemFullSerializer,
 )
-from pipes.catalog.utils import get_visible_catalog_items, get_visible_catalogs
+from pipes.catalog.helpers.utils import get_visible_catalog_items, get_visible_catalogs
 
 
 class CatalogItemsAPI(APIView):

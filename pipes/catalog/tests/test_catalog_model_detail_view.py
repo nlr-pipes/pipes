@@ -188,3 +188,77 @@ class CatalogModelDetailViewTest(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.context.get('is_admin', False))
+
+
+class CatalogModelDetailViewPublicationStatusTest(TestCase):
+    """Publication-status fields (ADR 0023): the private view always shows
+    all four fields, the public view shows only Published At."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='pub_u', password='pass')
+
+    def test_private_view_shows_all_four_publication_fields(self):
+        e, ev, item = make_catalog_model_entry('pub1', user=self.user)
+        make_public_catalog([item], user=self.user, approved_public=True)
+        CatalogItem.objects.filter(pk=item.pk).update(published_by=self.user)
+        self.client.force_login(self.user)
+        url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
+        response = self.client.get(url)
+        self.assertContains(response, 'Approved for Public')
+        self.assertContains(response, 'Approved for Public By')
+        self.assertContains(response, 'Published At')
+        self.assertContains(response, 'Published By')
+
+    def test_public_view_shows_only_published_at(self):
+        e, ev, item = make_catalog_model_entry('pub2', user=self.user)
+        make_public_catalog([item], approved_public=True)
+        CatalogItem.objects.filter(pk=item.pk).update(published_by=self.user)
+        url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Published At')
+        self.assertNotContains(response, 'Approved for Public')
+        self.assertNotContains(response, 'Published By')
+
+
+class CatalogModelDetailViewTeamContactsTest(TestCase):
+    """Team & Contacts section: built from authors/teams fields a schema
+    declares (build_team_contact_sections)."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='team_u', password='pass')
+
+    def test_authors_render_in_team_contacts_section_not_metadata_table(self):
+        e = Entity.objects.create(family='default', kind='catalog_model', name='team1', created_by=self.user)
+        ev = EntityVersion.objects.create(
+            entity=e, version=1, is_current=True,
+            metadata={
+                'name': 'team1', 'type': 'Capacity Expansion', 'description': 'desc',
+                'requirements': {}, 'other': {},
+                'authors': [{'first_name': 'Ada', 'last_name': 'Lovelace', 'email': 'ada@example.com', 'organization': 'NLR'}],
+            },
+        )
+        item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=self.user)
+        make_public_catalog([item], user=self.user)
+        self.client.force_login(self.user)
+        url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
+        response = self.client.get(url)
+        self.assertContains(response, 'Team, Authors')
+        self.assertContains(response, 'Ada Lovelace')
+        # Metadata table must not also render an "Authors" section header.
+        self.assertNotContains(response, 'fa-layer-group me-2" style="color:#0079C2;"></i>Authors')
+
+    def test_no_authors_still_renders_unknown_placeholder(self):
+        from pipes.family.models import Family
+        Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default', 'version': '1.0.0',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
+        )
+        e, ev, item = make_catalog_model_entry('team2', user=self.user)
+        make_public_catalog([item], user=self.user)
+        self.client.force_login(self.user)
+        url = reverse('catalog_model_detail', kwargs={'pk': item.pk})
+        response = self.client.get(url)
+        self.assertContains(response, 'Team, Authors')
+        self.assertContains(response, 'Unknown')

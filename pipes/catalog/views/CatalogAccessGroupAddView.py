@@ -7,7 +7,7 @@ from django.views import View
 from pipes.access.models import AccessGroup, GroupResourceBinding
 from pipes.access.utils import user_has_role_on_object, user_is_group_member
 from pipes.catalog.models import Catalog
-from pipes.catalog.utils import render_catalog_collaborators
+from pipes.catalog.helpers.utils import render_catalog_collaborators
 
 
 class CatalogAccessGroupAddView(LoginRequiredMixin, View):

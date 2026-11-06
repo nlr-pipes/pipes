@@ -8,7 +8,7 @@ from django.views import View
 from pipes.access.models import GroupMembership, GroupResourceBinding
 from pipes.access.utils import collaborators_context, user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem, CatalogUngroupedScope
-from pipes.catalog.utils import user_can_curate, user_can_curate_group, user_can_curate_ungrouped
+from pipes.catalog.helpers.utils import user_can_curate, user_can_curate_group, user_can_curate_ungrouped
 
 # Pending items (uncurated, then in_curation) sort before curated ones.
 _STATUS_ORDER = Case(

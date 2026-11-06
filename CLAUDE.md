@@ -72,7 +72,7 @@ pipes/
 │   │   └── urls.py             # HTTP URL patterns
 │   ├── catalog/                # Catalog/CatalogGroup/CatalogItem/CatalogCurationItem models; curation workflow + collaborator mgmt (see ADRs 0012, 0016, 0019-0026)
 │   │   ├── apis/               # Read-only catalog REST endpoints (ADR 0019)
-│   │   ├── config_intake.py    # extract_model_names() — parses ConfigRecord content for Configs-in-Flight (ADR 0026)
+│   │   ├── helpers/            # utils.py, notify.py, public_approval_email.py, config_intake.py — see §8
 │   │   └── serializers.py      # DRF serializers for catalog API
 │   ├── comments/               # Generic Comment model; CommentPanelMixin + base Add/Edit/Delete views, shared across config/catalog
 │   │   ├── migrations/         # 0001_initial, 0002_comment_updated_at
@@ -93,7 +93,8 @@ pipes/
 │   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + domain DB layer
 │   │   └── static/css/         # domain.css
 │   ├── family/                 # Family + FamilyKind DB models; family contrib packages; SetFamilyView
-│   │   ├── common/             # Shared base schemas and validators
+│   │   ├── common/             # Shared base schemas and validators (schemas.py, validators.py, policies.py)
+│   │   ├── helpers/            # utils.py, metadata_display.py, metadata_form.py, schema_introspection.py — see §8
 │   │   ├── contrib/
 │   ├── registry.json       # single registry listing ALL families as a JSON array
 │   │   │   ├── default/        # PIPES built-in family: schemas/, validators/
@@ -199,3 +200,9 @@ This project using `docker-compose` with `postgres`, `app`, and `webapp` contain
 If you need to run Django test cases, please use `docker compose exec app python manage.py test <test-paths> --settings pipes.settings.local` command to run tests.
 
 DO NOT use any other virtual environment like `.venv`, or ones created from `pyenv`.
+
+---
+
+## 8. Module Naming Convention
+
+Non-model, non-view helper modules (utility functions, schema-driven form/display logic, email senders, notification resolvers, etc.) live in a `helpers/` subpackage within their app — e.g. `pipes/catalog/helpers/`, `pipes/family/helpers/` — never as loose, arbitrarily-named files directly under the app directory (`pipes/<app>/utils.py`, `pipes/<app>/notify.py`, etc.). `models.py`, `views/`, `apis/`, `urls.py`, `admin.py`, `signals.py`, `serializers.py`, and `templatetags/` keep their conventional Django locations; everything else that doesn't fit one of those roles goes in `helpers/`.

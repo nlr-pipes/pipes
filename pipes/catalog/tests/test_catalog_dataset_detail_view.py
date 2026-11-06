@@ -177,3 +177,65 @@ class CatalogDatasetDetailViewTest(TestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.context.get('is_admin', False))
+
+
+class CatalogDatasetDetailViewPublicationStatusTest(TestCase):
+    """Publication-status fields (ADR 0023): the private view always shows
+    all four fields, the public view shows only Published At."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='ds_pub_u', password='pass')
+
+    def test_private_view_shows_all_four_publication_fields(self):
+        e, ev, item = make_catalog_dataset_entry('ds_pub1', user=self.user)
+        make_public_catalog([item], user=self.user, approved_public=True)
+        CatalogItem.objects.filter(pk=item.pk).update(published_by=self.user)
+        self.client.force_login(self.user)
+        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        response = self.client.get(url)
+        self.assertContains(response, 'Approved for Public')
+        self.assertContains(response, 'Approved for Public By')
+        self.assertContains(response, 'Published At')
+        self.assertContains(response, 'Published By')
+
+    def test_public_view_shows_only_published_at(self):
+        e, ev, item = make_catalog_dataset_entry('ds_pub2', user=self.user)
+        make_public_catalog([item], approved_public=True)
+        CatalogItem.objects.filter(pk=item.pk).update(published_by=self.user)
+        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Published At')
+        self.assertNotContains(response, 'Approved for Public')
+        self.assertNotContains(response, 'Published By')
+
+
+class CatalogDatasetDetailViewTeamContactsTest(TestCase):
+    """Team & Contacts section: built from authors/teams fields a schema
+    declares (build_team_contact_sections)."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='ds_team_u', password='pass')
+        from pipes.family.models import Family
+        Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default', 'version': '1.0.0',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
+        )
+
+    def test_authors_render_in_team_contacts_section_not_metadata_table(self):
+        e = Entity.objects.create(family='default', kind='catalog_dataset', name='ds_team1', created_by=self.user)
+        ev = EntityVersion.objects.create(
+            entity=e, version=1, is_current=True,
+            metadata={
+                'name': 'ds_team1', 'description': 'desc', 'data_format': 'parquet', 'version': '1.0',
+                'authors': [{'first_name': 'Ada', 'last_name': 'Lovelace', 'email': 'ada@example.com', 'organization': 'NLR'}],
+            },
+        )
+        item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=self.user)
+        make_public_catalog([item], user=self.user)
+        self.client.force_login(self.user)
+        url = reverse('catalog_dataset_detail', kwargs={'pk': item.pk})
+        response = self.client.get(url)
+        self.assertContains(response, 'Team, Authors')
+        self.assertContains(response, 'Ada Lovelace')

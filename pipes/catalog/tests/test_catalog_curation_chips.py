@@ -2,7 +2,7 @@ from django.contrib.auth.models import AnonymousUser, User
 from django.test import TestCase
 
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
-from pipes.catalog.utils import get_curation_chips
+from pipes.catalog.helpers.utils import get_curation_chips
 from pipes.domain.models import Entity, EntityVersion
 
 

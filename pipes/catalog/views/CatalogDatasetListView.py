@@ -4,9 +4,9 @@ from django.views.generic import TemplateView
 
 from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
-from pipes.catalog.config_intake import extract_model_names
+from pipes.catalog.helpers.config_intake import extract_model_names
 from pipes.catalog.models import CatalogCurationItem
-from pipes.catalog.utils import (
+from pipes.catalog.helpers.utils import (
     get_curation_chips,
     get_user_role_on_catalog_item,
     get_visible_catalogs,

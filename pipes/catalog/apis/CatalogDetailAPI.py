@@ -7,7 +7,7 @@ from drf_spectacular.utils import extend_schema
 from pipes.accounts.auth import APIKeyAuthentication
 from pipes.catalog.models import Catalog
 from pipes.catalog.serializers import CatalogDetailSerializer
-from pipes.catalog.utils import get_visible_catalogs
+from pipes.catalog.helpers.utils import get_visible_catalogs
 
 
 class CatalogDetailAPI(APIView):

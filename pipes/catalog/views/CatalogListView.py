@@ -2,7 +2,7 @@ from django.db.models import Count, F, Q
 from django.views.generic import TemplateView
 
 from pipes.catalog.models import CatalogCurationItem
-from pipes.catalog.utils import get_visible_catalogs
+from pipes.catalog.helpers.utils import get_visible_catalogs
 
 
 class CatalogListView(TemplateView):

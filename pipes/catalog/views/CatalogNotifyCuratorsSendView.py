@@ -6,7 +6,7 @@ from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import Catalog
-from pipes.catalog.notify import resolve_curator_notifications, send_notification_email
+from pipes.catalog.helpers.notify import resolve_curator_notifications, send_notification_email
 
 
 class CatalogNotifyCuratorsSendView(LoginRequiredMixin, View):

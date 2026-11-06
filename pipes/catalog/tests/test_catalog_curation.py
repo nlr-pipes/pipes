@@ -5,7 +5,7 @@ from django.urls import reverse
 
 from pipes.access.models import AccessRole, UserResourceBinding
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
-from pipes.catalog.utils import get_visible_catalog_items
+from pipes.catalog.helpers.utils import get_visible_catalog_items
 from pipes.domain.models import Entity, EntityVersion
 from pipes.family.models import Family
 

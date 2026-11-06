@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views import View
 
-from pipes.catalog.utils import get_user_role_on_catalog_item, get_visible_catalog_items
+from pipes.catalog.helpers.utils import get_user_role_on_catalog_item, get_visible_catalog_items
 
 
 class CatalogDatasetDeleteView(LoginRequiredMixin, View):

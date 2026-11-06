@@ -7,7 +7,7 @@ from django.views import View
 from pipes.access.models import GroupResourceBinding
 from pipes.access.utils import last_admin_check, user_has_role_on_object
 from pipes.catalog.models import Catalog
-from pipes.catalog.utils import render_catalog_collaborators
+from pipes.catalog.helpers.utils import render_catalog_collaborators
 
 
 class CatalogAccessGroupRevokeView(LoginRequiredMixin, View):

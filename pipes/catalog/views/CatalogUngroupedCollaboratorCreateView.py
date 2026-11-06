@@ -5,7 +5,7 @@ from django.views import View
 
 from pipes.access.utils import create_and_bind_group, user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogUngroupedScope
-from pipes.catalog.utils import render_catalog_ungrouped_collaborators
+from pipes.catalog.helpers.utils import render_catalog_ungrouped_collaborators
 
 
 class CatalogUngroupedCollaboratorCreateView(LoginRequiredMixin, View):

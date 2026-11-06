@@ -7,9 +7,9 @@ from django.utils import timezone
 from django.views import View
 
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
-from pipes.catalog.public_approval_email import send_public_approval_email
-from pipes.catalog.utils import user_can_curate, user_can_curate_group, user_can_curate_ungrouped
-from pipes.family.common.metadata_form import (
+from pipes.catalog.helpers.public_approval_email import send_public_approval_email
+from pipes.catalog.helpers.utils import user_can_curate, user_can_curate_group, user_can_curate_ungrouped
+from pipes.family.helpers.metadata_form import (
     apply_metadata_form_submission, build_metadata_form_fields, validate_required_non_empty_fields,
 )
 from pipes.family.common.validators import BaseValidator

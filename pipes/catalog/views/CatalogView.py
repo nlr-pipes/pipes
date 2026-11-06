@@ -1,6 +1,6 @@
 from django.views.generic import TemplateView
 
-from pipes.catalog.utils import get_visible_catalog_items
+from pipes.catalog.helpers.utils import get_visible_catalog_items
 
 
 class CatalogView(TemplateView):

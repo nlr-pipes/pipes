@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem
-from pipes.catalog.public_approval_email import send_public_approval_email
+from pipes.catalog.helpers.public_approval_email import send_public_approval_email
 from pipes.domain.models import Entity, EntityVersion
 from pipes.family.models import Family
 
@@ -137,7 +137,7 @@ class SendPublicApprovalEmailEdgeCasesTest(TestCase):
     def test_send_failure_returns_false_not_raises(self):
         from unittest.mock import patch
         user = User.objects.create_user(username='failer', email='failer@example.com', password='x')
-        with patch('pipes.catalog.public_approval_email.EmailMessage.send', side_effect=Exception('smtp down')):
+        with patch('pipes.catalog.helpers.public_approval_email.EmailMessage.send', side_effect=Exception('smtp down')):
             result = send_public_approval_email(self._request(user), self.catalog, self.item, self.curation_item)
         self.assertFalse(result)
 
@@ -210,7 +210,7 @@ class CatalogItemCurateViewSendsApprovalEmailTest(TestCase):
     def test_send_failure_does_not_block_redirect(self):
         from unittest.mock import patch
         self.client.force_login(self.curator_user)
-        with patch('pipes.catalog.public_approval_email.EmailMessage.send', side_effect=Exception('smtp down')):
+        with patch('pipes.catalog.helpers.public_approval_email.EmailMessage.send', side_effect=Exception('smtp down')):
             response = self.client.post(self.url, self._base_post(**{
                 'status': 'curated', 'approved_public': '1',
             }))

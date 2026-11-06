@@ -13,7 +13,7 @@ from pipes.access.utils import (
     user_is_admin_on_every_binding,
 )
 from pipes.catalog.models import CatalogGroup
-from pipes.catalog.utils import render_catalog_group_collaborators
+from pipes.catalog.helpers.utils import render_catalog_group_collaborators
 
 
 class CatalogGroupCollaboratorMemberView(LoginRequiredMixin, View):

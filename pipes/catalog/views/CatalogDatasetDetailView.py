@@ -2,8 +2,8 @@ from django.shortcuts import get_object_or_404, render
 from django.views import View
 
 from pipes.access.utils import collaborators_context
-from pipes.catalog.utils import get_user_role_on_catalog_item, get_visible_catalog_items
-from pipes.family.common.metadata_display import build_metadata_sections
+from pipes.catalog.helpers.utils import get_user_role_on_catalog_item, get_visible_catalog_items
+from pipes.family.helpers.metadata_display import build_metadata_sections, build_team_contact_sections
 from pipes.family.utils import get_catalog_schema_class, get_kind_label
 
 
@@ -53,6 +53,7 @@ class CatalogDatasetDetailView(View):
             'entity': entity,
             'meta': meta,
             'metadata_sections': build_metadata_sections(meta, schema_class),
+            'team_contact_sections': build_team_contact_sections(meta, schema_class),
             'is_public_view': is_public_view,
             # The page's active_family session context (via active_family_context)
             # never populates for an anonymous request, and a catalog can mix

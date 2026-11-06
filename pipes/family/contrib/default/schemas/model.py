@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from pipes.family.common.utils import parse_datetime
+from pipes.family.helpers.utils import parse_datetime
 
 __all__ = ["ModelSchema", "ScenarioMapping", "ModelHandoff", "ModelTopology"]
 

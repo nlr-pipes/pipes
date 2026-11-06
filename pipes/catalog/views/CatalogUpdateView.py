@@ -9,7 +9,7 @@ from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
-from pipes.catalog.utils import get_visible_catalog_items
+from pipes.catalog.helpers.utils import get_visible_catalog_items
 
 
 class CatalogUpdateView(LoginRequiredMixin, View):
