@@ -3,7 +3,7 @@ from django.views.generic import TemplateView
 from pipes.catalog.helpers.utils import get_visible_catalog_items
 
 
-class CatalogView(TemplateView):
+class MyCatalogView(TemplateView):
     template_name = "catalog.html"
 
     def get_context_data(self, **kwargs):

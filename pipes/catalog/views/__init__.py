@@ -1,4 +1,4 @@
-from .CatalogView import CatalogView
+from .MyCatalogView import MyCatalogView
 from .CatalogListView import CatalogListView
 from .CatalogCreateView import CatalogCreateView
 from .CatalogModelListView import CatalogModelListView

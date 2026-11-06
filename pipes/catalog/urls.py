@@ -3,7 +3,7 @@ from django.urls import path
 
 from .apis import CatalogItemListAPI, CatalogItemDetailAPI, CatalogListAPI, CatalogDetailAPI, CatalogItemsAPI, CatalogGroupsAPI
 from .views import (
-    CatalogView,
+    MyCatalogView,
     CatalogListView,
     CatalogCreateView,
     CatalogDetailView,
@@ -96,7 +96,7 @@ urlpatterns = [
     # path('api/catalogs/<int:pk>/groups/', CatalogGroupsAPI.as_view(), name='api_catalog_groups'),
 
     # Web views
-    path('mycatalog/', CatalogView.as_view(), name='mycatalog'),
+    path('mycatalog/', MyCatalogView.as_view(), name='mycatalog'),
     path('catalogs/', CatalogListView.as_view(), name='catalog_list'),
     path('catalogs/create/', CatalogCreateView.as_view(), name='catalog_create'),
     path('catalogs/<int:pk>/', CatalogDetailView.as_view(), name='catalog_detail'),
@@ -121,14 +121,18 @@ urlpatterns = [
     path('catalogs/<int:pk>/ungrouped/access/<int:gid>/members/add/', _catalog_ungrouped_collab_member_add, name='catalog_ungrouped_access_group_member_add'),
     path('catalogs/<int:pk>/ungrouped/access/<int:gid>/members/<int:uid>/remove/', _catalog_ungrouped_collab_member_remove, name='catalog_ungrouped_access_group_member_remove'),
     path('catalogs/<int:pk>/ungrouped/access/<int:gid>/members/<int:uid>/role/', _catalog_ungrouped_collab_member_role, name='catalog_ungrouped_access_group_member_role_update'),
-    path('mycatalog/models/', CatalogModelListView.as_view(), name='mycatalog_model_list'),
-    path('mycatalog/models/<int:pk>/', CatalogModelDetailView.as_view(), name='mycatalog_model_detail'),
-    path('mycatalog/models/<int:pk>/edit/', CatalogItemEditView.as_view(), {'kind': 'catalog_model'}, name='mycatalog_model_edit'),
-    path('mycatalog/models/<int:pk>/delete/', CatalogModelDeleteView.as_view(), name='mycatalog_model_delete'),
-    path('mycatalog/datasets/', CatalogDatasetListView.as_view(), name='mycatalog_dataset_list'),
-    path('mycatalog/datasets/<int:pk>/', CatalogDatasetDetailView.as_view(), name='mycatalog_dataset_detail'),
-    path('mycatalog/datasets/<int:pk>/edit/', CatalogItemEditView.as_view(), {'kind': 'catalog_dataset'}, name='mycatalog_dataset_edit'),
-    path('mycatalog/datasets/<int:pk>/delete/', CatalogDatasetDeleteView.as_view(), name='mycatalog_dataset_delete'),
+
+    # Catalog item views
+    path('catalog/models/', CatalogModelListView.as_view(), name='mycatalog_model_list'),
+    path('catalog/models/<int:pk>/', CatalogModelDetailView.as_view(), name='mycatalog_model_detail'),
+    path('catalog/models/<int:pk>/edit/', CatalogItemEditView.as_view(), {'kind': 'catalog_model'}, name='mycatalog_model_edit'),
+    path('catalog/models/<int:pk>/delete/', CatalogModelDeleteView.as_view(), name='mycatalog_model_delete'),
+    path('catalog/datasets/', CatalogDatasetListView.as_view(), name='mycatalog_dataset_list'),
+    path('catalog/datasets/<int:pk>/', CatalogDatasetDetailView.as_view(), name='mycatalog_dataset_detail'),
+    path('catalog/datasets/<int:pk>/edit/', CatalogItemEditView.as_view(), {'kind': 'catalog_dataset'}, name='mycatalog_dataset_edit'),
+    path('catalog/datasets/<int:pk>/delete/', CatalogDatasetDeleteView.as_view(), name='mycatalog_dataset_delete'),
+
+    # Catalog comment views
     path('catalogs/<int:pk>/comments/add/', CatalogCommentAddView.as_view(), name='catalog_comment_add'),
     path('catalogs/comments/<int:comment_pk>/delete/', CatalogCommentDeleteView.as_view(), name='catalog_comment_delete'),
     path('catalogs/comments/<int:comment_pk>/edit/', CatalogCommentEditView.as_view(), name='catalog_comment_edit'),
