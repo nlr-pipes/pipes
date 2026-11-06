@@ -1,0 +1,24 @@
+{% load pipes_tags %}
+{% if team_contact_sections %}
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+    <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-user-group me-2" style="color:#0079C2;"></i>Team, Authors &amp; Contacts</h6>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-bordered mb-0 k-detail-table">
+      <colgroup>
+        <col style="width:200px">
+        <col>
+      </colgroup>
+      {% for section in team_contact_sections %}
+      <tr>
+        <td colspan="2" class="table-light fw-semibold section-header">
+          <i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>{{ section.title|pretty_key }}
+        </td>
+      </tr>
+      <tr><td colspan="2">{{ section.value|nested_value }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+{% endif %}
