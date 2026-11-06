@@ -10,8 +10,8 @@ from pipes.family.models import FamilyKind
 
 def _section_from_request(request):
     url_name = request.resolver_match.url_name if request.resolver_match else ''
-    if url_name.startswith('myspace_'):
-        return 'myspace'
+    if url_name.startswith('myproject_'):
+        return 'myproject'
     if url_name.startswith('catalog_model_'):
         return 'catalog_model'
     if url_name.startswith('catalog_dataset_'):
@@ -106,7 +106,7 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
                 is_catalog=False,
             ).distinct().order_by('-created_at')
 
-        if section == 'myspace':
+        if section == 'myproject':
             qs = qs.filter(family=family)
 
         q = self.request.GET.get('q', '').strip()

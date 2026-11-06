@@ -75,7 +75,7 @@
           <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Add {{ kind_labels.model|default:"Models" }}</h6></li>
           <li><hr class="dropdown-divider my-1"></li>
           <li>
-            <a class="dropdown-item py-1" href="{% url 'myspace_config_record_create' %}?anchor={{ run_entity.pk }}&kind=model">
+            <a class="dropdown-item py-1" href="{% url 'myproject_config_record_create' %}?anchor={{ run_entity.pk }}&kind=model">
               <i class="fa-solid fa-file-code me-2 fa-sm" style="color:#0079C2;"></i>From Config
             </a>
           </li>

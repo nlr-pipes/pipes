@@ -4,8 +4,8 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      {% if section == 'myspace' %}
-        <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MyProject</a></li>
+      {% if section == 'myproject' %}
+        <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
         <li class="breadcrumb-item active" aria-current="page">Configs</li>
       {% else %}
         <li class="breadcrumb-item active" aria-current="page">Configs</li>
@@ -15,7 +15,7 @@
 {% endblock sub_nav %}
 
 {% block left_sidebar %}
-  {% include "myspace-left-sidebar.html" %}
+  {% include "myproject-left-sidebar.html" %}
 {% endblock left_sidebar %}
 
 {% block content %}
@@ -69,7 +69,7 @@
           {% for record in config_records %}
           <tr>
             <td class="ps-4 text-muted small">{{ record.effective_context_kind|default:"project"|kind_label:kind_labels_singular }}</td>
-            <td class="fw-medium"><a href="{% url 'myspace_config_record_update' record.pk %}{% if record.effective_context_kind %}?kind={{ record.effective_context_kind }}{% if record.anchor %}&anchor={{ record.anchor.pk }}{% endif %}{% endif %}">{{ record.name }}</a></td>
+            <td class="fw-medium"><a href="{% url 'myproject_config_record_update' record.pk %}{% if record.effective_context_kind %}?kind={{ record.effective_context_kind }}{% if record.anchor %}&anchor={{ record.anchor.pk }}{% endif %}{% endif %}">{{ record.name }}</a></td>
             <td class="small text-muted">{{ record.family|default:"—" }}</td>
             <td><span class="badge bg-light text-dark border">{{ record.format }}</span></td>
             <td>

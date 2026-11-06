@@ -165,14 +165,14 @@ class CatalogDatasetListConfigsInFlightTests(TestCase):
         self.assertEqual(flight[0]['model_names'], ['Wind Data 2030'])
         self.assertTrue(flight[0]['can_edit'])
 
-    def test_config_created_via_myspace_route_still_appears(self):
+    def test_config_created_via_myproject_route_still_appears(self):
         """Post-Task-7, the catalog list pages' "+ New" button points at
-        myspace_config_record_create, so ConfigRecordCreateView always stores
+        myproject_config_record_create, so ConfigRecordCreateView always stores
         is_catalog=False for new catalog_model/catalog_dataset configs.
         _configs_in_flight must not depend on is_catalog=True — context_kind
         alone is sufficient to scope these records (see Task 7 ruling)."""
         record = ConfigRecord.objects.create(
-            name='wind-via-myspace', data='{"catalog_datasets": [{"name": "Wind Data 2031"}]}',
+            name='wind-via-myproject', data='{"catalog_datasets": [{"name": "Wind Data 2031"}]}',
             format='JSON', family='default', is_catalog=False,
             context_kind='catalog_dataset', status=ConfigRecord.Status.DRAFT,
         )

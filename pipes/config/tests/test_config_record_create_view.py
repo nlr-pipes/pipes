@@ -27,7 +27,7 @@ class ConfigRecordNoteDisplayTest(TestCase):
             note="Project 'myproj' and all related entities deleted on 2026-06-11",
             created_by=self.user, updated_by=self.user,
         )
-        url = reverse('myspace_config_record_update', kwargs={'pk': config.pk})
+        url = reverse('myproject_config_record_update', kwargs={'pk': config.pk})
         response = self.client.get(url)
         self.assertContains(response, 'Project deleted:')
         self.assertContains(response, 'myproj')
@@ -38,7 +38,7 @@ class ConfigRecordNoteDisplayTest(TestCase):
             status=ConfigRecord.Status.SUBMITTED,
             created_by=self.user, updated_by=self.user,
         )
-        url = reverse('myspace_config_record_update', kwargs={'pk': config.pk})
+        url = reverse('myproject_config_record_update', kwargs={'pk': config.pk})
         response = self.client.get(url)
         self.assertNotContains(response, 'Project deleted:')
 
@@ -53,7 +53,7 @@ class ConfigRecordCreateViewTest(TestCase):
             defaults={'display_name': 'Default', 'version': '1.0.0',
                       'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
         )
-        self.url = _reverse('myspace_config_record_create')
+        self.url = _reverse('myproject_config_record_create')
 
     def test_get_renders_create_form(self):
         response = self.client.get(self.url)
@@ -113,7 +113,7 @@ class ConfigRecordCreateViewContextTest(TestCase):
         UserResourceBinding.objects.create(
             user=self.user, content_type=ct, object_id=self.project.pk, role=role,
         )
-        self.url = reverse('myspace_config_record_create')
+        self.url = reverse('myproject_config_record_create')
 
     def test_get_with_anchor_and_kind_shows_context_banner(self):
         response = self.client.get(self.url, {'anchor': self.project.pk, 'kind': 'project_run'})

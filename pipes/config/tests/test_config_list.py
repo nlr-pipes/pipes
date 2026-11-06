@@ -31,14 +31,14 @@ class ConfigRecordListViewTest(TestCase):
         config = self._make_config(self.owner)
         self._bind_user(self.viewer, config, 'Viewer')
         self.client.force_login(self.viewer)
-        response = self.client.get(reverse('myspace_config_record_list'))
+        response = self.client.get(reverse('myproject_config_record_list'))
         self.assertEqual(response.status_code, 200)
         self.assertIn(config, response.context['config_records'])
 
     def test_no_binding_hides_record(self):
         config = self._make_config(self.owner)
         self.client.force_login(self.outsider)
-        response = self.client.get(reverse('myspace_config_record_list'))
+        response = self.client.get(reverse('myproject_config_record_list'))
         self.assertEqual(response.status_code, 200)
         self.assertNotIn(config, response.context['config_records'])
 
@@ -57,13 +57,13 @@ class ConfigRecordListViewTest(TestCase):
             user=self.viewer, content_type=ct_entity, object_id=entity.pk, role=viewer_role,
         )
         self.client.force_login(self.viewer)
-        response = self.client.get(reverse('myspace_config_record_list'))
+        response = self.client.get(reverse('myproject_config_record_list'))
         self.assertEqual(response.status_code, 200)
         # No explicit ConfigRecord binding — config must NOT appear
         self.assertNotIn(config, response.context['config_records'])
 
     def test_unauthenticated_redirects_to_login(self):
-        response = self.client.get(reverse('myspace_config_record_list'))
+        response = self.client.get(reverse('myproject_config_record_list'))
         self.assertEqual(response.status_code, 302)
         self.assertIn('/account/login/', response['Location'])
 
@@ -79,7 +79,7 @@ class CatalogConfigRoutesRetiredTests(TestCase):
 
 
 class MyspaceConfigListHasNoCreateEntryPointTests(TestCase):
-    """myspace_config_record_list never had its own "create" entry point —
+    """myproject_config_record_list never had its own "create" entry point —
     config creation is always reached from elsewhere (project pages, the
     catalog inventory pages' own "+ New" buttons, etc). Retiring the
     catalog-section routes must not cause this page to start rendering
@@ -96,7 +96,7 @@ class MyspaceConfigListHasNoCreateEntryPointTests(TestCase):
         self.client.force_login(self.user)
 
     def test_empty_list_does_not_render_upload_first_config_button(self):
-        response = self.client.get(reverse('myspace_config_record_list'))
+        response = self.client.get(reverse('myproject_config_record_list'))
         self.assertEqual(response.status_code, 200)
         self.assertQuerySetEqual(response.context['config_records'], [])
         self.assertNotContains(response, 'New Config')
@@ -112,7 +112,7 @@ class MyspaceConfigListHasNoCreateEntryPointTests(TestCase):
             user=self.user, content_type=ct, object_id=config.pk,
             defaults={'role': AccessRole.objects.get(name='Admin')},
         )
-        response = self.client.get(reverse('myspace_config_record_list'))
+        response = self.client.get(reverse('myproject_config_record_list'))
         self.assertEqual(response.status_code, 200)
         self.assertGreater(len(response.context['config_records']), 0)
         self.assertNotContains(response, 'New Config')

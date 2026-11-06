@@ -6,8 +6,8 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      {% if section == 'myspace' %}
-        <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MyProject</a></li>
+      {% if section == 'myproject' %}
+        <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
         <li class="breadcrumb-item"><a href="{{ list_url }}">Configs</a></li>
       {% elif section == 'catalog_model' %}
         <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
@@ -30,7 +30,7 @@
   {% if section == 'catalog_model' or section == 'catalog_dataset' %}
     {% include "catalog-left-sidebar.html" %}
   {% else %}
-    {% include "myspace-left-sidebar.html" %}
+    {% include "myproject-left-sidebar.html" %}
   {% endif %}
 {% endblock left_sidebar %}
 

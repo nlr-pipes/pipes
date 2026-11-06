@@ -19,10 +19,10 @@ apipatterns = [
 ]
 
 urlpatterns = [
-    path('myspace/configs/', ConfigRecordListView.as_view(), name='myspace_config_record_list'),
-    path('myspace/configs/create/', ConfigRecordCreateView.as_view(), name='myspace_config_record_create'),
-    path('myspace/configs/<int:pk>/', ConfigRecordUpdateView.as_view(), name='myspace_config_record_update'),
-    path('myspace/configs/<int:pk>/delete/', ConfigRecordDeleteView.as_view(), name='myspace_config_record_delete'),
+    path('myproject/configs/', ConfigRecordListView.as_view(), name='myproject_config_record_list'),
+    path('myproject/configs/create/', ConfigRecordCreateView.as_view(), name='myproject_config_record_create'),
+    path('myproject/configs/<int:pk>/', ConfigRecordUpdateView.as_view(), name='myproject_config_record_update'),
+    path('myproject/configs/<int:pk>/delete/', ConfigRecordDeleteView.as_view(), name='myproject_config_record_delete'),
     path('catalog/models/configs/create/', ConfigRecordCreateView.as_view(), name='catalog_model_config_record_create'),
     path('catalog/models/configs/<int:pk>/', ConfigRecordUpdateView.as_view(), name='catalog_model_config_record_update'),
     path('catalog/models/configs/<int:pk>/delete/', ConfigRecordDeleteView.as_view(), name='catalog_model_config_record_delete'),

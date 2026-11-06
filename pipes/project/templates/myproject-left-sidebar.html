@@ -23,7 +23,7 @@
   </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
-      <a href="{% url 'myspace_config_record_list' %}" class="nav-link {% if request.resolver_match.url_name == 'myspace_config_record_list' or request.resolver_match.url_name == 'myspace_config_record_create' or request.resolver_match.url_name == 'myspace_config_record_update' %}active{% endif %}" title="Configs" data-bs-toggle="tooltip" data-bs-placement="right">
+      <a href="{% url 'myproject_config_record_list' %}" class="nav-link {% if request.resolver_match.url_name == 'myproject_config_record_list' or request.resolver_match.url_name == 'myproject_config_record_create' or request.resolver_match.url_name == 'myproject_config_record_update' %}active{% endif %}" title="Configs" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-regular fa-file-code"></i><span class="nav-label">Sources</span>
       </a>
     </li>

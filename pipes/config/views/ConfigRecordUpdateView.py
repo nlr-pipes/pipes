@@ -73,7 +73,7 @@ def _update_url(section, pk):
     url_name = {
         'catalog_model': 'catalog_model_config_record_update',
         'catalog_dataset': 'catalog_dataset_config_record_update',
-    }.get(section, 'myspace_config_record_update')
+    }.get(section, 'myproject_config_record_update')
     return reverse(url_name, kwargs={'pk': pk})
 
 
@@ -81,7 +81,7 @@ def _list_url(section):
     url_name = {
         'catalog_model': 'catalog_model_list',
         'catalog_dataset': 'catalog_dataset_list',
-    }.get(section, 'myspace_config_record_list')
+    }.get(section, 'myproject_config_record_list')
     return reverse(url_name)
 
 
@@ -89,7 +89,7 @@ def _delete_url(section, pk):
     url_name = {
         'catalog_model': 'catalog_model_config_record_delete',
         'catalog_dataset': 'catalog_dataset_config_record_delete',
-    }.get(section, 'myspace_config_record_delete')
+    }.get(section, 'myproject_config_record_delete')
     return reverse(url_name, kwargs={'pk': pk})
 
 

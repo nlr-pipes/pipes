@@ -50,7 +50,7 @@
           <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Create {{ kind_labels_singular.project_run|default:"Run" }}</h6></li>
           <li><hr class="dropdown-divider my-1"></li>
           <li>
-            <a class="dropdown-item py-1" href="{% url 'myspace_config_record_create' %}?anchor={{ entity.pk }}&kind=project_run">
+            <a class="dropdown-item py-1" href="{% url 'myproject_config_record_create' %}?anchor={{ entity.pk }}&kind=project_run">
               <i class="fa-solid fa-file-code me-2 fa-sm" style="color:#0079C2;"></i>From Config
             </a>
           </li>
@@ -233,7 +233,7 @@
             {% for cfg in source_configs %}
             <div class="d-flex justify-content-between align-items-start mb-2">
               <div class="text-truncate" style="min-width:0;">
-                <p class="mb-0 fw-medium text-truncate"><a href="{% url 'myspace_config_record_update' cfg.pk %}{% if cfg.context_kind %}?kind={{ cfg.context_kind }}{% endif %}">{{ cfg.name }}</a></p>
+                <p class="mb-0 fw-medium text-truncate"><a href="{% url 'myproject_config_record_update' cfg.pk %}{% if cfg.context_kind %}?kind={{ cfg.context_kind }}{% endif %}">{{ cfg.name }}</a></p>
                 <p class="text-muted mb-0">{{ cfg.format }}
                   &middot;
                   {% if cfg.status == 'SUBMITTED' %}
@@ -245,7 +245,7 @@
                   {% endif %}
                 </p>
               </div>
-              <a href="{% url 'myspace_config_record_update' cfg.pk %}" class="btn btn-sm btn-outline-secondary ms-2" title="View config">
+              <a href="{% url 'myproject_config_record_update' cfg.pk %}" class="btn btn-sm btn-outline-secondary ms-2" title="View config">
                 <i class="fa-solid fa-arrow-up-right-from-square"></i>
               </a>
             </div>

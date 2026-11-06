@@ -40,22 +40,22 @@ class ConfigRecordUpdateViewGetTest(TestCase):
         )
 
     def test_url_resolves(self):
-        url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
         self.assertIsNotNone(url)
 
     def test_get_returns_200(self):
-        url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
 
     def test_get_returns_404_for_missing_record(self):
-        url = reverse('myspace_config_record_update', kwargs={'pk': 99999})
+        url = reverse('myproject_config_record_update', kwargs={'pk': 99999})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 404)
 
     def test_unauthenticated_redirects(self):
         self.client.logout()
-        url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 302)
         self.assertIn('login', response['Location'])
@@ -78,7 +78,7 @@ class ConfigRecordUpdateViewPostTest(TestCase):
             family='default', status=ConfigRecord.Status.DRAFT,
             created_by=self.user, updated_by=self.user,
         )
-        self.url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        self.url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
 
     def test_save_updates_record_name(self):
         self.client.post(self.url, {
@@ -184,7 +184,7 @@ class ConfigRecordUpdateViewContextBannerTest(TestCase):
         ct_cfg = ContentType.objects.get_for_model(ConfigRecord)
         URB.objects.get_or_create(user=self.user, content_type=ct_cfg, object_id=self.record.pk,
             defaults={'role': role})
-        self.url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        self.url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
 
     def test_get_with_kind_param_shows_context_banner(self):
         response = self.client.get(self.url, {'kind': 'project_run'})
@@ -244,7 +244,7 @@ class ConfigRecordUpdateViewProjectRunSubmitTest(TestCase):
             user=self.user, content_type=ct_cfg, object_id=self.record.pk,
             defaults={'role': admin_role},
         )
-        self.url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        self.url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
 
     def test_submit_project_run_creates_run_entity_linked_to_project(self):
         from pipes.domain.models import Entity as E, EntityRelationship
@@ -335,7 +335,7 @@ class ConfigRecordUpdateViewModelRunSubmitTest(TestCase):
         )
         ct_cfg = ContentType.objects.get_for_model(ConfigRecord)
         UserResourceBinding.objects.get_or_create(user=self.user, content_type=ct_cfg, object_id=self.record.pk, defaults={'role': admin_role})
-        self.url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        self.url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
 
     def test_submit_model_run_creates_entity_linked_to_model(self):
         from pipes.domain.models import Entity as E, EntityRelationship
