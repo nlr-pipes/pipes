@@ -54,9 +54,9 @@ urlpatterns = [
     path("api/projectrun/<int:run_pk>/save/",
          ProjectRunSaveAPI.as_view(), name="api_projectrun_save"),
 
-    path("myproject/projects/",
+    path("projects/",
          ProjectListView.as_view(), name="project_list"),
-    path("myproject/milestones/",
+    path("milestones/",
          ProjectMilestoneListView.as_view(), name="project_milestone_list"),
     path("project/<int:pk>/overview/",
          ProjectOverviewView.as_view(), name="project_overview"),

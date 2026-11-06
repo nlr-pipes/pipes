@@ -4,7 +4,7 @@ from pipes.catalog.helpers.utils import get_visible_catalog_items
 
 
 class MyCatalogView(TemplateView):
-    template_name = "catalog.html"
+    template_name = "mycatalog.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
