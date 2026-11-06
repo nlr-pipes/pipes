@@ -243,10 +243,10 @@ from pipes.family.views import (
 
 
 urlpatterns = [
-    path("myspace/projects/",
+    path("myproject/projects/",
          ProjectListView.as_view(), name="project_list",
          kwargs={'family': 'default', 'kind': 'project'}),
-    path("myspace/milestones/",
+    path("myproject/milestones/",
          ProjectMilestoneListView.as_view(), name="project_milestone_list"),
     path("project/<int:pk>/overview/",
          ProjectOverviewView.as_view(), name="project_overview"),
@@ -306,7 +306,7 @@ Create `pipes/family/templates/project/project-team-detail.html`:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
       <li class="breadcrumb-item"><a href="{{ list_url }}">{{ entity.kind|capfirst }}s</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project({{ entity.name }})</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_team_list' entity.pk %}">Teams</a></li>
@@ -430,7 +430,7 @@ git commit -m "feat: add project team detail template and link team names in lis
 - ✅ Security: `downstream(project).filter(kind='team')` scopes team lookup → 404 if not under project (Task 1)
 - ✅ `team_meta` contains name, description, members (Task 1)
 - ✅ `affiliated_models` queryset (Task 1)
-- ✅ Breadcrumb: `MySpace › Projects › Project(<name>) › Teams › Team(<team name>)` (Task 2)
+- ✅ Breadcrumb: `MyProject › Projects › Project(<name>) › Teams › Team(<team name>)` (Task 2)
 - ✅ `{% block title %}Team(<name>) — PIPES{% endblock %}` (Task 2)
 - ✅ Members table: First Name, Last Name, Email, Organization (Task 2)
 - ✅ Empty state for members: "No members listed." (Task 2)

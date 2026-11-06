@@ -267,7 +267,7 @@ Create `pipes/family/templates/project/project-model-list.html`:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
       <li class="breadcrumb-item"><a href="{{ list_url }}">{{ entity.kind|capfirst }}s</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project({{ entity.name }})</a></li>
       <li class="breadcrumb-item active" aria-current="page">Models</li>
@@ -596,10 +596,10 @@ urlpatterns = [
     path("api/pipeline/metadata/<int:entity_pk>/",
          PipelineMetadataAPI.as_view(), name="api_pipeline_metadata"),
 
-    path("myspace/projects/",
+    path("myproject/projects/",
          ProjectListView.as_view(), name="project_list",
          kwargs={'family': 'default', 'kind': 'project'}),
-    path("myspace/milestones/",
+    path("myproject/milestones/",
          ProjectMilestoneListView.as_view(), name="project_milestone_list"),
     path("project/<int:pk>/overview/",
          ProjectOverviewView.as_view(), name="project_overview"),
@@ -645,7 +645,7 @@ Create `pipes/family/templates/project/project-model-detail.html`:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
       <li class="breadcrumb-item"><a href="{{ list_url }}">{{ entity.kind|capfirst }}s</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project({{ entity.name }})</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_model_list' entity.pk %}">Models</a></li>

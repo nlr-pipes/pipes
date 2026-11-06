@@ -668,10 +668,10 @@ from pipes.family.views import (
 
 
 urlpatterns = [
-    path("myspace/projects/",
+    path("myproject/projects/",
          ProjectListView.as_view(), name="project_list",
          kwargs={'family': 'default', 'kind': 'project'}),
-    path("myspace/milestones/",
+    path("myproject/milestones/",
          ProjectMilestoneListView.as_view(), name="project_milestone_list"),
     path("project/<int:pk>/overview/",
          ProjectOverviewView.as_view(), name="project_overview"),
@@ -794,7 +794,7 @@ Replace the full contents of `pipes/family/templates/project/project-pipeline.ht
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
       {% if entity %}
         <li class="breadcrumb-item">
           <a href="{% url 'project_overview' entity.pk %}">{{ entity.name }}</a>

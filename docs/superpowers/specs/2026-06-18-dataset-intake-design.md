@@ -82,7 +82,7 @@ Add `+ Dataset` dropdown button in the header (same blue style as other `+` butt
   <ul ...>
     <li><h6 ...>Add {{ kind_labels_singular.dataset|default:"Dataset" }}</h6></li>
     <li><hr ...></li>
-    <li><a href="{% url 'myspace_config_record_create' %}?anchor={{ run_entity.pk }}&kind=dataset">From Config</a></li>
+    <li><a href="{% url 'myproject_config_record_create' %}?anchor={{ run_entity.pk }}&kind=dataset">From Config</a></li>
     <li><a href="{% url 'diagram_record_create' %}">From Diagram</a></li>
   </ul>
 </div>

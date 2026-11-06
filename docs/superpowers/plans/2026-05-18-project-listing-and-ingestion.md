@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Implement the project listing page at `/myspace/projects/` and extend `ConfigSubmitAPI` to auto-bind the submitting user as Admin and propagate `GroupResourceBinding`s from the `ConfigRecord` to the new `Project`.
+**Goal:** Implement the project listing page at `/myproject/projects/` and extend `ConfigSubmitAPI` to auto-bind the submitting user as Admin and propagate `GroupResourceBinding`s from the `ConfigRecord` to the new `Project`.
 
 **Architecture:** The listing view uses Django's `ListView` + `Paginator`, filters projects via RBAC (direct `UserResourceBinding` + group-based `GroupResourceBinding`), annotates each project with a distinct collaborator count via a `Subquery`, and renders a Bootstrap table. The `ConfigSubmitAPI` is extended inside its existing `transaction.atomic()` block with two additional writes: a `UserResourceBinding` for the submitter and copies of the config's `GroupResourceBinding`s onto the project.
 
@@ -17,11 +17,11 @@
 | Modify | `pipes/configs/apis/ConfigSubmitAPI.py` | Add Admin URB + group binding propagation after project creation |
 | Modify | `pipes/project/views/ProjectListView.py` | RBAC filter, collaborator annotation, search, pagination |
 | Modify | `pipes/project/templates/project-list.html` | Full listing UI |
-| Modify | `pipes/project/urls.py` | URL already registered at `myspace/projects/` — no change needed |
+| Modify | `pipes/project/urls.py` | URL already registered at `myproject/projects/` — no change needed |
 | Create | `pipes/configs/tests/test_submit_api_bindings.py` | Tests for Admin URB + group propagation |
 | Modify | `pipes/project/tests/test_project_list_view.py` | Tests for listing view (RBAC, search, pagination, collaborator count) |
 
-> Note: `pipes/project/urls.py` already registers `myspace/projects/` → `ProjectListView` with name `project_list`. No URL changes needed.
+> Note: `pipes/project/urls.py` already registers `myproject/projects/` → `ProjectListView` with name `project_list`. No URL changes needed.
 
 ---
 
@@ -553,14 +553,14 @@ Replace the contents of `pipes/project/templates/project-list.html`:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
       <li class="breadcrumb-item active" aria-current="page">Projects</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
 
 {% block left_sidebar %}
-  {% include "myspace-left-sidebar.html" %}
+  {% include "myproject-left-sidebar.html" %}
 {% endblock left_sidebar %}
 
 {% block content %}
@@ -690,7 +690,7 @@ Replace the contents of `pipes/project/templates/project-list.html`:
 docker compose up
 ```
 
-Navigate to `http://localhost:8000/myspace/projects/`. Verify:
+Navigate to `http://localhost:8000/myproject/projects/`. Verify:
 - Page renders without errors
 - Header shows "Projects" with two buttons
 - Search box is present

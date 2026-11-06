@@ -7,7 +7,7 @@
 
 ## Overview
 
-Implement the `/catalog/` landing page as a dashboard summary page — a MySpace-style hero + stats + recent activity view for the Catalog section. The page shows published catalog models and datasets at a glance.
+Implement the `/catalog/` landing page as a dashboard summary page — a MyProject-style hero + stats + recent activity view for the Catalog section. The page shows published catalog models and datasets at a glance.
 
 ---
 
@@ -18,7 +18,7 @@ Implement the `/catalog/` landing page as a dashboard summary page — a MySpace
 **Template:** `pipes/catalog/templates/catalog.html`
 **Left sidebar:** `catalog-left-sidebar.html` (existing, unchanged)
 
-Three-column base layout (same as MySpace). No right sidebar.
+Three-column base layout (same as MyProject). No right sidebar.
 
 Main content top-to-bottom:
 1. **Hero banner** — title "Catalog", subtitle "Published models and datasets", three stat cards
@@ -59,7 +59,7 @@ Each panel is a `col-lg-6` Bootstrap card:
 `CatalogEntry` gets a new `is_public = BooleanField(default=False)` field.
 
 **Public entries** (`is_public=True`): visible to all users including anonymous.
-**Private entries** (`is_public=False`): filtered by RBAC — same `UserResourceBinding` + `GroupResourceBinding` pattern as `MyspaceView._accessible_entities()`, scoped to `Entity` objects.
+**Private entries** (`is_public=False`): filtered by RBAC — same `UserResourceBinding` + `GroupResourceBinding` pattern as `MyProjectView._accessible_entities()`, scoped to `Entity` objects.
 
 `CatalogView` handles anonymous users gracefully (no `LoginRequiredMixin`). For anonymous users only public entries are shown.
 
@@ -81,7 +81,7 @@ Queries filter on `entity__kind='catalog_model'` and `entity__kind='catalog_data
 ## Styling
 
 - New `catalog/static/css/catalog.css` — owns all catalog-specific styles (hero, stat cards, entry list items)
-- Does **not** import or depend on `myspace.css`
+- Does **not** import or depend on `myproject.css`
 - Loaded via `{% block extra_styles %}` in `catalog.html`
 - Follows project color standards: blue `#0079C2`, green `#7DA544`, yellow `#FFC423`
 - Uses `.container-fluid` inside `.main-content` per layout rules

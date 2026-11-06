@@ -464,7 +464,7 @@ from .views import *
 
 
 urlpatterns = [
-    # MySpace-related URLs
+    # MyProject-related URLs
     pathprojects/", ProjectListView.as_view(), name="project_list"),
     pathmilestones/", MilestoneListView.as_view(), name="milestone_list"),
 
@@ -740,7 +740,7 @@ git commit -m "feat(project): add Overview link to project left sidebar"
 - Modify: `pipes/project/templates/project-overview.html`
 
 Context: Replace the current layout with a modern card-based design. Key requirements from ADR 0007 Section 3:
-- Breadcrumb: `MySpace / Projects / Project(<name>)` — already done in template, keep it.
+- Breadcrumb: `MyProject / Projects / Project(<name>)` — already done in template, keep it.
 - Page header: project name (`h4 fw-semibold`), title as muted subtitle, Active/Inactive badge, Public/Private badge (`Project.is_public`), and Manage Access button (Admin only).
 - Left col (`col-lg-8`): Description, Schedule, Milestones, Assumptions, Requirements cards.
 - Right col (`col-lg-4`): Creator card, Owner card, Access Groups card, Scenarios, Sensitivities.
@@ -757,7 +757,7 @@ Replace the full contents of `pipes/project/templates/project-overview.html`:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
       <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'project_overview' project.pk %}">Project({{ project.metadata.name }})</a></li>
     </ol>
@@ -1034,7 +1034,7 @@ git commit -m "feat(project): redesign project overview page with cards, badges,
 
 | ADR 0007 §3 requirement | Covered by |
 |-------------------------|------------|
-| Breadcrumb: MySpace / Projects / Project(`<name>`) | Task 5 template |
+| Breadcrumb: MyProject / Projects / Project(`<name>`) | Task 5 template |
 | Overview in left sidebar above Pipeline | Task 4 |
 | `is_public` Public/Private badge | Task 5 template |
 | Project Information section (Description, Schedule, Milestones, Assumptions, Requirements) | Task 5 template |

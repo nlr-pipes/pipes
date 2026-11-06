@@ -1,7 +1,7 @@
 # ADR 0009 — Pipeline Viewer
 
 **Date:** 2026-06-12
-**Updated:** 2026-06-15, 2026-06-16, 2026-06-17, 2026-06-24, 2026-07-07
+**Updated:** 2026-06-15, 2026-06-16, 2026-06-17, 2026-06-24, 2026-07-07, 2026-11-06
 **Status:** Accepted
 
 ---
@@ -16,7 +16,7 @@ Pipeline is a core feature, not a bonus. Every project has exactly one canonical
 of which intake path created the project (Config or Diagram editor). The Pipeline view always
 opens this canonical record.
 
-The `/myspace/diagrams/create/` editor is a separate authoring tool — it always opens an
+The `/myproject/diagrams/create/` editor is a separate authoring tool — it always opens an
 empty canvas and creates a new project via drag-and-drop. When saved, the resulting project
 entity becomes the anchor for that `DiagramRecord`, making it the canonical pipeline diagram
 for that project.
@@ -137,7 +137,7 @@ record — there is no duplication.
 ### 3. Pipeline View
 
 **URL:** `GET /project/<pk>/pipeline/`
-**View:** `pipes.myspace.views.ProjectPipelineView`
+**View:** `pipes.project.views.ProjectPipelineView`
 **Template:** `project/project-pipeline.html`
 **URL name:** `entity_pipeline`
 
@@ -184,7 +184,7 @@ RBAC: Viewer (min_level=1) on the project entity.
 
 ### 4. Pipeline Data API
 
-Three endpoints, all in `pipes/myspace/apis/`:
+Three endpoints, all in `pipes/project/apis/`:
 
 ```
 GET  /api/pipeline/<project_pk>/
@@ -251,7 +251,7 @@ full `toObject()` result via `POST /api/pipeline/<project_pk>/save/`.
 `has_data: true` means `DiagramRecord.data` is populated — load directly into ReactFlow
 via `setNodes` / `setEdges` / `setViewport`.
 
-The API is in `pipes/myspace/apis/` because the data is driven by the project entity graph
+The API is in `pipes/project/apis/` because the data is driven by the project entity graph
 and family membership, not the generic diagram editor.
 
 RBAC: Viewer (min_level=1) on the project entity for GET; Contributor (min_level=2)
@@ -507,7 +507,7 @@ entity graph — only layout positions and metadata field values are writable.
 # Web
 GET  /project/<pk>/pipeline/                    → ProjectPipelineView
 
-# API (in pipes/myspace/apis/)
+# API (in pipes/project/apis/)
 GET  /api/pipeline/<project_pk>/                → Load nodes + edges + layout
 POST /api/pipeline/<project_pk>/save/            → Save full ReactFlow toObject() JSON
 POST /api/pipeline/metadata/<entity_pk>/        → Save entity metadata
@@ -561,7 +561,7 @@ class Meta:
   per anchor; `view='pipeline'` / `view='primary'` identify the canonical records.
 - The signal in `pipes/diagram/signals.py` fires on `Entity` creation for `kind='project'`
   and `kind='project_run'` only. Other kinds do not get a pipeline diagram.
-- The diagram editor (`/myspace/diagrams/create/`) always opens an empty canvas and creates
+- The diagram editor (`/myproject/diagrams/create/`) always opens an empty canvas and creates
   a new `DiagramRecord`. On save, the signal adopts that `DiagramRecord` as the canonical
   pipeline diagram by setting `anchor=entity` and `view='pipeline'`.
 - The pipeline page layout is two-column: ReactFlow canvas (65%) + Attribute panel (35%).
@@ -573,7 +573,7 @@ class Meta:
 - Diagram state saves on explicit Save button click (canvas toolbar). An unsaved-changes
   indicator appears after any drag or interaction. Metadata edits in the attribute panel
   also save on explicit Save button click. Auto-save strategy is deferred to a future ADR.
-- `pipes/myspace/apis/` owns the pipeline API — not `pipes/diagram/apis/` — because the
+- `pipes/project/apis/` owns the pipeline API — not `pipes/diagram/apis/` — because the
   data is driven by the project entity graph.
 - A second Webpack entry point (`pipeline.js`) is added. Only the pipeline page loads it.
 - Phase 2 (edit mode: add/remove nodes and edges) is explicitly deferred to a future ADR.

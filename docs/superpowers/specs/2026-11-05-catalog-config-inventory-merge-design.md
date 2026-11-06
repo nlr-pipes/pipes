@@ -35,7 +35,7 @@ A config's job ends at Submitted — ingestion (`ConfigRecordUpdateView._ingest_
 ## Non-goals
 
 - No change to the config create/edit/validate/submit flow itself, or to validator logic.
-- No change to `myspace_config_record_list` (the non-catalog config list) — out of scope, stays as-is.
+- No change to `myproject_config_record_list` (the non-catalog config list) — out of scope, stays as-is.
 - No change to curation/publication workflows (ADR 0020-0023) — this only surfaces their existing status, it doesn't modify how curation happens.
 - No kanban/drag-and-drop between stages — this is a read-oriented status view, not a workflow-management UI.
 
@@ -82,7 +82,7 @@ Today, non-admin users only see curated items on `catalog_model_list`/`catalog_d
 - New `CatalogCurationItem` aggregation helper's exact location/signature in `pipes/catalog/utils.py`.
 - Template/view split: whether `CatalogModelListView`/`CatalogDatasetListView` gain new context variables for the two sections, or whether this becomes two included partials shared by both templates (recommended, given models/datasets mirror each other exactly per the user's explicit confirmation).
 - Rowspan table markup approach (manual rowspan calculation in the view vs. a template tag) — the mockup used manual rowspan; the builder should pick whatever's cleanest in Django templates.
-- Nav cleanup: remove/redirect the five references found — `pipes/catalog/templates/catalog-left-sidebar.html:38`, `pipes/config/templates/config-record-update.html:14,224`, `pipes/config/templates/config-record-create.html:14`, `pipes/config/views/ConfigRecordDeleteView.py:19` (catalog-section branch only — `myspace_config_record_list` references stay). Builder decides whether `catalog_config_record_list`/`ConfigRecordListView`'s catalog-section URL and view are deleted outright or left dead-code-free via a redirect; deletion is preferred since the brief says "retire."
+- Nav cleanup: remove/redirect the five references found — `pipes/catalog/templates/catalog-left-sidebar.html:38`, `pipes/config/templates/config-record-update.html:14,224`, `pipes/config/templates/config-record-create.html:14`, `pipes/config/views/ConfigRecordDeleteView.py:19` (catalog-section branch only — `myproject_config_record_list` references stay). Builder decides whether `catalog_config_record_list`/`ConfigRecordListView`'s catalog-section URL and view are deleted outright or left dead-code-free via a redirect; deletion is preferred since the brief says "retire."
 - ADR: this is an architecturally significant UI/data-flow change (new visibility rule, merged page responsibility) — write a new ADR per CLAUDE.md §4 before implementation, documenting the Inventory visibility change and the Configs-in-Flight/Inventory split, and update the ADR table and CLAUDE.md module docs for `catalog`.
 - While touching those docs: `docs/claude/04-adrs-table.md` (ADR 0020 entry) and `docs/claude/02-project-modules.md` still describe `approved_public` as living on `CatalogCurationItem`; it was moved to `CatalogItem` in commit `e308c78` (migration `0009_move_approved_public_to_catalog_item.py`). Correct this as part of this work's documentation-maintenance pass — it's independent of this design but was found stale during review.
 - `Inventory` visibility reuses `get_visible_catalog_items(user, kind, curated_only=False, ...)`, which already supports binding-only visibility with no curation gate — confirmed during review, no new visibility primitive needed, just a new call site.

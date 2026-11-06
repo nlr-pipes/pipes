@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-06-18
-**Updated:** 2026-06-18, 2026-06-24
+**Updated:** 2026-06-18, 2026-06-24, 2026-11-06
 
 ---
 
@@ -41,10 +41,10 @@ The following views all read `self.request.session.get('active_family', 'default
 
 | View | Location | Filter applied to |
 |---|---|---|
-| `ProjectListView` | `pipes/myspace/views/` | `Entity` (family + kind='project') |
-| `ProjectMilestoneListView` | `pipes/myspace/views/` | `Entity` (family + kind='project') |
-| `MyspaceView` | `pipes/myspace/views/` | `Entity` (family + kind='project') |
-| `ConfigRecordListView` | `pipes/config/views/` | `ConfigRecord.family` (MySpace section only) |
+| `ProjectListView` | `pipes/project/views/` | `Entity` (family + kind='project') |
+| `ProjectMilestoneListView` | `pipes/project/views/` | `Entity` (family + kind='project') |
+| `MyProjectView` | `pipes/project/views/` | `Entity` (family + kind='project') |
+| `ConfigRecordListView` | `pipes/config/views/` | `ConfigRecord.family` (MyProject section only) |
 | `DiagramRecordListView` | `pipes/diagram/views/` | `DiagramRecord.family` |
 | `AccessRoleListView` | `pipes/access/views/` | `Entity` (family + kind='project') |
 
@@ -91,8 +91,8 @@ Registered in `pipes/family/urls.py`.
 ## Consequences
 
 - All authenticated pages automatically show the family selector without per-template changes.
-- Six views scope their queries to the active family: `ProjectListView`, `ProjectMilestoneListView`, `MyspaceView`, `ConfigRecordListView` (MySpace only), `DiagramRecordListView`, and `AccessRoleListView`.
-- UI labels (breadcrumbs, page headings, sidebar nav items, empty-state messages) use `kind_labels` and `kind_labels_singular` throughout: project listing, all project sub-pages (overview, runs, run detail, pipeline, timeline, teams, team detail, models, model detail, access groups, access roles), MySpace dashboard, catalog sidebar, and the global access roles page — switching family updates all labels without individual template changes.
+- Six views scope their queries to the active family: `ProjectListView`, `ProjectMilestoneListView`, `MyProjectView`, `ConfigRecordListView` (MyProject only), `DiagramRecordListView`, and `AccessRoleListView`.
+- UI labels (breadcrumbs, page headings, sidebar nav items, empty-state messages) use `kind_labels` and `kind_labels_singular` throughout: project listing, all project sub-pages (overview, runs, run detail, pipeline, timeline, teams, team detail, models, model detail, access groups, access roles), MyProject dashboard, catalog sidebar, and the global access roles page — switching family updates all labels without individual template changes.
 - The active family persists for the duration of the browser session (Django's default session backend).
 - Adding a new contrib family (via `sync_families`) makes it immediately available in the selector without code changes.
 - Family is not per-device persistent — it resets to `default` on new sessions. Per-user DB persistence is deferred.

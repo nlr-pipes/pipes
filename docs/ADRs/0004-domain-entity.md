@@ -1,7 +1,7 @@
 # ADR 0004 — Domain Entity Graph
 
 **Date:** 2026-05-20
-**Updated:** 2026-05-21, 2026-06-09, 2026-06-11, 2026-06-30, 2026-10-07
+**Updated:** 2026-05-21, 2026-06-09, 2026-06-11, 2026-06-30, 2026-10-07, 2026-11-06
 **Status:** Accepted
 
 ---
@@ -481,7 +481,7 @@ class CatalogItem(models.Model):
         on_delete=models.PROTECT,
         related_name="catalog_entries",
     )
-    # The specific myspace version being published.
+    # The specific myproject version being published.
     # e.g. publishing EntityVersion(entity=model_A, version=2) as catalog v1.
 
     entity = ForeignKey(
@@ -494,7 +494,7 @@ class CatalogItem(models.Model):
 
     catalog_version = PositiveIntegerField()
     # Monotonically increasing per entity. Independent of EntityVersion.version.
-    # e.g. entity myspace v3 published as catalog v2.
+    # e.g. entity myproject v3 published as catalog v2.
 
     published_at = DateTimeField(auto_now_add=True)
     published_by = ForeignKey(

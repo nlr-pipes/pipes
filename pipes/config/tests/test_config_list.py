@@ -78,7 +78,7 @@ class CatalogConfigRoutesRetiredTests(TestCase):
             reverse('catalog_config_record_create')
 
 
-class MyspaceConfigListHasNoCreateEntryPointTests(TestCase):
+class MyProjectConfigListHasNoCreateEntryPointTests(TestCase):
     """myproject_config_record_list never had its own "create" entry point —
     config creation is always reached from elsewhere (project pages, the
     catalog inventory pages' own "+ New" buttons, etc). Retiring the

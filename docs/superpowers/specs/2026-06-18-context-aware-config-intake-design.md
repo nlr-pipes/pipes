@@ -33,13 +33,13 @@ Each level's `anchor` is the immediate parent entity.
 Context is passed via GET query params to `ConfigRecordCreateView`:
 
 ```
-GET /myspace/configs/create/?anchor=<entity_pk>&kind=<kind>
+GET /myproject/configs/create/?anchor=<entity_pk>&kind=<kind>
 ```
 
 Examples:
 ```
-/myspace/configs/create/?anchor=42&kind=project_run   ← from run listing page
-/myspace/configs/create/                              ← generic project create (no context)
+/myproject/configs/create/?anchor=42&kind=project_run   ← from run listing page
+/myproject/configs/create/                              ← generic project create (no context)
 ```
 
 **On GET**, `ConfigRecordCreateView`:
@@ -128,7 +128,7 @@ The general pattern for all future kinds:
 **Implemented in this spec:**
 - `project-run-list.html` — "+ From Config" button links to:
   ```
-  /myspace/configs/create/?anchor={{ entity.pk }}&kind=project_run
+  /myproject/configs/create/?anchor={{ entity.pk }}&kind=project_run
   ```
 
 **Future entry points (not in scope, pattern only):**
@@ -138,7 +138,7 @@ The general pattern for all future kinds:
 - Task listing → `?anchor=<dataset_pk>&kind=task`
 
 **Unchanged:**
-- Project listing "+ From Config" → `/myspace/configs/create/` (no params) — project-level create, no context
+- Project listing "+ From Config" → `/myproject/configs/create/` (no params) — project-level create, no context
 
 ---
 

@@ -85,13 +85,13 @@ authentication_classes = [APIKeyAuthentication, SessionAuthentication]
 Views updated:
 - `pipes/config/apis/ConfigValidateAPI.py`
 - `pipes/config/apis/ConfigSubmitAPI.py`
-- `pipes/myspace/apis/PipelineLoadAPI.py`
-- `pipes/myspace/apis/PipelineSaveAPI.py`
-- `pipes/myspace/apis/PipelineMetadataAPI.py`
-- `pipes/myspace/apis/ProjectRunLoadAPI.py`
-- `pipes/myspace/apis/ProjectRunSaveAPI.py`
-- `pipes/myspace/apis/ImpactAnalyzeAPI.py`
-- `pipes/myspace/apis/ImpactApplyAPI.py`
+- `pipes/project/apis/PipelineLoadAPI.py`
+- `pipes/project/apis/PipelineSaveAPI.py`
+- `pipes/project/apis/PipelineMetadataAPI.py`
+- `pipes/project/apis/ProjectRunLoadAPI.py`
+- `pipes/project/apis/ProjectRunSaveAPI.py`
+- `pipes/project/apis/ImpactAnalyzeAPI.py`
+- `pipes/project/apis/ImpactApplyAPI.py`
 
 ---
 

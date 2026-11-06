@@ -1,4 +1,4 @@
-# Catalog / MySpace Separation Design
+# Catalog / MyProject Separation Design
 
 **Date:** 2026-06-09
 **Status:** Approved
@@ -7,16 +7,16 @@
 
 ## Problem
 
-`ConfigRecord` had a `scope = CharField(choices=['myspace','catalog'])` field encoding
-section-names as DB values. Renaming the section (e.g. "myspace" → "workspace") would require a data migration.
+`ConfigRecord` had a `scope = CharField(choices=['myproject','catalog'])` field encoding
+section-names as DB values. Renaming the section (e.g. "myproject" → "workspace") would require a data migration.
 More fundamentally, the design did not model how catalog entities are created or how
-MySpace entities get published to the catalog.
+MyProject entities get published to the catalog.
 
 ---
 
 ## Core Concepts
 
-**MySpace** (`/myspace/` in the URL, but the DB never stores this string):
+**MyProject** (`/myproject/` in the URL, but the DB never stores this string):
 - Where users actively create and manage entities (projects, models, datasets, etc.)
 - Config submission creates `Entity + EntityVersion` rows
 - No `CatalogEntry` is created on submit
@@ -24,9 +24,9 @@ MySpace entities get published to the catalog.
 **Catalog** (`/catalog/` in the URL, but the DB never stores this string):
 - The published, discoverable layer — only entities with at least one `CatalogEntry` appear here
 - Config submission creates `Entity + EntityVersion + CatalogEntry` in one atomic transaction
-- Users can also publish an existing MySpace entity to catalog via a separate publish action
+- Users can also publish an existing MyProject entity to catalog via a separate publish action
 
-**Pull from catalog into MySpace**:
+**Pull from catalog into MyProject**:
 - Creates a new `Entity + EntityVersion(v1)` seeded from `CatalogEntry.entity_version.metadata`
 - The copy is fully independent — no FK back to the catalog origin
 - Supports the same entity being pulled into multiple projects by multiple users
@@ -47,7 +47,7 @@ scope = CharField(max_length=10, choices=Scope.choices, default=Scope.MYSPACE)
 is_catalog = BooleanField(default=False, verbose_name='Is Catalog')
 ```
 
-Set `True` when created from `/catalog/configs/create/`, `False` from `/myspace/configs/create/`.
+Set `True` when created from `/catalog/configs/create/`, `False` from `/myproject/configs/create/`.
 The section URL determines the value — it is never derived from config file content.
 No section name string ever enters the DB.
 
@@ -131,7 +131,7 @@ hardcoded lists in validators or views.
 
 ## Config Submit Paths
 
-### MySpace submit (`is_catalog=False`)
+### MyProject submit (`is_catalog=False`)
 
 Atomic transaction:
 1. Parse and validate config content against `(family, kind)` schema
@@ -147,7 +147,7 @@ Atomic transaction:
 A catalog config describes a **single entity** (e.g. one model or one dataset). It does not
 describe a project hierarchy — the config TOML has one top-level entity block.
 
-Same as MySpace submit steps 1–4 for that single entity, plus:
+Same as MyProject submit steps 1–4 for that single entity, plus:
 
 5. Create `CatalogEntry(entity=entity, entity_version=v1, catalog_version=1, published_by=submitter)`
 
@@ -172,7 +172,7 @@ presence of a `CatalogEntry`.
 
 ---
 
-## Publish MySpace Entity to Catalog
+## Publish MyProject Entity to Catalog
 
 A separate publish action (UI deferred, design here for completeness):
 
@@ -193,7 +193,7 @@ with transaction.atomic():
 
 ---
 
-## Pull from Catalog into MySpace
+## Pull from Catalog into MyProject
 
 ```python
 with transaction.atomic():
@@ -224,7 +224,7 @@ with transaction.atomic():
     )
 ```
 
-The MySpace copy is fully independent. No FK back to `CatalogEntry`. Users may pull the
+The MyProject copy is fully independent. No FK back to `CatalogEntry`. Users may pull the
 same catalog entity into multiple projects — each pull creates a new independent `Entity`.
 
 ---
@@ -253,7 +253,7 @@ def get_queryset(self):
 2. Remove `scope` field from `ConfigRecord` — new migration (drop column)
 3. Implement `CatalogEntry` model in `pipes/catalog/models.py` — new migration
 4. Strip `DefaultValidator` of `is_catalog` / `type` dispatch logic
-5. Update `ConfigRecordCreateView` submit paths — MySpace vs catalog branch
+5. Update `ConfigRecordCreateView` submit paths — MyProject vs catalog branch
 6. Update `ConfigRecordListView.get_queryset` — filter by `is_catalog`
 7. Add `FamilyKind` validation helper `_validate_kind(family, kind)` in config views
 8. Update tests: `test_validator.py`, `test_default_validator.py`

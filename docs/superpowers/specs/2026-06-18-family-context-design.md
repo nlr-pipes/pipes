@@ -89,7 +89,7 @@ Change `family = self.kwargs['family']` → `family = self.request.session.get('
 Remove the `kwargs={'family': 'default'}` from the URL pattern in `pipes/family/urls.py`. The `project_list` URL pattern becomes simply:
 
 ```python
-path("myspace/projects/", ProjectListView.as_view(), name="project_list"),
+path("myproject/projects/", ProjectListView.as_view(), name="project_list"),
 ```
 
 ---

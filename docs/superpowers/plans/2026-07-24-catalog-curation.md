@@ -1130,7 +1130,7 @@ Create `pipes/catalog/templates/catalog-item-edit.html`:
 
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
-  <link rel="stylesheet" href="{% static 'css/myspace.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
 {% endblock extra_styles %}
 
 {% block sub_nav %}

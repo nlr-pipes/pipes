@@ -487,9 +487,9 @@ POST /api/pipeline/apply/<entity_pk>/     ImpactApplyAPI     Editor+
 | `pipes/family/contrib/default/policies/DatasetUpdatePolicy.py` | New |
 | `pipes/family/contrib/default/policies/TaskUpdatePolicy.py` | New |
 | `pipes/family/utils.py` | Add `get_update_policy_class(family)` |
-| `pipes/myspace/apis/ImpactAnalyzeAPI.py` | New |
-| `pipes/myspace/apis/ImpactApplyAPI.py` | New |
-| `pipes/myspace/urls.py` | Two new URL patterns |
+| `pipes/project/apis/ImpactAnalyzeAPI.py` | New |
+| `pipes/project/apis/ImpactApplyAPI.py` | New |
+| `pipes/project/urls.py` | Two new URL patterns |
 | `reactflow/src/common/AttributePanel.jsx` | Three-mode state machine, RecursiveFieldEditor, ImpactPlanPanel |
 | `reactflow/src/common/nodes/BaseNode.jsx` | `_highlight` prop → border/shadow override |
 | `reactflow/src/project-pipeline/ProjectPipelineViewer.jsx` | `nodeHighlights` state, `onHighlightsChange`, `onNodeDataUpdated` |

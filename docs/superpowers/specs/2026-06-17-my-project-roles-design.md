@@ -80,7 +80,7 @@ Context key: `project_groups` (list of project-group dicts above).
 ## Template
 
 **Page title:** "My Project Roles"
-**Breadcrumb:** unchanged (Settings / My Roles or MySpace / My Roles depending on section)
+**Breadcrumb:** unchanged (Settings / My Roles or MyProject / My Roles depending on section)
 
 **Table columns:** Project | Access Group | Role | Description
 

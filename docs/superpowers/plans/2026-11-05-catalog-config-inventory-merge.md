@@ -23,7 +23,7 @@
 - No pagination on either section.
 - Inventory row's "Public" badge ("Approved public" / dash) reflects `CatalogItem.approved_public` (global, one per item) — shown once, separate from the per-catalog curation chips.
 - Inventory row's "Catalogs & Curation Status" column lists one chip per `CatalogCurationItem.objects.filter(item=item).select_related('catalog')` row, each showing catalog name (linking to it) + that catalog's `status` badge (Uncurated/In Curation/Curated). Zero rows → "Not added to any catalog yet".
-- Retire `catalog_config_record_list`/`catalog_config_record_create`/`catalog_config_record_update`/`catalog_config_record_delete` URLs and the `ConfigRecordListView`'s catalog-section usage; `myspace_config_record_list` and friends are untouched.
+- Retire `catalog_config_record_list`/`catalog_config_record_create`/`catalog_config_record_update`/`catalog_config_record_delete` URLs and the `ConfigRecordListView`'s catalog-section usage; `myproject_config_record_list` and friends are untouched.
 - Update ADR table (`docs/claude/04-adrs-table.md`) and module docs (`docs/claude/02-project-modules.md`) per CLAUDE.md §5, including correcting the stale `approved_public` location note on ADR 0020.
 
 ## Review Focus
@@ -46,11 +46,11 @@
 - Modify: `pipes/catalog/templates/catalog-dataset-list.html` — same.
 - Modify: `pipes/catalog/templates/catalog-left-sidebar.html` — remove "Sources → Configs" nav item.
 - Modify: `pipes/config/urls.py` — remove the four `catalog_config_record_*` URL patterns.
-- Modify: `pipes/config/views/ConfigRecordListView.py`, `ConfigRecordCreateView.py`, `ConfigRecordUpdateView.py`, `ConfigRecordDeleteView.py`, and their templates (`config-record-list.html`, `config-record-update.html`, `config-record-create.html`) — remove catalog-section branches now that `catalog_config_record_*` URLs are gone (myspace branches stay).
+- Modify: `pipes/config/views/ConfigRecordListView.py`, `ConfigRecordCreateView.py`, `ConfigRecordUpdateView.py`, `ConfigRecordDeleteView.py`, and their templates (`config-record-list.html`, `config-record-update.html`, `config-record-create.html`) — remove catalog-section branches now that `catalog_config_record_*` URLs are gone (myproject branches stay).
 - Test: `pipes/catalog/tests/test_config_intake.py` — name-extraction helper.
 - Test: `pipes/catalog/tests/test_catalog_curation_chips.py` — chip-aggregation helper.
 - Test: `pipes/catalog/tests/test_catalog_model_list_view.py`, `test_catalog_dataset_list_view.py` — extend with Configs-in-Flight + non-curated-visibility cases.
-- Test: `pipes/config/tests/test_config_list.py` — remove/adjust catalog-section-specific cases that no longer apply once the route is gone (myspace cases stay).
+- Test: `pipes/config/tests/test_config_list.py` — remove/adjust catalog-section-specific cases that no longer apply once the route is gone (myproject cases stay).
 
 ---
 
@@ -615,7 +615,7 @@ Insert before the existing `{% if entries %}` block (after the header/search/fil
         </td>
         {% if forloop.first %}
         <td rowspan="{{ flight.model_names|length }}">
-          <a href="{% url 'myspace_config_record_update' flight.config.pk %}">{{ flight.config.name }}</a>
+          <a href="{% url 'myproject_config_record_update' flight.config.pk %}">{{ flight.config.name }}</a>
         </td>
         <td rowspan="{{ flight.model_names|length }}">
           <span class="badge-pill">{{ flight.config.get_status_display }}</span>
@@ -624,7 +624,7 @@ Insert before the existing `{% if entries %}` block (after the header/search/fil
         <td rowspan="{{ flight.model_names|length }}">{{ flight.config.created_by }}</td>
         <td rowspan="{{ flight.model_names|length }}" class="text-muted">{{ flight.config.created_at|date:"Y-m-d" }}</td>
         <td rowspan="{{ flight.model_names|length }}">
-          {% if flight.can_edit %}<a href="{% url 'myspace_config_record_update' flight.config.pk %}">Edit / Submit →</a>{% endif %}
+          {% if flight.can_edit %}<a href="{% url 'myproject_config_record_update' flight.config.pk %}">Edit / Submit →</a>{% endif %}
         </td>
         {% endif %}
       </tr>
@@ -637,7 +637,7 @@ Insert before the existing `{% if entries %}` block (after the header/search/fil
 {% endif %}
 ```
 
-Note on URL: `flight.config` is reached via `myspace_config_record_update` since `catalog_config_record_update` is being retired in Task 7 — confirm this task runs after Task 7, or temporarily point at `catalog_config_record_update` and fix in Task 7's cleanup pass (the plan sequences Task 7 after this one; add a one-line TODO-free fix-forward note instead: implementer should sequence Task 7 before finalizing this URL, or do both in the same sitting).
+Note on URL: `flight.config` is reached via `myproject_config_record_update` since `catalog_config_record_update` is being retired in Task 7 — confirm this task runs after Task 7, or temporarily point at `catalog_config_record_update` and fix in Task 7's cleanup pass (the plan sequences Task 7 after this one; add a one-line TODO-free fix-forward note instead: implementer should sequence Task 7 before finalizing this URL, or do both in the same sitting).
 
 In the Inventory table (existing `{% for entry in entries %}` loop), add two `<th>`/`<td>` pairs — Public and Catalogs — using `entry.approved_public` and `entry.curation_chips`:
 
@@ -723,8 +723,8 @@ git commit -m "feat: mirror configs-in-flight and inventory curation chips on da
 - Modify: `pipes/config/views/ConfigRecordListView.py`, `ConfigRecordCreateView.py`, `ConfigRecordUpdateView.py`, `ConfigRecordDeleteView.py`
 - Modify: `pipes/config/templates/config-record-list.html`, `config-record-update.html`, `config-record-create.html`
 - Modify: `pipes/catalog/templates/catalog-left-sidebar.html`
-- Modify: `pipes/catalog/templates/catalog-model-list.html`, `catalog-dataset-list.html` (fix the "+ New" button and the `myspace_config_record_update` links added in Tasks 5/6 — now the only valid target, confirm no leftover `catalog_config_record_*` references remain)
-- Test: `pipes/config/tests/test_config_list.py`, `test_config_record_create_view.py`, `test_config_record_update_view.py` — remove catalog-section-specific test cases; keep/adjust myspace-section cases.
+- Modify: `pipes/catalog/templates/catalog-model-list.html`, `catalog-dataset-list.html` (fix the "+ New" button and the `myproject_config_record_update` links added in Tasks 5/6 — now the only valid target, confirm no leftover `catalog_config_record_*` references remain)
+- Test: `pipes/config/tests/test_config_list.py`, `test_config_record_create_view.py`, `test_config_record_update_view.py` — remove catalog-section-specific test cases; keep/adjust myproject-section cases.
 
 **Interfaces:**
 - Consumes: nothing new.
@@ -761,11 +761,11 @@ path('catalog/configs/<int:pk>/', ConfigRecordUpdateView.as_view(), name='catalo
 path('catalog/configs/<int:pk>/delete/', ConfigRecordDeleteView.as_view(), name='catalog_config_record_delete'),
 ```
 
-In `ConfigRecordListView.py`'s `_section_from_request`, `get_queryset`, and `get_context_data`: since `section` can now only be `'myspace'` or `''` (no more `'catalog'` from a resolvable URL), simplify by removing the `is_catalog`/`section == 'catalog'` branch — `get_queryset` should just filter `is_catalog=False` unconditionally for the (now sole) `myspace_config_record_list` route, and `_section_from_request`'s `catalog_` prefix check can be removed. Apply the equivalent simplification in `ConfigRecordCreateView.py` (section always `'myspace'`), `ConfigRecordUpdateView.py`, and `ConfigRecordDeleteView.py` (redirect target always `myspace_config_record_list`). In the three templates, remove the `{% if section == 'catalog' %}`/`{% else %}` branches, keeping only the myspace rendering path.
+In `ConfigRecordListView.py`'s `_section_from_request`, `get_queryset`, and `get_context_data`: since `section` can now only be `'myproject'` or `''` (no more `'catalog'` from a resolvable URL), simplify by removing the `is_catalog`/`section == 'catalog'` branch — `get_queryset` should just filter `is_catalog=False` unconditionally for the (now sole) `myproject_config_record_list` route, and `_section_from_request`'s `catalog_` prefix check can be removed. Apply the equivalent simplification in `ConfigRecordCreateView.py` (section always `'myproject'`), `ConfigRecordUpdateView.py`, and `ConfigRecordDeleteView.py` (redirect target always `myproject_config_record_list`). In the three templates, remove the `{% if section == 'catalog' %}`/`{% else %}` branches, keeping only the myproject rendering path.
 
 In `catalog-left-sidebar.html`, remove the "Sources → Configs" `<li>` block (the `<h5>Sources</h5>` heading too, if "Configs" was its only child — confirm by reading the full file before deleting the heading).
 
-In `catalog-model-list.html`/`catalog-dataset-list.html`, change the "+ New" button's target from `catalog_config_record_create?kind=catalog_model` to `myspace_config_record_create?kind=catalog_model` (and `catalog_dataset` respectively), and confirm the `myspace_config_record_update` links added in Tasks 5/6 are correct (they were written anticipating this change).
+In `catalog-model-list.html`/`catalog-dataset-list.html`, change the "+ New" button's target from `catalog_config_record_create?kind=catalog_model` to `myproject_config_record_create?kind=catalog_model` (and `catalog_dataset` respectively), and confirm the `myproject_config_record_update` links added in Tasks 5/6 are correct (they were written anticipating this change).
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -829,7 +829,7 @@ Run: `docker compose up -d` (if not already running)
 
 - [ ] **Step 2: Log in and visit `/catalog/models/`**
 
-Confirm: Configs in Flight section shows draft/validated model configs with correct model names, rowspan grouping, and Edit/Submit links only where the logged-in user is Contributor+; Inventory section shows uncurated and curated items with Public badge and per-catalog chips; "+ New Model" button goes to `myspace_config_record_create?kind=catalog_model` and completes the create→draft→validate→submit flow, after which the item disappears from Configs in Flight and appears in Inventory as uncurated.
+Confirm: Configs in Flight section shows draft/validated model configs with correct model names, rowspan grouping, and Edit/Submit links only where the logged-in user is Contributor+; Inventory section shows uncurated and curated items with Public badge and per-catalog chips; "+ New Model" button goes to `myproject_config_record_create?kind=catalog_model` and completes the create→draft→validate→submit flow, after which the item disappears from Configs in Flight and appears in Inventory as uncurated.
 
 - [ ] **Step 3: Repeat for `/catalog/datasets/`**
 
@@ -839,6 +839,6 @@ Same checks, dataset-flavored.
 
 Visiting `/catalog/configs/` directly should 404; the catalog left sidebar should no longer show a "Sources → Configs" entry.
 
-- [ ] **Step 5: Confirm `/myspace/configs/` still works unaffected**
+- [ ] **Step 5: Confirm `/myproject/configs/` still works unaffected**
 
 Non-catalog config list continues to function as before.

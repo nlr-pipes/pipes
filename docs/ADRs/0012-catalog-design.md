@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06
 **Status:** Accepted
 
 ---
@@ -520,7 +520,7 @@ GET       /catalog/datasets/<pk>/              → CatalogDatasetDetailView     
 ```
 
 There is no standalone `/catalog/configs/*` route — config creation/editing for catalog-bound
-records goes through `myspace_config_record_create`/`_update` (`?kind=catalog_model|catalog_dataset`),
+records goes through `myproject_config_record_create`/`_update` (`?kind=catalog_model|catalog_dataset`),
 and `catalog_model_list`/`catalog_dataset_list` surface those records inline in a "Configs in
 Flight" section (ADR 0026).
 

@@ -88,7 +88,7 @@ Passed as a separate context variable `milestones` — a list of dicts sorted by
 - Inline `<style>` for bar color overrides
 - `{% static 'vendor/gantt/frappe-gantt.umd.js' %}` via `{% block extra_scripts %}`
 
-**Breadcrumb:** `MySpace › Projects › Project(<entity.name>) › Timeline`
+**Breadcrumb:** `MyProject › Projects › Project(<entity.name>) › Timeline`
 
 **Page header:** "Timeline" h4 + subtitle "Schedule for Project(<entity.name>)"
 

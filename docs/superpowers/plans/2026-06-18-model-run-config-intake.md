@@ -295,7 +295,7 @@ class ConfigRecordUpdateViewModelRunSubmitTest(TestCase):
         )
         ct_cfg = ContentType.objects.get_for_model(ConfigRecord)
         UserResourceBinding.objects.create(user=self.user, content_type=ct_cfg, object_id=self.record.pk, role=admin_role)
-        self.url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        self.url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
 
     def test_submit_model_run_creates_entity_linked_to_model(self):
         from pipes.domain.models import Entity as E, EntityRelationship

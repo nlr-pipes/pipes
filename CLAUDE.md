@@ -68,7 +68,7 @@ pipes/
 │   │   ├── static/css/         # assistant.css
 │   │   ├── templates/          # chatbot.html
 │   │   ├── tests/              # test_backends.py, test_tools.py, test_consumer.py
-│   │   ├── tools/              # myspace.py, catalog.py, docs.py, config.py
+│   │   ├── tools/              # project.py, catalog.py, docs.py, config.py
 │   │   └── urls.py             # HTTP URL patterns
 │   ├── catalog/                # Catalog/CatalogGroup/CatalogItem/CatalogCurationItem models; curation workflow + collaborator mgmt (see ADRs 0012, 0016, 0019-0026)
 │   │   ├── apis/               # Read-only catalog REST endpoints (ADR 0019)
@@ -105,12 +105,12 @@ pipes/
 │   │   ├── views/              # SetFamilyView only
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind)
 │   ├── home/                   # Landing/home page; HomeView, DatabaseTermsView, AssistantTermsView
-│   └── myspace/                # User personal dashboard; all project views, APIs, and templates
+│   └── project/                # User personal dashboard (MyProject); all project views, APIs, and templates
 │       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, PipelineMetadataAPI, ProjectRunLoadAPI, ProjectRunSaveAPI
-│       ├── static/css/         # myspace.css
-│       ├── templates/          # myspace.html + all project-*.html page templates
-│       ├── tests/              # per-view test modules, see pipes/myspace/tests/
-│       └── views/              # MyspaceView + all Project* views (list/overview/run/model/dataset/task/team CRUD)
+│       ├── static/css/         # myproject.css
+│       ├── templates/          # myproject.html + all project-*.html page templates
+│       ├── tests/              # per-view test modules, see pipes/project/tests/
+│       └── views/              # MyProjectView + all Project* views (list/overview/run/model/dataset/task/team CRUD)
 │
 ├── reactflow/                  # React/Webpack frontend (diagram editor + pipeline viewers)
 │   ├── src/

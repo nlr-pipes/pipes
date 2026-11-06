@@ -1,7 +1,7 @@
 # ADR 0020 — Catalog Curator Role and Per-Catalog Curation
 
 **Date:** 2026-10-21
-**Updated:** 2026-10-21, 2026-10-30 (×2), 2026-10-31 (×2), 2026-11-01
+**Updated:** 2026-10-21, 2026-10-30 (×2), 2026-10-31 (×2), 2026-11-01, 2026-11-06
 **Status:** Accepted (the dedicated-curator-group assignment mechanism, the three-scope
 model including "ungrouped," and the bespoke Curation-page curator UI described in §1, §2,
 §2b, §5, and §6 are superseded by ADR 0021 — see the note under each affected section; the
@@ -66,7 +66,7 @@ one-time sweep: every existing call site that compared a role's level against th
 `4` to mean "Admin" (`min_level=4`, `role.level >= 4`, `role__level__gte=4`, and the
 `user_level_in_group()` superuser shortcut that returned `4`) is updated to `5`. This
 touches roughly 40 call sites across `access`, `catalog`, `comments`, `config`, `domain`,
-and `myspace` — none of it conceptually different from a normal renumbering, since nothing
+and `myproject` — none of it conceptually different from a normal renumbering, since nothing
 else in the app encodes "Admin" except by comparing against `AccessRole.level`.
 
 **Curation permission is exact-match, not threshold-based.** Every other role check in
@@ -425,7 +425,7 @@ every other role on a Catalog/CatalogGroup uses. The remaining rows are unaffect
   mean Admin is updated to `5` — `pipes/access/utils.py` (`user_level_in_group`'s
   superuser shortcut, `collaborators_context`, `last_admin_check`), the `access` app's
   group-management views, and every `min_level=4` / `role.level >= 4` / `role__level__gte=4`
-  site in `catalog`, `comments`, `config`, `domain`, and `myspace`. Call sites that resolve
+  site in `catalog`, `comments`, `config`, `domain`, and `myproject`. Call sites that resolve
   Admin **by name** (`AccessRole.objects.filter(name='Admin')`) are unaffected.
 - New model `CatalogCurationItem` (new migration, additive — no change to existing
   `Catalog.items`/`CatalogGroup.items` M2M fields). Originally backfilled from

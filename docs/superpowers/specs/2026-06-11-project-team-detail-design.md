@@ -57,7 +57,7 @@ affiliated_models = Entity.objects.filter(
 
 **Breadcrumb:**
 ```
-MySpace › Projects › Project(<project name>) › Teams › Team(<team name>)
+MyProject › Projects › Project(<project name>) › Teams › Team(<team name>)
 ```
 
 **Page structure:**

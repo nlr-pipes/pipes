@@ -1,7 +1,7 @@
 # ADR 0017 — AI Assistant
 
 **Status:** Accepted
-**Updated:** 2026-07-29, 2026-07-31
+**Updated:** 2026-07-29, 2026-07-31, 2026-11-06
 
 ---
 
@@ -97,10 +97,10 @@ Agent built with `create_agent(model, tools, system_prompt)` from the backend fa
 
 | Tool | Source | RBAC filter |
 |---|---|---|
-| `search_projects` | `tools/myspace.py` — `Entity` ORM query; lists description from `EntityVersion.metadata` | User's access groups + family |
-| `get_project_detail` | `tools/myspace.py` — loads full `EntityVersion.metadata` for project + runs + models; URLs via `reverse()` | Same as project RBAC |
-| `get_project_run_detail` | `tools/myspace.py` — loads run metadata + models; walks up to parent project for URL | Same as project RBAC |
-| `get_model_detail` | `tools/myspace.py` — loads model metadata + model runs; walks run→project for URL | Same as project RBAC |
+| `search_projects` | `tools/project.py` — `Entity` ORM query; lists description from `EntityVersion.metadata` | User's access groups + family |
+| `get_project_detail` | `tools/project.py` — loads full `EntityVersion.metadata` for project + runs + models; URLs via `reverse()` | Same as project RBAC |
+| `get_project_run_detail` | `tools/project.py` — loads run metadata + models; walks up to parent project for URL | Same as project RBAC |
+| `get_model_detail` | `tools/project.py` — loads model metadata + model runs; walks run→project for URL | Same as project RBAC |
 | `search_catalog` | `tools/catalog.py` — `get_visible_catalog_items(user)` | Existing catalog helper |
 | `search_docs` | `tools/docs.py` — Wagtail page query | Public pages only |
 | `search_config_records` | `tools/config.py` — `ConfigRecord` ORM query | Anchor entity RBAC walk |

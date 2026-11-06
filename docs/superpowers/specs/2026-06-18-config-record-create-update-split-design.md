@@ -32,18 +32,18 @@ Replace the single `?id=` pattern with two clean resource URLs:
 
 | Method | URL | View | URL name |
 |---|---|---|---|
-| GET/POST | `/myspace/configs/create/` | `ConfigRecordCreateView` | `myspace_config_record_create` |
-| GET/POST | `/myspace/configs/<id>/` | `ConfigRecordUpdateView` | `myspace_config_record_update` |
+| GET/POST | `/myproject/configs/create/` | `ConfigRecordCreateView` | `myproject_config_record_create` |
+| GET/POST | `/myproject/configs/<id>/` | `ConfigRecordUpdateView` | `myproject_config_record_update` |
 | GET/POST | `/catalog/configs/create/` | `ConfigRecordCreateView` | `catalog_config_record_create` |
 | GET/POST | `/catalog/configs/<id>/` | `ConfigRecordUpdateView` | `catalog_config_record_update` |
 
 Existing URLs unchanged:
-- `/myspace/configs/` — `ConfigRecordListView`
-- `/myspace/configs/<id>/delete/` — `ConfigRecordDeleteView`
+- `/myproject/configs/` — `ConfigRecordListView`
+- `/myproject/configs/<id>/delete/` — `ConfigRecordDeleteView`
 - `/configs/<id>/access/group/add/` — `ConfigRecordAccessGroupAddView`
 - `/configs/<id>/access/group/<gid>/revoke/` — `ConfigRecordAccessGroupRevokeView`
 
-All places that currently link to `?id=<pk>` are updated to use the new `myspace_config_record_update` / `catalog_config_record_update` URL names.
+All places that currently link to `?id=<pk>` are updated to use the new `myproject_config_record_update` / `catalog_config_record_update` URL names.
 
 ---
 
@@ -63,7 +63,7 @@ Renders a minimal creation form:
 ### POST
 1. Validate: name present, format valid
 2. Create `ConfigRecord(name, format, content, family, status=DRAFT, is_catalog, created_by)`
-3. Redirect to `ConfigRecordUpdateView` for the new record's PK (`myspace_config_record_update` or `catalog_config_record_update`)
+3. Redirect to `ConfigRecordUpdateView` for the new record's PK (`myproject_config_record_update` or `catalog_config_record_update`)
 4. On error: re-render the create form with error messages
 
 No validation, no submission, no entity creation happens here.
@@ -128,9 +128,9 @@ All `?id=<pk>` links are replaced:
 
 | Location | Old | New |
 |---|---|---|
-| `config-record-list.html` Name column | `?id={{ record.pk }}` | `{% url 'myspace_config_record_update' record.pk %}` |
+| `config-record-list.html` Name column | `?id={{ record.pk }}` | `{% url 'myproject_config_record_update' record.pk %}` |
 | `config-record-list.html` (catalog) | `?id={{ record.pk }}` | `{% url 'catalog_config_record_update' record.pk %}` |
-| `myspace.html` "Create from Config" | `myspace_config_record_create` | unchanged (goes to create view) |
+| `myproject.html` "Create from Config" | `myproject_config_record_create` | unchanged (goes to create view) |
 | Any other `?id=` references | search and update | use section-appropriate update URL |
 
 ---

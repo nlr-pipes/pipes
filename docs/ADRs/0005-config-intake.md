@@ -1,7 +1,7 @@
 # ADR 0005 — Config and Diagram Intake
 
 **Date:** 2026-05-12
-**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11, 2026-06-15, 2026-06-18, 2026-06-23, 2026-07-02, 2026-07-31, 2026-08-03, 2026-11-05
+**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11, 2026-06-15, 2026-06-18, 2026-06-23, 2026-07-02, 2026-07-31, 2026-08-03, 2026-11-05, 2026-11-06
 **Status:** Accepted
 
 ---
@@ -99,8 +99,8 @@ Role gates are enforced in the UI: a user with `Viewer` role sees all fields rea
 
 The UI uses two separate views:
 
-- **`ConfigRecordCreateView`** (`GET/POST /myspace/configs/create/`) — minimal create-only form. Accepts name, format, optional content, and optional context params `?anchor=<entity_pk>&kind=<kind>`. On POST, creates a `ConfigRecord` with `status=DRAFT`, stores `anchor` FK and `context_kind` on the record, and redirects to `ConfigRecordUpdateView` with `?kind=<context_kind>` appended to the URL. No validation or submission happens here.
-- **`ConfigRecordUpdateView`** (`GET/POST /myspace/configs/<id>/`) — full editor for an existing record. Resolves `context_kind` from `record.context_kind` (authoritative, stored at create time), falling back to GET/POST params. Handles `action=save` (plain save), `action=validate` (validate/draft), and `action=submit` (entity creation). The validator receives `kind=context_kind` and `context={'project': anchor.metadata}` for non-project kinds. Requires at least `Contributor` role for save, validate, and submit. Returns 403 if the user lacks access (IDOR guard via `user_has_role_on_object`).
+- **`ConfigRecordCreateView`** (`GET/POST /myproject/configs/create/`) — minimal create-only form. Accepts name, format, optional content, and optional context params `?anchor=<entity_pk>&kind=<kind>`. On POST, creates a `ConfigRecord` with `status=DRAFT`, stores `anchor` FK and `context_kind` on the record, and redirects to `ConfigRecordUpdateView` with `?kind=<context_kind>` appended to the URL. No validation or submission happens here.
+- **`ConfigRecordUpdateView`** (`GET/POST /myproject/configs/<id>/`) — full editor for an existing record. Resolves `context_kind` from `record.context_kind` (authoritative, stored at create time), falling back to GET/POST params. Handles `action=save` (plain save), `action=validate` (validate/draft), and `action=submit` (entity creation). The validator receives `kind=context_kind` and `context={'project': anchor.metadata}` for non-project kinds. Requires at least `Contributor` role for save, validate, and submit. Returns 403 if the user lacks access (IDOR guard via `user_has_role_on_object`).
 
 **Context-aware intake:** When a user clicks "+ From Config" on a sub-entity page, the URL includes `?anchor=<entity_pk>&kind=<child_kind>`. The create view validates anchor access by walking up the entity hierarchy (model → project_run → project) since child entities have no direct `UserResourceBinding` — only the root project does. `context_kind` and `anchor` are stored on the record at create time. The update view shows a context banner with the full ancestry path and dispatches the correct validator. Supported intake paths:
 
@@ -125,7 +125,7 @@ No AJAX; both views use standard Django form POST and redirect on success. The R
 
 The config record update page header shows:
 
-- **← Back** button (`history.back()`, fallback to `myspace_config_record_list`) — always visible, leftmost.
+- **← Back** button (`history.back()`, fallback to `myproject_config_record_list`) — always visible, leftmost.
 - **Go to [Project]** button (shown when `linked_entity` exists; links to project overview; uses `kind_labels_singular.project` for family-aware label)
 - **Actions dropdown** with sections:
   - **Danger Zone** — Delete Config (non-SUBMITTED records only; opens delete modal)
@@ -325,7 +325,7 @@ Access to a source record follows two distinct phases:
    `ancestors_with_bindings` CTE traversal) automatically has implied `Viewer` access to
    the `ConfigRecord`. No additional explicit binding on the source record is required.
 
-The myspace listing at `/myspace/config/` surfaces both:
+The myproject listing at `/myproject/config/` surfaces both:
 - Records the user has an explicit binding on (draft collaboration)
 - Records where `entities` M2M contains an entity the user can access (post-submission
   discovery)
@@ -345,12 +345,12 @@ The minimum role required for each action:
 ### 9. Listing Pages and `is_catalog`
 
 `ConfigRecord.is_catalog` (Boolean, default `False`) is set at creation time based on
-which section of the UI the user is in (myspace vs. catalog). It is never derived from
+which section of the UI the user is in (myproject vs. catalog). It is never derived from
 config content.
 
 `ConfigRecord`s are surfaced in two places:
 
-1. **Myspace config list** at `/myspace/config/` — shows `ConfigRecord`s where:
+1. **MyProject config list** at `/myproject/config/` — shows `ConfigRecord`s where:
    - `is_catalog=False`, AND
    - The requesting user has an explicit `UserResourceBinding` on the `ConfigRecord`, **OR** is a member of any `AccessGroup` that has a `GroupResourceBinding` on the `ConfigRecord` (both are OR-combined). Superusers see all records.
 
@@ -406,16 +406,16 @@ Unauthenticated requests return `401`.
 
 ```
 # Web UI
-GET  /myspace/configs/             → ConfigRecord listing (ConfigRecordListView)
-GET  /myspace/configs/create/      → Create page — name/format/content only (ConfigRecordCreateView)
-POST /myspace/configs/create/      → Create ConfigRecord, redirect to update view
-GET  /myspace/configs/<id>/        → Update page — full editor (ConfigRecordUpdateView)
-POST /myspace/configs/<id>/        → Save (action=save), Validate (action=validate), or Submit (action=submit)
+GET  /myproject/configs/             → ConfigRecord listing (ConfigRecordListView)
+GET  /myproject/configs/create/      → Create page — name/format/content only (ConfigRecordCreateView)
+POST /myproject/configs/create/      → Create ConfigRecord, redirect to update view
+GET  /myproject/configs/<id>/        → Update page — full editor (ConfigRecordUpdateView)
+POST /myproject/configs/<id>/        → Save (action=save), Validate (action=validate), or Submit (action=submit)
 ```
 
 There is no standalone catalog-section config list/create/update route — config creation and
 editing for catalog-bound records (`catalog_model`/`catalog_dataset` context kinds) goes through
-the same `myspace_config_record_create`/`_update` routes above, via `?kind=catalog_model` or
+the same `myproject_config_record_create`/`_update` routes above, via `?kind=catalog_model` or
 `?kind=catalog_dataset`. The catalog model/dataset list pages (`/catalog/models/`,
 `/catalog/datasets/`) surface these records inline in a "Configs in Flight" section rather than
 linking to a separate catalog-section page (ADR 0026).
@@ -454,7 +454,7 @@ POST /api/config/validate/           → Validate only, no persistence
   (validates without `[project]` section, uses `context['project']` for date containment).
 - `ConfigRecord` has `status` (`DRAFT` / `VALIDATED` / `SUBMITTED`), `note` (nullable text),
   `data` (raw config content), `family` (validator family), `context_kind`, and `is_catalog` (Boolean) fields.
-- `is_catalog` is set at creation time from the URL context (myspace vs. catalog section).
+- `is_catalog` is set at creation time from the URL context (myproject vs. catalog section).
   It is never modified after creation.
 - `DiagramRecord` has `status` (`DRAFT` / `SUBMITTED`) and `note` fields. No `VALIDATED`
   state — diagram saves write directly to the entity graph.

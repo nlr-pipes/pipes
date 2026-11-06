@@ -131,7 +131,7 @@ path("api/projectrun/<int:run_pk>/save/",
 
 - Extends `base.html`, includes `project-left-sidebar.html`
 - Identical two-column layout as `project-pipeline.html` (65% canvas / 35% panel)
-- Breadcrumb: MySpace → Projects → Project(name) → Project Run(run_name)
+- Breadcrumb: MyProject → Projects → Project(name) → Project Run(run_name)
 - Canvas `data-*` attributes: `data-load-url`, `data-save-url`, `data-csrf-token`
 - Loads `static/bundles/projectrun.js`
 - Calls `window.initProjectRunViewer(canvas, panel)`

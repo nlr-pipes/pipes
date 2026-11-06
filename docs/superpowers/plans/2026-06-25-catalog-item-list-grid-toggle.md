@@ -154,7 +154,7 @@ Replace the entire file with:
 
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
-  <link rel="stylesheet" href="{% static 'css/myspace.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
 {% endblock extra_styles %}
 
 {% block sub_nav %}
@@ -355,7 +355,7 @@ git commit -m "feat: add list/grid toggle to Model Catalog and Dataset Catalog l
 
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
-  <link rel="stylesheet" href="{% static 'css/myspace.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
 {% endblock extra_styles %}
 
 {% block sub_nav %}

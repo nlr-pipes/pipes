@@ -367,7 +367,7 @@ The existing `collaborators_context()` call already puts `is_admin` into `ctx`, 
 
 - [ ] **Step 3: Verify template renders without error**
 
-Visit `http://127.0.0.1:8000/myspace/configs/<any-pk>/` in a browser. The page should load with no template errors. The right column will be wired in Task 3.
+Visit `http://127.0.0.1:8000/myproject/configs/<any-pk>/` in a browser. The page should load with no template errors. The right column will be wired in Task 3.
 
 - [ ] **Step 4: Commit**
 
@@ -553,7 +553,7 @@ New row content inside the `<form>`:
 
 - [ ] **Step 2: Verify the page loads and layout looks correct**
 
-Visit `http://127.0.0.1:8000/myspace/configs/<any-pk>/` — confirm:
+Visit `http://127.0.0.1:8000/myproject/configs/<any-pk>/` — confirm:
 - Name and Format appear side-by-side on one row
 - Editor fills the left column
 - Save/Submit buttons are below the editor
@@ -649,9 +649,9 @@ Replace the file entirely with:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      {% if section == 'myspace' %}
-        <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-        <li class="breadcrumb-item"><a href="{% url 'myspace_config_record_list' %}">Configs</a></li>
+      {% if section == 'myproject' %}
+        <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'myproject_config_record_list' %}">Configs</a></li>
       {% elif section == 'catalog' %}
         <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
         <li class="breadcrumb-item"><a href="{% url 'catalog_config_record_list' %}">Configs</a></li>
@@ -670,7 +670,7 @@ Replace the file entirely with:
   {% if section == 'catalog' %}
     {% include "catalog-left-sidebar.html" %}
   {% else %}
-    {% include "myspace-left-sidebar.html" %}
+    {% include "myproject-left-sidebar.html" %}
   {% endif %}
 {% endblock left_sidebar %}
 
@@ -946,7 +946,7 @@ Replace the file entirely with:
 
 - [ ] **Step 3: Verify the create page flow**
 
-Visit `http://127.0.0.1:8000/myspace/configs/create/?kind=project` and confirm:
+Visit `http://127.0.0.1:8000/myproject/configs/create/?kind=project` and confirm:
 1. Modal appears immediately; editor is locked with overlay
 2. Clicking "Upload File" → modal closes → file picker opens
 3. Cancelling file picker → modal reopens

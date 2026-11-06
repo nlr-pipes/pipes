@@ -104,7 +104,7 @@ own `status` (§1, via `get_curation_chips`).
 The standalone `catalog_config_record_list` page (`catalog/configs/`) is retired along with
 its own create/update/delete routes — those four URL names no longer resolve.
 `ConfigRecordListView` no longer has a `section == 'catalog'` case; it serves only the
-myspace config list (`myspace_config_record_list`, `section == 'myspace'`).
+myproject config list (`myproject_config_record_list`, `section == 'myproject'`).
 
 In their place, `pipes/config/urls.py` defines per-kind create/update/delete routes that
 reuse the same `ConfigRecordCreateView`/`UpdateView`/`DeleteView` classes under new URL
@@ -119,17 +119,17 @@ prefixes and names:
 
 `_section_from_request` (`pipes/config/views/ConfigRecordListView.py`) resolves a request's
 section from its resolved URL name prefix: `catalog_model_` → `'catalog_model'`,
-`catalog_dataset_` → `'catalog_dataset'`, `myspace_` → `'myspace'`. `ConfigRecordUpdateView`
+`catalog_dataset_` → `'catalog_dataset'`, `myproject_` → `'myproject'`. `ConfigRecordUpdateView`
 and `ConfigRecordDeleteView` each hold a small `section → URL name` lookup
 (`_update_url`/`_list_url`/`_delete_url`) so every redirect, the Cancel button, the Delete
 confirmation form, and the breadcrumb/left-sidebar choice resolve to the section the request
-actually came in on, rather than always falling back to the myspace routes. The Configs in
+actually came in on, rather than always falling back to the myproject routes. The Configs in
 Flight "Edit / Submit" link and the catalog list pages' "+ New Model/Dataset Config" button
 both link to the matching `catalog_model_config_record_*`/`catalog_dataset_config_record_*`
-route for that kind (not `myspace_config_record_create`). `config-record-update.html` and
+route for that kind (not `myproject_config_record_create`). `config-record-update.html` and
 `config-record-create.html` render the catalog left sidebar
 (`catalog-left-sidebar.html`) and a Catalog → Models/Datasets breadcrumb when `section` is
-`catalog_model`/`catalog_dataset`, the myspace sidebar/breadcrumb otherwise. The catalog
+`catalog_model`/`catalog_dataset`, the myproject sidebar/breadcrumb otherwise. The catalog
 left sidebar no longer has a "Sources" section — its one entry point, a link to the retired
 list page, no longer exists; `catalog-left-sidebar.html`'s Models/Datasets links highlight
 active based on any URL name containing `catalog_model`/`catalog_dataset`, not an exact-name
@@ -181,7 +181,7 @@ modal's POST resolved against a queryset that excluded uncurated items entirely.
   `catalog_model`/`catalog_dataset` is edited via the same `ConfigRecordUpdateView`/
   `config-record-update.html` view/template used for every other config kind, reached
   through its own `catalog_model_config_record_update`/`catalog_dataset_config_record_update`
-  route (§5) rather than `myspace_config_record_update` — the view/template code is shared,
+  route (§5) rather than `myproject_config_record_update` — the view/template code is shared,
   only the URL and the section-dependent chrome (breadcrumb, sidebar, redirects) differ.
 - Resubmitting an already-`SUBMITTED` config (§6) is a safe no-op for every `context_kind`,
   not only `catalog_model`/`catalog_dataset` — the guard sits in the shared "Submit" code

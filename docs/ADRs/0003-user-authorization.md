@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31, 2026-11-01
+**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31, 2026-11-01, 2026-11-06
 **Status:** Accepted
 
 ---
@@ -282,7 +282,7 @@ The `access-left-sidebar.html` sidebar is used by all access pages and provides 
 - **My Groups** (`access_group_list`) — active on list, detail, and create pages
 - **My Project Roles** (`access_role_list`)
 
-#### My Groups Listing (`/access/groups/`, `/myspace/groups/`)
+#### My Groups Listing (`/access/groups/`, `/myproject/groups/`)
 
 The listing shows **all groups the requesting user is a member of**. The table is a flat
 rowspan layout: Group (merged across all its member rows) | Member Name+Org | Role | Manage button.
@@ -296,7 +296,7 @@ see the group in the list but the detail page is read-only.
 
 The group detail page's Actions dropdown (Admin/level-5 members only, same gate as
 add/remove member) has an **Edit Group** item above the Danger Zone, linking to
-`/access/groups/<pk>/edit/` (section-aware: `/myspace/groups/<pk>/edit/`,
+`/access/groups/<pk>/edit/` (section-aware: `/myproject/groups/<pk>/edit/`,
 `/catalog/groups/<pk>/edit/`). A plain name/description form (same shape as
 `access-group-create.html`) — saves and redirects back to the detail page; a blank name
 re-renders the form with an error, same validation as group creation.
@@ -329,13 +329,13 @@ partial description under **GroupResourceBinding** above for the full mechanics,
 the design rationale (including the last-admin-safety check that blocks an edit which would leave
 any bound resource with zero Admins).
 
-#### My Roles (`/access/roles/`, `/myspace/roles/`, `/catalog/roles/`)
+#### My Roles (`/access/roles/`, `/myproject/roles/`, `/catalog/roles/`)
 
 `AccessRoleListView` is section-aware via `_section_from_request`. When accessed from the
 catalog section (`/catalog/roles/`), it renders catalog-specific roles; otherwise it shows
 project roles.
 
-**Project roles** (`/myspace/roles/`): shows all projects the requesting user has access to —
+**Project roles** (`/myproject/roles/`): shows all projects the requesting user has access to —
 via direct `UserResourceBinding` or via `GroupResourceBinding` through a group they belong to.
 Table columns: Project (merged `rowspan`) | Access Group (linked or "Direct" badge) | Description | My Role (color-coded badge).
 Description shows the access group's own description when the row is group-based; "Direct resource binding" when the row is a direct `UserResourceBinding`.

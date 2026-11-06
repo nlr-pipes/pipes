@@ -99,7 +99,7 @@ POST /project/<project_pk>/runs/<run_pk>/models/<model_pk>/model-runs/<model_run
 
 Breadcrumb:
 ```
-MySpace › [Projects] › [Project][pk] › [Datasets]
+MyProject › [Projects] › [Project][pk] › [Datasets]
 ```
 
 Table columns: Kind, Name, Version, Format, [Project Run], [Model], [Model Run], Created.
@@ -116,7 +116,7 @@ Empty state: "No [datasets] yet."
 
 Breadcrumb:
 ```
-MySpace › [Projects] › [Project][pk] › [Project Runs] › [Project Run][pk] › [Models] › [Model][pk] › [Model Runs] › [Model Run][pk] › [Datasets] › [Dataset][pk]
+MyProject › [Projects] › [Project][pk] › [Project Runs] › [Project Run][pk] › [Models] › [Model][pk] › [Model Runs] › [Model Run][pk] › [Datasets] › [Dataset][pk]
 ```
 
 All breadcrumb labels use `kind_labels` / `kind_labels_singular`.

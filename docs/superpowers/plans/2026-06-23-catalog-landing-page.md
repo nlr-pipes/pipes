@@ -13,7 +13,7 @@
 - Run all tests with: `docker compose exec app python manage.py test <test-path> --settings pipes.settings.local`
 - Django app label: `pipes.catalog`
 - Templates live in `pipes/catalog/templates/`
-- Static CSS lives in `pipes/catalog/static/css/catalog.css` — do NOT import or copy from `myspace.css`
+- Static CSS lives in `pipes/catalog/static/css/catalog.css` — do NOT import or copy from `myproject.css`
 - Colors: blue `#0079C2`, green `#7DA544`, yellow `#FFC423`
 - Layout: use `.container-fluid` inside `.main-content`
 - Button size rule: no `btn-sm` on primary/nav buttons; `btn-sm` only for in-panel "View all" compact buttons
@@ -847,7 +847,7 @@ git commit -m "feat: implement catalog landing page template"
 | Recent Catalog Models panel (5 entries) | Task 2 (view) + Task 4 (template) |
 | Recent Catalog Datasets panel (5 entries) | Task 2 (view) + Task 4 (template) |
 | Empty states | Task 4 (template) |
-| `catalog.css` independent (no myspace.css import) | Task 3 |
+| `catalog.css` independent (no myproject.css import) | Task 3 |
 | `.container-fluid` inside `.main-content` | Task 4 (template) |
 | Left sidebar reused | Task 4 (template) |
 

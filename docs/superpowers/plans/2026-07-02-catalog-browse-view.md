@@ -14,7 +14,7 @@
 - All views use `LoginRequiredMixin` — login required, no anonymous access.
 - Visibility gate: `get_visible_catalogs(request.user)` from `pipes/catalog/utils.py`.
 - `is_admin`: `request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=4)`.
-- CSS: load `catalog.css` and `myspace.css` via `{% block extra_styles %}`.
+- CSS: load `catalog.css` and `myproject.css` via `{% block extra_styles %}`.
 - Left sidebar hidden: set `left_sidebar_hidden=True` in view context (same as `LoginView`).
 - Right sidebar hidden: set `right_sidebar_hidden=True` in view context.
 - No editing, filtering, pagination, or access management on this view.
@@ -300,7 +300,7 @@ Create `pipes/catalog/templates/catalog-browse.html`:
 
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
-  <link rel="stylesheet" href="{% static 'css/myspace.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
 {% endblock extra_styles %}
 
 {% block sub_nav %}

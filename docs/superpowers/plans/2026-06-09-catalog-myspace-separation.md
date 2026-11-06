@@ -1,4 +1,4 @@
-# Catalog / MySpace Separation Implementation Plan
+# Catalog / MyProject Separation Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -486,7 +486,7 @@ git commit -m "refactor(validator): DefaultValidator dispatches on kind, removes
 - Modify: `pipes/config/views/ConfigRecordCreateView.py`
 - Modify: `pipes/config/apis/ConfigSubmitAPI.py`
 
-Both files currently call `ValidatorClass(data)` — must be updated to `ValidatorClass(data, kind)`. The `kind` for MySpace configs is always `'project'` for now (only project creation is implemented in the web flow). The API call site also removes the `validator.is_catalog` branch.
+Both files currently call `ValidatorClass(data)` — must be updated to `ValidatorClass(data, kind)`. The `kind` for MyProject configs is always `'project'` for now (only project creation is implemented in the web flow). The API call site also removes the `validator.is_catalog` branch.
 
 - [ ] **Step 1: Update `ConfigRecordCreateView`**
 
@@ -772,9 +772,9 @@ docker compose exec app python manage.py test \
 
 Expected: `OK` — no failures.
 
-- [ ] **Step 2: Smoke-test MySpace config creation**
+- [ ] **Step 2: Smoke-test MyProject config creation**
 
-Visit `http://localhost:8000/myspace/configs/create/`. Create a config with:
+Visit `http://localhost:8000/myproject/configs/create/`. Create a config with:
 
 ```toml
 [project]
@@ -790,11 +790,11 @@ email = "test@example.com"
 username = "testuser"
 ```
 
-Save → confirm `VALIDATED`. Submit → confirm `SUBMITTED`. Check that the record appears at `/myspace/configs/` and does NOT appear at `/catalog/configs/`.
+Save → confirm `VALIDATED`. Submit → confirm `SUBMITTED`. Check that the record appears at `/myproject/configs/` and does NOT appear at `/catalog/configs/`.
 
 - [ ] **Step 3: Smoke-test Catalog config creation**
 
-Visit `http://localhost:8000/catalog/configs/create/`. Create the same config (with a different name). Submit → confirm `SUBMITTED`. Check that the record appears at `/catalog/configs/` and does NOT appear at `/myspace/configs/`. Verify a `CatalogEntry` row was created (use Django shell):
+Visit `http://localhost:8000/catalog/configs/create/`. Create the same config (with a different name). Submit → confirm `SUBMITTED`. Check that the record appears at `/catalog/configs/` and does NOT appear at `/myproject/configs/`. Verify a `CatalogEntry` row was created (use Django shell):
 
 ```bash
 docker compose exec app python manage.py shell --settings pipes.settings.local

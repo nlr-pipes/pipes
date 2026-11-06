@@ -84,7 +84,7 @@ Task detail and delete use a short 2-pk URL (`project_pk` + `task_pk`). The view
 
 Follows `project-dataset-list.html` exactly.
 
-- Breadcrumb: MySpace → Projects → Project[pk] → Tasks
+- Breadcrumb: MyProject → Projects → Project[pk] → Tasks
 - Table columns: Kind / Name / Label / Status / Dataset / Model Run / Model / Project Run / Created
 - Status displayed as a colored badge:
   - `SUCCESS` → green
@@ -99,7 +99,7 @@ Follows `project-dataset-list.html` exactly.
 
 Follows `project-dataset-detail.html`.
 
-- Breadcrumb: MySpace → Projects → Project[pk] → Tasks → Task[pk]
+- Breadcrumb: MyProject → Projects → Project[pk] → Tasks → Task[pk]
 - Header: task name (h4) + description (muted small). Actions dropdown (Editor+) with Delete modal (same pattern as dataset detail). No "+ Tasks" dropdown (tasks are leaf nodes).
 - **Full schema table** (all fields rendered, omitting blank/null ones):
   - Name, Label, Status (badge), Description

@@ -145,14 +145,14 @@ The authenticated top nav bar (inside `base.html`) has two groups:
 
 | Side | Links |
 |------|-------|
-| Left | MySpace · Catalog · **Settings** · \| · Documentation |
+| Left | MyProject · Catalog · **Settings** · \| · Documentation |
 | Right | User name (account detail) · Logout |
 
 **Settings** (`fa-gear`) links to `access_group_list` and is the entry point to the access management section. Each section of the app has its own left sidebar template:
 
 | Section | Sidebar template |
 |---------|-----------------|
-| MySpace (projects, sources) | `myspace-left-sidebar.html` |
+| MyProject (projects, sources) | `myproject-left-sidebar.html` |
 | Project sub-pages (overview, pipeline, timeline, etc.) | `project-left-sidebar.html` — static template; no nav_items context variable |
 | Settings (access groups, roles) | `access-left-sidebar.html` |
 

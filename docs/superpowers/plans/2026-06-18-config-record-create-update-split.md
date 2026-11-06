@@ -12,7 +12,7 @@
 
 - Run tests with: `docker compose exec app python manage.py test <test-path> --settings pipes.settings.local`
 - Do not use `.venv` or pyenv — tests run in Docker
-- URL names: `myspace_config_record_update` and `catalog_config_record_update` at `myspace/configs/<id>/` and `catalog/configs/<id>/`
+- URL names: `myproject_config_record_update` and `catalog_config_record_update` at `myproject/configs/<id>/` and `catalog/configs/<id>/`
 - `_section_from_request` helper stays in `ConfigRecordListView.py` — imported by both views
 - Submit logic moves wholesale from current `ConfigRecordCreateView` to `ConfigRecordUpdateView` — no logic changes
 - The existing `?id=` pattern in tests must be updated to use new URL names
@@ -28,7 +28,7 @@
 - Test: `pipes/config/tests/test_config_record_update_view.py`
 
 **Interfaces:**
-- Produces: URL names `myspace_config_record_update` and `catalog_config_record_update` resolving to `ConfigRecordUpdateView`
+- Produces: URL names `myproject_config_record_update` and `catalog_config_record_update` resolving to `ConfigRecordUpdateView`
 - Produces: `ConfigRecordUpdateView` exported from `pipes.config.views`
 
 - [ ] **Step 1: Write the failing test**
@@ -61,22 +61,22 @@ class ConfigRecordUpdateViewGetTest(TestCase):
         )
 
     def test_url_resolves(self):
-        url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
         self.assertIsNotNone(url)
 
     def test_get_returns_200(self):
-        url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
 
     def test_get_returns_404_for_missing_record(self):
-        url = reverse('myspace_config_record_update', kwargs={'pk': 99999})
+        url = reverse('myproject_config_record_update', kwargs={'pk': 99999})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 404)
 
     def test_unauthenticated_redirects(self):
         self.client.logout()
-        url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 302)
         self.assertIn('login', response['Location'])
@@ -88,7 +88,7 @@ class ConfigRecordUpdateViewGetTest(TestCase):
 docker compose exec app python manage.py test pipes.config.tests.test_config_record_update_view --settings pipes.settings.local
 ```
 
-Expected: `NoReverseMatch: Reverse for 'myspace_config_record_update' not found`
+Expected: `NoReverseMatch: Reverse for 'myproject_config_record_update' not found`
 
 - [ ] **Step 3: Create stub ConfigRecordUpdateView**
 
@@ -136,9 +136,9 @@ Create `pipes/config/templates/config-record-update.html`:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      {% if section == 'myspace' %}
-        <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-        <li class="breadcrumb-item"><a href="{% url 'myspace_config_record_list' %}">Configs</a></li>
+      {% if section == 'myproject' %}
+        <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'myproject_config_record_list' %}">Configs</a></li>
       {% elif section == 'catalog' %}
         <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
         <li class="breadcrumb-item"><a href="{% url 'catalog_config_record_list' %}">Configs</a></li>
@@ -152,7 +152,7 @@ Create `pipes/config/templates/config-record-update.html`:
   {% if section == 'catalog' %}
     {% include "catalog-left-sidebar.html" %}
   {% else %}
-    {% include "myspace-left-sidebar.html" %}
+    {% include "myproject-left-sidebar.html" %}
   {% endif %}
 {% endblock left_sidebar %}
 
@@ -197,10 +197,10 @@ apipatterns = [
 ]
 
 urlpatterns = [
-    path('myspace/configs/', ConfigRecordListView.as_view(), name='myspace_config_record_list'),
-    path('myspace/configs/create/', ConfigRecordCreateView.as_view(), name='myspace_config_record_create'),
-    path('myspace/configs/<int:pk>/', ConfigRecordUpdateView.as_view(), name='myspace_config_record_update'),
-    path('myspace/configs/<int:pk>/delete/', ConfigRecordDeleteView.as_view(), name='myspace_config_record_delete'),
+    path('myproject/configs/', ConfigRecordListView.as_view(), name='myproject_config_record_list'),
+    path('myproject/configs/create/', ConfigRecordCreateView.as_view(), name='myproject_config_record_create'),
+    path('myproject/configs/<int:pk>/', ConfigRecordUpdateView.as_view(), name='myproject_config_record_update'),
+    path('myproject/configs/<int:pk>/delete/', ConfigRecordDeleteView.as_view(), name='myproject_config_record_delete'),
     path('catalog/configs/', ConfigRecordListView.as_view(), name='catalog_config_record_list'),
     path('catalog/configs/create/', ConfigRecordCreateView.as_view(), name='catalog_config_record_create'),
     path('catalog/configs/<int:pk>/', ConfigRecordUpdateView.as_view(), name='catalog_config_record_update'),
@@ -222,7 +222,7 @@ Expected: 4 tests pass.
 
 ```bash
 git add pipes/config/views/ConfigRecordUpdateView.py pipes/config/views/__init__.py pipes/config/urls.py pipes/config/templates/config-record-update.html pipes/config/tests/test_config_record_update_view.py
-git commit -m "feat: add ConfigRecordUpdateView stub with myspace/catalog URL patterns"
+git commit -m "feat: add ConfigRecordUpdateView stub with myproject/catalog URL patterns"
 ```
 
 ---
@@ -235,7 +235,7 @@ git commit -m "feat: add ConfigRecordUpdateView stub with myspace/catalog URL pa
 - Test: `pipes/config/tests/test_config_record_create_view.py` (update existing)
 
 **Interfaces:**
-- Consumes: `myspace_config_record_update` / `catalog_config_record_update` URL names (from Task 1)
+- Consumes: `myproject_config_record_update` / `catalog_config_record_update` URL names (from Task 1)
 - Produces: on successful POST, redirects to `ConfigRecordUpdateView` for the new record's pk
 
 - [ ] **Step 1: Write tests for the simplified create view**
@@ -255,7 +255,7 @@ class ConfigRecordCreateViewTest(TestCase):
             defaults={'display_name': 'Default', 'version': '1.0.0',
                       'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
         )
-        self.url = _reverse('myspace_config_record_create')
+        self.url = _reverse('myproject_config_record_create')
 
     def test_get_renders_create_form(self):
         response = self.client.get(self.url)
@@ -354,7 +354,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
             updated_by=request.user,
         )
 
-        update_url_name = 'catalog_config_record_update' if section == 'catalog' else 'myspace_config_record_update'
+        update_url_name = 'catalog_config_record_update' if section == 'catalog' else 'myproject_config_record_update'
         return redirect(reverse(update_url_name, kwargs={'pk': record.pk}))
 ```
 
@@ -371,9 +371,9 @@ Replace the full contents of `pipes/config/templates/config-record-create.html` 
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      {% if section == 'myspace' %}
-        <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-        <li class="breadcrumb-item"><a href="{% url 'myspace_config_record_list' %}">Configs</a></li>
+      {% if section == 'myproject' %}
+        <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'myproject_config_record_list' %}">Configs</a></li>
       {% elif section == 'catalog' %}
         <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
         <li class="breadcrumb-item"><a href="{% url 'catalog_config_record_list' %}">Configs</a></li>
@@ -392,7 +392,7 @@ Replace the full contents of `pipes/config/templates/config-record-create.html` 
   {% if section == 'catalog' %}
     {% include "catalog-left-sidebar.html" %}
   {% else %}
-    {% include "myspace-left-sidebar.html" %}
+    {% include "myproject-left-sidebar.html" %}
   {% endif %}
 {% endblock left_sidebar %}
 
@@ -404,7 +404,7 @@ Replace the full contents of `pipes/config/templates/config-record-create.html` 
       <h4 class="mb-1 fw-semibold">New Config</h4>
       <p class="text-muted small mb-0">Upload or paste a TOML, JSON, or YAML configuration file.</p>
     </div>
-    <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_list' %}{% else %}{% url 'myspace_config_record_list' %}{% endif %}" class="btn btn-outline-secondary">
+    <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_list' %}{% else %}{% url 'myproject_config_record_list' %}{% endif %}" class="btn btn-outline-secondary">
       <i class="fa-solid fa-arrow-left me-1"></i>Back
     </a>
   </div>
@@ -579,7 +579,7 @@ def test_note_banner_shown_when_note_set(self):
         note="Project 'myproj' and all related entities deleted on 2026-06-11",
         created_by=self.user, updated_by=self.user,
     )
-    url = reverse('myspace_config_record_update', kwargs={'pk': config.pk})
+    url = reverse('myproject_config_record_update', kwargs={'pk': config.pk})
     response = self.client.get(url)
     self.assertContains(response, 'Project deleted:')
     self.assertContains(response, 'myproj')
@@ -633,7 +633,7 @@ class ConfigRecordUpdateViewPostTest(TestCase):
             family='default', status=ConfigRecord.Status.DRAFT,
             created_by=self.user, updated_by=self.user,
         )
-        self.url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        self.url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
 
     def test_save_updates_record_name(self):
         self.client.post(self.url, {
@@ -708,7 +708,7 @@ VALID_FORMATS = ('TOML', 'JSON', 'YAML')
 
 
 def _update_url(section, pk):
-    name = 'catalog_config_record_update' if section == 'catalog' else 'myspace_config_record_update'
+    name = 'catalog_config_record_update' if section == 'catalog' else 'myproject_config_record_update'
     return reverse(name, kwargs={'pk': pk})
 
 
@@ -1028,9 +1028,9 @@ Replace the full contents of `pipes/config/templates/config-record-update.html` 
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      {% if section == 'myspace' %}
-        <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-        <li class="breadcrumb-item"><a href="{% url 'myspace_config_record_list' %}">Configs</a></li>
+      {% if section == 'myproject' %}
+        <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'myproject_config_record_list' %}">Configs</a></li>
       {% elif section == 'catalog' %}
         <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
         <li class="breadcrumb-item"><a href="{% url 'catalog_config_record_list' %}">Configs</a></li>
@@ -1049,7 +1049,7 @@ Replace the full contents of `pipes/config/templates/config-record-update.html` 
   {% if section == 'catalog' %}
     {% include "catalog-left-sidebar.html" %}
   {% else %}
-    {% include "myspace-left-sidebar.html" %}
+    {% include "myproject-left-sidebar.html" %}
   {% endif %}
 {% endblock left_sidebar %}
 
@@ -1071,7 +1071,7 @@ Replace the full contents of `pipes/config/templates/config-record-update.html` 
       <p class="text-muted small mb-0">View or edit this configuration record.</p>
     </div>
     <div class="d-flex gap-2 align-items-center">
-      <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_list' %}{% else %}{% url 'myspace_config_record_list' %}{% endif %}" class="btn btn-outline-secondary">
+      <a href="{% if section == 'catalog' %}{% url 'catalog_config_record_list' %}{% else %}{% url 'myproject_config_record_list' %}{% endif %}" class="btn btn-outline-secondary">
         <i class="fa-solid fa-arrow-left me-1"></i>Back
       </a>
       <div class="dropdown">
@@ -1131,7 +1131,7 @@ Replace the full contents of `pipes/config/templates/config-record-update.html` 
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-          <form method="post" action="{% if section == 'catalog' %}{% url 'catalog_config_record_delete' record.pk %}{% else %}{% url 'myspace_config_record_delete' record.pk %}{% endif %}">
+          <form method="post" action="{% if section == 'catalog' %}{% url 'catalog_config_record_delete' record.pk %}{% else %}{% url 'myproject_config_record_delete' record.pk %}{% endif %}">
             {% csrf_token %}
             <button type="submit" class="btn btn-danger btn-sm"><i class="fa-solid fa-trash me-1"></i>Delete</button>
           </form>
@@ -1416,11 +1416,11 @@ git commit -m "feat: add full config-record-update.html template with editor, va
 **Files:**
 - Modify: `pipes/config/templates/config-record-list.html`
 - Modify: `pipes/family/templates/project/project-overview.html`
-- Modify: `pipes/myspace/templates/myspace-left-sidebar.html`
+- Modify: `pipes/project/templates/myproject-left-sidebar.html`
 - Modify: `pipes/catalog/templates/catalog-left-sidebar.html`
 
 **Interfaces:**
-- Consumes: `myspace_config_record_update` and `catalog_config_record_update` URL names (from Task 1)
+- Consumes: `myproject_config_record_update` and `catalog_config_record_update` URL names (from Task 1)
 
 - [ ] **Step 1: Update config-record-list.html Name column link**
 
@@ -1428,10 +1428,10 @@ In `pipes/config/templates/config-record-list.html`, replace the Name column lin
 
 ```html
 {# Old: #}
-<td class="ps-4 fw-medium"><a href="{% if section == 'catalog' %}{% url 'catalog_config_record_create' %}{% else %}{% url 'myspace_config_record_create' %}{% endif %}?id={{ record.pk }}">{{ record.name }}</a></td>
+<td class="ps-4 fw-medium"><a href="{% if section == 'catalog' %}{% url 'catalog_config_record_create' %}{% else %}{% url 'myproject_config_record_create' %}{% endif %}?id={{ record.pk }}">{{ record.name }}</a></td>
 
 {# New: #}
-<td class="ps-4 fw-medium"><a href="{% if section == 'catalog' %}{% url 'catalog_config_record_update' record.pk %}{% else %}{% url 'myspace_config_record_update' record.pk %}{% endif %}">{{ record.name }}</a></td>
+<td class="ps-4 fw-medium"><a href="{% if section == 'catalog' %}{% url 'catalog_config_record_update' record.pk %}{% else %}{% url 'myproject_config_record_update' record.pk %}{% endif %}">{{ record.name }}</a></td>
 ```
 
 - [ ] **Step 2: Update project-overview.html config link**
@@ -1440,22 +1440,22 @@ In `pipes/family/templates/project/project-overview.html`, replace:
 
 ```html
 {# Old: #}
-<a href="{% url 'myspace_config_record_create' %}?id={{ cfg.pk }}" class="btn btn-sm btn-outline-secondary ms-2" title="View config">
+<a href="{% url 'myproject_config_record_create' %}?id={{ cfg.pk }}" class="btn btn-sm btn-outline-secondary ms-2" title="View config">
 
 {# New: #}
-<a href="{% url 'myspace_config_record_update' cfg.pk %}" class="btn btn-sm btn-outline-secondary ms-2" title="View config">
+<a href="{% url 'myproject_config_record_update' cfg.pk %}" class="btn btn-sm btn-outline-secondary ms-2" title="View config">
 ```
 
 - [ ] **Step 3: Update sidebar active state checks**
 
-In `pipes/myspace/templates/myspace-left-sidebar.html`, update the active class check for Configs to include the update URL name:
+In `pipes/project/templates/myproject-left-sidebar.html`, update the active class check for Configs to include the update URL name:
 
 ```html
 {# Old: #}
-class="nav-link {% if request.resolver_match.url_name == 'myspace_config_record_list' or request.resolver_match.url_name == 'myspace_config_record_create' %}active{% endif %}"
+class="nav-link {% if request.resolver_match.url_name == 'myproject_config_record_list' or request.resolver_match.url_name == 'myproject_config_record_create' %}active{% endif %}"
 
 {# New: #}
-class="nav-link {% if request.resolver_match.url_name == 'myspace_config_record_list' or request.resolver_match.url_name == 'myspace_config_record_create' or request.resolver_match.url_name == 'myspace_config_record_update' %}active{% endif %}"
+class="nav-link {% if request.resolver_match.url_name == 'myproject_config_record_list' or request.resolver_match.url_name == 'myproject_config_record_create' or request.resolver_match.url_name == 'myproject_config_record_update' %}active{% endif %}"
 ```
 
 In `pipes/catalog/templates/catalog-left-sidebar.html`, update the active class check for Configs:
@@ -1479,7 +1479,7 @@ Expected: all tests pass, no regressions.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add pipes/config/templates/config-record-list.html pipes/family/templates/project/project-overview.html pipes/myspace/templates/myspace-left-sidebar.html pipes/catalog/templates/catalog-left-sidebar.html
+git add pipes/config/templates/config-record-list.html pipes/family/templates/project/project-overview.html pipes/project/templates/myproject-left-sidebar.html pipes/catalog/templates/catalog-left-sidebar.html
 git commit -m "feat: update all config ?id= links to use config_record_update URL"
 ```
 
@@ -1492,7 +1492,7 @@ git commit -m "feat: update all config ?id= links to use config_record_update UR
 - ✅ `ConfigRecordUpdateView` GET loads by pk, 404 if missing — Task 1 + 3
 - ✅ `ConfigRecordUpdateView` POST save (validate/draft) — Task 3
 - ✅ `ConfigRecordUpdateView` POST submit (entity creation) — Task 3
-- ✅ URLs `myspace/configs/<id>/` and `catalog/configs/<id>/` — Task 1
+- ✅ URLs `myproject/configs/<id>/` and `catalog/configs/<id>/` — Task 1
 - ✅ `config-record-create.html` simplified — Task 2
 - ✅ `config-record-update.html` full editor — Task 4
 - ✅ `config-record-list.html` Name link updated — Task 5
