@@ -463,10 +463,17 @@ redirects to `catalog_detail/<pk>/`. Breadcrumb: `Catalogs / New Catalog`.
 
 Visible to users who can see the catalog via `get_visible_catalogs()`.
 Two-column layout. Left col: Catalog Info card (read-only) + **Items** card + **Groups** card
-(both editable for Admin, read-only for others). Right col: Visibility card (Admin toggle),
-Collaborators card (HTMX, via `CatalogAccessGroupAddView` / `CatalogAccessGroupRevokeView`),
-Comments card, Record Info card. All right-column card headers use `background-color:#f8f9fa`
-(light gray) with `py-2` padding for visual consistency.
+(both editable for Admin, read-only for others). Right col, top to bottom: Collaborators card
+(HTMX, via `CatalogAccessGroupAddView` / `CatalogAccessGroupRevokeView`), Record Info card
+(`created_by`/`created_at`/`updated_by`/`updated_at`), Visibility card (Admin toggle), Notify
+Curators card (Admin). The Comments card is commented out in the template (temporarily hidden
+by product decision, not deleted) and `_catalog_comments_context()` is left wired for when it
+is reinstated. All right-column card headers use `background-color:#f8f9fa` (light gray) with
+`py-2` padding for visual consistency.
+
+`Catalog.updated_by`/`Catalog.updated_at` (`auto_now`) are stamped by `CatalogUpdateView.post()`
+on every save — both the main `catalog-edit-form` autosave and the dedicated Visibility form
+POST to the same view, so either path refreshes Record Info's "Last updated" fields.
 
 `is_admin` is set via `collaborators_context` (see ADR 0003) — which includes the superuser
 check. The item picker is a Bootstrap modal with client-side JS search over `all_visible_items`
@@ -617,7 +624,7 @@ green (`#7DA544`). Shown only on pages with a single catalog in context (ADR 002
 ## Consequences
 
 - `CatalogItem` table has no `is_public` or `catalog_version` fields; `is_public` lives on `Catalog`
-- `Catalog` model: `name`, `description`, `is_public`, `items` M2M → `CatalogItem`, `created_by`, `created_at`
+- `Catalog` model: `name`, `description`, `is_public`, `items` M2M → `CatalogItem`, `created_by`, `created_at`, `updated_by`, `updated_at` (`auto_now`)
 - `CatalogGroup` model: `catalog` FK, `name`, `description`, `order`, `items` M2M → `CatalogItem`; scoped to one catalog; item can appear in multiple groups within same catalog
 - `GroupResourceBinding` and `UserResourceBinding` target `Catalog`, not individual `CatalogItem` entities
 - Adding items to a catalog requires Editor+ on the `Catalog`
@@ -635,8 +642,8 @@ green (`#7DA544`). Shown only on pages with a single catalog in context (ADR 002
 `catalog-detail.html`'s Visibility card (Admin-only) renders Private/Public as two radio
 inputs (`name="is_public"`, values `"private"`/`"public"`) rather than an auto-submitting
 toggle checkbox, with a warning that making the catalog public exposes every curated and
-`approved_public` item in it to anyone on the internet (ADR 0025), and a single "Save &
-Make Public"/"Save & Make Private" button whose label tracks the selected radio.
+`approved_public` item in it to anyone on the internet (ADR 0025), and a single "Make
+Public"/"Make Private" button whose label tracks the selected radio.
 `CatalogUpdateView.post()` reads `is_public = request.POST.get('is_public') == 'public'` —
 an exact-match check against the radio's own value, not the checkbox convention
 (`'on'`/absent) the view previously read.

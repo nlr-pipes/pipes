@@ -56,6 +56,7 @@ class CatalogUpdateView(LoginRequiredMixin, View):
             catalog.name = name
             catalog.description = description
             catalog.is_public = is_public
+            catalog.updated_by = request.user
             catalog.save()
 
             # Collect items from groups that will be deleted so they stay in catalog.items

@@ -454,8 +454,10 @@
 .catalog-card-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-auto-rows: 1fr;
     gap: 1.25rem;
     align-content: start;
+    align-items: stretch;
 }
 
 /* Individual model card */
@@ -470,6 +472,7 @@
     gap: 0.75rem;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
     transition: transform 0.15s ease, box-shadow 0.15s ease;
+    height: 100%;
 }
 
 .catalog-model-card:hover {
@@ -509,8 +512,25 @@
     overflow: hidden;
 }
 
+/* Status row (curation / public-approval badges) always sits at the card's
+   bottom edge, below a divider — margin-top: auto pushes it down to fill
+   whatever space a shorter card's content leaves, so every card's status
+   row lines up at the same height within a stretched grid row. */
+.catalog-card-status-divider {
+    border-top: 1px solid #e9ecef;
+    margin-top: auto;
+    padding-top: 0.75rem;
+}
+
+.catalog-card-status-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
 .catalog-model-card-wrap {
     position: relative; /* anchor for .card-overlay-control, a sibling of the card body */
+    height: 100%;
 }
 
 .card-overlay-control {
@@ -518,6 +538,39 @@
     top: 0.5rem;
     right: 0.5rem;
     z-index: 2;
+}
+
+/* "Add Items" placeholder card — same footprint as a real item card, sits
+   last in the grid so it reads as part of the row rather than a bar below it. */
+.catalog-add-card {
+    background: transparent;
+    border: 1px dashed #ced4da;
+    border-radius: 4px;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    color: #6c757d;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    min-height: 100%;
+}
+
+.catalog-add-card:hover {
+    border-color: #0079C2;
+    color: #0079C2;
+    background-color: #f5fafd;
+}
+
+.catalog-add-card i {
+    font-size: 1.5rem;
+}
+
+.catalog-add-card span {
+    font-size: 0.8125rem;
+    font-weight: 600;
 }
 
 

@@ -132,88 +132,27 @@
 
       {% if is_admin %}
         <input type="hidden" name="is_public" value="{% if catalog.is_public %}public{% else %}private{% endif %}">
+      </form>
       {% endif %}
 
-      {# Ungrouped Items #}
-      <div class="card border-0 shadow-sm mb-4" id="catalog-items-card">
-        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-list me-2" style="color:#0079C2;"></i>Ungrouped Items</h6>
-        </div>
-        <div class="card-body pb-3">
-          <div class="catalog-card-grid mb-3" id="ungrouped-items-list">
-            {% for item in ungrouped_items %}
-            {% with meta=item.entity_version.metadata %}
-            <div class="catalog-model-card-wrap item-row" data-item-pk="{{ item.pk }}">
-              {% if item.detail_viewable %}
-              <a href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}"
-                 class="catalog-model-card"
-                 {% if meta.description %}title="{{ meta.description|to_display_text }}"{% endif %}>
-              {% else %}
-              <div class="catalog-model-card"
-                   {% if meta.description %}title="{{ meta.description|to_display_text }}"{% endif %}>
-              {% endif %}
-                <div class="catalog-card-avatar">
-                  <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %}"></i>
-                </div>
-                <div>
-                  <div class="catalog-card-name">{{ meta.display_name|default:meta.name|default:item.entity.name }}</div>
-                  <span class="badge mt-1" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
-                    {{ item|item_kind_label }}
-                  </span>
-                  {% with type_val=meta.type|default:"" %}
-                  {% if type_val %}
-                    <span class="catalog-type-badge mt-1 ms-1
-                      {% if 'capacity' in type_val|lower %}badge-blue
-                      {% elif 'demand' in type_val|lower or 'load' in type_val|lower %}badge-green
-                      {% elif 'production' in type_val|lower or 'cost' in type_val|lower %}badge-orange
-                      {% else %}badge-gray{% endif %}">
-                      {{ type_val }}
-                    </span>
-                  {% endif %}
-                  {% endwith %}
-                  {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
-                  {% if item_status == 'curated' %}
-                    <span class="badge ms-1" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
-                  {% elif item_status == 'in_curation' %}
-                    <span class="badge ms-1" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
-                  {% else %}
-                    <span class="badge ms-1" style="font-size:0.6rem;background-color:#626D72;color:white;">Uncurated</span>
-                  {% endif %}
-                  {% endwith %}
-                  {% if item.approved_public %}
-                    <span class="badge ms-1" style="font-size:0.6rem;background-color:#8E44AD;">Approved for Public</span>
-                  {% endif %}
-                </div>
-                {% if meta.description %}
-                  <div class="catalog-card-description">{{ meta.description|to_display_text|truncatechars:100 }}</div>
-                {% endif %}
-              {% if item.detail_viewable %}
-              </a>
-              {% else %}
-              </div>
-              {% endif %}
-              {% if is_admin %}
-              <input type="hidden" name="ungrouped_items" value="{{ item.pk }}">
-              <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-item-btn card-overlay-control" title="Remove from catalog"><i class="fa-solid fa-xmark fa-sm"></i></button>
-              {% elif ungrouped_can_curate %}
-              <a href="{{ item.curate_url }}" class="btn btn-sm btn-outline-secondary card-overlay-control" title="Curate"><i class="fa-solid fa-pen-to-square fa-sm"></i></a>
-              {% endif %}
-            </div>
-            {% endwith %}
-            {% empty %}
-            <p class="text-muted small mb-0">{% if is_admin %}No items yet.{% else %}No items in this catalog yet.{% endif %}</p>
-            {% endfor %}
-          </div>
-          {% if is_admin %}
-          <button type="button" class="btn btn-sm btn-outline-secondary add-items-btn"
-                  data-target="ungrouped_items"
-                  data-list-id="ungrouped-items-list"
-                  data-group-label="Items">
-            <i class="fa-solid fa-plus me-1"></i>Add Items
-          </button>
-          {% endif %}
-        </div>
-      </div>
+      {% comment %}
+        catalog-edit-form closes right here, wrapping only Catalog Info — it
+        never wraps the Ungrouped/Grouped Items cards below, so their access
+        panels (partials/curation-section-access.html, which itself renders
+        <form hx-post> elements) can live physically inside those same cards
+        without ever nesting a <form> inside catalog-edit-form (HTML forbids
+        nested <form>s; a browser silently drops a nested form's open tag
+        and treats its first </form> as closing the OUTER form early, which
+        would strip catalog-edit-form's own fields from its next autosave).
+        Every input below that still needs to submit with catalog-edit-form
+        (group_ids, group_names, group_<pk>_items, ungrouped_items,
+        new_group_*) instead carries a `form="catalog-edit-form"` attribute
+        — the standard HTML mechanism for associating a field with a form
+        it isn't a DOM descendant of; `new FormData(document.getElementById(
+        'catalog-edit-form'))` picks these up exactly as if they were nested
+        inside it. Any input/button created dynamically by the JS below
+        (new-group, add-item-via-picker) must carry this same attribute.
+      {% endcomment %}
 
       {# Grouped Items #}
       <div class="card border-0 shadow-sm mb-4" id="groups-card">
@@ -226,12 +165,12 @@
             {% for gd in groups_with_items %}
             <div class="group-section ps-3 mb-5" style="border-left:3px solid #0079C2;" data-group-id="{{ gd.group.pk }}">
               {% if is_admin %}
-              <input type="hidden" name="group_ids" value="{{ gd.group.pk }}">
+              <input type="hidden" name="group_ids" value="{{ gd.group.pk }}" form="catalog-edit-form">
               {% endif %}
               <div class="d-flex align-items-center justify-content-between mb-2">
                 {% if is_admin %}
                 <input type="text" class="form-control form-control-sm fw-semibold border-0 border-bottom rounded-0 ps-0"
-                       name="group_names" value="{{ gd.group.name }}"
+                       name="group_names" value="{{ gd.group.name }}" form="catalog-edit-form"
                        style="max-width:300px;font-size:0.9rem;background:transparent;" placeholder="Group name" />
                 {% else %}
                 <p class="fw-semibold mb-0" style="font-size:0.9rem;">{{ gd.group.name }}</p>
@@ -278,29 +217,33 @@
                         </span>
                       {% endif %}
                       {% endwith %}
-                      {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
-                      {% if item_status == 'curated' %}
-                        <span class="badge ms-1" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
-                      {% elif item_status == 'in_curation' %}
-                        <span class="badge ms-1" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
-                      {% else %}
-                        <span class="badge ms-1" style="font-size:0.6rem;background-color:#626D72;color:white;">Uncurated</span>
-                      {% endif %}
-                      {% endwith %}
-                      {% if item.approved_public %}
-                        <span class="badge ms-1" style="font-size:0.6rem;background-color:#8E44AD;">Approved for Public</span>
-                      {% endif %}
                     </div>
                     {% if meta.description %}
                       <div class="catalog-card-description">{{ meta.description|to_display_text|truncatechars:100 }}</div>
                     {% endif %}
+                    <div class="catalog-card-status-divider">
+                      <div class="catalog-card-status-row">
+                        {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
+                        {% if item_status == 'curated' %}
+                          <span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
+                        {% elif item_status == 'in_curation' %}
+                          <span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
+                        {% else %}
+                          <span class="badge" style="font-size:0.6rem;background-color:#626D72;color:white;">Uncurated</span>
+                        {% endif %}
+                        {% endwith %}
+                        {% if item.approved_public %}
+                          <span class="badge" style="font-size:0.6rem;background-color:#8E44AD;">Approved for Public</span>
+                        {% endif %}
+                      </div>
+                    </div>
                   {% if item.detail_viewable %}
                   </a>
                   {% else %}
                   </div>
                   {% endif %}
                   {% if is_admin %}
-                  <input type="hidden" name="group_{{ gd.group.pk }}_items" value="{{ item.pk }}">
+                  <input type="hidden" name="group_{{ gd.group.pk }}_items" value="{{ item.pk }}" form="catalog-edit-form">
                   <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-item-btn card-overlay-control" title="Remove from group"><i class="fa-solid fa-xmark fa-sm"></i></button>
                   {% elif gd.can_curate %}
                   <a href="{{ item.curate_url }}" class="btn btn-sm btn-outline-secondary card-overlay-control" title="Curate"><i class="fa-solid fa-pen-to-square fa-sm"></i></a>
@@ -308,16 +251,26 @@
                 </div>
                 {% endwith %}
                 {% empty %}
+                {% if not is_admin %}
                 <p class="text-muted small mb-0">No items in this group.</p>
+                {% endif %}
                 {% endfor %}
+                {% if is_admin %}
+                <button type="button" class="catalog-add-card add-items-btn"
+                        data-target="group_{{ gd.group.pk }}_items"
+                        data-list-id="group-items-{{ gd.group.pk }}"
+                        data-group-label="{{ gd.group.name }}">
+                  <i class="fa-solid fa-plus"></i>
+                  <span>Add Items</span>
+                </button>
+                {% endif %}
               </div>
-              {% if is_admin %}
-              <button type="button" class="btn btn-sm btn-outline-secondary add-items-btn"
-                      data-target="group_{{ gd.group.pk }}_items"
-                      data-list-id="group-items-{{ gd.group.pk }}"
-                      data-group-label="{{ gd.group.name }}">
-                <i class="fa-solid fa-plus me-1"></i>Add Items
-              </button>
+              {% if is_admin or gd.can_curate %}
+              {% if gd.access %}
+              <div class="curation-section-access-wrap">
+                {% include "partials/curation-section-access.html" with group_bindings=gd.access.group_bindings user_groups=gd.access.user_groups is_admin=gd.access.is_admin collab_add_url=gd.access.collab_add_url collab_create_url=gd.access.collab_create_url roles=gd.access.roles modal_key=gd.access.modal_key only %}
+              </div>
+              {% endif %}
               {% endif %}
             </div>
             {% empty %}
@@ -342,55 +295,138 @@
         </div>
       </div>
 
-      {% if is_admin %}
-      </form>
-      {% endif %}
-
-      {% comment %}
-        Access panels — rendered OUTSIDE catalog-edit-form. Each
-        curation-section-access.html include contains its own independent
-        <form hx-post> elements (Detach group / Create / Attach / member
-        add-remove-role via group-membership-panel.html); HTML forbids
-        nested <form>s, and a browser silently drops a nested form's open
-        tag while treating its </form> as closing the OUTER form early —
-        which would strip catalog-edit-form's own fields (group_ids,
-        group_names, group_N_items, ...) from its submitted FormData on the
-        very next autosave. These panels are independent hx-post forms, not
-        descendants of catalog-edit-form's own submit, so they don't need
-        to be inside it at all.
-      {% endcomment %}
-      {% if is_admin or ungrouped_can_curate %}
-      {% if ungrouped_access %}
-      <div class="card border-0 shadow-sm mb-4">
+      {# Ungrouped Items — sits below Grouped Items, same as Browse's "Other Items" #}
+      <div class="card border-0 shadow-sm mb-4" id="catalog-items-card">
         <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-user-shield me-2" style="color:#0079C2;"></i>Ungrouped Items — Access</h6>
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-list me-2" style="color:#0079C2;"></i>Ungrouped Items</h6>
         </div>
-        <div class="card-body">
+        <div class="card-body pb-3">
+          <div class="catalog-card-grid mb-3" id="ungrouped-items-list">
+            {% for item in ungrouped_items %}
+            {% with meta=item.entity_version.metadata %}
+            <div class="catalog-model-card-wrap item-row" data-item-pk="{{ item.pk }}">
+              {% if item.detail_viewable %}
+              <a href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}"
+                 class="catalog-model-card"
+                 {% if meta.description %}title="{{ meta.description|to_display_text }}"{% endif %}>
+              {% else %}
+              <div class="catalog-model-card"
+                   {% if meta.description %}title="{{ meta.description|to_display_text }}"{% endif %}>
+              {% endif %}
+                <div class="catalog-card-avatar">
+                  <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %}"></i>
+                </div>
+                <div>
+                  <div class="catalog-card-name">{{ meta.display_name|default:meta.name|default:item.entity.name }}</div>
+                  <span class="badge mt-1" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
+                    {{ item|item_kind_label }}
+                  </span>
+                  {% with type_val=meta.type|default:"" %}
+                  {% if type_val %}
+                    <span class="catalog-type-badge mt-1 ms-1
+                      {% if 'capacity' in type_val|lower %}badge-blue
+                      {% elif 'demand' in type_val|lower or 'load' in type_val|lower %}badge-green
+                      {% elif 'production' in type_val|lower or 'cost' in type_val|lower %}badge-orange
+                      {% else %}badge-gray{% endif %}">
+                      {{ type_val }}
+                    </span>
+                  {% endif %}
+                  {% endwith %}
+                </div>
+                {% if meta.description %}
+                  <div class="catalog-card-description">{{ meta.description|to_display_text|truncatechars:100 }}</div>
+                {% endif %}
+                <div class="catalog-card-status-divider">
+                  <div class="catalog-card-status-row">
+                    {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
+                    {% if item_status == 'curated' %}
+                      <span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
+                    {% elif item_status == 'in_curation' %}
+                      <span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
+                    {% else %}
+                      <span class="badge" style="font-size:0.6rem;background-color:#626D72;color:white;">Uncurated</span>
+                    {% endif %}
+                    {% endwith %}
+                    {% if item.approved_public %}
+                      <span class="badge" style="font-size:0.6rem;background-color:#8E44AD;">Approved for Public</span>
+                    {% endif %}
+                  </div>
+                </div>
+              {% if item.detail_viewable %}
+              </a>
+              {% else %}
+              </div>
+              {% endif %}
+              {% if is_admin %}
+              <input type="hidden" name="ungrouped_items" value="{{ item.pk }}" form="catalog-edit-form">
+              <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-item-btn card-overlay-control" title="Remove from catalog"><i class="fa-solid fa-xmark fa-sm"></i></button>
+              {% elif ungrouped_can_curate %}
+              <a href="{{ item.curate_url }}" class="btn btn-sm btn-outline-secondary card-overlay-control" title="Curate"><i class="fa-solid fa-pen-to-square fa-sm"></i></a>
+              {% endif %}
+            </div>
+            {% endwith %}
+            {% empty %}
+            {% if not is_admin %}
+            <p class="text-muted small mb-0">No items in this catalog yet.</p>
+            {% endif %}
+            {% endfor %}
+            {% if is_admin %}
+            <button type="button" class="catalog-add-card add-items-btn"
+                    data-target="ungrouped_items"
+                    data-list-id="ungrouped-items-list"
+                    data-group-label="Items">
+              <i class="fa-solid fa-plus"></i>
+              <span>Add Items</span>
+            </button>
+            {% endif %}
+          </div>
+        </div>
+        {% if is_admin or ungrouped_can_curate %}
+        {% if ungrouped_access %}
+        <div class="curation-section-access-wrap">
           {% include "partials/curation-section-access.html" with group_bindings=ungrouped_access.group_bindings user_groups=ungrouped_access.user_groups is_admin=ungrouped_access.is_admin collab_add_url=ungrouped_access.collab_add_url collab_create_url=ungrouped_access.collab_create_url roles=ungrouped_access.roles modal_key=ungrouped_access.modal_key only %}
         </div>
+        {% endif %}
+        {% endif %}
       </div>
-      {% endif %}
-      {% endif %}
-
-      {% for gd in groups_with_items %}
-      {% if is_admin or gd.can_curate %}
-      {% if gd.access %}
-      <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-user-shield me-2" style="color:#0079C2;"></i>{{ gd.group.name }} — Access</h6>
-        </div>
-        <div class="card-body">
-          {% include "partials/curation-section-access.html" with group_bindings=gd.access.group_bindings user_groups=gd.access.user_groups is_admin=gd.access.is_admin collab_add_url=gd.access.collab_add_url collab_create_url=gd.access.collab_create_url roles=gd.access.roles modal_key=gd.access.modal_key only %}
-        </div>
-      </div>
-      {% endif %}
-      {% endif %}
-      {% endfor %}
 
     </div>
 
     {# Right column #}
     <div class="col-lg-4">
+
+      {# Collaborators — catalog-wide card is admin/plain-viewer only #}
+      {% if is_admin or is_viewer_only %}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header border-bottom py-2" style="background-color:#f8f9fa;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Collaborators</h6>
+        </div>
+        <div class="card-body py-2" style="font-size:0.875rem;">
+          <p class="text-muted small mb-2">People granted access to view or edit this catalog.</p>
+          {% include "partials/curation-section-access.html" with group_bindings=group_bindings user_groups=user_groups is_admin=is_admin collab_add_url=collab_add_url collab_create_url=collab_create_url roles=roles modal_key=modal_key only %}
+          {% if not is_admin %}
+          <p class="text-muted small mt-2 mb-0">Only Admins can manage collaborators.</p>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+
+      {# Record Info #}
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header border-bottom py-2" style="background-color:#f8f9fa;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Info</h6>
+        </div>
+        <div class="card-body small">
+          <p class="text-muted mb-1">Created by</p>
+          <p class="mb-2">{% if catalog.created_by %}{{ catalog.created_by.get_full_name|default:catalog.created_by.email }}{% else %}—{% endif %}</p>
+          <p class="text-muted mb-1">Created</p>
+          <p class="mb-2"><time data-localize="date" datetime="{{ catalog.created_at|date:'c' }}">{{ catalog.created_at|date:"Y-m-d" }}</time></p>
+          <p class="text-muted mb-1">Last updated by</p>
+          <p class="mb-2">{% if catalog.updated_by %}{{ catalog.updated_by.get_full_name|default:catalog.updated_by.email }}{% else %}—{% endif %}</p>
+          <p class="text-muted mb-1">Last updated at</p>
+          <p class="mb-0"><time data-localize="date" datetime="{{ catalog.updated_at|date:'c' }}">{{ catalog.updated_at|date:"Y-m-d" }}</time></p>
+        </div>
+      </div>
 
       {# Visibility card #}
       {% if is_admin %}
@@ -446,7 +482,7 @@
           var label = document.getElementById('vis-save-btn-label');
 
           function updateLabel() {
-            label.textContent = publicRadio.checked ? 'Save & Make Public' : 'Save & Make Private';
+            label.textContent = publicRadio.checked ? 'Make Public' : 'Make Private';
           }
 
           privateRadio.addEventListener('change', updateLabel);
@@ -454,22 +490,6 @@
           updateLabel();
         })();
       </script>
-      {% endif %}
-
-      {# Collaborators — catalog-wide card is admin/plain-viewer only #}
-      {% if is_admin or is_viewer_only %}
-      <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom py-2" style="background-color:#f8f9fa;">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Collaborators</h6>
-        </div>
-        <div class="card-body py-2" style="font-size:0.875rem;">
-          <p class="text-muted small mb-2">People granted access to view or edit this catalog.</p>
-          {% include "partials/curation-section-access.html" with group_bindings=group_bindings user_groups=user_groups is_admin=is_admin collab_add_url=collab_add_url collab_create_url=collab_create_url roles=roles modal_key=modal_key only %}
-          {% if not is_admin %}
-          <p class="text-muted small mt-2 mb-0">Only Admins can manage collaborators.</p>
-          {% endif %}
-        </div>
-      </div>
       {% endif %}
 
       {# Notify Curators #}
@@ -498,20 +518,8 @@
       </div>
       {% endif %}
 
-      {# Record Info #}
-      <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom py-2" style="background-color:#f8f9fa;">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Info</h6>
-        </div>
-        <div class="card-body small">
-          <p class="text-muted mb-1">Created by</p>
-          <p class="mb-2">{% if catalog.created_by %}{{ catalog.created_by.get_full_name|default:catalog.created_by.email }}{% else %}—{% endif %}</p>
-          <p class="text-muted mb-1">Created</p>
-          <p class="mb-0"><time data-localize="date" datetime="{{ catalog.created_at|date:'c' }}">{{ catalog.created_at|date:"Y-m-d" }}</time></p>
-        </div>
-      </div>
-
-      {# Comments #}
+      {# Comments — temporarily hidden #}
+      {% comment %}
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header border-bottom py-2" style="background-color:#f8f9fa;">
           <h6 class="mb-0 fw-semibold"><i class="fa-regular fa-comment me-2"></i>Comments</h6>
@@ -520,6 +528,7 @@
           {% include "comments/_panel.html" %}
         </div>
       </div>
+      {% endcomment %}
 
     </div>
   </div>
@@ -673,28 +682,16 @@ const ALL_ITEMS = [
   const pickerModal = pickerModalEl ? new bootstrap.Modal(pickerModalEl) : null;
 
   // ---- Remove item ----
+  // The "Add Items" tile (.catalog-add-card) is itself always the last
+  // child of a .catalog-card-grid, server-rendered after every item card —
+  // removing an item row never needs an empty-state placeholder, since the
+  // add-card already reads as "no items yet, click to add" on its own.
   document.addEventListener('click', function (e) {
     const removeBtn = e.target.closest('.remove-item-btn');
     if (removeBtn) {
       e.preventDefault();
       const row = removeBtn.closest('.item-row');
-      const grid = row.closest('.catalog-card-grid');
       row.remove();
-      // show empty placeholder if the grid is now empty — match each
-      // section's own server-rendered empty-state copy (ungrouped vs. a
-      // named/new group), not a generic "No items yet."
-      if (grid && !grid.querySelector('.item-row')) {
-        // The remove (x) control only ever renders for an admin, so this
-        // code path always runs as admin -- match admin's own empty-state
-        // copy for each section (see the server-rendered empty-list
-        // placeholders and the new-group template above): "No items yet."
-        // for Ungrouped, "No items in this group." for an existing or
-        // newly-added group.
-        const emptyText = (grid.id === 'ungrouped-items-list')
-          ? 'No items yet.'
-          : 'No items in this group.';
-        grid.innerHTML = '<p class="text-muted small mb-0">' + emptyText + '</p>';
-      }
       autoSave();
     }
   });
@@ -706,6 +703,7 @@ const ALL_ITEMS = [
       e.preventDefault();
       const section = removeGroupBtn.closest('.group-section');
       const ungroupedList = document.getElementById('ungrouped-items-list');
+      const ungroupedAddCard = ungroupedList.querySelector('.catalog-add-card');
       section.querySelectorAll('.item-row').forEach(function (row) {
         const pk = row.dataset.itemPk;
         const exists = ungroupedList.querySelector(`[data-item-pk="${pk}"]`);
@@ -714,10 +712,12 @@ const ALL_ITEMS = [
           // Fix hidden input name to ungrouped_items
           const hiddenInput = clone.querySelector('input[type=hidden]');
           if (hiddenInput) { hiddenInput.name = 'ungrouped_items'; }
-          // Remove empty placeholder before appending
-          const emptyMsg = ungroupedList.querySelector('p.text-muted');
-          if (emptyMsg) { emptyMsg.remove(); }
-          ungroupedList.appendChild(clone);
+          // Insert before the add-card, which must stay the grid's last child.
+          if (ungroupedAddCard) {
+            ungroupedList.insertBefore(clone, ungroupedAddCard);
+          } else {
+            ungroupedList.appendChild(clone);
+          }
         }
       });
       section.remove();
@@ -748,7 +748,7 @@ const ALL_ITEMS = [
     div.className = 'group-section new-group-section ps-3 mb-5';
     div.style.borderLeft = '3px solid #0079C2';
     div.innerHTML = `
-      <input type="hidden" name="new_group_names" value="${name}">
+      <input type="hidden" name="new_group_names" value="${name}" form="catalog-edit-form">
       <div class="d-flex align-items-center justify-content-between mb-2">
         <span class="fw-semibold" style="font-size:0.9rem;">${name}</span>
         <button type="button" class="btn btn-sm btn-link text-danger p-0 ms-3 remove-group-btn" style="font-size:0.8rem;">
@@ -756,14 +756,14 @@ const ALL_ITEMS = [
         </button>
       </div>
       <div class="catalog-card-grid mb-2" id="new-group-items-${idx}">
-        <p class="text-muted small mb-0">No items in this group.</p>
+        <button type="button" class="catalog-add-card add-items-btn"
+                data-target="new_group_${idx}_items"
+                data-list-id="new-group-items-${idx}"
+                data-group-label="${name}">
+          <i class="fa-solid fa-plus"></i>
+          <span>Add Items</span>
+        </button>
       </div>
-      <button type="button" class="btn btn-sm btn-outline-secondary add-items-btn"
-              data-target="new_group_${idx}_items"
-              data-list-id="new-group-items-${idx}"
-              data-group-label="${name}">
-        <i class="fa-solid fa-plus me-1"></i>Add Items
-      </button>
     `;
     container.appendChild(div);
     nameInput.value = '';
@@ -836,13 +836,10 @@ const ALL_ITEMS = [
       const kindColor = kind === 'catalog_model' ? '#0079C2' : '#7DA544';
       const icon = kind === 'catalog_model' ? 'fa-cube' : 'fa-database';
       if (currentTargetList) {
-        // Remove empty placeholder message if present
-        const emptyMsg = currentTargetList.querySelector('p.text-muted');
-        if (emptyMsg) { emptyMsg.remove(); }
         const statusBadge = (function(s) {
-          if (s === 'curated') return '<span class="badge ms-1" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>';
-          if (s === 'in_curation') return '<span class="badge ms-1" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>';
-          return '<span class="badge ms-1" style="font-size:0.6rem;background-color:#626D72;color:white;">Uncurated</span>';
+          if (s === 'curated') return '<span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>';
+          if (s === 'in_curation') return '<span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>';
+          return '<span class="badge" style="font-size:0.6rem;background-color:#626D72;color:white;">Uncurated</span>';
         })(itemData ? itemData.status : '');
         const wrap = document.createElement('div');
         wrap.className = 'catalog-model-card-wrap item-row';
@@ -855,16 +852,24 @@ const ALL_ITEMS = [
             <div>
               <div class="catalog-card-name">${name}</div>
               <span class="badge mt-1" style="font-size:0.65rem;background-color:${kindColor};">${kindLabel}</span>
-              ${statusBadge}
             </div>
             ${desc ? `<div class="catalog-card-description">${desc}</div>` : ''}
+            <div class="catalog-card-status-divider">
+              <div class="catalog-card-status-row">${statusBadge}</div>
+            </div>
           </div>
-          <input type="hidden" name="${currentTargetName}" value="${pk}">
+          <input type="hidden" name="${currentTargetName}" value="${pk}" form="catalog-edit-form">
           <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-item-btn card-overlay-control" title="Remove">
             <i class="fa-solid fa-xmark fa-sm"></i>
           </button>
         `;
-        currentTargetList.appendChild(wrap);
+        // The add-card tile must stay the grid's last child.
+        const addCard = currentTargetList.querySelector('.catalog-add-card');
+        if (addCard) {
+          currentTargetList.insertBefore(wrap, addCard);
+        } else {
+          currentTargetList.appendChild(wrap);
+        }
       }
     });
     if (pickerModal) pickerModal.hide();

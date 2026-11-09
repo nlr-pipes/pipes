@@ -487,6 +487,128 @@ class CatalogDetailViewCardRenderingTest(TestCase):
         self.assertContains(response, 'Notify Curators')
 
 
+class CatalogDetailViewCardsAndAccessLayoutTest(TestCase):
+    """UI follow-up: (1) card grids stretch every card to a uniform row
+    height via CSS grid, and (2) each group's/ungrouped section's access
+    panel renders as a sub-section of that SAME card (not a separate card
+    further down the page)."""
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        make_role('Curator', 4)
+        self.admin_user = User.objects.create_user(username='layout_admin', password='pass')
+        self.catalog = make_catalog('Cat Layout', user=self.admin_user)
+        bind_user_as_admin(self.admin_user, self.catalog)
+        self.group = CatalogGroup.objects.create(catalog=self.catalog, name='Layout Group', order=1)
+        item = make_catalog_item('layout-item', user=self.admin_user)
+        self.catalog.items.add(item)
+        self.group.items.add(item)
+        self.url = reverse('catalog_detail', args=[self.catalog.pk])
+
+    def test_group_access_panel_renders_inside_the_group_section_not_a_separate_card(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+
+        group_section_start = html.index('data-group-id="%d"' % self.group.pk)
+        group_section_start = html.rindex('<div class="group-section', 0, group_section_start + 1)
+        # The group-section div's matching close is the next top-level sibling
+        # boundary — easiest reliable landmark is the add-group row that
+        # follows #groups-container, which always comes after every group.
+        add_group_row = html.index('id="add-group-row"')
+        section_segment = html[group_section_start:add_group_row]
+
+        self.assertIn('curation-section-access-wrap', section_segment)
+        self.assertIn('access-group-empty-state', section_segment)
+
+        # And NOT as a separate "<Group Name> — Access" card elsewhere on the page.
+        self.assertNotIn('Layout Group — Access', html)
+
+    def test_ungrouped_access_panel_renders_inside_ungrouped_items_card(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+
+        # Ungrouped Items now renders AFTER Grouped Items (see
+        # test_ungrouped_items_card_renders_after_grouped_items_card), so its
+        # card runs from id="catalog-items-card" to the right column's first
+        # card (Visibility, for an admin) — a reliable landmark that always
+        # follows the left column's last card.
+        ungrouped_card_start = html.index('id="catalog-items-card"')
+        right_column_start = html.index('col-lg-4', ungrouped_card_start)
+        ungrouped_segment = html[ungrouped_card_start:right_column_start]
+
+        self.assertIn('curation-section-access-wrap', ungrouped_segment)
+        self.assertNotIn('Ungrouped Items — Access', html)
+
+    def test_ungrouped_items_card_renders_after_grouped_items_card(self):
+        """Requirement: Ungrouped Items sits at the bottom, below Grouped
+        Items — matching Browse's layout, where named groups come first and
+        "Other Items" (the ungrouped equivalent) comes last."""
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+
+        groups_card_pos = html.index('id="groups-card"')
+        ungrouped_card_pos = html.index('id="catalog-items-card"')
+        self.assertLess(groups_card_pos, ungrouped_card_pos)
+
+    def test_add_items_renders_as_last_card_in_grid_not_a_button(self):
+        """Requirement: '+ Add Items' is an empty card tile, positioned as
+        the last card in the grid, not a separate button below it."""
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+
+        group_grid_start = html.index('id="group-items-%d"' % self.group.pk)
+        group_grid_end = html.index('</div>', html.index('catalog-add-card', group_grid_start))
+        group_grid_segment = html[group_grid_start:group_grid_end]
+        self.assertIn('catalog-add-card', group_grid_segment)
+
+        # The add-card is the last element inside the grid: nothing with
+        # class="item-row" (a real item card) appears after it.
+        add_card_pos = group_grid_segment.index('catalog-add-card')
+        self.assertNotIn('item-row', group_grid_segment[add_card_pos:])
+
+    def test_status_badges_render_after_description_with_divider(self):
+        """Requirement: curation/publication status moves to the card's
+        bottom, below a divider separating it from the description."""
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+
+        card_start = html.index('data-item-pk="%d"' % self.group.items.first().pk)
+        card_end = html.index('card-overlay-control', card_start)
+        card_segment = html[card_start:card_end]
+
+        description_pos = card_segment.find('catalog-card-description')
+        divider_pos = card_segment.index('catalog-card-status-divider')
+        status_pos = card_segment.index('catalog-card-status-row')
+        self.assertLess(divider_pos, status_pos)
+        if description_pos != -1:
+            self.assertLess(description_pos, divider_pos)
+
+    def test_catalog_card_grid_css_stretches_cards_to_uniform_height(self):
+        """Cards of differing content length (e.g. with/without a
+        description) must be stretched to a uniform row height by the grid,
+        not left to size to their own content."""
+        import pipes.catalog as catalog_app
+        import os
+        css_path = os.path.join(os.path.dirname(catalog_app.__file__), 'static', 'css', 'catalog.css')
+        with open(css_path) as f:
+            css = f.read()
+        grid_rule_start = css.index('.catalog-card-grid {')
+        grid_rule_end = css.index('}', grid_rule_start)
+        grid_rule = css[grid_rule_start:grid_rule_end]
+        self.assertIn('align-items: stretch', grid_rule)
+        self.assertIn('grid-auto-rows: 1fr', grid_rule)
+
+        card_rule_start = css.index('.catalog-model-card {')
+        card_rule_end = css.index('}', card_rule_start)
+        card_rule = css[card_rule_start:card_rule_end]
+        self.assertIn('height: 100%', card_rule)
+
+
 class CatalogDetailViewNoEagerProvisioningTest(TestCase):
     """Porting CatalogCurationViewNoEagerGroupCreationTest: merely viewing the
     merged Manage page must never provision an AccessGroup, GroupResourceBinding,

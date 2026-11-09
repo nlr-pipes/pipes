@@ -213,3 +213,61 @@ class CatalogBrowseViewTests(TestCase):
         gw_by_name = {gd['group'].name: gd['items'] for gd in resp.context['groups_with_items']}
         self.assertIn(self.item1, gw_by_name['Group1'])
         self.assertNotIn(other_item, gw_by_name.get('Group2', []))
+
+
+class CatalogBrowseCardStatusLayoutTest(TestCase):
+    """Requirement: curation/publication status renders at the bottom of
+    each card, below a divider separating it from the description — same
+    treatment as the catalog Manage page's cards."""
+
+    def setUp(self):
+        self.family = Family.objects.get_or_create(name='default')[0]
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
+        self.owner = _make_user('status_owner@example.com')
+        self.catalog = Catalog.objects.create(name='Status Cat', is_public=False, created_by=self.owner)
+        self.item = _make_catalog_item(self.family, 'catalog_model', 'StatusModel', self.owner)
+        self.item.entity_version.metadata['description'] = 'a description'
+        self.item.entity_version.save(update_fields=['metadata'])
+        self.catalog.items.add(self.item)
+        self.url = reverse('catalog_browse', args=[self.catalog.pk])
+
+    def test_status_badge_renders_after_description_with_divider(self):
+        self.client.force_login(self.owner)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+
+        card_start = html.index('catalog-card-name')
+        card_end = html.index('</a>', card_start)
+        card_segment = html[card_start:card_end]
+
+        description_pos = card_segment.index('catalog-card-description')
+        divider_pos = card_segment.index('catalog-card-status-divider')
+        status_row_pos = card_segment.index('catalog-card-status-row')
+        self.assertLess(description_pos, divider_pos)
+        self.assertLess(divider_pos, status_row_pos)
+        self.assertIn('Uncurated', card_segment)
+
+    def test_approved_public_badge_renders_for_admin(self):
+        from pipes.catalog.models import CatalogCurationItem
+
+        CatalogCurationItem.objects.filter(catalog=self.catalog, item=self.item).update(
+            status=CatalogCurationItem.Status.CURATED
+        )
+        CatalogItem.objects.filter(pk=self.item.pk).update(approved_public=True)
+
+        self.client.force_login(self.owner)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'Approved for Public')
+
+    def test_status_badges_absent_for_non_admin(self):
+        other = _make_user('status_other@example.com')
+        from pipes.catalog.models import CatalogCurationItem
+        CatalogCurationItem.objects.filter(catalog=self.catalog, item=self.item).update(
+            status=CatalogCurationItem.Status.CURATED
+        )
+        self.catalog.is_public = True
+        self.catalog.save(update_fields=['is_public'])
+
+        self.client.force_login(other)
+        response = self.client.get(self.url)
+        self.assertNotContains(response, 'catalog-card-status-divider')

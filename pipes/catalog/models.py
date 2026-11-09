@@ -71,6 +71,14 @@ class Catalog(models.Model):
         verbose_name='Created By',
     )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='Created At')
+    updated_by = models.ForeignKey(
+        User,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name='Updated By',
+    )
+    updated_at = models.DateTimeField(auto_now=True, verbose_name='Updated At')
 
     # Cascade-delete comments when catalog is deleted
     comments = GenericRelation(Comment)

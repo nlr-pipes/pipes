@@ -12,15 +12,10 @@
       <div class="d-flex justify-content-between align-items-center mb-2">
         <h6 class="fw-semibold mb-0">{{ binding.group.name }}</h6>
         {% if is_admin %}
-        <form hx-post="{{ binding.revoke_url }}"
-              hx-target="closest .collaborators-panel"
-              hx-swap="outerHTML">
-          {% csrf_token %}
-          <input type="hidden" name="_render" value="inline">
-          <button type="submit" class="btn btn-link btn-sm text-danger p-0">
-            <i class="fa-solid fa-link-slash me-1"></i>Detach group
-          </button>
-        </form>
+        <button type="button" class="btn btn-link btn-sm text-danger p-0"
+                data-bs-toggle="modal" data-bs-target="#detachGroupModal-{{ modal_key }}-{{ binding.group.pk }}">
+          <i class="fa-solid fa-link-slash me-1"></i>Detach group
+        </button>
         {% endif %}
       </div>
       {% include "partials/group-membership-panel.html" with group=binding.group members=binding.members roles=roles member_add_url=binding.member_add_url is_admin=is_admin render_mode="inline" %}
@@ -46,6 +41,34 @@
   {% endif %}
 
 </div>
+
+{% if is_admin %}
+{% for binding in group_bindings %}
+<div class="modal fade" id="detachGroupModal-{{ modal_key }}-{{ binding.group.pk }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold"><i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>Detach Group</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body small">
+        Detach <strong>{{ binding.group.name }}</strong> from this section? Members of this group will lose access.
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <form hx-post="{{ binding.revoke_url }}"
+              hx-target="#section-access-{{ modal_key }}"
+              hx-swap="outerHTML">
+          {% csrf_token %}
+          <input type="hidden" name="_render" value="inline">
+          <button type="submit" class="btn btn-danger btn-sm">Detach</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
 
 {% if is_admin %}
 <div class="modal fade" id="createGroupModal-{{ modal_key }}" tabindex="-1" aria-hidden="true">

@@ -276,20 +276,27 @@
               {{ type_val }}
             </span>
           {% endif %}
-          {% if is_admin %}
-            {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
-            {% if item_status == 'curated' %}
-              <span class="badge ms-1" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
-            {% elif item_status == 'in_curation' %}
-              <span class="badge ms-1" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
-            {% else %}
-              <span class="badge ms-1 bg-secondary" style="font-size:0.6rem;">Uncurated</span>
-            {% endif %}
-            {% endwith %}
-          {% endif %}
         </div>
         {% if meta.description %}
           <div class="catalog-card-description">{{ meta.description|to_display_text|truncatechars:100 }}</div>
+        {% endif %}
+        {% if is_admin %}
+          <div class="catalog-card-status-divider">
+            <div class="catalog-card-status-row">
+              {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
+              {% if item_status == 'curated' %}
+                <span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
+              {% elif item_status == 'in_curation' %}
+                <span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
+              {% else %}
+                <span class="badge bg-secondary" style="font-size:0.6rem;">Uncurated</span>
+              {% endif %}
+              {% endwith %}
+              {% if item.approved_public %}
+                <span class="badge" style="font-size:0.6rem;background-color:#8E44AD;">Approved for Public</span>
+              {% endif %}
+            </div>
+          </div>
         {% endif %}
       </a>
       {% endwith %}
@@ -394,20 +401,27 @@
               {{ type_val }}
             </span>
           {% endif %}
-          {% if is_admin %}
-            {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
-            {% if item_status == 'curated' %}
-              <span class="badge ms-1" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
-            {% elif item_status == 'in_curation' %}
-              <span class="badge ms-1" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
-            {% else %}
-              <span class="badge ms-1 bg-secondary" style="font-size:0.6rem;">Uncurated</span>
-            {% endif %}
-            {% endwith %}
-          {% endif %}
         </div>
         {% if meta.description %}
           <div class="catalog-card-description">{{ meta.description|to_display_text|truncatechars:100 }}</div>
+        {% endif %}
+        {% if is_admin %}
+          <div class="catalog-card-status-divider">
+            <div class="catalog-card-status-row">
+              {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
+              {% if item_status == 'curated' %}
+                <span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
+              {% elif item_status == 'in_curation' %}
+                <span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
+              {% else %}
+                <span class="badge bg-secondary" style="font-size:0.6rem;">Uncurated</span>
+              {% endif %}
+              {% endwith %}
+              {% if item.approved_public %}
+                <span class="badge" style="font-size:0.6rem;background-color:#8E44AD;">Approved for Public</span>
+              {% endif %}
+            </div>
+          </div>
         {% endif %}
       </a>
       {% endwith %}
