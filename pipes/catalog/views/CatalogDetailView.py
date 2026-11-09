@@ -54,12 +54,29 @@ class CatalogDetailView(LoginRequiredMixin, View):
             .order_by('order', 'name')
         )
 
-        # Three visibility tiers (admin / curator / plain viewer). A plain
-        # viewer still sees every group read-only (today's unchanged floor —
-        # see CatalogDetailView's existing behavior); a non-admin curator who
-        # is scoped to other groups but not this one skips this group
-        # entirely (mirrors CatalogCurationView's per-section visibility).
+        # Three visibility tiers (admin / curator / plain viewer), matching
+        # the Catalog Manage page's permission matrix (ADR 0022 §... / merge
+        # design decision 5):
+        #   - admin: sees every section (even empty/no-access-group ones),
+        #     full (including uncurated) item lists, full editing.
+        #   - a non-admin curator scoped to at least one section: sees ONLY
+        #     the section(s) they're scoped to (others omitted entirely, not
+        #     shown read-only) with that section's full item list (including
+        #     uncurated) and a read-only access panel.
+        #   - a plain viewer (not admin, not a curator anywhere on this
+        #     catalog): sees every section read-only, but each section's item
+        #     list is filtered to curated-only — an uncurated item must never
+        #     be visible to someone with no curation grant on that section.
+        #
+        # `grouped_item_ids` must be computed from EVERY CatalogGroup in the
+        # catalog, regardless of whether that group is visible to the current
+        # viewer — otherwise a scoped curator skipping an invisible group
+        # would have that group's items misclassified as "ungrouped" and
+        # shown to them anyway.
         grouped_item_ids = set()
+        for group in groups:
+            grouped_item_ids.update(group.items.values_list('pk', flat=True))
+
         groups_with_items = []
         for group in groups:
             can_curate = is_catalog_wide_curator or user_can_curate_group(user, group)
@@ -67,7 +84,14 @@ class CatalogDetailView(LoginRequiredMixin, View):
             if not visible_to_viewer:
                 continue
             group_items = list(group.items.all())
-            grouped_item_ids.update(i.pk for i in group_items)
+            if not (is_admin or can_curate):
+                # Plain-viewer tier: curated-only (ADR 0026's
+                # require_binding_for_uncurated invariant — public-catalog
+                # membership alone must never reveal uncurated items).
+                group_items = [
+                    i for i in group_items
+                    if curation_status_by_item_id.get(i.pk) == CatalogCurationItem.Status.CURATED
+                ]
             for item in group_items:
                 _annotate_item(item)
             gw = {'group': group, 'items': group_items, 'can_curate': can_curate}
@@ -87,10 +111,23 @@ class CatalogDetailView(LoginRequiredMixin, View):
             groups_with_items.append(gw)
 
         ungrouped_can_curate = is_catalog_wide_curator or user_can_curate_ungrouped(user, catalog)
-        ungrouped_qs = catalog.items.select_related('entity_version', 'entity').exclude(pk__in=grouped_item_ids)
-        ungrouped_items = list(ungrouped_qs)
-        for item in ungrouped_items:
-            _annotate_item(item)
+        # A scoped curator (non-admin, non-catalog-wide) who has no grant on
+        # Ungrouped itself must never see the Ungrouped section at all — same
+        # "omit invisible sections" rule applied to CatalogGroups above. A
+        # plain viewer is a different case and still sees it, curated-only.
+        ungrouped_section_visible = is_admin or ungrouped_can_curate or is_viewer_only
+        if ungrouped_section_visible:
+            ungrouped_qs = catalog.items.select_related('entity_version', 'entity').exclude(pk__in=grouped_item_ids)
+            ungrouped_items = list(ungrouped_qs)
+            if not (is_admin or ungrouped_can_curate):
+                ungrouped_items = [
+                    i for i in ungrouped_items
+                    if curation_status_by_item_id.get(i.pk) == CatalogCurationItem.Status.CURATED
+                ]
+            for item in ungrouped_items:
+                _annotate_item(item)
+        else:
+            ungrouped_items = []
 
         ctx = {
             'catalog': catalog,

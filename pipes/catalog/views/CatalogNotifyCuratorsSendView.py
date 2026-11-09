@@ -10,9 +10,9 @@ from pipes.catalog.helpers.notify import resolve_curator_notifications, send_not
 
 
 class CatalogNotifyCuratorsSendView(LoginRequiredMixin, View):
-    """Admin-only "Notify Curators via Email" action on the catalog curation
+    """Admin-only "Notify Curators via Email" action on the catalog Manage
     page — sends each curator a personalized email listing their outstanding
-    curation items, then redirects back to the curation page with a
+    curation items, then redirects back to the Manage page with a
     success/warning banner summarizing how many were actually sent."""
 
     def post(self, request, pk, *args, **kwargs):

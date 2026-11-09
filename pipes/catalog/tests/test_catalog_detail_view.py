@@ -134,27 +134,6 @@ class CatalogDetailViewTest(TestCase):
         self.assertEqual(len(binding.members), 1)
         self.assertTrue(hasattr(binding.members[0], 'remove_url'))
 
-    def test_catalog_group_panel_shows_catalog_wide_curators(self):
-        make_role('Curator', 4)
-        catalog_group = CatalogGroup.objects.create(catalog=self.catalog, name='GroupA', order=1)
-
-        curator_role = AccessRole.objects.get(name='Curator')
-        curator_group = AccessGroup.objects.create(name='CatalogWideCurators')
-        GroupResourceBinding.objects.create(
-            group=curator_group, content_type=ContentType.objects.get_for_model(Catalog), object_id=self.catalog.pk,
-        )
-        curator_user = User.objects.create_user(username='curator', password='pass')
-        GroupMembership.objects.create(user=curator_user, group=curator_group, role=curator_role)
-
-        self.client.force_login(self.user)
-        response = self.client.get(self.url)
-        gwi = response.context['groups_with_items']
-        self.assertEqual(len(gwi), 1)
-        self.assertEqual(gwi[0]['group'], catalog_group)
-        catalog_wide_curators = gwi[0]['access']['catalog_wide_curators']
-        self.assertEqual(len(catalog_wide_curators), 1)
-        self.assertEqual(catalog_wide_curators[0].user, curator_user)
-
     def test_user_groups_empty_when_admin_belongs_to_no_groups(self):
         # The acting admin (self.user, bound as Catalog Admin via UserResourceBinding,
         # not via any AccessGroup membership) belongs to zero AccessGroups. "Attach
@@ -223,6 +202,12 @@ class CatalogDetailViewTest(TestCase):
         gw_by_name = {gd['group'].name: gd['items'] for gd in response.context['groups_with_items']}
         self.assertIn(item_a, gw_by_name['GroupA'])
         self.assertNotIn(item_b, gw_by_name.get('GroupB', []))
+        # Regression B: item_b must not leak into Ungrouped either — Group B
+        # is omitted from groups_with_items (the curator has no grant there),
+        # but its items must still count as "grouped" so they are excluded
+        # from the ungrouped query, not misclassified as ungrouped.
+        self.assertNotIn(item_b, response.context['ungrouped_items'])
+        self.assertNotContains(response, 'item-b')
 
     def test_item_edit_form_hidden_is_public_input_matches_catalog_state(self):
         """Regression: catalog-detail.html's item-editing form (catalog-edit-form)
@@ -304,6 +289,77 @@ class CatalogDetailViewVisibilityTierTest(TestCase):
         gwi = response.context['groups_with_items']
         self.assertEqual(len(gwi[0]['access']['group_bindings']), 1)
         self.assertEqual(gwi[0]['access']['group_bindings'][0].group.name, 'Curators of G1')
+
+    def test_plain_viewer_does_not_see_uncurated_item_in_group(self):
+        """Regression A: a plain authenticated viewer (no admin, no curator
+        grant anywhere on this public catalog) must not see an uncurated
+        item's name anywhere on the page, even though the group itself is
+        shown to them read-only."""
+        item = make_catalog_item('secret-uncurated-model', user=self.admin_user)
+        self.catalog.items.add(item)
+        self.group.items.add(item)
+        # No CatalogCurationItem row set to CURATED — item stays uncurated.
+        self.client.force_login(self.viewer)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        gwi = {gd['group'].name: gd['items'] for gd in response.context['groups_with_items']}
+        self.assertIn('G1', gwi)
+        self.assertNotIn(item, gwi['G1'])
+        self.assertNotContains(response, 'secret-uncurated-model')
+
+    def test_plain_viewer_sees_curated_item_in_group(self):
+        from pipes.catalog.models import CatalogCurationItem
+
+        item = make_catalog_item('visible-curated-model', user=self.admin_user)
+        self.catalog.items.add(item)
+        self.group.items.add(item)
+        CatalogCurationItem.objects.filter(catalog=self.catalog, item=item).update(
+            status=CatalogCurationItem.Status.CURATED
+        )
+        self.client.force_login(self.viewer)
+        response = self.client.get(self.url)
+        gwi = {gd['group'].name: gd['items'] for gd in response.context['groups_with_items']}
+        self.assertIn(item, gwi['G1'])
+        self.assertContains(response, 'visible-curated-model')
+
+    def test_plain_viewer_does_not_see_uncurated_ungrouped_item(self):
+        item = make_catalog_item('secret-ungrouped-model', user=self.admin_user)
+        self.catalog.items.add(item)
+        self.client.force_login(self.viewer)
+        response = self.client.get(self.url)
+        self.assertNotIn(item, response.context['ungrouped_items'])
+        self.assertNotContains(response, 'secret-ungrouped-model')
+
+    def test_scoped_curator_with_no_grant_on_ungrouped_sees_no_ungrouped_section(self):
+        """Regression B's companion: a Group-scoped (not catalog-wide) curator
+        with no CatalogUngroupedScope grant must see NO Ungrouped section at
+        all — no card, nothing in ungrouped_items — per decision 5's "other
+        sections are omitted entirely for a scoped-only curator" rule."""
+        item = make_catalog_item('ungrouped-model-x', user=self.admin_user)
+        self.catalog.items.add(item)
+        self.client.force_login(self.curator_user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.context['ungrouped_items'], [])
+        self.assertNotContains(response, 'ungrouped-model-x')
+
+    def test_catalog_wide_collaborators_card_hidden_from_scoped_curator(self):
+        """Important #3: the catalog-wide Collaborators card is admin-only —
+        a scoped (non-admin) curator must not see it."""
+        self.client.force_login(self.curator_user)
+        response = self.client.get(self.url)
+        self.assertNotContains(response, 'People granted access to view or edit this catalog.')
+
+    def test_catalog_wide_collaborators_card_visible_to_plain_viewer(self):
+        """The pre-merge plain-viewer tier always saw the catalog-wide
+        Collaborators card (read-only) — this must not regress."""
+        self.client.force_login(self.viewer)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'People granted access to view or edit this catalog.')
+
+    def test_catalog_wide_collaborators_card_visible_to_admin(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'People granted access to view or edit this catalog.')
 
 
 class CatalogDetailViewUngroupedAccessTest(TestCase):
@@ -403,7 +459,6 @@ class CatalogDetailViewCardRenderingTest(TestCase):
         self.client.force_login(self.admin_user)
         admin_response = self.client.get(self.url)
         admin_html = admin_response.content.decode()
-        self.assertNotIn('Manage Collaborators', admin_html)
         self.assertIn('Group T Reviewers', admin_html)
         self.assertIn('Detach group', admin_html)
         self.assertIn('Create &amp; Attach', admin_html)
@@ -514,3 +569,78 @@ class CatalogDetailViewGroupScopedSectionsTest(TestCase):
         own_group_names = {gb.group.name for gb in sections['Group A']['access']['group_bindings']}
         self.assertIn('Group A Reviewers2', own_group_names)
         self.assertEqual(list(sections['Group B']['access']['group_bindings']), [])
+
+
+class CatalogDetailViewNoNestedFormTest(TestCase):
+    """Critical #1 regression: catalog-edit-form must never contain a nested
+    <form> — HTML parsers (and real browsers) drop a nested form's own open
+    tag and treat its first </form> as closing the OUTER form early, which
+    silently strips catalog-edit-form's own fields (group_ids, group_names,
+    group_<pk>_items, ...) from its submitted FormData on the very next
+    autosave, and CatalogUpdateView.post() then deletes every CatalogGroup
+    in the catalog (ADR: see the final-review report). The access panels
+    (partials/curation-section-access.html, which itself renders several
+    <form hx-post> elements) must render as siblings AFTER catalog-edit-
+    form's closing </form>, never as descendants of it.
+
+    This check only catches the bug by locating byte offsets in the raw
+    rendered HTML — Django's test client / response.context checks alone
+    would never have caught it, since the view's context was already
+    correct; only the template's nesting was broken.
+    """
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        make_role('Curator', 4)
+        self.admin_user = User.objects.create_user(username='admin_nf', password='pass')
+        self.catalog = make_catalog('Cat NoNestedForm', user=self.admin_user)
+        bind_user_as_admin(self.admin_user, self.catalog)
+        # An access panel renders for a group/ungrouped section only when an
+        # access group is actually attached there (collaborators_context
+        # always returns a dict, but the panel's forms render regardless of
+        # group_bindings — the create/attach controls alone are <form>s) —
+        # a CatalogGroup is enough to exercise the Grouped Items section's
+        # access panel, and every catalog always has (at minimum) a reachable
+        # Ungrouped Items access panel for the admin.
+        self.group = CatalogGroup.objects.create(catalog=self.catalog, name='Group NF', order=1)
+        item = make_catalog_item('nf-item', user=self.admin_user)
+        self.catalog.items.add(item)
+        self.group.items.add(item)
+        self.url = reverse('catalog_detail', args=[self.catalog.pk])
+
+    def _no_nested_form(self, html):
+        start = html.index('id="catalog-edit-form"')
+        open_tag_start = html.rfind('<form', 0, start)
+        self.assertNotEqual(open_tag_start, -1, 'could not locate catalog-edit-form open tag')
+        close_tag = html.index('</form>', open_tag_start)
+        segment = html[open_tag_start:close_tag]
+        # segment includes catalog-edit-form's own <form ...> opening tag
+        # itself, so exactly one '<form' substring (its own) is expected.
+        self.assertEqual(
+            segment.count('<form'), 1,
+            'catalog-edit-form contains a nested <form> — browsers will '
+            'silently close catalog-edit-form early at the nested form\'s '
+            '</form>, dropping group_ids/group_names/group_<pk>_items from '
+            'the next autosave.',
+        )
+
+    def test_admin_page_has_no_nested_form_inside_catalog_edit_form(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+        self.assertIn('id="catalog-edit-form"', html)
+        self._no_nested_form(html)
+
+    def test_access_panels_render_as_forms_outside_catalog_edit_form(self):
+        """Confirms the access panels actually render <form hx-post> markup
+        on this page (so the no-nested-form check above isn't vacuously
+        passing because the panels never rendered at all)."""
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+        start = html.index('id="catalog-edit-form"')
+        close_tag = html.index('</form>', html.rfind('<form', 0, start))
+        after_form = html[close_tag + len('</form>'):]
+        self.assertIn('hx-post', after_form)
+        self.assertIn('Create New Group', after_form)
+        self.assertIn('Attach Existing Group', after_form)

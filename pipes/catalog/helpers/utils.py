@@ -333,8 +333,9 @@ def get_visible_catalogs(user):
       4. User has GroupResourceBinding via group membership on a CatalogGroup
          or CatalogUngroupedScope belonging to the Catalog — a section-scoped
          grant (e.g. Curator on one CatalogGroup) is otherwise unreachable from
-         anywhere but a direct /curation/ URL, since user_can_curate_any_scope
-         already treats these as valid grants on the parent catalog.
+         anywhere but a direct /catalogs/<pk>/ Manage page URL, since
+         user_can_curate_any_scope already treats these as valid grants on
+         the parent catalog.
       5. User is superuser (sees all)
     """
     if not user.is_authenticated:
@@ -458,8 +459,8 @@ def user_can_curate_ungrouped(user, catalog):
 def user_can_curate_any_scope(user, catalog):
     """True if user can curate this catalog — catalog-wide, via this catalog's
     CatalogUngroupedScope row, or via any CatalogGroup within it. Used to gate
-    whether the Curation page/entry point is reachable at all; actual
-    per-item edit permission still resolves each scope individually (see
+    whether the catalog Manage page's curation controls are reachable at
+    all; actual per-item edit permission still resolves each scope individually (see
     CatalogItemCurateView)."""
     if user_can_curate(user, catalog):
         return True
@@ -474,9 +475,9 @@ def render_catalog_collaborators(request, catalog, error=None, template_name=Non
     """Re-render a Catalog's Collaborators panel with the same controls CatalogDetailView renders.
 
     `template_name`, when given, is forwarded to `render_collaborators_partial` —
-    pass `'partials/curation-section-access.html'` for the Curation page's inline
-    (no-modal) catalog-wide panel, or omit it (None) to keep the default modal
-    shape used by `catalog-detail.html`'s "Manage" button.
+    pass `'partials/curation-section-access.html'` for the catalog Manage page's
+    inline (no-modal) catalog-wide panel; this is `catalog-detail.html`'s only
+    caller.
     """
     from pipes.access.utils import render_collaborators_partial
 
@@ -497,10 +498,10 @@ def render_catalog_collaborators(request, catalog, error=None, template_name=Non
 def render_catalog_ungrouped_collaborators(request, catalog, error=None):
     """Re-render a Catalog's Ungrouped-scope Collaborators panel. Lazily
     get-or-creates the CatalogUngroupedScope row — called only from mutating
-    (POST) paths, never from the GET curation page.
+    (POST) paths, never from the GET-rendered catalog Manage page.
 
     This scope has no legacy (modal) caller at all — it always renders the
-    Curation page's inline access-area shape.
+    Manage page's inline access-area shape.
     """
     from pipes.access.utils import render_collaborators_partial, user_has_role_on_object
     from pipes.catalog.models import CatalogUngroupedScope
@@ -530,9 +531,8 @@ def render_catalog_group_collaborators(request, catalog_group, error=None, templ
     `is_admin` is inherited from the parent Catalog — a CatalogGroup has no own-admin concept.
 
     `template_name`, when given, is forwarded to `render_collaborators_partial` —
-    pass `'partials/curation-section-access.html'` for the Curation page's inline
-    (no-modal) shape, or omit it (None) to keep the default modal shape used by
-    `catalog-detail.html`'s "Group Collaborators" modal.
+    pass `'partials/curation-section-access.html'` for the catalog Manage page's
+    inline (no-modal) per-group shape; this is `catalog-detail.html`'s only caller.
     """
     from pipes.access.utils import render_collaborators_partial, user_has_role_on_object
 
