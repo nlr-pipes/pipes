@@ -1,22 +1,22 @@
 # ADR 0024 — Catalog Curator Email Notification
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02
+**Updated:** 2026-11-02, 2026-11-09
 **Status:** Accepted
 
 ---
 
 ## Context
 
-The per-catalog Curation page (`/catalogs/<pk>/curation/`, `CatalogCurationView` /
-`catalog-curation.html`, ADR 0020 as amended by ADR 0021/0022/0023) lets an Admin and
-scoped Curators see which items still need attention, but there is no way to proactively
-tell a curator their items are waiting — a curator only finds out by visiting the page.
-For a catalog with many curators spread across several `CatalogGroup` sections and the
-Ungrouped section, an Admin has no way to nudge everyone at once without manually tracking
-who is responsible for what.
+The per-catalog Manage page (`/catalogs/<pk>/`, `CatalogDetailView`/`catalog-detail.html`,
+ADR 0020 as amended by ADR 0021/0022/0023) lets an Admin and scoped Curators see which
+items still need attention, but there is no way to proactively tell a curator their items
+are waiting — a curator only finds out by visiting the page. For a catalog with many
+curators spread across several `CatalogGroup` sections and the Ungrouped section, an
+Admin has no way to nudge everyone at once without manually tracking who is responsible
+for what.
 
-This ADR adds a one-click "Notify Curators via Email" action to the Curation page that
+This ADR adds a one-click "Notify Curators via Email" action to the Manage page that
 resolves every curator's own outstanding items (respecting the same three-scope model as
 curation permissions themselves) and sends each one a personalized email.
 
@@ -53,7 +53,7 @@ blank email address, is excluded entirely — nothing is sent and they are not c
 
 An item "qualifies" for notification when its `CatalogCurationItem.status` is
 `uncurated` or `in_curation`. When the Admin checks "Require curators to mark items as
-Approved for Public" on the Curation page, a `curated`-but-not-yet-`approved_public` item
+Approved for Public" on the Manage page, a `curated`-but-not-yet-`approved_public` item
 (ADR 0023) also qualifies — it's `curated` but not yet done in the fuller sense the Admin
 is asking curators to complete. A `curated` item that is already `approved_public=True` is
 never included, with or without that checkbox.
@@ -68,7 +68,7 @@ modal. The `items` count is the number of **distinct** items across all recipien
 recipients × items — two curators both seeing the same six items is reported as "6 items,"
 not "12 items." Confirming calls `CatalogNotifyCuratorsSendView`
 (`POST /catalogs/<pk>/notify-curators/send/`, `catalog_notify_curators_send`), which sends
-each resolved notification's email and redirects back to the Curation page with a
+each resolved notification's email and redirects back to the Manage page with a
 `messages`-framework banner summarizing how many were actually sent (pluralized
 correctly; "no curators had pending items" when there is nothing to send, never a success
 banner claiming "0 curators" were emailed).
@@ -90,9 +90,9 @@ not as an HTML entity).
 
 A recipient's items are grouped into sections by label (`CatalogGroup.name` or "Ungrouped
 Items") and ordered deterministically: `CatalogGroup`s first, in the catalog's own display
-order (`order`, `name` — the same ordering `CatalogCurationView` uses for the page itself),
+order (`order`, `name` — the same ordering `CatalogDetailView` uses for the page itself),
 then "Ungrouped Items" always last. Items within a section are sorted alphabetically by
-display name, resolved the same way the Curation page template resolves it
+display name, resolved the same way the Manage page template resolves it
 (`metadata.display_name` → `metadata.name` → `entity.name`). Each item line includes its
 kind label (`get_kind_label`), current status label, and an absolute URL
 (`request.build_absolute_uri`) to its `catalog_item_curate` page.
@@ -107,12 +107,12 @@ rest of the catalog's curators.
 ### 5. Frontend: preview-then-confirm, CSRF via the DOM not the cookie
 
 `pipes/catalog/static/js/notify-curators.js` drives the "Notify Curators via Email" button
-on `catalog-curation.html`: click → fetch the preview endpoint → show a confirmation modal
+on `catalog-detail.html`: click → fetch the preview endpoint → show a confirmation modal
 with the resolved counts → Confirm builds and submits a plain POST `<form>` to the send
 endpoint (not another fetch), so the normal page redirect + `messages` banner flow applies.
 
 The CSRF token is read from a hidden `{% csrf_token %}` input rendered inside the Notify
-Curators card (`catalog-curation.html`), via
+Curators card (`catalog-detail.html`), via
 `document.querySelector('[name=csrfmiddlewaretoken]').value` — the same pattern
 `catalog-detail.html` already uses for its own fetch calls — not from the `csrftoken`
 cookie via `document.cookie` regex matching. Production sets `CSRF_COOKIE_HTTPONLY = True`

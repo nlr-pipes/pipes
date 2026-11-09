@@ -1,12 +1,14 @@
 # ADR 0020 — Catalog Curator Role and Per-Catalog Curation
 
 **Date:** 2026-10-21
-**Updated:** 2026-10-21, 2026-10-30 (×2), 2026-10-31 (×2), 2026-11-01, 2026-11-06
+**Updated:** 2026-10-21, 2026-10-30 (×2), 2026-10-31 (×2), 2026-11-01, 2026-11-06, 2026-11-09
 **Status:** Accepted (the dedicated-curator-group assignment mechanism, the three-scope
-model including "ungrouped," and the bespoke Curation-page curator UI described in §1, §2,
-§2b, §5, and §6 are superseded by ADR 0021 — see the note under each affected section; the
-Curator=level-4/Admin=level-5 role-ladder renumbering is unaffected and remains authoritative
-here)
+model including "ungrouped," and the bespoke curation-page UI described in §1, §2, §2b,
+§5, and §6 are superseded by ADR 0021 and ADR 0022 — see the note under each affected
+section; curation now happens on the per-catalog Manage page (`/catalogs/<pk>/`,
+`CatalogDetailView`/`catalog-detail.html`) rather than a separate page; the
+Curator=level-4/Admin=level-5 role-ladder renumbering is unaffected and remains
+authoritative here)
 
 ---
 
@@ -81,7 +83,7 @@ intentional — catalog Admins must explicitly grant curation, including to them
 Admin does not imply Curator for this one action. Every other action in the app
 (including the catalog's own metadata edit, delete, and collaborator management) keeps
 normal ladder semantics; only the status-change action in `CatalogItemCurateView` uses
-the exact-match check. Opening the per-catalog Curation page itself (§5) is a regular
+the exact-match check. Opening the per-catalog Manage page itself (§5) is a regular
 ladder-convention check — Admin can open it too, since granting curators is an Admin
 action performed from that page.
 
@@ -184,14 +186,14 @@ group for this catalog" by content-type/object-id alone would be ambiguous. Ever
 filters on content-type **and** object-id **and** the group's exact expected name.
 
 **Who manages which scope.** A Catalog Admin (level 5 on the `Catalog`) manages curator
-membership at all three scopes from the same per-catalog Curation page (§5) — there is no
+membership at all three scopes from the same per-catalog Manage page (§5) — there is no
 separate "Group Admin" role that manages only its own group's curator list.
 `CatalogGroupCuratorAddView`/`RemoveView` and `CatalogUngroupedCuratorAddView`/`RemoveView`
 both check Admin against the **parent `Catalog`** (via `catalog_group.catalog` for the
 group-scoped views), the same carve-out as §2's `CatalogCuratorAddView`/`RemoveView`.
 
 **Page-level visibility vs. curation permission remain distinct, now per-section.**
-`CatalogCurationView` computes, for every section (each `CatalogGroup` plus one trailing
+`CatalogDetailView` computes, for every section (each `CatalogGroup` plus one trailing
 "Ungrouped Items" section): `can_curate` (exact-match — catalog-wide curator, or a curator
 scoped to this specific section; never satisfied by Admin alone) and `visible` (`is_admin
 or can_curate`). A user who is Admin sees every section (oversight) but with no Edit
@@ -199,12 +201,13 @@ button unless `can_curate` is independently true for that section. A user who is
 Admin nor catalog-wide curator sees **only** the sections where they hold a matching
 scoped grant — other sections are omitted from the page entirely, not shown read-only.
 `user_can_curate_any_scope(user, catalog)` (`True` if catalog-wide, ungrouped, or any of
-the catalog's groups returns `True`) gates whether the Curation page is reachable at all,
-and the "Curation" entry-point button on `catalog-browse.html` (§5).
+the catalog's groups returns `True`) gates whether curation controls are reachable on the
+Manage page at all (§5); the Manage page itself remains reachable to any viewer per the
+three visibility tiers `CatalogDetailView` computes.
 
 **Each section's curator list shows both its own curators and the catalog's catalog-wide
 curators.** Since a catalog-wide curator can also curate every section, a section's
-"Manage Curators" panel (and the compact badge list on the curation page itself) lists
+inline access area lists
 the section's own dedicated-group members plus the catalog-wide group's members, the
 latter visually tagged `[Catalog-wide]` so it's clear they aren't scoped to that section
 specifically.
@@ -308,12 +311,14 @@ per-catalog status to show. For these pages (`catalog=None`):
 
 ### 5. Views
 
-*(The Curation page portion of this section is superseded by ADR 0021 §2. The page no longer
-builds or renders a bespoke curator-membership UI — every section's curator assignment reuses
-the Catalog's or `CatalogGroup`'s own Collaborators panel, the same one used everywhere else;
-there is no separate "Manage Curators" panel, and no per-scope dedicated curator group to
-resolve read-only vs. provision. `CatalogItemEditView` and `CatalogItemCurateView` themselves,
-described below, are unaffected by ADR 0021.)*
+*(The curation-page portion of this section is superseded by ADR 0021 §2 and ADR 0022.
+Curator assignment reuses the Catalog's or `CatalogGroup`'s own Collaborators panel, the
+same one used everywhere else, rendered inline rather than behind a "Manage Curators"
+button and modal; there is no per-scope dedicated curator group to resolve read-only vs.
+provision. There is no separate curation page — curation happens on the per-catalog
+Manage page (`/catalogs/<pk>/`, `CatalogDetailView`/`catalog-detail.html`), scoped per
+the three visibility tiers described in §1/§2b. `CatalogItemEditView` and
+`CatalogItemCurateView` themselves, described below, are unaffected by ADR 0021/0022.)*
 
 **`CatalogItemEditView` stays metadata-only and Admin-gated.** The existing
 entity-scoped routes (`catalog_model_edit` at `/catalog/models/<pk>/edit/`,
@@ -348,51 +353,27 @@ not catalog-scoped, and still Admin-only) — it is a second, independent metada
 path with its own, narrower (Curator-at-this-item's-scope) gate, chosen deliberately over
 merging the two views so each keeps exactly one permission model.
 
-**New per-catalog Curation page**, `/catalogs/<pk>/curation/` (`catalog_curation`):
-
-Two-column layout (`row g-4` → `col-lg-8`/`col-lg-4`, the same convention as
-`catalog-detail.html`): the left column holds one card per **section** — one per
-`CatalogGroup` (ordered the same as `CatalogDetailView`) plus a trailing "Ungrouped
-Items" section; the right column holds the catalog-wide Curators card (Admin-only).
-Each section is independently gated per §2b:
-
-- **Curator assignment** (visible to Catalog Admins only, for every section including
-  ones the Admin cannot personally curate): a "Manage Curators" button per section opens
-  a panel to add/remove users from that section's dedicated curator group (§2b), backed
-  by `CatalogCuratorAddView`/`RemoveView` (catalog-wide), `CatalogGroupCuratorAddView`/
-  `RemoveView` (per-group), and `CatalogUngroupedCuratorAddView`/`RemoveView` (ungrouped).
-- **Item curation list** (visible only within a section the viewer can curate, or to
-  Admin for oversight with no Edit action): that section's items with their
-  `CatalogCurationItem.status`, sorted so pending (`uncurated` / `in_curation`) items
-  surface first, linking to `CatalogItemCurateView` for each item the viewer can curate.
-- **Curator badges**: each section's header lists its own curators plus the catalog's
-  catalog-wide curators (tagged `[Catalog-wide]`), per §2b.
+**Curation happens on the per-catalog Manage page**, `/catalogs/<pk>/` (`catalog_detail`,
+`CatalogDetailView`/`catalog-detail.html`): each item section — one card grid per
+`CatalogGroup` (ordered the same way throughout) plus a trailing "Ungrouped Items"
+section — is independently gated per §2b and rendered for any viewer who can reach it
+(Admin, a scoped Curator, or, for curated items, a plain viewer). Curator assignment is
+part of that same section's inline access area (ADR 0021/0022), not a separate button or
+modal: an Admin manages a section's bound access group(s) and their membership directly
+inline, including for sections the Admin cannot personally curate; a scoped Curator sees
+the same roster read-only. Each section's item cards carry their `CatalogCurationItem.status`
+and a curate-pencil overlay (visible to whoever can curate that section) linking to
+`CatalogItemCurateView` for that item.
 
 A section the current viewer is neither Admin nor a curator of (at any scope) is omitted
-from the page entirely — the `sections` list passed to the template only ever contains
-sections that are `visible` for that viewer.
+entirely for anyone who is not at least a plain viewer, matching the three visibility
+tiers `CatalogDetailView` computes.
 
-**Viewing this page never provisions a curator group.** `CatalogCurationView` resolves
-each section's curator group via the read-only `find_curator_group`/
-`find_group_curator_group`/`find_ungrouped_curator_group` (returns `None` if no curator
-has ever been assigned at that scope), never the `get_or_create_*` variants — those stay
-reserved for the Add views (§2b), the one place a curator is actually being granted.
-`CatalogCuratorRemoveView`/`CatalogGroupCuratorRemoveView`/
-`CatalogUngroupedCuratorRemoveView` likewise do a read-only lookup first and simply no-op
-if the group doesn't exist, rather than creating it only to immediately delete a
-membership from it. Before this, an Admin merely opening the Curation page (or an earlier
-GET to this page at all, for any section) would silently create an empty, unused
-`AccessGroup` + `GroupResourceBinding` for every `CatalogGroup` plus the ungrouped scope,
-even when no curator was ever assigned — a group's existence is now a true signal that a
-curator was actually granted there at some point.
+This is a single page per catalog — there is no cross-catalog aggregated queue. A curator
+who curates multiple catalogs visits each catalog's own Manage page.
 
-This is a single page per catalog — there is no cross-catalog aggregated queue in this
-ADR. A curator who curates multiple catalogs visits each catalog's own `/curation/` page.
-
-**Entry point:** a top-level button on `catalog-browse.html` (alongside the admin-only
-"Manage" button, same primary-blue `#0079C2` styling), visible to anyone who is either
-Admin or Curator on that catalog — not on `catalog-detail.html` (the admin-management
-page) and not inside any Admin-only dropdown, since Curators (who are not necessarily
+**Entry point:** a single "Manage" button on `catalog-browse.html`, visible to anyone who
+can reach the Manage page — not inside any Admin-only dropdown, since Curators (who are not necessarily
 Admins) need to reach this page from the page they actually use day-to-day, and Admins
 still see it there too so they retain a UI path to curator assignment.
 
@@ -410,8 +391,8 @@ every other role on a Catalog/CatalogGroup uses. The remaining rows are unaffect
 | Edit item metadata, catalog-agnostic (`CatalogItemEditView`) | Admin (level 5) — any of catalog/group/entity bindings, unchanged from ADR 0016 |
 | Change item status AND edit item metadata, in this catalog (`CatalogItemCurateView`) | Exact-match Curator `GroupMembership` at the item's resolved scope (catalog-wide, its `CatalogGroup`, or ungrouped) — **not** satisfied by Admin, and **not** by entity-level bindings |
 | Assign/revoke Curator at any scope (catalog-wide, a `CatalogGroup`, or ungrouped) | Admin (level 5) on the parent catalog |
-| View catalog's Curation page | Admin **or** Curator at any scope on that catalog |
-| See a given section on the Curation page | Admin (all sections, oversight) **or** Curator of that specific section (catalog-wide or scoped) — other sections omitted entirely for a scoped-only curator |
+| View catalog's Manage page | Any user per the three visibility tiers `CatalogDetailView` computes (Admin / scoped Curator / plain viewer) |
+| See a given section's curation controls on the Manage page | Admin (all sections, oversight) **or** Curator of that specific section (catalog-wide or scoped) — a plain viewer sees the section's curated items read-only |
 
 ---
 
@@ -457,7 +438,7 @@ every other role on a Catalog/CatalogGroup uses. The remaining rows are unaffect
   saves the item's schema-driven metadata (the same form/helpers as
   `CatalogItemEditView`) alongside status/note in one POST — a Curator can now edit
   metadata through this one page without a separate Admin grant.
-- New page `/catalogs/<pk>/curation/` (`CatalogCurationView`), rewritten to render one
+- The per-catalog Manage page (`/catalogs/<pk>/`, `CatalogDetailView`) renders one
   section per `CatalogGroup` plus a trailing "Ungrouped Items" section (§2b, §5), with its
   entry-point button on `catalog-browse.html`.
 - New, narrowly-scoped permission path, now at three scopes: a Catalog Admin may manage
@@ -478,13 +459,13 @@ every other role on a Catalog/CatalogGroup uses. The remaining rows are unaffect
   content-type + object-id + exact group name (§2b). It also gains read-only
   counterparts `find_curator_group`/`find_group_curator_group`/
   `find_ungrouped_curator_group` (thin wrappers over `_find_curator_group`, returning
-  `None` rather than creating) used by `CatalogCurationView` and the three
-  Curator-Remove views, so neither viewing the Curation page nor revoking a curator ever
+  `None` rather than creating) used by `CatalogDetailView` and the three
+  Curator-Remove views, so neither viewing the Manage page nor revoking a curator ever
   provisions a group — only an Add view does, since that's the only point a curator is
   actually being granted.
-- `CatalogBrowseView`'s "Curation" entry-point button now gates on
-  `user_can_curate_any_scope`, not just catalog-wide `user_can_curate`, so a curator
-  scoped to only one `CatalogGroup` or the ungrouped scope also sees the button.
+- `CatalogBrowseView`'s "Manage" entry-point button gates on reachability of the Manage
+  page, not just catalog-wide `user_can_curate`, so a curator scoped to only one
+  `CatalogGroup` or the ungrouped scope also sees the button.
 - **Deferred, not precluded by this data model:** a cross-catalog aggregated "my curation
   queue" view; push notifications (email/in-app) for pending curation work — this ADR's
-  queue is pull-based (the per-catalog Curation page) only.
+  queue is pull-based (the per-catalog Manage page) only.
