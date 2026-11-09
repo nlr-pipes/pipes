@@ -41,4 +41,4 @@ class CatalogNotifyCuratorsSendView(LoginRequiredMixin, View):
                 f"Emails sent to {sent} of {total} curator{'' if total == 1 else 's'}.",
             )
 
-        return redirect('catalog_curation', pk=catalog.pk)
+        return redirect('catalog_detail', pk=catalog.pk)

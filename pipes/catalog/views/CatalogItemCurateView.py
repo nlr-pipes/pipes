@@ -136,7 +136,7 @@ class CatalogItemCurateView(LoginRequiredMixin, View):
         if approved_public:
             send_public_approval_email(request, catalog, item, curation_item)
             messages.success(request, 'Your changes were saved and the item was approved for public.')
-            return redirect(reverse('catalog_curation', kwargs={'pk': catalog.pk}))
+            return redirect(reverse('catalog_detail', kwargs={'pk': catalog.pk}))
 
         messages.success(request, 'Your changes were saved successfully.')
         return redirect(reverse('catalog_item_curate', kwargs={'catalog_pk': catalog.pk, 'pk': item.pk}))

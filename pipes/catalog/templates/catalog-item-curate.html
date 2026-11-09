@@ -17,7 +17,7 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'catalog_list' %}">Catalogs</a></li>
-      <li class="breadcrumb-item"><a href="{% url 'catalog_curation' catalog.pk %}">{{ catalog.name }} Curation</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'catalog_detail' catalog.pk %}">{{ catalog.name }} Curation</a></li>
       <li class="breadcrumb-item active" aria-current="page">Curate</li>
     </ol>
   </nav>
@@ -43,8 +43,8 @@
         <p class="text-muted small mb-0">in <strong>{{ catalog.name }}</strong></p>
       </div>
     </div>
-    <a href="{% url 'catalog_curation' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
-      Curation
+    <a href="{% url 'catalog_detail' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
+      Manage
     </a>
   </div>
 

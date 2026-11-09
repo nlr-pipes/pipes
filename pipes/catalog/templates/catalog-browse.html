@@ -145,12 +145,7 @@
           <i class="fa-solid fa-table-cells"></i>
         </a>
       </div>
-      {% if is_curator %}
-      <a href="{% url 'catalog_curation' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
-        <i class="fa-solid fa-list-check me-1 fa-sm"></i>Curation
-      </a>
-      {% endif %}
-      {% if is_admin %}
+      {% if is_admin or is_curator %}
       <a href="{% url 'catalog_detail' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
         <i class="fa-solid fa-pen-to-square me-1 fa-sm"></i>Manage
       </a>
