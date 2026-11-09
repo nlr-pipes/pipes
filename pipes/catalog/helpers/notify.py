@@ -5,7 +5,7 @@ email notifications).
 out, for one Catalog, who the curators are (catalog-wide, per-CatalogGroup,
 and ungrouped-scope) and which qualifying (not-yet-fully-curated) items each
 one should be told about. It mirrors the resolution pattern used by
-`CatalogCurationView.get()` but collects curator *users* per scope rather
+`CatalogDetailView.get()` but collects curator *users* per scope rather
 than checking a single viewer, then merges all three scopes into one
 deduplicated per-curator notification.
 """

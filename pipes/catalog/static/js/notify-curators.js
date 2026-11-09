@@ -1,5 +1,5 @@
-// "Notify Curators" card on the catalog Curation page
-// (pipes/catalog/templates/catalog-curation.html). Clicking the button
+// "Notify Curators" card on the catalog Manage page
+// (pipes/catalog/templates/catalog-detail.html). Clicking the button
 // previews the send (recipient/item/group counts) via a fetch to
 // catalog_notify_curators_preview, then shows a confirm modal; confirming
 // submits a plain POST form to catalog_notify_curators_send so the normal
