@@ -166,16 +166,6 @@ class CatalogListViewTest(TestCase):
         cat_ctx = next(c for c in response.context['catalogs'] if c.name == 'WithMixedItems')
         self.assertEqual(cat_ctx.total_items, 2)
 
-    def test_default_view_mode_is_list(self):
-        self.client.force_login(self.user)
-        response = self.client.get(self.url)
-        self.assertEqual(response.context['view_mode'], 'list')
-
-    def test_grid_view_mode_from_query_param(self):
-        self.client.force_login(self.user)
-        response = self.client.get(self.url + '?view=grid')
-        self.assertEqual(response.context['view_mode'], 'grid')
-
     def test_total_count_in_context(self):
         make_catalog('C1', is_public=True)
         make_catalog('C2', is_public=True)

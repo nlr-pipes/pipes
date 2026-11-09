@@ -32,26 +32,33 @@
   </div>
 
   {% if catalogs %}
-  <div class="d-flex flex-column gap-3">
+  <div class="catalog-panel-list">
     {% for cat in catalogs %}
-    <a href="{% url 'catalog_browse' cat.pk %}" class="catalog-public-list-row text-decoration-none">
-      <div class="d-flex align-items-start gap-3">
-        <div class="catalog-card-avatar flex-shrink-0">
+    <a href="{% url 'catalog_browse' cat.pk %}" class="catalog-list-panel is-public text-decoration-none d-block">
+      <div class="catalog-list-panel-top">
+        <div class="catalog-list-panel-icon">
           <i class="fa-solid fa-layer-group"></i>
         </div>
         <div class="flex-grow-1">
-          <div class="d-flex align-items-center gap-2">
-            <span class="catalog-public-list-name">{{ cat.name }}</span>
-            <span class="catalog-public-badge">Public</span>
-          </div>
-          {% if cat.description %}
-          <p class="text-muted small mb-1 mt-1">{{ cat.description|truncatechars:200 }}</p>
-          {% endif %}
-          <div class="text-muted" style="font-size:0.78rem;">
-            <i class="fa-solid fa-cube me-1"></i>{{ cat.total_items }} item{{ cat.total_items|pluralize }}
-            <span class="mx-1">&middot;</span>
-            <i class="fa-solid fa-object-group me-1"></i>{{ cat.total_groups }} group{{ cat.total_groups|pluralize }}
-          </div>
+          <span class="catalog-list-panel-name">{{ cat.name }}</span>
+        </div>
+        <span class="catalog-visibility-pill public"><i class="fa-solid fa-globe"></i>Public</span>
+      </div>
+
+      <p class="catalog-list-panel-desc">{{ cat.description|default:"No description provided." }}</p>
+
+      <div class="catalog-list-data-grid cols-3">
+        <div class="catalog-list-data-cell">
+          <div class="catalog-list-data-label">Visibility</div>
+          <div class="catalog-list-data-value"><i class="fa-solid fa-globe text-muted me-1"></i>Public</div>
+        </div>
+        <div class="catalog-list-data-cell">
+          <div class="catalog-list-data-label">Items</div>
+          <div class="catalog-list-data-value">{{ cat.total_items }}</div>
+        </div>
+        <div class="catalog-list-data-cell">
+          <div class="catalog-list-data-label">Groups</div>
+          <div class="catalog-list-data-value">{{ cat.total_groups }}</div>
         </div>
       </div>
     </a>
@@ -77,115 +84,83 @@
       </div>
       {% if catalogs or q %}
       <form method="get">
-        <input type="hidden" name="view" value="{{ view_mode }}">
         <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
           <input type="text" name="q" class="form-control" placeholder="Search name, description…" value="{{ q }}">
           <button class="btn" style="border-color:#ced4da;background-color:#fff;" type="submit">
             <i class="fa-solid fa-magnifying-glass text-muted"></i>
           </button>
           {% if q %}
-            <a href="?view={{ view_mode }}" class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
+            <a href="?" class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
           {% endif %}
         </div>
       </form>
       {% endif %}
       <div class="d-flex align-items-center gap-2">
-        <div class="btn-group btn-group-sm" role="group" aria-label="View mode">
-          <a href="?view=list{% if q %}&q={{ q|urlencode }}{% endif %}" class="btn {% if view_mode == 'list' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
-             title="List view">
-            <i class="fa-solid fa-list"></i>
-          </a>
-          <a href="?view=grid{% if q %}&q={{ q|urlencode }}{% endif %}" class="btn {% if view_mode == 'grid' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
-             title="Grid view">
-            <i class="fa-solid fa-table-cells"></i>
-          </a>
-        </div>
         <a href="{% url 'catalog_create' %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
-          <i class="fa-solid fa-plus me-1"></i>Catalog
+          <i class="fa-solid fa-plus me-1"></i>New Catalog
         </a>
       </div>
     </div>
 
     {% if catalogs %}
 
-      {% if view_mode == 'grid' %}
-      {# Grid view #}
-      <div class="catalog-card-grid">
-        {% for cat in catalogs %}
-        <a href="{% url 'catalog_browse' cat.pk %}" class="catalog-model-card">
-          <div class="catalog-card-avatar">
+    <div class="catalog-panel-list">
+      {% for cat in catalogs %}
+      <div class="catalog-list-panel {% if cat.is_public %}is-public{% else %}is-private{% endif %}">
+        <div class="catalog-list-panel-top">
+          <div class="catalog-list-panel-icon">
             <i class="fa-solid fa-layer-group"></i>
           </div>
-          <div>
-            <div class="catalog-card-name">{{ cat.name }}</div>
-            {% if cat.is_public %}
-              <span class="catalog-public-badge mt-1">Public</span>
-            {% else %}
-              <span class="badge bg-secondary mt-1" style="font-size:0.7rem;">Private</span>
-            {% endif %}
+          <div class="flex-grow-1">
+            <a href="{% url 'catalog_browse' cat.pk %}" class="catalog-list-panel-name">{{ cat.name }}</a>
           </div>
-          {% if cat.description %}
-            <div class="catalog-card-description">{{ cat.description }}</div>
+          {% if cat.is_public %}
+            <span class="catalog-visibility-pill public"><i class="fa-solid fa-globe"></i>Public</span>
+          {% else %}
+            <span class="catalog-visibility-pill private"><i class="fa-solid fa-lock"></i>Private</span>
           {% endif %}
-          <div class="text-muted" style="font-size:0.78rem;">
-            <i class="fa-solid fa-cube me-1"></i>{{ cat.total_items }} item{{ cat.total_items|pluralize }}
-            <span class="mx-1">&middot;</span>
-            <i class="fa-solid fa-object-group me-1"></i>{{ cat.total_groups }} group{{ cat.total_groups|pluralize }}
-            <span class="mx-1">&middot;</span>
-            <time data-localize="date" datetime="{{ cat.created_at|date:'c' }}">{{ cat.created_at|date:"Y-m-d" }}</time>
-          </div>
-        </a>
-        {% endfor %}
-      </div>
+        </div>
 
-      {% else %}
-      {# List view (default) #}
-      <div class="table-responsive">
-        <table class="table k-table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Description</th>
-              <th>Visibility</th>
-              <th>Items</th>
-              <th>Groups</th>
-              <th>Created by</th>
-              <th>Created</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for cat in catalogs %}
-            <tr>
-              <td><a href="{% url 'catalog_browse' cat.pk %}">{{ cat.name }}</a></td>
-              <td class="text-muted">{{ cat.description|truncatechars:80|default:"—" }}</td>
-              <td>
-                {% if cat.is_public %}
-                  <span class="catalog-public-badge">Public</span>
-                {% else %}
-                  <span class="badge bg-secondary" style="font-size:0.7rem;">Private</span>
-                {% endif %}
-              </td>
-              <td>{{ cat.total_items }}</td>
-              <td>{{ cat.total_groups }}</td>
-              <td class="text-muted">
-                {% if cat.created_by %}
-                  {{ cat.created_by.get_full_name|default:cat.created_by.email }}
-                {% else %}—{% endif %}
-              </td>
-              <td class="text-muted"><time data-localize="date" datetime="{{ cat.created_at|date:'c' }}">{{ cat.created_at|date:"Y-m-d" }}</time></td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+        <p class="catalog-list-panel-desc">{{ cat.description|default:"No description provided." }}</p>
+
+        <div class="catalog-list-data-grid">
+          <div class="catalog-list-data-cell">
+            <div class="catalog-list-data-label">Visibility</div>
+            <div class="catalog-list-data-value">
+              {% if cat.is_public %}
+                <i class="fa-solid fa-globe text-muted me-1"></i>Public
+              {% else %}
+                <i class="fa-solid fa-lock text-muted me-1"></i>Private
+              {% endif %}
+            </div>
+          </div>
+          <div class="catalog-list-data-cell">
+            <div class="catalog-list-data-label">Items</div>
+            <div class="catalog-list-data-value">{{ cat.total_items }}</div>
+          </div>
+          <div class="catalog-list-data-cell">
+            <div class="catalog-list-data-label">Groups</div>
+            <div class="catalog-list-data-value">{{ cat.total_groups }}</div>
+          </div>
+          <div class="catalog-list-data-cell">
+            <div class="catalog-list-data-label">Created</div>
+            <div class="catalog-list-data-value">
+              {% if cat.created_by %}{{ cat.created_by.get_full_name|default:cat.created_by.email }}{% else %}—{% endif %}
+              &middot;
+              <time data-localize="date" datetime="{{ cat.created_at|date:'c' }}">{{ cat.created_at|date:"Y-m-d" }}</time>
+            </div>
+          </div>
+        </div>
       </div>
-      {% endif %}
+      {% endfor %}
+    </div>
 
     {% else %}
     <div class="text-center py-5">
       <i class="fa-solid fa-layer-group text-muted" style="font-size:4rem;opacity:0.2;"></i>
       {% if q %}
         <p class="fw-semibold mt-3 mb-1">No catalogs match "<strong>{{ q }}</strong>".</p>
-        <p class="text-muted small mb-0"><a href="?view={{ view_mode }}">Clear search</a></p>
+        <p class="text-muted small mb-0"><a href="?">Clear search</a></p>
       {% else %}
         <p class="fw-semibold mt-3 mb-1">No catalogs yet</p>
         <p class="text-muted small mb-0"><a href="{% url 'catalog_create' %}">+ Catalog</a> to get started.</p>

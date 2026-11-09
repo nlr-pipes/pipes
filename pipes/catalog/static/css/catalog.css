@@ -18,6 +18,38 @@
     color: #212529;
 }
 
+.catalog-feature-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.catalog-feature-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.catalog-feature-tag i {
+    font-size: 0.75rem;
+}
+
+.catalog-feature-tag-private {
+    background: #e2e6ea;
+    color: #3d4349;
+}
+
+.catalog-feature-tag-public {
+    background: #d1e7dd;
+    color: #0a3622;
+}
+
 .catalog-hero .hero-subtitle {
     font-size: 1.1rem;
     margin: 0;
@@ -153,6 +185,129 @@
 .catalog-entry-meta {
     font-size: 0.8125rem;
     color: #6c757d;
+}
+
+/* Workflow overview: three stacked phase cards */
+.catalog-workflow-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+}
+
+.catalog-workflow-phase-card {
+    flex: 1 1 200px;
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    min-width: 180px;
+}
+
+.catalog-workflow-phase-card-wide {
+    flex: 1 1 320px;
+}
+
+.catalog-workflow-phase-columns {
+    display: flex;
+    align-items: flex-start;
+    gap: 1.25rem;
+}
+
+.catalog-workflow-phase-columns .catalog-workflow-phase-steps {
+    flex: 1 1 auto;
+}
+
+.catalog-workflow-phase-divider {
+    width: 1px;
+    align-self: stretch;
+    background: #e9ecef;
+}
+
+.catalog-workflow-phase-column-caption {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #adb5bd;
+}
+
+.catalog-workflow-phase-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #212529;
+    margin-bottom: 0.9rem;
+}
+
+.catalog-workflow-phase-label i {
+    color: #0079C2;
+    font-size: 1rem;
+}
+
+.catalog-workflow-phase-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.catalog-workflow-phase-steps li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.85rem;
+    color: #495057;
+}
+
+.catalog-workflow-step-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #0079C2;
+    flex-shrink: 0;
+}
+
+.catalog-workflow-step-dot-public {
+    background: #7DA544;
+}
+
+.catalog-workflow-connector {
+    color: #0079C2;
+    font-size: 1.25rem;
+    flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+    .catalog-workflow-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+    }
+
+    .catalog-workflow-connector {
+        align-self: center;
+        transform: rotate(90deg);
+    }
+
+    .catalog-workflow-phase-columns {
+        flex-direction: column;
+    }
+
+    .catalog-workflow-phase-divider {
+        width: 100%;
+        height: 1px;
+    }
+}
+
+@media (max-width: 480px) {
+    .catalog-workflow-connector {
+        font-size: 1.1rem;
+    }
 }
 
 /* Public badge */
@@ -521,30 +676,6 @@
     vertical-align: middle;
 }
 
-/* Public catalog list — full-width rows, top to bottom (no grid), for
-   anonymous visitors browsing the narrow, unauthenticated layout. */
-.catalog-public-list-row {
-    display: block;
-    width: 100%;
-    background: #fff;
-    border: 1px solid #dee2e6;
-    border-radius: 8px;
-    padding: 1.25rem 1.5rem;
-    color: inherit;
-    transition: box-shadow .15s ease, border-color .15s ease;
-}
-
-.catalog-public-list-row:hover {
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
-    border-color: #0079C2;
-}
-
-.catalog-public-list-name {
-    font-weight: 600;
-    font-size: 1.05rem;
-    color: #212529;
-}
-
 /* Configs-in-flight / inventory sections — section headers, badges, chips */
 .section-head {
     display: flex;
@@ -611,5 +742,205 @@ hr.divider {
 .no-catalog {
     color: #6c757d;
     font-size: 0.8125rem;
+}
+
+/* Catalog list — panel-per-catalog layout */
+.catalog-panel-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.catalog-list-panel {
+    background: white;
+    border: 1px solid #dee2e6;
+    overflow: hidden;
+    color: inherit;
+    transition: box-shadow .15s ease, border-color .15s ease;
+}
+
+a.catalog-list-panel:hover {
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    border-color: #0079C2;
+}
+
+.catalog-list-panel-top {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid #dee2e6;
+    background: #f9fafb;
+}
+
+.catalog-list-panel-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: #eaf4fb;
+    color: #0079C2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+}
+
+.catalog-list-panel.is-public .catalog-list-panel-icon {
+    background: #d1e7dd;
+    color: #0a3622;
+}
+
+.catalog-list-panel-name {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #212529;
+    text-decoration: none;
+}
+
+.catalog-list-panel-name:hover {
+    color: #0079C2;
+    text-decoration: underline;
+}
+
+.catalog-visibility-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.catalog-visibility-pill.public {
+    background: #d1e7dd;
+    color: #0a3622;
+}
+
+.catalog-visibility-pill.private {
+    background: #e2e6ea;
+    color: #3d4349;
+}
+
+.catalog-list-panel-desc {
+    padding: 1.1rem 1.5rem 0;
+    margin: 0;
+    color: #6c757d;
+    font-size: 0.88rem;
+    line-height: 1.55;
+}
+
+.catalog-list-data-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: #e9ecef;
+    margin-top: 1.1rem;
+}
+
+.catalog-list-data-cell {
+    background: white;
+    padding: 0.85rem 1.5rem 1.25rem;
+}
+
+.catalog-list-data-label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #adb5bd;
+    margin-bottom: 0.3rem;
+}
+
+.catalog-list-data-value {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #212529;
+}
+
+.catalog-list-data-grid.cols-3 {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+@media (max-width: 720px) {
+    .catalog-list-data-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+/* Catalog browse header — shaded description banner */
+.catalog-browse-desc-banner {
+    background: #f1f3f6;
+    padding: 0.9rem 1.1rem;
+    color: #5c6370;
+    font-size: 0.88rem;
+    line-height: 1.6;
+}
+
+/* Catalog item Team, Authors & Contacts — ledger rows */
+.catalog-ledger {
+    border: 1px solid #dee2e6;
+}
+
+.catalog-ledger-head {
+    padding: 0.8rem 1.1rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    border-bottom: 1px solid #dee2e6;
+    background: white;
+}
+
+.catalog-ledger-row {
+    display: grid;
+    grid-template-columns: 110px 1fr 1fr 1fr;
+    gap: 1rem;
+    padding: 0.6rem 1.1rem;
+    font-size: 0.82rem;
+    border-bottom: 1px solid #dee2e6;
+    align-items: baseline;
+}
+
+.catalog-ledger-row:last-child {
+    border-bottom: none;
+}
+
+.catalog-ledger-row-head {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #8b92a0;
+    background: #f1f3f6;
+    font-weight: 700;
+}
+
+.catalog-ledger-tag {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #8b92a0;
+}
+
+@media (max-width: 640px) {
+    .catalog-ledger-row {
+        grid-template-columns: 1fr;
+        gap: 0.2rem;
+    }
+}
+
+/* Catalog item publication status — smaller, monospaced data look */
+.catalog-pub-status-label {
+    font-family: "SFMono-Regular", "Consolas", "Menlo", monospace;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #adb5bd;
+}
+
+.catalog-pub-status-value {
+    font-family: "SFMono-Regular", "Consolas", "Menlo", monospace;
+    font-size: 0.8rem;
+    color: #495057;
 }
 

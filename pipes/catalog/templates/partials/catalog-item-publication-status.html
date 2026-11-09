@@ -1,11 +1,11 @@
 {% load pipes_tags %}
-<div class="card border-0 shadow-sm mb-4">
+<div class="card border-0 shadow-sm mb-4 catalog-pub-status">
   <div class="card-body py-3">
-    <div class="row g-3">
+    <div class="row g-3 justify-content-end text-md-end">
       {% if not is_public_view %}
       <div class="col-6 col-md-3">
-        <p class="text-muted small mb-1">Approved for Public</p>
-        <p class="mb-0">
+        <p class="catalog-pub-status-label mb-1">Approved for Public</p>
+        <p class="catalog-pub-status-value mb-0">
           {% if entry.approved_public %}
             <span class="badge-pill badge-public">Approved</span>
           {% else %}
@@ -14,18 +14,18 @@
         </p>
       </div>
       <div class="col-6 col-md-3">
-        <p class="text-muted small mb-1">Approved for Public By</p>
-        <p class="mb-0">{% if entry.published_by %}{{ entry.published_by.get_full_name|default:entry.published_by.email }}{% else %}—{% endif %}</p>
+        <p class="catalog-pub-status-label mb-1">Approved for Public By</p>
+        <p class="catalog-pub-status-value mb-0">{% if entry.published_by %}{{ entry.published_by.get_full_name|default:entry.published_by.email }}{% else %}—{% endif %}</p>
       </div>
       {% endif %}
       <div class="col-6 col-md-3">
-        <p class="text-muted small mb-1">Published At</p>
-        <p class="mb-0">{% if entry.published_at %}<time data-localize="date" datetime="{{ entry.published_at|date:'c' }}">{{ entry.published_at|date:"Y-m-d" }}</time>{% else %}—{% endif %}</p>
+        <p class="catalog-pub-status-label mb-1">Published At</p>
+        <p class="catalog-pub-status-value mb-0">{% if entry.published_at %}<time data-localize="date" datetime="{{ entry.published_at|date:'c' }}">{{ entry.published_at|date:"Y-m-d" }}</time>{% else %}—{% endif %}</p>
       </div>
       {% if not is_public_view %}
       <div class="col-6 col-md-3">
-        <p class="text-muted small mb-1">Published By</p>
-        <p class="mb-0">{% if entry.published_by %}{{ entry.published_by.get_full_name|default:entry.published_by.email }}{% else %}—{% endif %}</p>
+        <p class="catalog-pub-status-label mb-1">Published By</p>
+        <p class="catalog-pub-status-value mb-0">{% if entry.published_by %}{{ entry.published_by.get_full_name|default:entry.published_by.email }}{% else %}—{% endif %}</p>
       </div>
       {% endif %}
     </div>

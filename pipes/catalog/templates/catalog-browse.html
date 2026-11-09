@@ -37,24 +37,17 @@
 
   {# Page header #}
   <div class="mb-4">
-    <div class="d-flex justify-content-between align-items-start flex-nowrap">
-      <div class="d-flex align-items-start gap-3" style="min-width:0;flex:1 1 auto;">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div class="d-flex align-items-center gap-3" style="min-width:0;flex:1 1 auto;">
         <div class="catalog-card-avatar flex-shrink-0">
           <i class="fa-solid fa-layer-group"></i>
         </div>
-        <div style="min-width:0;">
-          <div class="d-flex align-items-center gap-2 mb-1">
-            <h4 class="mb-0 fw-semibold">{{ catalog.name }}</h4>
-            {% if catalog.is_public %}
-              <span class="catalog-public-badge flex-shrink-0">Public</span>
-            {% else %}
-              <span class="badge bg-secondary flex-shrink-0" style="font-size:0.7rem;">Private</span>
-            {% endif %}
-          </div>
-          {% if catalog.description %}
-            <p class="text-muted small mb-0" style="overflow-wrap:break-word;">{{ catalog.description }}</p>
-          {% endif %}
-        </div>
+        <h4 class="mb-0 fw-semibold text-truncate">{{ catalog.name }}</h4>
+        {% if catalog.is_public %}
+          <span class="catalog-public-badge flex-shrink-0">Public</span>
+        {% else %}
+          <span class="badge bg-secondary flex-shrink-0" style="font-size:0.7rem;">Private</span>
+        {% endif %}
       </div>
       <div class="d-flex align-items-center gap-2 flex-wrap" style="flex:0 0 auto;">
       {% if has_items or q or has_active_filters %}
@@ -157,6 +150,12 @@
       {% endif %}
     </div>
     </div>
+
+    {% if catalog.description %}
+    <div class="catalog-browse-desc-banner mt-3">
+      {{ catalog.description }}
+    </div>
+    {% endif %}
   </div>
 
   {% if active_filters %}

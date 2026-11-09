@@ -52,13 +52,13 @@
   <div class="mb-4">
     <h4 class="mb-0 fw-semibold"><span class="text-muted fw-normal">[{{ kind_label|default:"Model" }}]</span> {{ meta.display_name|default:meta.name }}</h4>
     {% if meta.description %}
+    <div class="catalog-browse-desc-banner mt-2">
       {% if meta.description|is_list %}
-        {% for para in meta.description %}
-          <p class="text-muted small mb-0 mt-1">{{ para }}</p>
-        {% endfor %}
+        {% for para in meta.description %}{{ para }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
       {% else %}
-        <p class="text-muted small mb-0 mt-1">{{ meta.description }}</p>
+        {{ meta.description }}
       {% endif %}
+    </div>
     {% endif %}
   </div>
 
@@ -104,25 +104,12 @@
 <div class="container-fluid px-4 my-4">
 
   {# Page header #}
-  <div class="d-flex justify-content-between align-items-start mb-4 gap-3">
+  <div class="d-flex justify-content-between align-items-center {% if meta.description %}mb-0{% else %}mb-4{% endif %} gap-3">
     <div class="d-flex align-items-center gap-3" style="min-width:0;flex:1 1 auto;">
       <div class="catalog-card-avatar flex-shrink-0">
         <i class="fa-solid fa-cube"></i>
       </div>
-      <div style="min-width:0;">
-        <div class="d-flex align-items-center gap-2 mb-1">
-          <h4 class="mb-0 fw-semibold"><span class="text-muted fw-normal">[{{ kind_labels_singular.catalog_model|default:"Model" }}]</span> {{ meta.display_name|default:meta.name }}</h4>
-        </div>
-        {% if meta.description %}
-          {% if meta.description|is_list %}
-            {% for para in meta.description %}
-              <p class="text-muted small mb-0">{{ para }}</p>
-            {% endfor %}
-          {% else %}
-            <p class="text-muted small mb-0">{{ meta.description }}</p>
-          {% endif %}
-        {% endif %}
-      </div>
+      <h4 class="mb-0 fw-semibold text-truncate"><span class="text-muted fw-normal">[{{ kind_labels_singular.catalog_model|default:"Model" }}]</span> {{ meta.display_name|default:meta.name }}</h4>
     </div>
     <div class="d-flex gap-2 align-items-center flex-shrink-0">
       <a href="#" class="btn btn-sm btn-outline-secondary text-nowrap" style="font-size:0.82rem;"
@@ -154,6 +141,16 @@
       {% endif %}
     </div>
   </div>
+
+  {% if meta.description %}
+  <div class="catalog-browse-desc-banner mt-3 mb-4">
+    {% if meta.description|is_list %}
+      {% for para in meta.description %}{{ para }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
+    {% else %}
+      {{ meta.description }}
+    {% endif %}
+  </div>
+  {% endif %}
 
   {% include "partials/catalog-item-publication-status.html" %}
 

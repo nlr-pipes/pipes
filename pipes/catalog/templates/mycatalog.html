@@ -10,9 +10,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item active" aria-current="page">
-        <a href="{% url 'mycatalog' %}">MyCatalog</a>
-      </li>
+      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
     </ol>
   </nav>
 {% endblock sub_nav %}
@@ -28,6 +26,10 @@
     <div class="catalog-hero m-3">
       <div class="hero-content">
         <h1 class="hero-title">Catalog</h1>
+        <div class="catalog-feature-tags">
+          <span class="catalog-feature-tag catalog-feature-tag-private"><i class="fa-solid fa-lock"></i>Private</span>
+          <span class="catalog-feature-tag catalog-feature-tag-public"><i class="fa-solid fa-globe"></i>Public</span>
+        </div>
         <p class="hero-subtitle">A shared registry of published models and datasets available across projects and teams.</p>
       </div>
       <div class="hero-right">
@@ -63,12 +65,74 @@
       </div>
     </div>
 
+    {# Workflow overview #}
+    <section class="my-5 m-3">
+      <div class="mb-4">
+        <h2 class="catalog-section-title">
+          <i class="fa-solid fa-diagram-project"></i>
+          <span>Workflow</span>
+        </h2>
+        <p class="text-muted">How a submission moves from draft config to a published, curated catalog entry.</p>
+      </div>
+
+      <div class="catalog-workflow-row">
+
+        <div class="catalog-workflow-phase-card">
+          <div class="catalog-workflow-phase-label">
+            <i class="fa-solid fa-file-pen"></i>
+            Config
+          </div>
+          <ul class="catalog-workflow-phase-steps">
+            <li><span class="catalog-workflow-step-dot"></span>Draft</li>
+            <li><span class="catalog-workflow-step-dot"></span>Validate</li>
+            <li><span class="catalog-workflow-step-dot"></span>Submit</li>
+          </ul>
+        </div>
+
+        <i class="fa-solid fa-angles-right catalog-workflow-connector"></i>
+
+        <div class="catalog-workflow-phase-card">
+          <div class="catalog-workflow-phase-label">
+            <i class="fa-solid fa-boxes-stacked"></i>
+            Inventory
+          </div>
+          <ul class="catalog-workflow-phase-steps">
+            <li><span class="catalog-workflow-step-dot"></span>View</li>
+            <li><span class="catalog-workflow-step-dot"></span>Edit</li>
+            <li><span class="catalog-workflow-step-dot catalog-workflow-step-dot-public"></span>Publish</li>
+          </ul>
+        </div>
+
+        <i class="fa-solid fa-angles-right catalog-workflow-connector"></i>
+
+        <div class="catalog-workflow-phase-card catalog-workflow-phase-card-wide">
+          <div class="catalog-workflow-phase-label">
+            <i class="fa-solid fa-layer-group"></i>
+            Catalog
+          </div>
+          <div class="catalog-workflow-phase-columns">
+            <ul class="catalog-workflow-phase-steps">
+              <li><span class="catalog-workflow-step-dot"></span>Uncurated</li>
+              <li><span class="catalog-workflow-step-dot catalog-workflow-step-dot-public"></span>In Curation</li>
+              <li><span class="catalog-workflow-step-dot catalog-workflow-step-dot-public"></span>Curated</li>
+            </ul>
+            <div class="catalog-workflow-phase-divider"></div>
+            <ul class="catalog-workflow-phase-steps">
+              <li class="catalog-workflow-phase-column-caption">Public Catalog</li>
+              <li><span class="catalog-workflow-step-dot catalog-workflow-step-dot-public"></span>Approved for Public</li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
     {# Recent entries #}
     <section class="my-5 m-3">
       <div class="mb-4">
         <h2 class="catalog-section-title">
           <i class="fa-solid fa-clock-rotate-left"></i>
-          <span>Recently Published</span>
+          <span>Recent Activities</span>
         </h2>
         <p class="text-muted">The latest catalog models and datasets published by your team.</p>
       </div>

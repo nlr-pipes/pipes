@@ -67,7 +67,7 @@
         </div>
         <a href="{% url 'mycatalog_dataset_config_record_create' %}?kind=catalog_dataset"
            class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
-          <i class="fa-solid fa-plus me-1"></i>{{ kind_labels.catalog_dataset|default:"Datasets" }}
+          <i class="fa-solid fa-plus me-1"></i>{{ kind_labels_singular.catalog_dataset|default:"Dataset" }} Config
         </a>
       </div>
     </div>
@@ -91,7 +91,7 @@
 
     <div class="section-head">
       <i class="fa-solid fa-file-pen"></i>
-      <h2>Configs in Flight</h2>
+      <h2>Configs in Progress</h2>
     </div>
     <hr class="divider">
     {% if configs_in_flight %}
@@ -109,7 +109,7 @@
                 {% if flight.parse_failed %}<span class="badge-pill badge-draft" title="Could not parse this config's content">Unable to parse</span>{% endif %}
               </td>
               {% if forloop.first %}
-              <td rowspan="{{ flight.model_names|length }}">
+              <td rowspan="{{ flight.model_names|length }}" class="align-middle">
                 <a href="{% url 'mycatalog_dataset_config_record_update' flight.config.pk %}">{{ flight.config.name }}</a>
               </td>
               <td rowspan="{{ flight.model_names|length }}">

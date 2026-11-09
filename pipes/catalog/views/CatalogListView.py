@@ -18,10 +18,6 @@ class CatalogListView(TemplateView):
         user = self.request.user
         is_public_view = not user.is_authenticated
 
-        view_mode = self.request.GET.get('view', 'list')
-        if view_mode not in ('list', 'grid'):
-            view_mode = 'list'
-
         q = self.request.GET.get('q', '').strip()
 
         base_qs = get_visible_catalogs(user)
@@ -71,7 +67,6 @@ class CatalogListView(TemplateView):
 
         context['catalogs'] = catalogs
         context['total_count'] = len(catalogs)
-        context['view_mode'] = view_mode
         context['q'] = q
         context['is_public_view'] = is_public_view
         if is_public_view:
