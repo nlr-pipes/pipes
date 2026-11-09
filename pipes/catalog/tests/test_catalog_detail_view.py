@@ -285,3 +285,43 @@ class CatalogDetailViewVisibilityTierTest(TestCase):
         self.client.force_login(self.viewer)
         response = self.client.get(url)
         self.assertEqual(response.status_code, 404)
+
+
+class CatalogDetailViewCardRenderingTest(TestCase):
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        self.admin_user = User.objects.create_user(username='admin12', password='pass')
+        self.catalog = make_catalog('Cat Cards', is_public=True, user=self.admin_user)
+        bind_user_as_admin(self.admin_user, self.catalog)
+        self.item = make_catalog_item('CardItem', user=self.admin_user)
+        self.catalog.items.add(self.item)
+        self.url = reverse('catalog_detail', args=[self.catalog.pk])
+
+    def test_admin_sees_card_grid_markup_and_remove_control(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'catalog-card-grid')
+        self.assertContains(response, 'catalog-model-card')
+        self.assertContains(response, 'remove-item-btn')
+
+    def test_uncurated_item_card_is_not_a_detail_link_for_plain_viewer(self):
+        viewer = User.objects.create_user(username='viewer12', password='pass')
+        self.client.force_login(viewer)
+        response = self.client.get(self.url)
+        self.assertNotContains(response, reverse('mycatalog_model_detail', args=[self.item.pk]))
+
+    def test_curated_item_card_links_to_detail_page_for_plain_viewer(self):
+        from pipes.catalog.models import CatalogCurationItem
+        CatalogCurationItem.objects.filter(catalog=self.catalog, item=self.item).update(
+            status=CatalogCurationItem.Status.CURATED
+        )
+        viewer = User.objects.create_user(username='viewer13', password='pass')
+        self.client.force_login(viewer)
+        response = self.client.get(self.url)
+        self.assertContains(response, reverse('mycatalog_model_detail', args=[self.item.pk]))
+
+    def test_catalog_wide_access_panel_is_inline_not_modal_trigger(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        self.assertNotContains(response, 'catalogAccessModal')
+        self.assertContains(response, 'Notify Curators')

@@ -354,6 +354,17 @@
     overflow: hidden;
 }
 
+.catalog-model-card-wrap {
+    position: relative; /* anchor for .card-overlay-control, a sibling of the card body */
+}
+
+.card-overlay-control {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    z-index: 2;
+}
+
 
 /* Catalog browse list table: shrink-to-content columns, description fills remaining space */
 .k-col-shrink {
