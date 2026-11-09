@@ -229,3 +229,59 @@ class CatalogDetailViewTest(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(self.url)
         self.assertContains(response, '<input type="hidden" name="is_public" value="public">')
+
+
+class CatalogDetailViewVisibilityTierTest(TestCase):
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        make_role('Curator', 4)
+        self.admin_user = User.objects.create_user(username='admin9', password='pass')
+        self.curator_user = User.objects.create_user(username='curator9', password='pass')
+        self.viewer = User.objects.create_user(username='viewer9', password='pass')
+        self.catalog = make_catalog('Cat V', is_public=True, user=self.admin_user)
+        bind_user_as_admin(self.admin_user, self.catalog)
+        from pipes.catalog.models import CatalogGroup
+        from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding
+        from django.contrib.contenttypes.models import ContentType
+        self.group = CatalogGroup.objects.create(catalog=self.catalog, name='G1', order=1)
+        curator_group = AccessGroup.objects.create(name='Curators of G1')
+        GroupResourceBinding.objects.create(
+            group=curator_group, content_type=ContentType.objects.get_for_model(CatalogGroup),
+            object_id=self.group.pk,
+        )
+        GroupMembership.objects.create(
+            user=self.curator_user, group=curator_group, role=AccessRole.objects.get(name='Curator'),
+        )
+        self.url = reverse('catalog_detail', args=[self.catalog.pk])
+
+    def test_plain_viewer_with_no_grant_sees_read_only_200_not_403(self):
+        self.client.force_login(self.viewer)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context['is_viewer_only'])
+        self.assertFalse(response.context['is_admin'])
+
+    def test_scoped_curator_sees_only_their_section(self):
+        self.client.force_login(self.curator_user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context['is_viewer_only'])
+        gwi = response.context['groups_with_items']
+        self.assertEqual(len(gwi), 1)
+        self.assertEqual(gwi[0]['group'], self.group)
+        self.assertTrue(gwi[0]['can_curate'])
+        self.assertIn('access', gwi[0])
+
+    def test_scoped_curator_access_panel_is_read_only(self):
+        self.client.force_login(self.curator_user)
+        response = self.client.get(self.url)
+        gwi = response.context['groups_with_items']
+        self.assertFalse(gwi[0]['access']['is_admin'])
+
+    def test_user_with_no_visibility_at_all_gets_404(self):
+        private_catalog = make_catalog('Cat Priv', is_public=False, user=self.admin_user)
+        bind_user_as_admin(self.admin_user, private_catalog)
+        url = reverse('catalog_detail', args=[private_catalog.pk])
+        self.client.force_login(self.viewer)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 404)
