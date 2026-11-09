@@ -76,9 +76,10 @@ class GetVisibleCatalogItemsEntityGroupBindingTest(TestCase):
 class GetVisibleCatalogsGroupScopedBindingTest(TestCase):
     """A GroupResourceBinding on a CatalogGroup or CatalogUngroupedScope grants no
     Catalog-level binding of its own, but the user must still be able to see the
-    parent Catalog — otherwise a group-scoped curator can reach /catalogs/<pk>/curation/
-    directly (user_can_curate_any_scope already accounts for this) but has no way to
-    discover the catalog via /catalogs/, /catalogs/<pk>/, or /catalogs/<pk>/browse/."""
+    parent Catalog — otherwise a group-scoped curator can reach /catalogs/<pk>/
+    (the Manage page) directly (user_can_curate_any_scope already accounts for
+    this) but has no way to discover the catalog via /catalogs/, /catalogs/<pk>/,
+    or /catalogs/<pk>/browse/."""
 
     def setUp(self):
         make_role('Curator', 4)

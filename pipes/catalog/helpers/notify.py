@@ -5,7 +5,7 @@ email notifications).
 out, for one Catalog, who the curators are (catalog-wide, per-CatalogGroup,
 and ungrouped-scope) and which qualifying (not-yet-fully-curated) items each
 one should be told about. It mirrors the resolution pattern used by
-`CatalogCurationView.get()` but collects curator *users* per scope rather
+`CatalogDetailView.get()` but collects curator *users* per scope rather
 than checking a single viewer, then merges all three scopes into one
 deduplicated per-curator notification.
 """
@@ -152,8 +152,8 @@ def resolve_curator_notifications(catalog: Catalog, require_public_approval: boo
 
 
 def _item_display_name(curation_item: CatalogCurationItem) -> str:
-    """Resolve an item's display name the same way the curation page template
-    does: metadata.display_name -> metadata.name -> entity.name."""
+    """Resolve an item's display name the same way the catalog Manage page
+    template does: metadata.display_name -> metadata.name -> entity.name."""
     metadata = curation_item.item.entity_version.metadata or {}
     return metadata.get('display_name') or metadata.get('name') or curation_item.item.entity.name
 
@@ -161,7 +161,7 @@ def _item_display_name(curation_item: CatalogCurationItem) -> str:
 def _build_sections_context(request, catalog: Catalog, notification: CuratorNotification) -> list[dict]:
     """Group `notification.items` by section label, ordering sections by the
     catalog's own `CatalogGroup` order (`order`, `name`) with "Ungrouped
-    Items" always last — matching the curation page's own group-then-
+    Items" always last — matching the catalog Manage page's own group-then-
     ungrouped ordering — and items within each section alphabetically by
     display name. Renders each item's kind label, status label, and absolute
     curate URL for the email template."""

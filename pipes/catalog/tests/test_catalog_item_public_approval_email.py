@@ -215,7 +215,7 @@ class CatalogItemCurateViewSendsApprovalEmailTest(TestCase):
                 'status': 'curated', 'approved_public': '1',
             }))
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, reverse('catalog_curation', kwargs={'pk': self.catalog.pk}))
+        self.assertEqual(response.url, reverse('catalog_detail', kwargs={'pk': self.catalog.pk}))
 
     def test_plain_save_sends_no_email(self):
         self.client.force_login(self.curator_user)

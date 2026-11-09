@@ -187,14 +187,6 @@ def collaborators_context(
                     )
 
     if isinstance(resource, CatalogGroup):
-        catalog = resource.catalog
-        catalog_ct = ContentType.objects.get_for_model(Catalog)
-        catalog_group_ids = GroupResourceBinding.objects.filter(
-            content_type=catalog_ct, object_id=catalog.pk
-        ).values_list('group_id', flat=True)
-        ctx['catalog_wide_curators'] = list(GroupMembership.objects.filter(
-            group_id__in=catalog_group_ids, role__name='Curator'
-        ).select_related('user').order_by('user__email'))
         ctx['modal_key'] = f'group-{resource.pk}'
     elif isinstance(resource, CatalogUngroupedScope):
         ctx['modal_key'] = 'ungrouped'
@@ -364,7 +356,7 @@ def render_collaborators_partial(
     `collaborators_context` unchanged — see its docstring. `template_name` defaults to
     the modal-shaped `partials/collaborators.html` — every existing caller keeps its
     current behavior unchanged; pass `'partials/curation-section-access.html'` to render
-    the Curation page's inline (no-modal) shape instead.
+    the catalog Manage page's inline (no-modal) shape instead.
     """
     import json as _json
     ctx = collaborators_context(

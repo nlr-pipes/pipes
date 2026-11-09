@@ -20,7 +20,7 @@ def _resource_url(resource):
     if isinstance(resource, CatalogGroup):
         return reverse('catalog_detail', args=[resource.catalog_id])
     if isinstance(resource, CatalogUngroupedScope):
-        return reverse('catalog_curation', args=[resource.catalog_id])
+        return reverse('catalog_detail', args=[resource.catalog_id])
     return None
 
 

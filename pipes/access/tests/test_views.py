@@ -222,7 +222,7 @@ class AccessGroupDeleteViewTest(TestCase):
         self.assertEqual(resp.status_code, 200)
         bound = resp.context['bound_resources']
         self.assertEqual(len(bound), 1)
-        self.assertEqual(bound[0]['url'], reverse('catalog_curation', args=[catalog.pk]))
+        self.assertEqual(bound[0]['url'], reverse('catalog_detail', args=[catalog.pk]))
 
 
 class AccessGroupUpdateViewTest(TestCase):

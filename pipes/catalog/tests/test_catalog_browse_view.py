@@ -120,36 +120,36 @@ class CatalogBrowseViewTests(TestCase):
         resp = self.client.get(self.url)
         self.assertEqual(resp.status_code, 200)
 
-    def test_admin_sees_curation_button(self):
+    def test_admin_sees_single_manage_button(self):
         self.client.force_login(self.owner)
         resp = self.client.get(self.url)
-        self.assertTrue(resp.context['is_curator'])
-        self.assertContains(resp, 'Curation')
+        self.assertContains(resp, 'Manage')
+        self.assertNotContains(resp, 'Curation')
 
-    def test_curator_sees_curation_button(self):
+    def test_curator_sees_manage_button_not_curation(self):
         from django.contrib.contenttypes.models import ContentType
 
         from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding
 
         AccessRole.objects.get_or_create(name='Curator', defaults={'level': 4})
         curator_role = AccessRole.objects.get(name='Curator')
-        group = AccessGroup.objects.create(name='Totally Normal Team Name')
+        group = AccessGroup.objects.create(name='Curator Team 2')
         GroupResourceBinding.objects.create(
             group=group, content_type=ContentType.objects.get_for_model(Catalog), object_id=self.catalog.pk,
         )
         GroupMembership.objects.create(user=self.other, group=group, role=curator_role)
-
         self.client.force_login(self.other)
         resp = self.client.get(self.url)
         self.assertTrue(resp.context['is_curator'])
-        self.assertContains(resp, 'Curation')
+        self.assertContains(resp, 'Manage')
+        self.assertNotContains(resp, 'Curation')
 
-    def test_plain_viewer_does_not_see_curation_button(self):
+    def test_plain_viewer_sees_neither_button(self):
         self.catalog.is_public = True
         self.catalog.save()
         self.client.force_login(self.other)
         resp = self.client.get(self.url)
-        self.assertFalse(resp.context['is_curator'])
+        self.assertNotContains(resp, 'Manage')
         self.assertNotContains(resp, 'Curation')
 
     def test_group_scoped_curator_sees_uncurated_items_in_their_group(self):

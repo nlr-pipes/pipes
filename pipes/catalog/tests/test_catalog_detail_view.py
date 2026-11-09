@@ -32,6 +32,16 @@ def make_catalog_item(name, kind='catalog_model', user=None):
     return CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
 
 
+def bind_group_to_catalog(group, catalog):
+    ct = ContentType.objects.get_for_model(Catalog)
+    GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=catalog.pk)
+
+
+def bind_group_to_catalog_group(group, catalog_group):
+    ct = ContentType.objects.get_for_model(CatalogGroup)
+    GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=catalog_group.pk)
+
+
 class CatalogDetailViewTest(TestCase):
 
     def setUp(self):
@@ -124,27 +134,6 @@ class CatalogDetailViewTest(TestCase):
         self.assertEqual(len(binding.members), 1)
         self.assertTrue(hasattr(binding.members[0], 'remove_url'))
 
-    def test_catalog_group_panel_shows_catalog_wide_curators(self):
-        make_role('Curator', 4)
-        catalog_group = CatalogGroup.objects.create(catalog=self.catalog, name='GroupA', order=1)
-
-        curator_role = AccessRole.objects.get(name='Curator')
-        curator_group = AccessGroup.objects.create(name='CatalogWideCurators')
-        GroupResourceBinding.objects.create(
-            group=curator_group, content_type=ContentType.objects.get_for_model(Catalog), object_id=self.catalog.pk,
-        )
-        curator_user = User.objects.create_user(username='curator', password='pass')
-        GroupMembership.objects.create(user=curator_user, group=curator_group, role=curator_role)
-
-        self.client.force_login(self.user)
-        response = self.client.get(self.url)
-        gwi = response.context['groups_with_items']
-        self.assertEqual(len(gwi), 1)
-        self.assertEqual(gwi[0]['group'], catalog_group)
-        catalog_wide_curators = gwi[0]['access']['catalog_wide_curators']
-        self.assertEqual(len(catalog_wide_curators), 1)
-        self.assertEqual(catalog_wide_curators[0].user, curator_user)
-
     def test_user_groups_empty_when_admin_belongs_to_no_groups(self):
         # The acting admin (self.user, bound as Catalog Admin via UserResourceBinding,
         # not via any AccessGroup membership) belongs to zero AccessGroups. "Attach
@@ -157,11 +146,10 @@ class CatalogDetailViewTest(TestCase):
         self.assertEqual(list(response.context['user_groups']), [])
         self.assertIn('collab_create_url', response.context)
 
-    def test_is_curator_true_for_admin_and_curation_button_rendered(self):
+    def test_is_curator_true_for_admin(self):
         self.client.force_login(self.user)
         response = self.client.get(self.url)
         self.assertTrue(response.context['is_curator'])
-        self.assertContains(response, reverse('catalog_curation', args=[self.catalog.pk]))
 
     def test_is_curator_true_for_plain_catalog_wide_curator(self):
         make_role('Curator', 4)
@@ -175,15 +163,13 @@ class CatalogDetailViewTest(TestCase):
         self.client.force_login(curator_user)
         response = self.client.get(self.url)
         self.assertTrue(response.context['is_curator'])
-        self.assertContains(response, reverse('catalog_curation', args=[self.catalog.pk]))
 
-    def test_is_curator_false_for_plain_viewer_and_curation_button_absent(self):
+    def test_is_curator_false_for_plain_viewer(self):
         pub = make_catalog('PubCat3', is_public=True)
         url = reverse('catalog_detail', args=[pub.pk])
         self.client.force_login(self.other)
         response = self.client.get(url)
         self.assertFalse(response.context['is_curator'])
-        self.assertNotContains(response, reverse('catalog_curation', args=[pub.pk]))
 
     def test_group_scoped_curator_does_not_see_other_groups_uncurated_items(self):
         # Regression: a CatalogGroup-scoped curator must see their own group's
@@ -216,6 +202,12 @@ class CatalogDetailViewTest(TestCase):
         gw_by_name = {gd['group'].name: gd['items'] for gd in response.context['groups_with_items']}
         self.assertIn(item_a, gw_by_name['GroupA'])
         self.assertNotIn(item_b, gw_by_name.get('GroupB', []))
+        # Regression B: item_b must not leak into Ungrouped either — Group B
+        # is omitted from groups_with_items (the curator has no grant there),
+        # but its items must still count as "grouped" so they are excluded
+        # from the ungrouped query, not misclassified as ungrouped.
+        self.assertNotIn(item_b, response.context['ungrouped_items'])
+        self.assertNotContains(response, 'item-b')
 
     def test_item_edit_form_hidden_is_public_input_matches_catalog_state(self):
         """Regression: catalog-detail.html's item-editing form (catalog-edit-form)
@@ -229,3 +221,426 @@ class CatalogDetailViewTest(TestCase):
         self.client.force_login(self.user)
         response = self.client.get(self.url)
         self.assertContains(response, '<input type="hidden" name="is_public" value="public">')
+
+
+class CatalogDetailViewVisibilityTierTest(TestCase):
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        make_role('Curator', 4)
+        self.admin_user = User.objects.create_user(username='admin9', password='pass')
+        self.curator_user = User.objects.create_user(username='curator9', password='pass')
+        self.viewer = User.objects.create_user(username='viewer9', password='pass')
+        self.catalog = make_catalog('Cat V', is_public=True, user=self.admin_user)
+        bind_user_as_admin(self.admin_user, self.catalog)
+        from pipes.catalog.models import CatalogGroup
+        from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding
+        from django.contrib.contenttypes.models import ContentType
+        self.group = CatalogGroup.objects.create(catalog=self.catalog, name='G1', order=1)
+        curator_group = AccessGroup.objects.create(name='Curators of G1')
+        GroupResourceBinding.objects.create(
+            group=curator_group, content_type=ContentType.objects.get_for_model(CatalogGroup),
+            object_id=self.group.pk,
+        )
+        GroupMembership.objects.create(
+            user=self.curator_user, group=curator_group, role=AccessRole.objects.get(name='Curator'),
+        )
+        self.url = reverse('catalog_detail', args=[self.catalog.pk])
+
+    def test_plain_viewer_with_no_grant_sees_read_only_200_not_403(self):
+        self.client.force_login(self.viewer)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context['is_viewer_only'])
+        self.assertFalse(response.context['is_admin'])
+
+    def test_scoped_curator_sees_only_their_section(self):
+        self.client.force_login(self.curator_user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context['is_viewer_only'])
+        gwi = response.context['groups_with_items']
+        self.assertEqual(len(gwi), 1)
+        self.assertEqual(gwi[0]['group'], self.group)
+        self.assertTrue(gwi[0]['can_curate'])
+        self.assertIn('access', gwi[0])
+
+    def test_scoped_curator_access_panel_is_read_only(self):
+        self.client.force_login(self.curator_user)
+        response = self.client.get(self.url)
+        gwi = response.context['groups_with_items']
+        self.assertFalse(gwi[0]['access']['is_admin'])
+
+    def test_user_with_no_visibility_at_all_gets_404(self):
+        private_catalog = make_catalog('Cat Priv', is_public=False, user=self.admin_user)
+        bind_user_as_admin(self.admin_user, private_catalog)
+        url = reverse('catalog_detail', args=[private_catalog.pk])
+        self.client.force_login(self.viewer)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 404)
+
+    def test_scoped_curator_access_panel_has_own_group_binding_populated(self):
+        """Porting CatalogGroupScopedCurationNonAdminAccessTest's intent: a
+        non-admin scoped curator must see their own group's access dict
+        read-only, with group_bindings actually populated (not just an empty
+        access dict), confirming the view's access-building gate is
+        is_admin-or-can_curate rather than is_admin-only."""
+        self.client.force_login(self.curator_user)
+        response = self.client.get(self.url)
+        gwi = response.context['groups_with_items']
+        self.assertEqual(len(gwi[0]['access']['group_bindings']), 1)
+        self.assertEqual(gwi[0]['access']['group_bindings'][0].group.name, 'Curators of G1')
+
+    def test_plain_viewer_does_not_see_uncurated_item_in_group(self):
+        """Regression A: a plain authenticated viewer (no admin, no curator
+        grant anywhere on this public catalog) must not see an uncurated
+        item's name anywhere on the page, even though the group itself is
+        shown to them read-only."""
+        item = make_catalog_item('secret-uncurated-model', user=self.admin_user)
+        self.catalog.items.add(item)
+        self.group.items.add(item)
+        # No CatalogCurationItem row set to CURATED — item stays uncurated.
+        self.client.force_login(self.viewer)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        gwi = {gd['group'].name: gd['items'] for gd in response.context['groups_with_items']}
+        self.assertIn('G1', gwi)
+        self.assertNotIn(item, gwi['G1'])
+        self.assertNotContains(response, 'secret-uncurated-model')
+
+    def test_plain_viewer_sees_curated_item_in_group(self):
+        from pipes.catalog.models import CatalogCurationItem
+
+        item = make_catalog_item('visible-curated-model', user=self.admin_user)
+        self.catalog.items.add(item)
+        self.group.items.add(item)
+        CatalogCurationItem.objects.filter(catalog=self.catalog, item=item).update(
+            status=CatalogCurationItem.Status.CURATED
+        )
+        self.client.force_login(self.viewer)
+        response = self.client.get(self.url)
+        gwi = {gd['group'].name: gd['items'] for gd in response.context['groups_with_items']}
+        self.assertIn(item, gwi['G1'])
+        self.assertContains(response, 'visible-curated-model')
+
+    def test_plain_viewer_does_not_see_uncurated_ungrouped_item(self):
+        item = make_catalog_item('secret-ungrouped-model', user=self.admin_user)
+        self.catalog.items.add(item)
+        self.client.force_login(self.viewer)
+        response = self.client.get(self.url)
+        self.assertNotIn(item, response.context['ungrouped_items'])
+        self.assertNotContains(response, 'secret-ungrouped-model')
+
+    def test_scoped_curator_with_no_grant_on_ungrouped_sees_no_ungrouped_section(self):
+        """Regression B's companion: a Group-scoped (not catalog-wide) curator
+        with no CatalogUngroupedScope grant must see NO Ungrouped section at
+        all — no card, nothing in ungrouped_items — per decision 5's "other
+        sections are omitted entirely for a scoped-only curator" rule."""
+        item = make_catalog_item('ungrouped-model-x', user=self.admin_user)
+        self.catalog.items.add(item)
+        self.client.force_login(self.curator_user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.context['ungrouped_items'], [])
+        self.assertNotContains(response, 'ungrouped-model-x')
+
+    def test_catalog_wide_collaborators_card_hidden_from_scoped_curator(self):
+        """Important #3: the catalog-wide Collaborators card is admin-only —
+        a scoped (non-admin) curator must not see it."""
+        self.client.force_login(self.curator_user)
+        response = self.client.get(self.url)
+        self.assertNotContains(response, 'People granted access to view or edit this catalog.')
+
+    def test_catalog_wide_collaborators_card_visible_to_plain_viewer(self):
+        """The pre-merge plain-viewer tier always saw the catalog-wide
+        Collaborators card (read-only) — this must not regress."""
+        self.client.force_login(self.viewer)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'People granted access to view or edit this catalog.')
+
+    def test_catalog_wide_collaborators_card_visible_to_admin(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'People granted access to view or edit this catalog.')
+
+
+class CatalogDetailViewUngroupedAccessTest(TestCase):
+    """Porting CatalogUngroupedScopeCurationViewTest's intent onto the merged
+    page: the Ungrouped section's access panel is exposed via the
+    `ungrouped_access` context key, present-but-empty for an admin even with
+    no persisted CatalogUngroupedScope row yet (the '+ Access Group'
+    empty-state callout), and populated/read-only for a non-admin ungrouped-
+    scope curator."""
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        make_role('Curator', 4)
+        self.admin_user = User.objects.create_user(username='admin13', password='pass')
+        self.catalog = make_catalog('Cat UG', user=self.admin_user)
+        bind_user_as_admin(self.admin_user, self.catalog)
+        self.url = reverse('catalog_detail', args=[self.catalog.pk])
+
+    def test_admin_sees_empty_access_key_when_no_scope_row_exists(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+
+        self.assertFalse(CatalogUngroupedScope.objects.filter(catalog=self.catalog).exists())
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        self.assertIn('ungrouped_access', response.context)
+        self.assertEqual(response.context['ungrouped_access']['group_bindings'], [])
+        self.assertTrue(response.context['ungrouped_access']['is_admin'])
+        html = response.content.decode()
+        self.assertIn('No access group attached', html)
+        self.assertIn('Create &amp; Attach', html)
+
+    def test_non_admin_ungrouped_curator_sees_section_readonly(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+        from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding
+        from django.contrib.contenttypes.models import ContentType
+
+        scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
+        ungrouped_curator = User.objects.create_user(username='ugcurator13', password='pass')
+        curator_role = AccessRole.objects.get(name='Curator')
+        group = AccessGroup.objects.create(name='UG Reviewers 13')
+        ct = ContentType.objects.get_for_model(CatalogUngroupedScope)
+        GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=scope.pk)
+        GroupMembership.objects.create(user=ungrouped_curator, group=group, role=curator_role)
+
+        self.client.force_login(ungrouped_curator)
+        response = self.client.get(self.url)
+        self.assertTrue(response.context['ungrouped_can_curate'])
+        self.assertIn('ungrouped_access', response.context)
+        self.assertFalse(response.context['ungrouped_access']['is_admin'])
+        self.assertEqual(len(response.context['ungrouped_access']['group_bindings']), 1)
+
+
+class CatalogDetailViewCardRenderingTest(TestCase):
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        self.admin_user = User.objects.create_user(username='admin12', password='pass')
+        self.catalog = make_catalog('Cat Cards', is_public=True, user=self.admin_user)
+        bind_user_as_admin(self.admin_user, self.catalog)
+        self.item = make_catalog_item('CardItem', user=self.admin_user)
+        self.catalog.items.add(self.item)
+        self.url = reverse('catalog_detail', args=[self.catalog.pk])
+
+    def test_admin_sees_card_grid_markup_and_remove_control(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'catalog-card-grid')
+        self.assertContains(response, 'catalog-model-card')
+        self.assertContains(response, 'remove-item-btn')
+
+    def test_uncurated_item_card_is_not_a_detail_link_for_plain_viewer(self):
+        viewer = User.objects.create_user(username='viewer12', password='pass')
+        self.client.force_login(viewer)
+        response = self.client.get(self.url)
+        self.assertNotContains(response, reverse('mycatalog_model_detail', args=[self.item.pk]))
+
+    def test_no_stale_modal_markup_and_group_detach_control_is_admin_only(self):
+        """Porting CatalogCurationSectionTemplateTest's intent (c): no leftover
+        bespoke 'Manage Collaborators' modal-trigger markup, and a group
+        section's admin-only mutating controls (Detach group / Create &
+        Attach) render only for an admin, not for a non-admin scoped curator
+        viewing the same section read-only."""
+        from pipes.catalog.models import CatalogGroup
+        from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding
+        from django.contrib.contenttypes.models import ContentType
+
+        make_role('Curator', 4)
+        catalog_group = CatalogGroup.objects.create(catalog=self.catalog, name='Group T', order=1)
+        curator_role = AccessRole.objects.get(name='Curator')
+        reviewers = AccessGroup.objects.create(name='Group T Reviewers')
+        GroupResourceBinding.objects.create(
+            group=reviewers, content_type=ContentType.objects.get_for_model(CatalogGroup),
+            object_id=catalog_group.pk,
+        )
+        member = User.objects.create_user(username='groupmember12', password='pass')
+        GroupMembership.objects.create(user=member, group=reviewers, role=curator_role)
+
+        self.client.force_login(self.admin_user)
+        admin_response = self.client.get(self.url)
+        admin_html = admin_response.content.decode()
+        self.assertIn('Group T Reviewers', admin_html)
+        self.assertIn('Detach group', admin_html)
+        self.assertIn('Create &amp; Attach', admin_html)
+
+        self.client.force_login(member)
+        member_response = self.client.get(self.url)
+        member_html = member_response.content.decode()
+        self.assertIn('Group T Reviewers', member_html)
+        self.assertNotIn('Detach group', member_html)
+        self.assertNotIn('Create &amp; Attach', member_html)
+
+    def test_curated_item_card_links_to_detail_page_for_plain_viewer(self):
+        from pipes.catalog.models import CatalogCurationItem
+        CatalogCurationItem.objects.filter(catalog=self.catalog, item=self.item).update(
+            status=CatalogCurationItem.Status.CURATED
+        )
+        viewer = User.objects.create_user(username='viewer13', password='pass')
+        self.client.force_login(viewer)
+        response = self.client.get(self.url)
+        self.assertContains(response, reverse('mycatalog_model_detail', args=[self.item.pk]))
+
+    def test_catalog_wide_access_panel_is_inline_not_modal_trigger(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        self.assertNotContains(response, 'catalogAccessModal')
+        self.assertContains(response, 'Notify Curators')
+
+
+class CatalogDetailViewNoEagerProvisioningTest(TestCase):
+    """Porting CatalogCurationViewNoEagerGroupCreationTest: merely viewing the
+    merged Manage page must never provision an AccessGroup, GroupResourceBinding,
+    or CatalogUngroupedScope row for a section nobody has assigned a curator to."""
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        make_role('Curator', 4)
+        self.admin_user = User.objects.create_user(username='admin10', password='pass')
+        self.catalog = make_catalog('Cat NoProv', user=self.admin_user)
+        bind_user_as_admin(self.admin_user, self.catalog)
+        CatalogGroup.objects.create(catalog=self.catalog, name='Group X')
+        self.url = reverse('catalog_detail', args=[self.catalog.pk])
+
+    def test_viewing_page_creates_no_access_groups_or_bindings_or_scope(self):
+        from pipes.access.models import AccessGroup, GroupResourceBinding
+        from pipes.catalog.models import CatalogUngroupedScope
+        groups_before = set(AccessGroup.objects.values_list('pk', flat=True))
+        grb_before = GroupResourceBinding.objects.count()
+        scope_before = CatalogUngroupedScope.objects.count()
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(set(AccessGroup.objects.values_list('pk', flat=True)), groups_before)
+        self.assertEqual(GroupResourceBinding.objects.count(), grb_before)
+        self.assertEqual(CatalogUngroupedScope.objects.count(), scope_before)
+
+
+class CatalogDetailViewGroupScopedSectionsTest(TestCase):
+    """Porting CatalogGroupScopedCurationTest onto the merged page."""
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        make_role('Curator', 4)
+        self.admin_user = User.objects.create_user(username='admin11', password='pass')
+        self.group_a_curator = User.objects.create_user(username='curator_a2', password='pass')
+        self.catalog_wide_curator = User.objects.create_user(username='curator_wide3', password='pass')
+        self.catalog = make_catalog('Cat GS', user=self.admin_user)
+        bind_user_as_admin(self.admin_user, self.catalog)
+        self.group_a = CatalogGroup.objects.create(catalog=self.catalog, name='Group A', order=1)
+        self.group_b = CatalogGroup.objects.create(catalog=self.catalog, name='Group B', order=2)
+        self.ungrouped_item = make_catalog_item('item-u3', user=self.admin_user)
+        self.catalog.items.add(self.ungrouped_item)
+
+        from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding
+        from django.contrib.contenttypes.models import ContentType
+        curator_role = AccessRole.objects.get(name='Curator')
+        group_a_group = AccessGroup.objects.create(name='Group A Reviewers2')
+        GroupResourceBinding.objects.create(
+            group=group_a_group, content_type=ContentType.objects.get_for_model(CatalogGroup),
+            object_id=self.group_a.pk,
+        )
+        GroupMembership.objects.create(user=self.group_a_curator, group=group_a_group, role=curator_role)
+        catalog_wide_group = AccessGroup.objects.create(name='Cat GS Reviewers')
+        GroupResourceBinding.objects.create(
+            group=catalog_wide_group, content_type=ContentType.objects.get_for_model(Catalog),
+            object_id=self.catalog.pk,
+        )
+        GroupMembership.objects.create(user=self.catalog_wide_curator, group=catalog_wide_group, role=curator_role)
+        self.url = reverse('catalog_detail', args=[self.catalog.pk])
+
+    def test_group_scoped_curator_sees_only_group_a(self):
+        self.client.force_login(self.group_a_curator)
+        response = self.client.get(self.url)
+        names = {gd['group'].name for gd in response.context['groups_with_items']}
+        self.assertEqual(names, {'Group A'})
+
+    def test_catalog_wide_curator_sees_every_group_and_ungrouped(self):
+        self.client.force_login(self.catalog_wide_curator)
+        response = self.client.get(self.url)
+        names = {gd['group'].name for gd in response.context['groups_with_items']}
+        self.assertEqual(names, {'Group A', 'Group B'})
+        self.assertIn(self.ungrouped_item, response.context['ungrouped_items'])
+
+    def test_admin_sees_every_group_each_with_own_access_panel(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        sections = {gd['group'].name: gd for gd in response.context['groups_with_items']}
+        self.assertEqual(set(sections), {'Group A', 'Group B'})
+        own_group_names = {gb.group.name for gb in sections['Group A']['access']['group_bindings']}
+        self.assertIn('Group A Reviewers2', own_group_names)
+        self.assertEqual(list(sections['Group B']['access']['group_bindings']), [])
+
+
+class CatalogDetailViewNoNestedFormTest(TestCase):
+    """Critical #1 regression: catalog-edit-form must never contain a nested
+    <form> — HTML parsers (and real browsers) drop a nested form's own open
+    tag and treat its first </form> as closing the OUTER form early, which
+    silently strips catalog-edit-form's own fields (group_ids, group_names,
+    group_<pk>_items, ...) from its submitted FormData on the very next
+    autosave, and CatalogUpdateView.post() then deletes every CatalogGroup
+    in the catalog (ADR: see the final-review report). The access panels
+    (partials/curation-section-access.html, which itself renders several
+    <form hx-post> elements) must render as siblings AFTER catalog-edit-
+    form's closing </form>, never as descendants of it.
+
+    This check only catches the bug by locating byte offsets in the raw
+    rendered HTML — Django's test client / response.context checks alone
+    would never have caught it, since the view's context was already
+    correct; only the template's nesting was broken.
+    """
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        make_role('Curator', 4)
+        self.admin_user = User.objects.create_user(username='admin_nf', password='pass')
+        self.catalog = make_catalog('Cat NoNestedForm', user=self.admin_user)
+        bind_user_as_admin(self.admin_user, self.catalog)
+        # An access panel renders for a group/ungrouped section only when an
+        # access group is actually attached there (collaborators_context
+        # always returns a dict, but the panel's forms render regardless of
+        # group_bindings — the create/attach controls alone are <form>s) —
+        # a CatalogGroup is enough to exercise the Grouped Items section's
+        # access panel, and every catalog always has (at minimum) a reachable
+        # Ungrouped Items access panel for the admin.
+        self.group = CatalogGroup.objects.create(catalog=self.catalog, name='Group NF', order=1)
+        item = make_catalog_item('nf-item', user=self.admin_user)
+        self.catalog.items.add(item)
+        self.group.items.add(item)
+        self.url = reverse('catalog_detail', args=[self.catalog.pk])
+
+    def _no_nested_form(self, html):
+        start = html.index('id="catalog-edit-form"')
+        open_tag_start = html.rfind('<form', 0, start)
+        self.assertNotEqual(open_tag_start, -1, 'could not locate catalog-edit-form open tag')
+        close_tag = html.index('</form>', open_tag_start)
+        segment = html[open_tag_start:close_tag]
+        # segment includes catalog-edit-form's own <form ...> opening tag
+        # itself, so exactly one '<form' substring (its own) is expected.
+        self.assertEqual(
+            segment.count('<form'), 1,
+            'catalog-edit-form contains a nested <form> — browsers will '
+            'silently close catalog-edit-form early at the nested form\'s '
+            '</form>, dropping group_ids/group_names/group_<pk>_items from '
+            'the next autosave.',
+        )
+
+    def test_admin_page_has_no_nested_form_inside_catalog_edit_form(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+        self.assertIn('id="catalog-edit-form"', html)
+        self._no_nested_form(html)
+
+    def test_access_panels_render_as_forms_outside_catalog_edit_form(self):
+        """Confirms the access panels actually render <form hx-post> markup
+        on this page (so the no-nested-form check above isn't vacuously
+        passing because the panels never rendered at all)."""
+        self.client.force_login(self.admin_user)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+        start = html.index('id="catalog-edit-form"')
+        close_tag = html.index('</form>', html.rfind('<form', 0, start))
+        after_form = html[close_tag + len('</form>'):]
+        self.assertIn('hx-post', after_form)
+        self.assertIn('Create New Group', after_form)
+        self.assertIn('Attach Existing Group', after_form)

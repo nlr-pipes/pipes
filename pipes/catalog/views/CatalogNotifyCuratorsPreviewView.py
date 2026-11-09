@@ -11,7 +11,7 @@ from pipes.catalog.helpers.notify import resolve_curator_notifications, section_
 
 class CatalogNotifyCuratorsPreviewView(LoginRequiredMixin, View):
     """Admin-only preview of the "Notify Curators via Email" action on the
-    catalog curation page — returns recipient/item/group counts without
+    catalog Manage page — returns recipient/item/group counts without
     sending anything, so the confirmation modal can show a summary first."""
 
     def post(self, request, pk, *args, **kwargs):

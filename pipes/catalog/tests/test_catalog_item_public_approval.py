@@ -168,6 +168,6 @@ class CatalogItemCurateViewPublicApprovalTest(TestCase):
             'status': 'curated',
             'approved_public': '1',
         }), follow=True)
-        self.assertRedirects(response, reverse('catalog_curation', kwargs={'pk': self.catalog.pk}))
+        self.assertRedirects(response, reverse('catalog_detail', kwargs={'pk': self.catalog.pk}))
         messages = [str(m) for m in response.context['messages']]
         self.assertTrue(any('approved for public' in m.lower() for m in messages))

@@ -1,7 +1,7 @@
 # ADR 0021 — Unified Collaborator Management for Catalog and CatalogGroup
 
 **Date:** 2026-10-31
-**Updated:** 2026-11-01
+**Updated:** 2026-11-01, 2026-11-09
 **Status:** Accepted
 
 ---
@@ -99,28 +99,26 @@ and its binding are then deleted. See §7.
 
 ### 2. Curator UI consolidates into the same Collaborators panel — no bespoke modal
 
-The Curation page (`CatalogCurationView`/`catalog-curation.html`) no longer builds or
-renders its own curator-membership UI. Multiple panels may still coexist — a catalog-wide
-one and one per `CatalogGroup` ("section") — but every one of them is the *same*
-Collaborators panel already used on `catalog-detail.html`, with identical UI and
-interaction, not a separately-built component. Concretely: the Curation page's
+Curator assignment has no bespoke curator-membership UI. Multiple panels may still
+coexist — a catalog-wide one and one per `CatalogGroup` ("section") — but every one of
+them is the *same* Collaborators panel already used on `catalog-detail.html`, with
+identical UI and interaction, not a separately-built component. Concretely: the
 catalog-wide panel is the Catalog's own Collaborators panel; each section's panel is that
-`CatalogGroup`'s own Collaborators panel (the same "Group Collaborators" modal already on
-`catalog-detail.html`) — reusing the existing `catalog_access_group_*` /
+`CatalogGroup`'s own Collaborators panel — reusing the existing `catalog_access_group_*` /
 `catalog_group_access_group_*` views and URLs. No new curator-specific add/remove views
 or URLs are needed; `CatalogCuratorAddView`/`RemoveView`,
 `CatalogGroupCuratorAddView`/`RemoveView`, `CatalogUngroupedCuratorAddView`/`RemoveView`,
 and `partials/curator-scope.html` are deleted outright.
 
-The "Ungrouped Items" section on the Curation page becomes a plain item list with no
-membership panel of its own (§1) — curator assignment for ungrouped items happens only
-via the catalog-wide panel.
+The "Ungrouped Items" section becomes a plain item list with no membership panel of its
+own (§1) — curator assignment for ungrouped items happens only via the catalog-wide
+panel.
 
-**Visibility and action rules on the Curation page are unchanged.** A plain Admin still
-sees every section for oversight with no edit action unless they separately hold Curator
-there; a Curator (at whatever scope) still sees and can act only on the section(s) where
-their role applies. This ADR changes only how roles are assigned and where that
-assignment is managed — never who can see or act on what.
+**Visibility and action rules are unchanged.** A plain Admin still sees every section for
+oversight with no edit action unless they separately hold Curator there; a Curator (at
+whatever scope) still sees and can act only on the section(s) where their role applies.
+This ADR changes only how roles are assigned and where that assignment is managed — never
+who can see or act on what.
 
 ### 3. Each CatalogGroup's Collaborators panel shows which catalog-wide Curators also apply
 
@@ -130,9 +128,9 @@ panel has no way to know who else — granted catalog-wide — can also curate t
 without separately checking the Catalog's own panel. Every `CatalogGroup`'s Collaborators
 panel therefore shows, read-only, which catalog-wide members hold the Curator role on the
 parent Catalog, alongside its own (editable) direct bindings. This addendum is always
-present on a `CatalogGroup`'s panel (not conditional on viewing it from the Curation
-page specifically), since it's useful context regardless of which page the panel is
-opened from, and keeps the computation in one place.
+present on a `CatalogGroup`'s panel (not conditional on which page the panel is
+opened from), since it's useful context regardless of context, and keeps the
+computation in one place.
 
 ### 4. The Collaborators panel gets two explicit actions: "+ New Group" and "Attach Existing Group"
 
@@ -250,7 +248,7 @@ before this ADR require no migration at all (§1).
   `CatalogGroupCuratorRemoveView`, `CatalogUngroupedCuratorAddView`,
   `CatalogUngroupedCuratorRemoveView`, and `partials/curator-scope.html` are deleted,
   along with their 6 URL patterns.
-- `CatalogCurationView` is simplified: no more per-section `curator_scope_context`
+- Per-section curator UI is simplified: no more per-section `curator_scope_context`
   building; sections reuse the Catalog's/CatalogGroup's existing Collaborators panel
   wiring; "Ungrouped Items" has no panel.
 - `pipes/access/utils.py` gains: `create_and_attach_group(creator, resource, name,

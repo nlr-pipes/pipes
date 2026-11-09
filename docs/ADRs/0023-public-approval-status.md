@@ -1,7 +1,7 @@
 # ADR 0023 — Public Approval Flag with Terms Agreement Gate
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02
+**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09
 **Status:** Accepted
 
 ---
@@ -128,8 +128,8 @@ A plain "Save" redirects back to the **same** curate page (`catalog_item_curate`
 `catalog_pk`/`pk`) with a success message ("Your changes were saved successfully.") via
 Django's `messages` framework — a curator editing metadata or nudging status typically
 wants to keep working on the same item, not get bounced to the catalog's curation list
-after every save. "Save & Approve for Public" redirects to the catalog's curation page
-(`catalog_curation`) instead, with a distinct message ("...approved for public.") — public
+after every save. "Save & Approve for Public" redirects to the catalog's Manage page
+(`catalog_detail`) instead, with a distinct message ("...approved for public.") — public
 approval is normally the *last* action taken on an item during a curation pass, so landing
 back on the list to move to the next item is the more useful default. Both messages render
 through the already-global `{% if messages %}` block in `base.html` (ADR-independent,
@@ -140,14 +140,12 @@ pre-existing) — no new rendering mechanism was introduced.
 Status badges (`curated`=green `#7DA544`, `in_curation`=blue `#0079C2`, `uncurated`=grey
 `#626D72`) are unchanged from ADR 0020/0022 — `approved_public` is never one of their
 branches, since it isn't a status value. Where a page already renders a per-item
-`curation_item` (currently `catalog-curation.html`), an independent purple (`#8E44AD`)
-"Approved for Public" badge is appended alongside the status badge when
-`curation_item.approved_public` is true. Catalog-agnostic or admin-only surfaces that only
-have a bare per-item status string, not the full `curation_item` row
-(`catalog-detail.html`, `catalog-browse.html`), are unaffected by this ADR — adding the
-approval badge there would require passing the flag through those views' existing
-per-item status lookups, which is left to a future change if that visibility becomes
-useful.
+`curation_item`, an independent purple (`#8E44AD`) "Approved for Public" badge is
+appended alongside the status badge when `curation_item.approved_public` is true.
+Catalog-agnostic or admin-only surfaces that only have a bare per-item status string, not
+the full `curation_item` row, are unaffected by this ADR — adding the approval badge there
+would require passing the flag through those views' existing per-item status lookups,
+which is left to a future change if that visibility becomes useful.
 
 ---
 
@@ -176,11 +174,12 @@ useful.
   a future ADR if/when that distinction becomes load-bearing.
 - `CatalogItemCurateView.post()` redirects to different destinations depending on which
   submit button was used: a plain Save redirects back to `catalog_item_curate` (the same
-  page) with a "saved successfully" message; "Save & Approve for Public" redirects to
-  `catalog_curation` with an "approved for public" message. Both use Django's `messages`
-  framework, rendered by the pre-existing global block in `base.html` — no new mechanism.
+  page) with a "saved successfully" message; "Save & Approve for Public" redirects to the
+  catalog's Manage page (`catalog_detail`) with an "approved for public" message. Both use
+  Django's `messages` framework, rendered by the pre-existing global block in
+  `base.html` — no new mechanism.
 - The page header's former "← Back to Curation" outline link is now a filled blue
-  (`#0079C2`) "Curation" button, matching the page's other primary actions rather than
+  (`#0079C2`) "Manage" button, matching the page's other primary actions rather than
   reading as a secondary/muted affordance.
 
 ---
@@ -219,9 +218,9 @@ resolution, rendering, recipient resolution, and the actual `EmailMessage.send()
 single `try`/`except Exception`, logging and returning `False` on any failure — a send
 failure (or a user with no email) never raises back into `CatalogItemCurateView.post()`, so
 it can never block the save that already succeeded, the `messages.success()` banner, or the
-redirect to `catalog_curation`. The acting curator seeing "approved for public" and landing
-back on the curation list is true regardless of whether the email actually went out; the
-only user-visible trace of a failure is the log line.
+redirect to `catalog_detail`. The acting curator seeing "approved for public" and landing
+back on the catalog's Manage page is true regardless of whether the email actually went out;
+the only user-visible trace of a failure is the log line.
 
 **Subject-line sanitization.** The subject embeds the item's display name
 (`_item_display_name`, same resolution order as `notify.py`'s own helper:
