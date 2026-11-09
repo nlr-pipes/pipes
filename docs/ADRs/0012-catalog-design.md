@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06, 2026-11-09
 **Status:** Accepted
 
 ---
@@ -331,7 +331,7 @@ Items in `Catalog.items` but in no `CatalogGroup` appear in an "Ungrouped" secti
 
 `CatalogListView` — authenticated-only (`LoginRequiredMixin`). Template: `catalog-list.html`.
 
-- Visibility: `get_visible_catalogs(user)` — public catalogs + `UserResourceBinding`/`GroupResourceBinding` on `Catalog` + `GroupResourceBinding` on any of the catalog's `CatalogGroup`s or its `CatalogUngroupedScope` (resolved back to the parent `Catalog`, since a section-scoped grant — e.g. Curator on one `CatalogGroup` — must make the catalog itself discoverable here, on `CatalogDetailView`, and on `CatalogBrowseView`, not just reachable by typing the `/curation/` URL directly) + superuser sees all
+- Visibility: `get_visible_catalogs(user)` — public catalogs + `UserResourceBinding`/`GroupResourceBinding` on `Catalog` + `GroupResourceBinding` on any of the catalog's `CatalogGroup`s or its `CatalogUngroupedScope` (resolved back to the parent `Catalog`, since a section-scoped grant — e.g. Curator on one `CatalogGroup` — must make the catalog itself discoverable here, on `CatalogDetailView`, and on `CatalogBrowseView`, not just reachable by typing the `CatalogDetailView` URL directly) + superuser sees all
 - Each catalog annotated with `total_items` (Count distinct) and `total_groups` (Count distinct) via queryset `annotate()`
 - List/grid toggle via `?view=` param; default `'list'`
 - List view: Name, Description, Visibility, Items, Groups, Created by, Created columns
@@ -603,8 +603,8 @@ dropdown on the detail pages (Admin only).
 **Curation status page:** `CatalogItemCurateView` at
 `GET/POST /catalogs/<catalog_pk>/items/<pk>/curate/`. Requires the exact-match Curator
 check for that catalog. Saves `CatalogCurationItem.status`/`.note`/`.curated_by`/
-`.curated_at`. Reached from the catalog's own Curation page
-(`/catalogs/<pk>/curation/`, `CatalogCurationView`), not from the metadata edit page.
+`.curated_at`. Reached from the catalog's own Manage page
+(`/catalogs/<pk>/`, `CatalogDetailView`), not from the metadata edit page.
 
 **Rejection is implicit:** items that are not advanced to `curated` remain `uncurated` or
 `in_curation` and are not visible to non-admin users. No explicit rejected state.

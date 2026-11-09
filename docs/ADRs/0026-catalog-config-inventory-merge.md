@@ -1,7 +1,7 @@
 # ADR 0026 — Catalog Config/Inventory Merge
 
 **Date:** 2026-11-05
-**Updated:** 2026-11-06
+**Updated:** 2026-11-06, 2026-11-09
 **Status:** Accepted
 
 ---
@@ -84,7 +84,7 @@ non-admin bound user. `require_approved_public` (ADR 0025) is still passed as
 `not user.is_authenticated`, so this change only affects authenticated, RBAC-bound
 visibility; an anonymous visitor still sees only `curated` AND `approved_public` items,
 unaffected by this ADR. Admin-only call sites elsewhere in the catalog app
-(`CatalogDetailView`, `CatalogItemEditView`, `CatalogCurationView`, etc.) are untouched —
+(`CatalogDetailView`, `CatalogItemEditView`, `CatalogItemCurateView`, etc.) are untouched —
 this ADR changes only the two inventory list views' own call.
 
 ### 4. `CatalogItem.approved_public` is global, not per-catalog
@@ -171,10 +171,10 @@ modal's POST resolved against a queryset that excluded uncurated items entirely.
 
 - A user who could see a catalog (RBAC-bound at any scope) now sees every item in it in the
   Inventory table regardless of curation status, not just `curated` ones — a deliberate
-  widening of non-admin visibility described in §3. Curation workflow pages
-  (`CatalogCurationView`, `CatalogItemCurateView`, ADR 0020–0022) are the only place curation
-  status itself is changed; this ADR does not alter who may change it, only who may see it
-  listed.
+  widening of non-admin visibility described in §3. The curation workflow — the catalog's
+  own Manage page (`CatalogDetailView`) and `CatalogItemCurateView`, ADR 0020–0022 — is the
+  only place curation status itself is changed; this ADR does not alter who may change it,
+  only who may see it listed.
 - There is no longer a page dedicated solely to catalog-bound configs in draft/validated
   state — that information now only exists as the "Configs in Flight" section of the
   corresponding kind's catalog list page. A config whose `context_kind` is

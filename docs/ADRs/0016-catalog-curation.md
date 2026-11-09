@@ -1,7 +1,7 @@
 # ADR 0016 — Catalog Curation Lifecycle
 
 **Date:** 2026-07-24
-**Updated:** 2026-07-27, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30
+**Updated:** 2026-07-27, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-09
 **Status:** Accepted (status storage, visibility, and the edit view are superseded by ADR 0020 — see note below each affected section)
 
 ---
@@ -98,7 +98,7 @@ class handles both item types.
 `EntityVersion.metadata` is catalog-agnostic (an entity's metadata is the same regardless
 of which catalogs reference it), so it stays entity-scoped here. Curation status is
 per-catalog and is changed through a separate, catalog-scoped view,
-`CatalogItemCurateView` (see ADR 0020 §5), reached from the catalog's own Curation page
+`CatalogItemCurateView` (see ADR 0020 §5), reached from the catalog's own Manage page
 rather than from this one.
 
 **Access:** `LoginRequiredMixin` + 403 if the user's role on the item is below Admin
