@@ -33,6 +33,12 @@ class CreateOrUpdateInvitationTest(TestCase):
         self.assertIsNone(err)
         self.assertIsNotNone(inv)
 
+    def test_rejects_group_without_role(self):
+        inv, err = create_or_update_invitation('e@x.com', group=self.group, role=None, invited_by=self.admin)
+        self.assertIsNone(inv)
+        self.assertIsNotNone(err)
+        self.assertFalse(AccessInvitation.objects.filter(email__iexact='e@x.com').exists())
+
     def test_second_invite_same_email_group_updates_in_place(self):
         role2 = AccessRole.objects.create(name='Editor', level=3)
         first, _ = create_or_update_invitation('d@x.com', group=self.group, role=self.role, invited_by=self.admin)

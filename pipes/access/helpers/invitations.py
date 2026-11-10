@@ -17,6 +17,9 @@ def create_or_update_invitation(email, *, group=None, role=None, invited_by, fir
     if User.objects.filter(email__iexact=email, is_active=True).exists():
         return None, f'A user with email {email} already has an account.'
 
+    if group is not None and role is None:
+        return None, 'A role must be selected when inviting to a group.'
+
     existing = AccessInvitation.objects.filter(
         email__iexact=email, group=group, status__in=[AccessInvitation.PENDING, AccessInvitation.SENT],
     ).first()
