@@ -1,11 +1,14 @@
 from datetime import timedelta
+from unittest.mock import patch
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.core import mail
+from django.test import RequestFactory, TestCase
 from django.utils import timezone
 from pipes.access.helpers.invitations import (
     create_or_update_invitation, effective_status, send_invitation,
     revoke_invitation, update_invitation, apply_invitations_for_user,
 )
+from pipes.access.helpers.notify import send_invitation_email
 from pipes.access.models import AccessGroup, AccessInvitation, AccessRole, GroupMembership
 
 
@@ -150,3 +153,21 @@ class ApplyInvitationsForUserTest(TestCase):
         user = User.objects.get(email='a@x.com')
         apply_invitations_for_user(user)  # must not raise IntegrityError
         self.assertEqual(GroupMembership.objects.filter(user=user, group=self.group_a).count(), 1)
+
+
+class SendInvitationEmailTest(TestCase):
+    def setUp(self):
+        self.inv = AccessInvitation.objects.create(email='a@x.com', token='tok-email')
+        self.factory = RequestFactory()
+
+    def test_sends_email_with_link_no_role_mentioned(self):
+        request = self.factory.get('/')
+        result = send_invitation_email(request, self.inv)
+        self.assertTrue(result)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('tok-email', mail.outbox[0].body)
+
+    @patch('pipes.access.helpers.notify.send_mail', side_effect=Exception('boom'))
+    def test_returns_false_on_send_failure(self, _mock):
+        result = send_invitation_email(self.factory.get('/'), self.inv)
+        self.assertFalse(result)

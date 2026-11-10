@@ -2,6 +2,7 @@ from .AccountView import AccountView
 from .ActivateView import ActivateView
 from .LoginView import LoginView
 from .ApiKeyView import ApiKeyView
+from .InviteLandingView import InviteLandingView
 
 from .cognito.LogoutView import CognitoLogoutView
 from .cognito.PasswordChangeView import CognitoPasswordChangeView
