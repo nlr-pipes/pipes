@@ -63,3 +63,76 @@ class GroupInvitationViewTest(TestCase):
         )
         inv.refresh_from_db()
         self.assertEqual(inv.role, editor_role)
+
+
+class GlobalInvitationListViewTest(TestCase):
+    def setUp(self):
+        self.superuser = User.objects.create_superuser(username='su', email='su@x.com', password='p')
+        self.plain_admin = User.objects.create_user(username='admin', email='admin@x.com', password='p')
+        self.role = make_role('Contributor', 2)
+        self.group = AccessGroup.objects.create(name='G')
+
+    def test_non_superuser_forbidden(self):
+        self.client.force_login(self.plain_admin)
+        self.assertEqual(self.client.get(reverse('access_invitation_list')).status_code, 403)
+
+    def test_superuser_can_create_bare_invitation(self):
+        self.client.force_login(self.superuser)
+        resp = self.client.post(reverse('access_invitation_create'), {'email': 'bare@x.com'})
+        self.assertEqual(resp.status_code, 302)
+        inv = AccessInvitation.objects.get(email='bare@x.com')
+        self.assertIsNone(inv.group)
+
+    def test_superuser_can_upgrade_bare_to_group_invitation(self):
+        inv = AccessInvitation.objects.create(email='bare2@x.com', token='tkb')
+        self.client.force_login(self.superuser)
+        self.client.post(
+            reverse('access_invitation_update', args=[inv.pk]),
+            {'group_id': self.group.pk, 'role_id': self.role.pk},
+        )
+        inv.refresh_from_db()
+        self.assertEqual(inv.group, self.group)
+        self.assertEqual(inv.role, self.role)
+
+    def test_superuser_can_clear_group_from_invitation(self):
+        inv = AccessInvitation.objects.create(
+            email='grouped@x.com', token='tkg', group=self.group, role=self.role,
+        )
+        self.client.force_login(self.superuser)
+        self.client.post(
+            reverse('access_invitation_update', args=[inv.pk]),
+            {'group_id': '', 'role_id': ''},
+        )
+        inv.refresh_from_db()
+        self.assertIsNone(inv.group)
+        self.assertIsNone(inv.role)
+
+    def test_update_rejects_group_without_role(self):
+        inv = AccessInvitation.objects.create(
+            email='grouped2@x.com', token='tkg2', group=self.group, role=self.role,
+        )
+        self.client.force_login(self.superuser)
+        self.client.post(
+            reverse('access_invitation_update', args=[inv.pk]),
+            {'group_id': self.group.pk, 'role_id': ''},
+        )
+        inv.refresh_from_db()
+        # Unchanged: rejected because group would be set without a role.
+        self.assertEqual(inv.group, self.group)
+        self.assertEqual(inv.role, self.role)
+
+    def test_non_superuser_cannot_create_invitation(self):
+        self.client.force_login(self.plain_admin)
+        resp = self.client.post(reverse('access_invitation_create'), {'email': 'nope@x.com'})
+        self.assertEqual(resp.status_code, 403)
+        self.assertFalse(AccessInvitation.objects.filter(email='nope@x.com').exists())
+
+    def test_send_then_revoke(self):
+        inv = AccessInvitation.objects.create(email='global@x.com', token='tkglobal')
+        self.client.force_login(self.superuser)
+        self.client.post(reverse('access_invitation_send', args=[inv.pk]))
+        inv.refresh_from_db()
+        self.assertEqual(inv.status, AccessInvitation.SENT)
+        self.client.post(reverse('access_invitation_revoke', args=[inv.pk]))
+        inv.refresh_from_db()
+        self.assertEqual(inv.status, AccessInvitation.REVOKED)

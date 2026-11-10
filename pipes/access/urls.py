@@ -9,9 +9,11 @@ from .views import (
     AccessGroupUpdateView,
     AccessGroupDeleteView,
     AccessGroupMemberRoleUpdateView,
+    AccessInvitationListView,
     UserSearchView,
 )
 from .views.AccessGroupDetailView import AccessGroupDetailView as _AGDetail
+from .views.AccessInvitationListView import AccessInvitationListView as _AILView
 
 
 @login_required
@@ -44,6 +46,26 @@ def _invite_update(request, pk, invitation_pk):
     return _AGDetail().post_invite_update(request, pk, invitation_pk)
 
 
+@login_required
+def _global_invite_create(request):
+    return _AILView().post_invite(request)
+
+
+@login_required
+def _global_invite_send(request, invitation_pk):
+    return _AILView().post_invite_send(request, invitation_pk)
+
+
+@login_required
+def _global_invite_revoke(request, invitation_pk):
+    return _AILView().post_invite_revoke(request, invitation_pk)
+
+
+@login_required
+def _global_invite_update(request, invitation_pk):
+    return _AILView().post_invite_update(request, invitation_pk)
+
+
 urlpatterns = [
     # Standalone Access management (reached via the collaborators panel's
     # "Manage your groups" fallback link; no dedicated top-nav entry point
@@ -65,6 +87,14 @@ urlpatterns = [
     path('access/groups/<int:pk>/invitations/<int:invitation_pk>/send/', _invite_send, name='access_group_invite_send'),
     path('access/groups/<int:pk>/invitations/<int:invitation_pk>/revoke/', _invite_revoke, name='access_group_invite_revoke'),
     path('access/groups/<int:pk>/invitations/<int:invitation_pk>/update/', _invite_update, name='access_group_invite_update'),
+
+    # Global superuser-only invitation list (not scoped to any one group;
+    # the only place a "bare" invitation with no group can be created)
+    path('access/invitations/', AccessInvitationListView.as_view(), name='access_invitation_list'),
+    path('access/invitations/create/', _global_invite_create, name='access_invitation_create'),
+    path('access/invitations/<int:invitation_pk>/send/', _global_invite_send, name='access_invitation_send'),
+    path('access/invitations/<int:invitation_pk>/revoke/', _global_invite_revoke, name='access_invitation_revoke'),
+    path('access/invitations/<int:invitation_pk>/update/', _global_invite_update, name='access_invitation_update'),
 
     # MyProject-scoped Settings
     path('myproject/roles/', AccessRoleListView.as_view(), name='myproject_access_role_list'),
