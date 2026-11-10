@@ -245,8 +245,9 @@
                   {% if is_admin %}
                   <input type="hidden" name="group_{{ gd.group.pk }}_items" value="{{ item.pk }}" form="catalog-edit-form">
                   <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-item-btn card-overlay-control" title="Remove from group"><i class="fa-solid fa-xmark fa-sm"></i></button>
-                  {% elif gd.can_curate %}
-                  <a href="{{ item.curate_url }}" class="btn btn-sm btn-outline-secondary card-overlay-control" title="Curate"><i class="fa-solid fa-pen-to-square fa-sm"></i></a>
+                  {% endif %}
+                  {% if gd.can_curate %}
+                  <a href="{{ item.curate_url }}" class="btn btn-sm btn-outline-secondary card-overlay-control-bottom" title="Curate"><i class="fa-solid fa-pen-to-square fa-sm"></i></a>
                   {% endif %}
                 </div>
                 {% endwith %}
@@ -360,8 +361,9 @@
               {% if is_admin %}
               <input type="hidden" name="ungrouped_items" value="{{ item.pk }}" form="catalog-edit-form">
               <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-item-btn card-overlay-control" title="Remove from catalog"><i class="fa-solid fa-xmark fa-sm"></i></button>
-              {% elif ungrouped_can_curate %}
-              <a href="{{ item.curate_url }}" class="btn btn-sm btn-outline-secondary card-overlay-control" title="Curate"><i class="fa-solid fa-pen-to-square fa-sm"></i></a>
+              {% endif %}
+              {% if ungrouped_can_curate %}
+              <a href="{{ item.curate_url }}" class="btn btn-sm btn-outline-secondary card-overlay-control-bottom" title="Curate"><i class="fa-solid fa-pen-to-square fa-sm"></i></a>
               {% endif %}
             </div>
             {% endwith %}
@@ -417,14 +419,7 @@
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Logs</h6>
         </div>
         <div class="card-body">
-          <div class="small" style="font-family:var(--bs-font-monospace);">
-            {% for log in record_log_entries %}
-            <div class="mb-3">
-              &bull; <span class="text-muted">{{ log.timestamp|date:"Y-m-d H:i:s" }}</span> -
-              {% if log.url %}<a href="{{ log.url }}">{{ log.message }}</a>{% else %}{{ log.message }}{% endif %}
-            </div>
-            {% endfor %}
-          </div>
+          {% include "partials/record-logs.html" %}
         </div>
       </div>
 

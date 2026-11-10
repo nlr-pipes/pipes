@@ -1,0 +1,37 @@
+{% for source in record_info.ingested %}
+<div class="mb-3 pb-3{% if not forloop.last or record_info.created or record_info.updated or record_info.published %} border-bottom{% endif %}">
+  <p class="text-muted small mb-1">Source</p>
+  <p class="small mb-2">{% if source.name_url %}<a href="{{ source.name_url }}">{{ source.name }}</a>{% else %}{{ source.name }}{% endif %} ({{ source.format }})</p>
+  <p class="text-muted small mb-1">Ingested by</p>
+  <p class="small mb-2">{{ source.actor|default:"unknown user" }}</p>
+  <p class="text-muted small mb-1">Ingested at</p>
+  <p class="small mb-0"><time data-localize="datetime" datetime="{{ source.timestamp|date:'c' }}">{{ source.timestamp|date:"Y-m-d H:i" }}</time></p>
+</div>
+{% endfor %}
+
+{% if record_info.created %}
+<div class="mb-3 pb-3{% if record_info.updated or record_info.published %} border-bottom{% endif %}">
+  <p class="text-muted small mb-1">Created by</p>
+  <p class="small mb-2">{{ record_info.created.actor|default:"unknown user" }}</p>
+  <p class="text-muted small mb-1">Created at</p>
+  <p class="small mb-0"><time data-localize="datetime" datetime="{{ record_info.created.timestamp|date:'c' }}">{{ record_info.created.timestamp|date:"Y-m-d H:i" }}</time></p>
+</div>
+{% endif %}
+
+{% if record_info.updated %}
+<div class="mb-3 pb-3{% if record_info.published %} border-bottom{% endif %}">
+  <p class="text-muted small mb-1">Updated by</p>
+  <p class="small mb-2">{{ record_info.updated.actor|default:"unknown user" }}</p>
+  <p class="text-muted small mb-1">Updated at</p>
+  <p class="small mb-0"><time data-localize="datetime" datetime="{{ record_info.updated.timestamp|date:'c' }}">{{ record_info.updated.timestamp|date:"Y-m-d H:i" }}</time></p>
+</div>
+{% endif %}
+
+{% if record_info.published %}
+<div class="mb-0">
+  <p class="text-muted small mb-1">Published by</p>
+  <p class="small mb-2">{{ record_info.published.actor|default:"unknown user" }}</p>
+  <p class="text-muted small mb-1">Published at</p>
+  <p class="small mb-0"><time data-localize="datetime" datetime="{{ record_info.published.timestamp|date:'c' }}">{{ record_info.published.timestamp|date:"Y-m-d H:i" }}</time></p>
+</div>
+{% endif %}

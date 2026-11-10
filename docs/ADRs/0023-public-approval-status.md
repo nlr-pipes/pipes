@@ -1,7 +1,7 @@
 # ADR 0023 — Public Approval Flag with Terms Agreement Gate
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09
+**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10
 **Status:** Accepted
 
 ---
@@ -11,9 +11,9 @@
 `CatalogCurationItem.status` (ADR 0020) has three values — `uncurated`, `in_curation`,
 `curated` — and `curated` is the terminal state a curator reaches when an item is ready.
 There is no way to record "this item is not just curated, but a curator has reviewed and
-formally approved it for public exposure, having agreed to the legal terms that govern
-public data/AI-assistant use" (`database-terms.html` / `assistant-terms.html`, both
-footer-linked standalone pages, `pipes/home`).
+formally approved it for public exposure, having agreed to the Publication Disclaimer that
+governs public data/AI-assistant use" (`publication-disclaimer.html`, a footer-linked
+standalone page, `pipes/home`).
 
 Without a dedicated record, "approved for public" has no record: no way to show which
 items a curator has specifically signed off on for public visibility (as opposed to merely
@@ -25,14 +25,16 @@ items a curator has specifically signed off on for public visibility (as opposed
 
 ### 1. `approved_public`: a boolean flag, not a status value
 
-`CatalogCurationItem` gains a boolean field, `approved_public` (default `False`) —
-`status` itself keeps exactly its original three values (`uncurated`/`in_curation`/
-`curated`). Public approval is an orthogonal property of a curation record, not a fourth
-rung on the status ladder: an item is either `curated` or not, and *separately* either
-approved for public or not. A fourth status value was considered and rejected — it would
-have meant `approved_public` items silently dropping out of any `status == 'curated'`
-check elsewhere in the app (there is more than one such check, per ADR 0020 §4), each of
-which would need to learn about a second "curated" value.
+`CatalogItem` carries a boolean field, `approved_public` (default `False`), plus
+`published_by`/`published_at` — global to the item, not per-catalog, since an item
+approved for public is public regardless of which catalog it's viewed through (unlike
+curation `status`, which stays on `CatalogCurationItem` and is per-catalog). Public
+approval is an orthogonal property, not a fourth rung on the status ladder: an item is
+either `curated` (in a given catalog) or not, and *separately* either approved for public
+or not. A fourth status value was considered and rejected — it would have meant
+`approved_public` items silently dropping out of any `status == 'curated'` check elsewhere
+in the app (there is more than one such check, per ADR 0020 §4), each of which would need
+to learn about a second "curated" value.
 
 ### 2. Invariant: `approved_public=True` implies `status='curated'`, always
 
@@ -51,47 +53,40 @@ keeps the invariant unconditionally true without needing a second validation pat
 blocked/rejected save: the *common* case (changing status for an unrelated reason) never
 has to think about the public-approval flag at all.
 
-### 3. Terms agreement is mandatory and re-checked every time
+### 3. Publication Disclaimer agreement is mandatory and re-checked every time
 
-Two boolean fields plus their attribution FKs exist on `CatalogCurationItem`:
-
-```python
-database_terms_agreed      = models.BooleanField(default=False)
-database_terms_agreed_by   = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name='+')
-assistant_terms_agreed     = models.BooleanField(default=False)
-assistant_terms_agreed_by  = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name='+')
-```
-
-Setting `approved_public=True` requires, in that same POST: `status='curated'` AND both
-terms checkboxes checked. If a curator clicks "Save & Approve for Public" (§4) while either
-`status='curated'` isn't the submitted status or either terms box isn't checked, the
-**entire save is rejected** (no save at all, re-rendered with an error) — distinct from the
-status-revert case above, where the save always proceeds and simply writes
+There is no model field backing agreement — the gate is a plain POST-only checkbox,
+`agree_publication_disclaimer`, checked by `CatalogItemCurateView.post()` and never
+persisted. Setting `approved_public=True` requires, in that same POST: `status='curated'`
+AND `agree_publication_disclaimer == '1'`. If a curator confirms the publish action (§4)
+while either `status='curated'` isn't the submitted status or the disclaimer checkbox
+isn't checked, the **entire save is rejected** (no save at all, re-rendered with an error:
+"You must agree to the Publication Disclaimer before approving for public.") — distinct
+from the status-revert case above, where the save always proceeds and simply writes
 `approved_public=False`. The two behaviors differ because they answer different questions:
-"the curator asked for public approval but didn't complete the terms gate" is an error to
-surface (reject the submission), while "the curator is doing an unrelated status change and
-a stale `approved_public` field is still present in the request" is not (silently correct
-it). In practice the disabled-button JS (§4) keeps a curator from reaching the first case
-through the UI at all, but the server-side rejection is what actually enforces it.
+"the curator asked for public approval but didn't complete the disclaimer gate" is an
+error to surface (reject the submission), while "the curator is doing an unrelated status
+change and a stale `approved_public` field is still present in the request" is not
+(silently correct it). In practice the disabled-button/confirm-modal flow (§4) keeps a
+curator from reaching the first case through the UI at all, but the server-side rejection
+is what actually enforces it.
 
-There is no carry-over of a prior agreement: reusing a previously-agreed flag to skip the
-checkbox on a later approval (even by the same curator, even for the same item in the same
-catalog) is deliberately not supported — every approval that actually sets
-`approved_public=True` re-stamps all four fields fresh from that POST, by product
-decision. Whenever `approved_public` is **not** being set to `True` in a given save
-(whether because it wasn't requested, or because the auto-clear rule above applied), all
-four terms-agreement fields are written as `False`/`None` for that save too — they always
-describe the *current* approval, never a historical one the status has since moved away
-from.
+There is no carry-over of a prior agreement: the checkbox must be checked fresh on every
+submission that requests `approved_public=True` (even by the same curator, even for the
+same item in the same catalog) — by product decision. Since agreement isn't persisted on
+any model, there's nothing to re-clear on a later save either; the only durable trace of
+an approval is `CatalogItem.published_by`/`published_at`, stamped by whichever user's POST
+actually set `approved_public=True`.
 
-**Enforcement is link-based, not click-tracked.** Each checkbox's label links to the
-corresponding terms page (`target="_blank"`) so a curator can open and read it before
-checking the box. There is no session-tracked "the curator actually opened this link" gate
-— the checkbox itself, plus the stored `*_agreed_by` attribution, is the enforcement and
-audit mechanism. A stricter, click-tracked gate was considered and rejected as unnecessary
-ceremony for an internal curator workflow.
+**Enforcement is link-based, not click-tracked.** The checkbox's label links to the
+Publication Disclaimer page (`{% url 'publication_disclaimer' %}`, `target="_blank"`) so a
+curator can open and read it before checking the box. There is no session-tracked "the
+curator actually opened this link" gate — the checkbox itself, checked at submission time,
+is the enforcement mechanism, with `published_by`/`published_at` as the audit trail of who
+actually triggered the approval and when. A stricter, click-tracked gate was considered and
+rejected as unnecessary ceremony for an internal curator workflow.
 
-### 4. Dedicated page section with its own submit action, below Save
+### 4. Dedicated page section with a disclaimer checkbox and a confirm modal, below Save
 
 The curate page (`catalog-item-curate.html`) has a card, "Approve for Public", positioned
 *below* the main "Save" button (not above it, and not inside the Curation Status/Curator
@@ -99,28 +94,30 @@ Note cards) — approving for public is presented as a distinct, deliberate next
 curator takes only after an ordinary save, not a checkbox that rides along with every
 save. It:
 
-- Shows the current approval state (who agreed to the terms, when) if the item is
-  currently `approved_public`.
-- Shows a warning banner (above the terms checkboxes) reminding the curator to confirm
+- Shows the current approval state (who approved, when) if the item is currently
+  `approved_public`.
+- Shows a warning banner (above the disclaimer checkbox) reminding the curator to confirm
   organizational approval and proper licensing before approving for public — a reminder
   only, not a server-enforced precondition (there is no field backing it).
-- Renders the two terms checkboxes with inline links to the terms pages.
-- Renders its own submit button, "Save & Approve for Public" (`name="approved_public"
-  value="1"`, a second submit button in the same `<form>` as the main Save button) — named
-  to make explicit that clicking it also saves the rest of the page's pending edits
-  (status/note/metadata), in case the curator clicks it without having clicked the plain
-  Save button first.
-- The button is **disabled** by client-side JS
-  (`pipes/catalog/templates/catalog-item-curate.html`'s inline `<script>`) unless the
-  `curated` status radio is currently selected AND both terms checkboxes are checked — a
-  curator cannot even attempt the click until the three preconditions the server also
-  enforces (§2, §3) are visibly met. This is a UX convenience only; the server-side
-  validation in `CatalogItemCurateView.post()` is the actual enforcement, since a disabled
-  button is trivially bypassable from devtools.
+- Renders one checkbox, "I agree to the Publication Disclaimer," with an inline link to
+  the disclaimer page, wired via Alpine.js (`x-data`/`x-model="agreedPublic"`).
+- Renders an "Approved for Public" button (`type="button"`, not a submit) whose
+  `x-bind:disabled="!agreedPublic"` keeps it inert until the checkbox is checked. Clicking
+  it opens a confirmation modal (`#approvePublicModal`, Bootstrap) rather than submitting
+  immediately — the modal's body names the item and warns that confirming makes it visible
+  to anonymous internet visitors. The modal's own "Confirm" button is the actual submit
+  (`type="submit" name="approved_public" value="1" form="curate-form"`, pointing by `form`
+  attribute at the page's main `<form id="curate-form">` since the modal markup itself sits
+  outside that form in the DOM) — clicking it also saves the rest of the page's pending
+  edits (status/note/metadata), same as any other submit of that form.
+- The "Approved for Public" button being disabled until the checkbox is checked, and the
+  confirm modal step itself, are both UX convenience only; the server-side validation in
+  `CatalogItemCurateView.post()` (§2, §3) is the actual enforcement, since client-side gating
+  is trivially bypassable from devtools.
 
 This keeps "pick one of three ordinary curation states" visually and functionally separate
 from "the gated act of approving an item for public exposure," without needing a fourth,
-differently-behaved status value a curator could select without ever seeing the terms.
+differently-behaved status value a curator could select without ever seeing the disclaimer.
 
 ### 4b. Post-save navigation differs by which button was used
 
@@ -128,8 +125,9 @@ A plain "Save" redirects back to the **same** curate page (`catalog_item_curate`
 `catalog_pk`/`pk`) with a success message ("Your changes were saved successfully.") via
 Django's `messages` framework — a curator editing metadata or nudging status typically
 wants to keep working on the same item, not get bounced to the catalog's curation list
-after every save. "Save & Approve for Public" redirects to the catalog's Manage page
-(`catalog_detail`) instead, with a distinct message ("...approved for public.") — public
+after every save. Confirming the "Approve for Public" modal redirects to the catalog's
+Manage page (`catalog_detail`) instead, with a distinct message ("...approved for
+public.") — public
 approval is normally the *last* action taken on an item during a curation pass, so landing
 back on the list to move to the next item is the more useful default. Both messages render
 through the already-global `{% if messages %}` block in `base.html` (ADR-independent,
@@ -151,16 +149,19 @@ which is left to a future change if that visibility becomes useful.
 
 ## Consequences
 
-- New migration (`pipes/catalog/migrations/0008_catalogcurationitem_public_approval.py`,
-  additive): adds `approved_public` and the four terms-agreement fields to
-  `CatalogCurationItem`. `Status` itself is unchanged (still exactly three values).
+- Migration (`pipes/catalog/migrations/0009_move_approved_public_to_catalog_item.py`) adds
+  `approved_public`/`published_by`/`published_at` to `CatalogItem` and drops the earlier
+  `approved_public` plus the four terms-agreement fields from `CatalogCurationItem`
+  (carrying forward any already-approved item's data before dropping them). `Status`
+  itself is unchanged (still exactly three values).
 - `CatalogItemCurateView.post()` always validates `status` against the unchanged
   three-value `Status` set; a request for `approved_public=True` is honored only when that
-  validated status is `curated` and both terms checkboxes are present, otherwise the whole
-  save is rejected (error, nothing persisted). Any other save (including one where
-  `approved_public` isn't requested, or is requested alongside a non-`curated` status)
-  always persists `approved_public=False` plus cleared terms fields for that request —
-  this is what auto-clears a previously-approved item the instant its status changes.
+  validated status is `curated` and the `agree_publication_disclaimer` checkbox is
+  present, otherwise the whole save is rejected (error, nothing persisted). Any other save
+  (including one where `approved_public` isn't requested, or is requested alongside a
+  non-`curated` status) always persists `approved_public=False` plus clears
+  `published_by`/`published_at` on `CatalogItem` for that request — this is what
+  auto-clears a previously-approved item the instant its status changes in *this* catalog.
 - `CatalogItemCurateView`'s `status_choices` context value is the plain, unfiltered
   `CatalogCurationItem.Status.choices` — unchanged from ADR 0020/0021/0022.
 - No change to curation permission scoping (ADR 0020 §1/§2b, ADR 0021 §1) — setting
@@ -173,8 +174,8 @@ which is left to a future change if that visibility becomes useful.
   item for public-visibility purposes is explicitly **not** decided here and is deferred to
   a future ADR if/when that distinction becomes load-bearing.
 - `CatalogItemCurateView.post()` redirects to different destinations depending on which
-  submit button was used: a plain Save redirects back to `catalog_item_curate` (the same
-  page) with a "saved successfully" message; "Save & Approve for Public" redirects to the
+  action was submitted: a plain Save redirects back to `catalog_item_curate` (the same
+  page) with a "saved successfully" message; a confirmed public approval redirects to the
   catalog's Manage page (`catalog_detail`) with an "approved for public" message. Both use
   Django's `messages` framework, rendered by the pre-existing global block in
   `base.html` — no new mechanism.
@@ -187,10 +188,10 @@ which is left to a future change if that visibility becomes useful.
 ## Addendum: Public-approval confirmation email
 
 A successful save that sets `approved_public=True` triggers a confirmation email —
-`pipes/catalog/public_approval_email.py:send_public_approval_email(request, catalog, item,
-curation_item)`, called from `CatalogItemCurateView.post()` immediately after the
-`CatalogCurationItem` save, only on the branch where `approved_public` is actually `True`
-for that request (never on a plain Save, never on a rejected approval attempt).
+`pipes/catalog/helpers/public_approval_email.py:send_public_approval_email(request,
+catalog, item, curation_item)`, called from `CatalogItemCurateView.post()` immediately
+after the `CatalogItem` save, only on the branch where `approved_public` is actually
+`True` for that request (never on a plain Save, never on a rejected approval attempt).
 
 **Recipients:**
 - **To:** the acting curator (`request.user`) — the email is a receipt for the action they
@@ -232,13 +233,14 @@ nothing surfacing the cause). The subject-line name is sanitized via
 single spaces) before being interpolated into the subject; the HTML body uses the
 unsanitized name as-is, since newlines in rendered HTML text are harmless.
 
-## Addendum: terms checkboxes reflect saved state on reload
+## Addendum: single Publication Disclaimer checkbox, confirm-modal flow
 
-`catalog-item-curate.html`'s two terms checkboxes (`id_database_terms_agreed`,
-`id_assistant_terms_agreed`) now render `checked` when
-`curation_item.database_terms_agreed`/`.assistant_terms_agreed` is `True` — previously they
-were unconditionally unchecked on every page load, even immediately after a successful
-"Save & Approve for Public," which looked like the agreement hadn't been recorded. The
-existing page-load JS (`updateApproveButtonState()`, already called once on load) now
-correctly computes the "Save & Approve for Public" button's disabled state against the
-real, persisted checkbox state rather than always starting from "both unchecked."
+The earlier two-checkbox terms-agreement model (`database_terms_agreed`/
+`assistant_terms_agreed`, their `_by` attribution FKs, and the reload-persistence behavior
+once described here) no longer exists — both fields were dropped from
+`CatalogCurationItem` when `approved_public` moved to `CatalogItem` (§1, migration 0009).
+The approval gate is now the single, never-persisted `agree_publication_disclaimer`
+checkbox described in §3/§4; it always starts unchecked on page load (there is no saved
+state to reflect, since agreement isn't a stored field), and clicking the "Approved for
+Public" button once it's checked opens a confirmation modal rather than submitting
+directly — see §4 for the current flow.

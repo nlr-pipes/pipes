@@ -199,7 +199,7 @@ class CatalogItemCurateViewSendsApprovalEmailTest(TestCase):
     def test_successful_public_approval_sends_one_email(self):
         self.client.force_login(self.curator_user)
         self.client.post(self.url, self._base_post(**{
-            'status': 'curated', 'approved_public': '1',
+            'status': 'curated', 'approved_public': '1', 'agree_publication_disclaimer': '1',
         }))
         from django.core import mail
         self.assertEqual(len(mail.outbox), 1)
@@ -212,7 +212,7 @@ class CatalogItemCurateViewSendsApprovalEmailTest(TestCase):
         self.client.force_login(self.curator_user)
         with patch('pipes.catalog.helpers.public_approval_email.EmailMessage.send', side_effect=Exception('smtp down')):
             response = self.client.post(self.url, self._base_post(**{
-                'status': 'curated', 'approved_public': '1',
+                'status': 'curated', 'approved_public': '1', 'agree_publication_disclaimer': '1',
             }))
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, reverse('catalog_detail', kwargs={'pk': self.catalog.pk}))
@@ -226,7 +226,7 @@ class CatalogItemCurateViewSendsApprovalEmailTest(TestCase):
     def test_non_curated_status_with_approval_requested_sends_no_email(self):
         self.client.force_login(self.curator_user)
         self.client.post(self.url, self._base_post(**{
-            'status': 'in_curation', 'approved_public': '1',
+            'status': 'in_curation', 'approved_public': '1', 'agree_publication_disclaimer': '1',
         }))
         from django.core import mail
         self.assertEqual(len(mail.outbox), 0)

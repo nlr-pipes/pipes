@@ -540,8 +540,21 @@
     z-index: 2;
 }
 
+.card-overlay-control-bottom {
+    position: absolute;
+    bottom: 0.5rem;
+    right: 0.5rem;
+    z-index: 2;
+}
+
 /* "Add Items" placeholder card — same footprint as a real item card, sits
-   last in the grid so it reads as part of the row rather than a bar below it. */
+   last in the grid so it reads as part of the row rather than a bar below it.
+   min-height is a fixed value, not a percentage: when this card is alone in
+   its grid row (a brand-new, still-empty group), there's no taller sibling
+   card to stretch against, and a percentage height can't resolve against a
+   row whose own size is determined by that same content — it collapses to
+   the card's tiny intrinsic size instead. The fixed value approximates a
+   populated card's natural height so the placeholder still looks right. */
 .catalog-add-card {
     background: transparent;
     border: 1px dashed #ced4da;
@@ -555,7 +568,7 @@
     color: #6c757d;
     cursor: pointer;
     transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
-    min-height: 100%;
+    min-height: 210px;
 }
 
 .catalog-add-card:hover {

@@ -9,7 +9,8 @@ from django.views import View
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
 from pipes.catalog.helpers.public_approval_email import send_public_approval_email
 from pipes.catalog.helpers.utils import (
-    get_user_role_on_catalog_item, user_can_curate, user_can_curate_group, user_can_curate_ungrouped,
+    build_catalog_item_record_info, get_user_role_on_catalog_item, user_can_curate, user_can_curate_group,
+    user_can_curate_ungrouped,
 )
 from pipes.family.helpers.metadata_form import (
     apply_metadata_form_submission, build_metadata_form_fields, validate_required_non_empty_fields,
@@ -59,6 +60,14 @@ class CatalogItemCurateView(LoginRequiredMixin, View):
         schema_class = get_catalog_schema_class(item.entity.family, item.entity.kind)
         form_fields = build_metadata_form_fields(meta, schema_class) if schema_class else {'identity': [], 'fields': []}
         role = get_user_role_on_catalog_item(request.user, item)
+        config_url_name = (
+            'mycatalog_model_config_record_update' if item.entity.kind == 'catalog_model'
+            else 'mycatalog_dataset_config_record_update'
+        )
+        source_configs = item.entity.configs.filter(context_kind=item.entity.kind).order_by('-created_at')
+        record_info = build_catalog_item_record_info(
+            item, source_configs, config_url_name=config_url_name, user=request.user,
+        )
         ctx = {
             'catalog': catalog,
             'item': item,
@@ -68,6 +77,7 @@ class CatalogItemCurateView(LoginRequiredMixin, View):
             'identity_fields': form_fields['identity'],
             'metadata_fields': form_fields['fields'],
             'is_admin': request.user.is_superuser or (role is not None and role.level >= 5),
+            'record_info': record_info,
         }
         ctx.update(extra)
         return ctx
@@ -88,9 +98,16 @@ class CatalogItemCurateView(LoginRequiredMixin, View):
             )
 
         approved_public_requested = request.POST.get('approved_public') == '1'
+        if approved_public_requested and request.POST.get('agree_publication_disclaimer') != '1':
+            return render(
+                request, 'catalog-item-curate.html',
+                self._context(
+                    request, catalog, item, curation_item,
+                    error='You must agree to the Publication Disclaimer before approving for public.',
+                ),
+                status=200,
+            )
         approved_public = approved_public_requested and new_status == CatalogCurationItem.Status.CURATED
-        # No terms-agreement checkbox gate anymore — clicking the "Save & Approve for
-        # Public" button, with status Curated, is itself the approval action.
 
         schema_class = get_catalog_schema_class(item.entity.family, item.entity.kind)
         if schema_class is not None:

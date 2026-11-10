@@ -7,7 +7,7 @@ from django.views import View
 from pipes.access.utils import collaborators_context, user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem, CatalogUngroupedScope
 from pipes.catalog.helpers.utils import (
-    build_catalog_record_log_entries,
+    build_catalog_record_info,
     get_user_role_on_catalog_item,
     get_visible_catalog_items,
     get_visible_catalogs,
@@ -26,8 +26,11 @@ class CatalogDetailView(LoginRequiredMixin, View):
         user = request.user
 
         is_admin = user.is_superuser or user_has_role_on_object(user, catalog, min_level=5)
-        is_catalog_wide_curator = is_admin or user_can_curate(user, catalog)
-        is_curator = is_catalog_wide_curator or user_can_curate_any_scope(user, catalog)
+        # Deliberately NOT admin-inclusive: this must reflect an actual Curator
+        # grant so the Curate button (shown alongside, not instead of, admin's
+        # controls) only appears for genuine curators, not every admin.
+        is_catalog_wide_curator = user_can_curate(user, catalog)
+        is_curator = is_admin or is_catalog_wide_curator or user_can_curate_any_scope(user, catalog)
         is_viewer_only = not is_admin and not is_curator
 
         curation_status_by_item_id = dict(
@@ -145,7 +148,7 @@ class CatalogDetailView(LoginRequiredMixin, View):
             'ungrouped_items': ungrouped_items,
             'ungrouped_can_curate': ungrouped_can_curate,
             'curation_status_by_item_id': curation_status_by_item_id,
-            'record_log_entries': build_catalog_record_log_entries(catalog),
+            'record_info': build_catalog_record_info(catalog),
         }
         if is_admin or ungrouped_can_curate:
             ungrouped_scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first()

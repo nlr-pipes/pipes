@@ -2,7 +2,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views import View
 
 from pipes.access.utils import collaborators_context
-from pipes.catalog.helpers.utils import build_record_log_entries, get_user_role_on_catalog_item, get_visible_catalog_items
+from pipes.catalog.helpers.utils import build_catalog_item_record_info, get_user_role_on_catalog_item, get_visible_catalog_items
 from pipes.family.helpers.metadata_display import build_metadata_sections, build_team_contact_sections
 from pipes.family.utils import get_catalog_schema_class, get_kind_label
 
@@ -88,7 +88,7 @@ class CatalogModelDetailView(View):
                 revoke_url_name='entity_access_group_revoke',
             ))
             source_configs = entity.configs.filter(context_kind='catalog_model').order_by('-created_at')
-            ctx['record_log_entries'] = build_record_log_entries(
+            ctx['record_info'] = build_catalog_item_record_info(
                 entry, source_configs, config_url_name='mycatalog_model_config_record_update',
                 user=request.user,
             )

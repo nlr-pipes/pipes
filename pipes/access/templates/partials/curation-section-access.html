@@ -155,11 +155,12 @@
 <script>
 if (!window._curationAccessCloseBound) {
   window._curationAccessCloseBound = true;
-  // The swapped panel (#section-access-<key>) is a sibling of its "Create"/"Attach"
+  // The swapped panel (#section-access-<key>) is a sibling of its "Create"/"Attach"/"Detach"
   // modals, not a descendant, so this listens on the document (where the event always
-  // bubbles to) and closes whichever of those modals is currently open.
+  // bubbles to) and closes whichever of those modals is currently open. HX-Trigger fires
+  // this same event on a successful detach too, not just create/attach.
   document.body.addEventListener('collaboratorGranted', function () {
-    document.querySelectorAll('.modal.show[id^="createGroupModal-"], .modal.show[id^="attachGroupModal-"]')
+    document.querySelectorAll('.modal.show[id^="createGroupModal-"], .modal.show[id^="attachGroupModal-"], .modal.show[id^="detachGroupModal-"]')
       .forEach(function (modal) {
         document.activeElement?.blur();
         bootstrap.Modal.getInstance(modal)?.hide();

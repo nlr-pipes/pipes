@@ -556,25 +556,28 @@ def render_catalog_group_collaborators(request, catalog_group, error=None, templ
     )
 
 
-def build_record_log_entries(entry, source_configs, config_url_name=None, user=None):
-    """Build the catalog item detail page's "Record Logs" card entries,
-    in the same `asctime - message` shape Python's own `logging.Formatter`
-    produces (level omitted — every entry here is informational), so each
-    row reads like a standard log line rather than a hand-styled key/value
-    pair.
+def build_catalog_item_record_info(item, source_configs, config_url_name=None, user=None):
+    """Build the shared "Record Logs" card data for a CatalogItem, used
+    identically by CatalogModelDetailView, CatalogDatasetDetailView, and
+    CatalogItemCurateView (via partials/record-logs.html) — one method and
+    one rendering so all three pages show the same record history for an
+    item, in plain label/value form rather than a log line.
 
-    One entry for creation, one entry per source ConfigRecord that
-    ingested this entity (replaces the old standalone "Sources" card),
-    and one entry for the latest metadata update — ordered oldest first,
-    the way a real log reads top-to-bottom.
+    Returns a dict with up to four keys, each present only when that event
+    actually happened on this item ("log records if have"):
+      - 'ingested': a list of {name, name_url, format, actor, timestamp},
+        one per source ConfigRecord that ingested this entity.
+      - 'created': {actor, timestamp} — always present (CatalogItem.created_at
+        is auto_now_add).
+      - 'updated': {actor, timestamp} — from the entity version's latest save.
+      - 'published': {actor, timestamp} — from CatalogItem.approved_public's
+        most recent approval (global to the item, not per-catalog, ADR 0023).
 
-    A source entry carries `name`/`name_url` separately from `message` so
-    the template can link only the record's name, not the whole log line.
-    `name_url` is only set when `user` actually holds a role (any level,
-    i.e. at least Viewer) on that ConfigRecord — the same minimum
+    A source's `name_url` is only set when `user` actually holds a role (any
+    level, i.e. at least Viewer) on that ConfigRecord — the same minimum
     `ConfigRecordUpdateView.get` itself requires to view the record's raw
-    content — so a user without access to that config's TOML/JSON/YAML
-    sees the name as plain text instead of a dead or forbidden link.
+    content — so a user without access to that config's TOML/JSON/YAML sees
+    the name as plain text instead of a dead or forbidden link.
     """
     from django.urls import reverse
 
@@ -582,65 +585,59 @@ def build_record_log_entries(entry, source_configs, config_url_name=None, user=N
 
     def _actor(actor_user):
         if actor_user is None:
-            return 'unknown user'
+            return None
         return actor_user.get_full_name() or actor_user.email
 
-    entries = []
+    info = {}
 
-    if entry.created_at:
-        entries.append({
-            'timestamp': entry.created_at,
-            'message': f'Created by {_actor(entry.created_by)}',
-        })
-
+    sources = []
     for cfg in source_configs:
         name_url = None
         if config_url_name and user is not None and (
             getattr(user, 'is_superuser', False) or user_has_role_on_object(user, cfg, min_level=1)
         ):
             name_url = reverse(config_url_name, kwargs={'pk': cfg.pk}) + f'?kind={cfg.context_kind}'
-        entries.append({
-            'timestamp': cfg.created_at,
-            'message_prefix': 'Ingested from source "',
+        sources.append({
             'name': cfg.name,
             'name_url': name_url,
-            'message_suffix': f'" ({cfg.format})',
+            'format': cfg.format,
+            'actor': _actor(cfg.created_by),
+            'timestamp': cfg.created_at,
         })
+    if sources:
+        info['ingested'] = sources
 
-    ev = entry.entity_version
+    if item.created_at:
+        info['created'] = {'actor': _actor(item.created_by), 'timestamp': item.created_at}
+
+    ev = item.entity_version
     if ev.updated_at:
-        entries.append({
-            'timestamp': ev.updated_at,
-            'message': f'Updated by {_actor(ev.updated_by)}',
-        })
+        info['updated'] = {'actor': _actor(ev.updated_by), 'timestamp': ev.updated_at}
 
-    entries.sort(key=lambda e: e['timestamp'])
-    return entries
+    if item.published_at:
+        info['published'] = {'actor': _actor(item.published_by), 'timestamp': item.published_at}
+
+    return info
 
 
-def build_catalog_record_log_entries(catalog):
-    """Build the catalog Manage page's "Record Logs" card entries, in the
-    same `timestamp - message` shape as build_record_log_entries — a
-    Catalog has no source ConfigRecords of its own, just creation and the
-    latest update, ordered oldest first."""
+def build_catalog_record_info(catalog):
+    """Build the catalog Manage page's "Record Logs" card data (for the
+    Catalog object itself, not a CatalogItem), in the same {created, updated,
+    ...} shape as build_catalog_item_record_info so both pages can render
+    with the same partials/record-logs.html. A Catalog has no source
+    ConfigRecords or publication state of its own, just creation and the
+    latest update."""
     def _actor(user):
         if user is None:
-            return 'unknown user'
+            return None
         return user.get_full_name() or user.email
 
-    entries = []
+    info = {}
 
     if catalog.created_at:
-        entries.append({
-            'timestamp': catalog.created_at,
-            'message': f'Created by {_actor(catalog.created_by)}',
-        })
+        info['created'] = {'actor': _actor(catalog.created_by), 'timestamp': catalog.created_at}
 
     if catalog.updated_at:
-        entries.append({
-            'timestamp': catalog.updated_at,
-            'message': f'Updated by {_actor(catalog.updated_by)}',
-        })
+        info['updated'] = {'actor': _actor(catalog.updated_by), 'timestamp': catalog.updated_at}
 
-    entries.sort(key=lambda e: e['timestamp'])
-    return entries
+    return info

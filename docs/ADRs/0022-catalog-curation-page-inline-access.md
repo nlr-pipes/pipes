@@ -1,7 +1,7 @@
 # ADR 0022 — Inline Per-Section Access Area on the Catalog Manage Page, and the Ungrouped Binding Scope
 
 **Date:** 2026-11-01
-**Updated:** 2026-11-01, 2026-11-02, 2026-11-09
+**Updated:** 2026-11-01, 2026-11-02, 2026-11-09, 2026-11-10
 **Status:** Accepted
 
 ---
@@ -253,14 +253,19 @@ item sits in), a curator scoped to exactly one `CatalogGroup` sees that group's 
 items directly on the Manage page, which a curator reasonably lands on first and which
 links to the curate action.
 
-Both views resolve visibility **per section**: `is_catalog_wide_curator` (Admin or a
-catalog-wide `user_can_curate`) sees every item regardless of status, same as before; for
-each `CatalogGroup`, `group_can_see_uncurated` is `is_catalog_wide_curator or
-user_can_curate_group(user, group)` — a group-scoped curator sees their own group's items
-regardless of status, but another group's items only if curated; the Ungrouped section
-applies the same pattern via `user_can_curate_ungrouped`. This mirrors
-`CatalogDetailView`'s own per-section `can_curate` gating, just applied to item
-visibility instead of to whether the section's access area is shown.
+Both views resolve visibility **per section**: `is_catalog_wide_curator` — on its own just
+a catalog-wide `user_can_curate` grant, deliberately **not** admin-inclusive (admin
+inclusion lives separately in `is_curator = is_admin or is_catalog_wide_curator or
+user_can_curate_any_scope(...)`, so the Curate button and other curator-only affordances
+reflect a genuine Curator grant rather than every Admin) — sees every item regardless of
+status, same as before, since every call site that uses it for item-visibility purposes
+(`can_curate`, `group_can_see_uncurated`, `ungrouped_can_curate`) is itself OR'd against
+`is_admin` separately; for each `CatalogGroup`, `group_can_see_uncurated` is
+`is_catalog_wide_curator or user_can_curate_group(user, group)` — a group-scoped curator
+sees their own group's items regardless of status, but another group's items only if
+curated; the Ungrouped section applies the same pattern via `user_can_curate_ungrouped`.
+This mirrors `CatalogDetailView`'s own per-section `can_curate` gating, just applied to
+item visibility instead of to whether the section's access area is shown.
 
 ### 7. Item detail pages admit a Curator, not only Admin, to an uncurated item
 

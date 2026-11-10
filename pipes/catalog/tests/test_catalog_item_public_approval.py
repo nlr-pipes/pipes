@@ -72,6 +72,7 @@ class CatalogItemCurateViewPublicApprovalTest(TestCase):
         self.client.post(self.url, self._base_post(**{
             'status': 'curated',
             'approved_public': '1',
+            'agree_publication_disclaimer': '1',
         }))
 
         curation_item = CatalogCurationItem.objects.get(catalog=self.catalog, item=self.item)
@@ -88,6 +89,7 @@ class CatalogItemCurateViewPublicApprovalTest(TestCase):
         response = self.client.post(self.url, self._base_post(**{
             'status': 'in_curation',
             'approved_public': '1',
+            'agree_publication_disclaimer': '1',
         }))
         self.assertEqual(response.status_code, 302)
 
@@ -120,6 +122,7 @@ class CatalogItemCurateViewPublicApprovalTest(TestCase):
         self.client.post(self.url, self._base_post(**{
             'status': 'curated',
             'approved_public': '1',
+            'agree_publication_disclaimer': '1',
         }))
         self.item.refresh_from_db()
         self.assertTrue(self.item.approved_public)
@@ -129,6 +132,7 @@ class CatalogItemCurateViewPublicApprovalTest(TestCase):
         response = self.client.post(self.url, self._base_post(**{
             'status': 'in_curation',
             'approved_public': '1',
+            'agree_publication_disclaimer': '1',
         }))
         self.assertEqual(response.status_code, 302)
         curation_item = CatalogCurationItem.objects.get(catalog=self.catalog, item=self.item)
@@ -143,6 +147,7 @@ class CatalogItemCurateViewPublicApprovalTest(TestCase):
         self.client.post(self.url, self._base_post(**{
             'status': 'curated',
             'approved_public': '1',
+            'agree_publication_disclaimer': '1',
         }))
         self.client.post(self.url, self._base_post(status='in_curation'))
         self.item.refresh_from_db()
@@ -151,6 +156,7 @@ class CatalogItemCurateViewPublicApprovalTest(TestCase):
         self.client.post(self.url, self._base_post(**{
             'status': 'curated',
             'approved_public': '1',
+            'agree_publication_disclaimer': '1',
         }))
         self.item.refresh_from_db()
         self.assertTrue(self.item.approved_public)
@@ -167,6 +173,7 @@ class CatalogItemCurateViewPublicApprovalTest(TestCase):
         response = self.client.post(self.url, self._base_post(**{
             'status': 'curated',
             'approved_public': '1',
+            'agree_publication_disclaimer': '1',
         }), follow=True)
         self.assertRedirects(response, reverse('catalog_detail', kwargs={'pk': self.catalog.pk}))
         messages = [str(m) for m in response.context['messages']]

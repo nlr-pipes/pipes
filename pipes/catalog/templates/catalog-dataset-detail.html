@@ -253,14 +253,7 @@
           <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Logs</h6>
         </div>
         <div class="card-body">
-          <div class="small" style="font-family:var(--bs-font-monospace);">
-            {% for log in record_log_entries %}
-            <div class="mb-3">
-              &bull; <span class="text-muted">{{ log.timestamp|date:"Y-m-d H:i:s" }}</span> -
-              {% if log.name %}{{ log.message_prefix }}{% if log.name_url %}<a href="{{ log.name_url }}">{{ log.name }}</a>{% else %}{{ log.name }}{% endif %}{{ log.message_suffix }}{% else %}{{ log.message }}{% endif %}
-            </div>
-            {% endfor %}
-          </div>
+          {% include "partials/record-logs.html" %}
         </div>
       </div>
 
