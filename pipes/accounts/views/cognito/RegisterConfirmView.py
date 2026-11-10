@@ -10,6 +10,7 @@ from django.shortcuts import redirect
 from django.urls import reverse, reverse_lazy
 from django.views.generic.edit import FormView
 
+from pipes.access.helpers.invitations import apply_invitations_for_user
 from pipes.accounts.forms import CognitoConfirmationCodeForm
 from pipes.accounts.models import Organization, UserProfile
 
@@ -82,6 +83,8 @@ class CognitoRegisterConfirmView(FormView):
                 defaults={"name": org_name},
             )
             UserProfile.objects.create(user=user, organization=org)
+
+        apply_invitations_for_user(user)
 
         del self.request.session[_PENDING_KEY]
         logger.info("User %s confirmed and provisioned via CognitoRegisterConfirmView", email)
