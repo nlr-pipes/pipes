@@ -88,4 +88,5 @@ class CognitoRegisterView(FormView):
         context = super().get_context_data(**kwargs)
         context["left_sidebar_hidden"] = True
         context["right_sidebar_hidden"] = True
+        context["invite_prefill_active"] = bool(self.request.session.get(_INVITE_PREFILL_KEY))
         return context

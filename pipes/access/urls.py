@@ -1,5 +1,6 @@
 from django.contrib.auth.decorators import login_required
 from django.urls import path
+from django.views.decorators.http import require_POST
 
 from .views import (
     AccessRoleListView,
@@ -27,41 +28,49 @@ def _remove_member(request, pk, uid):
 
 
 @login_required
+@require_POST
 def _invite_create(request, pk):
     return _AGDetail().post_invite(request, pk)
 
 
 @login_required
+@require_POST
 def _invite_send(request, pk, invitation_pk):
     return _AGDetail().post_invite_send(request, pk, invitation_pk)
 
 
 @login_required
+@require_POST
 def _invite_revoke(request, pk, invitation_pk):
     return _AGDetail().post_invite_revoke(request, pk, invitation_pk)
 
 
 @login_required
+@require_POST
 def _invite_update(request, pk, invitation_pk):
     return _AGDetail().post_invite_update(request, pk, invitation_pk)
 
 
 @login_required
+@require_POST
 def _global_invite_create(request):
     return _AILView().post_invite(request)
 
 
 @login_required
+@require_POST
 def _global_invite_send(request, invitation_pk):
     return _AILView().post_invite_send(request, invitation_pk)
 
 
 @login_required
+@require_POST
 def _global_invite_revoke(request, invitation_pk):
     return _AILView().post_invite_revoke(request, invitation_pk)
 
 
 @login_required
+@require_POST
 def _global_invite_update(request, invitation_pk):
     return _AILView().post_invite_update(request, invitation_pk)
 

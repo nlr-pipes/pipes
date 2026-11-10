@@ -46,6 +46,9 @@ class AccessInvitationListView(LoginRequiredMixin, View):
         email = request.POST.get('email', '').strip()
         group_id = request.POST.get('group_id')
         role_id = request.POST.get('role_id')
+        first_name = request.POST.get('first_name', '').strip()
+        last_name = request.POST.get('last_name', '').strip()
+        organization = request.POST.get('organization', '').strip()
         invite_error = None
         if not email:
             invite_error = 'An email address is required.'
@@ -65,6 +68,7 @@ class AccessInvitationListView(LoginRequiredMixin, View):
             if invite_error is None:
                 _invitation, invite_error = create_or_update_invitation(
                     email, group=group, role=role, invited_by=request.user,
+                    first_name=first_name, last_name=last_name, organization=organization,
                 )
         if invite_error:
             messages.error(request, invite_error)
@@ -76,17 +80,24 @@ class AccessInvitationListView(LoginRequiredMixin, View):
         if not request.user.is_superuser:
             return HttpResponseForbidden()
         invitation = get_object_or_404(AccessInvitation, pk=invitation_pk)
-        send_invitation(invitation)
-        send_invitation_email(request, invitation)
-        messages.success(request, f'Invitation sent to {invitation.email}.')
+        invite_error = send_invitation(invitation)
+        if invite_error:
+            messages.error(request, invite_error)
+        elif not send_invitation_email(request, invitation):
+            messages.error(request, 'Invitation created, but the email failed to send — try resending')
+        else:
+            messages.success(request, f'Invitation sent to {invitation.email}.')
         return redirect(self._list_url())
 
     def post_invite_revoke(self, request, invitation_pk):
         if not request.user.is_superuser:
             return HttpResponseForbidden()
         invitation = get_object_or_404(AccessInvitation, pk=invitation_pk)
-        revoke_invitation(invitation)
-        messages.success(request, f'Invitation to {invitation.email} revoked.')
+        invite_error = revoke_invitation(invitation)
+        if invite_error:
+            messages.error(request, invite_error)
+        else:
+            messages.success(request, f'Invitation to {invitation.email} revoked.')
         return redirect(self._list_url())
 
     def post_invite_update(self, request, invitation_pk):

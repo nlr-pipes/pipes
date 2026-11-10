@@ -54,18 +54,27 @@ def effective_status(invitation):
 
 
 def send_invitation(invitation):
-    """Mark `invitation` as sent: new token, fresh clock, SENT status. Does not send email."""
+    """Mark `invitation` as sent: new token, fresh clock, SENT status. Does not send email.
+
+    Returns an error string, or None on success.
+    """
+    if effective_status(invitation) not in (AccessInvitation.PENDING, AccessInvitation.SENT, AccessInvitation.EXPIRED):
+        return 'This invitation can no longer be sent.'
     invitation.token = secrets.token_urlsafe(32)
     invitation.sent_at = timezone.now()
     invitation.expires_at = invitation.sent_at + timedelta(days=14)
     invitation.status = AccessInvitation.SENT
     invitation.save()
+    return None
 
 
 def revoke_invitation(invitation):
-    """Mark `invitation` as revoked."""
+    """Mark `invitation` as revoked. Returns an error string, or None on success."""
+    if effective_status(invitation) not in (AccessInvitation.PENDING, AccessInvitation.SENT):
+        return 'This invitation can no longer be revoked.'
     invitation.status = AccessInvitation.REVOKED
     invitation.save()
+    return None
 
 
 def update_invitation(invitation, *, group=None, role=None):

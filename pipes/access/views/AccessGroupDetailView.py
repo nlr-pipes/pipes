@@ -94,6 +94,9 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
             return HttpResponseForbidden()
         email = request.POST.get('email', '').strip()
         role_id = request.POST.get('role_id')
+        first_name = request.POST.get('first_name', '').strip()
+        last_name = request.POST.get('last_name', '').strip()
+        organization = request.POST.get('organization', '').strip()
         invite_error = None
         if not email:
             invite_error = 'An email address is required.'
@@ -107,6 +110,7 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
             if invite_error is None:
                 invitation, invite_error = create_or_update_invitation(
                     email, group=group, role=role, invited_by=request.user,
+                    first_name=first_name, last_name=last_name, organization=organization,
                 )
         ctx = self._base_ctx(request, group, level)
         if invite_error:
@@ -120,9 +124,12 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
         if level < 5:
             return HttpResponseForbidden()
         invitation = get_object_or_404(AccessInvitation, pk=invitation_pk, group=group)
-        send_invitation(invitation)
-        send_invitation_email(request, invitation)
+        invite_error = send_invitation(invitation)
+        if invite_error is None and not send_invitation_email(request, invitation):
+            invite_error = 'Invitation created, but the email failed to send — try resending'
         ctx = self._base_ctx(request, group, level)
+        if invite_error:
+            ctx['invite_error'] = invite_error
         if request.headers.get('HX-Request'):
             return render(request, 'partials/group-invitations-panel.html', ctx)
         return render(request, 'access-group-detail.html', ctx)
@@ -132,8 +139,10 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
         if level < 5:
             return HttpResponseForbidden()
         invitation = get_object_or_404(AccessInvitation, pk=invitation_pk, group=group)
-        revoke_invitation(invitation)
+        invite_error = revoke_invitation(invitation)
         ctx = self._base_ctx(request, group, level)
+        if invite_error:
+            ctx['invite_error'] = invite_error
         if request.headers.get('HX-Request'):
             return render(request, 'partials/group-invitations-panel.html', ctx)
         return render(request, 'access-group-detail.html', ctx)

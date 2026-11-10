@@ -84,9 +84,27 @@ class SendResendRevokeTest(TestCase):
         self.assertNotEqual(self.inv.token, old_token)
 
     def test_revoke_sets_status(self):
-        revoke_invitation(self.inv)
+        err = revoke_invitation(self.inv)
+        self.assertIsNone(err)
         self.inv.refresh_from_db()
         self.assertEqual(self.inv.status, AccessInvitation.REVOKED)
+
+    def test_send_rejects_revoked_invitation(self):
+        self.inv.status = AccessInvitation.REVOKED
+        self.inv.save()
+        err = send_invitation(self.inv)
+        self.assertIsNotNone(err)
+        self.inv.refresh_from_db()
+        self.assertEqual(self.inv.status, AccessInvitation.REVOKED)
+
+    def test_revoke_rejects_accepted_invitation(self):
+        self.inv.status = AccessInvitation.ACCEPTED
+        self.inv.accepted_at = timezone.now()
+        self.inv.save()
+        err = revoke_invitation(self.inv)
+        self.assertIsNotNone(err)
+        self.inv.refresh_from_db()
+        self.assertEqual(self.inv.status, AccessInvitation.ACCEPTED)
 
 
 class UpdateInvitationTest(TestCase):

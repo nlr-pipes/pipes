@@ -53,7 +53,7 @@
             {% if invitation.effective_status == 'pending' or invitation.effective_status == 'sent' %}
             <form method="post" action="{% url 'access_invitation_update' invitation.pk %}" class="d-flex gap-1">
               {% csrf_token %}
-              <select name="group_id" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+              <select name="group_id" class="form-select form-select-sm" style="width:auto;">
                 <option value="">— No group —</option>
                 {% for group in groups %}
                 <option value="{{ group.pk }}" {% if group.pk == invitation.group.pk %}selected{% endif %}>
@@ -61,7 +61,7 @@
                 </option>
                 {% endfor %}
               </select>
-              <select name="role_id" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+              <select name="role_id" class="form-select form-select-sm" style="width:auto;">
                 <option value="">— No role —</option>
                 {% for role in roles %}
                 <option value="{{ role.pk }}" {% if role.pk == invitation.role.pk %}selected{% endif %}>
@@ -69,6 +69,9 @@
                 </option>
                 {% endfor %}
               </select>
+              <button type="submit" class="btn btn-sm btn-outline-secondary" title="Save">
+                <i class="fa-solid fa-check fa-sm"></i>
+              </button>
             </form>
             {% else %}
             {% if invitation.group %}{{ invitation.group.name }}{% else %}<span class="text-muted">—</span>{% endif %}
@@ -133,6 +136,9 @@
     <form method="post" action="{% url 'access_invitation_create' %}" class="d-flex gap-2 align-items-start flex-wrap">
       {% csrf_token %}
       <input type="email" class="form-control form-control-sm" style="width:260px;" name="email" placeholder="Email address" required>
+      <input type="text" class="form-control form-control-sm" style="width:150px;" name="first_name" placeholder="First name (optional)">
+      <input type="text" class="form-control form-control-sm" style="width:150px;" name="last_name" placeholder="Last name (optional)">
+      <input type="text" class="form-control form-control-sm" style="width:180px;" name="organization" placeholder="Organization (optional)">
       <select name="group_id" class="form-select form-select-sm" style="width:auto;" x-model="groupId">
         <option value="">— No group (bare invitation) —</option>
         {% for group in groups %}

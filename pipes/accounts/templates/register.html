@@ -42,7 +42,8 @@
               <div class="mb-3">
                 <label for="id_email" class="form-label">Email <span class="text-danger">*</span></label>
                 <input type="email" class="form-control{% if form.email.errors %} is-invalid{% endif %}"
-                       id="id_email" name="email" autocomplete="off" readonly onfocus="this.removeAttribute('readonly');"
+                       id="id_email" name="email" autocomplete="off" readonly
+                       {% if not invite_prefill_active %}onfocus="this.removeAttribute('readonly');"{% endif %}
                        value="{{ form.email.value|default_if_none:'' }}" required maxlength="150" />
                 {% if form.email.errors %}
                   <div class="invalid-feedback">{{ form.email.errors|join:" " }}</div>

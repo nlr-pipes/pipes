@@ -100,6 +100,9 @@
         class="d-flex gap-2 align-items-start flex-wrap">
     {% csrf_token %}
     <input type="email" class="form-control form-control-sm" style="width:260px;" name="email" placeholder="Email address" required>
+    <input type="text" class="form-control form-control-sm" style="width:150px;" name="first_name" placeholder="First name (optional)">
+    <input type="text" class="form-control form-control-sm" style="width:150px;" name="last_name" placeholder="Last name (optional)">
+    <input type="text" class="form-control form-control-sm" style="width:180px;" name="organization" placeholder="Organization (optional)">
     <select name="role_id" class="form-select form-select-sm" style="width:auto;">
       {% for role in invite_roles %}
       <option value="{{ role.pk }}">{{ role.name }}</option>
