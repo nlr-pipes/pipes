@@ -1083,6 +1083,37 @@ class CognitoRegisterViewTest(TestCase):
         )
         mock_cognito.sign_up.assert_not_called()
 
+    def test_get_register_page_prefills_from_invite_session(self):
+        AccessInvitation.objects.create(
+            email="invitee@example.com",
+            first_name="Ivy",
+            last_name="Vite",
+            organization="Invitee Org",
+            token="cognito-prefill-tok",
+        )
+        self.client.get(reverse("account_invite_landing", args=["cognito-prefill-tok"]))
+
+        response = self.client.get(reverse("account_register"))
+
+        self.assertEqual(response.context["form"].initial["email"], "invitee@example.com")
+        self.assertEqual(response.context["form"].initial["first_name"], "Ivy")
+        self.assertEqual(response.context["form"].initial["last_name"], "Vite")
+        self.assertEqual(response.context["form"].initial["organization"], "Invitee Org")
+
+    @patch("pipes.accounts.views.cognito.RegisterView.boto3.client")
+    def test_valid_registration_pops_invite_prefill_from_session(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.sign_up.return_value = {}
+
+        session = self.client.session
+        session["_invite_prefill"] = {"email": "newuser@example.com"}
+        session.save()
+
+        self.client.post(reverse("account_register"), self._valid_post_data())
+
+        self.assertNotIn("_invite_prefill", self.client.session)
+
 
 @patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "COGNITO"})
 @override_settings(

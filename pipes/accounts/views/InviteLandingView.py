@@ -1,4 +1,5 @@
 from django.contrib.auth.models import User
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views import View
@@ -26,50 +27,50 @@ class InviteLandingView(View):
     - no matching user -> redirect to registration with session prefill
     """
 
-    def _resolve_invitation(self, token):
-        return AccessInvitation.objects.filter(token=token).first()
+    def _resolve(self, request, token):
+        """Resolve `token` against invitations and users.
+
+        Returns either a finished `HttpResponse` (invalid link, already-registered,
+        or the no-user prefill-and-redirect case), or the existing **inactive**
+        `User` row when the resend-activation case applies — letting `get`/`post`
+        each decide how to handle that one case differently.
+        """
+        invitation = AccessInvitation.objects.filter(token=token).first()
+        if invitation is None or effective_status(invitation) in _INVALID_STATUSES:
+            return render(request, "activation-invalid.html")
+
+        existing_user = User.objects.filter(email__iexact=invitation.email).first()
+        if existing_user is not None and existing_user.is_active:
+            return render(request, "invite-already-registered.html")
+
+        if existing_user is not None:
+            return existing_user
+
+        request.session[_INVITE_PREFILL_KEY] = {
+            "email": invitation.email,
+            "first_name": invitation.first_name,
+            "last_name": invitation.last_name,
+            "organization": invitation.organization,
+        }
+        return redirect(reverse("account_register"))
 
     def get(self, request, token, *args, **kwargs):
-        invitation = self._resolve_invitation(token)
-        if invitation is None or effective_status(invitation) in _INVALID_STATUSES:
-            return render(request, "activation-invalid.html")
+        result = self._resolve(request, token)
+        if isinstance(result, HttpResponse):
+            return result
 
-        existing_user = User.objects.filter(email__iexact=invitation.email).first()
-        if existing_user is not None and existing_user.is_active:
-            return render(request, "invite-already-registered.html")
-
-        if existing_user is not None:
-            return render(request, "invite-resend-activation.html", {"invited_user": existing_user})
-
-        request.session[_INVITE_PREFILL_KEY] = {
-            "email": invitation.email,
-            "first_name": invitation.first_name,
-            "last_name": invitation.last_name,
-            "organization": invitation.organization,
-        }
-        return redirect(reverse("account_register"))
+        existing_user = result
+        return render(request, "invite-resend-activation.html", {"invited_user": existing_user})
 
     def post(self, request, token, *args, **kwargs):
-        invitation = self._resolve_invitation(token)
-        if invitation is None or effective_status(invitation) in _INVALID_STATUSES:
-            return render(request, "activation-invalid.html")
+        result = self._resolve(request, token)
+        if isinstance(result, HttpResponse):
+            return result
 
-        existing_user = User.objects.filter(email__iexact=invitation.email).first()
-        if existing_user is not None and existing_user.is_active:
-            return render(request, "invite-already-registered.html")
-
-        if existing_user is not None:
-            send_activation_email(request, existing_user)
-            return render(
-                request,
-                "invite-resend-activation.html",
-                {"invited_user": existing_user, "sent": True},
-            )
-
-        request.session[_INVITE_PREFILL_KEY] = {
-            "email": invitation.email,
-            "first_name": invitation.first_name,
-            "last_name": invitation.last_name,
-            "organization": invitation.organization,
-        }
-        return redirect(reverse("account_register"))
+        existing_user = result
+        send_activation_email(request, existing_user)
+        return render(
+            request,
+            "invite-resend-activation.html",
+            {"invited_user": existing_user, "sent": True},
+        )
