@@ -17,8 +17,8 @@ class HomeView(TemplateView):
         return context
 
 
-class DatabaseTermsView(TemplateView):
-    template_name = "database-terms.html"
+class PlatformTermsView(TemplateView):
+    template_name = "platform-terms.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -29,6 +29,16 @@ class DatabaseTermsView(TemplateView):
 
 class AssistantTermsView(TemplateView):
     template_name = "assistant-terms.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['left_sidebar_hidden'] = True
+        context['right_sidebar_hidden'] = True
+        return context
+
+
+class PublicationDisclaimerView(TemplateView):
+    template_name = "publication-disclaimer.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

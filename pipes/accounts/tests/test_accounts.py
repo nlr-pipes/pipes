@@ -118,6 +118,7 @@ class RegistrationFormTest(TestCase):
             "organization": "NLR",
             "password1": "StrongPass1!",
             "password2": "StrongPass1!",
+            "agree_terms": True,
         }
 
     def test_valid_form_saves_inactive_user(self):
@@ -227,6 +228,7 @@ class RegisterViewTest(TestCase):
                 "organization": "NLR",
                 "password1": "StrongPass1!",
                 "password2": "StrongPass1!",
+                "agree_terms": True,
             },
         )
         self.assertRedirects(response, reverse("account_register_confirm"))
@@ -247,6 +249,7 @@ class RegisterViewTest(TestCase):
                 "organization": "NLR",
                 "password1": "StrongPass1!",
                 "password2": "StrongPass1!",
+                "agree_terms": True,
             },
         )
         self.assertEqual(response.status_code, 200)
@@ -438,11 +441,6 @@ class RegisterTemplateTest(TestCase):
             # The * span should appear somewhere before the input
             snippet = content[:label_pos]
             self.assertIn('*', snippet, f"No required indicator found for {field}")
-
-    def test_register_page_organization_placeholder_says_nlr(self):
-        response = self.client.get(reverse("account_register"))
-        self.assertContains(response, 'placeholder="e.g. NLR"')
-        self.assertNotContains(response, 'placeholder="e.g. NLR"')
 
     def test_login_page_shows_email_label_not_username(self):
         response = self.client.get(reverse("account_login"))
@@ -980,6 +978,7 @@ class CognitoRegisterViewTest(TestCase):
             "organization": "NLR",
             "password1": "StrongPass1!",
             "password2": "StrongPass1!",
+            "agree_terms": True,
         }
 
     def test_get_register_page_returns_200(self):

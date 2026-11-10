@@ -35,6 +35,7 @@ class CognitoRegisterView(FormView):
                     {"Name": "email", "Value": email},
                     {"Name": "given_name", "Value": first_name},
                     {"Name": "family_name", "Value": last_name},
+                    {"Name": "custom:organization", "Value": org_name},
                 ],
             )
             logger.info(

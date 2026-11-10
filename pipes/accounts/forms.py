@@ -14,6 +14,11 @@ class RegistrationForm(forms.Form):
     organization = forms.CharField(max_length=256, label="Organization")
     password1 = forms.CharField(widget=forms.PasswordInput, label="Password")
     password2 = forms.CharField(widget=forms.PasswordInput, label="Confirm password")
+    agree_terms = forms.BooleanField(
+        required=True,
+        label="I agree to the Platform Terms and AI Assistant Terms",
+        error_messages={"required": "You must agree to the terms before registering."},
+    )
 
     def clean_organization(self):
         return self.cleaned_data["organization"].strip()
