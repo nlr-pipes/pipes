@@ -487,6 +487,10 @@ def render_catalog_collaborators(request, catalog, error=None, template_name=Non
         'member_add_url_name': 'catalog_access_group_member_add',
         'member_remove_url_name': 'catalog_access_group_member_remove',
         'member_role_update_url_name': 'catalog_access_group_member_role_update',
+        'invite_create_url_name': 'catalog_access_group_invite_create',
+        'invite_send_url_name': 'catalog_access_group_invite_send',
+        'invite_revoke_url_name': 'catalog_access_group_invite_revoke',
+        'invite_update_url_name': 'catalog_access_group_invite_update',
     }
     if template_name:
         kwargs['template_name'] = template_name
@@ -519,6 +523,10 @@ def render_catalog_ungrouped_collaborators(request, catalog, error=None):
         member_add_url_name='catalog_ungrouped_access_group_member_add',
         member_remove_url_name='catalog_ungrouped_access_group_member_remove',
         member_role_update_url_name='catalog_ungrouped_access_group_member_role_update',
+        invite_create_url_name='catalog_ungrouped_access_group_invite_create',
+        invite_send_url_name='catalog_ungrouped_access_group_invite_send',
+        invite_revoke_url_name='catalog_ungrouped_access_group_invite_revoke',
+        invite_update_url_name='catalog_ungrouped_access_group_invite_update',
         is_admin_override=is_admin,
         url_pk_override=catalog.pk,
         template_name='partials/curation-section-access.html',
@@ -546,6 +554,10 @@ def render_catalog_group_collaborators(request, catalog_group, error=None, templ
         'member_add_url_name': 'catalog_group_access_group_member_add',
         'member_remove_url_name': 'catalog_group_access_group_member_remove',
         'member_role_update_url_name': 'catalog_group_access_group_member_role_update',
+        'invite_create_url_name': 'catalog_group_access_group_invite_create',
+        'invite_send_url_name': 'catalog_group_access_group_invite_send',
+        'invite_revoke_url_name': 'catalog_group_access_group_invite_revoke',
+        'invite_update_url_name': 'catalog_group_access_group_invite_update',
         'is_admin_override': is_admin,
     }
     if template_name:

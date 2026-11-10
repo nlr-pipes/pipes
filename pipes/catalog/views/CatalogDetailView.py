@@ -110,6 +110,10 @@ class CatalogDetailView(LoginRequiredMixin, View):
                     member_add_url_name='catalog_group_access_group_member_add',
                     member_remove_url_name='catalog_group_access_group_member_remove',
                     member_role_update_url_name='catalog_group_access_group_member_role_update',
+                    invite_create_url_name='catalog_group_access_group_invite_create',
+                    invite_send_url_name='catalog_group_access_group_invite_send',
+                    invite_revoke_url_name='catalog_group_access_group_invite_revoke',
+                    invite_update_url_name='catalog_group_access_group_invite_update',
                 )
                 gw['access']['is_admin'] = is_admin
                 gw['access']['notify_preview_url'] = reverse(
@@ -160,6 +164,10 @@ class CatalogDetailView(LoginRequiredMixin, View):
                 member_add_url_name='catalog_ungrouped_access_group_member_add',
                 member_remove_url_name='catalog_ungrouped_access_group_member_remove',
                 member_role_update_url_name='catalog_ungrouped_access_group_member_role_update',
+                invite_create_url_name='catalog_ungrouped_access_group_invite_create',
+                invite_send_url_name='catalog_ungrouped_access_group_invite_send',
+                invite_revoke_url_name='catalog_ungrouped_access_group_invite_revoke',
+                invite_update_url_name='catalog_ungrouped_access_group_invite_update',
                 url_pk_override=catalog.pk,
             )
             ctx['ungrouped_access']['is_admin'] = is_admin
@@ -185,6 +193,10 @@ class CatalogDetailView(LoginRequiredMixin, View):
             member_add_url_name='catalog_access_group_member_add',
             member_remove_url_name='catalog_access_group_member_remove',
             member_role_update_url_name='catalog_access_group_member_role_update',
+            invite_create_url_name='catalog_access_group_invite_create',
+            invite_send_url_name='catalog_access_group_invite_send',
+            invite_revoke_url_name='catalog_access_group_invite_revoke',
+            invite_update_url_name='catalog_access_group_invite_update',
         ))
         ctx.update(_catalog_comments_context(catalog, request.user))
         return render(request, 'catalog-detail.html', ctx)

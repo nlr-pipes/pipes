@@ -18,7 +18,7 @@
         </button>
         {% endif %}
       </div>
-      {% include "partials/group-membership-panel.html" with group=binding.group members=binding.members roles=roles member_add_url=binding.member_add_url is_admin=is_admin render_mode="inline" %}
+      {% include "partials/group-membership-panel.html" with group=binding.group members=binding.members roles=roles member_add_url=binding.member_add_url is_admin=is_admin render_mode="inline" invitations=binding.invitations invite_create_url=binding.invite_create_url invite_error=invite_error %}
     </div>
     {% endfor %}
   {% else %}

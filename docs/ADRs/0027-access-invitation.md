@@ -1,6 +1,7 @@
 # ADR 0027 — Access Invitation
 
 **Date:** 2026-11-10
+**Updated:** 2026-11-10
 **Status:** Accepted
 
 ---
@@ -52,13 +53,34 @@ verification"). `AccessInvitation` stays a fully separate record until the
 invitee completes registration through the existing flow for whichever
 backend is active; resolution happens by matching email afterward (§4).
 
-### 2. Two creation entry points, with different authorization scopes
+### 2. Three creation entry points, with different authorization scopes
 
-- **A group's Collaborators panel** gets a new "Invitations" section beside
+- **A group's Collaborators panel** (`AccessGroupDetailView`,
+  `access-group-detail.html`) gets a new "Invitations" section beside
   the existing active-user picker (`group-membership-panel.html`,
   `post_add_member`), unchanged. An admin (`level >= 5` on that group, the
   same gate `post_add_member` already uses) who can't find an active user
   by email can invite that email instead, with a required role.
+- **A Catalog/CatalogGroup/CatalogUngroupedScope's Collaborators panel**
+  (the catalog Manage page, `catalog-detail.html`, rendered via
+  `partials/curation-section-access.html`) gets the same "Invitations"
+  section, rendered inline beneath each bound group's membership table —
+  reusing `partials/group-membership-panel.html`'s invitation block, since
+  that catalog-side panel already includes that same partial for member
+  management. Unlike the plain group panel, this entry point is gated on
+  **catalog resource-admin** (`min_level=5` on the Catalog, or the parent
+  Catalog for a CatalogGroup/CatalogUngroupedScope) — not group-internal
+  Admin — matching the existing `CatalogCollaboratorMemberView`/
+  `CatalogGroupCollaboratorMemberView`/`CatalogUngroupedCollaboratorMemberView`
+  permission model (ADR 0021): a Catalog Admin can invite into any group
+  bound to that catalog, even one they don't themselves belong to, subject
+  to the same `user_is_admin_on_every_binding` escalation guard those views
+  already enforce. New sibling views —
+  `CatalogCollaboratorInvitationView`/`CatalogGroupCollaboratorInvitationView`/
+  `CatalogUngroupedCollaboratorInvitationView` — provide
+  create/send/revoke/update actions mirroring their `*MemberView`
+  counterparts' structure exactly, delegating to the same
+  `pipes/access/helpers/invitations.py` functions used everywhere else.
 - **A new global Invitation List view** (`AccessInvitationListView`,
   `/access/invitations/`) is **superuser-only**. It lists every invitation
   in the system and is the only place a **bare** (no-group) invitation can
@@ -84,11 +106,12 @@ insensitive, since `email` is normalized to lowercase on every write.
 Creating an invitation never sends email automatically. A separate "Send"
 action generates the token, sets `expires_at = now + 14 days`, and emails
 the invitee a registration link; status moves `pending → sent`. "Resend" is
-the same action, available on `sent` (re-sends the link, same token and
-expiry) and `expired` invitations (regenerates the token and resets the
-14-day clock, moving back to `sent`). Expiry is computed lazily from
-`expires_at` wherever an invitation's effective status is needed — no
-scheduled task flips the stored `status` on a timer.
+the same action and behaves identically regardless of starting status
+(`sent` or `expired`): it always regenerates the token and resets the
+14-day clock from now, moving (or keeping) status at `sent` — so only the
+most recently emailed link for an invitation is ever valid. Expiry is
+computed lazily from `expires_at` wherever an invitation's effective status
+is needed — no scheduled task flips the stored `status` on a timer.
 
 Role (and, from the global list, group) can be edited on any
 `pending`/`sent` invitation. The invitation email itself never states the
@@ -153,10 +176,11 @@ on everywhere else to prevent duplicate accounts.
 
 | Action | Who |
 |---|---|
-| Invite to a specific group | Resource-admin on that group (`level >= 5`) |
+| Invite to a specific group, from that group's own Collaborators panel | Resource-admin on that group (`level >= 5`) |
+| Invite into a group bound to a Catalog/CatalogGroup/CatalogUngroupedScope, from the catalog Manage page | Catalog resource-admin (`level >= 5` on the Catalog, or its parent for a CatalogGroup/CatalogUngroupedScope) — not group-internal Admin, matching ADR 0021's existing member-management gate |
 | Invite with no group (bare) | Superuser only |
 | View a group's own invitations | Anyone who can view the group's Collaborators panel today |
-| Send / resend / revoke / edit role on a group invitation | Resource-admin on that group |
+| Send / resend / revoke / edit role on a group invitation | Same admin scope as creating it for that entry point |
 | View / send / resend / revoke / edit (incl. attach/change group) on any invitation | Superuser, via the global list |
 | Accept (register) | The invitee, via the emailed link — no auth required, matching today's open registration |
 
@@ -200,6 +224,30 @@ on everywhere else to prevent duplicate accounts.
 - `AccessGroupDetailView` gains invitation create/send/resend/revoke/edit
   actions and a new "Invitations" section in its Collaborators panel
   template, gated identically to the existing member-add action.
+- `pipes/access/utils.py`'s `collaborators_context`/`render_collaborators_partial`
+  gain optional `invite_create_url_name`/`invite_send_url_name`/
+  `invite_revoke_url_name`/`invite_update_url_name` parameters — each bound
+  group's `AccessInvitation`s are attached to its `GroupResourceBinding` row
+  (`.invitations`, each annotated with `.effective_status` and the
+  per-action URLs) only when at least one of these is supplied, so the
+  Entity/ConfigRecord simple attach/detach panel (which never passes them)
+  is unaffected.
+- New catalog-side views `CatalogCollaboratorInvitationView`,
+  `CatalogGroupCollaboratorInvitationView`,
+  `CatalogUngroupedCollaboratorInvitationView` (`pipes/catalog/views/`) and
+  12 new URL patterns (`catalogs/<pk>/access/<gid>/invitations/...` and the
+  CatalogGroup/Ungrouped equivalents), all POST-only
+  (`@require_POST`), mirroring the existing `*CollaboratorMemberView`
+  family's structure and gating.
+- `CatalogDetailView.get` and `pipes/catalog/helpers/utils.py`'s
+  `render_catalog_collaborators`/`render_catalog_group_collaborators`/
+  `render_catalog_ungrouped_collaborators` pass the new invite URL names
+  through to `collaborators_context`/`render_collaborators_partial`.
+- `partials/group-membership-panel.html` gains an inline "Invitations"
+  sub-section (table + create form), rendered only when an `invitations`
+  context variable is supplied — present for the plain group panel, the
+  catalog-side panels (via `partials/curation-section-access.html`'s
+  include), and absent everywhere else.
 - New `AccessInvitationListView` (`/access/invitations/`), superuser-gated,
   with its own template; no `myproject_`/`mycatalog_` URL variants, since
   it is a single global, superuser-only page.

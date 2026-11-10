@@ -104,6 +104,7 @@ def user_is_admin_on_every_binding(user, group, excluding_resource=None):
 def collaborators_context(
     request, resource, add_url_name=None, revoke_url_name=None, revoke_url_prefix_args=None, add_url_prefix_args=None,
     create_url_name=None, member_add_url_name=None, member_remove_url_name=None, member_role_update_url_name=None,
+    invite_create_url_name=None, invite_send_url_name=None, invite_revoke_url_name=None, invite_update_url_name=None,
     url_pk_override=None,
 ):
     """Return template context dict for the collaborators panel on any resource.
@@ -112,6 +113,14 @@ def collaborators_context(
     pass `add_url_name`/`revoke_url_name` (e.g. config/domain collaborator panels) continue
     to work unchanged; the new annotations/keys are simply absent when their URL names are
     not supplied.
+
+    `invite_create_url_name`/`invite_send_url_name`/`invite_revoke_url_name`/`invite_update_url_name`
+    mirror the `member_*_url_name` family but for `AccessInvitation` rows — each bound
+    group gets its own pending/sent/expired/revoked/accepted invitations (`gb.invitations`,
+    each annotated with `.effective_status` and, where the corresponding URL name was
+    supplied, `.send_url`/`.revoke_url`/`.update_url`) plus a per-group `gb.invite_create_url`.
+    Only computed when at least one of these is supplied, so callers that don't support
+    invitations inline (e.g. Entity/ConfigRecord's simple attach/detach panel) pay nothing.
 
     `url_pk_override`, when not None, replaces `resource.pk` as the final path segment in
     every generated URL, while bindings are still queried against `resource` itself. Needed
@@ -122,6 +131,8 @@ def collaborators_context(
     # Local import to avoid a hard app-ordering import at module scope (pipes.catalog depends
     # on pipes.access, not the other way around).
     from pipes.catalog.models import Catalog, CatalogGroup, CatalogUngroupedScope
+    from pipes.access.helpers.invitations import effective_status
+    from pipes.access.models import AccessInvitation
 
     url_pk = resource.pk if url_pk_override is None else url_pk_override
     ct = ContentType.objects.get_for_model(resource)
@@ -185,6 +196,28 @@ def collaborators_context(
                     m.role_update_url = reverse(
                         member_role_update_url_name, args=prefix + [url_pk, gb.group_id, m.user_id]
                     )
+            if invite_create_url_name or invite_send_url_name or invite_revoke_url_name or invite_update_url_name:
+                invitations = list(
+                    AccessInvitation.objects.filter(group_id=gb.group_id)
+                    .select_related('role', 'invited_by').order_by('-created_at')
+                )
+                for invitation in invitations:
+                    invitation.effective_status = effective_status(invitation)
+                    if invite_send_url_name:
+                        invitation.send_url = reverse(
+                            invite_send_url_name, args=prefix + [url_pk, gb.group_id, invitation.pk]
+                        )
+                    if invite_revoke_url_name:
+                        invitation.revoke_url = reverse(
+                            invite_revoke_url_name, args=prefix + [url_pk, gb.group_id, invitation.pk]
+                        )
+                    if invite_update_url_name:
+                        invitation.update_url = reverse(
+                            invite_update_url_name, args=prefix + [url_pk, gb.group_id, invitation.pk]
+                        )
+                gb.invitations = invitations
+                if invite_create_url_name:
+                    gb.invite_create_url = reverse(invite_create_url_name, args=prefix + [url_pk, gb.group_id])
 
     if isinstance(resource, CatalogGroup):
         ctx['modal_key'] = f'group-{resource.pk}'
@@ -345,6 +378,7 @@ def mirror_group_binding_revoke(group, resources):
 def render_collaborators_partial(
     request, resource, add_url_name, revoke_url_name, error=None, revoke_url_prefix_args=None, add_url_prefix_args=None,
     create_url_name=None, member_add_url_name=None, member_remove_url_name=None, member_role_update_url_name=None,
+    invite_create_url_name=None, invite_send_url_name=None, invite_revoke_url_name=None, invite_update_url_name=None,
     is_admin_override=None, url_pk_override=None, template_name='partials/collaborators.html',
 ):
     """Render the collaborators panel partial (HTMX POST response).
@@ -367,6 +401,10 @@ def render_collaborators_partial(
         member_add_url_name=member_add_url_name,
         member_remove_url_name=member_remove_url_name,
         member_role_update_url_name=member_role_update_url_name,
+        invite_create_url_name=invite_create_url_name,
+        invite_send_url_name=invite_send_url_name,
+        invite_revoke_url_name=invite_revoke_url_name,
+        invite_update_url_name=invite_update_url_name,
         url_pk_override=url_pk_override,
     )
     if is_admin_override is not None:

@@ -37,7 +37,8 @@
           <th scope="col">Role</th>
           <th scope="col">Status</th>
           <th scope="col">Invited By</th>
-          <th scope="col">Sent / Expires</th>
+          <th scope="col">Sent</th>
+          <th scope="col">Expires</th>
           <th scope="col"></th>
         </tr>
       </thead>
@@ -69,8 +70,8 @@
                 </option>
                 {% endfor %}
               </select>
-              <button type="submit" class="btn btn-sm btn-outline-secondary" title="Save">
-                <i class="fa-solid fa-check fa-sm"></i>
+              <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">
+                <i class="fa-solid fa-check fa-sm me-1"></i>Save
               </button>
             </form>
             {% else %}
@@ -96,10 +97,16 @@
           </td>
           <td class="text-muted small">
             {% if invitation.sent_at %}
-            Sent <time data-localize="date" datetime="{{ invitation.sent_at|date:'c' }}">{{ invitation.sent_at|date:"Y-m-d" }}</time><br>
+            <time data-localize="date" datetime="{{ invitation.sent_at|date:'c' }}">{{ invitation.sent_at|date:"Y-m-d" }}</time>
+            {% else %}
+            <span class="text-muted">—</span>
             {% endif %}
+          </td>
+          <td class="text-muted small">
             {% if invitation.expires_at %}
-            Expires <time data-localize="date" datetime="{{ invitation.expires_at|date:'c' }}">{{ invitation.expires_at|date:"Y-m-d" }}</time>
+            <time data-localize="date" datetime="{{ invitation.expires_at|date:'c' }}">{{ invitation.expires_at|date:"Y-m-d" }}</time>
+            {% else %}
+            <span class="text-muted">—</span>
             {% endif %}
           </td>
           <td class="text-end">
@@ -107,16 +114,16 @@
               {% if invitation.effective_status == 'pending' or invitation.effective_status == 'sent' or invitation.effective_status == 'expired' %}
               <form method="post" action="{% url 'access_invitation_send' invitation.pk %}">
                 {% csrf_token %}
-                <button type="submit" class="btn btn-link p-0" title="{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %}">
-                  <i class="fa-solid fa-paper-plane fa-sm"></i>
+                <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">
+                  <i class="fa-solid fa-paper-plane fa-sm me-1"></i>{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %}
                 </button>
               </form>
               {% endif %}
               {% if invitation.effective_status == 'pending' or invitation.effective_status == 'sent' %}
               <form method="post" action="{% url 'access_invitation_revoke' invitation.pk %}">
                 {% csrf_token %}
-                <button type="submit" class="btn btn-link text-danger p-0" title="Revoke invitation">
-                  <i class="fa-solid fa-xmark fa-sm"></i>
+                <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">
+                  <i class="fa-solid fa-xmark fa-sm me-1"></i>Revoke
                 </button>
               </form>
               {% endif %}

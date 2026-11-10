@@ -9,7 +9,8 @@
       <th scope="col">Name / Org</th>
       <th scope="col">Role</th>
       <th scope="col">Status</th>
-      <th scope="col">Sent / Expires</th>
+      <th scope="col">Sent</th>
+      <th scope="col">Expires</th>
       <th scope="col"></th>
     </tr>
   </thead>
@@ -51,10 +52,16 @@
       </td>
       <td class="text-muted small">
         {% if invitation.sent_at %}
-        Sent <time data-localize="date" datetime="{{ invitation.sent_at|date:'c' }}">{{ invitation.sent_at|date:"Y-m-d" }}</time><br>
+        <time data-localize="date" datetime="{{ invitation.sent_at|date:'c' }}">{{ invitation.sent_at|date:"Y-m-d" }}</time>
+        {% else %}
+        <span class="text-muted">—</span>
         {% endif %}
+      </td>
+      <td class="text-muted small">
         {% if invitation.expires_at %}
-        Expires <time data-localize="date" datetime="{{ invitation.expires_at|date:'c' }}">{{ invitation.expires_at|date:"Y-m-d" }}</time>
+        <time data-localize="date" datetime="{{ invitation.expires_at|date:'c' }}">{{ invitation.expires_at|date:"Y-m-d" }}</time>
+        {% else %}
+        <span class="text-muted">—</span>
         {% endif %}
       </td>
       <td class="text-end">
@@ -65,8 +72,8 @@
                 hx-target="#invitations-list"
                 hx-swap="innerHTML">
             {% csrf_token %}
-            <button type="submit" class="btn btn-link p-0" title="{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %}">
-              <i class="fa-solid fa-paper-plane fa-sm"></i>
+            <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">
+              <i class="fa-solid fa-paper-plane fa-sm me-1"></i>{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %}
             </button>
           </form>
           {% endif %}
@@ -75,8 +82,8 @@
                 hx-target="#invitations-list"
                 hx-swap="innerHTML">
             {% csrf_token %}
-            <button type="submit" class="btn btn-link text-danger p-0" title="Revoke invitation">
-              <i class="fa-solid fa-xmark fa-sm"></i>
+            <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">
+              <i class="fa-solid fa-xmark fa-sm me-1"></i>Revoke
             </button>
           </form>
           {% endif %}
@@ -92,25 +99,44 @@
 {% endif %}
 
 {% if can_manage %}
-<div class="mt-3">
-  <h6 class="fw-semibold mb-2"><i class="fa-solid fa-envelope-open-text me-2 text-secondary"></i>Invite Someone</h6>
-  <form hx-post="{% url 'access_group_invite_create' group.pk %}"
-        hx-target="#invitations-list"
-        hx-swap="innerHTML"
-        class="d-flex gap-2 align-items-start flex-wrap">
-    {% csrf_token %}
-    <input type="email" class="form-control form-control-sm" style="width:260px;" name="email" placeholder="Email address" required>
-    <input type="text" class="form-control form-control-sm" style="width:150px;" name="first_name" placeholder="First name (optional)">
-    <input type="text" class="form-control form-control-sm" style="width:150px;" name="last_name" placeholder="Last name (optional)">
-    <input type="text" class="form-control form-control-sm" style="width:180px;" name="organization" placeholder="Organization (optional)">
-    <select name="role_id" class="form-select form-select-sm" style="width:auto;">
-      {% for role in invite_roles %}
-      <option value="{{ role.pk }}">{{ role.name }}</option>
-      {% endfor %}
-    </select>
-    <button type="submit" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
-      <i class="fa-solid fa-plus me-1"></i>Invite
-    </button>
-  </form>
+<div class="mt-4">
+<h6 class="fw-semibold mb-1 small text-secondary"><i class="fa-solid fa-envelope-open-text me-2"></i>Invite Someone</h6>
+<p class="text-muted small mb-3">Not a PIPES user yet? Invite them by email — they'll be added to this group automatically once they register.</p>
+<form hx-post="{% url 'access_group_invite_create' group.pk %}"
+      hx-target="#invitations-list"
+      hx-swap="innerHTML">
+  {% csrf_token %}
+  <div class="row g-2 align-items-end">
+    <div class="col-12 col-lg-3">
+      <label class="form-label small text-muted mb-1" for="invite-email-{{ group.pk }}">Email address</label>
+      <input type="email" class="form-control" id="invite-email-{{ group.pk }}" name="email" placeholder="name@example.com" required>
+    </div>
+    <div class="col-6 col-lg-2">
+      <label class="form-label small text-muted mb-1" for="invite-first-{{ group.pk }}">First name</label>
+      <input type="text" class="form-control" id="invite-first-{{ group.pk }}" name="first_name" placeholder="Optional">
+    </div>
+    <div class="col-6 col-lg-2">
+      <label class="form-label small text-muted mb-1" for="invite-last-{{ group.pk }}">Last name</label>
+      <input type="text" class="form-control" id="invite-last-{{ group.pk }}" name="last_name" placeholder="Optional">
+    </div>
+    <div class="col-8 col-lg-2">
+      <label class="form-label small text-muted mb-1" for="invite-org-{{ group.pk }}">Organization</label>
+      <input type="text" class="form-control" id="invite-org-{{ group.pk }}" name="organization" placeholder="Optional">
+    </div>
+    <div class="col-4 col-lg-1">
+      <label class="form-label small text-muted mb-1" for="invite-role-{{ group.pk }}">Role</label>
+      <select name="role_id" id="invite-role-{{ group.pk }}" class="form-select">
+        {% for role in invite_roles %}
+        <option value="{{ role.pk }}">{{ role.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-lg-2">
+      <button type="submit" class="btn w-100 text-nowrap" style="background-color:#0079C2;color:#fff;">
+        <i class="fa-solid fa-plus me-1"></i>Invite
+      </button>
+    </div>
+  </div>
+</form>
 </div>
 {% endif %}

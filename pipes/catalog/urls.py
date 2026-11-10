@@ -1,5 +1,6 @@
 from django.contrib.auth.decorators import login_required
 from django.urls import path
+from django.views.decorators.http import require_POST
 
 from .apis import CatalogItemListAPI, CatalogItemDetailAPI, CatalogListAPI, CatalogDetailAPI, CatalogItemsAPI, CatalogGroupsAPI
 from .views import (
@@ -14,12 +15,15 @@ from .views import (
     CatalogGroupAccessGroupRevokeView,
     CatalogCollaboratorCreateView,
     CatalogCollaboratorMemberView,
+    CatalogCollaboratorInvitationView,
     CatalogGroupCollaboratorCreateView,
     CatalogGroupCollaboratorMemberView,
+    CatalogGroupCollaboratorInvitationView,
     CatalogUngroupedAccessGroupAddView,
     CatalogUngroupedAccessGroupRevokeView,
     CatalogUngroupedCollaboratorCreateView,
     CatalogUngroupedCollaboratorMemberView,
+    CatalogUngroupedCollaboratorInvitationView,
     CatalogDeleteView,
     CatalogModelListView,
     CatalogModelDetailView,
@@ -85,6 +89,78 @@ def _catalog_ungrouped_collab_member_role(request, pk, gid, uid):
     return CatalogUngroupedCollaboratorMemberView().post_update_role(request, pk, gid, uid)
 
 
+@login_required
+@require_POST
+def _catalog_collab_invite_create(request, pk, gid):
+    return CatalogCollaboratorInvitationView().post_create(request, pk, gid)
+
+
+@login_required
+@require_POST
+def _catalog_collab_invite_send(request, pk, gid, invitation_pk):
+    return CatalogCollaboratorInvitationView().post_send(request, pk, gid, invitation_pk)
+
+
+@login_required
+@require_POST
+def _catalog_collab_invite_revoke(request, pk, gid, invitation_pk):
+    return CatalogCollaboratorInvitationView().post_revoke(request, pk, gid, invitation_pk)
+
+
+@login_required
+@require_POST
+def _catalog_collab_invite_update(request, pk, gid, invitation_pk):
+    return CatalogCollaboratorInvitationView().post_update(request, pk, gid, invitation_pk)
+
+
+@login_required
+@require_POST
+def _catalog_group_collab_invite_create(request, pk, cgid, gid):
+    return CatalogGroupCollaboratorInvitationView().post_create(request, pk, cgid, gid)
+
+
+@login_required
+@require_POST
+def _catalog_group_collab_invite_send(request, pk, cgid, gid, invitation_pk):
+    return CatalogGroupCollaboratorInvitationView().post_send(request, pk, cgid, gid, invitation_pk)
+
+
+@login_required
+@require_POST
+def _catalog_group_collab_invite_revoke(request, pk, cgid, gid, invitation_pk):
+    return CatalogGroupCollaboratorInvitationView().post_revoke(request, pk, cgid, gid, invitation_pk)
+
+
+@login_required
+@require_POST
+def _catalog_group_collab_invite_update(request, pk, cgid, gid, invitation_pk):
+    return CatalogGroupCollaboratorInvitationView().post_update(request, pk, cgid, gid, invitation_pk)
+
+
+@login_required
+@require_POST
+def _catalog_ungrouped_collab_invite_create(request, pk, gid):
+    return CatalogUngroupedCollaboratorInvitationView().post_create(request, pk, gid)
+
+
+@login_required
+@require_POST
+def _catalog_ungrouped_collab_invite_send(request, pk, gid, invitation_pk):
+    return CatalogUngroupedCollaboratorInvitationView().post_send(request, pk, gid, invitation_pk)
+
+
+@login_required
+@require_POST
+def _catalog_ungrouped_collab_invite_revoke(request, pk, gid, invitation_pk):
+    return CatalogUngroupedCollaboratorInvitationView().post_revoke(request, pk, gid, invitation_pk)
+
+
+@login_required
+@require_POST
+def _catalog_ungrouped_collab_invite_update(request, pk, gid, invitation_pk):
+    return CatalogUngroupedCollaboratorInvitationView().post_update(request, pk, gid, invitation_pk)
+
+
 urlpatterns = [
     # API endpoints
     path('api/catalog/items/', CatalogItemListAPI.as_view(), name='api_catalog_item_list'),
@@ -110,18 +186,30 @@ urlpatterns = [
     path('catalogs/<int:pk>/access/<int:gid>/members/add/', _catalog_collab_member_add, name='catalog_access_group_member_add'),
     path('catalogs/<int:pk>/access/<int:gid>/members/<int:uid>/remove/', _catalog_collab_member_remove, name='catalog_access_group_member_remove'),
     path('catalogs/<int:pk>/access/<int:gid>/members/<int:uid>/role/', _catalog_collab_member_role, name='catalog_access_group_member_role_update'),
+    path('catalogs/<int:pk>/access/<int:gid>/invitations/create/', _catalog_collab_invite_create, name='catalog_access_group_invite_create'),
+    path('catalogs/<int:pk>/access/<int:gid>/invitations/<int:invitation_pk>/send/', _catalog_collab_invite_send, name='catalog_access_group_invite_send'),
+    path('catalogs/<int:pk>/access/<int:gid>/invitations/<int:invitation_pk>/revoke/', _catalog_collab_invite_revoke, name='catalog_access_group_invite_revoke'),
+    path('catalogs/<int:pk>/access/<int:gid>/invitations/<int:invitation_pk>/update/', _catalog_collab_invite_update, name='catalog_access_group_invite_update'),
     path('catalogs/<int:pk>/groups/<int:cgid>/access/add/', CatalogGroupAccessGroupAddView.as_view(), name='catalog_group_access_group_add'),
     path('catalogs/<int:pk>/groups/<int:cgid>/access/<int:gid>/revoke/', CatalogGroupAccessGroupRevokeView.as_view(), name='catalog_group_access_group_revoke'),
     path('catalogs/<int:pk>/groups/<int:cgid>/access/create/', CatalogGroupCollaboratorCreateView.as_view(), name='catalog_group_access_group_create'),
     path('catalogs/<int:pk>/groups/<int:cgid>/access/<int:gid>/members/add/', _catalog_group_collab_member_add, name='catalog_group_access_group_member_add'),
     path('catalogs/<int:pk>/groups/<int:cgid>/access/<int:gid>/members/<int:uid>/remove/', _catalog_group_collab_member_remove, name='catalog_group_access_group_member_remove'),
     path('catalogs/<int:pk>/groups/<int:cgid>/access/<int:gid>/members/<int:uid>/role/', _catalog_group_collab_member_role, name='catalog_group_access_group_member_role_update'),
+    path('catalogs/<int:pk>/groups/<int:cgid>/access/<int:gid>/invitations/create/', _catalog_group_collab_invite_create, name='catalog_group_access_group_invite_create'),
+    path('catalogs/<int:pk>/groups/<int:cgid>/access/<int:gid>/invitations/<int:invitation_pk>/send/', _catalog_group_collab_invite_send, name='catalog_group_access_group_invite_send'),
+    path('catalogs/<int:pk>/groups/<int:cgid>/access/<int:gid>/invitations/<int:invitation_pk>/revoke/', _catalog_group_collab_invite_revoke, name='catalog_group_access_group_invite_revoke'),
+    path('catalogs/<int:pk>/groups/<int:cgid>/access/<int:gid>/invitations/<int:invitation_pk>/update/', _catalog_group_collab_invite_update, name='catalog_group_access_group_invite_update'),
     path('catalogs/<int:pk>/ungrouped/access/add/', CatalogUngroupedAccessGroupAddView.as_view(), name='catalog_ungrouped_access_group_add'),
     path('catalogs/<int:pk>/ungrouped/access/<int:gid>/revoke/', CatalogUngroupedAccessGroupRevokeView.as_view(), name='catalog_ungrouped_access_group_revoke'),
     path('catalogs/<int:pk>/ungrouped/access/create/', CatalogUngroupedCollaboratorCreateView.as_view(), name='catalog_ungrouped_access_group_create'),
     path('catalogs/<int:pk>/ungrouped/access/<int:gid>/members/add/', _catalog_ungrouped_collab_member_add, name='catalog_ungrouped_access_group_member_add'),
     path('catalogs/<int:pk>/ungrouped/access/<int:gid>/members/<int:uid>/remove/', _catalog_ungrouped_collab_member_remove, name='catalog_ungrouped_access_group_member_remove'),
     path('catalogs/<int:pk>/ungrouped/access/<int:gid>/members/<int:uid>/role/', _catalog_ungrouped_collab_member_role, name='catalog_ungrouped_access_group_member_role_update'),
+    path('catalogs/<int:pk>/ungrouped/access/<int:gid>/invitations/create/', _catalog_ungrouped_collab_invite_create, name='catalog_ungrouped_access_group_invite_create'),
+    path('catalogs/<int:pk>/ungrouped/access/<int:gid>/invitations/<int:invitation_pk>/send/', _catalog_ungrouped_collab_invite_send, name='catalog_ungrouped_access_group_invite_send'),
+    path('catalogs/<int:pk>/ungrouped/access/<int:gid>/invitations/<int:invitation_pk>/revoke/', _catalog_ungrouped_collab_invite_revoke, name='catalog_ungrouped_access_group_invite_revoke'),
+    path('catalogs/<int:pk>/ungrouped/access/<int:gid>/invitations/<int:invitation_pk>/update/', _catalog_ungrouped_collab_invite_update, name='catalog_ungrouped_access_group_invite_update'),
 
     # Catalog item views
     path('catalog/models/', CatalogModelListView.as_view(), name='mycatalog_model_list'),
