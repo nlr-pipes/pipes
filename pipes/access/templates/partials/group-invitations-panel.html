@@ -1,0 +1,113 @@
+{% if invite_error %}
+<div class="alert alert-danger py-1 px-2 small mb-2">{{ invite_error }}</div>
+{% endif %}
+{% if invitations %}
+<table class="table table-sm k-table mb-2 invitations-table">
+  <thead>
+    <tr>
+      <th scope="col">Email</th>
+      <th scope="col">Name / Org</th>
+      <th scope="col">Role</th>
+      <th scope="col">Status</th>
+      <th scope="col">Sent / Expires</th>
+      <th scope="col"></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for invitation in invitations %}
+    <tr>
+      <td>{{ invitation.email }}</td>
+      <td class="text-muted small">
+        {{ invitation.first_name }} {{ invitation.last_name }}
+        {% if invitation.organization %}<br>{{ invitation.organization }}{% endif %}
+      </td>
+      <td>
+        {% if can_manage and invitation.effective_status == 'pending' or can_manage and invitation.effective_status == 'sent' %}
+        <form hx-post="{% url 'access_group_invite_update' group.pk invitation.pk %}"
+              hx-target="#invitations-list"
+              hx-swap="innerHTML"
+              hx-trigger="change">
+          {% csrf_token %}
+          <select name="role_id" class="form-select form-select-sm" style="width:auto;">
+            {% for role in invite_roles %}
+            <option value="{{ role.pk }}" {% if role.pk == invitation.role.pk %}selected{% endif %}>
+              {{ role.name }}
+            </option>
+            {% endfor %}
+          </select>
+        </form>
+        {% else %}
+        {% if invitation.role %}
+        <span class="badge rounded-pill" style="font-size:0.65rem;background-color:#626D72;">{{ invitation.role.name }}</span>
+        {% else %}
+        <span class="text-muted">—</span>
+        {% endif %}
+        {% endif %}
+      </td>
+      <td>
+        <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if invitation.effective_status == 'accepted' %}#7DA544{% elif invitation.effective_status == 'sent' %}#00A3E4{% elif invitation.effective_status == 'revoked' %}#C0392B{% elif invitation.effective_status == 'expired' %}#626D72{% else %}#0079C2{% endif %};">
+          {{ invitation.effective_status|title }}
+        </span>
+      </td>
+      <td class="text-muted small">
+        {% if invitation.sent_at %}
+        Sent <time data-localize="date" datetime="{{ invitation.sent_at|date:'c' }}">{{ invitation.sent_at|date:"Y-m-d" }}</time><br>
+        {% endif %}
+        {% if invitation.expires_at %}
+        Expires <time data-localize="date" datetime="{{ invitation.expires_at|date:'c' }}">{{ invitation.expires_at|date:"Y-m-d" }}</time>
+        {% endif %}
+      </td>
+      <td class="text-end">
+        {% if can_manage %}
+        <div class="d-flex gap-2 justify-content-end">
+          {% if invitation.effective_status == 'pending' or invitation.effective_status == 'sent' or invitation.effective_status == 'expired' %}
+          <form hx-post="{% url 'access_group_invite_send' group.pk invitation.pk %}"
+                hx-target="#invitations-list"
+                hx-swap="innerHTML">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-link p-0" title="{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %}">
+              <i class="fa-solid fa-paper-plane fa-sm"></i>
+            </button>
+          </form>
+          {% endif %}
+          {% if invitation.effective_status == 'pending' or invitation.effective_status == 'sent' %}
+          <form hx-post="{% url 'access_group_invite_revoke' group.pk invitation.pk %}"
+                hx-target="#invitations-list"
+                hx-swap="innerHTML">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-link text-danger p-0" title="Revoke invitation">
+              <i class="fa-solid fa-xmark fa-sm"></i>
+            </button>
+          </form>
+          {% endif %}
+        </div>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="text-muted small">No invitations yet.</p>
+{% endif %}
+
+{% if can_manage %}
+<div class="mt-3">
+  <h6 class="fw-semibold mb-2"><i class="fa-solid fa-envelope-open-text me-2 text-secondary"></i>Invite Someone</h6>
+  <form hx-post="{% url 'access_group_invite_create' group.pk %}"
+        hx-target="#invitations-list"
+        hx-swap="innerHTML"
+        class="d-flex gap-2 align-items-start flex-wrap">
+    {% csrf_token %}
+    <input type="email" class="form-control form-control-sm" style="width:260px;" name="email" placeholder="Email address" required>
+    <select name="role_id" class="form-select form-select-sm" style="width:auto;">
+      {% for role in invite_roles %}
+      <option value="{{ role.pk }}">{{ role.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
+      <i class="fa-solid fa-plus me-1"></i>Invite
+    </button>
+  </form>
+</div>
+{% endif %}
