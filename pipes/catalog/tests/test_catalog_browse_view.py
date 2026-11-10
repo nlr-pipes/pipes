@@ -126,7 +126,7 @@ class CatalogBrowseViewTests(TestCase):
         self.assertContains(resp, 'Manage')
         self.assertNotContains(resp, 'Curation')
 
-    def test_curator_sees_manage_button_not_curation(self):
+    def test_curator_sees_curate_button_not_manage(self):
         from django.contrib.contenttypes.models import ContentType
 
         from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding
@@ -141,8 +141,8 @@ class CatalogBrowseViewTests(TestCase):
         self.client.force_login(self.other)
         resp = self.client.get(self.url)
         self.assertTrue(resp.context['is_curator'])
-        self.assertContains(resp, 'Manage')
-        self.assertNotContains(resp, 'Curation')
+        self.assertContains(resp, 'Curate')
+        self.assertNotContains(resp, 'Manage')
 
     def test_plain_viewer_sees_neither_button(self):
         self.catalog.is_public = True

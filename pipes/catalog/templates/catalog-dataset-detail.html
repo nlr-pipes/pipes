@@ -108,7 +108,7 @@
     <div class="d-flex gap-2 align-items-center flex-shrink-0">
       <a href="#" class="btn btn-sm btn-outline-secondary text-nowrap" style="font-size:0.82rem;"
          onclick="history.length > 1 ? history.back() : location.href='{% url 'mycatalog_dataset_list' %}'; return false;">
-        <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Back
+        <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Go Back
       </a>
       {% if is_admin %}
       <div class="dropdown">
@@ -188,40 +188,6 @@
     {# Right column #}
     <div class="col-lg-4">
 
-      {# Sources #}
-      <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-file-import me-2" style="color:#0079C2;"></i>Sources</h6>
-          <p class="text-muted mb-0 mt-1" style="font-size:0.75rem;">Config records that published this entry.</p>
-        </div>
-        <div class="card-body small">
-          {% if source_configs %}
-            {% for cfg in source_configs %}
-            <div class="d-flex justify-content-between align-items-start mb-2">
-              <div>
-                <p class="mb-0 fw-medium"><a href="{% url 'mycatalog_dataset_config_record_update' cfg.pk %}?kind={{ cfg.context_kind }}">{{ cfg.name }}</a></p>
-                <p class="text-muted mb-0">{{ cfg.format }}
-                  &middot;
-                  {% if cfg.status == 'SUBMITTED' %}
-                    <span class="badge" style="font-size:0.6rem;background-color:#0079C2;">Submitted</span>
-                  {% elif cfg.status == 'VALIDATED' %}
-                    <span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Validated</span>
-                  {% else %}
-                    <span class="badge bg-secondary" style="font-size:0.6rem;">Draft</span>
-                  {% endif %}
-                </p>
-              </div>
-              <a href="{% url 'mycatalog_dataset_config_record_update' cfg.pk %}?kind={{ cfg.context_kind }}" class="btn btn-sm btn-outline-secondary ms-2" title="View config">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i>
-              </a>
-            </div>
-            {% endfor %}
-          {% else %}
-            <p class="text-muted mb-0">—</p>
-          {% endif %}
-        </div>
-      </div>
-
       {# Collaborators #}
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header border-bottom d-flex justify-content-between align-items-center py-2" style="background-color:#e8f4fb;">
@@ -284,17 +250,17 @@
       {# Record Info #}
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Info</h6>
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Logs</h6>
         </div>
-        <div class="card-body small">
-          <p class="text-muted mb-1">Created by</p>
-          <p class="mb-2">{% if entry.created_by %}{{ entry.created_by.get_full_name|default:entry.created_by.email }}{% else %}—{% endif %}</p>
-          <p class="text-muted mb-1">Created</p>
-          <p class="mb-2"><time data-localize="date" datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:"Y-m-d" }}</time></p>
-          <p class="text-muted mb-1">Last updated by</p>
-          <p class="mb-2">{% if entry.entity_version.updated_by %}{{ entry.entity_version.updated_by.get_full_name|default:entry.entity_version.updated_by.email }}{% else %}—{% endif %}</p>
-          <p class="text-muted mb-1">Last updated at</p>
-          <p class="mb-0"><time data-localize="datetime" datetime="{{ entry.entity_version.updated_at|date:'c' }}">{{ entry.entity_version.updated_at|date:"Y-m-d H:i" }}</time></p>
+        <div class="card-body">
+          <div class="small" style="font-family:var(--bs-font-monospace);">
+            {% for log in record_log_entries %}
+            <div class="mb-3">
+              &bull; <span class="text-muted">{{ log.timestamp|date:"Y-m-d H:i:s" }}</span> -
+              {% if log.name %}{{ log.message_prefix }}{% if log.name_url %}<a href="{{ log.name_url }}">{{ log.name }}</a>{% else %}{{ log.name }}{% endif %}{{ log.message_suffix }}{% else %}{{ log.message }}{% endif %}
+            </div>
+            {% endfor %}
+          </div>
         </div>
       </div>
 

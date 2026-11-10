@@ -554,3 +554,93 @@ def render_catalog_group_collaborators(request, catalog_group, error=None, templ
         request, catalog_group, 'catalog_group_access_group_add', 'catalog_group_access_group_revoke',
         **kwargs,
     )
+
+
+def build_record_log_entries(entry, source_configs, config_url_name=None, user=None):
+    """Build the catalog item detail page's "Record Logs" card entries,
+    in the same `asctime - message` shape Python's own `logging.Formatter`
+    produces (level omitted — every entry here is informational), so each
+    row reads like a standard log line rather than a hand-styled key/value
+    pair.
+
+    One entry for creation, one entry per source ConfigRecord that
+    ingested this entity (replaces the old standalone "Sources" card),
+    and one entry for the latest metadata update — ordered oldest first,
+    the way a real log reads top-to-bottom.
+
+    A source entry carries `name`/`name_url` separately from `message` so
+    the template can link only the record's name, not the whole log line.
+    `name_url` is only set when `user` actually holds a role (any level,
+    i.e. at least Viewer) on that ConfigRecord — the same minimum
+    `ConfigRecordUpdateView.get` itself requires to view the record's raw
+    content — so a user without access to that config's TOML/JSON/YAML
+    sees the name as plain text instead of a dead or forbidden link.
+    """
+    from django.urls import reverse
+
+    from pipes.access.utils import user_has_role_on_object
+
+    def _actor(actor_user):
+        if actor_user is None:
+            return 'unknown user'
+        return actor_user.get_full_name() or actor_user.email
+
+    entries = []
+
+    if entry.created_at:
+        entries.append({
+            'timestamp': entry.created_at,
+            'message': f'Created by {_actor(entry.created_by)}',
+        })
+
+    for cfg in source_configs:
+        name_url = None
+        if config_url_name and user is not None and (
+            getattr(user, 'is_superuser', False) or user_has_role_on_object(user, cfg, min_level=1)
+        ):
+            name_url = reverse(config_url_name, kwargs={'pk': cfg.pk}) + f'?kind={cfg.context_kind}'
+        entries.append({
+            'timestamp': cfg.created_at,
+            'message_prefix': 'Ingested from source "',
+            'name': cfg.name,
+            'name_url': name_url,
+            'message_suffix': f'" ({cfg.format})',
+        })
+
+    ev = entry.entity_version
+    if ev.updated_at:
+        entries.append({
+            'timestamp': ev.updated_at,
+            'message': f'Updated by {_actor(ev.updated_by)}',
+        })
+
+    entries.sort(key=lambda e: e['timestamp'])
+    return entries
+
+
+def build_catalog_record_log_entries(catalog):
+    """Build the catalog Manage page's "Record Logs" card entries, in the
+    same `timestamp - message` shape as build_record_log_entries — a
+    Catalog has no source ConfigRecords of its own, just creation and the
+    latest update, ordered oldest first."""
+    def _actor(user):
+        if user is None:
+            return 'unknown user'
+        return user.get_full_name() or user.email
+
+    entries = []
+
+    if catalog.created_at:
+        entries.append({
+            'timestamp': catalog.created_at,
+            'message': f'Created by {_actor(catalog.created_by)}',
+        })
+
+    if catalog.updated_at:
+        entries.append({
+            'timestamp': catalog.updated_at,
+            'message': f'Updated by {_actor(catalog.updated_by)}',
+        })
+
+    entries.sort(key=lambda e: e['timestamp'])
+    return entries
