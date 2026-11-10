@@ -108,6 +108,14 @@ class UpdateInvitationTest(TestCase):
         err = update_invitation(self.inv, group=self.group, role=self.role)
         self.assertIsNotNone(err)
 
+    def test_update_rejects_group_without_role(self):
+        err = update_invitation(self.inv, group=self.group, role=None)
+        self.assertIsNotNone(err)
+        self.inv.refresh_from_db()
+        # Unchanged: still has its original role, not nulled out.
+        self.assertEqual(self.inv.role, self.role)
+        self.assertEqual(self.inv.group, self.group)
+
 
 class ApplyInvitationsForUserTest(TestCase):
     def setUp(self):

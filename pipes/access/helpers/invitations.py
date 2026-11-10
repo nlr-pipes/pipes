@@ -72,6 +72,8 @@ def update_invitation(invitation, *, group=None, role=None):
     """Edit `group`/`role` on an in-flight invitation. Returns an error string, or None."""
     if effective_status(invitation) not in (AccessInvitation.PENDING, AccessInvitation.SENT):
         return 'This invitation can no longer be edited.'
+    if group is not None and role is None:
+        return 'A role must be selected when inviting to a group.'
     invitation.group = group
     invitation.role = role
     invitation.save()
