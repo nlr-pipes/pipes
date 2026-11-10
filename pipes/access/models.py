@@ -61,6 +61,62 @@ class GroupMembership(models.Model):
         return f"{self.user.email} → {self.group.name} ({self.role.name})"
 
 
+class AccessInvitation(models.Model):
+    PENDING = 'pending'
+    SENT = 'sent'
+    ACCEPTED = 'accepted'
+    EXPIRED = 'expired'
+    REVOKED = 'revoked'
+    STATUS_CHOICES = [
+        (PENDING, 'Pending'),
+        (SENT, 'Sent'),
+        (ACCEPTED, 'Accepted'),
+        (EXPIRED, 'Expired'),
+        (REVOKED, 'Revoked'),
+    ]
+
+    email = models.EmailField(max_length=254)
+    first_name = models.CharField(max_length=150, blank=True)
+    last_name = models.CharField(max_length=150, blank=True)
+    organization = models.CharField(max_length=256, blank=True)
+    group = models.ForeignKey(
+        AccessGroup,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='invitations',
+    )
+    role = models.ForeignKey(
+        AccessRole,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='invitations',
+    )
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=PENDING)
+    token = models.CharField(max_length=64, unique=True)
+    invited_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='sent_invitations',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'Access Invitation'
+        verbose_name_plural = 'Access Invitations'
+        db_table = 'pipes_access_invitations'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.email} → {self.group.name if self.group else '(no group)'} ({self.status})"
+
+
 class GroupResourceBinding(models.Model):
     group = models.ForeignKey(AccessGroup, on_delete=models.CASCADE, related_name='resource_bindings')
     content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, related_name='+')
