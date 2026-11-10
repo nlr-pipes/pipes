@@ -484,7 +484,7 @@ class CatalogDetailViewCardRenderingTest(TestCase):
         self.client.force_login(self.admin_user)
         response = self.client.get(self.url)
         self.assertNotContains(response, 'catalogAccessModal')
-        self.assertContains(response, 'Notify Curators')
+        self.assertContains(response, 'Send curators email notification')
 
 
 class CatalogDetailViewCardsAndAccessLayoutTest(TestCase):

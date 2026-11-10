@@ -1,40 +1,53 @@
-// "Notify Curators" card on the catalog Manage page
-// (pipes/catalog/templates/catalog-detail.html). Clicking the button
-// previews the send (recipient/item/group counts) via a fetch to
-// catalog_notify_curators_preview, then shows a confirm modal; confirming
-// submits a plain POST form to catalog_notify_curators_send so the normal
-// page redirect + messages banner flow applies (not another fetch).
+// Per-section "Send curators email notification" buttons on the catalog
+// Manage page (pipes/catalog/templates/catalog-detail.html, one per
+// CatalogGroup plus Ungrouped Items, ADR 0024 §6). Clicking a button
+// previews the send (recipient emails for that section only) via a fetch
+// to its own preview URL, then shows a shared confirm modal listing those
+// recipients; confirming submits a plain POST form to that section's own
+// send URL so the normal page redirect + messages banner flow applies (not
+// another fetch).
 (function () {
   'use strict';
 
   const CSRF = (document.querySelector('[name=csrfmiddlewaretoken]') || {}).value || '';
 
+  function escapeHtml(value) {
+    const div = document.createElement('div');
+    div.textContent = value;
+    return div.innerHTML;
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
-    const notifyBtn = document.getElementById('notifyCuratorsBtn');
-    if (!notifyBtn) {
+    const modalEl = document.getElementById('notifyGroupCuratorsModal');
+    if (!modalEl) {
       return;
     }
 
-    const checkbox = document.getElementById('notifyRequirePublicApproval');
-    const modalEl = document.getElementById('notifyCuratorsModal');
-    const summaryEl = document.getElementById('notifyCuratorsModalSummary');
-    const confirmBtn = document.getElementById('notifyCuratorsConfirmBtn');
+    const titleEl = document.getElementById('notifyGroupCuratorsModalTitle');
+    const summaryEl = document.getElementById('notifyGroupCuratorsModalSummary');
+    const confirmBtn = document.getElementById('notifyGroupCuratorsConfirmBtn');
     const modal = new bootstrap.Modal(modalEl);
 
-    // Snapshot of the checkbox state at preview time, reused by Confirm so
-    // the send matches exactly what the modal's counts described.
-    let requirePublicApproval = false;
+    // The button whose preview is currently shown in the modal, reused by
+    // Confirm so the send targets the same section the preview described.
+    let pendingBtn = null;
 
-    notifyBtn.addEventListener('click', function () {
-      requirePublicApproval = checkbox.checked;
+    document.addEventListener('click', function (e) {
+      const btn = e.target.closest('.notify-group-curators-btn');
+      if (!btn) {
+        return;
+      }
 
-      fetch(notifyBtn.dataset.previewUrl, {
+      pendingBtn = btn;
+      const groupName = btn.dataset.groupName;
+      titleEl.textContent = `Send Curators Email Notification — ${groupName}`;
+
+      fetch(btn.dataset.previewUrl, {
         method: 'POST',
         headers: {
           'X-CSRFToken': CSRF,
           'Content-Type': 'application/x-www-form-urlencoded',
         },
-        body: 'require_public_approval=' + (requirePublicApproval ? '1' : '0'),
       })
         .then(function (response) {
           if (!response.ok) {
@@ -44,18 +57,22 @@
         })
         .then(function (data) {
           const recipients = data.recipients;
-          const items = data.items;
-          const groups = data.groups;
+          const emails = data.recipient_emails || [];
+          const items = data.items || 0;
 
           if (recipients === 0) {
-            summaryEl.textContent = 'Nothing pending — no curators to notify.';
+            summaryEl.innerHTML = `<p class="mb-0">Nothing pending in "${escapeHtml(groupName)}" — no curators to notify.</p>`;
             confirmBtn.disabled = true;
           } else {
-            let summary = `This will email ${recipients} curator${recipients === 1 ? '' : 's'} about ${items} item${items === 1 ? '' : 's'} across ${groups} group${groups === 1 ? '' : 's'}.`;
-            if (requirePublicApproval) {
-              summary += ' Curators will be instructed to mark items as Approved for Public.';
-            }
-            summaryEl.textContent = summary;
+            const emailItems = emails.map(function (email) {
+              return `<li>${escapeHtml(email)}</li>`;
+            }).join('');
+            const itemLabel = `${items} item${items === 1 ? '' : 's'} pending curation`;
+            summaryEl.innerHTML = `
+              <p>This will send email to the following curators in group "${escapeHtml(groupName)}" about ${itemLabel}:</p>
+              <ul class="mb-3">${emailItems}</ul>
+              <p class="mb-0">Curators will be requested to perform catalog item curations in this group.</p>
+            `;
             confirmBtn.disabled = false;
           }
 
@@ -67,23 +84,20 @@
     });
 
     confirmBtn.addEventListener('click', function () {
+      if (!pendingBtn) {
+        return;
+      }
       confirmBtn.disabled = true;
 
       const form = document.createElement('form');
       form.method = 'post';
-      form.action = notifyBtn.dataset.sendUrl;
+      form.action = pendingBtn.dataset.sendUrl;
 
       const csrfInput = document.createElement('input');
       csrfInput.type = 'hidden';
       csrfInput.name = 'csrfmiddlewaretoken';
       csrfInput.value = CSRF;
       form.appendChild(csrfInput);
-
-      const requireInput = document.createElement('input');
-      requireInput.type = 'hidden';
-      requireInput.name = 'require_public_approval';
-      requireInput.value = requirePublicApproval ? '1' : '0';
-      form.appendChild(requireInput);
 
       document.body.appendChild(form);
       form.submit();

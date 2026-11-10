@@ -7,6 +7,7 @@ from django.views import View
 from pipes.access.utils import collaborators_context, user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem, CatalogUngroupedScope
 from pipes.catalog.helpers.utils import (
+    build_catalog_record_log_entries,
     get_user_role_on_catalog_item,
     get_visible_catalog_items,
     get_visible_catalogs,
@@ -108,6 +109,12 @@ class CatalogDetailView(LoginRequiredMixin, View):
                     member_role_update_url_name='catalog_group_access_group_member_role_update',
                 )
                 gw['access']['is_admin'] = is_admin
+                gw['access']['notify_preview_url'] = reverse(
+                    'catalog_group_notify_curators_preview', args=[catalog.pk, group.pk]
+                )
+                gw['access']['notify_send_url'] = reverse(
+                    'catalog_group_notify_curators_send', args=[catalog.pk, group.pk]
+                )
             groups_with_items.append(gw)
 
         ungrouped_can_curate = is_catalog_wide_curator or user_can_curate_ungrouped(user, catalog)
@@ -138,6 +145,7 @@ class CatalogDetailView(LoginRequiredMixin, View):
             'ungrouped_items': ungrouped_items,
             'ungrouped_can_curate': ungrouped_can_curate,
             'curation_status_by_item_id': curation_status_by_item_id,
+            'record_log_entries': build_catalog_record_log_entries(catalog),
         }
         if is_admin or ungrouped_can_curate:
             ungrouped_scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first()
@@ -152,6 +160,12 @@ class CatalogDetailView(LoginRequiredMixin, View):
                 url_pk_override=catalog.pk,
             )
             ctx['ungrouped_access']['is_admin'] = is_admin
+            ctx['ungrouped_access']['notify_preview_url'] = reverse(
+                'catalog_ungrouped_notify_curators_preview', args=[catalog.pk]
+            )
+            ctx['ungrouped_access']['notify_send_url'] = reverse(
+                'catalog_ungrouped_notify_curators_send', args=[catalog.pk]
+            )
 
         all_visible_items = list(
             (

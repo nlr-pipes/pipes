@@ -237,9 +237,50 @@ class SendNotificationEmailSectionOrderTest(TestCase):
         self.assertLess(pos_z, pos_ungrouped, 'Ungrouped Items must render last')
 
 
-class CatalogNotifyCuratorsPreviewViewTest(TestCase):
+class ResolveCuratorNotificationsScopeKwargTest(TestCase):
+    """The per-section notify buttons always call resolve_curator_notifications
+    with `scope` set to one specific CatalogGroup or CatalogUngroupedScope —
+    this must never resolve catalog-wide curators or another section's items."""
+
     def setUp(self):
         self.catalog = Catalog.objects.create(name='Cat')
+        self.group_a = CatalogGroup.objects.create(catalog=self.catalog, name='GroupA')
+        self.group_b = CatalogGroup.objects.create(catalog=self.catalog, name='GroupB')
+        self.item_a = make_item('item-a')
+        self.item_b = make_item('item-b')
+        self.item_ungrouped = make_item('item-ungrouped')
+        self.catalog.items.set([self.item_a, self.item_b, self.item_ungrouped])
+        self.group_a.items.set([self.item_a])
+        self.group_b.items.set([self.item_b])
+
+    def test_group_scope_excludes_catalog_wide_curator(self):
+        catalog_wide_curator = User.objects.create_user(username='cwc', email='cwc@example.com', password='x')
+        bind_curator(self.catalog, catalog_wide_curator)
+        group_a_curator = User.objects.create_user(username='gac', email='gac@example.com', password='x')
+        bind_curator(self.group_a, group_a_curator)
+
+        notifications = resolve_curator_notifications(self.catalog, require_public_approval=True, scope=self.group_a)
+        recipient_ids = {n.user_id for n in notifications}
+        self.assertEqual(recipient_ids, {group_a_curator.pk})
+        item_ids = {ni.curation_item.item_id for n in notifications for ni in n.items}
+        self.assertEqual(item_ids, {self.item_a.pk})
+
+    def test_ungrouped_scope_resolves_only_ungrouped_items(self):
+        ungrouped_scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
+        ungrouped_curator = User.objects.create_user(username='ugc', email='ugc@example.com', password='x')
+        bind_curator(ungrouped_scope, ungrouped_curator)
+
+        notifications = resolve_curator_notifications(self.catalog, require_public_approval=True, scope=ungrouped_scope)
+        recipient_ids = {n.user_id for n in notifications}
+        self.assertEqual(recipient_ids, {ungrouped_curator.pk})
+        item_ids = {ni.curation_item.item_id for n in notifications for ni in n.items}
+        self.assertEqual(item_ids, {self.item_ungrouped.pk})
+
+
+class CatalogGroupNotifyCuratorsViewTest(TestCase):
+    def setUp(self):
+        self.catalog = Catalog.objects.create(name='Cat')
+        self.group = CatalogGroup.objects.create(catalog=self.catalog, name='G1')
         self.admin = User.objects.create_user(username='admin', password='x')
         admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         UserResourceBinding.objects.create(
@@ -247,44 +288,48 @@ class CatalogNotifyCuratorsPreviewViewTest(TestCase):
             object_id=self.catalog.pk, role=admin_role,
         )
         self.curator = User.objects.create_user(username='cur', email='cur@example.com', password='x')
-        bind_curator(self.catalog, self.curator)
+        bind_curator(self.group, self.curator)
         item = make_item('i1')
         self.catalog.items.set([item])
+        self.group.items.set([item])
 
-    def test_non_admin_forbidden(self):
+    def test_non_admin_forbidden_preview(self):
         other = User.objects.create_user(username='other', password='x')
         self.client.force_login(other)
-        resp = self.client.post(reverse('catalog_notify_curators_preview', args=[self.catalog.pk]))
+        resp = self.client.post(reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, self.group.pk]))
         self.assertEqual(resp.status_code, 403)
 
     def test_admin_gets_counts(self):
         self.client.force_login(self.admin)
-        resp = self.client.post(reverse('catalog_notify_curators_preview', args=[self.catalog.pk]))
+        resp = self.client.post(reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, self.group.pk]))
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(data['recipients'], 1)
+        self.assertEqual(data['recipient_emails'], ['cur@example.com'])
         self.assertEqual(data['items'], 1)
-        self.assertEqual(data['groups'], 1)
 
-    def test_items_count_is_distinct_not_recipients_times_items(self):
-        # Two catalog-wide curators both seeing the same pending items: the
-        # "items" count must report distinct items, not recipients x items.
-        second_curator = User.objects.create_user(username='cur2', email='cur2@example.com', password='x')
-        bind_curator(self.catalog, second_curator)
-        extra_items = [make_item(f'extra-{i}') for i in range(5)]
-        self.catalog.items.add(*extra_items)
-
+    def test_send_emails_and_redirects_with_message(self):
         self.client.force_login(self.admin)
-        resp = self.client.post(reverse('catalog_notify_curators_preview', args=[self.catalog.pk]))
-        self.assertEqual(resp.status_code, 200)
-        data = resp.json()
-        self.assertEqual(data['recipients'], 2)
-        self.assertEqual(data['items'], 6)
+        resp = self.client.post(
+            reverse('catalog_group_notify_curators_send', args=[self.catalog.pk, self.group.pk]),
+            follow=True,
+        )
+        from django.core import mail
+        self.assertEqual(len(mail.outbox), 1)
+        messages = list(resp.context['messages'])
+        self.assertTrue(any(str(m) == 'Emails sent to 1 curator in "G1".' for m in messages))
+
+    def test_non_admin_forbidden_send(self):
+        other = User.objects.create_user(username='other2', password='x')
+        self.client.force_login(other)
+        resp = self.client.post(reverse('catalog_group_notify_curators_send', args=[self.catalog.pk, self.group.pk]))
+        self.assertEqual(resp.status_code, 403)
 
 
-class CatalogNotifyCuratorsSendViewTest(TestCase):
+class CatalogUngroupedNotifyCuratorsViewTest(TestCase):
     def setUp(self):
         self.catalog = Catalog.objects.create(name='Cat')
+        self.scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
         self.admin = User.objects.create_user(username='admin2', password='x')
         admin_role, _ = AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         UserResourceBinding.objects.create(
@@ -292,23 +337,38 @@ class CatalogNotifyCuratorsSendViewTest(TestCase):
             object_id=self.catalog.pk, role=admin_role,
         )
         self.curator = User.objects.create_user(username='cur2', email='cur2@example.com', password='x')
-        bind_curator(self.catalog, self.curator)
+        bind_curator(self.scope, self.curator)
         item = make_item('i2')
         self.catalog.items.set([item])
+
+    def test_non_admin_forbidden_preview(self):
+        other = User.objects.create_user(username='other', password='x')
+        self.client.force_login(other)
+        resp = self.client.post(reverse('catalog_ungrouped_notify_curators_preview', args=[self.catalog.pk]))
+        self.assertEqual(resp.status_code, 403)
+
+    def test_admin_gets_counts(self):
+        self.client.force_login(self.admin)
+        resp = self.client.post(reverse('catalog_ungrouped_notify_curators_preview', args=[self.catalog.pk]))
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data['recipients'], 1)
+        self.assertEqual(data['recipient_emails'], ['cur2@example.com'])
+        self.assertEqual(data['items'], 1)
 
     def test_send_emails_and_redirects_with_message(self):
         self.client.force_login(self.admin)
         resp = self.client.post(
-            reverse('catalog_notify_curators_send', args=[self.catalog.pk]),
+            reverse('catalog_ungrouped_notify_curators_send', args=[self.catalog.pk]),
             follow=True,
         )
         from django.core import mail
         self.assertEqual(len(mail.outbox), 1)
         messages = list(resp.context['messages'])
-        self.assertTrue(any(str(m) == 'Emails sent to 1 curator.' for m in messages))
+        self.assertTrue(any(str(m) == 'Emails sent to 1 curator in "Ungrouped Items".' for m in messages))
 
-    def test_non_admin_forbidden(self):
+    def test_non_admin_forbidden_send(self):
         other = User.objects.create_user(username='other2', password='x')
         self.client.force_login(other)
-        resp = self.client.post(reverse('catalog_notify_curators_send', args=[self.catalog.pk]))
+        resp = self.client.post(reverse('catalog_ungrouped_notify_curators_send', args=[self.catalog.pk]))
         self.assertEqual(resp.status_code, 403)

@@ -28,15 +28,25 @@
   {% endif %}
 
   {% if is_admin %}
-  <div class="d-flex gap-2 mt-3">
-    <button type="button" class="btn btn-sm" style="background-color:#0079C2;color:#fff;"
-            data-bs-toggle="modal" data-bs-target="#createGroupModal-{{ modal_key }}">
-      <i class="fa-solid fa-plus me-1"></i>Create New Group
+  <div class="d-flex gap-2 mt-3 justify-content-between align-items-center flex-wrap">
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-sm" style="background-color:#0079C2;color:#fff;"
+              data-bs-toggle="modal" data-bs-target="#createGroupModal-{{ modal_key }}">
+        <i class="fa-solid fa-plus me-1"></i>Create New Group
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary"
+              data-bs-toggle="modal" data-bs-target="#attachGroupModal-{{ modal_key }}">
+        <i class="fa-solid fa-link me-1"></i>Attach Existing Group
+      </button>
+    </div>
+    {% if notify_preview_url %}
+    <button type="button" class="btn btn-sm btn-outline-primary notify-group-curators-btn"
+            data-preview-url="{{ notify_preview_url }}"
+            data-send-url="{{ notify_send_url }}"
+            data-group-name="{{ notify_group_name }}">
+      <i class="fa-solid fa-paper-plane me-1"></i>Send curators email notification
     </button>
-    <button type="button" class="btn btn-sm btn-outline-secondary"
-            data-bs-toggle="modal" data-bs-target="#attachGroupModal-{{ modal_key }}">
-      <i class="fa-solid fa-link me-1"></i>Attach Existing Group
-    </button>
+    {% endif %}
   </div>
   {% endif %}
 

@@ -1,7 +1,7 @@
 # ADR 0024 — Catalog Curator Email Notification
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-09
+**Updated:** 2026-11-02, 2026-11-09, 2026-11-09
 **Status:** Accepted
 
 ---
@@ -13,22 +13,24 @@ ADR 0020 as amended by ADR 0021/0022/0023) lets an Admin and scoped Curators see
 items still need attention, but there is no way to proactively tell a curator their items
 are waiting — a curator only finds out by visiting the page. For a catalog with many
 curators spread across several `CatalogGroup` sections and the Ungrouped section, an
-Admin has no way to nudge everyone at once without manually tracking who is responsible
-for what.
+Admin has no way to nudge a specific section's curators without emailing every curator in
+the catalog.
 
-This ADR adds a one-click "Notify Curators via Email" action to the Manage page that
-resolves every curator's own outstanding items (respecting the same three-scope model as
-curation permissions themselves) and sends each one a personalized email.
+This ADR adds a "Send curators email notification" action **per section** (each
+`CatalogGroup` and the Ungrouped Items section) on the Manage page that resolves that
+section's own curators and their outstanding items and sends each one a personalized
+email — scoped strictly to that one section, never catalog-wide (§6).
 
 ---
 
 ## Decision
 
-### 1. Resolution logic lives in `pipes/catalog/notify.py`
+### 1. Resolution logic lives in `pipes/catalog/helpers/notify.py`
 
-`resolve_curator_notifications(catalog, require_public_approval)` is the single source of
-truth for "who gets notified, and about what." It mirrors the same three-scope model used
-for curation permissions (ADR 0020 §1, ADR 0021 §1, ADR 0022):
+`resolve_curator_notifications(catalog, require_public_approval, *, scope=None)` is the
+single source of truth for "who gets notified, and about what." With `scope` omitted, it
+mirrors the same three-scope model used for curation permissions (ADR 0020 §1, ADR 0021
+§1, ADR 0022):
 
 - **Per-`CatalogGroup` curators** — notified only about that group's own qualifying items.
 - **Ungrouped-scope curators** (a Curator bound to the catalog's `CatalogUngroupedScope`
@@ -49,34 +51,53 @@ per-user `seen` set keyed by item id) rather than sending multiple emails or let
 duplicate item appear twice within one email. A recipient with zero qualifying items, or a
 blank email address, is excluded entirely — nothing is sent and they are not counted.
 
+Passing `scope` (a specific `CatalogGroup` or `CatalogUngroupedScope` instance) restricts
+resolution to that one section only: only curators bound **directly** to that resource
+(never catalog-wide curators) and only that section's own qualifying items are resolved —
+the per-section "Send curators email notification" button (§6) always uses this form, so
+a group's notify action can never reach curators or items outside that group, and never
+implicitly notifies a catalog-wide curator either.
+
 ### 2. Status filter: qualifying = not fully done
 
 An item "qualifies" for notification when its `CatalogCurationItem.status` is
-`uncurated` or `in_curation`. When the Admin checks "Require curators to mark items as
-Approved for Public" on the Manage page, a `curated`-but-not-yet-`approved_public` item
-(ADR 0023) also qualifies — it's `curated` but not yet done in the fuller sense the Admin
-is asking curators to complete. A `curated` item that is already `approved_public=True` is
-never included, with or without that checkbox.
+`uncurated` or `in_curation`. A `curated`-but-not-yet-`approved_public` item (ADR 0023)
+also always qualifies — it's `curated` but not yet fully done. A `curated` item that is
+already `approved_public=True` is never included. `require_public_approval` is always
+passed as `True` by every call site (§6) — there is no admin-facing toggle for this; every
+notification unconditionally reminds curators to mark qualifying items Approved for Public.
 
-### 3. Preview before send; distinct-item counts
+### 3. Preview before send; recipient emails listed, distinct-item count shown
 
-"Notify Curators via Email" first calls `CatalogNotifyCuratorsPreviewView`
-(`POST /catalogs/<pk>/notify-curators/preview/`, `catalog_notify_curators_preview`) to
-return recipient/item/group counts without sending anything, shown in a confirmation
-modal. The `items` count is the number of **distinct** items across all recipients
-(`{ni.curation_item.item_id for n in notifications for ni in n.items}`), not
-recipients × items — two curators both seeing the same six items is reported as "6 items,"
-not "12 items." Confirming calls `CatalogNotifyCuratorsSendView`
-(`POST /catalogs/<pk>/notify-curators/send/`, `catalog_notify_curators_send`), which sends
-each resolved notification's email and redirects back to the Manage page with a
-`messages`-framework banner summarizing how many were actually sent (pluralized
-correctly; "no curators had pending items" when there is nothing to send, never a success
-banner claiming "0 curators" were emailed).
+Each section's "Send curators email notification" button first calls that section's own
+preview view (`CatalogGroupNotifyCuratorsPreviewView`/`CatalogUngroupedNotifyCuratorsPreviewView`,
+`POST /catalogs/<pk>/groups/<cgid>/notify-curators/preview/` /
+`POST /catalogs/<pk>/ungrouped/notify-curators/preview/`,
+`catalog_group_notify_curators_preview` / `catalog_ungrouped_notify_curators_preview`) to
+return that section's resolved recipient emails and distinct pending-item count
+(`{'recipients': int, 'recipient_emails': [str, ...], 'items': int}`) without sending
+anything. The `items` count is the number of **distinct** items across all of that
+section's recipients (`{ni.curation_item.item_id for n in notifications for ni in
+n.items}`), not recipients × items. The confirmation modal lists every recipient's email
+address as a bullet list, plus the item count in its lead sentence, so an Admin can see
+exactly who is about to be emailed and how much is pending before confirming — an Admin
+recognizing a stale/wrong email on the list can cancel and go fix the underlying
+`GroupMembership` first. Confirming calls the matching send view
+(`CatalogGroupNotifyCuratorsSendView`/`CatalogUngroupedNotifyCuratorsSendView`,
+`POST /catalogs/<pk>/groups/<cgid>/notify-curators/send/` /
+`POST /catalogs/<pk>/ungrouped/notify-curators/send/`,
+`catalog_group_notify_curators_send` / `catalog_ungrouped_notify_curators_send`), which
+sends that section's resolved notifications and redirects back to the Manage page with a
+`messages`-framework banner naming the section and summarizing how many were actually sent
+(pluralized correctly; "no curators ... had pending items" when there is nothing to send,
+never a success banner claiming "0 curators" were emailed).
 
-Both views are Admin-only (`user_has_role_on_object(user, catalog, min_level=5)` or
-superuser) — only an Admin can trigger a notification sweep across every section, even
-though an individual curator's own section-scoped permissions are what determines which
-items that curator is told about.
+All four views are Admin-only (`user_has_role_on_object(user, catalog, min_level=5)` or
+superuser) — only an Admin can trigger a section's notification sweep, even though an
+individual curator's own section-scoped permissions are what determines which items that
+curator is told about. There is no catalog-wide "notify every curator in one click" action
+— notifying must be done section by section, so an Admin can't accidentally email curators
+outside the section they intended to nudge.
 
 ### 4. Email content
 
@@ -106,40 +127,63 @@ rest of the catalog's curators.
 
 ### 5. Frontend: preview-then-confirm, CSRF via the DOM not the cookie
 
-`pipes/catalog/static/js/notify-curators.js` drives the "Notify Curators via Email" button
-on `catalog-detail.html`: click → fetch the preview endpoint → show a confirmation modal
-with the resolved counts → Confirm builds and submits a plain POST `<form>` to the send
-endpoint (not another fetch), so the normal page redirect + `messages` banner flow applies.
+`pipes/catalog/static/js/notify-curators.js` drives every "Send curators email
+notification" button on `catalog-detail.html` (one per `CatalogGroup` plus Ungrouped
+Items) through a single shared modal (`#notifyGroupCuratorsModal`), using event
+delegation on `.notify-group-curators-btn` rather than one listener per button: click a
+section's button → fetch that button's own `data-preview-url` → show the confirmation
+modal (titled with that section's name), body built from `recipient_emails` and `items` as
+"This will send email to the following curators in group '<name>' about N item(s) pending
+curation:" followed by a bullet list of addresses, then "Curators will be requested to
+perform catalog item curations in this group." (each value HTML-escaped via a throwaway
+`<div>.textContent`, not interpolated raw, since an email address or group name is
+attacker-/user-influenced content being written into `innerHTML`) → Confirm builds and
+submits a plain POST `<form>` to that same
+button's `data-send-url` (not another fetch), so the normal page redirect + `messages`
+banner flow applies. The clicked button is remembered (`pendingBtn`) so Confirm always
+targets the section the modal is currently describing, even with many buttons sharing one
+modal.
 
-The CSRF token is read from a hidden `{% csrf_token %}` input rendered inside the Notify
-Curators card (`catalog-detail.html`), via
-`document.querySelector('[name=csrfmiddlewaretoken]').value` — the same pattern
-`catalog-detail.html` already uses for its own fetch calls — not from the `csrftoken`
-cookie via `document.cookie` regex matching. Production sets `CSRF_COOKIE_HTTPONLY = True`
-(`pipes/settings/production.py`), so the cookie is never visible to JavaScript there; the
-token must come from a form field instead. The same token value is used both for the
-preview fetch's `X-CSRFToken` header and for the dynamically-built send `<form>`'s hidden
-`csrfmiddlewaretoken` input.
+The CSRF token is read from a hidden `{% csrf_token %}` input already present on the page
+(`catalog-detail.html`), via `document.querySelector('[name=csrfmiddlewaretoken]').value`
+— not from the `csrftoken` cookie via `document.cookie` regex matching. Production sets
+`CSRF_COOKIE_HTTPONLY = True` (`pipes/settings/production.py`), so the cookie is never
+visible to JavaScript there; the token must come from a form field instead. The same token
+value is used both for the preview fetch's `X-CSRFToken` header and for the
+dynamically-built send `<form>`'s hidden `csrfmiddlewaretoken` input.
 
 The preview fetch checks `response.ok` and falls back to a user-facing `alert()` on
 failure rather than failing silently, and the Confirm button disables itself as the first
 action in its click handler to prevent a double-click from submitting the send form twice
 (and sending duplicate emails).
 
+### 6. Button placement: inside each section, never catalog-wide
+
+Each `CatalogGroup`'s card in the "Grouped Items" section, and the "Ungrouped Items" card,
+render their own "Send curators email notification" button (admin-only,
+`.notify-group-curators-btn`, `data-preview-url`/`data-send-url`/`data-group-name`
+pointing at that section's own URLs) directly below that section's collaborator/access
+panel. There is no catalog-wide notify button or checkbox anywhere on the page — the
+former single "Notify Curators via Email" card (right column) and its "Require curators to
+mark items as Approved for Public" checkbox are removed entirely, replaced by this
+per-section placement plus the always-on public-approval reminder (§2).
+
 ---
 
 ## Consequences
 
-- An Admin can nudge every curator across every section of a catalog in one action,
-  without needing to know in advance who is responsible for which section.
+- An Admin can nudge a specific section's curators without emailing every curator in the
+  catalog — notifying is scoped by construction, not by an admin remembering to filter.
 - Curators are notified strictly within their own granted scope — the email content
   mirrors the same three-scope permission model already governing what they're allowed to
   curate, so there is no information leak about items outside a curator's own section(s).
-- A catalog-wide curator's email is a strict superset of what any scoped curator sees for
-  that catalog, consistent with catalog-wide being a strict superset of the other two
-  scopes everywhere else in the curation permission model.
-- This ADR introduces no new permission model and no change to `resolve_curator_notifications`'s
-  underlying scope-resolution rules (`user_can_curate`/`user_can_curate_group`/
+- There is no catalog-wide "notify everyone" action — a catalog-wide curator (who would
+  previously have appeared in every section's sweep plus a combined one) is only reached
+  by *directly* notifying them via a `GroupResourceBinding` on the `Catalog` itself; a
+  per-`CatalogGroup`/per-Ungrouped-section send with `scope` set never resolves catalog-wide
+  curators, since `_curators_for_resource(scope)` only looks at bindings on `scope` itself.
+- This ADR introduces no new permission model and no change to the underlying
+  scope-resolution rules (`user_can_curate`/`user_can_curate_group`/
   `user_can_curate_ungrouped`) — it is purely a notification/reporting layer on top of the
   existing curation scopes.
 - `CatalogGroup.name` collisions across sections (two different groups sharing a display

@@ -33,8 +33,10 @@ from .views import (
     CatalogCommentDeleteView,
     CatalogCommentEditView,
     CatalogItemCurateView,
-    CatalogNotifyCuratorsPreviewView,
-    CatalogNotifyCuratorsSendView,
+    CatalogGroupNotifyCuratorsPreviewView,
+    CatalogGroupNotifyCuratorsSendView,
+    CatalogUngroupedNotifyCuratorsPreviewView,
+    CatalogUngroupedNotifyCuratorsSendView,
 )
 
 
@@ -138,6 +140,8 @@ urlpatterns = [
 
     # Curation (ADR 0020, ADR 0021)
     path('catalogs/<int:catalog_pk>/items/<int:pk>/curate/', CatalogItemCurateView.as_view(), name='catalog_item_curate'),
-    path('catalogs/<int:pk>/notify-curators/preview/', CatalogNotifyCuratorsPreviewView.as_view(), name='catalog_notify_curators_preview'),
-    path('catalogs/<int:pk>/notify-curators/send/', CatalogNotifyCuratorsSendView.as_view(), name='catalog_notify_curators_send'),
+    path('catalogs/<int:pk>/groups/<int:cgid>/notify-curators/preview/', CatalogGroupNotifyCuratorsPreviewView.as_view(), name='catalog_group_notify_curators_preview'),
+    path('catalogs/<int:pk>/groups/<int:cgid>/notify-curators/send/', CatalogGroupNotifyCuratorsSendView.as_view(), name='catalog_group_notify_curators_send'),
+    path('catalogs/<int:pk>/ungrouped/notify-curators/preview/', CatalogUngroupedNotifyCuratorsPreviewView.as_view(), name='catalog_ungrouped_notify_curators_preview'),
+    path('catalogs/<int:pk>/ungrouped/notify-curators/send/', CatalogUngroupedNotifyCuratorsSendView.as_view(), name='catalog_ungrouped_notify_curators_send'),
 ]

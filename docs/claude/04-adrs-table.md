@@ -27,6 +27,6 @@ This table is an index, not a summary — read the linked ADR for details before
 | 0021 | `docs/ADRs/0021-unified-collaborator-management.md` | Curator becomes a plain role+binding check (no dedicated groups); unified Collaborators panel for Catalog/CatalogGroup |
 | 0022 | `docs/ADRs/0022-catalog-curation-page-inline-access.md` | Catalog Manage page's per-section curation roster moves inline; reinstates an "ungrouped items" curator scope as `CatalogUngroupedScope` |
 | 0023 | `docs/ADRs/0023-public-approval-status.md` | `CatalogItem.approved_public` (global, not per-catalog) — requires `status='curated'` + terms agreement; confirmation email on approval |
-| 0024 | `docs/ADRs/0024-catalog-curator-email-notification.md` | "Notify Curators via Email" action on the catalog Manage page, resolved per the three-scope curation model |
+| 0024 | `docs/ADRs/0024-catalog-curator-email-notification.md` | Per-section "Send curators email notification" action (one per CatalogGroup/Ungrouped), never catalog-wide |
 | 0025 | `docs/ADRs/0025-anonymous-public-catalog-access.md` | Anonymous visitors can browse public catalogs and view curated-AND-approved-for-public items |
 | 0026 | `docs/ADRs/0026-catalog-config-inventory-merge.md` | Catalog model/dataset list pages combine Configs-in-Flight + Inventory sections; Inventory visibility is binding-based (`curated_only=False`); `catalog_config_record_*` list route retired in favor of per-kind config create/update/delete routes; idempotent resubmit; delete views match detail-view visibility |

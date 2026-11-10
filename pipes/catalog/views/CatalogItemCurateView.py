@@ -8,7 +8,9 @@ from django.views import View
 
 from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
 from pipes.catalog.helpers.public_approval_email import send_public_approval_email
-from pipes.catalog.helpers.utils import user_can_curate, user_can_curate_group, user_can_curate_ungrouped
+from pipes.catalog.helpers.utils import (
+    get_user_role_on_catalog_item, user_can_curate, user_can_curate_group, user_can_curate_ungrouped,
+)
 from pipes.family.helpers.metadata_form import (
     apply_metadata_form_submission, build_metadata_form_fields, validate_required_non_empty_fields,
 )
@@ -52,10 +54,11 @@ class CatalogItemCurateView(LoginRequiredMixin, View):
         curation_item, _ = CatalogCurationItem.objects.get_or_create(catalog=catalog, item=item)
         return catalog, item, curation_item
 
-    def _context(self, catalog, item, curation_item, **extra):
+    def _context(self, request, catalog, item, curation_item, **extra):
         meta = item.entity_version.metadata
         schema_class = get_catalog_schema_class(item.entity.family, item.entity.kind)
         form_fields = build_metadata_form_fields(meta, schema_class) if schema_class else {'identity': [], 'fields': []}
+        role = get_user_role_on_catalog_item(request.user, item)
         ctx = {
             'catalog': catalog,
             'item': item,
@@ -64,13 +67,14 @@ class CatalogItemCurateView(LoginRequiredMixin, View):
             'status_choices': CatalogCurationItem.Status.choices,
             'identity_fields': form_fields['identity'],
             'metadata_fields': form_fields['fields'],
+            'is_admin': request.user.is_superuser or (role is not None and role.level >= 5),
         }
         ctx.update(extra)
         return ctx
 
     def get(self, request, catalog_pk, pk, *args, **kwargs):
         catalog, item, curation_item = self._resolve(request, catalog_pk, pk)
-        return render(request, 'catalog-item-curate.html', self._context(catalog, item, curation_item))
+        return render(request, 'catalog-item-curate.html', self._context(request, catalog, item, curation_item))
 
     def post(self, request, catalog_pk, pk, *args, **kwargs):
         catalog, item, curation_item = self._resolve(request, catalog_pk, pk)
@@ -79,12 +83,14 @@ class CatalogItemCurateView(LoginRequiredMixin, View):
         if new_status not in VALID_STATUSES:
             return render(
                 request, 'catalog-item-curate.html',
-                self._context(catalog, item, curation_item, error=f'Invalid status: {new_status}'),
+                self._context(request, catalog, item, curation_item, error=f'Invalid status: {new_status}'),
                 status=200,
             )
 
         approved_public_requested = request.POST.get('approved_public') == '1'
         approved_public = approved_public_requested and new_status == CatalogCurationItem.Status.CURATED
+        # No terms-agreement checkbox gate anymore — clicking the "Save & Approve for
+        # Public" button, with status Curated, is itself the approval action.
 
         schema_class = get_catalog_schema_class(item.entity.family, item.entity.kind)
         if schema_class is not None:
@@ -97,7 +103,7 @@ class CatalogItemCurateView(LoginRequiredMixin, View):
                 errors = validator.errors + non_empty_errors
                 return render(
                     request, 'catalog-item-curate.html',
-                    self._context(catalog, item, curation_item, error='; '.join(errors)),
+                    self._context(request, catalog, item, curation_item, error='; '.join(errors)),
                     status=200,
                 )
             ev.metadata = new_metadata

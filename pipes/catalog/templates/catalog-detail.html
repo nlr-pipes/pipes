@@ -268,7 +268,7 @@
               {% if is_admin or gd.can_curate %}
               {% if gd.access %}
               <div class="curation-section-access-wrap">
-                {% include "partials/curation-section-access.html" with group_bindings=gd.access.group_bindings user_groups=gd.access.user_groups is_admin=gd.access.is_admin collab_add_url=gd.access.collab_add_url collab_create_url=gd.access.collab_create_url roles=gd.access.roles modal_key=gd.access.modal_key only %}
+                {% include "partials/curation-section-access.html" with group_bindings=gd.access.group_bindings user_groups=gd.access.user_groups is_admin=gd.access.is_admin collab_add_url=gd.access.collab_add_url collab_create_url=gd.access.collab_create_url roles=gd.access.roles modal_key=gd.access.modal_key notify_preview_url=gd.access.notify_preview_url notify_send_url=gd.access.notify_send_url notify_group_name=gd.group.name only %}
               </div>
               {% endif %}
               {% endif %}
@@ -384,7 +384,7 @@
         {% if is_admin or ungrouped_can_curate %}
         {% if ungrouped_access %}
         <div class="curation-section-access-wrap">
-          {% include "partials/curation-section-access.html" with group_bindings=ungrouped_access.group_bindings user_groups=ungrouped_access.user_groups is_admin=ungrouped_access.is_admin collab_add_url=ungrouped_access.collab_add_url collab_create_url=ungrouped_access.collab_create_url roles=ungrouped_access.roles modal_key=ungrouped_access.modal_key only %}
+          {% include "partials/curation-section-access.html" with group_bindings=ungrouped_access.group_bindings user_groups=ungrouped_access.user_groups is_admin=ungrouped_access.is_admin collab_add_url=ungrouped_access.collab_add_url collab_create_url=ungrouped_access.collab_create_url roles=ungrouped_access.roles modal_key=ungrouped_access.modal_key notify_preview_url=ungrouped_access.notify_preview_url notify_send_url=ungrouped_access.notify_send_url notify_group_name="Ungrouped Items" only %}
         </div>
         {% endif %}
         {% endif %}
@@ -411,20 +411,20 @@
       </div>
       {% endif %}
 
-      {# Record Info #}
+      {# Record Logs #}
       <div class="card border-0 shadow-sm mb-4">
         <div class="card-header border-bottom py-2" style="background-color:#f8f9fa;">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Info</h6>
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Logs</h6>
         </div>
-        <div class="card-body small">
-          <p class="text-muted mb-1">Created by</p>
-          <p class="mb-2">{% if catalog.created_by %}{{ catalog.created_by.get_full_name|default:catalog.created_by.email }}{% else %}—{% endif %}</p>
-          <p class="text-muted mb-1">Created</p>
-          <p class="mb-2"><time data-localize="date" datetime="{{ catalog.created_at|date:'c' }}">{{ catalog.created_at|date:"Y-m-d" }}</time></p>
-          <p class="text-muted mb-1">Last updated by</p>
-          <p class="mb-2">{% if catalog.updated_by %}{{ catalog.updated_by.get_full_name|default:catalog.updated_by.email }}{% else %}—{% endif %}</p>
-          <p class="text-muted mb-1">Last updated at</p>
-          <p class="mb-0"><time data-localize="date" datetime="{{ catalog.updated_at|date:'c' }}">{{ catalog.updated_at|date:"Y-m-d" }}</time></p>
+        <div class="card-body">
+          <div class="small" style="font-family:var(--bs-font-monospace);">
+            {% for log in record_log_entries %}
+            <div class="mb-3">
+              &bull; <span class="text-muted">{{ log.timestamp|date:"Y-m-d H:i:s" }}</span> -
+              {% if log.url %}<a href="{{ log.url }}">{{ log.message }}</a>{% else %}{{ log.message }}{% endif %}
+            </div>
+            {% endfor %}
+          </div>
         </div>
       </div>
 
@@ -492,32 +492,6 @@
       </script>
       {% endif %}
 
-      {# Notify Curators #}
-      {% if is_admin %}
-      <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
-          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-envelope me-2" style="color:#0079C2;"></i>Notify Curators</h6>
-        </div>
-        <div class="card-body">
-          <p class="text-muted mb-2" style="font-size:0.75rem;">
-            Sends each curator with assigned items an email listing what they still need to curate. Each curator only sees their own groups and items.
-          </p>
-          <div class="form-check mb-3">
-            <input class="form-check-input" type="checkbox" id="notifyRequirePublicApproval">
-            <label class="form-check-label small" for="notifyRequirePublicApproval">
-              Require curators to mark items as Approved for Public
-            </label>
-          </div>
-          <button type="button" class="btn btn-sm w-100" style="background-color:#0079C2;color:#fff;"
-                  id="notifyCuratorsBtn"
-                  data-preview-url="{% url 'catalog_notify_curators_preview' catalog.pk %}"
-                  data-send-url="{% url 'catalog_notify_curators_send' catalog.pk %}">
-            <i class="fa-solid fa-paper-plane me-1"></i>Notify Curators via Email
-          </button>
-        </div>
-      </div>
-      {% endif %}
-
       {# Comments — temporarily hidden #}
       {% comment %}
       <div class="card border-0 shadow-sm mb-4">
@@ -583,21 +557,42 @@
 </div>
 {% endif %}
 
-{# Notify Curators modal #}
+{# Remove group modal #}
 {% if is_admin %}
-<div class="modal fade" id="notifyCuratorsModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="removeGroupModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
-        <h6 class="modal-title fw-semibold">Notify Curators via Email</h6>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <h6 class="modal-title fw-semibold"><i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>Remove Group</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
-      <div class="modal-body">
-        <p id="notifyCuratorsModalSummary" class="mb-0"></p>
+      <div class="modal-body small">
+        This will remove <strong id="removeGroupModalName"></strong> from this catalog. Items in this group will not be deleted — they will move to Ungrouped Items.
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-sm" style="background-color:#0079C2;color:#fff;" id="notifyCuratorsConfirmBtn">Confirm &amp; Send</button>
+        <button type="button" id="removeGroupConfirmBtn" class="btn btn-danger btn-sm">Remove</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# Send curators email notification modal (per-CatalogGroup / Ungrouped Items) #}
+{% if is_admin %}
+<div class="modal fade" id="notifyGroupCuratorsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold" id="notifyGroupCuratorsModalTitle">Send Curators Email Notification</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p id="notifyGroupCuratorsModalSummary" class="mb-0"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-sm" style="background-color:#0079C2;color:#fff;" id="notifyGroupCuratorsConfirmBtn">Confirm &amp; Send</button>
       </div>
     </div>
   </div>
@@ -660,7 +655,7 @@ const ALL_ITEMS = [
     });
   }
 
-  function autoSave() {
+  function autoSave(onSaved) {
     renumberNewGroups();
     setSaveStatus('saving');
     const form = document.getElementById('catalog-edit-form');
@@ -672,7 +667,10 @@ const ALL_ITEMS = [
       body: data,
     })
     .then(function (r) { return r.json(); })
-    .then(function (j) { setSaveStatus(j.ok ? 'saved' : 'error'); })
+    .then(function (j) {
+      setSaveStatus(j.ok ? 'saved' : 'error');
+      if (j.ok && onSaved) onSaved();
+    })
     .catch(function () { setSaveStatus('error'); });
   }
 
@@ -696,33 +694,49 @@ const ALL_ITEMS = [
     }
   });
 
-  // ---- Remove group ----
+  // ---- Remove group (confirm first) ----
+  let groupSectionPendingRemoval = null;
+  const removeGroupModalEl = document.getElementById('removeGroupModal');
+  const removeGroupModal = removeGroupModalEl ? new bootstrap.Modal(removeGroupModalEl) : null;
+
   document.addEventListener('click', function (e) {
     const removeGroupBtn = e.target.closest('.remove-group-btn');
     if (removeGroupBtn) {
       e.preventDefault();
-      const section = removeGroupBtn.closest('.group-section');
-      const ungroupedList = document.getElementById('ungrouped-items-list');
-      const ungroupedAddCard = ungroupedList.querySelector('.catalog-add-card');
-      section.querySelectorAll('.item-row').forEach(function (row) {
-        const pk = row.dataset.itemPk;
-        const exists = ungroupedList.querySelector(`[data-item-pk="${pk}"]`);
-        if (!exists) {
-          const clone = row.cloneNode(true);
-          // Fix hidden input name to ungrouped_items
-          const hiddenInput = clone.querySelector('input[type=hidden]');
-          if (hiddenInput) { hiddenInput.name = 'ungrouped_items'; }
-          // Insert before the add-card, which must stay the grid's last child.
-          if (ungroupedAddCard) {
-            ungroupedList.insertBefore(clone, ungroupedAddCard);
-          } else {
-            ungroupedList.appendChild(clone);
-          }
-        }
-      });
-      section.remove();
-      autoSave();
+      groupSectionPendingRemoval = removeGroupBtn.closest('.group-section');
+      if (removeGroupModal) {
+        const nameEl = groupSectionPendingRemoval.querySelector('input[name="group_names"], .fw-semibold');
+        document.getElementById('removeGroupModalName').textContent = nameEl ? (nameEl.value || nameEl.textContent) : 'this group';
+        removeGroupModal.show();
+      }
     }
+  });
+
+  document.getElementById('removeGroupConfirmBtn')?.addEventListener('click', function () {
+    const section = groupSectionPendingRemoval;
+    if (!section) return;
+    const ungroupedList = document.getElementById('ungrouped-items-list');
+    const ungroupedAddCard = ungroupedList.querySelector('.catalog-add-card');
+    section.querySelectorAll('.item-row').forEach(function (row) {
+      const pk = row.dataset.itemPk;
+      const exists = ungroupedList.querySelector(`[data-item-pk="${pk}"]`);
+      if (!exists) {
+        const clone = row.cloneNode(true);
+        // Fix hidden input name to ungrouped_items
+        const hiddenInput = clone.querySelector('input[type=hidden]');
+        if (hiddenInput) { hiddenInput.name = 'ungrouped_items'; }
+        // Insert before the add-card, which must stay the grid's last child.
+        if (ungroupedAddCard) {
+          ungroupedList.insertBefore(clone, ungroupedAddCard);
+        } else {
+          ungroupedList.appendChild(clone);
+        }
+      }
+    });
+    section.remove();
+    groupSectionPendingRemoval = null;
+    if (removeGroupModal) removeGroupModal.hide();
+    autoSave();
   });
 
   // ---- Group name / catalog name / description auto-save on blur ----
@@ -767,7 +781,11 @@ const ALL_ITEMS = [
     `;
     container.appendChild(div);
     nameInput.value = '';
-    autoSave();
+    // A brand-new CatalogGroup has no Collaborators access panel until the
+    // page re-renders server-side (partials/curation-section-access.html
+    // is only built for groups the view already knows about) — reload once
+    // the group is actually saved so its access panel appears.
+    autoSave(function () { location.reload(); });
   });
 
   // ---- Open item picker modal ----

@@ -1,0 +1,43 @@
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404
+from django.views import View
+
+from pipes.access.utils import user_has_role_on_object
+from pipes.catalog.models import Catalog, CatalogUngroupedScope
+from pipes.catalog.helpers.notify import resolve_curator_notifications
+
+
+class CatalogUngroupedNotifyCuratorsPreviewView(LoginRequiredMixin, View):
+    """Admin-only preview of the Ungrouped Items "Send curators email
+    notification" action on the catalog Manage page (ADR 0024 §6) — returns
+    recipient/item counts for the ungrouped scope only, without sending
+    anything. Resolved the same way as the ungrouped scope's qualifying
+    items elsewhere — a CatalogUngroupedScope row is not required to exist
+    for the preview to work; with none persisted, there are simply no bound
+    curators yet."""
+
+    def post(self, request, pk, *args, **kwargs):
+        catalog = get_object_or_404(Catalog, pk=pk)
+        user = request.user
+        is_admin = user.is_superuser or user_has_role_on_object(user, catalog, min_level=5)
+        if not is_admin:
+            raise PermissionDenied
+
+        scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first() or CatalogUngroupedScope(catalog=catalog)
+        notifications = resolve_curator_notifications(
+            catalog, require_public_approval=True, scope=scope,
+        ) if scope.pk else []
+
+        distinct_item_ids = {
+            notify_item.curation_item.item_id
+            for notification in notifications
+            for notify_item in notification.items
+        }
+
+        return JsonResponse({
+            'recipients': len(notifications),
+            'recipient_emails': [n.user.email for n in notifications],
+            'items': len(distinct_item_ids),
+        })

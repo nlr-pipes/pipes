@@ -83,25 +83,25 @@ def _qualifying_curation_items(catalog, require_public_approval):
     return {c.item_id: c for c in qs}
 
 
-def resolve_curator_notifications(catalog: Catalog, require_public_approval: bool) -> list[CuratorNotification]:
-    """Resolve, for `catalog`, every curator (catalog-wide, per-CatalogGroup,
-    and ungrouped-scope) and the qualifying items each should be notified
+def resolve_curator_notifications(
+    catalog: Catalog, require_public_approval: bool, *, scope: CatalogGroup | CatalogUngroupedScope | None = None,
+) -> list[CuratorNotification]:
+    """Resolve curators and the qualifying items each should be notified
     about, merged and deduplicated per user. Recipients with zero items or a
-    blank email are excluded."""
+    blank email are excluded.
+
+    With `scope` omitted (None), this is catalog-wide: every curator
+    (catalog-wide, per-CatalogGroup, and ungrouped-scope) is resolved, each
+    scoped strictly to their own section's qualifying items, mirroring the
+    page's own three-scope curation permission model (ADR 0024).
+
+    With `scope` given as a specific CatalogGroup or CatalogUngroupedScope,
+    only that one section's own curators (bound directly to that resource,
+    never catalog-wide curators) and that section's own qualifying items are
+    resolved — used by the per-section "Send curators email notification"
+    button (ADR 0024 §6) so a group's notify action never reaches curators
+    or items outside that group."""
     curation_items_by_item_id = _qualifying_curation_items(catalog, require_public_approval)
-
-    catalog_groups = list(CatalogGroup.objects.filter(catalog=catalog).order_by('order', 'name'))
-
-    group_item_ids_by_group_pk: dict[int, set] = {
-        cg.pk: set(cg.items.values_list('pk', flat=True)) for cg in catalog_groups
-    }
-    grouped_item_ids = set().union(*group_item_ids_by_group_pk.values()) if catalog_groups else set()
-    # First group (by order, name) an item belongs to is used as its section
-    # label for a catalog-wide curator's notification email.
-    group_label_by_item_id: dict[int, str] = {}
-    for cg in catalog_groups:
-        for item_id in group_item_ids_by_group_pk[cg.pk]:
-            group_label_by_item_id.setdefault(item_id, cg.name)
 
     notifications_by_user_id: dict[int, CuratorNotification] = {}
     seen_item_ids_by_user_id: dict[int, set] = {}
@@ -114,34 +114,63 @@ def resolve_curator_notifications(catalog: Catalog, require_public_approval: boo
         seen.add(curation_item.item_id)
         notification.items.append(NotifyItem(curation_item=curation_item, section_label=section_label))
 
-    # Per-CatalogGroup curators -> that group's own qualifying items only.
-    for cg in catalog_groups:
-        qualifying_ids = [
-            i for i in group_item_ids_by_group_pk[cg.pk] if i in curation_items_by_item_id
-        ]
-        if not qualifying_ids:
-            continue
-        for user in _curators_for_resource(cg):
+    if scope is not None:
+        if isinstance(scope, CatalogGroup):
+            qualifying_ids = [
+                i for i in scope.items.values_list('pk', flat=True) if i in curation_items_by_item_id
+            ]
+            section_label = scope.name
+        else:
+            grouped_item_ids = set(
+                CatalogGroup.objects.filter(catalog=catalog).values_list('items__pk', flat=True)
+            )
+            qualifying_ids = [i for i in curation_items_by_item_id if i not in grouped_item_ids]
+            section_label = UNGROUPED_SECTION_LABEL
+        for user in _curators_for_resource(scope):
             for item_id in qualifying_ids:
-                _add(user, curation_items_by_item_id[item_id], cg.name)
+                _add(user, curation_items_by_item_id[item_id], section_label)
+    else:
+        catalog_groups = list(CatalogGroup.objects.filter(catalog=catalog).order_by('order', 'name'))
 
-    # Ungrouped-scope curators -> only the ungrouped qualifying items.
-    # Items are resolved directly (catalog's qualifying items minus any
-    # grouped item), independent of whether a CatalogUngroupedScope row has
-    # ever been persisted.
-    ungrouped_ids = [i for i in curation_items_by_item_id if i not in grouped_item_ids]
-    if ungrouped_ids:
-        ungrouped_scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first()
-        if ungrouped_scope is not None:
-            for user in _curators_for_resource(ungrouped_scope):
-                for item_id in ungrouped_ids:
-                    _add(user, curation_items_by_item_id[item_id], UNGROUPED_SECTION_LABEL)
+        group_item_ids_by_group_pk: dict[int, set] = {
+            cg.pk: set(cg.items.values_list('pk', flat=True)) for cg in catalog_groups
+        }
+        grouped_item_ids = set().union(*group_item_ids_by_group_pk.values()) if catalog_groups else set()
+        # First group (by order, name) an item belongs to is used as its
+        # section label for a catalog-wide curator's notification email.
+        group_label_by_item_id: dict[int, str] = {}
+        for cg in catalog_groups:
+            for item_id in group_item_ids_by_group_pk[cg.pk]:
+                group_label_by_item_id.setdefault(item_id, cg.name)
 
-    # Catalog-wide curators -> every qualifying item across all sections.
-    for user in _curators_for_resource(catalog):
-        for item_id, curation_item in curation_items_by_item_id.items():
-            section_label = group_label_by_item_id.get(item_id, UNGROUPED_SECTION_LABEL)
-            _add(user, curation_item, section_label)
+        # Per-CatalogGroup curators -> that group's own qualifying items only.
+        for cg in catalog_groups:
+            qualifying_ids = [
+                i for i in group_item_ids_by_group_pk[cg.pk] if i in curation_items_by_item_id
+            ]
+            if not qualifying_ids:
+                continue
+            for user in _curators_for_resource(cg):
+                for item_id in qualifying_ids:
+                    _add(user, curation_items_by_item_id[item_id], cg.name)
+
+        # Ungrouped-scope curators -> only the ungrouped qualifying items.
+        # Items are resolved directly (catalog's qualifying items minus any
+        # grouped item), independent of whether a CatalogUngroupedScope row
+        # has ever been persisted.
+        ungrouped_ids = [i for i in curation_items_by_item_id if i not in grouped_item_ids]
+        if ungrouped_ids:
+            ungrouped_scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first()
+            if ungrouped_scope is not None:
+                for user in _curators_for_resource(ungrouped_scope):
+                    for item_id in ungrouped_ids:
+                        _add(user, curation_items_by_item_id[item_id], UNGROUPED_SECTION_LABEL)
+
+        # Catalog-wide curators -> every qualifying item across all sections.
+        for user in _curators_for_resource(catalog):
+            for item_id, curation_item in curation_items_by_item_id.items():
+                section_label = group_label_by_item_id.get(item_id, UNGROUPED_SECTION_LABEL)
+                _add(user, curation_item, section_label)
 
     notifications = [
         n for n in notifications_by_user_id.values()

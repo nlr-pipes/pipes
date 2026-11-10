@@ -44,7 +44,7 @@
       </div>
     </div>
     <a href="{% url 'catalog_detail' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
-      Manage
+      <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>{% if is_admin %}Back to Manage{% else %}Back to Curate{% endif %}
     </a>
   </div>
 
