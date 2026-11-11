@@ -12,9 +12,9 @@
     "Reactflow",
     "Diagram"
   ],
-  "author": "Jianli.Gu@nlr.gov",
-  "license": "ISC",
-  "description": "",
+  "author": "pipes@nlr.gov",
+  "license": "BSD-3-Clause",
+  "description": "Pipelines for Integrated Projects in Energy Systems",
   "dependencies": {
     "@xyflow/react": "^12.11.0",
     "elkjs": "^0.11.1",
