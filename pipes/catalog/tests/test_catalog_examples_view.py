@@ -1,0 +1,204 @@
+# pipes/catalog/tests/test_catalog_examples_view.py
+from django.contrib.auth.models import User
+from django.contrib.contenttypes.models import ContentType
+from django.test import TestCase
+from django.urls import reverse
+
+from pipes.access.models import AccessRole, UserResourceBinding
+from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem
+from pipes.domain.models import Entity, EntityVersion
+from pipes.family.models import Family
+
+
+def make_role(name, level):
+    role, _ = AccessRole.objects.get_or_create(name=name, defaults={'level': level})
+    return role
+
+
+def _gdd(examples, **overrides):
+    base = {'name': 'Load Forecast Data', 'description': 'd', 'priority': 'Minimum Viable Dataset',
+            'category': 'Load', 'provider': 'Utility', 'private': False, 'NDA': False, 'examples': examples}
+    base.update(overrides)
+    return base
+
+
+def make_ifac_tool(name, user=None, type_val='Capacity Expansion', inputs=None, outputs=None, family='ifac'):
+    Family.objects.get_or_create(
+        name='ifac', defaults={'display_name': 'IFAC', 'version': '0.1.0',
+                                'validator': 'pipes.family.contrib.ifac.validators.IfacValidator'},
+    )
+    e = Entity.objects.create(family=family, kind='catalog_model', name=name, created_by=user)
+    ev = EntityVersion.objects.create(
+        entity=e, version=1, is_current=True,
+        metadata={'name': name, 'type': type_val, 'inputs': inputs or [], 'outputs': outputs or []},
+    )
+    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
+    return e, ev, item
+
+
+def make_public_catalog(items, approve=True):
+    cat = Catalog.objects.create(name='Public', is_public=True)
+    cat.items.set(items)
+    for item in items:
+        CatalogCurationItem.objects.update_or_create(
+            catalog=cat, item=item, defaults={'status': CatalogCurationItem.Status.CURATED},
+        )
+        if approve:
+            CatalogItem.objects.filter(pk=item.pk).update(approved_public=True)
+    return cat
+
+
+class CatalogExamplesViewTest(TestCase):
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        self.user = User.objects.create_user(username='u1', password='pass')
+
+    def test_anonymous_sees_examples_from_approved_public_model_only(self):
+        example = {'name': 'ex_pub', 'version': '1.0', 'location': 'https://x/y.csv'}
+        _, _, pub_item = make_ifac_tool('pub_tool', inputs=[{'general_data_description': _gdd([example])}])
+        catalog = make_public_catalog([pub_item])
+
+        example2 = {'name': 'ex_priv', 'version': '1.0', 'location': 'https://x/y.csv'}
+        _, _, unapproved_item = make_ifac_tool('unapproved_tool', inputs=[{'general_data_description': _gdd([example2])}])
+        catalog.items.add(unapproved_item)
+        CatalogCurationItem.objects.update_or_create(
+            catalog=catalog, item=unapproved_item, defaults={'status': CatalogCurationItem.Status.CURATED},
+        )  # curated but NOT approved_public
+
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        names = [r['name'] for r in response.context['rows']]
+        self.assertIn('ex_pub', names)
+        self.assertNotIn('ex_priv', names)
+
+    def test_bound_authenticated_user_sees_uncurated_examples(self):
+        example = {'name': 'ex_uncurated', 'version': '1.0', 'location': 'https://x/y.csv'}
+        entity, _, item = make_ifac_tool(
+            'bound_tool', user=self.user, inputs=[{'general_data_description': _gdd([example])}],
+        )
+        catalog = Catalog.objects.create(name='Priv', is_public=False)
+        catalog.items.add(item)  # auto-seeds UNCURATED CatalogCurationItem
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(user=self.user, content_type=ct, object_id=entity.pk, role=self.admin_role)
+        # A Catalog-level binding is required to pass the page's
+        # get_visible_catalogs gate at all (Entity bindings don't count there).
+        UserResourceBinding.objects.create(
+            user=self.user, content_type=ContentType.objects.get_for_model(Catalog),
+            object_id=catalog.pk, role=self.admin_role,
+        )
+
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        names = [r['name'] for r in response.context['rows']]
+        self.assertIn('ex_uncurated', names)
+
+    def test_unbound_authenticated_user_does_not_see_uncurated_examples_in_public_catalog(self):
+        example = {'name': 'ex_hidden', 'version': '1.0', 'location': 'https://x/y.csv'}
+        _, _, item = make_ifac_tool('open_tool', inputs=[{'general_data_description': _gdd([example])}])
+        catalog = Catalog.objects.create(name='Open', is_public=True)
+        catalog.items.add(item)  # uncurated by default
+
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        names = [r['name'] for r in response.context['rows']]
+        self.assertNotIn('ex_hidden', names)
+
+    def test_item_not_in_this_catalog_contributes_no_rows(self):
+        example = {'name': 'ex_other_catalog', 'version': '1.0', 'location': 'https://x/y.csv'}
+        _, _, item = make_ifac_tool('other_tool', inputs=[{'general_data_description': _gdd([example])}])
+        make_public_catalog([item])  # visible, but in a DIFFERENT catalog
+        empty_catalog = Catalog.objects.create(name='Empty', is_public=True)
+
+        response = self.client.get(reverse('catalog_examples', args=[empty_catalog.pk]))
+        self.assertEqual(response.context['rows'], [])
+
+    def test_default_family_model_contributes_zero_rows_without_error(self):
+        """Review Focus: a family with no registered extractor must not break the page."""
+        e = Entity.objects.create(family='default', kind='catalog_model', name='default_tool')
+        ev = EntityVersion.objects.create(
+            entity=e, version=1, is_current=True,
+            metadata={'name': 'default_tool', 'type': 'Capacity Expansion'},
+        )
+        item = CatalogItem.objects.create(entity=e, entity_version=ev)
+        catalog = make_public_catalog([item])
+
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['rows'], [])
+
+    def test_direction_filter(self):
+        in_ex = {'name': 'ex_in', 'version': '1.0', 'location': 'https://x/y.csv'}
+        out_ex = {'name': 'ex_out', 'version': '1.0', 'location': 'https://x/y.csv'}
+        _, _, item = make_ifac_tool(
+            't1', inputs=[{'general_data_description': _gdd([in_ex])}],
+            outputs=[{'general_data_description': _gdd([out_ex])}],
+        )
+        catalog = make_public_catalog([item])
+
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]) + '?direction=output')
+        names = [r['name'] for r in response.context['rows']]
+        self.assertEqual(names, ['ex_out'])
+
+    def test_q_search_matches_example_name(self):
+        ex1 = {'name': 'solar_profile', 'version': '1.0', 'location': 'https://x/y.csv'}
+        ex2 = {'name': 'load_forecast', 'version': '1.0', 'location': 'https://x/y.csv'}
+        _, _, item = make_ifac_tool('t2', inputs=[{'general_data_description': _gdd([ex1, ex2])}])
+        catalog = make_public_catalog([item])
+
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]) + '?q=solar')
+        names = [r['name'] for r in response.context['rows']]
+        self.assertEqual(names, ['solar_profile'])
+
+    def test_model_type_and_group_filters_and_options(self):
+        ex = {'name': 'ex_grouped', 'version': '1.0', 'location': 'https://x/y.csv'}
+        _, _, item = make_ifac_tool(
+            't3', type_val='Production Cost', inputs=[{'general_data_description': _gdd([ex])}],
+        )
+        catalog = make_public_catalog([item])
+        group = CatalogGroup.objects.create(catalog=catalog, name='Cost Models')
+        group.items.add(item)
+
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        self.assertIn('Production Cost', response.context['model_type_options'])
+        self.assertIn({'value': str(group.pk), 'label': 'Cost Models'}, response.context['group_options'])
+
+        response = self.client.get(
+            reverse('catalog_examples', args=[catalog.pk]) + f'?group={group.pk}',
+        )
+        self.assertEqual([r['name'] for r in response.context['rows']], ['ex_grouped'])
+
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]) + '?group=ungrouped')
+        self.assertEqual(response.context['rows'], [])
+
+    def test_uncurated_but_bound_visible_row_is_not_detail_linked_for_non_curator(self):
+        """Review Focus: Inventory-style visibility can surface an item a
+        plain Contributor can see but not open — the row must not link."""
+        example = {'name': 'ex_gated', 'version': '1.0', 'location': 'https://x/y.csv'}
+        contributor_role = make_role('Contributor', 2)
+        contributor = User.objects.create_user(username='contrib', password='pass')
+        entity, _, item = make_ifac_tool(
+            'gated_tool', user=contributor, inputs=[{'general_data_description': _gdd([example])}],
+        )
+        catalog = Catalog.objects.create(name='Gated', is_public=False)
+        catalog.items.add(item)
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=contributor, content_type=ct, object_id=entity.pk, role=contributor_role,
+        )
+        # Catalog-level access is needed just to load the page (get_visible_catalogs
+        # gate); kept at Contributor so the role stays too low to open the detail page.
+        UserResourceBinding.objects.create(
+            user=contributor, content_type=ContentType.objects.get_for_model(Catalog),
+            object_id=catalog.pk, role=contributor_role,
+        )
+
+        self.client.force_login(contributor)
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        row = next(r for r in response.context['rows'] if r['name'] == 'ex_gated')
+        self.assertFalse(row['detail_viewable'])
+        detail_url = reverse('mycatalog_model_detail', args=[item.pk])
+        self.assertNotContains(response, f'href="{detail_url}"')
+
+    def test_invisible_catalog_404s(self):
+        catalog = Catalog.objects.create(name='Hidden', is_public=False)
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        self.assertEqual(response.status_code, 404)
