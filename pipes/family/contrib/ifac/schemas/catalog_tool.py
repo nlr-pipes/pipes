@@ -86,6 +86,17 @@ class DataSchema(BaseModel):
     )
 
 
+class ExampleDatasetSchema(CatalogDatasetSchema):
+    category: str | None = Field(title="category", default=None,
+        description="Category of this example, if it differs from the general data description's category.")
+    provider: str | None = Field(title="provider", default=None,
+        description="Provider of this example, if it differs from the general data description's provider.")
+    private: bool | None = Field(title="private", default=None,
+        description="Whether this example is private, if it differs from the general data description's value.")
+    NDA: bool | None = Field(title="NDA", default=None,
+        description="Whether this example requires an NDA, if it differs from the general data description's value.")
+
+
 class GeneralDataDescription(BaseModel):
     # Required
     name: str = Field(
@@ -160,10 +171,11 @@ class GeneralDataDescription(BaseModel):
         default=None,
         description="Units of measurement in the dataset.",
     )
-    examples: list[CatalogDatasetSchema] | None = Field(
+    examples: list[ExampleDatasetSchema] | None = Field(
         title="examples",
         default=None,
         description="An optional list of example datasets that have been used for this category of input data.",
+        json_schema_extra={"pipes_collection_view": "catalog_data_examples"},
     )
 
 
