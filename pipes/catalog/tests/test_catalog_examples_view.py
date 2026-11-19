@@ -288,3 +288,78 @@ class CatalogExamplesEntryPointTests(TestCase):
         catalog = Catalog.objects.create(name='Browseable', is_public=True)
         response = self.client.get(reverse('catalog_browse', args=[catalog.pk]))
         self.assertContains(response, reverse('catalog_examples', args=[catalog.pk]))
+
+
+class CatalogExamplesRowDetailTests(TestCase):
+    def test_link_location_renders_as_anchor(self):
+        example = {'name': 'ex_link', 'version': '1.0',
+                   'location': 'https://oedi-data-lake.s3.amazonaws.com/ATB/electricity/csv/2024/v3.0.0/ATBe.csv'}
+        _, _, item = make_ifac_tool('t_link', inputs=[{'general_data_description': _gdd([example])}])
+        catalog = make_public_catalog([item])
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        self.assertContains(
+            response,
+            '<a href="https://oedi-data-lake.s3.amazonaws.com/ATB/electricity/csv/2024/v3.0.0/ATBe.csv"',
+        )
+
+    def test_plain_string_location_does_not_render_as_anchor(self):
+        example = {'name': 'ex_string', 'version': '1.0', 'location': 'shared drive, folder 3'}
+        _, _, item = make_ifac_tool('t_string', inputs=[{'general_data_description': _gdd([example])}])
+        catalog = make_public_catalog([item])
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        self.assertContains(response, 'shared drive, folder 3')
+        self.assertNotContains(response, '<a href="shared drive, folder 3"')
+
+    def test_expanded_section_shows_extra_fields(self):
+        example = {
+            'name': 'ex_full', 'version': '1.0', 'location': 'https://x/y.csv',
+            'description': 'A full description.', 'data_format': 'CSV',
+            'resource_url': 'https://x/resource', 'model_years': [2030, 2040],
+            'weather_years': [2012], 'units': ['MW'], 'scenarios': ['high_solar'],
+        }
+        _, _, item = make_ifac_tool('t_full', inputs=[{'general_data_description': _gdd([example])}])
+        catalog = make_public_catalog([item])
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        self.assertContains(response, 'A full description.')
+        self.assertContains(response, 'CSV')
+        self.assertContains(response, '<a href="https://x/resource"')
+        self.assertContains(response, '2030')
+        self.assertContains(response, 'high_solar')
+
+    def test_model_link_has_click_stop_so_it_does_not_toggle_the_row(self):
+        """Review Focus: the Model link must not also expand/collapse its row
+        when clicked. Can't drive real click behavior from a server-rendered
+        TestCase, so this pins the one thing that actually prevents it: the
+        link carries @click.stop in the rendered markup."""
+        example = {'name': 'ex_linked_model', 'version': '1.0', 'location': 'https://x/y.csv'}
+        admin_role = make_role('Admin', 5)
+        admin = User.objects.create_user(username='row_admin', password='pass')
+        entity, _, item = make_ifac_tool(
+            't_linked', user=admin, inputs=[{'general_data_description': _gdd([example])}],
+        )
+        catalog = make_public_catalog([item])
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(user=admin, content_type=ct, object_id=entity.pk, role=admin_role)
+        self.client.force_login(admin)
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        detail_url = reverse('mycatalog_model_detail', args=[item.pk])
+        self.assertContains(response, f'href="{detail_url}"')
+        content = response.content.decode()
+        link_pos = content.index(f'href="{detail_url}"')
+        # @click.stop must appear on the same <a> tag — check the slice from the
+        # tag's opening '<a' up through this href for the attribute, rather than
+        # anywhere later in the document.
+        tag_start = content.rindex('<a', 0, link_pos)
+        tag_end = content.index('>', link_pos)
+        self.assertIn('@click.stop', content[tag_start:tag_end])
+
+    def test_expanded_section_skips_empty_fields(self):
+        """Review Focus: an all-empty extra-field set renders nothing extra,
+        not a wall of placeholders."""
+        example = {'name': 'ex_bare', 'version': '1.0', 'location': 'https://x/y.csv'}
+        _, _, item = make_ifac_tool('t_bare', inputs=[{'general_data_description': _gdd([example])}])
+        catalog = make_public_catalog([item])
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Data Format')
+        self.assertNotContains(response, 'Resource Url')
