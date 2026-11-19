@@ -39,7 +39,9 @@ class CatalogExamplesView(View):
     `require_approved_public` forcing anonymous visitors down to only
     curated-and-approved_public models (ADR 0023/0025). Scoping to this
     catalog is a post-hoc `.filter(catalogs=catalog)` — the
-    require_binding_for_uncurated path refuses a `catalog=` kwarg.
+    require_binding_for_uncurated path refuses a `catalog=` kwarg — followed
+    by a per-item check that an unbound viewer only sees items curated in
+    THIS catalog, matching CatalogBrowseView's per-catalog rule.
     """
 
     def get(self, request, pk):
@@ -96,6 +98,23 @@ class CatalogExamplesView(View):
             if not item_rows:
                 continue
 
+            # Per-catalog inclusion rule. get_visible_catalog_items' curated
+            # half is catalog-agnostic ("curated in ANY catalog"), but this page
+            # is scoped to ONE catalog, so — matching CatalogBrowseView's
+            # _is_curated — a viewer with no RBAC binding on the item only sees
+            # it when it is curated in THIS catalog (+ approved_public for
+            # anonymous). A bound viewer keeps Inventory semantics (ADR 0026):
+            # every item regardless of curation status. `role` is reused below
+            # for detail_viewable.
+            role = get_user_role_on_catalog_item(request.user, item)
+            is_bound = request.user.is_superuser or role is not None
+            if not is_bound:
+                is_curated_here = item.curation_entries.filter(
+                    catalog=catalog, status=CatalogCurationItem.Status.CURATED,
+                ).exists()
+                if not (is_curated_here and (not is_anonymous or item.approved_public)):
+                    continue
+
             # Computed once per item, mirroring CatalogModelDetailView.get()'s
             # own access logic exactly (same as CatalogModelListView's Inventory
             # guard, ADR 0026): its curated_only=True fast path is "curated in
@@ -109,7 +128,6 @@ class CatalogExamplesView(View):
             if is_curated_and_reachable or request.user.is_superuser:
                 detail_viewable = True
             else:
-                role = get_user_role_on_catalog_item(request.user, item)
                 detail_viewable = role is not None and role.level >= 4
 
             meta = item.entity_version.metadata

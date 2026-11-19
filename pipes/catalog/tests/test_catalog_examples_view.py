@@ -198,6 +198,51 @@ class CatalogExamplesViewTest(TestCase):
         detail_url = reverse('mycatalog_model_detail', args=[item.pk])
         self.assertNotContains(response, f'href="{detail_url}"')
 
+    def test_item_curated_elsewhere_but_uncurated_here_hidden_from_anonymous(self):
+        """Curation is per-catalog: an item curated + approved_public in
+        catalog A must not surface its examples on public catalog B's page,
+        where it is only an uncurated member."""
+        example = {'name': 'ex_cross_catalog', 'version': '1.0', 'location': 'https://x/y.csv'}
+        _, _, item = make_ifac_tool('cross_tool', inputs=[{'general_data_description': _gdd([example])}])
+        make_public_catalog([item])  # catalog A: curated + approved_public
+        catalog_b = Catalog.objects.create(name='Public B', is_public=True)
+        catalog_b.items.add(item)  # auto-seeds UNCURATED in B
+
+        response = self.client.get(reverse('catalog_examples', args=[catalog_b.pk]))
+        self.assertEqual(response.status_code, 200)
+        names = [r['name'] for r in response.context['rows']]
+        self.assertNotIn('ex_cross_catalog', names)
+
+    def test_anonymous_approved_public_row_is_detail_viewable(self):
+        example = {'name': 'ex_linked', 'version': '1.0', 'location': 'https://x/y.csv'}
+        _, _, item = make_ifac_tool('linked_tool', inputs=[{'general_data_description': _gdd([example])}])
+        catalog = make_public_catalog([item])
+
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        row = next(r for r in response.context['rows'] if r['name'] == 'ex_linked')
+        self.assertTrue(row['detail_viewable'])
+
+    def test_anonymous_sees_private_and_nda_flagged_examples_on_approved_model(self):
+        """private/NDA describe the dataset, not a metadata-visibility
+        restriction — the view must never gate on them."""
+        inherited = {'name': 'ex_gdd_flags', 'version': '1.0', 'location': 'https://x/y.csv'}
+        overridden = {'name': 'ex_own_flags', 'version': '1.0', 'location': 'https://x/y.csv',
+                      'private': True, 'NDA': True}
+        _, _, item = make_ifac_tool(
+            'flagged_tool',
+            inputs=[{'general_data_description': _gdd([inherited], private=True, NDA=True)}],
+            outputs=[{'general_data_description': _gdd([overridden])}],
+        )
+        catalog = make_public_catalog([item])
+
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        rows = {r['name']: r for r in response.context['rows']}
+        self.assertIn('ex_gdd_flags', rows)
+        self.assertIn('ex_own_flags', rows)
+        for name in ('ex_gdd_flags', 'ex_own_flags'):
+            self.assertIs(rows[name]['private'], True)
+            self.assertIs(rows[name]['NDA'], True)
+
     def test_invisible_catalog_404s(self):
         catalog = Catalog.objects.create(name='Hidden', is_public=False)
         response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
