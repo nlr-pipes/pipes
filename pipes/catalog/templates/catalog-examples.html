@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+{% load static %}
+{% load pipes_tags %}
+
+{% block title %}{{ catalog.name }} | Examples | PIPES{% endblock %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
+  <style>[x-cloak] { display: none !important; }</style>
+{% endblock extra_styles %}
+
+{% block left_sidebar %}
+  {% if not is_public_view %}
+  {% include "catalog-left-sidebar.html" %}
+  {% endif %}
+{% endblock left_sidebar %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'catalog_list' %}">Catalogs</a></li>
+      <li class="breadcrumb-item">
+        <a href="{% url 'catalog_browse' catalog.pk %}">{{ catalog.name }}</a>
+      </li>
+      <li class="breadcrumb-item active" aria-current="page">Examples</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block content %}
+<div class="{% if is_public_view %}container{% else %}container-fluid px-4{% endif %} my-4">
+
+  {# Page header #}
+  <div class="mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div class="d-flex align-items-center gap-3" style="min-width:0;flex:1 1 auto;">
+        <div class="catalog-card-avatar flex-shrink-0">
+          <i class="fa-solid fa-table-list"></i>
+        </div>
+        <h4 class="mb-0 fw-semibold text-truncate">{{ catalog.name }} &middot; Examples</h4>
+        {% if catalog.is_public %}
+          <span class="catalog-public-badge flex-shrink-0">Public</span>
+        {% else %}
+          <span class="badge bg-secondary flex-shrink-0" style="font-size:0.7rem;">Private</span>
+        {% endif %}
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-wrap" style="flex:0 0 auto;">
+      {% if total_count or q or has_active_filters %}
+      <form method="get">
+        <div class="d-flex align-items-center gap-2">
+          <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
+            <input type="text" name="q" class="form-control" placeholder="Search examples, models, metadata…" value="{{ q }}">
+            <button class="btn" style="border-color:#ced4da;background-color:#fff;" type="submit">
+              <i class="fa-solid fa-magnifying-glass text-muted"></i>
+            </button>
+            {% if q %}
+              <a href="?{{ clear_filters_qs }}" class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
+            {% endif %}
+          </div>
+
+          {# Filters dropdown #}
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                    id="examplesFilterToggle" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                    aria-expanded="false">
+              <i class="fa-solid fa-filter me-1"></i>Filters
+              {% if has_active_filters %}
+                <span class="badge rounded-pill ms-1" style="background-color:#0079C2;">
+                  {{ active_filter_count }}
+                </span>
+              {% endif %}
+            </button>
+            <div class="dropdown-menu p-3 shadow" style="min-width:260px;max-height:70vh;overflow-y:auto;" aria-labelledby="examplesFilterToggle">
+              <div class="mb-3">
+                <h6 class="dropdown-header px-0 text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Direction</h6>
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="direction" value="input" id="filterDirectionInput"
+                         {% if 'input' in selected_directions %}checked{% endif %}>
+                  <label class="form-check-label small" for="filterDirectionInput">Input</label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="direction" value="output" id="filterDirectionOutput"
+                         {% if 'output' in selected_directions %}checked{% endif %}>
+                  <label class="form-check-label small" for="filterDirectionOutput">Output</label>
+                </div>
+              </div>
+
+              {% if location_type_options %}
+              <div class="mb-3">
+                <h6 class="dropdown-header px-0 text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Location Type</h6>
+                {% for v in location_type_options %}
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="location_type" value="{{ v }}" id="filterLocationType{{ forloop.counter }}"
+                         {% if v in selected_location_types %}checked{% endif %}>
+                  <label class="form-check-label small" for="filterLocationType{{ forloop.counter }}">{{ v }}</label>
+                </div>
+                {% endfor %}
+              </div>
+              {% endif %}
+
+              {% if category_options %}
+              <div class="mb-3">
+                <h6 class="dropdown-header px-0 text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Category</h6>
+                {% for v in category_options %}
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="category" value="{{ v }}" id="filterCategory{{ forloop.counter }}"
+                         {% if v in selected_categories %}checked{% endif %}>
+                  <label class="form-check-label small" for="filterCategory{{ forloop.counter }}">{{ v }}</label>
+                </div>
+                {% endfor %}
+              </div>
+              {% endif %}
+
+              {% if provider_options %}
+              <div class="mb-3">
+                <h6 class="dropdown-header px-0 text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Provider</h6>
+                {% for v in provider_options %}
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="provider" value="{{ v }}" id="filterProvider{{ forloop.counter }}"
+                         {% if v in selected_providers %}checked{% endif %}>
+                  <label class="form-check-label small" for="filterProvider{{ forloop.counter }}">{{ v }}</label>
+                </div>
+                {% endfor %}
+              </div>
+              {% endif %}
+
+              {% if model_type_options %}
+              <div class="mb-3">
+                <h6 class="dropdown-header px-0 text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Model Type</h6>
+                {% for v in model_type_options %}
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="model_type" value="{{ v }}" id="filterModelType{{ forloop.counter }}"
+                         {% if v in selected_model_types %}checked{% endif %}>
+                  <label class="form-check-label small" for="filterModelType{{ forloop.counter }}">{{ v }}</label>
+                </div>
+                {% endfor %}
+              </div>
+              {% endif %}
+
+              {% if group_options %}
+              <div class="mb-3">
+                <h6 class="dropdown-header px-0 text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Group</h6>
+                {% for g in group_options %}
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="group" value="{{ g.value }}" id="filterGroup{{ forloop.counter }}"
+                         {% if g.value in selected_groups %}checked{% endif %}>
+                  <label class="form-check-label small" for="filterGroup{{ forloop.counter }}">{{ g.label }}</label>
+                </div>
+                {% endfor %}
+              </div>
+              {% endif %}
+
+              <div class="mb-3">
+                <h6 class="dropdown-header px-0 text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Private</h6>
+                <div class="btn-group btn-group-sm w-100" role="group" aria-label="Private filter">
+                  <input type="radio" class="btn-check" name="private" value="" id="filterPrivateAny" {% if not selected_private %}checked{% endif %}>
+                  <label class="btn btn-outline-secondary" for="filterPrivateAny">Any</label>
+                  <input type="radio" class="btn-check" name="private" value="yes" id="filterPrivateYes" {% if selected_private == 'yes' %}checked{% endif %}>
+                  <label class="btn btn-outline-secondary" for="filterPrivateYes">Yes</label>
+                  <input type="radio" class="btn-check" name="private" value="no" id="filterPrivateNo" {% if selected_private == 'no' %}checked{% endif %}>
+                  <label class="btn btn-outline-secondary" for="filterPrivateNo">No</label>
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <h6 class="dropdown-header px-0 text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">NDA</h6>
+                <div class="btn-group btn-group-sm w-100" role="group" aria-label="NDA filter">
+                  <input type="radio" class="btn-check" name="NDA" value="" id="filterNdaAny" {% if not selected_nda %}checked{% endif %}>
+                  <label class="btn btn-outline-secondary" for="filterNdaAny">Any</label>
+                  <input type="radio" class="btn-check" name="NDA" value="yes" id="filterNdaYes" {% if selected_nda == 'yes' %}checked{% endif %}>
+                  <label class="btn btn-outline-secondary" for="filterNdaYes">Yes</label>
+                  <input type="radio" class="btn-check" name="NDA" value="no" id="filterNdaNo" {% if selected_nda == 'no' %}checked{% endif %}>
+                  <label class="btn btn-outline-secondary" for="filterNdaNo">No</label>
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-between align-items-center pt-1 border-top">
+                <a href="?{{ clear_filters_qs }}" class="small text-muted">Clear filters</a>
+                <button type="submit" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">Apply</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </form>
+      {% endif %}
+      <a href="{% url 'catalog_browse' catalog.pk %}" class="btn btn-sm btn-outline-secondary">
+        <i class="fa-solid fa-layer-group me-1 fa-sm"></i>Browse
+      </a>
+    </div>
+    </div>
+
+    {% if catalog.description %}
+    <div class="catalog-browse-desc-banner mt-3">
+      {{ catalog.description }}
+    </div>
+    {% endif %}
+  </div>
+
+  {% if active_filters %}
+  <div class="d-flex align-items-center gap-2 flex-wrap mb-3">
+    {% for af in active_filters %}
+      <a href="?{{ af.remove_qs }}" class="catalog-filter-chip">
+        {{ af.label }} <i class="fa-solid fa-xmark ms-1"></i>
+      </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if not total_count %}
+  <div class="catalog-empty-state">
+    <i class="fa-solid fa-table-list" style="font-size:4rem;opacity:0.2;"></i>
+    <p class="fw-semibold mt-3 mb-1">This catalog has no example datasets yet.</p>
+  </div>
+
+  {% elif not rows %}
+  <div class="catalog-empty-state">
+    <i class="fa-solid fa-magnifying-glass" style="font-size:4rem;opacity:0.2;"></i>
+    {% if q %}
+      <p class="fw-semibold mt-3 mb-1">No examples match "<strong>{{ q }}</strong>".</p>
+    {% else %}
+      <p class="fw-semibold mt-3 mb-1">No examples match the selected filters.</p>
+    {% endif %}
+    <p class="small"><a href="?">Clear search and filters</a></p>
+  </div>
+
+  {% else %}
+  <p class="small text-muted mb-2">Showing {{ filtered_count }} of {{ total_count }} example{{ total_count|pluralize }}</p>
+  <div class="table-responsive">
+    <table class="table table-sm k-table mb-0" style="font-size:0.85rem;width:100%;">
+      <thead class="table-light">
+        <tr>
+          <th>Example</th>
+          <th>Category</th>
+          <th>Provider</th>
+          <th>Location</th>
+          <th>Access</th>
+          <th>Direction</th>
+          <th>Model</th>
+          <th>Group</th>
+        </tr>
+      </thead>
+      {% for row in rows %}
+      <tbody x-data="{ open: false }">
+        <tr @click="if (!$event.target.closest('a')) open = !open" style="cursor:pointer;">
+          <td>
+            <i class="fa-solid fa-chevron-right text-muted me-1 small" :class="{ 'fa-rotate-90': open }"></i>
+            <span class="fw-semibold" {% if row.description %}title="{{ row.description|to_display_text }}"{% endif %}>
+              {{ row.display_name|default:row.name|default:"—" }}
+            </span>
+            {% if row.version %}<span class="text-muted small ms-1">v{{ row.version }}</span>{% endif %}
+            {% if row.data_description_name %}
+              <div class="text-muted small">{{ row.data_description_name }}</div>
+            {% endif %}
+          </td>
+          <td>{{ row.category|default:"—" }}</td>
+          <td>{{ row.provider|default:"—" }}</td>
+          <td style="max-width:18rem;">
+            <span class="badge bg-light text-dark border" style="font-size:0.65rem;">{{ row.location_type }}</span>
+            {% if row.location_display %}
+              <div class="text-muted small text-truncate" title="{{ row.location_display }}">{{ row.location_display|nested_value }}</div>
+            {% endif %}
+          </td>
+          <td>
+            {# Render only when explicitly true — "unset" and "false" both show nothing. #}
+            {% if row.private is True %}
+              <span class="badge bg-warning text-dark" style="font-size:0.6rem;">Private</span>
+            {% endif %}
+            {% if row.NDA is True %}
+              <span class="badge bg-danger" style="font-size:0.6rem;">NDA</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if row.direction == 'input' %}
+              <span class="badge" style="font-size:0.65rem;background-color:#0079C2;">Input</span>
+            {% elif row.direction == 'output' %}
+              <span class="badge" style="font-size:0.65rem;background-color:#7DA544;">Output</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if row.detail_viewable %}
+              <a href="{% url 'mycatalog_model_detail' row.model_item.pk %}">{{ row.model_name|default:"—" }}</a>
+            {% else %}
+              {{ row.model_name|default:"—" }}
+            {% endif %}
+            {% if row.model_type %}
+              <div class="text-muted small">{{ row.model_type }}</div>
+            {% endif %}
+          </td>
+          <td>
+            {% for g in group_options %}
+              {% if g.value in row.group_ids %}
+                <span class="badge {% if g.value == 'ungrouped' %}bg-secondary{% else %}bg-light text-dark border{% endif %}" style="font-size:0.6rem;">{{ g.label }}</span>
+              {% endif %}
+            {% endfor %}
+          </td>
+        </tr>
+        <tr x-show="open" x-cloak>
+          <td colspan="8" class="bg-light">
+            {% if row.description %}<div><span class="text-muted">Description:</span> {{ row.description|to_display_text }}</div>{% endif %}
+            {% if row.data_format %}<div><span class="text-muted">Data Format:</span> {{ row.data_format }}</div>{% endif %}
+            {% if row.resource_url %}<div><span class="text-muted">Resource Url:</span> {{ row.resource_url|nested_value }}</div>{% endif %}
+            {% if row.model_years %}<div><span class="text-muted">Model Years:</span> {{ row.model_years|nested_value }}</div>{% endif %}
+            {% if row.weather_years %}<div><span class="text-muted">Weather Years:</span> {{ row.weather_years|nested_value }}</div>{% endif %}
+            {% if row.units %}<div><span class="text-muted">Units:</span> {{ row.units|nested_value }}</div>{% endif %}
+            {% if row.scenarios %}<div><span class="text-muted">Scenarios:</span> {{ row.scenarios|nested_value }}</div>{% endif %}
+            {% for key, value in row.extra_fields.items %}
+              <div><span class="text-muted">{{ key|pretty_key }}:</span> {{ value|nested_value }}</div>
+            {% endfor %}
+          </td>
+        </tr>
+      </tbody>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock content %}

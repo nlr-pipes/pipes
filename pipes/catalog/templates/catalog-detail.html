@@ -52,6 +52,9 @@
       <a href="{% url 'catalog_browse' catalog.pk %}" class="btn btn-sm text-nowrap" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
         <i class="fa-solid fa-eye me-1 fa-sm"></i>Browse
       </a>
+      <a href="{% url 'catalog_examples' catalog.pk %}" class="btn btn-sm text-nowrap" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
+        <i class="fa-solid fa-table-list me-1 fa-sm"></i>Examples
+      </a>
       {% if is_admin %}
       <div class="dropdown">
         <button class="btn btn-sm dropdown-toggle text-nowrap" type="button"
