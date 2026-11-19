@@ -15,6 +15,18 @@ def _is_url(value: str) -> bool:
     return parsed.scheme in ('http', 'https') and bool(parsed.netloc)
 
 
+# Fields already surfaced individually below — either as their own named row
+# key (used by the view's search) or folded into location_type/location_display.
+# Everything else on the example dict flows through generically via
+# `extra_fields`, so a field added to the schema later shows up automatically
+# without editing this extractor again.
+_ALREADY_SHOWN_EXAMPLE_FIELDS = frozenset({
+    'name', 'display_name', 'description', 'version', 'data_format', 'resource_url',
+    'model_years', 'weather_years', 'units', 'scenarios', 'location',
+    'category', 'provider', 'private', 'NDA',
+})
+
+
 def extract_catalog_data_example_row(example: dict, ancestors: list) -> dict | None:
     """Build one display row for a single entry under a
     `GeneralDataDescription.examples` list.
@@ -84,4 +96,8 @@ def extract_catalog_data_example_row(example: dict, ancestors: list) -> dict | N
         'NDA': _override('NDA'),
         'data_description_name': gdd.get('name'),
         'direction': direction,
+        'extra_fields': {
+            k: v for k, v in example.items()
+            if k not in _ALREADY_SHOWN_EXAMPLE_FIELDS and v not in (None, '', [], {})
+        },
     }

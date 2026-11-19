@@ -101,6 +101,55 @@ class ExtractCatalogDataExampleRowTest(TestCase):
         meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
         self.assertEqual(self._rows(meta)[0]['data_description_name'], 'Load Forecast Data')
 
+    def test_extra_fields_carries_schema_spatial_temporal_and_other_remaining_fields(self):
+        """Bug fix: the first row-detail implementation only extracted 7
+        named fields and silently dropped schema_info/temporal_info/
+        spatial_info/sensitivities/relevant_links/previous_version/hash_value.
+        These must now flow through generically via `extra_fields`, so a
+        future schema field is covered automatically without editing this
+        extractor again."""
+        example = {
+            'name': 'ex1', 'version': '1.0', 'location': 'https://x/y.csv',
+            'previous_version': '0.9', 'hash_value': 'abc123',
+            'schema_info': {'format_version': '2.0'},
+            'temporal_info': {'extent': '2026-2050', 'fidelity': 'annual'},
+            'spatial_info': {'extent': 'CONUS', 'fidelity': 'balancing area'},
+            'sensitivities': ['high_load'], 'relevant_links': ['https://x/doc'],
+        }
+        meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
+        extra = self._rows(meta)[0]['extra_fields']
+        self.assertEqual(extra['previous_version'], '0.9')
+        self.assertEqual(extra['hash_value'], 'abc123')
+        self.assertEqual(extra['schema_info'], {'format_version': '2.0'})
+        self.assertEqual(extra['temporal_info'], {'extent': '2026-2050', 'fidelity': 'annual'})
+        self.assertEqual(extra['spatial_info'], {'extent': 'CONUS', 'fidelity': 'balancing area'})
+        self.assertEqual(extra['sensitivities'], ['high_load'])
+        self.assertEqual(extra['relevant_links'], ['https://x/doc'])
+
+    def test_extra_fields_excludes_fields_already_shown_elsewhere(self):
+        """Fields already surfaced as their own named row key (or as a table
+        column) must not also appear in extra_fields — that would render
+        them twice."""
+        example = {
+            'name': 'ex1', 'display_name': 'Ex One', 'version': '1.0',
+            'location': 'https://x/y.csv', 'description': 'd', 'data_format': 'CSV',
+            'resource_url': 'https://x/r', 'model_years': [2030], 'weather_years': [2012],
+            'units': ['MW'], 'scenarios': ['s1'], 'category': 'c', 'provider': 'p',
+            'private': True, 'NDA': False,
+        }
+        meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
+        extra = self._rows(meta)[0]['extra_fields']
+        self.assertEqual(extra, {})
+
+    def test_extra_fields_omits_empty_values(self):
+        """An absent/empty remaining field must not appear at all — the
+        template renders nothing extra for a field that isn't in the dict,
+        rather than an empty placeholder."""
+        example = {'name': 'ex1', 'version': '1.0', 'location': 'https://x/y.csv',
+                   'sensitivities': [], 'hash_value': ''}
+        meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
+        self.assertEqual(self._rows(meta)[0]['extra_fields'], {})
+
     def test_missing_gdd_ancestor_returns_none_instead_of_raising(self):
         """A malformed/future ancestor chain must skip the row, never raise."""
         example = {'name': 'ex1', 'version': '1.0'}

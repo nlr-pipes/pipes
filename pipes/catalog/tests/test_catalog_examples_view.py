@@ -374,5 +374,37 @@ class CatalogExamplesRowDetailTests(TestCase):
         for label in (
             'Description:', 'Data Format:', 'Resource Url:',
             'Model Years:', 'Weather Years:', 'Units:', 'Scenarios:',
+            'Schema Info', 'Temporal Info', 'Spatial Info',
+            'Sensitivities', 'Relevant Links', 'Previous Version', 'Hash Value',
         ):
             self.assertNotContains(response, label)
+
+    def test_expanded_section_shows_remaining_schema_fields_generically(self):
+        """Bug fix: schema_info/temporal_info/spatial_info/sensitivities/
+        relevant_links/previous_version/hash_value were silently dropped by
+        the first row-detail implementation — they must now render via the
+        generic extra_fields mechanism."""
+        example = {
+            'name': 'ex_extra', 'version': '1.0', 'location': 'https://x/y.csv',
+            'previous_version': '0.9', 'hash_value': 'abc123',
+            'schema_info': {'format_version': '2.0'},
+            'temporal_info': {'extent': '2026-2050', 'fidelity': 'annual'},
+            'spatial_info': {'extent': 'CONUS', 'fidelity': 'balancing area'},
+            'sensitivities': ['high_load'],
+        }
+        _, _, item = make_ifac_tool('t_extra', inputs=[{'general_data_description': _gdd([example])}])
+        catalog = make_public_catalog([item])
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        self.assertContains(response, 'Previous Version')
+        self.assertContains(response, '0.9')
+        self.assertContains(response, 'Hash Value')
+        self.assertContains(response, 'abc123')
+        self.assertContains(response, 'Schema Info')
+        self.assertContains(response, 'Format Version')
+        self.assertContains(response, '2.0')
+        self.assertContains(response, 'Temporal Info')
+        self.assertContains(response, '2026-2050')
+        self.assertContains(response, 'Spatial Info')
+        self.assertContains(response, 'CONUS')
+        self.assertContains(response, 'Sensitivities')
+        self.assertContains(response, 'high_load')

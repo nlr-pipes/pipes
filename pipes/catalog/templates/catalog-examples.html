@@ -304,6 +304,9 @@
             {% if row.weather_years %}<div><span class="text-muted">Weather Years:</span> {{ row.weather_years|nested_value }}</div>{% endif %}
             {% if row.units %}<div><span class="text-muted">Units:</span> {{ row.units|nested_value }}</div>{% endif %}
             {% if row.scenarios %}<div><span class="text-muted">Scenarios:</span> {{ row.scenarios|nested_value }}</div>{% endif %}
+            {% for key, value in row.extra_fields.items %}
+              <div><span class="text-muted">{{ key|pretty_key }}:</span> {{ value|nested_value }}</div>
+            {% endfor %}
           </td>
         </tr>
       </tbody>
