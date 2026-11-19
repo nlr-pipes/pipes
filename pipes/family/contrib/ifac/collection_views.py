@@ -5,7 +5,14 @@ The walker itself is family-agnostic; this module is where IFAC's own
 field names and nesting shape (GeneralDataDescription, Input/Output,
 ExampleDatasetSchema overrides) are allowed to live.
 """
+from urllib.parse import urlparse
+
 from pipes.family.contrib.ifac.schemas.catalog_tool import GeneralDataDescription
+
+
+def _is_url(value: str) -> bool:
+    parsed = urlparse(value)
+    return parsed.scheme in ('http', 'https') and bool(parsed.netloc)
 
 
 def extract_catalog_data_example_row(example: dict, ancestors: list) -> dict | None:
@@ -39,10 +46,12 @@ def extract_catalog_data_example_row(example: dict, ancestors: list) -> dict | N
 
     location = example.get('location')
     if isinstance(location, dict):
-        location_type = location.get('system_type') or 'Not specified'
-        location_display = location.get('storage_path', '')
+        location_type = 'Location Object'
+        system_type = location.get('system_type')
+        storage_path = location.get('storage_path', '')
+        location_display = f'{system_type} — {storage_path}' if system_type else storage_path
     elif isinstance(location, str) and location:
-        location_type = 'Unstructured (string)'
+        location_type = 'Link' if _is_url(location) else 'String'
         location_display = location
     else:
         location_type = 'Not specified'

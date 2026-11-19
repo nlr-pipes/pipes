@@ -61,12 +61,34 @@ class ExtractCatalogDataExampleRowTest(TestCase):
         example = {'name': 'ex1', 'version': '1.0',
                    'location': {'system_type': 'S3', 'storage_path': 's3://bucket/key'}}
         meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
-        self.assertEqual(self._rows(meta)[0]['location_type'], 'S3')
+        row = self._rows(meta)[0]
+        self.assertEqual(row['location_type'], 'Location Object')
+        self.assertEqual(row['location_display'], 'S3 — s3://bucket/key')
 
-    def test_location_type_for_bare_string_location(self):
-        example = {'name': 'ex1', 'version': '1.0', 'location': 'https://x/y.csv'}
+    def test_location_type_from_structured_location_without_system_type(self):
+        """Review Focus: a falsy system_type must not leak 'None —' into the display."""
+        example = {'name': 'ex1', 'version': '1.0',
+                   'location': {'system_type': '', 'storage_path': 's3://bucket/key'}}
         meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
-        self.assertEqual(self._rows(meta)[0]['location_type'], 'Unstructured (string)')
+        self.assertEqual(self._rows(meta)[0]['location_display'], 's3://bucket/key')
+
+    def test_location_type_for_url_string_is_link(self):
+        example = {'name': 'ex1', 'version': '1.0',
+                   'location': 'https://oedi-data-lake.s3.amazonaws.com/ATB/electricity/csv/2024/v3.0.0/ATBe.csv'}
+        meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
+        self.assertEqual(self._rows(meta)[0]['location_type'], 'Link')
+
+    def test_location_type_for_non_url_string_is_string(self):
+        """Review Focus: a genuinely non-URL string must classify as 'String'."""
+        example = {'name': 'ex1', 'version': '1.0', 'location': 'shared drive, folder 3'}
+        meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
+        self.assertEqual(self._rows(meta)[0]['location_type'], 'String')
+
+    def test_location_type_for_non_http_scheme_is_string(self):
+        """Review Focus: a scheme other than http/https is not a 'Link'."""
+        example = {'name': 'ex1', 'version': '1.0', 'location': 's3://bucket/key'}
+        meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
+        self.assertEqual(self._rows(meta)[0]['location_type'], 'String')
 
     def test_location_type_when_missing(self):
         """Review Focus: a missing location must resolve to 'Not specified'."""
