@@ -103,8 +103,8 @@ there is nothing for those fields to fall back from. They therefore live on a ne
 subclass, `ExampleDatasetSchema(CatalogDatasetSchema)`, used only as the item type of
 `examples`, rather than being added to the shared base class and left meaningless on
 every standalone dataset. `ExampleDatasetSchema` is a strict superset of
-`CatalogDatasetSchema` (adds optional fields only), so retyping `examples`' item type to
-it is backward compatible with every already-submitted example.
+`CatalogDatasetSchema` (adds optional fields only), so its use as `examples`' item type
+is backward compatible with every already-submitted example.
 
 ### 5. `CatalogExamplesView` visibility: Inventory-style binding visibility, scoped post-hoc to one catalog
 
@@ -175,8 +175,8 @@ practice.
   IFAC-specific extractor function; it is the only place in the mechanism where
   `general_data_description`/`examples`/`category`/`provider`/`private`/`NDA`/
   `inputs`/`outputs` field names appear in code driving this feature.
-- `ExampleDatasetSchema` changes the item type of `GeneralDataDescription.examples` from
-  `CatalogDatasetSchema` to a subclass; this is additive and backward compatible with
+- The item type of `GeneralDataDescription.examples` is `ExampleDatasetSchema`, a strict
+  superset of `CatalogDatasetSchema`; this is additive and backward compatible with
   already-submitted metadata.
 - The default family's catalogs show an empty Examples page, since `DefaultValidator`
   declares no `COLLECTION_VIEW_EXTRACTORS` entry for `catalog_data_examples` — no
