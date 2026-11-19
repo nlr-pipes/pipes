@@ -202,3 +202,20 @@ class CatalogExamplesViewTest(TestCase):
         catalog = Catalog.objects.create(name='Hidden', is_public=False)
         response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
         self.assertEqual(response.status_code, 404)
+
+
+class CatalogExamplesEntryPointTests(TestCase):
+    def test_examples_link_on_manage_page(self):
+        admin_role = make_role('Admin', 5)
+        admin = User.objects.create_user(username='manage_admin', password='pass')
+        catalog = Catalog.objects.create(name='Linked', is_public=False)
+        ct = ContentType.objects.get_for_model(Catalog)
+        UserResourceBinding.objects.create(user=admin, content_type=ct, object_id=catalog.pk, role=admin_role)
+        self.client.force_login(admin)
+        response = self.client.get(reverse('catalog_detail', args=[catalog.pk]))
+        self.assertContains(response, reverse('catalog_examples', args=[catalog.pk]))
+
+    def test_examples_link_on_public_browse_page_for_anonymous(self):
+        catalog = Catalog.objects.create(name='Browseable', is_public=True)
+        response = self.client.get(reverse('catalog_browse', args=[catalog.pk]))
+        self.assertContains(response, reverse('catalog_examples', args=[catalog.pk]))
