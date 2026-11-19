@@ -326,40 +326,53 @@ class CatalogExamplesRowDetailTests(TestCase):
         self.assertContains(response, '2030')
         self.assertContains(response, 'high_solar')
 
-    def test_model_link_has_click_stop_so_it_does_not_toggle_the_row(self):
-        """Review Focus: the Model link must not also expand/collapse its row
-        when clicked. Can't drive real click behavior from a server-rendered
-        TestCase, so this pins the one thing that actually prevents it: the
-        link carries @click.stop in the rendered markup."""
-        example = {'name': 'ex_linked_model', 'version': '1.0', 'location': 'https://x/y.csv'}
-        admin_role = make_role('Admin', 5)
-        admin = User.objects.create_user(username='row_admin', password='pass')
-        entity, _, item = make_ifac_tool(
-            't_linked', user=admin, inputs=[{'general_data_description': _gdd([example])}],
-        )
+    def test_row_click_handler_guards_against_clicks_on_any_link(self):
+        """Final-review fix (Important #2): a per-link @click.stop can't cover
+        the Location column's link, since that one comes from the nested_value
+        filter's own output, not markup this template controls. The row's own
+        click handler must instead ignore any click that lands on an <a>
+        (e.g. via `$event.target.closest('a')`), which covers the Model link,
+        the Location link, and any future link in the row uniformly."""
+        example = {'name': 'ex_guard', 'version': '1.0', 'location': 'https://x/y.csv'}
+        _, _, item = make_ifac_tool('t_guard', inputs=[{'general_data_description': _gdd([example])}])
         catalog = make_public_catalog([item])
-        ct = ContentType.objects.get_for_model(Entity)
-        UserResourceBinding.objects.create(user=admin, content_type=ct, object_id=entity.pk, role=admin_role)
-        self.client.force_login(admin)
         response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
-        detail_url = reverse('mycatalog_model_detail', args=[item.pk])
-        self.assertContains(response, f'href="{detail_url}"')
         content = response.content.decode()
-        link_pos = content.index(f'href="{detail_url}"')
-        # @click.stop must appear on the same <a> tag — check the slice from the
-        # tag's opening '<a' up through this href for the attribute, rather than
-        # anywhere later in the document.
-        tag_start = content.rindex('<a', 0, link_pos)
-        tag_end = content.index('>', link_pos)
-        self.assertIn('@click.stop', content[tag_start:tag_end])
+        tr_pos = content.index('@click=')
+        tr_tag_end = content.index('>', tr_pos)
+        self.assertIn("closest('a')", content[tr_pos:tr_tag_end])
+
+    def test_expanded_row_shares_alpine_scope_with_its_toggle_row(self):
+        """Final-review fix (Critical #1): the x-show="open" row must live
+        inside the same x-data scope as the row whose click sets `open` — a
+        sibling <tr> is not a descendant of that row's x-data and would never
+        actually be shown/hidden by Alpine. Checked structurally: the nearest
+        preceding `<tbody x-data` must not have a `</tbody>` between it and
+        the x-show row."""
+        example = {'name': 'ex_scope', 'version': '1.0', 'location': 'https://x/y.csv'}
+        _, _, item = make_ifac_tool('t_scope', inputs=[{'general_data_description': _gdd([example])}])
+        catalog = make_public_catalog([item])
+        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
+        content = response.content.decode()
+        show_pos = content.index('x-show="open"')
+        tbody_pos = content.rindex('<tbody x-data', 0, show_pos)
+        closing_tbody_between = content.find('</tbody>', tbody_pos, show_pos)
+        self.assertEqual(
+            closing_tbody_between, -1,
+            'x-show row is not inside the same <tbody x-data> as its toggle row',
+        )
 
     def test_expanded_section_skips_empty_fields(self):
         """Review Focus: an all-empty extra-field set renders nothing extra,
-        not a wall of placeholders."""
+        not a wall of placeholders. Checks all 7 possible extra-field labels,
+        not just two (final-review Minor #4)."""
         example = {'name': 'ex_bare', 'version': '1.0', 'location': 'https://x/y.csv'}
         _, _, item = make_ifac_tool('t_bare', inputs=[{'general_data_description': _gdd([example])}])
         catalog = make_public_catalog([item])
         response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
         self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, 'Data Format')
-        self.assertNotContains(response, 'Resource Url')
+        for label in (
+            'Description:', 'Data Format:', 'Resource Url:',
+            'Model Years:', 'Weather Years:', 'Units:', 'Scenarios:',
+        ):
+            self.assertNotContains(response, label)

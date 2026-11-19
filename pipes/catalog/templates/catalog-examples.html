@@ -7,6 +7,7 @@
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
   <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
+  <style>[x-cloak] { display: none !important; }</style>
 {% endblock extra_styles %}
 
 {% block left_sidebar %}
@@ -239,9 +240,9 @@
           <th>Group</th>
         </tr>
       </thead>
-      <tbody>
-        {% for row in rows %}
-        <tr x-data="{ open: false }" @click="open = !open" style="cursor:pointer;">
+      {% for row in rows %}
+      <tbody x-data="{ open: false }">
+        <tr @click="if (!$event.target.closest('a')) open = !open" style="cursor:pointer;">
           <td>
             <i class="fa-solid fa-chevron-right text-muted me-1 small" :class="{ 'fa-rotate-90': open }"></i>
             <span class="fw-semibold" {% if row.description %}title="{{ row.description|to_display_text }}"{% endif %}>
@@ -278,7 +279,7 @@
           </td>
           <td>
             {% if row.detail_viewable %}
-              <a href="{% url 'mycatalog_model_detail' row.model_item.pk %}" @click.stop>{{ row.model_name|default:"—" }}</a>
+              <a href="{% url 'mycatalog_model_detail' row.model_item.pk %}">{{ row.model_name|default:"—" }}</a>
             {% else %}
               {{ row.model_name|default:"—" }}
             {% endif %}
@@ -305,8 +306,8 @@
             {% if row.scenarios %}<div><span class="text-muted">Scenarios:</span> {{ row.scenarios|nested_value }}</div>{% endif %}
           </td>
         </tr>
-        {% endfor %}
       </tbody>
+      {% endfor %}
     </table>
   </div>
   {% endif %}
