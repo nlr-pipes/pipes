@@ -79,6 +79,23 @@ class ExtractCatalogDataExampleRowTest(TestCase):
         meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
         self.assertEqual(self._rows(meta)[0]['data_description_name'], 'Load Forecast Data')
 
+    def test_missing_gdd_ancestor_returns_none_instead_of_raising(self):
+        """A malformed/future ancestor chain must skip the row, never raise."""
+        example = {'name': 'ex1', 'version': '1.0'}
+        ancestors = [{'schema_class': ToolSchema, 'field_name': 'inputs', 'value': {}}]
+        self.assertIsNone(extract_catalog_data_example_row(example, ancestors))
+        self.assertIsNone(extract_catalog_data_example_row(example, []))
+
+    def test_missing_direction_ancestor_leaves_direction_unset(self):
+        from pipes.family.contrib.ifac.schemas.catalog_tool import GeneralDataDescription
+        example = {'name': 'ex1', 'version': '1.0'}
+        ancestors = [{'schema_class': GeneralDataDescription, 'field_name': 'general_data_description',
+                      'value': _gdd([example])}]
+        row = extract_catalog_data_example_row(example, ancestors)
+        self.assertIsNotNone(row)
+        self.assertIsNone(row['direction'])
+        self.assertEqual(row['category'], 'Load')
+
 
 class GetCollectionViewExtractorTest(TestCase):
     def setUp(self):

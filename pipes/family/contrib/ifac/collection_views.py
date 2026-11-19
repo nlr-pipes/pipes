@@ -8,21 +8,34 @@ ExampleDatasetSchema overrides) are allowed to live.
 from pipes.family.contrib.ifac.schemas.catalog_tool import GeneralDataDescription
 
 
-def extract_catalog_data_example_row(example: dict, ancestors: list) -> dict:
+def extract_catalog_data_example_row(example: dict, ancestors: list) -> dict | None:
     """Build one display row for a single entry under a
     `GeneralDataDescription.examples` list.
 
     `ancestors` is the chain of frames (root -> ... -> immediate parent)
     `walk_collection_view` passed down on the way to the matched `examples`
     field; it does not include a frame for `examples` itself.
+
+    Returns None (row skipped) when no GeneralDataDescription ancestor is
+    found — a malformed/future shape must degrade, never 500 the page.
     """
-    gdd = next(f['value'] for f in reversed(ancestors) if f['schema_class'] is GeneralDataDescription)
+    gdd = next(
+        (f['value'] for f in reversed(ancestors) if f['schema_class'] is GeneralDataDescription),
+        None,
+    )
+    if not isinstance(gdd, dict):
+        return None
 
     # Direction is purely positional: whichever root-level field (`inputs`
     # or `outputs`) the ancestor chain passed through on the way down —
     # never a value read off the example or the general_data_description.
-    direction_frame = next(f for f in ancestors if f['field_name'] in ('inputs', 'outputs'))
-    direction = 'input' if direction_frame['field_name'] == 'inputs' else 'output'
+    # Left as None (row still shown, matches no direction facet) if neither
+    # field is in the chain.
+    direction_frame = next((f for f in ancestors if f['field_name'] in ('inputs', 'outputs')), None)
+    if direction_frame is None:
+        direction = None
+    else:
+        direction = 'input' if direction_frame['field_name'] == 'inputs' else 'output'
 
     location = example.get('location')
     if isinstance(location, dict):

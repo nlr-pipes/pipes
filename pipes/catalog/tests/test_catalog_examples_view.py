@@ -243,6 +243,30 @@ class CatalogExamplesViewTest(TestCase):
             self.assertIs(rows[name]['private'], True)
             self.assertIs(rows[name]['NDA'], True)
 
+    def test_stale_non_string_facet_values_do_not_500(self):
+        """A stale row with a list/number where a string is expected must not
+        break facet-option building or facet filtering."""
+        good = {'name': 'ex_good', 'version': '1.0', 'location': 'https://x/y.csv'}
+        stale = {'name': 'ex_stale', 'version': '1.0', 'location': 'https://x/y.csv',
+                 'category': ['Load', 'Solar'], 'provider': 42}
+        _, _, good_item = make_ifac_tool('good_tool', inputs=[{'general_data_description': _gdd([good])}])
+        _, _, stale_item = make_ifac_tool(
+            'stale_tool', type_val=['Capacity Expansion'],
+            inputs=[{'general_data_description': _gdd([stale])}],
+        )
+        catalog = make_public_catalog([good_item, stale_item])
+        url = reverse('catalog_examples', args=[catalog.pk])
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['category_options'], ['Load'])
+        self.assertEqual(response.context['provider_options'], ['Utility'])
+        self.assertEqual(response.context['model_type_options'], ['Capacity Expansion'])
+
+        response = self.client.get(url + '?category=Load&provider=Utility&model_type=Capacity+Expansion')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([r['name'] for r in response.context['rows']], ['ex_good'])
+
     def test_invisible_catalog_404s(self):
         catalog = Catalog.objects.create(name='Hidden', is_public=False)
         response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))

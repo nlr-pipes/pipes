@@ -3,7 +3,6 @@ from urllib.parse import urlencode
 from django.shortcuts import get_object_or_404, render
 from django.views import View
 
-from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.helpers.utils import (
     get_user_role_on_catalog_item,
     get_visible_catalog_items,
@@ -47,7 +46,6 @@ class CatalogExamplesView(View):
     def get(self, request, pk):
         catalog = get_object_or_404(get_visible_catalogs(request.user), pk=pk)
         is_public_view = not request.user.is_authenticated
-        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=5)
 
         items = list(
             get_visible_catalog_items(
@@ -146,8 +144,10 @@ class CatalogExamplesView(View):
 
         # Facet options are computed from the full (unfiltered) row set so the
         # dropdown always offers every available choice, regardless of current selection.
+        # Only non-empty strings are offered — a stale row carrying a list/None/
+        # number must not make sorted() raise on a mixed-type set.
         def _distinct(key):
-            return sorted({r.get(key) for r in rows if r.get(key)})
+            return sorted({v for r in rows if isinstance(v := r.get(key), str) and v})
 
         location_type_options = _distinct('location_type')
         category_options = _distinct('category')
@@ -194,16 +194,21 @@ class CatalogExamplesView(View):
                 return value is not True
             return True
 
+        def _in(value, selected):
+            # Selected values are always strings; a stale non-string (e.g. a
+            # list, which is unhashable) can never match and must not raise.
+            return isinstance(value, str) and value in selected
+
         def _matches_facets(row):
-            if selected_directions and row.get('direction') not in selected_directions:
+            if selected_directions and not _in(row.get('direction'), selected_directions):
                 return False
-            if selected_location_types and row.get('location_type') not in selected_location_types:
+            if selected_location_types and not _in(row.get('location_type'), selected_location_types):
                 return False
-            if selected_categories and row.get('category') not in selected_categories:
+            if selected_categories and not _in(row.get('category'), selected_categories):
                 return False
-            if selected_providers and row.get('provider') not in selected_providers:
+            if selected_providers and not _in(row.get('provider'), selected_providers):
                 return False
-            if selected_model_types and row.get('model_type') not in selected_model_types:
+            if selected_model_types and not _in(row.get('model_type'), selected_model_types):
                 return False
             if selected_groups and not (row['group_ids'] & selected_groups):
                 return False
@@ -272,7 +277,6 @@ class CatalogExamplesView(View):
 
         return render(request, 'catalog-examples.html', {
             'catalog': catalog,
-            'is_admin': is_admin,
             'rows': filtered_rows,
             'q': q,
             'location_type_options': location_type_options,
