@@ -1,6 +1,7 @@
 # ADR 0028 — Catalog Examples Browser
 
 **Date:** 2026-11-18
+**Updated:** 2026-11-18
 **Status:** Accepted
 
 ---
@@ -118,11 +119,19 @@ item regardless of curation status; an uncurated item in a merely-public catalog
 hidden without an actual binding). Because `get_visible_catalog_items` does not accept a
 `catalog=` argument when `require_binding_for_uncurated=True` (that flag is deliberately
 catalog-agnostic), the view narrows the resulting queryset to this one catalog
-afterward by filtering on `catalogs=catalog` — the same post-hoc narrowing
-`CatalogModelListView`'s Inventory section already performs. This inherits that
-section's already-accepted looseness, that the "curated" half of the visibility union is
-"curated in *some* catalog the item belongs to," not necessarily this one — not a new
-issue this view introduces.
+afterward by filtering on `catalogs=catalog`.
+
+That call's "curated" half is itself catalog-agnostic ("curated in *some* catalog the
+item belongs to"), which is acceptable for `CatalogModelListView`'s Inventory section (no
+catalog in scope there) but not for a page scoped to one catalog. The view therefore
+applies a per-item inclusion check matching `CatalogBrowseView`'s per-catalog curation
+rule: an item contributes rows only if the viewer is RBAC-bound to it (superuser, or
+`get_user_role_on_catalog_item(user, item)` is not `None` — Inventory semantics, every
+item regardless of curation status), or it is curated in *this* catalog
+(`CatalogCurationItem(catalog=catalog, status='curated')`) and, for an anonymous viewer,
+also `approved_public`. An item curated in catalog A but merely an uncurated member of
+public catalog B never shows its examples on B's page to an unbound viewer. The same
+`role` lookup also feeds `detail_viewable` below.
 
 Each row additionally carries a `detail_viewable` flag, computed per row to exactly
 mirror `CatalogModelDetailView`'s own access check for the current user — the same guard
@@ -135,8 +144,9 @@ the viewer cannot actually reach.
 
 `CatalogExamplesView` is anonymous-reachable, the same as `CatalogBrowseView`. For an
 anonymous visitor, `require_approved_public=True` on the `get_visible_catalog_items` call
-restricts the underlying model set to curated-and-`approved_public` items in public
-catalogs — the same rule `CatalogBrowseView` already applies. Beyond that single gate,
+plus the per-catalog inclusion check in §5 restrict the underlying model set to items
+curated in *this* public catalog and `approved_public` — the same rule `CatalogBrowseView`
+already applies. Beyond that single gate,
 there is no extra restriction tied to an individual example's `private`/`NDA` flags:
 those fields describe whether the *described dataset itself* is private or requires an
 NDA to obtain, not whether its metadata is restricted from view. If the owning model is

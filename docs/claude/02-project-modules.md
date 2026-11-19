@@ -57,7 +57,11 @@ For exact UI text, CSS classes, colors, and markup conventions, read the actual 
   require_binding_for_uncurated=True, require_approved_public=is_public_view)`, narrowed
   to this catalog by filtering the result on `catalogs=catalog` (that call's
   `require_binding_for_uncurated=True` branch is deliberately catalog-agnostic and takes
-  no `catalog=` argument); each row also carries a `detail_viewable` flag mirroring
+  no `catalog=` argument), then a per-item check matching `CatalogBrowseView`'s
+  per-catalog rule — an item is included only if the viewer is RBAC-bound to it
+  (superuser or `get_user_role_on_catalog_item` not `None`) or it is curated in *this*
+  catalog (plus `approved_public` for anonymous), so an item curated only in another
+  catalog never leaks onto this page; each row also carries a `detail_viewable` flag mirroring
   `CatalogModelDetailView`'s own access check, so the Model column links through only
   when true. `private`/`NDA` describe whether the described dataset itself is
   private/needs an NDA, not a metadata-visibility restriction — a publicly-approved

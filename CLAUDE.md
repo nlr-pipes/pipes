@@ -70,7 +70,7 @@ pipes/
 │   │   ├── tests/              # test_backends.py, test_tools.py, test_consumer.py
 │   │   ├── tools/              # project.py, catalog.py, docs.py, config.py
 │   │   └── urls.py             # HTTP URL patterns
-│   ├── catalog/                # Catalog/CatalogGroup/CatalogItem/CatalogCurationItem models; curation workflow + collaborator mgmt (see ADRs 0012, 0016, 0019-0026)
+│   ├── catalog/                # Catalog/CatalogGroup/CatalogItem/CatalogCurationItem models; curation workflow + collaborator mgmt; per-catalog Examples browser (see ADRs 0012, 0016, 0019-0028)
 │   │   ├── apis/               # Read-only catalog REST endpoints (ADR 0019)
 │   │   ├── helpers/            # utils.py, notify.py, public_approval_email.py, config_intake.py — see §8
 │   │   └── serializers.py      # DRF serializers for catalog API
@@ -94,16 +94,16 @@ pipes/
 │   │   └── static/css/         # domain.css
 │   ├── family/                 # Family + FamilyKind DB models; family contrib packages; SetFamilyView
 │   │   ├── common/             # Shared base schemas and validators (schemas.py, validators.py, policies.py)
-│   │   ├── helpers/            # utils.py, metadata_display.py, metadata_form.py, schema_introspection.py — see §8
+│   │   ├── helpers/            # utils.py, metadata_display.py, metadata_form.py, schema_introspection.py, schema_collections.py — see §8
 │   │   ├── contrib/
 │   ├── registry.json       # single registry listing ALL families as a JSON array
 │   │   │   ├── default/        # PIPES built-in family: schemas/, validators/
-│   │   │   └── ifac/           # IFAC contrib family: schemas/, validators/
+│   │   │   └── ifac/           # IFAC contrib family: schemas/, validators/, collection_views.py
 │   │   ├── management/commands/  # sync_families
 │   │   ├── templates/partials/ # partial templates
-│   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_default_validator.py, test_set_family_view.py, test_sync_families.py
+│   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_default_validator.py, test_ifac_collection_views.py, test_ifac_example_dataset_schema.py, test_schema_collections.py, test_set_family_view.py, test_sync_families.py
 │   │   ├── views/              # SetFamilyView only
-│   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind)
+│   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind), get_collection_view_extractor(family, view_name)
 │   ├── home/                   # Landing/home page; HomeView, PlatformTermsView, AssistantTermsView, PublicationDisclaimerView
 │   └── project/                # User personal dashboard (MyProject); all project views, APIs, and templates
 │       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, PipelineMetadataAPI, ProjectRunLoadAPI, ProjectRunSaveAPI
