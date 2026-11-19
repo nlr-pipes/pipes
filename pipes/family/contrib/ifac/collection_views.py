@@ -1,0 +1,65 @@
+"""IFAC-specific `build_row` callbacks for `walk_collection_view`
+(`pipes/family/helpers/schema_collections.py`).
+
+The walker itself is family-agnostic; this module is where IFAC's own
+field names and nesting shape (GeneralDataDescription, Input/Output,
+ExampleDatasetSchema overrides) are allowed to live.
+"""
+from pipes.family.contrib.ifac.schemas.catalog_tool import GeneralDataDescription
+
+
+def extract_catalog_data_example_row(example: dict, ancestors: list) -> dict:
+    """Build one display row for a single entry under a
+    `GeneralDataDescription.examples` list.
+
+    `ancestors` is the chain of frames (root -> ... -> immediate parent)
+    `walk_collection_view` passed down on the way to the matched `examples`
+    field; it does not include a frame for `examples` itself.
+    """
+    gdd = next(f['value'] for f in reversed(ancestors) if f['schema_class'] is GeneralDataDescription)
+
+    # Direction is purely positional: whichever root-level field (`inputs`
+    # or `outputs`) the ancestor chain passed through on the way down —
+    # never a value read off the example or the general_data_description.
+    direction_frame = next(f for f in ancestors if f['field_name'] in ('inputs', 'outputs'))
+    direction = 'input' if direction_frame['field_name'] == 'inputs' else 'output'
+
+    location = example.get('location')
+    if isinstance(location, dict):
+        location_type = location.get('system_type') or 'Not specified'
+        location_display = location.get('storage_path', '')
+    elif isinstance(location, str) and location:
+        location_type = 'Unstructured (string)'
+        location_display = location
+    else:
+        location_type = 'Not specified'
+        location_display = ''
+
+    def _override(field):
+        # "Use the example's own value if it is set, else fall back to the
+        # enclosing general_data_description's value." An explicit False/0/''
+        # on the example is a set value and must win over a truthy gdd value,
+        # so this checks `is not None`, never truthiness.
+        value = example.get(field)
+        return value if value is not None else gdd.get(field)
+
+    return {
+        'name': example.get('name'),
+        'display_name': example.get('display_name'),
+        'description': example.get('description'),
+        'version': example.get('version'),
+        'data_format': example.get('data_format'),
+        'resource_url': example.get('resource_url'),
+        'model_years': example.get('model_years', []),
+        'weather_years': example.get('weather_years', []),
+        'units': example.get('units', []),
+        'scenarios': example.get('scenarios', []),
+        'location_type': location_type,
+        'location_display': location_display,
+        'category': _override('category'),
+        'provider': _override('provider'),
+        'private': _override('private'),
+        'NDA': _override('NDA'),
+        'data_description_name': gdd.get('name'),
+        'direction': direction,
+    }

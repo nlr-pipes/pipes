@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional
 from pipes.family.contrib.default.validators.DefaultValidator import DefaultValidator
 from pipes.family.contrib.ifac.validators.CatalogToolValidator import CatalogToolValidator
 from pipes.family.contrib.ifac.validators.CatalogDatasetValidator import CatalogDatasetValidator
+from pipes.family.contrib.ifac.collection_views import extract_catalog_data_example_row
 
 
 class IfacValidator(DefaultValidator):
@@ -13,6 +14,14 @@ class IfacValidator(DefaultValidator):
     CATALOG_KIND_VALIDATORS = {
         'catalog_model': CatalogToolValidator,
         'catalog_dataset': CatalogDatasetValidator,
+    }
+
+    # Registers this family's `build_row` callback for each
+    # `pipes_collection_view` marker name; resolved by
+    # `pipes/family/utils.py:get_collection_view_extractor` so view code
+    # never hardcodes "ifac".
+    COLLECTION_VIEW_EXTRACTORS = {
+        'catalog_data_examples': extract_catalog_data_example_row,
     }
 
     def __init__(self, data: Dict[str, Any], kind: str, context: Optional[Dict[str, Any]] = None):

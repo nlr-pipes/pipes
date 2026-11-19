@@ -1,0 +1,101 @@
+from django.test import TestCase
+
+from pipes.family.models import Family
+from pipes.family.helpers.schema_collections import walk_collection_view
+from pipes.family.contrib.ifac.schemas.catalog_tool import ToolSchema
+from pipes.family.contrib.ifac.collection_views import extract_catalog_data_example_row
+from pipes.family.utils import get_collection_view_extractor
+
+VIEW = 'catalog_data_examples'
+
+
+def _meta(inputs=None, outputs=None):
+    return {'inputs': inputs or [], 'outputs': outputs or []}
+
+
+def _gdd(examples, **overrides):
+    base = {'name': 'Load Forecast Data', 'description': 'd', 'priority': 'Minimum Viable Dataset',
+            'category': 'Load', 'provider': 'Utility', 'private': True, 'NDA': False, 'examples': examples}
+    base.update(overrides)
+    return base
+
+
+class ExtractCatalogDataExampleRowTest(TestCase):
+    def _rows(self, meta):
+        return walk_collection_view(ToolSchema, meta, VIEW, extract_catalog_data_example_row)
+
+    def test_direction_is_positional_not_a_field_on_the_example(self):
+        example = {'name': 'ex1', 'version': '1.0', 'location': 'https://x/y.csv'}
+        meta = _meta(
+            inputs=[{'general_data_description': _gdd([example])}],
+            outputs=[{'general_data_description': _gdd([{**example, 'name': 'ex2'}])}],
+        )
+        rows = self._rows(meta)
+        by_name = {r['name']: r['direction'] for r in rows}
+        self.assertEqual(by_name, {'ex1': 'input', 'ex2': 'output'})
+
+    def test_category_provider_fall_back_to_general_data_description(self):
+        example = {'name': 'ex1', 'version': '1.0', 'location': 'https://x/y.csv'}
+        meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
+        row = self._rows(meta)[0]
+        self.assertEqual(row['category'], 'Load')
+        self.assertEqual(row['provider'], 'Utility')
+
+    def test_example_own_category_provider_override_wins(self):
+        example = {'name': 'ex1', 'version': '1.0', 'location': 'https://x/y.csv',
+                   'category': 'Load (specific)', 'provider': 'Awardee'}
+        meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
+        row = self._rows(meta)[0]
+        self.assertEqual(row['category'], 'Load (specific)')
+        self.assertEqual(row['provider'], 'Awardee')
+
+    def test_explicit_false_override_is_not_treated_as_unset(self):
+        """Review Focus: the example's own False must win over the gdd's True —
+        the rule is 'if not None', not 'if truthy'."""
+        example = {'name': 'ex1', 'version': '1.0', 'location': 'https://x/y.csv', 'private': False}
+        meta = _meta(inputs=[{'general_data_description': _gdd([example])}])  # gdd.private = True
+        row = self._rows(meta)[0]
+        self.assertIs(row['private'], False)
+
+    def test_location_type_from_structured_location(self):
+        example = {'name': 'ex1', 'version': '1.0',
+                   'location': {'system_type': 'S3', 'storage_path': 's3://bucket/key'}}
+        meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
+        self.assertEqual(self._rows(meta)[0]['location_type'], 'S3')
+
+    def test_location_type_for_bare_string_location(self):
+        example = {'name': 'ex1', 'version': '1.0', 'location': 'https://x/y.csv'}
+        meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
+        self.assertEqual(self._rows(meta)[0]['location_type'], 'Unstructured (string)')
+
+    def test_location_type_when_missing(self):
+        """Review Focus: a missing location must resolve to 'Not specified'."""
+        example = {'name': 'ex1', 'version': '1.0'}
+        meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
+        self.assertEqual(self._rows(meta)[0]['location_type'], 'Not specified')
+
+    def test_data_description_name_is_carried(self):
+        example = {'name': 'ex1', 'version': '1.0', 'location': 'https://x/y.csv'}
+        meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
+        self.assertEqual(self._rows(meta)[0]['data_description_name'], 'Load Forecast Data')
+
+
+class GetCollectionViewExtractorTest(TestCase):
+    def setUp(self):
+        Family.objects.get_or_create(
+            name='ifac', defaults={'display_name': 'IFAC', 'version': '0.1.0',
+                                    'validator': 'pipes.family.contrib.ifac.validators.IfacValidator'},
+        )
+        Family.objects.get_or_create(
+            name='default', defaults={'display_name': 'Default', 'version': '0.1.0',
+                                       'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
+        )
+
+    def test_ifac_resolves_the_examples_extractor(self):
+        self.assertIs(get_collection_view_extractor('ifac', VIEW), extract_catalog_data_example_row)
+
+    def test_default_family_has_no_extractor_for_this_view(self):
+        self.assertIsNone(get_collection_view_extractor('default', VIEW))
+
+    def test_unknown_view_name_returns_none(self):
+        self.assertIsNone(get_collection_view_extractor('ifac', 'not_a_real_view'))
