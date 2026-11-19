@@ -46,6 +46,41 @@ For exact UI text, CSS classes, colors, and markup conventions, read the actual 
 
   **Unified collaborator management** (ADR 0021), Catalog/CatalogGroup only (Entity/ConfigRecord keep the older simple attach/detach panel): admin can create a new `AccessGroup` inline (typed name, creator becomes Admin, bound in one step) or attach an existing group they belong to (enforced server-side via `user_is_group_member`). Every listed group's membership (add/remove/role) is editable inline, gated on resource-admin (`min_level=5`) plus `user_is_admin_on_every_binding` (group-internal admin or resource-admin on every *other* resource the group reaches) — this closes an attach-then-self-promote escalation path. An edit that would leave a bound resource with zero Admins is rejected. Each listed group also gets an inline **Invitations** sub-section (ADR 0027) — `CatalogCollaboratorInvitationView`/`CatalogGroupCollaboratorInvitationView`/`CatalogUngroupedCollaboratorInvitationView` provide create/send/revoke/update actions for that group's `AccessInvitation`s, gated identically to the member-management views above (catalog resource-admin, not group-internal Admin).
 
+  **Examples browser** (ADR 0028): `CatalogExamplesView` (`/catalogs/<pk>/examples/`,
+  `catalog_examples`, anonymous-reachable like `CatalogBrowseView`) lists, across every
+  visible `catalog_model` item in one catalog, the example datasets nested under that
+  model's `inputs`/`outputs` → `general_data_description` → `examples` (IFAC schema
+  only), with search plus direction/location-type/category/provider/model-type/group and
+  private/NDA facets, each row attributing its example to the owning model and whether
+  it's an input or output. Visibility mirrors the Inventory sections above:
+  `get_visible_catalog_items(user, 'catalog_model', curated_only=False,
+  require_binding_for_uncurated=True, require_approved_public=is_public_view)`, narrowed
+  to this catalog by filtering the result on `catalogs=catalog` (that call's
+  `require_binding_for_uncurated=True` branch is deliberately catalog-agnostic and takes
+  no `catalog=` argument); each row also carries a `detail_viewable` flag mirroring
+  `CatalogModelDetailView`'s own access check, so the Model column links through only
+  when true. `private`/`NDA` describe whether the described dataset itself is
+  private/needs an NDA, not a metadata-visibility restriction — a publicly-approved
+  model's examples are fully visible regardless of those flags. Built on two
+  family-agnostic, reusable building blocks rather than page-specific logic:
+  `pipes/family/helpers/schema_collections.py:walk_collection_view`, a generic walker
+  that recurses through a metadata dict guided by its schema class looking for list
+  fields marked `json_schema_extra={"pipes_collection_view": "<view_name>"}`; and a
+  per-family `COLLECTION_VIEW_EXTRACTORS` mapping on each family's validator class,
+  resolved via `pipes/family/utils.py:get_collection_view_extractor(family, view_name)`,
+  supplying the one row-building function for each view name. `IfacValidator` registers
+  `catalog_data_examples` → `extract_catalog_data_example_row`
+  (`pipes/family/contrib/ifac/collection_views.py`) — the only place IFAC field names
+  (`general_data_description`, `examples`, `category`, `inputs`/`outputs`, ...) appear in
+  this mechanism; `DefaultValidator` registers nothing, so default-family catalogs show
+  an empty Examples page with no special-casing in the view. `ExampleDatasetSchema`
+  (`pipes/family/contrib/ifac/schemas/`), the item type of
+  `GeneralDataDescription.examples`, extends `CatalogDatasetSchema` with optional
+  `category`/`provider`/`private`/`NDA` override fields that fall back to the enclosing
+  `general_data_description`'s own value when unset — kept off the shared
+  `CatalogDatasetSchema` since a standalone `catalog_dataset` entity has no enclosing
+  block to override. See ADR 0028.
+
   Ingestion creates `catalog_model`/`catalog_dataset` entities standalone (no relationships, no project hierarchy) via `_ingest_catalog_items()` (Editor+ required); granting/revoking a group on a catalog `ConfigRecord` mirrors onto the entities it produced and vice versa (`pipes/access/utils.py:mirror_group_binding_add/revoke`).
 
 - `comments` — Generic `Comment` model + `CommentPanelMixin` and base Add/Edit/Delete views, shared by the `config` and `catalog` comment surfaces. Contributor+ can post (max 2000 chars); edit is author-only + Contributor+; delete is Admin-only. `Comment.content` is never rendered `|safe`.
