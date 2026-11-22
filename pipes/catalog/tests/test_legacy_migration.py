@@ -425,6 +425,106 @@ class MigrateSharedItemsTests(LegacyMigrationTestBase):
         self.assertIn('Catalog items before: 3', text)
         self.assertIn('Catalog items after: 4', text)
 
+    def test_stale_curation_rows_are_reported(self):
+        """A CatalogCurationItem whose item left that catalog is dropped by 0013; list it."""
+        cara = self.user('cara')
+        entity = self.master('M')
+        item = self.item(entity)
+        c1, c2, c3 = self.catalog('C1'), self.catalog('C2'), self.catalog('C3')
+        self.link(c1, item, 'curated')
+        # Removing an item from a catalog never deleted its curation row.
+        self.CatalogCurationItem.objects.create(
+            catalog=c2, item=item, status='curated', note='old note', curated_by=cara)
+        self.CatalogCurationItem.objects.create(catalog=c3, item=item, status='in_curation')
+        orphan = self.item(self.master('Orphan'))
+        self.CatalogCurationItem.objects.create(catalog=c1, item=orphan, status='uncurated')
+
+        report = self.run_migration()
+
+        self.assertEqual(report.stale_curation_rows, [
+            (c1.pk, orphan.pk, 'uncurated', False, None),
+            (c2.pk, item.pk, 'curated', True, cara.pk),
+            (c3.pk, item.pk, 'in_curation', False, None),
+        ])
+        # Stale rows never affect the per-catalog mapping.
+        self.assertEqual([r.catalog_id for r in self.rows_for(entity)], [c1.pk])
+        self.assertEqual(report.status_before, {'curated': 1})
+        text = '\n'.join(report.lines())
+        self.assertIn('Curation rows for an item no longer in that catalog '
+                      '(deleted by the migration): 3', text)
+        self.assertIn(f'  catalog #{c2.pk}, item #{item.pk}: curated, has a note, '
+                      f'curated by user #{cara.pk}', text)
+        self.assertIn(f'  catalog #{c3.pk}, item #{item.pk}: in_curation, no note, '
+                      f'curated by nobody', text)
+
+    def test_duplicate_loser_group_membership_is_reported(self):
+        entity = self.master('M')
+        old = self.item(entity, created_at=timezone.now() - timedelta(days=5))
+        new = self.item(entity, created_at=timezone.now())
+        catalog = self.catalog('C1')
+        self.link(catalog, old, 'curated')
+        self.link(catalog, new, 'uncurated')
+        group = self.group(catalog, 'G', items=[old])
+        self.group(self.catalog('Other'), 'Foreign', items=[old])
+
+        report = self.run_migration()
+
+        self.assertIsNone(self.CatalogItem.objects.get(pk=new.pk).group_id)
+        self.assertEqual(report.duplicate_loser_groups, [(catalog.pk, old.pk, [group.pk], new.pk)])
+        text = '\n'.join(report.lines())
+        self.assertIn('Group memberships lost by dropped duplicates: 1', text)
+        self.assertIn(f'  item #{old.pk} in catalog #{catalog.pk} (kept item #{new.pk}): '
+                      f'groups [{group.pk}]', text)
+
+    def test_duplicate_without_group_reports_no_lost_membership(self):
+        entity = self.master('M')
+        old = self.item(entity, created_at=timezone.now() - timedelta(days=5))
+        new = self.item(entity, created_at=timezone.now())
+        catalog = self.catalog('C1')
+        self.link(catalog, old, 'curated')
+        self.link(catalog, new, 'uncurated')
+        self.group(catalog, 'G', items=[new])
+
+        report = self.run_migration()
+
+        self.assertEqual(report.duplicate_loser_groups, [])
+
+    def test_duplicate_pair_line_shows_each_items_status_and_public_flag(self):
+        entity = self.master('M')
+        old = self.item(entity, approved_public=True,
+                        created_at=timezone.now() - timedelta(days=5))
+        new = self.item(entity, created_at=timezone.now())
+        catalog = self.catalog('C1')
+        self.link(catalog, old, 'curated')
+        self.link(catalog, new, status=None)
+
+        report = self.run_migration()
+
+        text = '\n'.join(report.lines())
+        self.assertIn(
+            f'  catalog #{catalog.pk}, entity #{entity.pk}: '
+            f'item #{old.pk} curated, Approved Public; '
+            f'item #{new.pk} uncurated, not public (kept)', text)
+
+    def test_orphan_with_note_is_flagged(self):
+        noted = self.item(self.master('Noted'), note='only copy of this note')
+        bare = self.item(self.master('Bare'))
+        entity = self.master('Dup')
+        loser = self.item(entity, note='merged', created_at=timezone.now() - timedelta(days=5))
+        winner = self.item(entity, created_at=timezone.now())
+        catalog = self.catalog('C1')
+        self.link(catalog, loser, 'curated')
+        self.link(catalog, winner, 'curated')
+
+        report = self.run_migration()
+
+        self.assertEqual(report.orphans_with_notes, [noted.pk])
+        lines = report.lines()
+        self.assertIn(f'  item #{noted.pk} (has a note)', lines)
+        self.assertIn(f'  item #{bare.pk}', lines)
+        self.assertIn(f'  item #{loser.pk} (duplicate; note merged into item #{winner.pk})',
+                      lines)
+
     def test_already_migrated_row_without_old_link_is_kept(self):
         entity = self.master('M')
         catalog = self.catalog('C1')

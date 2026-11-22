@@ -35,10 +35,21 @@ class MigrationReport:
     status_after: Counter = field(default_factory=Counter)
     rows_per_catalog: Counter = field(default_factory=Counter)
     orphan_item_pks: list = field(default_factory=list)
+    # Orphans (in no catalog) whose own note is lost with the row.
+    orphans_with_notes: list = field(default_factory=list)
+    # Dropped duplicate loser pk -> the kept item pk its note was merged into.
+    orphan_merged_into: dict = field(default_factory=dict)
     # (item pk, catalog pk, group pks); the first group pk is the one kept.
     multi_group_items: list = field(default_factory=list)
     # (catalog pk, entity pk, item pks); the newest item is kept.
     duplicate_pairs: list = field(default_factory=list)
+    # (catalog pk, entity pk, kept item pk, [(item pk, old status, approved_public)]).
+    duplicate_pair_details: list = field(default_factory=list)
+    # (catalog pk, loser item pk, group pks, kept item pk): memberships the loser loses.
+    duplicate_loser_groups: list = field(default_factory=list)
+    # (catalog pk, item pk, status, has note, curated_by pk) for curation rows whose
+    # item is no longer in that catalog. Migration 0013 deletes them.
+    stale_curation_rows: list = field(default_factory=list)
     public_without_curated: list = field(default_factory=list)
     # (item pk, group pk) for a group whose catalog the item isn't in.
     cross_catalog_groups: list = field(default_factory=list)
@@ -51,7 +62,7 @@ class MigrationReport:
             f'Rows created for further catalogs: {self.rows_created}',
             f'Items dropped because they are in no catalog: {self.orphans_dropped}',
         ]
-        out += [f'  item #{pk}' for pk in self.orphan_item_pks]
+        out += [self._orphan_line(pk) for pk in self.orphan_item_pks]
         out.append('Rows per catalog:')
         out += [f'  catalog #{pk}: {n}' for pk, n in sorted(self.rows_per_catalog.items())]
         out.append('Status before (per catalog link):')
@@ -63,13 +74,40 @@ class MigrationReport:
         out += [f'  item #{i} in catalog #{c}: groups {g}' for i, c, g in self.multi_group_items]
         out.append('Duplicate (catalog, entity) pairs (newest item kept, notes merged): '
                    f'{len(self.duplicate_pairs)}')
-        out += [f'  catalog #{c}, entity #{e}: items {i}' for c, e, i in self.duplicate_pairs]
+        out += [self._duplicate_line(*detail) for detail in self.duplicate_pair_details]
+        out.append('Group memberships lost by dropped duplicates: '
+                   f'{len(self.duplicate_loser_groups)}')
+        out += [f'  item #{i} in catalog #{c} (kept item #{w}): groups {g}'
+                for c, i, g, w in self.duplicate_loser_groups]
         out.append('Approved Public with no curated catalog (cleared): '
                    f'{len(self.public_without_curated)}')
         out += [f'  item #{pk}' for pk in self.public_without_curated]
         out.append(f'Groups from another catalog (ignored): {len(self.cross_catalog_groups)}')
         out += [f'  item #{i} in group #{g}' for i, g in self.cross_catalog_groups]
+        out.append('Curation rows for an item no longer in that catalog '
+                   f'(deleted by the migration): {len(self.stale_curation_rows)}')
+        out += [
+            f'  catalog #{c}, item #{i}: {status}, {"has a note" if noted else "no note"}, '
+            f'curated by {f"user #{by}" if by else "nobody"}'
+            for c, i, status, noted, by in self.stale_curation_rows
+        ]
         return out
+
+    def _orphan_line(self, pk):
+        if pk in self.orphan_merged_into:
+            return f'  item #{pk} (duplicate; note merged into item #{self.orphan_merged_into[pk]})'
+        if pk in self.orphans_with_notes:
+            return f'  item #{pk} (has a note)'
+        return f'  item #{pk}'
+
+    @staticmethod
+    def _duplicate_line(catalog_pk, entity_pk, kept_pk, states):
+        parts = [
+            f'item #{pk} {status}, {"Approved Public" if public else "not public"}'
+            + (' (kept)' if pk == kept_pk else '')
+            for pk, status, public in states
+        ]
+        return f'  catalog #{catalog_pk}, entity #{entity_pk}: ' + '; '.join(parts)
 
 
 def _join_note(*parts):
@@ -125,6 +163,11 @@ def migrate_shared_items(apps, report):
     original_catalogs = {pk: set(cats) for pk, cats in catalogs_of.items()}
 
     curation = {(c.catalog_id, c.item_id): c for c in CatalogCurationItem.objects.all()}
+    for (catalog_id, item_id), entry in sorted(curation.items()):
+        if catalog_id not in original_catalogs.get(item_id, set()):
+            report.stale_curation_rows.append(
+                (catalog_id, item_id, entry.status, bool((entry.note or '').strip()),
+                 entry.curated_by_id))
 
     def old_status(catalog_id, item_id):
         entry = curation.get((catalog_id, item_id))
@@ -156,12 +199,23 @@ def migrate_shared_items(apps, report):
         if len(pair_items) < 2:
             continue
         winner = max(pair_items, key=lambda i: (i.created_at, i.pk))
-        report.duplicate_pairs.append(
-            (catalog_id, entity_id, sorted(i.pk for i in pair_items)))
-        for loser in sorted(pair_items, key=lambda i: i.pk):
+        ordered = sorted(pair_items, key=lambda i: i.pk)
+        report.duplicate_pairs.append((catalog_id, entity_id, [i.pk for i in ordered]))
+        report.duplicate_pair_details.append((
+            catalog_id, entity_id, winner.pk,
+            [(i.pk, old_status(catalog_id, i.pk), i.approved_public) for i in ordered],
+        ))
+        for loser in ordered:
             if loser.pk == winner.pk:
                 continue
             catalogs_of[loser.pk].remove(catalog_id)
+            lost_groups = sorted(g for g in groups_of.get(loser.pk, [])
+                                 if groups[g].catalog_id == catalog_id)
+            if lost_groups:
+                report.duplicate_loser_groups.append(
+                    (catalog_id, loser.pk, lost_groups, winner.pk))
+            if not catalogs_of[loser.pk]:
+                report.orphan_merged_into[loser.pk] = winner.pk
             entry = curation.get((catalog_id, loser.pk))
             merged_notes[(catalog_id, winner.pk)] += [
                 loser.note,
@@ -188,6 +242,8 @@ def migrate_shared_items(apps, report):
             CatalogItem.objects.filter(pk=item.pk).delete()
             report.orphans_dropped += 1
             report.orphan_item_pks.append(item.pk)
+            if item.pk not in report.orphan_merged_into and (item.note or '').strip():
+                report.orphans_with_notes.append(item.pk)
             continue
 
         public_line = ''
