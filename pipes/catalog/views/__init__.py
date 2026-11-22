@@ -2,10 +2,9 @@ from .MyCatalogView import MyCatalogView
 from .CatalogListView import CatalogListView
 from .CatalogCreateView import CatalogCreateView
 from .CatalogModelListView import CatalogModelListView
-from .CatalogModelDetailView import CatalogModelDetailView
+from .CatalogItemDetailView import CatalogItemDetailView
 from .CatalogModelDeleteView import CatalogModelDeleteView
 from .CatalogDatasetListView import CatalogDatasetListView
-from .CatalogDatasetDetailView import CatalogDatasetDetailView
 from .CatalogDatasetDeleteView import CatalogDatasetDeleteView
 
 from .CatalogAccessGroupAddView import CatalogAccessGroupAddView

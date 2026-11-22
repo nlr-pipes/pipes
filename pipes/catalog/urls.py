@@ -26,10 +26,9 @@ from .views import (
     CatalogUngroupedCollaboratorInvitationView,
     CatalogDeleteView,
     CatalogModelListView,
-    CatalogModelDetailView,
+    CatalogItemDetailView,
     CatalogModelDeleteView,
     CatalogDatasetListView,
-    CatalogDatasetDetailView,
     CatalogDatasetDeleteView,
     CatalogBrowseView,
     CatalogExamplesView,
@@ -215,11 +214,11 @@ urlpatterns = [
 
     # Catalog item views
     path('catalog/models/', CatalogModelListView.as_view(), name='mycatalog_model_list'),
-    path('catalog/models/<int:pk>/', CatalogModelDetailView.as_view(), name='mycatalog_model_detail'),
+    path('catalog/models/<int:pk>/', CatalogItemDetailView.as_view(), {'kind': 'catalog_model'}, name='mycatalog_model_detail'),
     path('catalog/models/<int:pk>/edit/', CatalogItemEditView.as_view(), {'kind': 'catalog_model'}, name='mycatalog_model_edit'),
     path('catalog/models/<int:pk>/delete/', CatalogModelDeleteView.as_view(), name='mycatalog_model_delete'),
     path('catalog/datasets/', CatalogDatasetListView.as_view(), name='mycatalog_dataset_list'),
-    path('catalog/datasets/<int:pk>/', CatalogDatasetDetailView.as_view(), name='mycatalog_dataset_detail'),
+    path('catalog/datasets/<int:pk>/', CatalogItemDetailView.as_view(), {'kind': 'catalog_dataset'}, name='mycatalog_dataset_detail'),
     path('catalog/datasets/<int:pk>/edit/', CatalogItemEditView.as_view(), {'kind': 'catalog_dataset'}, name='mycatalog_dataset_edit'),
     path('catalog/datasets/<int:pk>/delete/', CatalogDatasetDeleteView.as_view(), name='mycatalog_dataset_delete'),
 

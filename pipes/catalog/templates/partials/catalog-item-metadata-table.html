@@ -1,0 +1,27 @@
+{% load pipes_tags %}
+{% if sections %}
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body p-0">
+    <table class="table table-bordered mb-0 k-detail-table">
+      <colgroup>
+        <col style="width:200px">
+        <col>
+      </colgroup>
+      {% for section in sections %}
+      <tr>
+        <td colspan="2" class="table-light fw-semibold section-header">
+          <i class="fa-solid {% if section.title == 'details' %}fa-circle-info{% else %}fa-layer-group{% endif %} me-2" style="color:#0079C2;"></i>{{ section.title|pretty_key }}
+        </td>
+      </tr>
+      {% if section.kind == 'rows' %}
+        {% for k, v in section.rows %}
+        <tr><td class="text-muted">{{ k|pretty_key }}</td><td>{{ v|nested_value }}</td></tr>
+        {% endfor %}
+      {% else %}
+        <tr><td colspan="2">{{ section.value|nested_value }}</td></tr>
+      {% endif %}
+      {% endfor %}
+    </table>
+  </div>
+</div>
+{% endif %}
