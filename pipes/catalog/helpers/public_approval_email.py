@@ -1,8 +1,8 @@
 """Public-approval confirmation email sender (see ADR 0023/0024 context —
 Task 2 of the 2026-11-02 catalog-item-public-approval-email plan).
 
-`send_public_approval_email` is the pure sender invoked by the curate view
-once an item has actually been saved with `approved_public=True`: it emails
+`send_public_approval_email` is the pure sender invoked by the item action view
+once an item has actually been saved with `approved_public=True`; it reads the per-catalog item's live copy: it emails
 the acting curator a confirmation containing the item's full public
 metadata, Cc's every other curator who can see this item (catalog-wide plus
 any CatalogGroup the item belongs to), and Bcc's the PIPES team.
@@ -22,31 +22,29 @@ logger = logging.getLogger(__name__)
 
 
 def _item_display_name(item) -> str:
-    """Resolve a CatalogItem's display name: metadata.display_name ->
-    metadata.name -> entity.name. Mirrors notify.py:_item_display_name,
-    which takes a CatalogCurationItem instead of a CatalogItem directly."""
-    metadata = item.entity_version.metadata or {}
+    """metadata.display_name -> metadata.name -> entity.name, read from the live copy."""
+    metadata = item.live_metadata or {}
     return metadata.get('display_name') or metadata.get('name') or item.entity.name
 
 
-def _resolve_cc_recipients(catalog, item, acting_user):
-    """Union of catalog-wide curators and the curators of every CatalogGroup
-    (within this catalog) the item belongs to, deduplicated by user pk, minus
-    the acting user, minus any blank-email user."""
+def _resolve_cc_recipients(item, acting_user):
+    """Union of the catalog-wide curators and the item's group curators,
+    deduplicated by user pk, minus the acting user and any blank-email user."""
     recipients_by_pk = {}
-    for user in _curators_for_resource(catalog):
+    for user in _curators_for_resource(item.catalog):
         recipients_by_pk[user.pk] = user
-    for group in item.catalog_groups.filter(catalog=catalog):
-        for user in _curators_for_resource(group):
+    if item.group_id is not None:
+        for user in _curators_for_resource(item.group):
             recipients_by_pk[user.pk] = user
     recipients_by_pk.pop(acting_user.pk, None)
     return [u for u in recipients_by_pk.values() if u.email]
 
 
-def send_public_approval_email(request, catalog, item, curation_item) -> bool:
+def send_public_approval_email(request, item) -> bool:
     """Send the "approved for public" confirmation email. Returns True only
     on an actual successful send; returns False (never raises) when the send
     is skipped (acting user has a blank email) or fails for any reason."""
+    catalog = item.catalog
     if not request.user.email:
         logger.warning(
             'Skipping public-approval email: user %s has no email (catalog=%s, item=%s)',
@@ -56,7 +54,7 @@ def send_public_approval_email(request, catalog, item, curation_item) -> bool:
 
     try:
         schema_class = get_catalog_schema_class(item.entity.family, item.entity.kind)
-        sections = build_metadata_sections(item.entity_version.metadata, schema_class)
+        sections = build_metadata_sections(item.live_metadata or {}, schema_class)
         browse_url = request.build_absolute_uri(reverse('catalog_browse', kwargs={'pk': catalog.pk}))
         detail_url_name = 'mycatalog_model_detail' if item.entity.kind == 'catalog_model' else 'mycatalog_dataset_detail'
         detail_url = request.build_absolute_uri(reverse(detail_url_name, kwargs={'pk': item.pk}))
@@ -75,7 +73,7 @@ def send_public_approval_email(request, catalog, item, curation_item) -> bool:
         body = render_to_string('catalog-item-public-approval-email.html', context)
         subject_item_name = ' '.join(item_name.split())
         subject = f'[PIPES] {subject_item_name} approved for public — {catalog.name}'
-        cc = _resolve_cc_recipients(catalog, item, request.user)
+        cc = _resolve_cc_recipients(item, request.user)
 
         email = EmailMessage(
             subject, body, None, [request.user.email],

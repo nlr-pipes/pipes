@@ -34,6 +34,73 @@ def _master_diff(item, copy_metadata):
     return diff
 
 
+def build_item_context(user, item, kind, form_metadata=None):
+    """Template context for catalog-item-detail.html. `form_metadata`, when
+    given, seeds the curator's pending form instead of the stored pending copy
+    (used to re-render a rejected submission with the attempted values)."""
+    entity = item.entity
+    catalog = item.catalog
+    is_public_view = not user.is_authenticated
+    see_pending = user.is_authenticated and can_see_pending(user, item)
+    can_curate = user.is_authenticated and user_can_curate_item(user, item)
+    is_admin = user.is_authenticated and is_catalog_admin(user, catalog)
+    schema_class = get_catalog_schema_class(entity.family, kind)
+
+    live = item.live_metadata
+    pending = item.pending_metadata if see_pending else None
+    shown = live if live is not None else pending
+    title_meta = shown or {}
+
+    ctx = {
+        'item': item,
+        # The shared publication-status partial reads its row as `entry`.
+        'entry': item,
+        'entity': entity,
+        'catalog': catalog,
+        'meta': title_meta,
+        'live_meta': live or {},
+        'pending_meta': pending or {},
+        'display_name': title_meta.get('display_name') or title_meta.get('name') or entity.name,
+        'kind': kind,
+        'list_url_name': LIST_URL_NAMES[kind],
+        'is_public_view': is_public_view,
+        # Resolved from entity.family, not the session's active family, so an
+        # anonymous visitor and a mixed-family catalog both label correctly.
+        'kind_label': get_kind_label(entity.family, kind),
+        'kind_label_plural': get_kind_label(entity.family, kind, plural=True),
+        'live_sections': build_metadata_sections(live, schema_class) if live is not None else None,
+        'team_contact_sections': (
+            build_team_contact_sections(shown, schema_class) if shown is not None else []),
+        'steps': stepper_steps(item),
+        'whats_next': whats_next(item, user) if user.is_authenticated else None,
+        'blocked': blocked_actions(item, user) if user.is_authenticated else [],
+        'can_curate': can_curate,
+        # Curator controls are hidden on an archived item (the lifecycle refuses it).
+        'can_act': can_curate and not item.archived,
+        'is_admin': is_admin,
+        'master_retired': not entity.is_active,
+        # The master page route does not exist yet (ADR 0029 §9, Task 8).
+        'master_url': None,
+    }
+    if see_pending:
+        ctx['pending_sections'] = (
+            build_metadata_sections(pending, schema_class) if pending is not None else None)
+        changed = master_changed(item)
+        ctx['master_changed'] = changed
+        ctx['master_diff'] = (
+            _master_diff(item, pending if pending is not None else live) if changed else [])
+    if can_curate and not item.archived and pending is not None and schema_class is not None:
+        form = build_metadata_form_fields(
+            form_metadata if form_metadata is not None else pending, schema_class)
+        ctx['identity_fields'] = form['identity']
+        ctx['metadata_fields'] = form['fields']
+        ctx['pending_fingerprint'] = item.pending_fingerprint
+    if is_public_view:
+        ctx['left_sidebar_hidden'] = True
+        ctx['right_sidebar_hidden'] = True
+    return ctx
+
+
 class CatalogItemDetailView(View):
     """Per-catalog item page (ADR 0029 §9). `pk` is the CatalogItem id.
 
@@ -55,62 +122,6 @@ class CatalogItemDetailView(View):
                 raise Http404
             item = archived
 
-        entity = item.entity
-        catalog = item.catalog
-        is_public_view = not user.is_authenticated
-        see_pending = user.is_authenticated and can_see_pending(user, item)
-        can_curate = user.is_authenticated and user_can_curate_item(user, item)
-        is_admin = user.is_authenticated and is_catalog_admin(user, catalog)
-        schema_class = get_catalog_schema_class(entity.family, kind)
-
-        live = item.live_metadata
-        pending = item.pending_metadata if see_pending else None
-        shown = live if live is not None else pending
-        title_meta = shown or {}
-
-        ctx = {
-            'item': item,
-            # The shared publication-status partial reads its row as `entry`.
-            'entry': item,
-            'entity': entity,
-            'catalog': catalog,
-            'meta': title_meta,
-            'live_meta': live or {},
-            'pending_meta': pending or {},
-            'display_name': title_meta.get('display_name') or title_meta.get('name') or entity.name,
-            'kind': kind,
-            'list_url_name': LIST_URL_NAMES[kind],
-            'is_public_view': is_public_view,
-            # Resolved from entity.family, not the session's active family, so an
-            # anonymous visitor and a mixed-family catalog both label correctly.
-            'kind_label': get_kind_label(entity.family, kind),
-            'kind_label_plural': get_kind_label(entity.family, kind, plural=True),
-            'live_sections': build_metadata_sections(live, schema_class) if live is not None else None,
-            'team_contact_sections': (
-                build_team_contact_sections(shown, schema_class) if shown is not None else []),
-            'steps': stepper_steps(item),
-            'whats_next': whats_next(item, user) if user.is_authenticated else None,
-            'blocked': blocked_actions(item, user) if user.is_authenticated else [],
-            'can_curate': can_curate,
-            'is_admin': is_admin,
-            'master_retired': not entity.is_active,
-            # The master page route does not exist yet (ADR 0029 §9, Task 8).
-            'master_url': None,
-        }
-        if see_pending:
-            ctx['pending_sections'] = (
-                build_metadata_sections(pending, schema_class) if pending is not None else None)
-            changed = master_changed(item)
-            ctx['master_changed'] = changed
-            ctx['master_diff'] = (
-                _master_diff(item, pending if pending is not None else live) if changed else [])
-        if can_curate and pending is not None and schema_class is not None:
-            form = build_metadata_form_fields(pending, schema_class)
-            ctx['identity_fields'] = form['identity']
-            ctx['metadata_fields'] = form['fields']
-            ctx['pending_fingerprint'] = item.pending_fingerprint
-        if is_public_view:
-            ctx['left_sidebar_hidden'] = True
-            ctx['right_sidebar_hidden'] = True
+        ctx = build_item_context(request.user, item, kind)
         return render(request, 'catalog-item-detail.html', ctx)
 

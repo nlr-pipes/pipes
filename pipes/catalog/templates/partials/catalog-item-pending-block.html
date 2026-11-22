@@ -1,13 +1,39 @@
 <h6 class="fw-semibold mb-2">Pending</h6>
 {% if identity_fields or metadata_fields %}
-{# curation-form-fields: Task 7 wraps this block in the curation form and adds its action buttons. #}
-<div id="curation-form-fields" class="card border-0 shadow-sm mb-4">
-  <div class="card-body">
-    <input type="hidden" name="pending_fingerprint" value="{{ pending_fingerprint }}">
-    {% for field in identity_fields %}{% include "partials/metadata-form-field.html" %}{% endfor %}
-    {% for field in metadata_fields %}{% include "partials/metadata-form-field.html" %}{% endfor %}
+<form method="post" action="{% url 'catalog_item_action' item.pk %}" id="curation-form">
+  {% csrf_token %}
+  <input type="hidden" name="expected_status" value="{{ item.status }}">
+  <div id="curation-form-fields" class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+      <input type="hidden" name="pending_fingerprint" value="{{ pending_fingerprint }}">
+      {% for field in identity_fields %}{% include "partials/metadata-form-field.html" %}{% endfor %}
+      {% for field in metadata_fields %}{% include "partials/metadata-form-field.html" %}{% endfor %}
+    </div>
   </div>
-</div>
+  <div class="card border-0 shadow-sm mb-4" id="curation-form-actions">
+    <div class="card-body">
+      <label for="id_comment" class="form-label small mb-1">Note for the history (optional)</label>
+      <textarea name="comment" id="id_comment" class="form-control form-control-sm mb-3" rows="2" maxlength="500"></textarea>
+      {% if item.status == 'in_curation' and item.approved_public %}
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_curate" value="1">
+        <label class="form-check-label small" for="id_agree_curate">
+          I agree to the Publication Disclaimer, so this new version stays Approved Public. Leave it unchecked to release the version to logged-in viewers only.
+        </label>
+      </div>
+      {% endif %}
+      <div class="d-flex flex-wrap gap-2">
+        <button type="submit" name="action" value="save" class="btn btn-sm btn-primary">Save changes</button>
+        {% if item.status == 'curation_required' %}
+        <button type="submit" name="action" value="start" class="btn btn-sm btn-outline-primary">Move to In Curation</button>
+        {% elif item.status == 'in_curation' %}
+        <button type="submit" name="action" value="return" class="btn btn-sm btn-outline-secondary">Back to Curation Required</button>
+        <button type="submit" name="action" value="curate" class="btn btn-sm btn-success">Mark Version Curated</button>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</form>
 {% else %}
 {% include "partials/catalog-item-header-block.html" with m=pending_meta %}
 {% include "partials/catalog-item-metadata-table.html" with sections=pending_sections %}

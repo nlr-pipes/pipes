@@ -10,6 +10,10 @@
   <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
 {% endblock extra_styles %}
 
+{% block extra_scripts %}
+  <script src="{% static 'js/metadata-form.js' %}"></script>
+{% endblock extra_scripts %}
+
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
@@ -93,6 +97,10 @@
     </div>
   </div>
 
+  {% if error %}
+  <div class="alert alert-danger" role="alert">{{ error }}</div>
+  {% endif %}
+
   {% include "partials/curation-stepper.html" %}
   {% include "partials/curation-whats-next.html" %}
 
@@ -117,7 +125,16 @@
       </table>
     </details>
     {% endif %}
-    {% comment %}Pull in / Dismiss actions arrive with the item action route (Task 7).{% endcomment %}
+    {% if can_act and not master_retired %}
+    <form method="post" action="{% url 'catalog_item_action' item.pk %}" class="mt-2"
+          {% if item.has_pending %}onsubmit="return confirm('Pull in the master? Curator edits to the pending version will be lost.');"{% endif %}>
+      {% csrf_token %}
+      <input type="hidden" name="expected_status" value="{{ item.status }}">
+      <input type="hidden" name="pending_fingerprint" value="{{ item.pending_fingerprint }}">
+      <button type="submit" name="action" value="pull_in" class="btn btn-sm btn-outline-primary">Pull in master</button>
+      {% if item.has_pending %}<span class="text-muted ms-2">Replaces the pending version and sets it to Curation Required.</span>{% endif %}
+    </form>
+    {% endif %}
   </div>
   {% endif %}
 
@@ -141,6 +158,7 @@
           <h6 class="fw-semibold mb-2">Live</h6>
           {% include "partials/catalog-item-header-block.html" with m=live_meta %}
           {% include "partials/catalog-item-metadata-table.html" with sections=live_sections %}
+          {% include "partials/catalog-item-live-actions.html" %}
         </div>
         <div class="col-12 col-md-6">
           {% include "partials/catalog-item-pending-block.html" %}
@@ -150,6 +168,7 @@
       <h6 class="fw-semibold mb-2">Live</h6>
       {% include "partials/catalog-item-header-block.html" with m=live_meta %}
       {% include "partials/catalog-item-metadata-table.html" with sections=live_sections %}
+      {% include "partials/catalog-item-live-actions.html" %}
       {% elif pending_sections is not None %}
       {% include "partials/catalog-item-pending-block.html" %}
       {% endif %}

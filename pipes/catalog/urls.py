@@ -32,11 +32,11 @@ from .views import (
     CatalogDatasetDeleteView,
     CatalogBrowseView,
     CatalogExamplesView,
-    CatalogItemEditView,
+    CatalogItemActionView,
+    CatalogLegacyRedirectView,
     CatalogCommentAddView,
     CatalogCommentDeleteView,
     CatalogCommentEditView,
-    CatalogItemCurateView,
     CatalogGroupNotifyCuratorsPreviewView,
     CatalogGroupNotifyCuratorsSendView,
     CatalogUngroupedNotifyCuratorsPreviewView,
@@ -215,11 +215,11 @@ urlpatterns = [
     # Catalog item views
     path('catalog/models/', CatalogModelListView.as_view(), name='mycatalog_model_list'),
     path('catalog/models/<int:pk>/', CatalogItemDetailView.as_view(), {'kind': 'catalog_model'}, name='mycatalog_model_detail'),
-    path('catalog/models/<int:pk>/edit/', CatalogItemEditView.as_view(), {'kind': 'catalog_model'}, name='mycatalog_model_edit'),
+    path('catalog/models/<int:pk>/edit/', CatalogLegacyRedirectView.as_view(), {'kind': 'catalog_model'}, name='mycatalog_model_edit'),
     path('catalog/models/<int:pk>/delete/', CatalogModelDeleteView.as_view(), name='mycatalog_model_delete'),
     path('catalog/datasets/', CatalogDatasetListView.as_view(), name='mycatalog_dataset_list'),
     path('catalog/datasets/<int:pk>/', CatalogItemDetailView.as_view(), {'kind': 'catalog_dataset'}, name='mycatalog_dataset_detail'),
-    path('catalog/datasets/<int:pk>/edit/', CatalogItemEditView.as_view(), {'kind': 'catalog_dataset'}, name='mycatalog_dataset_edit'),
+    path('catalog/datasets/<int:pk>/edit/', CatalogLegacyRedirectView.as_view(), {'kind': 'catalog_dataset'}, name='mycatalog_dataset_edit'),
     path('catalog/datasets/<int:pk>/delete/', CatalogDatasetDeleteView.as_view(), name='mycatalog_dataset_delete'),
 
     # Catalog comment views
@@ -228,7 +228,8 @@ urlpatterns = [
     path('catalogs/comments/<int:comment_pk>/edit/', CatalogCommentEditView.as_view(), name='catalog_comment_edit'),
 
     # Curation (ADR 0020, ADR 0021)
-    path('catalogs/<int:catalog_pk>/items/<int:pk>/curate/', CatalogItemCurateView.as_view(), name='catalog_item_curate'),
+    path('catalogs/<int:catalog_pk>/items/<int:pk>/curate/', CatalogLegacyRedirectView.as_view(), name='catalog_item_curate'),
+    path('catalog/items/<int:pk>/action/', CatalogItemActionView.as_view(), name='catalog_item_action'),
     path('catalogs/<int:pk>/groups/<int:cgid>/notify-curators/preview/', CatalogGroupNotifyCuratorsPreviewView.as_view(), name='catalog_group_notify_curators_preview'),
     path('catalogs/<int:pk>/groups/<int:cgid>/notify-curators/send/', CatalogGroupNotifyCuratorsSendView.as_view(), name='catalog_group_notify_curators_send'),
     path('catalogs/<int:pk>/ungrouped/notify-curators/preview/', CatalogUngroupedNotifyCuratorsPreviewView.as_view(), name='catalog_ungrouped_notify_curators_preview'),

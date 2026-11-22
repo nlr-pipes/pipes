@@ -373,3 +373,21 @@ class LifecycleTests(TestCase):
         with self.assertRaises(TransitionError) as cm:
             lifecycle.restore(self.added(), self.user)
         self.assertEqual(cm.exception.message, 'This item is not archived.')
+
+    def test_set_public_on_already_public_item_refused_without_restamp(self):
+        item = lifecycle.set_approved_public(self.curated(), self.user, True)
+        stamp, lines = item.published_at, item.note.splitlines()
+        with self.assertRaises(TransitionError) as cm:
+            lifecycle.set_approved_public(item, self.user, True)
+        self.assertEqual(cm.exception.message, 'This item is already approved for public.')
+        after = CatalogItem.objects.get(pk=item.pk)
+        self.assertEqual(after.published_at, stamp)
+        self.assertEqual(after.note.splitlines(), lines)
+
+    def test_clear_public_on_non_public_item_refused_without_history(self):
+        item = self.curated()
+        lines = item.note.splitlines()
+        with self.assertRaises(TransitionError) as cm:
+            lifecycle.clear_approved_public(item, self.user)
+        self.assertEqual(cm.exception.message, 'This item is not approved for public.')
+        self.assertEqual(CatalogItem.objects.get(pk=item.pk).note.splitlines(), lines)

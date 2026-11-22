@@ -28,12 +28,12 @@ from .CatalogUpdateView import CatalogUpdateView
 from .CatalogDeleteView import CatalogDeleteView
 from .CatalogBrowseView import CatalogBrowseView
 from .CatalogExamplesView import CatalogExamplesView
-from .CatalogItemEditView import CatalogItemEditView
+from .CatalogItemActionView import CatalogItemActionView
+from .CatalogLegacyRedirectView import CatalogLegacyRedirectView
 from .CatalogCommentAddView import CatalogCommentAddView
 from .CatalogCommentDeleteView import CatalogCommentDeleteView
 from .CatalogCommentEditView import CatalogCommentEditView
 
-from .CatalogItemCurateView import CatalogItemCurateView
 from .CatalogGroupNotifyCuratorsPreviewView import CatalogGroupNotifyCuratorsPreviewView
 from .CatalogGroupNotifyCuratorsSendView import CatalogGroupNotifyCuratorsSendView
 from .CatalogUngroupedNotifyCuratorsPreviewView import CatalogUngroupedNotifyCuratorsPreviewView

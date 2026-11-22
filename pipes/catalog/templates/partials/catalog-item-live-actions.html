@@ -1,0 +1,36 @@
+{% comment %}Curator actions on the live copy and pending discard. Rendered only when can_act.{% endcomment %}
+{% if can_act %}
+<div class="card border-0 shadow-sm mb-4" id="curation-live-actions">
+  <div class="card-body">
+    <form method="post" action="{% url 'catalog_item_action' item.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="expected_status" value="{{ item.status }}">
+      <input type="hidden" name="pending_fingerprint" value="{{ item.pending_fingerprint }}">
+      <label for="id_live_comment" class="form-label small mb-1">Note for the history</label>
+      <textarea name="comment" id="id_live_comment" class="form-control form-control-sm mb-3" rows="2" maxlength="500"></textarea>
+      {% if item.status == 'version_curated' and not item.approved_public %}
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_public" value="1">
+        <label class="form-check-label small" for="id_agree_public">I agree to the Publication Disclaimer.</label>
+      </div>
+      {% endif %}
+      <div class="d-flex flex-wrap gap-2">
+        {% if item.status == 'version_curated' and not item.approved_public %}
+        <button type="submit" name="action" value="approve_public" class="btn btn-sm btn-outline-success">Approve Public</button>
+        {% endif %}
+        {% if item.approved_public %}
+        <button type="submit" name="action" value="clear_public" class="btn btn-sm btn-outline-secondary">Clear Approved Public</button>
+        {% endif %}
+        {% if item.has_live %}
+        <button type="submit" name="action" value="withdraw" class="btn btn-sm btn-outline-danger"
+                onclick="return confirm('Withdraw the curated version? Viewers will no longer see it until it is curated again.');">Withdraw curation</button>
+        {% endif %}
+        {% if item.has_live and item.has_pending %}
+        <button type="submit" name="action" value="discard" class="btn btn-sm btn-outline-danger"
+                onclick="var c = document.getElementById('id_live_comment'); if (!c.value.trim()) { c.focus(); alert('Add a note explaining why the pending changes are discarded.'); return false; } return confirm('Discard the pending changes?');">Discard pending changes</button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}

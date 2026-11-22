@@ -161,6 +161,8 @@ def withdraw_curation(item, user, comment=''):
 
 @_locked
 def set_approved_public(item, user, agree_publication_disclaimer):
+    if item.approved_public:
+        raise TransitionError('This item is already approved for public.')
     if item.status != S.VERSION_CURATED:
         raise TransitionError('Only a Version Curated item can be approved for public.')
     if not agree_publication_disclaimer:
@@ -173,6 +175,8 @@ def set_approved_public(item, user, agree_publication_disclaimer):
 
 @_locked
 def clear_approved_public(item, user, comment=''):
+    if not item.approved_public:
+        raise TransitionError('This item is not approved for public.')
     _clear_public(item)
     append_history(item, user, 'Approved Public cleared', comment)
 

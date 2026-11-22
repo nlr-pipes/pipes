@@ -107,7 +107,7 @@ class CuratorAndAdminTests(CatalogItemDetailBase):
         self.assertTrue(ctx['identity_fields'])
         self.assertEqual(ctx['pending_fingerprint'], item.pending_fingerprint)
         self.assertContains(resp, 'id="curation-form-fields"')
-        self.assertNotContains(resp, '<form')
+        self.assertContains(resp, f'<form method="post" action="/catalog/items/{item.pk}/action/"')
         self.assertContains(resp, 'master-new-desc')
         self.assertIsNone(ctx['master_url'])
 
