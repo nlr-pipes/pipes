@@ -137,6 +137,24 @@ class CatalogUpdateViewTest(TestCase):
         self.assertIsNone(to_ungrouped.group_id)
         self.assertEqual(to_new.group, CatalogGroup.objects.get(catalog=self.catalog, name='Fresh'))
 
+    def test_update_moves_item_from_group_a_to_group_b(self):
+        group_a = make_group(self.catalog, 'A', order=1)
+        group_b = make_group(self.catalog, 'B', order=2)
+        item = self.item('mover', group=group_a)
+        self.post({'group_ids': [group_a.pk, group_b.pk], 'group_names': ['A', 'B'],
+                   f'group_{group_b.pk}_items': [item.pk]})
+        item.refresh_from_db()
+        self.assertEqual(item.group_id, group_b.pk)
+
+    def test_update_moves_item_to_ungrouped(self):
+        group = make_group(self.catalog, 'A')
+        item = self.item('mover', group=group)
+        self.post({'group_ids': [group.pk], 'group_names': ['A'],
+                   'ungrouped_items': [item.pk]})
+        item.refresh_from_db()
+        self.assertIsNone(item.group_id)
+        self.assertTrue(CatalogGroup.objects.filter(pk=group.pk).exists())
+
     def test_unlisted_item_keeps_its_group(self):
         group = make_group(self.catalog, 'G')
         item = self.item('unlisted', group=group)

@@ -9,7 +9,7 @@
   passes can_see_pending, or {} (name and stage only).
 {% endcomment %}
 {% with meta=item.card_meta %}
-<div class="catalog-model-card-wrap item-row" data-item-pk="{{ item.pk }}">
+<div class="catalog-model-card-wrap item-row{% if show_move and assign_input_name %} has-move-control{% endif %}" data-item-pk="{{ item.pk }}">
   <a href="{{ item.detail_url }}" class="catalog-model-card"
      {% if meta.description %}title="{{ meta.description|to_display_text }}"{% endif %}>
     <div class="catalog-card-avatar">
@@ -65,6 +65,10 @@
           title="Remove from catalog" aria-label="Remove {{ item.entity.name }} from this catalog">
     <i class="fa-solid fa-xmark fa-sm"></i>
   </button>
+  {% endif %}
+  {% if show_move and assign_input_name %}
+  <select class="form-select form-select-sm move-item-select" data-current="{{ assign_input_name }}"
+          aria-label="Move {{ item.entity.name }} to another section"></select>
   {% endif %}
   {% if show_restore %}
   <form method="post" action="{% url 'catalog_item_restore' item.catalog_id item.pk %}" class="card-overlay-control">

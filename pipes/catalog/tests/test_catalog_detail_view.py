@@ -6,6 +6,7 @@ tests below cover what a manual browser check would: the overview links, the
 filters, the legend's collapse markup, the add picker form, the remove modals
 and the archive/restore controls."""
 import os
+import re
 
 from django.test import TestCase
 from django.urls import reverse
@@ -226,6 +227,20 @@ class OverviewTests(ManageBase):
             'curation_required': 1, 'in_curation': 2, 'version_curated': 2,
             'approved_public': 1, 'archived': 0, 'master_changed': 0,
         })
+        # Scoped curator: only their own section, archived included; the
+        # ungrouped rows above (archived one too) are not counted.
+        group = make_group(self.catalog, 'G')
+        master = make_master('g-in-curation', owner=self.admin)
+        make_catalog_item(self.catalog, master, status=S.IN_CURATION, group=group)
+        master = make_master('g-archived', owner=self.admin)
+        make_catalog_item(self.catalog, master, status=S.VERSION_CURATED, group=group,
+                          archived=True)
+        curator = make_user('g_curator')
+        bind(curator, group, 'Curator')
+        self.assertEqual(self.get(curator).context['overview'], {
+            'curation_required': 0, 'in_curation': 1, 'version_curated': 0,
+            'approved_public': 0, 'archived': 1, 'master_changed': 0,
+        })
 
     def test_overview_counts_render_as_stage_filter_links(self):
         r = self.get(self.admin)
@@ -402,18 +417,33 @@ class ArchivedSectionTests(ManageBase):
             self.assertNotContains(r, 'id="archived-items-card"')
             self.assertNotContains(r, 'archived-master')
 
-    def test_archived_pending_values_gated_per_row(self):
+    def test_scoped_curator_sees_only_own_sections_archived_items(self):
+        """archived_items() returns every archived row to any curator of the
+        catalog; the page keeps only rows in the viewer's own sections."""
         group = make_group(self.catalog, 'G')
-        hidden = self.item('archived-pending-master', group=group, archived=True,
-                           pending=meta('archived-pending-secret'))
+        in_group = self.item('archived-in-group-master', group=group, archived=True,
+                             pending=meta('archived-pending-secret'))
         scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
-        curator = make_user('ug_curator')
-        bind(curator, scope, 'Curator')
-        r = self.get(curator)
-        self.assertIn(hidden.pk, [i.pk for i in r.context['archived']])
-        self.assertContains(r, 'archived-pending-master')
+        ug_curator = make_user('ug_curator')
+        bind(ug_curator, scope, 'Curator')
+        r = self.get(ug_curator)
+        self.assertEqual([i.pk for i in r.context['archived']], [self.archived.pk])
+        self.assertEqual(r.context['overview']['archived'], 1)
+        self.assertNotContains(r, 'archived-in-group-master')
         self.assertNotContains(r, 'archived-pending-secret')
-        self.assertContains(self.get(self.admin), 'archived-pending-secret')
+
+        group_curator = make_user('g_curator')
+        bind(group_curator, group, 'Curator')
+        r = self.get(group_curator)
+        self.assertEqual([i.pk for i in r.context['archived']], [in_group.pk])
+        self.assertNotContains(r, '>archived-master<')
+        self.assertNotIn(self.archived.pk, [i.pk for i in r.context['archived']])
+        # Within their own section the curator sees the pending copy.
+        self.assertContains(r, 'archived-pending-secret')
+
+        admin = self.get(self.admin)
+        self.assertEqual({i.pk for i in admin.context['archived']}, {self.archived.pk, in_group.pk})
+        self.assertContains(admin, 'archived-pending-secret')
 
 
 class MasterChangedTests(ManageBase):
@@ -533,6 +563,32 @@ class CardRenderingTests(ManageBase):
         r = self.get(curator)
         self.assertNotContains(r, 'remove-item-modal-')
         self.assertNotContains(r, 'remove-item-btn')
+
+    def test_move_select_for_admin_only(self):
+        """Admins move an item between sections with a per-card select; its
+        options are built in JS from the json_script targets (no innerHTML)."""
+        other = make_group(self.catalog, 'Other <Group>', order=2)
+        html = self.get(self.admin).content.decode()
+        self.assertEqual(html.count('class="form-select form-select-sm move-item-select"'), 2)
+        self.assertIn(f'data-current="group_{self.group.pk}_items"', html)
+        self.assertIn('data-current="ungrouped_items"', html)
+        targets = html[html.index('id="move-targets"'):]
+        targets = targets[:targets.index('</script>')]
+        self.assertIn(f'"field": "group_{self.group.pk}_items"', targets)
+        self.assertIn(f'"field": "group_{other.pk}_items"', targets)
+        self.assertIn('"field": "ungrouped_items"', targets)
+        self.assertIn('Other \\u003CGroup\\u003E', targets)
+        self.assertNotIn('<Group>', targets)
+        inline = ''.join(re.findall(r'<script>(.*?)</script>', html, re.S))
+        self.assertIn('move-item-select', inline)
+        self.assertNotIn('innerHTML', inline)
+
+        curator = make_user('curator')
+        bind(curator, self.catalog, 'Curator')
+        for user in (curator, make_user('viewer')):
+            r = self.get(user)
+            self.assertNotContains(r, 'move-item-select')
+            self.assertNotContains(r, 'id="move-targets"')
 
     def test_old_autosave_item_removal_is_gone(self):
         html = self.get(self.admin).content.decode()

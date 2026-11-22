@@ -1047,3 +1047,8 @@ a.catalog-list-panel:hover {
 .curation-overview-label { font-size: 0.75rem; color: #495057; }
 .k-marker-pending { background-color: #fff3cd; color: #664d03; }
 .k-marker-master-changed { background-color: #fde8cc; color: #7a3d00; }
+.has-move-control .catalog-model-card { padding-bottom: 2.75rem; }
+.move-item-select {
+    position: absolute; left: 0.75rem; right: 0.75rem; bottom: 0.5rem; width: auto;
+    z-index: 2; font-size: 0.75rem; padding-top: 0.15rem; padding-bottom: 0.15rem;
+}

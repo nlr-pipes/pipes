@@ -76,6 +76,10 @@ def _annotate(item, see_pending):
     return item
 
 
+def _section_key(item):
+    return 'ungrouped' if item.group_id is None else str(item.group_id)
+
+
 def _matches_stage(item, stage):
     if stage is None:
         return True
@@ -204,13 +208,17 @@ class CatalogDetailView(LoginRequiredMixin, View):
         # Rows whose group belongs to no section here (a group from another
         # catalog, which every write path refuses) are never shown.
 
+        # archived_items() returns every archived row to any curator of the
+        # catalog; keep only rows in a section this viewer is shown, so a
+        # scoped curator never sees another section's archived items.
+        section_keys = {key for key, _ in sections}
         archived = [
             _annotate(i, can_see_pending(user, i))
             for i in archived_items(user, catalog).select_related(*ITEM_RELATED)
+            if _section_key(i) in section_keys
         ]
         overview = _overview([i for _, items in sections for i in items], archived)
 
-        section_keys = {key for key, _ in sections}
         section_filter = request.GET.get('section')
         if section_filter != 'all' and section_filter not in section_keys:
             section_filter = None
@@ -233,7 +241,7 @@ class CatalogDetailView(LoginRequiredMixin, View):
         archived_shown = [
             i for i in archived
             if stage in (None, 'archived')
-            and section_shown('ungrouped' if i.group_id is None else str(i.group_id))
+            and section_shown(_section_key(i))
         ]
 
         stage_tiles = [
@@ -281,6 +289,12 @@ class CatalogDetailView(LoginRequiredMixin, View):
         }
         if is_admin:
             ctx['add_picker_masters'] = _add_picker_masters(user, catalog)
+            # Per-card "Move to" targets: the catalog-edit-form field that puts
+            # an item in each section (an Admin sees every group).
+            ctx['move_targets'] = [
+                {'field': gw['assign_input_name'], 'label': gw['group'].name}
+                for gw in groups_with_items
+            ] + [{'field': 'ungrouped_items', 'label': 'Ungrouped Items'}]
         if is_admin or ungrouped_can_curate:
             ungrouped_scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first()
             ctx['ungrouped_access'] = collaborators_context(
