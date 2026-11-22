@@ -1,5 +1,6 @@
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.fields import GenericRelation
+from django.core.exceptions import ValidationError
 from django.db import models
 from pipes.comments.models import Comment
 
@@ -21,6 +22,7 @@ class CatalogItem(models.Model):
     entity_version = models.ForeignKey(
         'domain.EntityVersion',
         on_delete=models.PROTECT,
+        null=True,
         related_name='catalog_items',
         verbose_name='Entity Version',
     )
@@ -42,6 +44,67 @@ class CatalogItem(models.Model):
         verbose_name='Published By',
     )
     published_at = models.DateTimeField(null=True, verbose_name='Published At')
+
+    class Status(models.TextChoices):
+        CURATION_REQUIRED = 'curation_required', 'Curation Required'
+        IN_CURATION = 'in_curation', 'In Curation'
+        VERSION_CURATED = 'version_curated', 'Version Curated'
+
+    # Per-catalog fields (ADR 0029). Nullable until the data migration backfills them.
+    catalog = models.ForeignKey(
+        'Catalog',
+        null=True,
+        on_delete=models.CASCADE,
+        related_name='catalog_items',
+        verbose_name='Catalog',
+    )
+    group = models.ForeignKey(
+        'CatalogGroup',
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name='catalog_items',
+        verbose_name='Group',
+    )
+    live_metadata = models.JSONField(null=True, verbose_name='Live Metadata')
+    pending_metadata = models.JSONField(null=True, verbose_name='Pending Metadata')
+    live_fingerprint = models.CharField(max_length=64, blank=True, default='')
+    pending_fingerprint = models.CharField(max_length=64, blank=True, default='')
+    dismissed_fingerprint = models.CharField(max_length=64, blank=True, default='')
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.CURATION_REQUIRED,
+        verbose_name='Status',
+    )
+    archived = models.BooleanField(default=False, verbose_name='Archived')
+    archived_by = models.ForeignKey(
+        User, null=True, on_delete=models.SET_NULL, related_name='+',
+        verbose_name='Archived By',
+    )
+    archived_at = models.DateTimeField(null=True, verbose_name='Archived At')
+    curation_started_by = models.ForeignKey(
+        User, null=True, on_delete=models.SET_NULL, related_name='+',
+        verbose_name='Curation Started By',
+    )
+    curation_started_at = models.DateTimeField(null=True, verbose_name='Curation Started At')
+    curated_by = models.ForeignKey(
+        User, null=True, on_delete=models.SET_NULL, related_name='+',
+        verbose_name='Curated By',
+    )
+    curated_at = models.DateTimeField(null=True, verbose_name='Curated At')
+
+    @property
+    def has_live(self):
+        return self.live_metadata is not None
+
+    @property
+    def has_pending(self):
+        return self.pending_metadata is not None
+
+    def clean(self):
+        super().clean()
+        if self.group_id and self.group.catalog_id != self.catalog_id:
+            raise ValidationError('Group must belong to the same catalog as the item.')
 
     class Meta:
         verbose_name = 'Catalog Item'
