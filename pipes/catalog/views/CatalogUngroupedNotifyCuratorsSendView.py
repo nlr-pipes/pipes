@@ -24,12 +24,12 @@ class CatalogUngroupedNotifyCuratorsSendView(LoginRequiredMixin, View):
 
         scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first()
         notifications = resolve_curator_notifications(
-            catalog, require_public_approval=True, scope=scope,
+            catalog, scope=scope,
         ) if scope is not None else []
 
         sent = 0
         for notification in notifications:
-            if send_notification_email(request, catalog, notification, require_public_approval=True):
+            if send_notification_email(request, catalog, notification):
                 sent += 1
 
         total = len(notifications)

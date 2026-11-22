@@ -23,11 +23,11 @@ class CatalogGroupNotifyCuratorsSendView(LoginRequiredMixin, View):
             raise PermissionDenied
 
         catalog = catalog_group.catalog
-        notifications = resolve_curator_notifications(catalog, require_public_approval=True, scope=catalog_group)
+        notifications = resolve_curator_notifications(catalog, scope=catalog_group)
 
         sent = 0
         for notification in notifications:
-            if send_notification_email(request, catalog, notification, require_public_approval=True):
+            if send_notification_email(request, catalog, notification):
                 sent += 1
 
         total = len(notifications)

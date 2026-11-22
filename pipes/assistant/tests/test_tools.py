@@ -81,29 +81,35 @@ class GetProjectDetailToolTest(TestCase):
         self.assertIn('Run 1', result)
 
 
-from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
+from pipes.catalog.tests.factories import make_catalog, make_catalog_item, make_master
 
 
 class SearchCatalogToolTest(TestCase):
     def setUp(self):
         Family.objects.get_or_create(name='default', defaults={'display_name': 'Default'})
         self.user = User.objects.create_user(username='cu', password='pass')
-        self.entity = make_entity('default', 'catalog_model', 'ToolA', self.user)
-        self.catalog = Catalog.objects.create(name='Main', is_public=True)
-        self.item = CatalogItem.objects.create(
-            entity=self.entity,
-            entity_version=self.entity.current_version,
-        )
-        self.catalog.items.add(self.item)
-        CatalogCurationItem.objects.update_or_create(
-            catalog=self.catalog, item=self.item,
-            defaults={'status': CatalogCurationItem.Status.CURATED},
-        )
+        self.entity = make_master('ToolA')
+        self.catalog = make_catalog('Main', is_public=True)
+        self.item = make_catalog_item(
+            self.catalog, self.entity, status='version_curated', approved_public=True)
 
-    def test_returns_curated_item(self):
+    def test_search_catalog_returns_live_copies_with_catalog_name(self):
         from pipes.assistant.tools.catalog import search_catalog
         result = search_catalog(self.user, 'ToolA', kind='catalog_model')
         self.assertIn('ToolA', result)
+        self.assertIn('Main', result)
+        self.assertIn(f'/catalog/models/{self.item.pk}/', result)
+
+    def test_search_catalog_never_returns_pending_text(self):
+        from pipes.assistant.tools.catalog import search_catalog
+        live = dict(self.item.live_metadata)
+        pending = dict(live, name='SecretPending', description='pendingonlytext')
+        self.item.pending_metadata = pending
+        self.item.status = 'curation_required'
+        self.item.save()
+        self.assertIn('ToolA', search_catalog(self.user, 'ToolA'))
+        self.assertNotIn('SecretPending', search_catalog(self.user, ''))
+        self.assertIn('No', search_catalog(self.user, 'pendingonlytext'))
 
     def test_empty_when_no_results(self):
         from pipes.assistant.tools.catalog import search_catalog

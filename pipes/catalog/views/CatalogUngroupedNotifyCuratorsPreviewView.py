@@ -27,11 +27,11 @@ class CatalogUngroupedNotifyCuratorsPreviewView(LoginRequiredMixin, View):
 
         scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first() or CatalogUngroupedScope(catalog=catalog)
         notifications = resolve_curator_notifications(
-            catalog, require_public_approval=True, scope=scope,
+            catalog, scope=scope,
         ) if scope.pk else []
 
         distinct_item_ids = {
-            notify_item.curation_item.item_id
+            notify_item.item.pk
             for notification in notifications
             for notify_item in notification.items
         }

@@ -23,11 +23,11 @@ class CatalogGroupNotifyCuratorsPreviewView(LoginRequiredMixin, View):
             raise PermissionDenied
 
         notifications = resolve_curator_notifications(
-            catalog_group.catalog, require_public_approval=True, scope=catalog_group,
+            catalog_group.catalog, scope=catalog_group,
         )
 
         distinct_item_ids = {
-            notify_item.curation_item.item_id
+            notify_item.item.pk
             for notification in notifications
             for notify_item in notification.items
         }
