@@ -1,5 +1,16 @@
+import json
+
+from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
+from django.urls import reverse
+from rest_framework.test import APITestCase
+
+from pipes.access.models import UserResourceBinding
+from pipes.catalog.models import CatalogItem
+from pipes.catalog.tests.factories import default_metadata, make_roles, make_user
 from pipes.config.models import ConfigRecord
+from pipes.domain.models import Entity, EntityVersion
+from pipes.family.models import Family
 from pipes.catalog.helpers.config_intake import extract_model_names
 
 
@@ -62,3 +73,100 @@ class ExtractModelNamesTests(TestCase):
         result = extract_model_names(record, 'catalog_model')
         self.assertEqual(result.names, ['wrong-type'])
         self.assertFalse(result.parse_failed)
+
+
+def _content(name, kind='catalog_model'):
+    key = 'catalog_models' if kind == 'catalog_model' else 'catalog_datasets'
+    item = dict(default_metadata(name, kind))
+    item['catalog_schema'] = f'default_{kind}'
+    return json.dumps({key: [item]})
+
+
+def _ensure_family():
+    Family.objects.get_or_create(
+        name='default',
+        defaults={'display_name': 'Default',
+                  'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
+    )
+
+
+class ConfigIngestionMastersOnlyTests(TestCase):
+    def setUp(self):
+        make_roles()
+        _ensure_family()
+        self.user = make_user('submitter')
+        self.client.force_login(self.user)
+
+    def _record(self, name='cfg'):
+        record = ConfigRecord.objects.create(
+            name=name, data=_content('Master One'), format='JSON', family='default',
+            status=ConfigRecord.Status.VALIDATED, created_by=self.user,
+            updated_by=self.user, context_kind='catalog_model', is_catalog=True,
+        )
+        return record
+
+    def _submit(self, record, **extra):
+        return self.client.post(
+            reverse('mycatalog_model_config_record_update', kwargs={'pk': record.pk}),
+            {'action': 'submit', 'content': record.data, 'format': 'JSON', 'name': record.name,
+             **extra}, follow=True,
+        )
+
+    def test_web_submit_creates_master_and_no_catalog_item(self):
+        record = self._record()
+        resp = self._submit(record)
+        record.refresh_from_db()
+        self.assertEqual(record.status, ConfigRecord.Status.SUBMITTED)
+        entity = Entity.objects.get(kind='catalog_model', name='Master One')
+        ev = EntityVersion.objects.get(entity=entity)
+        self.assertEqual((ev.version, ev.is_current), (1, True))
+        self.assertEqual(CatalogItem.objects.count(), 0)
+        self.assertIn(entity, record.entities.all())
+        msgs = [str(m) for m in resp.context['messages']]
+        self.assertIn(
+            'Config submitted. 1 catalog model created. A catalog Admin can now add it to a catalog.',
+            msgs)
+
+    def test_submit_grants_owner_admin_binding(self):
+        self._submit(self._record())
+        entity = Entity.objects.get(kind='catalog_model', name='Master One')
+        urb = UserResourceBinding.objects.get(
+            user=self.user, content_type=ContentType.objects.get_for_model(Entity),
+            object_id=entity.pk)
+        self.assertEqual(urb.role.name, 'Admin')
+
+    def test_resubmit_of_submitted_record_is_noop(self):
+        record = self._record()
+        self._submit(record)
+        self._submit(record)
+        self.assertEqual(Entity.objects.filter(kind='catalog_model').count(), 1)
+
+
+class ConfigSubmitAPIMastersOnlyTests(APITestCase):
+    def setUp(self):
+        make_roles()
+        _ensure_family()
+        self.user = make_user('apiuser')
+        self.client.force_authenticate(user=self.user)
+
+    def _post(self, **extra):
+        return self.client.post('/api/config/submit/', {
+            'content': _content('Api Master'), 'format': 'JSON', 'name': 'api-cfg',
+            'kind': 'catalog_model', **extra}, format='json')
+
+    def test_api_submit_returns_entities_key(self):
+        resp = self._post()
+        self.assertEqual(resp.status_code, 201, resp.data)
+        entity = Entity.objects.get(name='Api Master')
+        self.assertEqual(resp.data['entities'], [entity.pk])
+        self.assertNotIn('catalog_items', resp.data)
+        self.assertEqual(CatalogItem.objects.count(), 0)
+
+    def test_api_submit_with_catalog_field_400(self):
+        resp = self._post(catalog=1)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.data['error'], 'catalog_param_removed')
+        self.assertEqual(
+            resp.data['message'],
+            'Items are no longer attached to a catalog at submission. Ask a catalog Admin to add them.')
+        self.assertFalse(Entity.objects.filter(name='Api Master').exists())

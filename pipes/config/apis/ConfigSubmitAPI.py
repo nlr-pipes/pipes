@@ -41,8 +41,15 @@ class ConfigSubmitAPI(APIView):
         if not validator.validate():
             return Response({'errors': validator.errors}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Catalog ingestion — no project hierarchy, just entity + catalog entry per item
+        # Catalog ingestion — no project hierarchy, just a master entity per item
         if kind in ('catalog_model', 'catalog_dataset'):
+            if 'catalog' in request.data:
+                return Response(
+                    {'error': 'catalog_param_removed',
+                     'message': 'Items are no longer attached to a catalog at submission. '
+                                'Ask a catalog Admin to add them.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             try:
                 with transaction.atomic():
                     config_record = ConfigRecord.objects.create(
@@ -51,20 +58,11 @@ class ConfigSubmitAPI(APIView):
                         created_by=request.user, updated_by=request.user,
                         context_kind=kind,
                     )
-                    # Resolve optional catalog target
-                    catalog = None
-                    catalog_pk = request.data.get('catalog', '')
-                    if catalog_pk:
-                        from pipes.catalog.models import Catalog
-                        try:
-                            catalog = Catalog.objects.get(pk=int(catalog_pk))
-                        except (Catalog.DoesNotExist, ValueError):
-                            catalog = None
-                    entity_pks = _ingest_catalog_items(validator, config_record, kind, family, request.user, catalog=catalog)
+                    entity_pks = _ingest_catalog_items(validator, config_record, kind, family, request.user)
                 kind_label = 'model' if kind == 'catalog_model' else 'dataset'
                 return Response(
-                    {'config_id': config_record.pk, 'catalog_items': entity_pks,
-                     'message': f'{len(entity_pks)} catalog {kind_label}{"" if len(entity_pks) == 1 else "s"} published.'},
+                    {'config_id': config_record.pk, 'entities': entity_pks,
+                     'message': f'{len(entity_pks)} catalog {kind_label}{"" if len(entity_pks) == 1 else "s"} created.'},
                     status=status.HTTP_201_CREATED,
                 )
             except Exception as e:

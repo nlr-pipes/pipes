@@ -110,8 +110,8 @@ The UI uses two separate views:
 | `model` | project_run | `[[models]]` (flat list) | `context['project_run']` | model | `requires` | model listing |
 | `model_run` | model | `[[model_runs]]` | `context['model']` | model_run | `performs` | model detail page |
 | `dataset` | model_run | `[[datasets]]` (flat list) | `context['model_run']` | dataset | `produced` | model detail page |
-| `catalog_model` | none | `[[catalog_models]]` | none | catalog_model entity + CatalogEntry | none | `/catalog/` |
-| `catalog_dataset` | none | `[[catalog_datasets]]` | none | catalog_dataset entity + CatalogEntry | none | `/catalog/` |
+| `catalog_model` | none | `[[catalog_models]]` | none | catalog_model master entity (no CatalogItem) | none | `/catalog/` |
+| `catalog_dataset` | none | `[[catalog_datasets]]` | none | catalog_dataset master entity (no CatalogItem) | none | `/catalog/` |
 
 `ConfigRecord.effective_context_kind` is a model property that returns `context_kind` if set, or infers it from `anchor.kind` for legacy records (e.g. model anchor → `model_run`). Used in the config listing URL to ensure `?kind=` is always present.
 
@@ -157,7 +157,7 @@ The submit operation is **fully atomic**: `SUBMITTED` status is only reachable i
 operation — validation, `ConfigRecord` save, all entity creation, and M2M population —
 succeeds as one transaction.
 
-**Catalog ingestion via API:** The `POST /api/config/submit/` endpoint accepts `kind` (default `project`) and `family` (default `default`) params. When `kind` is `catalog_model` or `catalog_dataset`, the API skips the project hierarchy entirely — it validates the flat array, creates `Entity` + `EntityVersion` + `CatalogEntry` per item within one transaction, and returns `{"config_id": ..., "catalog_entries": [...], "message": "..."}` with `201`. The shared `_ingest_catalog_entries()` helper in `ConfigRecordUpdateView` is used by both the web view and the API to avoid duplicating ingestion logic.
+**Catalog ingestion via API:** The `POST /api/config/submit/` endpoint accepts `kind` (default `project`) and `family` (default `default`) params. When `kind` is `catalog_model` or `catalog_dataset`, the API skips the project hierarchy entirely — it validates the flat array, creates a master `Entity` + `EntityVersion` v1 + submitter Admin binding per item within one transaction (no `CatalogItem`; a catalog Admin adds masters to catalogs later, ADR 0029 §4), and returns `{"config_id": ..., "entities": [<entity pks>], "message": "..."}` with `201`. A `catalog` field in the request is rejected with `400 {"error": "catalog_param_removed", ...}`. The shared `_ingest_catalog_items()` helper in `ConfigRecordUpdateView` is used by both the web view and the API.
 
 There is no API-only save-as-draft endpoint. Draft management is a UI concern.
 
