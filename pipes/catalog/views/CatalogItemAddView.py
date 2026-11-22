@@ -1,0 +1,61 @@
+from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect
+from django.views import View
+
+from pipes.catalog.helpers import lifecycle
+from pipes.catalog.helpers.lifecycle import TransitionError
+from pipes.catalog.helpers.visibility import is_catalog_admin, user_can_see_master
+from pipes.catalog.models import Catalog
+from pipes.domain.models import Entity
+
+CATALOG_KINDS = ('catalog_model', 'catalog_dataset')
+
+
+class CatalogItemAddView(LoginRequiredMixin, View):
+    """Catalog Admin adds masters to a catalog (ADR 0029 §3, §7).
+
+    All-or-nothing: a bad id 404s the request and a rejected add rolls back
+    the ones before it."""
+
+    http_method_names = ['post', 'options']
+
+    def post(self, request, pk, *args, **kwargs):
+        catalog = get_object_or_404(Catalog, pk=pk)
+        if not is_catalog_admin(request.user, catalog):
+            raise PermissionDenied
+
+        group = None
+        group_id = request.POST.get('group_id', '').strip()
+        if group_id:
+            if not group_id.isdigit():
+                raise Http404
+            group = get_object_or_404(catalog.groups, pk=int(group_id))
+
+        raw = request.POST.getlist('entity_ids')
+        if not raw or not all(v.isdigit() for v in raw):
+            raise Http404
+        ids = list(dict.fromkeys(int(v) for v in raw))
+        entities = {e.pk: e for e in Entity.objects.filter(pk__in=ids, kind__in=CATALOG_KINDS)}
+        if len(entities) != len(ids):
+            raise Http404
+        if not all(user_can_see_master(request.user, e) for e in entities.values()):
+            raise Http404
+
+        try:
+            with transaction.atomic():
+                for pk_ in ids:
+                    item = lifecycle.add_to_catalog(catalog, entities[pk_], request.user)
+                    if group is not None:
+                        item.group = group
+                        item.save(update_fields=['group'])
+        except TransitionError as exc:
+            messages.error(request, exc.message)
+        else:
+            count = len(ids)
+            messages.success(
+                request, f'Added {count} item{"s" if count != 1 else ""} to {catalog.name}.')
+        return redirect('catalog_detail', pk=catalog.pk)

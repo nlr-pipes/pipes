@@ -65,6 +65,15 @@ class LifecycleTests(TestCase):
         self.assertIn('Added to catalog', self.last(item))
         assert_invariant(self, item)
 
+    def test_add_to_catalog_race_integrity_error_becomes_transition_error(self):
+        from unittest.mock import patch
+        from django.db import IntegrityError
+        with patch('pipes.catalog.helpers.lifecycle.CatalogItem.save',
+                   side_effect=IntegrityError('dup')):
+            with self.assertRaises(TransitionError) as ctx:
+                self.added()
+        self.assertEqual(ctx.exception.message, 'This item is already in the catalog.')
+
     def test_add_to_catalog_twice_raises(self):
         self.added()
         with self.assertRaises(TransitionError):

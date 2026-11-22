@@ -34,6 +34,9 @@ from .views import (
     CatalogBrowseView,
     CatalogExamplesView,
     CatalogItemActionView,
+    CatalogItemAddView,
+    CatalogItemRemoveView,
+    CatalogItemRestoreView,
     CatalogLegacyRedirectView,
     CatalogCommentAddView,
     CatalogCommentDeleteView,
@@ -234,6 +237,9 @@ urlpatterns = [
 
     # Curation (ADR 0020, ADR 0021)
     path('catalogs/<int:catalog_pk>/items/<int:pk>/curate/', CatalogLegacyRedirectView.as_view(), name='catalog_item_curate'),
+    path('catalogs/<int:pk>/items/add/', CatalogItemAddView.as_view(), name='catalog_item_add'),
+    path('catalogs/<int:pk>/items/<int:item_pk>/remove/', CatalogItemRemoveView.as_view(), name='catalog_item_remove'),
+    path('catalogs/<int:pk>/items/<int:item_pk>/restore/', CatalogItemRestoreView.as_view(), name='catalog_item_restore'),
     path('catalog/items/<int:pk>/action/', CatalogItemActionView.as_view(), name='catalog_item_action'),
     path('catalogs/<int:pk>/groups/<int:cgid>/notify-curators/preview/', CatalogGroupNotifyCuratorsPreviewView.as_view(), name='catalog_group_notify_curators_preview'),
     path('catalogs/<int:pk>/groups/<int:cgid>/notify-curators/send/', CatalogGroupNotifyCuratorsSendView.as_view(), name='catalog_group_notify_curators_send'),

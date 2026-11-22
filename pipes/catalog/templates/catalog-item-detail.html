@@ -87,6 +87,16 @@
       </div>
     </div>
     <div class="d-flex gap-2 align-items-center flex-shrink-0">
+      {% if is_admin and not item.archived %}
+      <button type="button" class="btn btn-sm btn-outline-danger text-nowrap" data-bs-toggle="modal"
+              data-bs-target="#remove-item-modal-{{ item.pk }}">Remove from catalog</button>
+      {% endif %}
+      {% if is_admin and item.archived %}
+      <form method="post" action="{% url 'catalog_item_restore' catalog.pk item.pk %}" class="d-inline">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Restore</button>
+      </form>
+      {% endif %}
       {% if master_url %}
       <a href="{{ master_url }}" class="btn btn-sm btn-outline-secondary text-nowrap">View master</a>
       {% endif %}
@@ -100,6 +110,8 @@
   {% if error %}
   <div class="alert alert-danger" role="alert">{{ error }}</div>
   {% endif %}
+
+  {% if is_admin and not item.archived %}{% include "partials/catalog-item-remove-modal.html" %}{% endif %}
 
   {% include "partials/curation-stepper.html" %}
   {% include "partials/curation-whats-next.html" %}

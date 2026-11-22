@@ -7,7 +7,7 @@ history line, saves, and returns the fresh instance.
 import copy
 from functools import wraps
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
@@ -99,7 +99,13 @@ def add_to_catalog(catalog, entity, user):
             status=S.CURATION_REQUIRED,
         )
         append_history(item, user, 'Added to catalog')
-        item.save()
+        try:
+            # Savepoint so a concurrent duplicate add (unique catalog+entity)
+            # leaves the outer transaction usable.
+            with transaction.atomic():
+                item.save()
+        except IntegrityError:
+            raise TransitionError('This item is already in the catalog.')
         return item
 
 
