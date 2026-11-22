@@ -1,0 +1,11 @@
+{% load pipes_tags %}
+{% if m.display_name or m.name or m.description %}
+<div class="mb-3">
+  {% if m.display_name or m.name %}<div class="fw-semibold">{{ m.display_name|default:m.name }}</div>{% endif %}
+  {% if m.description %}
+  <div class="catalog-browse-desc-banner mt-1">
+    {% if m.description|is_list %}{% for para in m.description %}{{ para }}{% if not forloop.last %}<br>{% endif %}{% endfor %}{% else %}{{ m.description }}{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}

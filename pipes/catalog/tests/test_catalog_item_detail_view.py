@@ -155,15 +155,46 @@ class CuratorAndAdminTests(CatalogItemDetailBase):
         self.assertEqual(self.client.get(url(item)).status_code, 404)
 
     def test_live_and_pending_both_render(self):
-        live = default_metadata('m1')
-        pending = dict(live, description='PENDING-VISIBLE-TO-ADMIN')
+        live = dict(default_metadata('m1'), description='LIVE-DESC-TEXT',
+                    other={'k': 'LIVE-OTHER-VALUE'})
+        pending = dict(live, description='PENDING-DESC-TEXT', other={'k': 'PENDING-OTHER-VALUE'})
+        new_master_version(self.master, pending)  # master matches pending: no diff table
         item = make_catalog_item(self.catalog, self.master, status=S.CURATION_REQUIRED,
                                  live=live, pending=pending)
         self.client.force_login(self.admin)
         resp = self.client.get(url(item))
-        self.assertContains(resp, 'PENDING-VISIBLE-TO-ADMIN')
-        self.assertIsNotNone(resp.context['live_sections'])
-        self.assertIn('pending_sections', resp.context)
+        self.assertFalse(resp.context['master_changed'])
+        self.assertContains(resp, 'LIVE-OTHER-VALUE')
+        self.assertContains(resp, 'PENDING-OTHER-VALUE')
+        self.assertContains(resp, 'LIVE-DESC-TEXT')
+        self.assertContains(resp, 'PENDING-DESC-TEXT')
+        self.assertContains(resp, 'col-md-6', count=2)
+        self.assertContains(resp, '<h6 class="fw-semibold mb-2">Live</h6>')
+        self.assertContains(resp, '<h6 class="fw-semibold mb-2">Pending</h6>')
+
+    def test_logged_in_viewer_sees_live_description(self):
+        live = dict(default_metadata('m1'), description='LIVE-DESC-TEXT')
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED, live=live)
+        viewer = make_user('v3')
+        bind(viewer, self.catalog, 'Viewer')
+        self.client.force_login(viewer)
+        self.assertContains(self.client.get(url(item)), 'LIVE-DESC-TEXT')
+
+    def test_list_description_renders_each_paragraph(self):
+        live = dict(default_metadata('m1'), description=['PARA-ONE', 'PARA-TWO'])
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED, live=live)
+        self.client.force_login(self.admin)
+        resp = self.client.get(url(item))
+        self.assertContains(resp, 'PARA-ONE')
+        self.assertContains(resp, 'PARA-TWO')
+
+    def test_status_only_viewer_sees_no_description(self):
+        pending = dict(default_metadata('m1'), description='SECRET-DESC-TEXT')
+        item = make_catalog_item(self.catalog, self.master, pending=pending)
+        viewer = make_user('v4')
+        bind(viewer, self.catalog, 'Viewer')
+        self.client.force_login(viewer)
+        self.assertNotContains(self.client.get(url(item)), 'SECRET-DESC-TEXT')
 
     def test_master_url_set_when_user_can_see_master_is_none_for_now(self):
         item = make_catalog_item(self.catalog, self.master)

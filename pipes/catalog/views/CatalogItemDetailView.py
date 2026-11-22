@@ -75,6 +75,8 @@ class CatalogItemDetailView(View):
             'entity': entity,
             'catalog': catalog,
             'meta': title_meta,
+            'live_meta': live or {},
+            'pending_meta': pending or {},
             'display_name': title_meta.get('display_name') or title_meta.get('name') or entity.name,
             'kind': kind,
             'list_url_name': LIST_URL_NAMES[kind],

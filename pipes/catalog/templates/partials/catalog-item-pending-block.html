@@ -1,0 +1,14 @@
+<h6 class="fw-semibold mb-2">Pending</h6>
+{% if identity_fields or metadata_fields %}
+{# curation-form-fields: Task 7 wraps this block in the curation form and adds its action buttons. #}
+<div id="curation-form-fields" class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <input type="hidden" name="pending_fingerprint" value="{{ pending_fingerprint }}">
+    {% for field in identity_fields %}{% include "partials/metadata-form-field.html" %}{% endfor %}
+    {% for field in metadata_fields %}{% include "partials/metadata-form-field.html" %}{% endfor %}
+  </div>
+</div>
+{% else %}
+{% include "partials/catalog-item-header-block.html" with m=pending_meta %}
+{% include "partials/catalog-item-metadata-table.html" with sections=pending_sections %}
+{% endif %}

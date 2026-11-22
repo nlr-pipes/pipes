@@ -135,27 +135,23 @@
       </div>
       {% endif %}
 
-      {% if live_sections is not None %}
-      <h6 class="fw-semibold mb-2">Live version</h6>
-      {% include "partials/catalog-item-metadata-table.html" with sections=live_sections %}
-      {% endif %}
-
-      {% if pending_sections is not None %}
-      <h6 class="fw-semibold mb-2">Pending version</h6>
-      {% if identity_fields or metadata_fields %}
-      {# Task 7 wraps this block in the curation form and adds its action buttons. #}
-      {% block curation_form %}
-      <div id="curation-form-fields" class="card border-0 shadow-sm mb-4">
-        <div class="card-body">
-          <input type="hidden" name="pending_fingerprint" value="{{ pending_fingerprint }}">
-          {% for field in identity_fields %}{% include "partials/metadata-form-field.html" %}{% endfor %}
-          {% for field in metadata_fields %}{% include "partials/metadata-form-field.html" %}{% endfor %}
+      {% if live_sections is not None and pending_sections is not None %}
+      <div class="row g-4">
+        <div class="col-12 col-md-6">
+          <h6 class="fw-semibold mb-2">Live</h6>
+          {% include "partials/catalog-item-header-block.html" with m=live_meta %}
+          {% include "partials/catalog-item-metadata-table.html" with sections=live_sections %}
+        </div>
+        <div class="col-12 col-md-6">
+          {% include "partials/catalog-item-pending-block.html" %}
         </div>
       </div>
-      {% endblock curation_form %}
-      {% else %}
-      {% include "partials/catalog-item-metadata-table.html" with sections=pending_sections %}
-      {% endif %}
+      {% elif live_sections is not None %}
+      <h6 class="fw-semibold mb-2">Live</h6>
+      {% include "partials/catalog-item-header-block.html" with m=live_meta %}
+      {% include "partials/catalog-item-metadata-table.html" with sections=live_sections %}
+      {% elif pending_sections is not None %}
+      {% include "partials/catalog-item-pending-block.html" %}
       {% endif %}
 
       {% include "partials/catalog-item-team-contacts.html" %}
