@@ -29,12 +29,15 @@ MIGRATED_RE = re.compile(
 
 class LegacyMigrationTestBase(TransactionTestCase):
     def setUp(self):
+        # Registered first so a later setUp failure can't leave the test DB at 0011.
+        self.addCleanup(self.migrate_to_latest)
         executor = MigrationExecutor(connection)
         executor.migrate([STATE_0011])
         executor.loader.build_graph()
         self.use_apps(executor.loader.project_state(STATE_0011).apps)
 
-    def tearDown(self):
+    @staticmethod
+    def migrate_to_latest():
         executor = MigrationExecutor(connection)
         executor.migrate(executor.loader.graph.leaf_nodes())
 
@@ -387,6 +390,17 @@ class MigrateSharedItemsTests(LegacyMigrationTestBase):
         bare_row = self.CatalogItem.objects.get(pk=bare.pk)
         self.assertEqual(MIGRATED_RE.match(bare_row.note).group(1), str(bare.pk))
 
+    def test_curation_note_substring_of_item_note_is_kept_on_first_run(self):
+        entity = self.master('M')
+        item = self.item(entity, note='Approved by board; update pending')
+        self.link(self.catalog('C1'), item, 'curated', note='Approved')
+
+        self.run_migration()
+
+        lines = self.CatalogItem.objects.get(pk=item.pk).note.split('\n')
+        self.assertEqual(lines[:2], ['Approved by board; update pending', 'Approved'])
+        self.assertEqual(MIGRATED_RE.match(lines[2]).group(1), str(item.pk))
+
     def test_report_counts_match(self):
         a = self.item(self.master('A'))
         b = self.item(self.master('B'))
@@ -467,15 +481,33 @@ class MigrationRoundTripTests(LegacyMigrationTestBase):
     def test_forward_again_after_reverse_does_not_repeat_curation_note(self):
         entity = self.master('M')
         item = self.item(entity, note='item note')
-        self.link(self.catalog('C1'), item, 'curated', note='curation note')
+        self.link(self.catalog('C1'), item, 'curated', note='curation note\nsecond line')
 
         self.run_migration()
         reverse_shared_items(self.apps, None)
         self.run_migration()
 
-        note = self.CatalogItem.objects.get(pk=item.pk).note
-        self.assertEqual(note.count('item note'), 1)
-        self.assertEqual(note.count('curation note'), 1)
+        lines = self.CatalogItem.objects.get(pk=item.pk).note.split('\n')
+        self.assertEqual(lines.count('item note'), 1)
+        self.assertEqual(lines.count('curation note'), 1)
+        self.assertEqual(lines.count('second line'), 1)
+        self.assertEqual(len([ln for ln in lines if MIGRATED_RE.match(ln)]), 2)
+
+    def test_forward_again_after_reverse_appends_a_new_curation_note(self):
+        entity = self.master('M')
+        item = self.item(entity, note='item note')
+        catalog = self.catalog('C1')
+        self.link(catalog, item, 'curated', note='first')
+
+        self.run_migration()
+        reverse_shared_items(self.apps, None)
+        self.CatalogCurationItem.objects.filter(catalog=catalog, item=item).update(
+            note='first\nadded while rolled back')
+        self.run_migration()
+
+        lines = self.CatalogItem.objects.get(pk=item.pk).note.split('\n')
+        self.assertEqual(lines.count('first'), 1)
+        self.assertEqual(lines.count('added while rolled back'), 1)
 
     def test_reverse_handles_new_style_rows(self):
         """Rows the new code writes (archived, pending-only, no entity_version) reverse cleanly."""

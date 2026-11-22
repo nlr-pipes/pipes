@@ -198,12 +198,18 @@ def migrate_shared_items(apps, report):
                 f'Curated (published by {who} at {_format_time(item.published_at)})'
             )
 
+        # This row's own migration marker means it was migrated before, then reversed.
+        rerun = f'· system · Migrated from shared catalog item #{item.pk}' in (item.note or '')
+        existing_lines = {line.rstrip() for line in (item.note or '').split('\n')}
+
         for index, catalog_id in enumerate(cats):
             entry = curation.get((catalog_id, item.pk))
-            # Skip a curation note the item's note already holds (a re-run after reverse).
             curation_note = (entry.note or '') if entry else ''
-            if curation_note and curation_note in (item.note or ''):
-                curation_note = ''
+            if curation_note and rerun:
+                # Re-run after a reverse: drop only lines the note already holds verbatim.
+                curation_note = '\n'.join(
+                    line for line in curation_note.split('\n')
+                    if line.rstrip() not in existing_lines)
             status = new_status(catalog_id, item.pk)
             is_live = status == LIVE_STATUS
             keeps_public = item.approved_public and is_live
