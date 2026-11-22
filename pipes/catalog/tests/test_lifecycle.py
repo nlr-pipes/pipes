@@ -1,0 +1,328 @@
+import re
+
+from django.test import TestCase
+
+from pipes.catalog.helpers import lifecycle
+from pipes.catalog.helpers.fingerprint import metadata_fingerprint
+from pipes.catalog.helpers.lifecycle import TransitionError
+from pipes.catalog.models import CatalogItem
+from pipes.catalog.tests.factories import (
+    make_catalog, make_master, make_roles, make_user,
+)
+
+S = CatalogItem.Status
+LINE_RE = re.compile(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2} · .+ · .+$')
+
+
+def assert_invariant(test, item):
+    test.assertEqual(item.pending_metadata is None, item.status == S.VERSION_CURATED)
+    test.assertTrue(item.status != S.VERSION_CURATED or item.live_metadata is not None)
+
+
+class LifecycleTests(TestCase):
+    def setUp(self):
+        make_roles()
+        self.user = make_user('cara')
+        self.user.first_name, self.user.last_name = 'Cara', 'Lin'
+        self.user.save()
+        self.catalog = make_catalog('Cat')
+        self.master = make_master('M1')
+        self.master_md = self.master.current_version.metadata
+
+    def added(self):
+        return lifecycle.add_to_catalog(self.catalog, self.master, self.user)
+
+    def curated(self):
+        item = self.added()
+        item = lifecycle.start_curation(item, self.user)
+        return lifecycle.curate(item, self.user)
+
+    def last(self, item):
+        return item.note.splitlines()[-1]
+
+    def edit_master(self):
+        v = self.master.current_version
+        v.metadata = {**v.metadata, 'description': 'changed'}
+        v.save()
+
+    def test_add_to_catalog_copies_master_into_pending(self):
+        item = self.added()
+        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertEqual(item.pending_metadata, self.master_md)
+        self.assertIsNone(item.live_metadata)
+        self.assertEqual(item.pending_fingerprint, metadata_fingerprint(self.master_md))
+        self.assertEqual(item.live_fingerprint, '')
+        self.assertEqual(item.entity_version, self.master.current_version)
+        self.assertIn('Added to catalog', self.last(item))
+        assert_invariant(self, item)
+
+    def test_add_to_catalog_twice_raises(self):
+        self.added()
+        with self.assertRaises(TransitionError):
+            self.added()
+
+    def test_add_retired_master_raises(self):
+        self.master.is_active = False
+        self.master.save()
+        with self.assertRaises(TransitionError):
+            self.added()
+
+    def test_start_then_curate_releases_pending_as_live(self):
+        item = lifecycle.start_curation(self.added(), self.user)
+        self.assertEqual(item.status, S.IN_CURATION)
+        self.assertEqual(item.curation_started_by, self.user)
+        self.assertIsNotNone(item.curation_started_at)
+        self.assertIn('Curation Required → In Curation', self.last(item))
+        item = lifecycle.curate(item, self.user, comment='ok')
+        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertEqual(item.live_metadata, self.master_md)
+        self.assertIsNone(item.pending_metadata)
+        self.assertEqual(item.live_fingerprint, metadata_fingerprint(self.master_md))
+        self.assertEqual(item.pending_fingerprint, '')
+        self.assertEqual(item.curated_by, self.user)
+        self.assertIsNotNone(item.curated_at)
+        self.assertIn('In Curation → Version Curated', self.last(item))
+        self.assertTrue(self.last(item).endswith(' · "ok"'))
+        assert_invariant(self, item)
+
+    def test_curate_from_curation_required_raises_skip_error(self):
+        item = self.added()
+        with self.assertRaises(TransitionError) as cm:
+            lifecycle.curate(item, self.user)
+        self.assertIn('Move it to In Curation first.', cm.exception.message)
+
+    def test_return_to_required_from_in_curation(self):
+        item = lifecycle.start_curation(self.added(), self.user)
+        item = lifecycle.return_to_required(item, self.user)
+        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertEqual(item.pending_metadata, self.master_md)
+        self.assertIn('In Curation → Curation Required', self.last(item))
+        assert_invariant(self, item)
+        with self.assertRaises(TransitionError):
+            lifecycle.return_to_required(item, self.user)
+
+    def _public_ready_to_curate(self):
+        item = self.curated()
+        lifecycle.set_approved_public(item, self.user, True)
+        item = CatalogItem.objects.get(pk=item.pk)
+        # a new pending version arrives while the item is public
+        self.edit_master()
+        item = lifecycle.pull_in(item, self.user)
+        item = lifecycle.start_curation(item, self.user)
+        self.assertTrue(item.approved_public)
+        return item
+
+    def test_curate_public_item_without_agreement_clears_public(self):
+        item = self._public_ready_to_curate()
+        item = lifecycle.curate(item, self.user)
+        self.assertFalse(item.approved_public)
+        self.assertIsNone(item.published_by)
+        self.assertIsNone(item.published_at)
+        lines = item.note.splitlines()
+        self.assertIn('Approved Public cleared (new version released internally)', lines[-2])
+        self.assertIn('In Curation → Version Curated', lines[-1])
+        assert_invariant(self, item)
+
+    def test_curate_public_item_with_agreement_keeps_public(self):
+        item = self._public_ready_to_curate()
+        stamp = item.published_at
+        item = lifecycle.curate(item, self.user, agree_publication_disclaimer=True)
+        self.assertTrue(item.approved_public)
+        self.assertEqual(item.published_at, stamp)
+        self.assertIsNotNone(item.published_by)
+        self.assertNotIn('Approved Public cleared', item.note.splitlines()[-2])
+
+    def test_withdraw_without_pending_moves_live_to_pending_in_curation(self):
+        item = lifecycle.withdraw_curation(self.curated(), self.user, comment='bug')
+        self.assertEqual(item.status, S.IN_CURATION)
+        self.assertEqual(item.pending_metadata, self.master_md)
+        self.assertIsNone(item.live_metadata)
+        self.assertEqual(item.live_fingerprint, '')
+        self.assertEqual(item.pending_fingerprint, metadata_fingerprint(self.master_md))
+        self.assertIn('Version Curated → In Curation', self.last(item))
+        assert_invariant(self, item)
+
+    def test_withdraw_with_pending_drops_live_keeps_pending_status(self):
+        item = self.curated()
+        self.edit_master()
+        item = lifecycle.pull_in(item, self.user)
+        pending = item.pending_metadata
+        item = lifecycle.withdraw_curation(item, self.user)
+        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertEqual(item.pending_metadata, pending)
+        self.assertIsNone(item.live_metadata)
+        self.assertEqual(item.live_fingerprint, '')
+        assert_invariant(self, item)
+
+    def test_withdraw_clears_approved_public(self):
+        item = self.curated()
+        item = lifecycle.set_approved_public(item, self.user, True)
+        item = lifecycle.withdraw_curation(item, self.user)
+        self.assertFalse(item.approved_public)
+        self.assertIsNone(item.published_at)
+        self.assertIsNone(item.published_by)
+
+    def test_withdraw_requires_live(self):
+        with self.assertRaises(TransitionError):
+            lifecycle.withdraw_curation(self.added(), self.user)
+
+    def test_set_public_requires_version_curated_and_agreement(self):
+        item = self.added()
+        with self.assertRaises(TransitionError):
+            lifecycle.set_approved_public(item, self.user, True)
+        item = lifecycle.curate(lifecycle.start_curation(item, self.user), self.user)
+        with self.assertRaises(TransitionError):
+            lifecycle.set_approved_public(item, self.user, False)
+        item = lifecycle.set_approved_public(item, self.user, True)
+        self.assertTrue(item.approved_public)
+        self.assertEqual(item.published_by, self.user)
+        self.assertIsNotNone(item.published_at)
+        self.assertIn('Approved Public', self.last(item))
+        item = lifecycle.clear_approved_public(item, self.user, comment='why')
+        self.assertFalse(item.approved_public)
+        self.assertIsNone(item.published_by)
+        self.assertIsNone(item.published_at)
+        self.assertIn('Approved Public cleared', self.last(item))
+
+    def test_master_changed_false_after_copy_true_after_master_edit(self):
+        item = self.added()
+        self.assertFalse(lifecycle.master_changed(item))
+        self.edit_master()
+        self.assertTrue(lifecycle.master_changed(item))
+
+    def test_master_changed_false_for_retired_master(self):
+        item = self.added()
+        self.edit_master()
+        self.master.is_active = False
+        self.master.save()
+        item = CatalogItem.objects.get(pk=item.pk)
+        self.assertFalse(lifecycle.master_changed(item))
+        with self.assertRaises(TransitionError):
+            lifecycle.pull_in(item, self.user)
+
+    def test_pull_in_replaces_pending_and_resets_status(self):
+        item = lifecycle.start_curation(self.added(), self.user)
+        self.edit_master()
+        new_md = self.master.current_version.metadata
+        item = lifecycle.pull_in(item, self.user)
+        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertEqual(item.pending_metadata, new_md)
+        self.assertEqual(item.pending_fingerprint, metadata_fingerprint(new_md))
+        self.assertEqual(item.dismissed_fingerprint, '')
+        self.assertIn('Pulled in master update (replaced pending)', self.last(item))
+        self.assertFalse(lifecycle.master_changed(item))
+        assert_invariant(self, item)
+
+    def test_pull_in_on_live_only_item_keeps_live(self):
+        item = self.curated()
+        self.edit_master()
+        item = lifecycle.pull_in(item, self.user)
+        self.assertEqual(item.live_metadata, self.master_md)
+        self.assertEqual(item.pending_metadata, self.master.current_version.metadata)
+        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertTrue(self.last(item).endswith('Pulled in master update'))
+        assert_invariant(self, item)
+
+    def test_discard_pending_requires_live_and_comment(self):
+        item = self.added()
+        with self.assertRaises(TransitionError):
+            lifecycle.discard_pending(item, self.user, 'no live')
+        item = lifecycle.curate(lifecycle.start_curation(item, self.user), self.user)
+        self.edit_master()
+        item = lifecycle.pull_in(item, self.user)
+        with self.assertRaises(TransitionError):
+            lifecycle.discard_pending(item, self.user, '  ')
+        pending_fp = item.pending_fingerprint
+        item = lifecycle.discard_pending(item, self.user, 'not needed')
+        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertIsNone(item.pending_metadata)
+        self.assertEqual(item.pending_fingerprint, '')
+        self.assertEqual(item.dismissed_fingerprint, pending_fp)
+        self.assertTrue(self.last(item).endswith('"not needed"'))
+        assert_invariant(self, item)
+
+    def test_discard_pending_hides_notice_until_master_changes_again(self):
+        item = self.curated()
+        self.edit_master()
+        item = lifecycle.pull_in(item, self.user)
+        item = lifecycle.discard_pending(item, self.user, 'skip')
+        self.assertFalse(lifecycle.master_changed(item))
+        v = self.master.current_version
+        v.metadata = {**v.metadata, 'description': 'again'}
+        v.save()
+        self.assertTrue(lifecycle.master_changed(item))
+
+    def test_archive_restore_round_trip_preserves_status_and_public(self):
+        item = lifecycle.set_approved_public(self.curated(), self.user, True)
+        item = lifecycle.archive(item, self.user)
+        self.assertTrue(item.archived)
+        self.assertEqual(item.archived_by, self.user)
+        self.assertIsNotNone(item.archived_at)
+        self.assertIn('Archived', self.last(item))
+        item = lifecycle.restore(item, self.user)
+        self.assertFalse(item.archived)
+        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertTrue(item.approved_public)
+        self.assertIn('Restored', self.last(item))
+        with self.assertRaises(TransitionError):
+            lifecycle.restore(item, self.user)
+
+    def test_transition_rejects_stale_expected_status(self):
+        item = self.added()
+        lifecycle.start_curation(item, self.user)
+        with self.assertRaises(TransitionError) as cm:
+            lifecycle.start_curation(item, self.user, expected_status=S.CURATION_REQUIRED)
+        self.assertEqual(
+            cm.exception.message,
+            'This item changed since you opened it. Reload and try again.')
+        fresh = CatalogItem.objects.get(pk=item.pk)
+        self.assertEqual(fresh.status, S.IN_CURATION)
+        assert_invariant(self, fresh)
+
+    def test_update_pending_metadata(self):
+        item = self.added()
+        item = lifecycle.update_pending_metadata(item, {'name': 'X'}, self.user)
+        self.assertEqual(item.pending_metadata, {'name': 'X'})
+        self.assertEqual(item.pending_fingerprint, metadata_fingerprint(self.master_md))
+        self.assertEqual(len(item.note.splitlines()), 1)
+        with self.assertRaises(TransitionError):
+            lifecycle.update_pending_metadata(self.curated(), {'a': 1}, self.user)
+
+    def test_invariant_holds_after_every_transition(self):
+        item = self.added()
+        assert_invariant(self, item)
+        steps = [
+            lambda i: lifecycle.start_curation(i, self.user),
+            lambda i: lifecycle.return_to_required(i, self.user),
+            lambda i: lifecycle.start_curation(i, self.user),
+            lambda i: lifecycle.curate(i, self.user),
+            lambda i: lifecycle.set_approved_public(i, self.user, True),
+            lambda i: lifecycle.withdraw_curation(i, self.user),
+            lambda i: lifecycle.start_curation(i, self.user)
+            if i.status == S.CURATION_REQUIRED else i,
+            lambda i: lifecycle.curate(i, self.user),
+            lambda i: lifecycle.archive(i, self.user),
+            lambda i: lifecycle.restore(i, self.user),
+        ]
+        for step in steps:
+            item = step(item)
+            assert_invariant(self, item)
+
+    def test_history_is_append_only_and_formatted(self):
+        item = self.added()
+        seen = []
+        for step in (
+            lambda i: lifecycle.start_curation(i, self.user, comment='go'),
+            lambda i: lifecycle.curate(i, self.user),
+            lambda i: lifecycle.archive(i, self.user),
+        ):
+            before = item.note.splitlines()
+            item = step(item)
+            after = item.note.splitlines()
+            self.assertEqual(after[:len(before)], before)
+            self.assertGreater(len(after), len(before))
+            seen = after
+        for line in seen:
+            self.assertRegex(line, LINE_RE)
+            self.assertIn('Cara Lin', line)
+        self.assertTrue(seen[1].endswith(' · "go"'))

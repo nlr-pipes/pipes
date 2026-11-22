@@ -1,0 +1,222 @@
+"""CatalogItem lifecycle service (ADR 0029 §2-§6).
+
+The only module allowed to write curation state on per-catalog CatalogItem rows.
+Every mutator runs in a transaction, re-reads the row with a lock, appends one
+history line, saves, and returns the fresh instance.
+"""
+import copy
+from functools import wraps
+
+from django.db import transaction
+from django.utils import timezone
+
+from pipes.catalog.helpers.fingerprint import metadata_fingerprint
+from pipes.catalog.models import CatalogItem
+
+S = CatalogItem.Status
+STALE_MESSAGE = 'This item changed since you opened it. Reload and try again.'
+PUBLIC_CLEARED_ON_CURATE = 'Approved Public cleared (new version released internally)'
+
+
+class TransitionError(Exception):
+    def __init__(self, message):
+        super().__init__(message)
+        self.message = message
+
+
+def _actor(user):
+    if user is None:
+        return 'system'
+    return user.get_full_name() or user.email
+
+
+def append_history(item, user_or_none, action, comment=''):
+    """Append one history line to item.note. Does not save."""
+    line = f'{timezone.localtime(timezone.now()):%Y-%m-%d %H:%M} · {_actor(user_or_none)} · {action}'
+    if comment:
+        line += f' · "{comment}"'
+    item.note = f'{item.note}\n{line}' if item.note else line
+
+
+def _locked(func):
+    """Run func(item, ...) on a locked, freshly read row; honours expected_status."""
+    @wraps(func)
+    def wrapper(item, *args, expected_status=None, **kwargs):
+        with transaction.atomic():
+            fresh = CatalogItem.objects.select_for_update().get(pk=item.pk)
+            if expected_status is not None and fresh.status != expected_status:
+                raise TransitionError(STALE_MESSAGE)
+            func(fresh, *args, **kwargs)
+            fresh.save()
+            return fresh
+    return wrapper
+
+
+def _master_metadata(entity):
+    version = entity.current_version
+    if version is None:
+        raise TransitionError('The master has no metadata to copy.')
+    return copy.deepcopy(version.metadata)
+
+
+def _require_status(item, status, hint):
+    if item.status != status:
+        raise TransitionError(hint)
+
+
+def _clear_public(item):
+    item.approved_public = False
+    item.published_by = None
+    item.published_at = None
+
+
+def add_to_catalog(catalog, entity, user):
+    if not entity.is_active:
+        raise TransitionError('This item was retired by its owner and cannot be added to a catalog.')
+    with transaction.atomic():
+        if CatalogItem.objects.filter(catalog=catalog, entity=entity).exists():
+            raise TransitionError('This item is already in the catalog.')
+        metadata = _master_metadata(entity)
+        item = CatalogItem(
+            catalog=catalog, entity=entity, entity_version=entity.current_version,
+            created_by=user, pending_metadata=metadata,
+            pending_fingerprint=metadata_fingerprint(metadata),
+            status=S.CURATION_REQUIRED,
+        )
+        append_history(item, user, 'Added to catalog')
+        item.save()
+        return item
+
+
+@_locked
+def start_curation(item, user, comment=''):
+    _require_status(item, S.CURATION_REQUIRED,
+                    'Only items marked Curation Required can move to In Curation.')
+    item.status = S.IN_CURATION
+    item.curation_started_by = user
+    item.curation_started_at = timezone.now()
+    append_history(item, user, 'Curation Required → In Curation', comment)
+
+
+@_locked
+def return_to_required(item, user, comment=''):
+    _require_status(item, S.IN_CURATION,
+                    'Only items In Curation can go back to Curation Required.')
+    item.status = S.CURATION_REQUIRED
+    append_history(item, user, 'In Curation → Curation Required', comment)
+
+
+@_locked
+def curate(item, user, comment='', agree_publication_disclaimer=False):
+    if item.status == S.CURATION_REQUIRED:
+        raise TransitionError('Move it to In Curation first.')
+    _require_status(item, S.IN_CURATION, 'Only items In Curation can be curated.')
+    item.live_metadata = item.pending_metadata
+    item.live_fingerprint = item.pending_fingerprint
+    item.pending_metadata = None
+    item.pending_fingerprint = ''
+    item.status = S.VERSION_CURATED
+    item.curated_by = user
+    item.curated_at = timezone.now()
+    if item.approved_public and not agree_publication_disclaimer:
+        _clear_public(item)
+        append_history(item, user, PUBLIC_CLEARED_ON_CURATE)
+    append_history(item, user, 'In Curation → Version Curated', comment)
+
+
+@_locked
+def withdraw_curation(item, user, comment=''):
+    if not item.has_live:
+        raise TransitionError('Only items with a curated version can be withdrawn.')
+    _clear_public(item)
+    if not item.has_pending:
+        item.pending_metadata = item.live_metadata
+        item.pending_fingerprint = item.live_fingerprint
+        item.status = S.IN_CURATION
+    item.live_metadata = None
+    item.live_fingerprint = ''
+    append_history(item, user, 'Version Curated → In Curation (curation withdrawn)', comment)
+
+
+@_locked
+def set_approved_public(item, user, agree_publication_disclaimer):
+    if item.status != S.VERSION_CURATED:
+        raise TransitionError('Only a Version Curated item can be approved for public.')
+    if not agree_publication_disclaimer:
+        raise TransitionError('Agree to the Publication Disclaimer to approve this item for public.')
+    item.approved_public = True
+    item.published_by = user
+    item.published_at = timezone.now()
+    append_history(item, user, 'Approved Public set')
+
+
+@_locked
+def clear_approved_public(item, user, comment=''):
+    _clear_public(item)
+    append_history(item, user, 'Approved Public cleared', comment)
+
+
+@_locked
+def update_pending_metadata(item, metadata, user):
+    """Replace the pending copy's content. The fingerprint tracks the master source and is untouched."""
+    if not item.has_pending:
+        raise TransitionError('There is no pending version to edit.')
+    item.pending_metadata = metadata
+
+
+def master_changed(item):
+    entity = item.entity
+    if not entity.is_active or entity.current_version is None:
+        return False
+    master_fp = metadata_fingerprint(entity.current_version.metadata)
+    copy_fp = item.pending_fingerprint if item.has_pending else item.live_fingerprint
+    return master_fp != copy_fp and master_fp != item.dismissed_fingerprint
+
+
+@_locked
+def pull_in(item, user):
+    entity = item.entity
+    if not entity.is_active:
+        raise TransitionError('The master was retired, so there is nothing to pull in.')
+    replaced = item.has_pending
+    metadata = _master_metadata(entity)
+    item.pending_metadata = metadata
+    item.pending_fingerprint = metadata_fingerprint(metadata)
+    item.status = S.CURATION_REQUIRED
+    item.dismissed_fingerprint = ''
+    append_history(item, user, 'Pulled in master update' + (' (replaced pending)' if replaced else ''))
+
+
+@_locked
+def discard_pending(item, user, comment):
+    if not item.has_live:
+        raise TransitionError('This item has no curated version to fall back to. Remove it instead.')
+    if not item.has_pending:
+        raise TransitionError('There are no pending changes to discard.')
+    if not (comment or '').strip():
+        raise TransitionError('Add a note explaining why the pending changes are discarded.')
+    item.dismissed_fingerprint = item.pending_fingerprint
+    item.pending_metadata = None
+    item.pending_fingerprint = ''
+    item.status = S.VERSION_CURATED
+    append_history(item, user, 'Discarded pending changes', comment.strip())
+
+
+@_locked
+def archive(item, user):
+    if item.archived:
+        raise TransitionError('This item is already archived.')
+    item.archived = True
+    item.archived_by = user
+    item.archived_at = timezone.now()
+    append_history(item, user, 'Archived')
+
+
+@_locked
+def restore(item, user):
+    if not item.archived:
+        raise TransitionError('This item is not archived.')
+    item.archived = False
+    item.archived_by = None
+    item.archived_at = None
+    append_history(item, user, 'Restored')
