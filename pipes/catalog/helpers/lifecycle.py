@@ -11,6 +11,10 @@ from django.db import transaction
 from django.utils import timezone
 
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
+from pipes.catalog.helpers.notify import _curators_for_resource
+from pipes.catalog.helpers.visibility import (
+    is_catalog_admin, user_can_curate_item, user_can_see_master,
+)
 from pipes.catalog.models import CatalogItem
 
 S = CatalogItem.Status
@@ -236,3 +240,120 @@ def restore(item, user):
     item.archived_by = None
     item.archived_at = None
     append_history(item, user, 'Restored')
+
+
+# ---- Read-only presentation helpers (ADR 0029 §9) ----
+
+def _step_state(index, current_index, done_through):
+    if index <= done_through:
+        return 'done'
+    if index == current_index:
+        return 'current'
+    return 'todo'
+
+
+def stepper_steps(item):
+    """Five stepper dicts: key, label, state, actor, at."""
+    entity = item.entity
+    if item.status == S.VERSION_CURATED and not item.has_pending:
+        current, done_through = None, 3
+    elif item.status == S.IN_CURATION:
+        current, done_through = 2, 1
+    else:
+        current, done_through = 1, 0
+    raw = [
+        ('version_initialized', 'Version Initialized', entity.created_by, entity.created_at),
+        ('curation_required', 'Curation Required', item.created_by, item.created_at),
+        ('in_curation', 'In Curation', item.curation_started_by, item.curation_started_at),
+        ('version_curated', 'Version Curated', item.curated_by, item.curated_at),
+    ]
+    steps = []
+    for index, (key, label, actor, at) in enumerate(raw):
+        state = _step_state(index, current, done_through)
+        shown = state in ('done', 'current')
+        steps.append({'key': key, 'label': label, 'state': state,
+                      'actor': actor if shown else None, 'at': at if shown else None})
+    steps.append({
+        'key': 'approved_public', 'label': 'Approved Public',
+        'state': 'done' if item.approved_public else 'optional',
+        'actor': item.published_by if item.approved_public else None,
+        'at': item.published_at if item.approved_public else None,
+    })
+    return steps
+
+
+def _name(user):
+    return user.get_full_name() or user.email
+
+
+def _scope_curators(item):
+    """(names, scope label) for Curators at the item's scope."""
+    from pipes.catalog.models import CatalogUngroupedScope
+    seen = {}
+    for user in _curators_for_resource(item.catalog):
+        seen[user.pk] = user
+    if item.group_id is not None:
+        scope = item.group.name
+        for user in _curators_for_resource(item.group):
+            seen[user.pk] = user
+    else:
+        scope = 'Ungrouped'
+        ungrouped = CatalogUngroupedScope.objects.filter(catalog=item.catalog).first()
+        if ungrouped is not None:
+            for user in _curators_for_resource(ungrouped):
+                seen[user.pk] = user
+    return sorted(_name(u) for u in seen.values()), scope
+
+
+def whats_next(item, user):
+    """Role-based guidance dict, or None for a plain viewer (ADR 0029 §9)."""
+    if user_can_curate_item(user, item):
+        if item.status == S.CURATION_REQUIRED:
+            message = 'Move this item to In Curation to start your review.'
+            requirements = ['Review the pending version before you start.']
+        elif item.status == S.IN_CURATION:
+            message = 'Review the pending version, then mark it Version Curated.'
+            requirements = ['Check the metadata is complete and correct.',
+                            'Mark it Version Curated to release it to logged-in viewers.']
+        elif item.approved_public:
+            message = 'This version is curated and public. No action is needed.'
+            requirements = []
+        else:
+            message = 'This version is curated. You can approve it for public viewing.'
+            requirements = ['Agree to the Publication Disclaimer when you approve it.']
+        return {'role': 'curator', 'message': message,
+                'requirements': requirements, 'waiting_on': []}
+    if is_catalog_admin(user, item.catalog):
+        names, scope = _scope_curators(item)
+        listed = ', '.join(names) if names else 'no Curators assigned yet'
+        return {
+            'role': 'admin',
+            'message': (f'Waiting on Curators: {listed} ({scope}). '
+                        'To speed this up, grant a user the Curator role on this catalog or section.'),
+            'requirements': [], 'waiting_on': names,
+        }
+    if user_can_see_master(user, item.entity):
+        return {
+            'role': 'owner',
+            'message': ("With the catalog's Curators. Master edits appear here only "
+                        'when a Curator pulls them in.'),
+            'requirements': [], 'waiting_on': [],
+        }
+    return None
+
+
+def blocked_actions(item, user):
+    """Curator actions the current state blocks, each with the reason."""
+    if not user_can_curate_item(user, item):
+        return []
+    blocked = []
+    if item.status == S.CURATION_REQUIRED:
+        blocked.append({'action': 'curate', 'label': 'Mark Version Curated',
+                        'reason': 'Requires In Curation'})
+    if item.status != S.VERSION_CURATED:
+        blocked.append({'action': 'approve_public', 'label': 'Approve Public',
+                        'reason': 'Requires Version Curated'})
+    if not item.has_live:
+        blocked.append({'action': 'withdraw_curation', 'label': 'Withdraw curation',
+                        'reason': 'Requires a curated version'})
+    return blocked

@@ -1021,3 +1021,16 @@ a.catalog-list-panel:hover {
     color: #495057;
 }
 
+
+/* Curation status badges (ADR 0029) */
+.k-status-required { background-color: #626D72; color: #fff; }
+.k-status-in-curation { background-color: #0079C2; color: #fff; }
+.k-status-curated { background-color: #7DA544; color: #fff; }
+
+/* Curation stepper */
+.curation-stepper { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0; }
+.curation-step { flex: 1 1 8rem; border-top: 4px solid #dee2e6; padding-top: 0.5rem; font-size: 0.875rem; }
+.curation-step.step-done { border-top-color: #7DA544; }
+.curation-step.step-current { border-top-color: #0079C2; font-weight: 600; }
+.curation-step.step-optional { border-top-style: dashed; color: #6c757d; }
+.curation-step.step-todo { color: #6c757d; }

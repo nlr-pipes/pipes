@@ -1,5 +1,6 @@
 from django import template
 
+from pipes.catalog.models import CatalogItem
 from pipes.family.utils import get_kind_label
 
 register = template.Library()
@@ -15,3 +16,29 @@ def item_kind_label(item, plural=False):
     to)."""
     entity = item.entity
     return get_kind_label(entity.family, entity.kind, plural=plural)
+
+
+_STATUS_BADGE = {
+    CatalogItem.Status.CURATION_REQUIRED: 'k-status-required',
+    CatalogItem.Status.IN_CURATION: 'k-status-in-curation',
+    CatalogItem.Status.VERSION_CURATED: 'k-status-curated',
+}
+
+
+@register.filter
+def status_label(value):
+    try:
+        return CatalogItem.Status(value).label
+    except ValueError:
+        return value
+
+
+@register.filter
+def status_badge_class(value):
+    return _STATUS_BADGE.get(value, 'k-status-required')
+
+
+@register.filter
+def history_lines(note):
+    """Non-empty history lines, newest first."""
+    return [ln for ln in reversed((note or '').splitlines()) if ln.strip()]

@@ -1,0 +1,20 @@
+{% if whats_next %}
+<div class="card border-0 shadow-sm mb-3 curation-whats-next">
+  <div class="card-body py-3">
+    <h6 class="mb-2">What's next</h6>
+    <p class="mb-2">{{ whats_next.message }}</p>
+    {% if whats_next.requirements %}
+    <ul class="small mb-2">
+      {% for req in whats_next.requirements %}<li>{{ req }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if blocked %}
+    <div class="d-flex flex-wrap gap-2">
+      {% for b in blocked %}
+      <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="{{ b.reason }}">{{ b.label }}: {{ b.reason|lower }}</button>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

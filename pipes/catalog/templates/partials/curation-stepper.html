@@ -1,0 +1,9 @@
+<ol class="curation-stepper mb-3" aria-label="Curation progress">
+  {% for step in steps %}
+  <li class="curation-step step-{{ step.state }}"{% if step.state == 'current' %} aria-current="step"{% endif %}>
+    <div>{{ step.label }}{% if step.state == 'optional' %} <span class="text-muted">(optional)</span>{% endif %}</div>
+    {% if step.actor %}<div class="small text-muted">{{ step.actor.get_full_name|default:step.actor.email }}</div>{% endif %}
+    {% if step.at %}<div class="small text-muted"><time data-localize="date" datetime="{{ step.at|date:'c' }}">{{ step.at|date:"Y-m-d" }}</time></div>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
