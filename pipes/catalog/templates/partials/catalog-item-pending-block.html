@@ -6,6 +6,7 @@
   <div id="curation-form-fields" class="card border-0 shadow-sm mb-3">
     <div class="card-body">
       <input type="hidden" name="pending_fingerprint" value="{{ pending_fingerprint }}">
+      <input type="hidden" name="pending_content_fingerprint" value="{{ pending_content_fingerprint }}">
       {% for field in identity_fields %}{% include "partials/metadata-form-field.html" %}{% endfor %}
       {% for field in metadata_fields %}{% include "partials/metadata-form-field.html" %}{% endfor %}
     </div>

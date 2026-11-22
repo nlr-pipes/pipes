@@ -2,6 +2,7 @@ from django.http import Http404
 from django.shortcuts import render
 from django.views import View
 
+from pipes.catalog.helpers.fingerprint import metadata_fingerprint
 from pipes.catalog.helpers.lifecycle import (
     blocked_actions, master_changed, stepper_steps, whats_next,
 )
@@ -95,6 +96,10 @@ def build_item_context(user, item, kind, form_metadata=None):
         ctx['identity_fields'] = form['identity']
         ctx['metadata_fields'] = form['fields']
         ctx['pending_fingerprint'] = item.pending_fingerprint
+    if can_curate and item.has_pending:
+        # Detects a concurrent edit of the pending copy's content (the source
+        # fingerprint above only changes on pull-in).
+        ctx['pending_content_fingerprint'] = metadata_fingerprint(item.pending_metadata)
     if is_public_view:
         ctx['left_sidebar_hidden'] = True
         ctx['right_sidebar_hidden'] = True

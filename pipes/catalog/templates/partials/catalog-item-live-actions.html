@@ -6,6 +6,7 @@
       {% csrf_token %}
       <input type="hidden" name="expected_status" value="{{ item.status }}">
       <input type="hidden" name="pending_fingerprint" value="{{ item.pending_fingerprint }}">
+      <input type="hidden" name="pending_content_fingerprint" value="{{ pending_content_fingerprint }}">
       <label for="id_live_comment" class="form-label small mb-1">Note for the history</label>
       <textarea name="comment" id="id_live_comment" class="form-control form-control-sm mb-3" rows="2" maxlength="500"></textarea>
       {% if item.status == 'version_curated' and not item.approved_public %}

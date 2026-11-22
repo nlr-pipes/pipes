@@ -2,6 +2,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.catalog.helpers import lifecycle
+from pipes.catalog.helpers.fingerprint import metadata_fingerprint
 from pipes.catalog.models import CatalogItem
 from pipes.catalog.tests.factories import (
     bind, make_catalog, make_catalog_item, make_master, make_roles, make_user,
@@ -36,7 +37,8 @@ class PublicApprovalActionTest(TestCase):
     def act(self, action, **extra):
         item = CatalogItem.objects.get(pk=self.item.pk)
         data = {'action': action, 'expected_status': item.status,
-                'pending_fingerprint': item.pending_fingerprint}
+                'pending_fingerprint': item.pending_fingerprint,
+                'pending_content_fingerprint': metadata_fingerprint(item.pending_metadata)}
         data.update(extra)
         return self.client.post(self.url, data)
 

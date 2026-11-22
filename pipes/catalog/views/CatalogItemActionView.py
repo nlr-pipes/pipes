@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.catalog.helpers import lifecycle
+from pipes.catalog.helpers.fingerprint import metadata_fingerprint
 from pipes.catalog.helpers.lifecycle import STALE_MESSAGE, TransitionError
 from pipes.catalog.helpers.public_approval_email import send_public_approval_email
 from pipes.catalog.helpers.visibility import user_can_curate_item
@@ -101,6 +102,10 @@ class CatalogItemActionView(LoginRequiredMixin, View):
             if fresh.status != expected_status:
                 raise TransitionError(STALE_MESSAGE)
             if fresh.has_pending and post.get('pending_fingerprint', '') != fresh.pending_fingerprint:
+                raise TransitionError(STALE_MESSAGE)
+            if (fresh.has_pending and (action in FORM_ACTIONS or action == 'discard')
+                    and post.get('pending_content_fingerprint', '')
+                    != metadata_fingerprint(fresh.pending_metadata)):
                 raise TransitionError(STALE_MESSAGE)
 
             if action in FORM_ACTIONS and fresh.has_pending and not fresh.archived:

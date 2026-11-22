@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership
 from pipes.catalog.helpers import lifecycle
+from pipes.catalog.helpers.fingerprint import metadata_fingerprint
 from pipes.catalog.models import CatalogItem
 from pipes.catalog.tests.factories import (
     bind, default_metadata, make_catalog, make_catalog_item, make_group, make_master,
@@ -49,7 +50,8 @@ class ActionBase(TestCase):
     def post(self, item, action, user=None, **extra):
         self.client.force_login(user or self.curator)
         data = {'action': action, 'expected_status': item.status,
-                'pending_fingerprint': item.pending_fingerprint}
+                'pending_fingerprint': item.pending_fingerprint,
+                'pending_content_fingerprint': metadata_fingerprint(item.pending_metadata)}
         data.update(extra)
         return self.client.post(action_url(item), data)
 
@@ -220,7 +222,9 @@ class FlowTests(ActionBase):
         self.client.force_login(self.curator)
         resp = self.client.post(action_url(item), {
             'action': 'start', 'expected_status': item.status,
-            'pending_fingerprint': item.pending_fingerprint, **self.form(item)}, follow=True)
+            'pending_fingerprint': item.pending_fingerprint,
+            'pending_content_fingerprint': metadata_fingerprint(item.pending_metadata),
+            **self.form(item)}, follow=True)
         self.assertTrue(any('In Curation' in str(m) for m in resp.context['messages']))
 
 
@@ -263,6 +267,51 @@ class StaleTests(ActionBase):
         resp = self.post(item, 'start', **self.form(item))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'This item is archived. Restore it first.')
+
+
+class ConcurrentEditTests(ActionBase):
+    def test_second_curator_save_with_stale_content_is_rejected(self):
+        item = self.item(status=S.IN_CURATION)
+        stale_fp = metadata_fingerprint(item.pending_metadata)
+        self.post(item, 'save', **self.form(item, description='curator B'))
+        resp = self.post(item, 'save', pending_content_fingerprint=stale_fp,
+                         **self.form(item, description='curator A'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'This item changed since you opened it. Reload and try again.')
+        self.assertEqual(self.reload(item).pending_metadata['description'], 'curator B')
+
+    def test_curate_after_other_curator_saved_is_rejected(self):
+        item = self.item(status=S.IN_CURATION)
+        stale_fp = metadata_fingerprint(item.pending_metadata)
+        self.post(item, 'save', **self.form(item, description='curator B'))
+        resp = self.post(item, 'curate', pending_content_fingerprint=stale_fp,
+                         **self.form(item, description='curator A'))
+        self.assertContains(resp, 'This item changed since you opened it')
+        after = self.reload(item)
+        self.assertEqual(after.status, S.IN_CURATION)
+        self.assertIsNone(after.live_metadata)
+
+    def test_discard_with_stale_content_is_rejected(self):
+        live = default_metadata('m1')
+        item = self.item(status=S.IN_CURATION, live=live, pending=dict(live, description='x'))
+        resp = self.post(item, 'discard', comment='why', pending_content_fingerprint='0' * 64)
+        self.assertContains(resp, 'This item changed since you opened it')
+        self.assertTrue(self.reload(item).has_pending)
+
+    def test_missing_content_fingerprint_is_rejected(self):
+        item = self.item(status=S.IN_CURATION)
+        self.client.force_login(self.curator)
+        resp = self.client.post(action_url(item), {
+            'action': 'save', 'expected_status': item.status,
+            'pending_fingerprint': item.pending_fingerprint, **self.form(item)})
+        self.assertContains(resp, 'This item changed since you opened it')
+
+    def test_page_renders_content_fingerprint(self):
+        item = self.item(status=S.IN_CURATION)
+        self.client.force_login(self.curator)
+        resp = self.client.get(detail_url(item))
+        self.assertContains(
+            resp, f'name="pending_content_fingerprint" value="{metadata_fingerprint(item.pending_metadata)}"')
 
 
 class ValidationTests(ActionBase):
@@ -475,7 +524,18 @@ class LegacyRedirectTests(ActionBase):
                                        kwargs={'catalog_pk': self.catalog.pk, 'pk': item.pk}))
         self.assertEqual(resp.url, reverse('mycatalog_dataset_detail', kwargs={'pk': item.pk}))
 
-    def test_legacy_curate_url_wrong_catalog_404(self):
+    def test_legacy_curate_url_for_second_catalog_redirects_to_that_catalogs_copy(self):
+        first = self.item()
+        other = make_catalog('Other', admin=self.admin)
+        second = make_catalog_item(other, self.master)
+        self.assertNotEqual(first.pk, second.pk)
+        # Old link: the shared pk (first catalog's row) under the second catalog.
+        resp = self.client.get(reverse('catalog_item_curate',
+                                       kwargs={'catalog_pk': other.pk, 'pk': first.pk}))
+        self.assertEqual(resp.status_code, 301)
+        self.assertEqual(resp.url, detail_url(second))
+
+    def test_legacy_curate_url_unknown_pair_404(self):
         item = self.item()
         other = make_catalog('Other', admin=self.admin)
         resp = self.client.get(reverse('catalog_item_curate',
