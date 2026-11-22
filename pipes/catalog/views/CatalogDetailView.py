@@ -1,22 +1,120 @@
+from collections import defaultdict
+from urllib.parse import urlencode
+
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.views import View
 
-from pipes.access.utils import collaborators_context, user_has_role_on_object
-from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem, CatalogUngroupedScope
+from pipes.access.utils import collaborators_context
+from pipes.catalog.helpers.lifecycle import master_changed
 from pipes.catalog.helpers.utils import (
     build_catalog_record_info,
-    get_user_role_on_catalog_item,
-    get_visible_catalog_items,
     get_visible_catalogs,
     user_can_curate,
     user_can_curate_any_scope,
     user_can_curate_group,
     user_can_curate_ungrouped,
 )
+from pipes.catalog.helpers.visibility import (
+    archived_items,
+    can_see_pending,
+    is_catalog_admin,
+    status_visible_items,
+    user_can_see_master,
+    visible_masters,
+)
+from pipes.catalog.models import CatalogGroup, CatalogItem, CatalogUngroupedScope
 from pipes.catalog.views.CatalogCommentAddView import _catalog_comments_context
+from pipes.family.utils import get_kind_label
+
+S = CatalogItem.Status
+
+# Overview keys, in display order. Each is also a valid `?stage=` value.
+OVERVIEW_KEYS = (
+    'curation_required', 'in_curation', 'version_curated',
+    'approved_public', 'archived', 'master_changed',
+)
+OVERVIEW_LABELS = {
+    'curation_required': S.CURATION_REQUIRED.label,
+    'in_curation': S.IN_CURATION.label,
+    'version_curated': S.VERSION_CURATED.label,
+    'approved_public': 'Approved Public',
+    'archived': 'Archived',
+    'master_changed': 'Master changed',
+}
+CATALOG_KINDS = ('catalog_model', 'catalog_dataset')
+DETAIL_URL_NAMES = {
+    'catalog_model': 'mycatalog_model_detail',
+    'catalog_dataset': 'mycatalog_dataset_detail',
+}
+ITEM_RELATED = ('entity', 'group', 'curated_by', 'published_by')
+
+
+def _query(**params):
+    return '?' + urlencode({k: v for k, v in params.items() if v})
+
+
+def _annotate(item, see_pending):
+    """Card fields. `card_meta` is the live copy when there is one, the pending
+    copy only for a viewer who passes can_see_pending, else {} (the card then
+    shows the entity name and stage only, ADR 0029 §8)."""
+    if item.has_live:
+        item.card_meta = item.live_metadata or {}
+    elif see_pending:
+        item.card_meta = item.pending_metadata or {}
+    else:
+        item.card_meta = {}
+    item.card_name = (item.card_meta.get('display_name') or item.card_meta.get('name')
+                      or item.entity.name)
+    item.has_pending_update = item.has_pending and item.has_live
+    # The notice is curator work, shown only where pending content is visible
+    # (as on the item page); master_changed() is False for a retired master.
+    item.master_changed = bool(see_pending and not item.archived and master_changed(item))
+    item.detail_url = reverse(
+        DETAIL_URL_NAMES.get(item.entity.kind, 'mycatalog_model_detail'), args=[item.pk])
+    return item
+
+
+def _matches_stage(item, stage):
+    if stage is None:
+        return True
+    if stage in S.values:
+        return item.status == stage
+    if stage == 'approved_public':
+        return item.approved_public
+    if stage == 'master_changed':
+        return item.master_changed
+    return False  # 'archived': the section grids hold no archived items
+
+
+def _overview(items, archived):
+    counts = dict.fromkeys(OVERVIEW_KEYS, 0)
+    for item in items:
+        if item.status in counts:
+            counts[item.status] += 1
+        if item.approved_public:
+            counts['approved_public'] += 1
+        if item.master_changed:
+            counts['master_changed'] += 1
+    counts['archived'] = len(archived)
+    return counts
+
+
+def _add_picker_masters(user, catalog):
+    """Active masters the Admin has an Entity binding on (ADR 0029 §7), minus
+    those with any row in this catalog (archived included, since a second row
+    for the same entity is refused)."""
+    in_catalog = CatalogItem.objects.filter(catalog=catalog).values('entity_id')
+    masters = []
+    for kind in CATALOG_KINDS:
+        qs = (visible_masters(user, kind).filter(is_active=True)
+              .exclude(pk__in=in_catalog).order_by('name', 'pk'))
+        for entity in qs:
+            if user_can_see_master(user, entity):
+                entity.kind_label = get_kind_label(entity.family, entity.kind)
+                masters.append(entity)
+    return masters
 
 
 class CatalogDetailView(LoginRequiredMixin, View):
@@ -25,80 +123,50 @@ class CatalogDetailView(LoginRequiredMixin, View):
         catalog = get_object_or_404(get_visible_catalogs(request.user), pk=pk)
         user = request.user
 
-        is_admin = user.is_superuser or user_has_role_on_object(user, catalog, min_level=5)
-        # Deliberately NOT admin-inclusive: this must reflect an actual Curator
-        # grant so the Curate button (shown alongside, not instead of, admin's
-        # controls) only appears for genuine curators, not every admin.
+        is_admin = is_catalog_admin(user, catalog)
+        # Deliberately NOT admin-inclusive (ADR 0021): Admin never implies Curator.
         is_catalog_wide_curator = user_can_curate(user, catalog)
         is_curator = is_admin or is_catalog_wide_curator or user_can_curate_any_scope(user, catalog)
         is_viewer_only = not is_admin and not is_curator
 
-        curation_status_by_item_id = dict(
-            CatalogCurationItem.objects.filter(catalog=catalog).values_list('item_id', 'status')
+        stage = request.GET.get('stage')
+        if stage not in OVERVIEW_KEYS:
+            stage = None
+
+        # Three visibility tiers:
+        #   - admin: every section, every non-archived item, pending included.
+        #   - a non-admin curator: only the section(s) they curate (others are
+        #     omitted entirely), with every item there, pending included.
+        #   - a plain viewer: every section read-only, each limited to
+        #     status_visible_items (live copies, plus status-only rows when
+        #     RBAC-bound), never pending content.
+        # Within a section, can_see_pending(user, item) is exactly
+        # `is_admin or section can_curate` (the item's curate scope is its
+        # section), so it is computed once per section.
+        rows = list(
+            CatalogItem.objects.filter(catalog=catalog, archived=False)
+            .select_related(*ITEM_RELATED)
         )
+        if is_viewer_only:
+            visible_ids = set(
+                status_visible_items(user, catalog=catalog).values_list('pk', flat=True))
+            rows = [i for i in rows if i.pk in visible_ids]
+        rows_by_group = defaultdict(list)
+        for item in rows:
+            rows_by_group[item.group_id].append(item)
 
-        def _annotate_item(item):
-            is_curated_and_reachable = item.curation_entries.filter(
-                catalog=catalog, status=CatalogCurationItem.Status.CURATED
-            ).exists() and (user.is_authenticated or item.approved_public)
-            if is_curated_and_reachable or user.is_superuser:
-                item.detail_viewable = True
-            else:
-                role = get_user_role_on_catalog_item(user, item)
-                item.detail_viewable = role is not None and role.level >= 4
-            item.curate_url = reverse('catalog_item_curate', args=[catalog.pk, item.pk])
-
-        items_prefetch = Prefetch(
-            'items',
-            queryset=CatalogItem.objects.select_related('entity_version', 'entity'),
-        )
-        groups = list(
-            CatalogGroup.objects.filter(catalog=catalog)
-            .prefetch_related(items_prefetch)
-            .order_by('order', 'name')
-        )
-
-        # Three visibility tiers (admin / curator / plain viewer), matching
-        # the Catalog Manage page's permission matrix (ADR 0022 §... / merge
-        # design decision 5):
-        #   - admin: sees every section (even empty/no-access-group ones),
-        #     full (including uncurated) item lists, full editing.
-        #   - a non-admin curator scoped to at least one section: sees ONLY
-        #     the section(s) they're scoped to (others omitted entirely, not
-        #     shown read-only) with that section's full item list (including
-        #     uncurated) and a read-only access panel.
-        #   - a plain viewer (not admin, not a curator anywhere on this
-        #     catalog): sees every section read-only, but each section's item
-        #     list is filtered to curated-only — an uncurated item must never
-        #     be visible to someone with no curation grant on that section.
-        #
-        # `grouped_item_ids` must be computed from EVERY CatalogGroup in the
-        # catalog, regardless of whether that group is visible to the current
-        # viewer — otherwise a scoped curator skipping an invisible group
-        # would have that group's items misclassified as "ungrouped" and
-        # shown to them anyway.
-        grouped_item_ids = set()
-        for group in groups:
-            grouped_item_ids.update(group.items.values_list('pk', flat=True))
-
+        groups = list(CatalogGroup.objects.filter(catalog=catalog).order_by('order', 'name'))
+        sections = []  # (section key, can_curate, items) for every visible section
         groups_with_items = []
         for group in groups:
             can_curate = is_catalog_wide_curator or user_can_curate_group(user, group)
-            visible_to_viewer = is_admin or can_curate or is_viewer_only
-            if not visible_to_viewer:
+            if not (is_admin or can_curate or is_viewer_only):
                 continue
-            group_items = list(group.items.all())
-            if not (is_admin or can_curate):
-                # Plain-viewer tier: curated-only (ADR 0026's
-                # require_binding_for_uncurated invariant — public-catalog
-                # membership alone must never reveal uncurated items).
-                group_items = [
-                    i for i in group_items
-                    if curation_status_by_item_id.get(i.pk) == CatalogCurationItem.Status.CURATED
-                ]
-            for item in group_items:
-                _annotate_item(item)
-            gw = {'group': group, 'items': group_items, 'can_curate': can_curate}
+            see_pending = is_admin or can_curate
+            items = [_annotate(i, see_pending) for i in rows_by_group.get(group.pk, [])]
+            sections.append((str(group.pk), items))
+            gw = {'group': group, 'items': items, 'can_curate': can_curate,
+                  'assign_input_name': f'group_{group.pk}_items'}
             if is_admin or can_curate:
                 gw['access'] = collaborators_context(
                     request, group,
@@ -125,23 +193,69 @@ class CatalogDetailView(LoginRequiredMixin, View):
             groups_with_items.append(gw)
 
         ungrouped_can_curate = is_catalog_wide_curator or user_can_curate_ungrouped(user, catalog)
-        # A scoped curator (non-admin, non-catalog-wide) who has no grant on
-        # Ungrouped itself must never see the Ungrouped section at all — same
-        # "omit invisible sections" rule applied to CatalogGroups above. A
-        # plain viewer is a different case and still sees it, curated-only.
-        ungrouped_section_visible = is_admin or ungrouped_can_curate or is_viewer_only
-        if ungrouped_section_visible:
-            ungrouped_qs = catalog.items.select_related('entity_version', 'entity').exclude(pk__in=grouped_item_ids)
-            ungrouped_items = list(ungrouped_qs)
-            if not (is_admin or ungrouped_can_curate):
-                ungrouped_items = [
-                    i for i in ungrouped_items
-                    if curation_status_by_item_id.get(i.pk) == CatalogCurationItem.Status.CURATED
-                ]
-            for item in ungrouped_items:
-                _annotate_item(item)
-        else:
-            ungrouped_items = []
+        # A scoped curator with no grant on Ungrouped never sees that section;
+        # a plain viewer does, read-only.
+        ungrouped_visible = is_admin or ungrouped_can_curate or is_viewer_only
+        ungrouped_items = []
+        if ungrouped_visible:
+            see_pending = is_admin or ungrouped_can_curate
+            ungrouped_items = [_annotate(i, see_pending) for i in rows_by_group.get(None, [])]
+            sections.append(('ungrouped', ungrouped_items))
+        # Rows whose group belongs to no section here (a group from another
+        # catalog, which every write path refuses) are never shown.
+
+        archived = [
+            _annotate(i, can_see_pending(user, i))
+            for i in archived_items(user, catalog).select_related(*ITEM_RELATED)
+        ]
+        overview = _overview([i for _, items in sections for i in items], archived)
+
+        section_keys = {key for key, _ in sections}
+        section_filter = request.GET.get('section')
+        if section_filter != 'all' and section_filter not in section_keys:
+            section_filter = None
+
+        def section_shown(key):
+            return section_filter in (None, 'all') or section_filter == key
+
+        card_items = []
+        for gw in groups_with_items:
+            gw['displayed'] = section_shown(str(gw['group'].pk))
+            gw['items'] = [i for i in gw['items'] if _matches_stage(i, stage)]
+            if gw['displayed']:
+                card_items.extend(gw['items'])
+        ungrouped_displayed = ungrouped_visible and section_shown('ungrouped')
+        ungrouped_items = [i for i in ungrouped_items if _matches_stage(i, stage)]
+        if ungrouped_displayed:
+            card_items.extend(ungrouped_items)
+
+        can_see_archived = is_admin or is_curator
+        archived_shown = [
+            i for i in archived
+            if stage in (None, 'archived')
+            and section_shown('ungrouped' if i.group_id is None else str(i.group_id))
+        ]
+
+        stage_tiles = [
+            {
+                'key': key,
+                'label': OVERVIEW_LABELS[key],
+                'count': overview[key],
+                'url': _query(stage=key, section=section_filter),
+                'active': stage == key,
+            }
+            for key in ('curation_required', 'in_curation', 'version_curated',
+                        'approved_public', 'archived')
+            if key != 'archived' or can_see_archived
+        ]
+        section_links = [{'key': 'all', 'label': 'All sections'}]
+        section_links += [{'key': str(gw['group'].pk), 'label': gw['group'].name}
+                          for gw in groups_with_items]
+        if ungrouped_visible:
+            section_links.append({'key': 'ungrouped', 'label': 'Ungrouped Items'})
+        for link in section_links:
+            link['url'] = _query(section=link['key'], stage=stage)
+            link['active'] = (section_filter or 'all') == link['key']
 
         ctx = {
             'catalog': catalog,
@@ -150,10 +264,23 @@ class CatalogDetailView(LoginRequiredMixin, View):
             'is_viewer_only': is_viewer_only,
             'groups_with_items': groups_with_items,
             'ungrouped_items': ungrouped_items,
+            'ungrouped_displayed': ungrouped_displayed,
             'ungrouped_can_curate': ungrouped_can_curate,
-            'curation_status_by_item_id': curation_status_by_item_id,
+            'archived': archived_shown,
+            'can_see_archived': can_see_archived,
+            'overview': overview,
+            'stage_tiles': stage_tiles,
+            'master_changed_url': _query(stage='master_changed', section=section_filter),
+            'status_filter': stage,
+            'status_filter_label': OVERVIEW_LABELS.get(stage),
+            'clear_stage_url': _query(section=section_filter),
+            'section_filter': section_filter,
+            'section_links': section_links,
+            'removable_items': card_items if is_admin else [],
             'record_info': build_catalog_record_info(catalog),
         }
+        if is_admin:
+            ctx['add_picker_masters'] = _add_picker_masters(user, catalog)
         if is_admin or ungrouped_can_curate:
             ungrouped_scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first()
             ctx['ungrouped_access'] = collaborators_context(
@@ -178,13 +305,6 @@ class CatalogDetailView(LoginRequiredMixin, View):
                 'catalog_ungrouped_notify_curators_send', args=[catalog.pk]
             )
 
-        all_visible_items = list(
-            (
-                get_visible_catalog_items(user, 'catalog_model', curated_only=not is_admin, catalog=catalog) |
-                get_visible_catalog_items(user, 'catalog_dataset', curated_only=not is_admin, catalog=catalog)
-            ).select_related('entity_version', 'entity').distinct()
-        )
-        ctx['all_visible_items'] = all_visible_items
         ctx.update(collaborators_context(
             request, catalog,
             add_url_name='catalog_access_group_add',

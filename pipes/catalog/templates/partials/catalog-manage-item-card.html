@@ -1,0 +1,77 @@
+{% load pipes_tags catalog_tags %}
+{% comment %}
+  One item card on the catalog Manage page (ADR 0029 §9).
+  Context: `item` (annotated by CatalogDetailView: card_meta, card_name, detail_url,
+  has_pending_update, master_changed), optional `assign_input_name` (the
+  catalog-edit-form field that records the card's section), optional
+  `show_remove` and `show_restore` (catalog Admin only).
+  `item.card_meta` is the live copy, the pending copy only for a viewer who
+  passes can_see_pending, or {} (name and stage only).
+{% endcomment %}
+{% with meta=item.card_meta %}
+<div class="catalog-model-card-wrap item-row" data-item-pk="{{ item.pk }}">
+  <a href="{{ item.detail_url }}" class="catalog-model-card"
+     {% if meta.description %}title="{{ meta.description|to_display_text }}"{% endif %}>
+    <div class="catalog-card-avatar">
+      <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %}"></i>
+    </div>
+    <div>
+      <div class="catalog-card-name">{{ item.card_name }}</div>
+      <span class="badge mt-1" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
+        {{ item|item_kind_label }}
+      </span>
+      {% with type_val=meta.type|default:"" %}
+      {% if type_val %}
+        <span class="catalog-type-badge mt-1 ms-1
+          {% if 'capacity' in type_val|lower %}badge-blue
+          {% elif 'demand' in type_val|lower or 'load' in type_val|lower %}badge-green
+          {% elif 'production' in type_val|lower or 'cost' in type_val|lower %}badge-orange
+          {% else %}badge-gray{% endif %}">
+          {{ type_val }}
+        </span>
+      {% endif %}
+      {% endwith %}
+    </div>
+    {% if meta.description %}
+      <div class="catalog-card-description">{{ meta.description|to_display_text|truncatechars:100 }}</div>
+    {% endif %}
+    <div class="catalog-card-status-divider">
+      <div class="catalog-card-status-row">
+        <span class="badge {{ item.status|status_badge_class }}" style="font-size:0.6rem;">{{ item.status|status_label }}</span>
+        {% if item.approved_public %}
+          <span class="badge" style="font-size:0.6rem;background-color:#8E44AD;">Approved Public</span>
+        {% endif %}
+        {% if item.has_pending_update %}
+          <span class="badge k-marker-pending" style="font-size:0.6rem;" title="A new version is under review. Viewers still see the curated version.">Pending update</span>
+        {% endif %}
+        {% if item.master_changed %}
+          <span class="badge k-marker-master-changed" style="font-size:0.6rem;" title="The master was edited after this copy was made. A curator can pull the changes in.">Master changed</span>
+        {% endif %}
+        {% if item.archived %}
+          <span class="badge bg-secondary" style="font-size:0.6rem;">Archived</span>
+        {% endif %}
+        {% if not item.entity.is_active %}
+          <span class="badge bg-warning text-dark" style="font-size:0.6rem;">Master retired</span>
+        {% endif %}
+      </div>
+    </div>
+  </a>
+  {% if assign_input_name %}
+  <input type="hidden" name="{{ assign_input_name }}" value="{{ item.pk }}" form="catalog-edit-form">
+  {% endif %}
+  {% if show_remove %}
+  <button type="button" class="btn btn-sm btn-link text-danger p-0 remove-item-btn card-overlay-control"
+          data-bs-toggle="modal" data-bs-target="#remove-item-modal-{{ item.pk }}"
+          title="Remove from catalog" aria-label="Remove {{ item.entity.name }} from this catalog">
+    <i class="fa-solid fa-xmark fa-sm"></i>
+  </button>
+  {% endif %}
+  {% if show_restore %}
+  <form method="post" action="{% url 'catalog_item_restore' item.catalog_id item.pk %}" class="card-overlay-control">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-sm btn-outline-primary py-0" style="font-size:0.75rem;"
+            aria-label="Restore {{ item.entity.name }}">Restore</button>
+  </form>
+  {% endif %}
+</div>
+{% endwith %}

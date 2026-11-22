@@ -1,0 +1,80 @@
+{% comment %}
+  Curation overview at the top of the catalog Manage page (ADR 0029 §9).
+  Context from CatalogDetailView: overview, stage_tiles, master_changed_url,
+  status_filter, status_filter_label, clear_stage_url, section_links.
+  Counts cover only what the viewer can see (§8). Each count links to
+  ?stage=<key>, which filters the section grids below.
+{% endcomment %}
+<div class="card border-0 shadow-sm mb-4" id="curation-overview">
+  <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+    <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-list-check me-2" style="color:#0079C2;"></i>Curation Overview</h6>
+  </div>
+  <div class="card-body">
+    <div class="curation-overview-tiles mb-2">
+      {% for tile in stage_tiles %}
+      <a href="{{ tile.url }}" class="curation-overview-tile{% if tile.active %} active{% endif %}"
+         {% if tile.active %}aria-current="true"{% endif %}>
+        <span class="curation-overview-count">{{ tile.count }}</span>
+        <span class="curation-overview-label">{{ tile.label }}</span>
+      </a>
+      {% endfor %}
+    </div>
+
+    {% if overview.master_changed %}
+    <p class="small mb-2">
+      <i class="fa-solid fa-code-compare me-1" style="color:#B7621F;"></i>
+      <a href="{{ master_changed_url }}">{{ overview.master_changed }} item{{ overview.master_changed|pluralize:" has,s have" }} master changes waiting</a>
+    </p>
+    {% endif %}
+
+    {% if status_filter %}
+    <p class="small mb-2">
+      Showing only <strong>{{ status_filter_label }}</strong> items.
+      <a href="{{ clear_stage_url }}">Show all stages</a>
+    </p>
+    {% endif %}
+
+    <nav aria-label="Filter by section">
+      <ul class="nav nav-pills small curation-section-filter">
+        {% for link in section_links %}
+        <li class="nav-item">
+          <a class="nav-link py-1 px-2{% if link.active %} active{% endif %}" href="{{ link.url }}"
+             {% if link.active %}aria-current="true"{% endif %}>{{ link.label }}</a>
+        </li>
+        {% endfor %}
+      </ul>
+    </nav>
+  </div>
+
+  <section id="curation-legend" class="border-top px-3 py-2"
+           x-data="{
+             collapsed: false,
+             init() {
+               try { this.collapsed = window.localStorage.getItem('pipes.curationLegend.collapsed') === '1'; } catch (e) { this.collapsed = false; }
+             },
+             toggle() {
+               this.collapsed = !this.collapsed;
+               try { window.localStorage.setItem('pipes.curationLegend.collapsed', this.collapsed ? '1' : '0'); } catch (e) {}
+             }
+           }">
+    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold"
+            @click="toggle()" :aria-expanded="collapsed ? 'false' : 'true'" aria-expanded="true"
+            aria-controls="curation-legend-body">
+      <i class="fa-solid fa-sm me-1" :class="collapsed ? 'fa-chevron-right' : 'fa-chevron-down'"></i>How curation works here
+    </button>
+    <div id="curation-legend-body" class="small mt-2" x-show="!collapsed">
+      <ol class="curation-legend-stages mb-2 ps-3">
+        <li><strong>Version Initialized.</strong> A submitted config creates the master. Its owners edit it in place, and their edits never change a catalog copy.</li>
+        <li><strong>Curation Required.</strong> An Admin added the item, or a curator pulled in master edits. The copy waits for a curator.</li>
+        <li><strong>In Curation.</strong> A curator reviews and edits the copy under review.</li>
+        <li><strong>Version Curated.</strong> The curator released the copy. Everyone who can see this catalog sees it.</li>
+        <li><strong>Approved Public</strong> (optional). A curator agreed to the Publication Disclaimer, so anonymous visitors see the curated copy when the catalog is public.</li>
+      </ol>
+      <ul class="mb-0 ps-3">
+        <li><strong>Admins</strong> add, archive, restore and remove items, and manage groups and collaborators. Being an Admin does not make you a curator.</li>
+        <li><strong>Curators</strong> (for the whole catalog or for one section) edit the copy under review and move it through the stages.</li>
+        <li><strong>Viewers</strong> see curated copies. Viewers with access to this catalog also see the stage of items still in review.</li>
+      </ul>
+    </div>
+  </section>
+</div>
