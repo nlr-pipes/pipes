@@ -34,4 +34,4 @@ class CatalogDetailAPI(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        return Response(CatalogDetailSerializer(catalog).data)
+        return Response(CatalogDetailSerializer(catalog, context={'request': request}).data)

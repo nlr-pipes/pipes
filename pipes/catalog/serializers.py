@@ -1,4 +1,6 @@
+from django.contrib.auth.models import AnonymousUser
 from rest_framework import serializers
+from pipes.catalog.helpers.visibility import live_items
 from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
 
 
@@ -22,9 +24,11 @@ class CatalogDetailSerializer(serializers.ModelSerializer):
         model = Catalog
         fields = ['id', 'name', 'description', 'is_public', 'created_at', 'item_count', 'groups']
 
-    def get_item_count(self, obj):
-        return obj.items.count()
-
+    def get_item_count(self, obj) -> int:
+        """Live copies the caller can see; status-only rows are not counted."""
+        request = self.context.get('request')
+        user = getattr(request, 'user', None) or AnonymousUser()
+        return live_items(user, catalog=obj).count()
 
 
 class _CatalogRefSerializer(serializers.ModelSerializer):
@@ -34,28 +38,32 @@ class _CatalogRefSerializer(serializers.ModelSerializer):
 
 
 class CatalogItemSlimSerializer(serializers.ModelSerializer):
+    """One per-catalog copy. Reads `live_metadata` only; pending content is never exposed."""
+    catalog = _CatalogRefSerializer(read_only=True)
     kind = serializers.CharField(source='entity.kind')
     family = serializers.CharField(source='entity.family')
     name = serializers.SerializerMethodField()
     description = serializers.SerializerMethodField()
+    has_pending_update = serializers.SerializerMethodField()
 
     class Meta:
         model = CatalogItem
-        fields = ['id', 'kind', 'family', 'name', 'description', 'created_at']
+        fields = ['id', 'catalog', 'kind', 'family', 'name', 'description', 'status',
+                  'approved_public', 'has_pending_update', 'created_at']
 
-    def get_name(self, obj):
-        return obj.entity_version.metadata.get('name', '')
+    def get_name(self, obj) -> str:
+        return (obj.live_metadata or {}).get('name') or obj.entity.name
 
-    def get_description(self, obj):
-        return obj.entity_version.metadata.get('description', '')
+    def get_description(self, obj) -> str:
+        return (obj.live_metadata or {}).get('description', '')
+
+    def get_has_pending_update(self, obj) -> bool:
+        return obj.has_pending and obj.has_live
 
 
 class CatalogItemFullSerializer(CatalogItemSlimSerializer):
-    catalogs = _CatalogRefSerializer(many=True, read_only=True)
-    metadata = serializers.SerializerMethodField()
+    group = CatalogGroupSerializer(read_only=True)
+    metadata = serializers.JSONField(source='live_metadata', read_only=True)
 
     class Meta(CatalogItemSlimSerializer.Meta):
-        fields = CatalogItemSlimSerializer.Meta.fields + ['note', 'catalogs', 'metadata']
-
-    def get_metadata(self, obj):
-        return obj.entity_version.metadata
+        fields = CatalogItemSlimSerializer.Meta.fields + ['note', 'group', 'metadata']

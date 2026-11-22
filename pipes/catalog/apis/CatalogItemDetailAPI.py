@@ -5,9 +5,8 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 
 from pipes.accounts.auth import APIKeyAuthentication
-from pipes.catalog.models import CatalogItem
 from pipes.catalog.serializers import CatalogItemFullSerializer
-from pipes.catalog.helpers.utils import get_visible_catalog_items
+from pipes.catalog.helpers.visibility import status_visible_items
 
 
 class CatalogItemDetailAPI(APIView):
@@ -16,26 +15,19 @@ class CatalogItemDetailAPI(APIView):
 
     @extend_schema(
         tags=['Catalog Items'],
-        responses={200: CatalogItemFullSerializer, 403: None, 404: None},
-        summary='Retrieve a catalog item with full metadata',
+        responses={200: CatalogItemFullSerializer, 404: None},
+        summary='Retrieve one per-catalog item copy with its live metadata',
     )
     def get(self, request, pk):
-        try:
-            item = CatalogItem.objects.select_related('entity', 'entity_version').prefetch_related('catalogs').get(pk=pk)
-        except CatalogItem.DoesNotExist:
+        # A missing item and one the caller cannot see are indistinguishable.
+        item = (
+            status_visible_items(request.user)
+            .select_related('entity', 'catalog', 'group')
+            .filter(pk=pk).first()
+        )
+        if item is None:
             return Response(
                 {'error': 'not_found', 'message': f'CatalogItem with id={pk} does not exist.'},
                 status=status.HTTP_404_NOT_FOUND,
             )
-
-        user = request.user
-        curated_only = not getattr(user, 'is_superuser', False)
-        # No single catalog in scope here — OR-across-catalogs visibility (ADR 0020 §4).
-        visible_qs = get_visible_catalog_items(user, item.entity.kind, curated_only=curated_only)
-        if not visible_qs.filter(pk=item.pk).exists():
-            return Response(
-                {'error': 'forbidden', 'message': 'You do not have access to this catalog item.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
         return Response(CatalogItemFullSerializer(item).data)

@@ -6,8 +6,9 @@ from drf_spectacular.utils import extend_schema, OpenApiParameter
 from drf_spectacular.types import OpenApiTypes
 
 from pipes.accounts.auth import APIKeyAuthentication
+from pipes.catalog.models import CatalogItem
 from pipes.catalog.serializers import CatalogItemSlimSerializer, CatalogItemFullSerializer
-from pipes.catalog.helpers.utils import get_visible_catalog_items
+from pipes.catalog.helpers.visibility import status_visible_items
 
 
 class CatalogItemListAPI(APIView):
@@ -18,10 +19,10 @@ class CatalogItemListAPI(APIView):
         tags=['Catalog Items'],
         parameters=[
             OpenApiParameter('kind', OpenApiTypes.STR, description='Filter by entity kind (catalog_model, catalog_dataset)'),
-            OpenApiParameter('status', OpenApiTypes.STR, description='Filter by status — admin-only for non-curated values'),
+            OpenApiParameter('status', OpenApiTypes.STR, description='Filter by status: curation_required, in_curation or version_curated'),
             OpenApiParameter('family', OpenApiTypes.STR, description='Filter by entity family slug'),
-            OpenApiParameter('full', OpenApiTypes.BOOL, description='Return full item (adds catalogs and metadata fields)'),
-            OpenApiParameter('q', OpenApiTypes.STR, description='Search term — matches against name, description, and all metadata fields'),
+            OpenApiParameter('full', OpenApiTypes.BOOL, description='Return full item (adds note, group and live metadata; metadata is null for a status-only row)'),
+            OpenApiParameter('q', OpenApiTypes.STR, description='Search term — matches against the live metadata only'),
         ],
         responses={200: CatalogItemSlimSerializer(many=True)},
         summary='List all visible catalog items',
@@ -40,25 +41,21 @@ class CatalogItemListAPI(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        curated_only = not getattr(user, 'is_superuser', False)
+        if status_filter and status_filter not in CatalogItem.Status.values:
+            return Response(
+                {'error': 'invalid_status',
+                 'message': f"status must be one of: {', '.join(CatalogItem.Status.values)}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-        kinds = ['catalog_model', 'catalog_dataset']
-        if kind in kinds:
-            kinds = [kind]
-
-        items = []
-        for k in kinds:
-            qs = get_visible_catalog_items(user, k, curated_only=curated_only)
-            if status_filter:
-                # No single catalog in scope here — matches if the item holds this
-                # status in at least one of its catalogs (ADR 0020 §4).
-                qs = qs.filter(curation_entries__status=status_filter).distinct()
-            if family:
-                qs = qs.filter(entity__family=family)
-            if q:
-                qs = qs.filter(entity_version__metadata__icontains=q)
-            qs = qs.select_related('entity', 'entity_version').prefetch_related('catalogs')
-            items.extend(qs)
+        qs = status_visible_items(user, kind or None)
+        if status_filter:
+            qs = qs.filter(status=status_filter)
+        if family:
+            qs = qs.filter(entity__family=family)
+        if q:
+            qs = qs.filter(live_metadata__icontains=q)
+        items = qs.select_related('entity', 'catalog', 'group').order_by('pk')
 
         serializer_class = CatalogItemFullSerializer if include_metadata else CatalogItemSlimSerializer
         return Response(serializer_class(items, many=True).data)
