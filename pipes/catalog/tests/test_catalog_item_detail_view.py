@@ -109,6 +109,7 @@ class CuratorAndAdminTests(CatalogItemDetailBase):
         self.assertContains(resp, 'id="curation-form-fields"')
         self.assertContains(resp, f'<form method="post" action="/catalog/items/{item.pk}/action/"')
         self.assertContains(resp, 'master-new-desc')
+        # A curator without an Entity binding cannot see the master.
         self.assertIsNone(ctx['master_url'])
 
     def test_admin_non_curator_sees_pending_readonly_and_waiting_on_message(self):
@@ -196,9 +197,16 @@ class CuratorAndAdminTests(CatalogItemDetailBase):
         self.client.force_login(viewer)
         self.assertNotContains(self.client.get(url(item)), 'SECRET-DESC-TEXT')
 
-    def test_master_url_set_when_user_can_see_master_is_none_for_now(self):
+    def test_master_url_set_when_user_can_see_master(self):
         item = make_catalog_item(self.catalog, self.master)
         self.client.force_login(self.admin)
+        self.assertEqual(
+            self.client.get(url(item)).context['master_url'],
+            reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
+
+    def test_master_url_none_when_user_cannot_see_master(self):
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED,
+                                 approved_public=True)
         self.assertIsNone(self.client.get(url(item)).context['master_url'])
 
 
@@ -246,45 +254,3 @@ class PublicationAndTeamTests(CatalogItemDetailBase):
         resp = self.client.get(url(item))
         self.assertContains(resp, 'Team, Authors')
         self.assertContains(resp, 'A Author')
-
-
-class DeleteViewStillWorksTests(TestCase):
-    """The delete views are unchanged; their access rules were previously covered
-    in the old detail-view test modules."""
-
-    def _old_style(self, user):
-        from pipes.catalog.models import Catalog, CatalogCurationItem
-        e = Entity.objects.create(family='default', kind='catalog_model', name='del', created_by=user)
-        ev = EntityVersion.objects.create(
-            entity=e, version=1, is_current=True,
-            metadata={'name': 'del', 'type': 'Capacity Expansion', 'description': 'd',
-                      'requirements': {}, 'other': {}})
-        item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
-        cat = Catalog.objects.create(name='C', is_public=True, created_by=user)
-        cat.items.set([item])
-        CatalogCurationItem.objects.update_or_create(
-            catalog=cat, item=item, defaults={'status': CatalogCurationItem.Status.CURATED})
-        return e, item
-
-    def test_admin_can_delete(self):
-        roles = make_roles()
-        user = make_user('deleter')
-        e, item = self._old_style(user)
-        UserResourceBinding.objects.create(
-            user=user, content_type=ContentType.objects.get_for_model(Entity),
-            object_id=e.pk, role=roles['Admin'])
-        self.client.force_login(user)
-        resp = self.client.post(reverse('mycatalog_model_delete', kwargs={'pk': item.pk}))
-        self.assertEqual(resp.status_code, 302)
-        self.assertFalse(CatalogItem.objects.filter(pk=item.pk).exists())
-
-    def test_non_admin_cannot_delete(self):
-        roles = make_roles()
-        user = make_user('nodeleter')
-        e, item = self._old_style(None)
-        UserResourceBinding.objects.create(
-            user=user, content_type=ContentType.objects.get_for_model(Entity),
-            object_id=e.pk, role=roles['Viewer'])
-        self.client.force_login(user)
-        resp = self.client.post(reverse('mycatalog_model_delete', kwargs={'pk': item.pk}))
-        self.assertEqual(resp.status_code, 403)

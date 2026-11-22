@@ -1,5 +1,6 @@
 from django.http import Http404
 from django.shortcuts import render
+from django.urls import reverse
 from django.views import View
 
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
@@ -8,7 +9,7 @@ from pipes.catalog.helpers.lifecycle import (
 )
 from pipes.catalog.helpers.visibility import (
     archived_items, can_see_pending, is_catalog_admin, status_visible_items,
-    user_can_curate_item,
+    user_can_curate_item, user_can_see_master,
 )
 from pipes.catalog.models import CatalogItem
 from pipes.family.helpers.metadata_display import build_metadata_sections, build_team_contact_sections
@@ -18,6 +19,12 @@ from pipes.family.utils import get_catalog_schema_class, get_kind_label
 LIST_URL_NAMES = {
     'catalog_model': 'mycatalog_model_list',
     'catalog_dataset': 'mycatalog_dataset_list',
+}
+
+
+MASTER_URL_NAMES = {
+    'catalog_model': 'mycatalog_model_master',
+    'catalog_dataset': 'mycatalog_dataset_master',
 }
 
 
@@ -80,8 +87,9 @@ def build_item_context(user, item, kind, form_metadata=None):
         'can_act': can_curate and not item.archived,
         'is_admin': is_admin,
         'master_retired': not entity.is_active,
-        # The master page route does not exist yet (ADR 0029 §9, Task 8).
-        'master_url': None,
+        'master_url': (
+            reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk})
+            if user.is_authenticated and user_can_see_master(user, entity) else None),
     }
     if see_pending:
         ctx['pending_sections'] = (

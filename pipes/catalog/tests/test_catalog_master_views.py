@@ -1,0 +1,172 @@
+from django.contrib.contenttypes.models import ContentType
+from django.test import TestCase
+from django.urls import reverse
+
+from pipes.access.models import UserResourceBinding
+from pipes.catalog.models import CatalogItem
+from pipes.catalog.tests.factories import (
+    bind, default_metadata, make_catalog, make_catalog_item, make_master, make_roles, make_user,
+)
+from pipes.domain.models import Entity, EntityVersion
+
+S = CatalogItem.Status
+
+
+def master_url(entity, suffix='', kind='model'):
+    return reverse(f'mycatalog_{kind}_master{suffix}', kwargs={'entity_pk': entity.pk})
+
+
+class MasterBase(TestCase):
+    def setUp(self):
+        from pipes.family.models import Family, FamilyKind
+        family, _ = Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default', 'version': '1.0.0',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'})
+        FamilyKind.objects.update_or_create(
+            family=family, kind='catalog_model', defaults={'label': 'Tool', 'label_plural': 'Tools'})
+        make_roles()
+        self.owner = make_user('owner')
+        self.catalog = make_catalog('Cat', is_public=False, admin=self.owner)
+        self.master = make_master('m1', owner=self.owner)
+        self.item = make_catalog_item(self.catalog, self.master)
+
+
+class DetailTests(MasterBase):
+    def test_owner_sees_master_content_and_catalog_chips(self):
+        self.client.force_login(self.owner)
+        resp = self.client.get(master_url(self.master))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.context['can_see_content'])
+        self.assertTrue(resp.context['can_edit'])
+        self.assertTrue(resp.context['sections'])
+        self.assertEqual([c['catalog_name'] for c in resp.context['chips']], ['Cat'])
+        self.assertContains(resp, 'Curation Required')
+        self.assertContains(resp, 'Collaborators')
+
+    def test_non_bound_viewer_sees_name_and_chips_only(self):
+        viewer = make_user('viewer')
+        bind(viewer, self.catalog, 'Viewer')
+        self.client.force_login(viewer)
+        resp = self.client.get(master_url(self.master))
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(resp.context['can_see_content'])
+        self.assertNotIn('sections', resp.context)
+        self.assertEqual(len(resp.context['chips']), 1)
+        self.assertNotContains(resp, 'Collaborators')
+
+    def test_stranger_without_visible_copy_404(self):
+        stranger = make_user('stranger')
+        self.client.force_login(stranger)
+        self.assertEqual(self.client.get(master_url(self.master)).status_code, 404)
+
+    def test_wrong_kind_404(self):
+        self.client.force_login(self.owner)
+        resp = self.client.get(master_url(self.master, kind='dataset'))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_archived_chip_shown_to_catalog_admin(self):
+        other = make_catalog('Other', admin=self.owner)
+        make_catalog_item(other, self.master, archived=True)
+        self.client.force_login(self.owner)
+        chips = self.client.get(master_url(self.master)).context['chips']
+        self.assertEqual([(c['catalog_name'], c['archived']) for c in chips],
+                         [('Cat', False), ('Other', True)])
+
+    def test_item_page_links_to_master_when_visible(self):
+        self.client.force_login(self.owner)
+        resp = self.client.get(reverse('mycatalog_model_detail', kwargs={'pk': self.item.pk}))
+        self.assertEqual(resp.context['master_url'], master_url(self.master))
+
+
+class EditTests(MasterBase):
+    def _post(self, description='new desc'):
+        meta = dict(self.master.current_version.metadata)
+        return self.client.post(master_url(self.master, '_edit'), {
+            'name': meta['name'], 'catalog_schema': 'default_catalog_model', 'type': meta['type'], 'description': description,
+        })
+
+    def test_editor_can_edit_master_in_place_no_new_version(self):
+        editor = make_user('editor')
+        bind(editor, self.master, 'Editor')
+        self.client.force_login(editor)
+        self.assertEqual(self.client.get(master_url(self.master, '_edit')).status_code, 200)
+        resp = self._post()
+        self.assertEqual(resp.status_code, 302, getattr(resp, 'context', None) and resp.context.get('error'))
+        self.assertEqual(EntityVersion.objects.filter(entity=self.master).count(), 1)
+        version = self.master.current_version
+        version.refresh_from_db()
+        self.assertEqual(version.metadata['description'], 'new desc')
+        self.assertEqual(version.updated_by, editor)
+
+    def test_viewer_cannot_edit_master(self):
+        viewer = make_user('viewer')
+        bind(viewer, self.master, 'Viewer')
+        self.client.force_login(viewer)
+        self.assertEqual(self.client.get(master_url(self.master, '_edit')).status_code, 403)
+        self.assertEqual(self._post().status_code, 403)
+
+    def test_catalog_admin_without_entity_binding_cannot_edit_master(self):
+        admin = make_user('cadmin')
+        bind(admin, self.catalog, 'Admin')
+        self.client.force_login(admin)
+        self.assertEqual(self.client.get(master_url(self.master, '_edit')).status_code, 403)
+
+    def test_edit_master_does_not_change_catalog_copies(self):
+        before = dict(self.item.pending_metadata)
+        self.client.force_login(self.owner)
+        self.assertEqual(self._post().status_code, 302)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.pending_metadata, before)
+
+    def test_retired_master_edit_404(self):
+        self.master.is_active = False
+        self.master.save()
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(master_url(self.master, '_edit')).status_code, 404)
+        self.assertEqual(self._post().status_code, 404)
+
+    def test_unsynced_family_master_edit_refused(self):
+        e = make_master('u1', family='nofamily', owner=self.owner)
+        self.client.force_login(self.owner)
+        resp = self.client.post(master_url(e, '_edit'), {'name': 'u1'})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "No schema is registered for family")
+        e.current_version.refresh_from_db()
+        self.assertEqual(e.current_version.metadata['name'], 'u1')
+
+    def test_unsynced_family_master_page_renders(self):
+        e = make_master('u2', family='nofamily', owner=self.owner)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(master_url(e)).status_code, 200)
+
+
+class DeleteTests(MasterBase):
+    def test_delete_master_in_a_catalog_retires_and_keeps_copies(self):
+        self.client.force_login(self.owner)
+        resp = self.client.post(master_url(self.master, '_delete'), follow=True)
+        self.assertRedirects(resp, reverse('mycatalog_model_list'))
+        self.master.refresh_from_db()
+        self.assertFalse(self.master.is_active)
+        self.item.refresh_from_db()
+        self.assertIn('Master retired', self.item.note)
+        self.assertContains(resp, 'Retired. 1 catalogs still hold a copy.')
+
+    def test_delete_master_in_no_catalog_hard_deletes(self):
+        e = make_master('solo', owner=self.owner)
+        self.client.force_login(self.owner)
+        resp = self.client.post(master_url(e, '_delete'))
+        self.assertRedirects(resp, reverse('mycatalog_model_list'), fetch_redirect_response=False)
+        self.assertFalse(Entity.objects.filter(pk=e.pk).exists())
+        self.assertFalse(EntityVersion.objects.filter(entity_id=e.pk).exists())
+
+    def test_delete_requires_entity_admin(self):
+        editor = make_user('editor')
+        bind(editor, self.master, 'Editor')
+        self.client.force_login(editor)
+        self.assertEqual(self.client.post(master_url(self.master, '_delete')).status_code, 403)
+        self.assertTrue(Entity.objects.get(pk=self.master.pk).is_active)
+
+    def test_delete_get_not_allowed(self):
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(master_url(self.master, '_delete')).status_code, 405)

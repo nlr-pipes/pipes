@@ -567,22 +567,16 @@ def render_catalog_group_collaborators(request, catalog_group, error=None, templ
     )
 
 
-def build_catalog_item_record_info(item, source_configs, config_url_name=None, user=None):
-    """Build the shared "Record Logs" card data for a CatalogItem, used
-    identically by CatalogModelDetailView, CatalogDatasetDetailView, and
-    CatalogItemCurateView (via partials/record-logs.html) — one method and
-    one rendering so all three pages show the same record history for an
-    item, in plain label/value form rather than a log line.
+def build_catalog_item_record_info(entity, source_configs, config_url_name=None, user=None):
+    """Build the "Record Logs" card data for a master Entity (rendered by
+    partials/record-logs.html), in plain label/value form rather than a log line.
 
-    Returns a dict with up to four keys, each present only when that event
+    Returns a dict with up to three keys, each present only when that event
     actually happened on this item ("log records if have"):
       - 'ingested': a list of {name, name_url, format, actor, timestamp},
         one per source ConfigRecord that ingested this entity.
-      - 'created': {actor, timestamp} — always present (CatalogItem.created_at
-        is auto_now_add).
-      - 'updated': {actor, timestamp} — from the entity version's latest save.
-      - 'published': {actor, timestamp} — from CatalogItem.approved_public's
-        most recent approval (global to the item, not per-catalog, ADR 0023).
+      - 'created': {actor, timestamp} — from the entity's creation.
+      - 'updated': {actor, timestamp} — from the current version's latest save.
 
     A source's `name_url` is only set when `user` actually holds a role (any
     level, i.e. at least Viewer) on that ConfigRecord — the same minimum
@@ -618,15 +612,12 @@ def build_catalog_item_record_info(item, source_configs, config_url_name=None, u
     if sources:
         info['ingested'] = sources
 
-    if item.created_at:
-        info['created'] = {'actor': _actor(item.created_by), 'timestamp': item.created_at}
+    if entity.created_at:
+        info['created'] = {'actor': _actor(entity.created_by), 'timestamp': entity.created_at}
 
-    ev = item.entity_version
-    if ev.updated_at:
+    ev = entity.current_version
+    if ev is not None and ev.updated_at:
         info['updated'] = {'actor': _actor(ev.updated_by), 'timestamp': ev.updated_at}
-
-    if item.published_at:
-        info['published'] = {'actor': _actor(item.published_by), 'timestamp': item.published_at}
 
     return info
 

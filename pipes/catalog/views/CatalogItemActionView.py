@@ -10,15 +10,13 @@ from django.views import View
 from pipes.catalog.helpers import lifecycle
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
 from pipes.catalog.helpers.lifecycle import STALE_MESSAGE, TransitionError
+from pipes.catalog.helpers.metadata_submission import (
+    MetadataFormError, apply_and_validate_metadata,
+)
 from pipes.catalog.helpers.public_approval_email import send_public_approval_email
 from pipes.catalog.helpers.visibility import user_can_curate_item
 from pipes.catalog.models import CatalogItem
 from pipes.catalog.views.CatalogItemDetailView import build_item_context
-from pipes.family.common.validators import BaseValidator
-from pipes.family.helpers.metadata_form import (
-    apply_metadata_form_submission, validate_required_non_empty_fields,
-)
-from pipes.family.utils import get_catalog_schema_class
 
 DETAIL_URL_NAMES = {
     'catalog_model': 'mycatalog_model_detail',
@@ -135,17 +133,8 @@ class CatalogItemActionView(LoginRequiredMixin, View):
 
     def _validated_metadata(self, item, post):
         entity = item.entity
-        schema_class = get_catalog_schema_class(entity.family, entity.kind)
-        if schema_class is None:
-            raise _FormError(
-                f"No schema is registered for family '{entity.family}'. "
-                'Metadata cannot be edited until the family is synced '
-                '(run the sync_families management command).')
-        new_metadata = apply_metadata_form_submission(item.pending_metadata, schema_class, post)
-        validator_class = type(
-            '_CatalogItemActionValidator', (BaseValidator,), {'SCHEMA_CLASS': schema_class})
-        validator = validator_class(new_metadata)
-        non_empty_errors = validate_required_non_empty_fields(new_metadata, schema_class)
-        if not validator.validate() or non_empty_errors:
-            raise _FormError('; '.join(validator.errors + non_empty_errors), new_metadata)
-        return new_metadata
+        try:
+            return apply_and_validate_metadata(
+                item.pending_metadata, entity.family, entity.kind, post)
+        except MetadataFormError as exc:
+            raise _FormError(exc.message, exc.attempted)
