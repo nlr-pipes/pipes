@@ -38,12 +38,22 @@ def append_history(item, user_or_none, action, comment=''):
     item.note = f'{item.note}\n{line}' if item.note else line
 
 
-def _locked(func):
-    """Run func(item, ...) on a locked, freshly read row; honours expected_status."""
+ARCHIVED_MESSAGE = 'This item is archived. Restore it first.'
+
+
+def _locked(func=None, *, allow_archived=False):
+    """Run func(item, ...) on a locked, freshly read row; honours expected_status.
+
+    Archived rows are refused unless allow_archived is set (only restore)."""
+    if func is None:
+        return lambda f: _locked(f, allow_archived=allow_archived)
+
     @wraps(func)
     def wrapper(item, *args, expected_status=None, **kwargs):
         with transaction.atomic():
             fresh = CatalogItem.objects.select_for_update().get(pk=item.pk)
+            if fresh.archived and not allow_archived:
+                raise TransitionError(ARCHIVED_MESSAGE)
             if expected_status is not None and fresh.status != expected_status:
                 raise TransitionError(STALE_MESSAGE)
             func(fresh, *args, **kwargs)
@@ -128,14 +138,20 @@ def curate(item, user, comment='', agree_publication_disclaimer=False):
 def withdraw_curation(item, user, comment=''):
     if not item.has_live:
         raise TransitionError('Only items with a curated version can be withdrawn.')
+    was_public = item.approved_public
     _clear_public(item)
-    if not item.has_pending:
+    if item.has_pending:
+        action = f'Curated version withdrawn (pending stays {S(item.status).label})'
+    else:
         item.pending_metadata = item.live_metadata
         item.pending_fingerprint = item.live_fingerprint
         item.status = S.IN_CURATION
+        action = 'Version Curated → In Curation (curation withdrawn)'
     item.live_metadata = None
     item.live_fingerprint = ''
-    append_history(item, user, 'Version Curated → In Curation (curation withdrawn)', comment)
+    if was_public:
+        append_history(item, user, 'Approved Public cleared (curation withdrawn)')
+    append_history(item, user, action, comment)
 
 
 @_locked
@@ -212,7 +228,7 @@ def archive(item, user):
     append_history(item, user, 'Archived')
 
 
-@_locked
+@_locked(allow_archived=True)
 def restore(item, user):
     if not item.archived:
         raise TransitionError('This item is not archived.')

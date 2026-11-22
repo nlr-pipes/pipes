@@ -152,6 +152,8 @@ class LifecycleTests(TestCase):
         self.assertEqual(item.pending_metadata, pending)
         self.assertIsNone(item.live_metadata)
         self.assertEqual(item.live_fingerprint, '')
+        self.assertIn('Curated version withdrawn (pending stays Curation Required)',
+                      self.last(item))
         assert_invariant(self, item)
 
     def test_withdraw_clears_approved_public(self):
@@ -161,6 +163,9 @@ class LifecycleTests(TestCase):
         self.assertFalse(item.approved_public)
         self.assertIsNone(item.published_at)
         self.assertIsNone(item.published_by)
+        lines = item.note.splitlines()
+        self.assertIn('Approved Public cleared', lines[-2])
+        self.assertIn('Version Curated → In Curation', lines[-1])
 
     def test_withdraw_requires_live(self):
         with self.assertRaises(TransitionError):
@@ -326,3 +331,36 @@ class LifecycleTests(TestCase):
             self.assertRegex(line, LINE_RE)
             self.assertIn('Cara Lin', line)
         self.assertTrue(seen[1].endswith(' · "go"'))
+
+    def test_transitions_refused_on_archived_item(self):
+        item = self.curated()
+        self.edit_master()
+        item = lifecycle.pull_in(item, self.user)
+        item = lifecycle.archive(item, self.user)
+        before = CatalogItem.objects.get(pk=item.pk)
+        u = self.user
+        calls = [
+            lambda: lifecycle.start_curation(item, u),
+            lambda: lifecycle.return_to_required(item, u),
+            lambda: lifecycle.curate(item, u),
+            lambda: lifecycle.withdraw_curation(item, u),
+            lambda: lifecycle.set_approved_public(item, u, True),
+            lambda: lifecycle.clear_approved_public(item, u),
+            lambda: lifecycle.update_pending_metadata(item, {'a': 1}, u),
+            lambda: lifecycle.pull_in(item, u),
+            lambda: lifecycle.discard_pending(item, u, 'why'),
+            lambda: lifecycle.archive(item, u),
+        ]
+        for call in calls:
+            with self.assertRaises(TransitionError) as cm:
+                call()
+            self.assertEqual(cm.exception.message, 'This item is archived. Restore it first.')
+        after = CatalogItem.objects.get(pk=item.pk)
+        for f in ('status', 'live_metadata', 'pending_metadata', 'note', 'archived',
+                  'live_fingerprint', 'pending_fingerprint', 'approved_public'):
+            self.assertEqual(getattr(after, f), getattr(before, f), f)
+
+    def test_restore_on_non_archived_raises(self):
+        with self.assertRaises(TransitionError) as cm:
+            lifecycle.restore(self.added(), self.user)
+        self.assertEqual(cm.exception.message, 'This item is not archived.')
