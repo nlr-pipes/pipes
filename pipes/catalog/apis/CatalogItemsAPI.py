@@ -70,7 +70,7 @@ class CatalogItemsAPI(APIView):
         serializer_class = CatalogItemFullSerializer if include_full else CatalogItemSlimSerializer
         items_data = []
         for item in qs:
-            row = dict(serializer_class(item).data)
+            row = dict(serializer_class(item, context={'request': request}).data)
             row['group'] = CatalogGroupSerializer(item.group).data if item.group_id else None
             items_data.append(row)
 

@@ -236,6 +236,110 @@ class ItemDetailApiTests(ApiBase):
         self.assertEqual(self.client.get(f'{ITEMS}{status_only.pk}/').status_code, 404)
 
 
+class AccessTierTests(ApiBase):
+    def setUp(self):
+        super().setUp()
+        self.private = make_catalog('Priv', is_public=False, admin=self.admin)
+        self.private_status_only = make_catalog_item(
+            self.private, make_master('PS', owner=self.admin), status=REQUIRED)
+        self.pub_status_only = make_catalog_item(
+            self.catalog, make_master('PubS', owner=self.admin), status=REQUIRED)
+        self.approved = make_catalog_item(
+            self.catalog, make_master('Appr', owner=self.admin), status=CURATED,
+            live=meta('Appr'), approved_public=True)
+        self.unapproved = make_catalog_item(
+            self.catalog, make_master('Unappr', owner=self.admin), status=CURATED,
+            live=meta('Unappr'))
+
+    def test_catalog_list_visibility(self):
+        names = lambda: [c['name'] for c in self.client.get('/api/catalogs/').json()]
+        self.assertEqual(names(), ['Cat A'])
+        outsider = make_user('outsider')
+        self.client.force_authenticate(outsider)
+        self.assertEqual(names(), ['Cat A'])
+        self.assertNotIn('Priv', names())
+        bound = make_user('bound')
+        bind(bound, self.private, 'Viewer')
+        self.client.force_authenticate(bound)
+        self.assertIn('Priv', names())
+        row = self.client.get('/api/catalogs/').json()[0]
+        self.assertEqual(set(row), {'id', 'name', 'description', 'is_public', 'created_at'})
+
+    def test_anonymous_item_detail(self):
+        self.assertEqual(self.client.get(f'{ITEMS}{self.approved.pk}/').status_code, 200)
+        self.assertEqual(self.client.get(f'{ITEMS}{self.unapproved.pk}/').status_code, 404)
+        hidden = make_catalog_item(self.private, make_master('H', owner=self.admin),
+                                   status=CURATED, live=meta('H'), approved_public=True)
+        self.assertEqual(self.client.get(f'{ITEMS}{hidden.pk}/').status_code, 404)
+
+    def test_anonymous_catalog_items(self):
+        data = self.client.get(f'/api/catalogs/{self.catalog.pk}/items/').json()
+        self.assertEqual([r['id'] for r in data['items']], [self.approved.pk])
+        resp = self.client.get(f'/api/catalogs/{self.private.pk}/items/')
+        self.assertEqual(resp.status_code, 403)
+
+    def test_superuser_sees_unbound_status_only_row(self):
+        su = make_user('root', superuser=True)
+        self.client.force_authenticate(su)
+        rows = self.client.get(ITEMS + '?status=curation_required').json()
+        self.assertIn(self.private_status_only.pk, [r['id'] for r in rows])
+
+    def test_unbound_user_sees_no_status_only_rows_on_public_catalog(self):
+        self.client.force_authenticate(make_user('outsider'))
+        ids = [r['id'] for r in self.client.get(ITEMS).json()]
+        self.assertNotIn(self.pub_status_only.pk, ids)
+        self.assertNotIn(self.private_status_only.pk, ids)
+
+    def test_note_hidden_from_anonymous(self):
+        self.approved.note = '2026-01-01 10:00 · curator@example.com · approved'
+        self.approved.save()
+        resp = self.client.get(f'{ITEMS}{self.approved.pk}/')
+        self.assertIsNone(resp.json()['note'])
+        self.assertNotIn('curator@example.com', resp.content.decode())
+        rows = self.client.get(ITEMS + '?full=true').json()
+        self.assertTrue(all(r['note'] is None for r in rows))
+
+    def test_note_shown_to_authenticated_viewer(self):
+        self.approved.note = 'history line'
+        self.approved.save()
+        self.client.force_authenticate(self.viewer)
+        self.assertEqual(self.client.get(f'{ITEMS}{self.approved.pk}/').json()['note'],
+                         'history line')
+
+    def test_error_json_shape(self):
+        self.client.force_authenticate(self.viewer)
+        cases = [
+            (f'{ITEMS}99999/', 404, 'not_found'),
+            ('/api/catalogs/99999/', 404, 'not_found'),
+            ('/api/catalogs/99999/items/', 404, 'not_found'),
+            (f'/api/catalogs/{self.private.pk}/', 403, 'forbidden'),
+            (f'/api/catalogs/{self.private.pk}/items/', 403, 'forbidden'),
+            (ITEMS + '?kind=bogus', 400, 'invalid_kind'),
+            (ITEMS + '?status=bogus', 400, 'invalid_status'),
+        ]
+        for url, code, error in cases:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, code, url)
+            body = resp.json()
+            self.assertEqual(body['error'], error, url)
+            self.assertTrue(body['message'], url)
+
+    def test_response_shapes(self):
+        self.client.force_authenticate(self.viewer)
+        data = self.client.get(f'/api/catalogs/{self.catalog.pk}/items/').json()
+        self.assertNotIn('item_count', data)
+        self.assertNotIn('groups', data)
+        detail = self.client.get(f'/api/catalogs/{self.catalog.pk}/').json()
+        self.assertIn('groups', detail)
+        self.assertIn('item_count', detail)
+        self.assertNotIn('items', detail)
+        slim = self.client.get(ITEMS).json()[0]
+        self.assertNotIn('metadata', slim)
+        self.assertEqual(set(slim), set(CatalogItemSlimSerializer.Meta.fields))
+        full = self.client.get(ITEMS + '?full=true').json()[0]
+        self.assertEqual(set(full), set(CatalogItemFullSerializer.Meta.fields))
+
+
 class SwaggerTests(APITestCase):
     def test_swagger_schema_generates(self):
         resp = self.client.get('/api/schema/')

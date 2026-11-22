@@ -30,4 +30,4 @@ class CatalogItemDetailAPI(APIView):
                 {'error': 'not_found', 'message': f'CatalogItem with id={pk} does not exist.'},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        return Response(CatalogItemFullSerializer(item).data)
+        return Response(CatalogItemFullSerializer(item, context={'request': request}).data)

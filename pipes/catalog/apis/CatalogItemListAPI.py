@@ -58,4 +58,4 @@ class CatalogItemListAPI(APIView):
         items = qs.select_related('entity', 'catalog', 'group').order_by('pk')
 
         serializer_class = CatalogItemFullSerializer if include_metadata else CatalogItemSlimSerializer
-        return Response(serializer_class(items, many=True).data)
+        return Response(serializer_class(items, many=True, context={'request': request}).data)

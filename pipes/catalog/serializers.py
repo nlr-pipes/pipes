@@ -64,6 +64,15 @@ class CatalogItemSlimSerializer(serializers.ModelSerializer):
 class CatalogItemFullSerializer(CatalogItemSlimSerializer):
     group = CatalogGroupSerializer(read_only=True)
     metadata = serializers.JSONField(source='live_metadata', read_only=True)
+    note = serializers.SerializerMethodField()
 
     class Meta(CatalogItemSlimSerializer.Meta):
         fields = CatalogItemSlimSerializer.Meta.fields + ['note', 'group', 'metadata']
+
+    def get_note(self, obj) -> str | None:
+        """History names curators and holds comments; anonymous callers (and
+        serializer use without a request) never receive it."""
+        request = self.context.get('request')
+        if not getattr(getattr(request, 'user', None), 'is_authenticated', False):
+            return None
+        return obj.note
