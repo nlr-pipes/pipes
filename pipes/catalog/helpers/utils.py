@@ -344,6 +344,19 @@ def get_visible_catalogs(user):
     if user.is_superuser:
         return Catalog.objects.all()
 
+    return Catalog.objects.filter(
+        Q(is_public=True) | Q(pk__in=_bound_catalog_pk_subqueries(user))
+    ).distinct()
+
+
+def _bound_catalog_pk_subqueries(user):
+    """Return a queryset of Catalog pks the user is RBAC-bound to (no public term).
+
+    A binding (UserResourceBinding, or GroupResourceBinding via membership) on the
+    Catalog itself, any of its CatalogGroups, or its CatalogUngroupedScope all
+    resolve back to the parent catalog. Shared by get_visible_catalogs and
+    pipes.catalog.helpers.visibility.bound_catalog_ids.
+    """
     from pipes.access.models import GroupResourceBinding, UserResourceBinding
     from pipes.catalog.models import CatalogUngroupedScope
 
@@ -351,36 +364,22 @@ def get_visible_catalogs(user):
     ct_group = ContentType.objects.get_for_model(CatalogGroup)
     ct_ungrouped = ContentType.objects.get_for_model(CatalogUngroupedScope)
 
-    direct_ids = UserResourceBinding.objects.filter(
-        user=user,
-        content_type=ct,
-    ).values_list('object_id', flat=True)
+    def _bound(content_type):
+        direct = UserResourceBinding.objects.filter(
+            user=user, content_type=content_type).values_list('object_id', flat=True)
+        via_group = GroupResourceBinding.objects.filter(
+            content_type=content_type, group__memberships__user=user,
+        ).values_list('object_id', flat=True)
+        return Q(pk__in=direct) | Q(pk__in=via_group)
 
-    group_ids = GroupResourceBinding.objects.filter(
-        content_type=ct,
-        group__memberships__user=user,
-    ).values_list('object_id', flat=True)
-
-    catgroup_ids = GroupResourceBinding.objects.filter(
-        content_type=ct_group,
-        group__memberships__user=user,
-    ).values_list('object_id', flat=True)
-    catgroup_catalog_ids = CatalogGroup.objects.filter(
-        pk__in=catgroup_ids,
-    ).values_list('catalog_id', flat=True)
-
-    ungrouped_scope_ids = GroupResourceBinding.objects.filter(
-        content_type=ct_ungrouped,
-        group__memberships__user=user,
-    ).values_list('object_id', flat=True)
+    catalog_ids = Catalog.objects.filter(_bound(ct)).values_list('pk', flat=True)
+    group_catalog_ids = CatalogGroup.objects.filter(_bound(ct_group)).values_list(
+        'catalog_id', flat=True)
     ungrouped_catalog_ids = CatalogUngroupedScope.objects.filter(
-        pk__in=ungrouped_scope_ids,
-    ).values_list('catalog_id', flat=True)
-
+        _bound(ct_ungrouped)).values_list('catalog_id', flat=True)
     return Catalog.objects.filter(
-        Q(is_public=True) | Q(pk__in=direct_ids) | Q(pk__in=group_ids)
-        | Q(pk__in=catgroup_catalog_ids) | Q(pk__in=ungrouped_catalog_ids)
-    ).distinct()
+        Q(pk__in=catalog_ids) | Q(pk__in=group_catalog_ids) | Q(pk__in=ungrouped_catalog_ids)
+    ).values_list('pk', flat=True)
 
 
 def user_can_curate(user, catalog):
