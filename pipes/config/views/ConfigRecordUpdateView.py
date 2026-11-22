@@ -9,7 +9,6 @@ from django.views import View
 
 from pipes.access.models import AccessRole, UserResourceBinding
 from pipes.access.utils import collaborators_context, user_has_role_on_object
-from pipes.catalog.models import CatalogItem
 from pipes.config.models import ConfigRecord
 from pipes.config.parser import parse_config_content
 from pipes.config.views.ConfigRecordListView import _section_from_request
@@ -479,13 +478,6 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
 
                     record.status = ConfigRecord.Status.SUBMITTED
                     record.save(update_fields=['status'])
-
-                    if record.is_catalog:
-                        CatalogItem.objects.create(
-                            entity=project_entity,
-                            entity_version=EntityVersion.objects.get(entity=project_entity, is_current=True),
-                            created_by=request.user,
-                        )
 
                     total = 1 + len(vd['project_runs']) + len(vd['models']) + len(vd['teams'])
                     messages.success(request, f'Config submitted and {total} entit{"y" if total == 1 else "ies"} created successfully.')

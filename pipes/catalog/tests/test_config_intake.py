@@ -170,3 +170,25 @@ class ConfigSubmitAPIMastersOnlyTests(APITestCase):
             resp.data['message'],
             'Items are no longer attached to a catalog at submission. Ask a catalog Admin to add them.')
         self.assertFalse(Entity.objects.filter(name='Api Master').exists())
+
+
+class ProjectKindCatalogFlaggedSubmitTests(TestCase):
+    def test_project_submit_with_is_catalog_creates_no_catalog_item(self):
+        from pipes.config.tests.test_submit_api import VALID_TOML
+        make_roles()
+        _ensure_family()
+        user = make_user('projsubmitter')
+        self.client.force_login(user)
+        record = ConfigRecord.objects.create(
+            name='proj-cfg', data=VALID_TOML, format='TOML', family='default',
+            status=ConfigRecord.Status.VALIDATED, created_by=user, updated_by=user,
+            context_kind='project', is_catalog=True,
+        )
+        self.client.post(
+            reverse('myproject_config_record_update', kwargs={'pk': record.pk}),
+            {'action': 'submit', 'content': VALID_TOML, 'format': 'TOML', 'name': 'proj-cfg'},
+        )
+        record.refresh_from_db()
+        self.assertEqual(record.status, ConfigRecord.Status.SUBMITTED)
+        self.assertTrue(Entity.objects.filter(kind='project', name='testproj').exists())
+        self.assertEqual(CatalogItem.objects.count(), 0)
