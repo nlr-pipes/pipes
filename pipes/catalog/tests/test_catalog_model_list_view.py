@@ -1,12 +1,15 @@
-from django.contrib.auth.models import User
+from django.contrib.auth.models import AnonymousUser, User
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import AccessRole, UserResourceBinding
-from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogItem
+from pipes.catalog.tests.factories import (
+    bind, make_catalog, make_catalog_item, make_master, make_roles, make_user,
+)
 from pipes.config.models import ConfigRecord
-from pipes.domain.models import Entity, EntityVersion
 
 
 def make_role(name, level):
@@ -14,140 +17,187 @@ def make_role(name, level):
     return role
 
 
-def make_catalog_model(name, type_val='Capacity Expansion', user=None):
-    e = Entity.objects.create(family='default', kind='catalog_model', name=name, created_by=user)
-    ev = EntityVersion.objects.create(
-        entity=e, version=1, is_current=True,
-        metadata={
-            'name': name,
-            'catalog_schema': 'default_catalog_model',
-            'type': type_val,
-            'description': f'Description of {name}',
-            'requirements': {},
-            'other': {},
-        },
-    )
-    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
-    return e, ev, item
+
+KIND = 'catalog_model'
+LIST_URL = 'mycatalog_model_list'
 
 
-def make_public_catalog(items):
-    cat = Catalog.objects.create(name='Public', is_public=True)
-    cat.items.set(items)
-    for item in items:
-        CatalogCurationItem.objects.update_or_create(
-            catalog=cat, item=item,
-            defaults={'status': CatalogCurationItem.Status.CURATED},
-        )
-        CatalogItem.objects.filter(pk=item.pk).update(approved_public=True)
-    return cat
+def meta(name, type='Capacity Expansion', **extra):
+    data = {'name': name, 'type': type, 'description': 'desc'}
+    data.update(extra)
+    return data
 
 
 class CatalogModelListViewTest(TestCase):
+    """Lists read the live copy only (ADR 0029 §9-§10)."""
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 5)
-        self.url = reverse('mycatalog_model_list')
-        self.user = User.objects.create_user(username='u1', password='pass')
+        make_roles()
+        self.url = reverse(LIST_URL)
+        self.owner = make_user('owner')
+        self.admin = make_user('admin')
+        self.stranger = make_user('stranger')
+        self.P = make_catalog('Pub', is_public=True, admin=self.admin)
+        self.Q = make_catalog('Zq Hidden Cat', is_public=False, admin=self.admin)
 
-    def test_anonymous_sees_items_in_public_catalog(self):
-        _, _, pub = make_catalog_model('pub_model')
-        _, _, priv = make_catalog_model('priv_model')
-        make_public_catalog([pub])
+    def master(self, name, **kw):
+        return make_master(name, kind=KIND, owner=kw.pop('owner', self.owner), **kw)
 
+    def names(self, response):
+        return [e.display_name for e in response.context['entries']]
+
+    def test_logged_in_list_shows_one_row_per_master_with_chips(self):
+        e = self.master('Alpha')
+        make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'), approved_public=True)
+        make_catalog_item(self.Q, e, 'curation_required', pending=meta('Alpha'))
+        self.client.force_login(self.admin)
         response = self.client.get(self.url)
-        pks = [e.pk for e in response.context['entries']]
-        self.assertIn(pub.pk, pks)
-        self.assertNotIn(priv.pk, pks)
+        entries = response.context['entries']
+        self.assertEqual([x.pk for x in entries], [e.pk])
+        chips = entries[0].chips
+        self.assertEqual([c['catalog_name'] for c in chips], ['Pub', 'Zq Hidden Cat'])
+        self.assertEqual(
+            {c['catalog_name']: c['status_label'] for c in chips},
+            {'Zq Hidden Cat': 'Curation Required', 'Pub': 'Version Curated'})
+        self.assertTrue(entries[0].approved_public)
+        self.assertContains(response, 'Curation Required')
 
-    def test_type_filter(self):
-        _, _, m1 = make_catalog_model('m1', type_val='Capacity Expansion')
-        _, _, m2 = make_catalog_model('m2', type_val='Production Cost')
-        make_public_catalog([m1, m2])
+    def test_entity_bound_owner_sees_master_metadata_and_master_link(self):
+        e = self.master('Alpha')
+        make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'))
+        self.client.force_login(self.owner)
+        entry = self.client.get(self.url).context['entries'][0]
+        self.assertEqual(entry.link_url, reverse('mycatalog_model_master', args=[e.pk]))
 
-        response = self.client.get(self.url + '?type=Capacity+Expansion')
-        pks = [e.pk for e in response.context['entries']]
-        self.assertIn(m1.pk, pks)
-        self.assertNotIn(m2.pk, pks)
-        self.assertEqual(response.context['active_type'], 'Capacity Expansion')
+    def test_row_links_to_copy_when_not_entity_bound_and_single_chip(self):
+        e = self.master('Alpha')
+        item = make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'))
+        self.client.force_login(self.stranger)
+        entry = self.client.get(self.url).context['entries'][0]
+        self.assertEqual(entry.link_url, reverse('mycatalog_model_detail', args=[item.pk]))
 
-    def test_no_filter_shows_all_visible(self):
-        _, _, m1 = make_catalog_model('m1', type_val='Capacity Expansion')
-        _, _, m2 = make_catalog_model('m2', type_val='Production Cost')
-        _, _, m3 = make_catalog_model('m3', type_val='Capacity Expansion')
-        make_public_catalog([m1, m2, m3])
+    def test_row_links_to_master_when_not_bound_and_several_chips(self):
+        e = self.master('Alpha')
+        make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'))
+        other = make_catalog('Pub2', is_public=True)
+        make_catalog_item(other, e, 'version_curated', live=meta('Alpha'))
+        self.client.force_login(self.stranger)
+        entry = self.client.get(self.url).context['entries'][0]
+        self.assertEqual(len(entry.chips), 2)
+        self.assertEqual(entry.link_url, reverse('mycatalog_model_master', args=[e.pk]))
 
+    def test_unbound_row_shows_live_metadata_not_master(self):
+        e = self.master('Alpha')
+        make_catalog_item(self.P, e, 'version_curated', live=meta('LiveAlpha'))
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.names(self.client.get(self.url)), ['LiveAlpha'])
+
+    def test_anonymous_list_shows_one_row_per_public_copy_with_catalog_name(self):
+        e = self.master('Alpha')
+        item_a = make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'), approved_public=True)
+        pub2 = make_catalog('Pub2', is_public=True)
+        item_b = make_catalog_item(pub2, e, 'version_curated', live=meta('Alpha'), approved_public=True)
+        make_catalog_item(self.Q, e, 'version_curated', live=meta('Alpha'), approved_public=True)
+        unapproved = self.master('Beta')
+        make_catalog_item(self.P, unapproved, 'version_curated', live=meta('Beta'))
         response = self.client.get(self.url)
-        self.assertEqual(response.context['total_count'], 3)
-        self.assertEqual(response.context['filtered_count'], 3)
+        entries = response.context['entries']
+        self.assertEqual({x.pk for x in entries}, {item_a.pk, item_b.pk})
+        self.assertEqual({x.catalog.name for x in entries}, {'Pub', 'Pub2'})
+        self.assertEqual(
+            {x.link_url for x in entries},
+            {reverse('mycatalog_model_detail', args=[item_a.pk]), reverse('mycatalog_model_detail', args=[item_b.pk])})
+        self.assertContains(response, 'Pub2')
+        self.assertNotContains(response, 'Zq Hidden Cat')
 
-    def test_all_types_populated(self):
-        _, _, cap = make_catalog_model('m1', type_val='Capacity Expansion')
-        _, _, prod = make_catalog_model('m2', type_val='Production Cost')
-        make_public_catalog([cap, prod])
+    def test_search_never_matches_pending_content(self):
+        e = self.master('Alpha')
+        make_catalog_item(
+            self.P, e, 'in_curation', live=meta('Alpha'),
+            pending=meta('Alpha', description='SECRETPENDINGWORD'), approved_public=True)
+        for user in (self.owner, self.admin, self.stranger, None):
+            if user is not None:
+                self.client.force_login(user)
+            else:
+                self.client.logout()
+            response = self.client.get(self.url + '?q=secretpendingword')
+            self.assertEqual(response.context['entries'], [], user)
+            self.assertNotContains(response, 'SECRETPENDINGWORD')
 
-        response = self.client.get(self.url)
-        self.assertIn('Capacity Expansion', response.context['all_types'])
-        self.assertIn('Production Cost', response.context['all_types'])
+    def test_search_matches_live_metadata_for_unbound_viewer(self):
+        e = self.master('Alpha')
+        make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha', description='findme'))
+        self.client.force_login(self.stranger)
+        self.assertEqual(len(self.client.get(self.url + '?q=FINDME').context['entries']), 1)
+
+    def test_filter_options_and_filter(self):
+        a = self.master('Alpha')
+        b = self.master('Beta')
+        make_catalog_item(self.P, a, 'version_curated', live=meta('Alpha', type='Capacity Expansion'))
+        make_catalog_item(self.P, b, 'version_curated', live=meta('Beta', type='Production Cost'))
+        self.client.force_login(self.stranger)
+        response = self.client.get(self.url + '?type=Production Cost')
+        self.assertEqual(response.context['all_types'], sorted(['Capacity Expansion', 'Production Cost']))
+        self.assertEqual(response.context['active_type'], 'Production Cost')
+        self.assertEqual(self.names(response), ['Beta'])
+        self.assertEqual(response.context['total_count'], 2)
+        self.assertEqual(response.context['filtered_count'], 1)
 
     def test_entries_sorted_alphabetically(self):
-        _, _, m1 = make_catalog_model('m1', type_val='Capacity Expansion')
-        _, _, m2 = make_catalog_model('m2', type_val='Production Cost')
-        make_public_catalog([m1, m2])
+        for n in ('zebra', 'Apple', 'mango'):
+            make_catalog_item(self.P, self.master(n), 'version_curated', live=meta(n))
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.names(self.client.get(self.url)), ['Apple', 'mango', 'zebra'])
 
+    def test_status_only_copy_hidden_from_unbound_visible_to_bound(self):
+        e = self.master('Alpha')
+        make_catalog_item(self.Q, e, 'curation_required', pending=meta('Alpha'))
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.client.get(self.url).context['entries'], [])
+        self.client.force_login(self.admin)
         response = self.client.get(self.url)
-        names = [e.entity_version.metadata['name'] for e in response.context['entries']]
-        self.assertEqual(names, sorted(names, key=str.lower))
+        self.assertEqual(self.names(response), ['Alpha'])
+        self.assertEqual(response.context['entries'][0].chips[0]['status'], 'curation_required')
 
-    def test_unlisted_item_visible_via_entity_binding(self):
-        """An item in no Catalog has no CatalogCurationItem row to be curated
-        in, but the inventory view now passes curated_only=False — a user
-        with an entity-level binding on it still sees it, even though it is
-        not curated in any catalog (ADR-driving task: inventory merge)."""
-        e, _, item = make_catalog_model('private_m', user=self.user)
-        ct = ContentType.objects.get_for_model(Entity)
-        UserResourceBinding.objects.create(
-            user=self.user, content_type=ct, object_id=e.pk, role=self.admin_role,
-        )
+    def test_master_with_no_visible_copy_hidden_from_unbound_visible_to_owner(self):
+        e = self.master('Lonely')
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.client.get(self.url).context['entries'], [])
+        self.client.force_login(self.owner)
+        entry = self.client.get(self.url).context['entries'][0]
+        self.assertEqual(entry.pk, e.pk)
+        self.assertEqual(entry.chips, [])
+        self.assertContains(self.client.get(self.url), 'Not added to any catalog yet')
 
-        self.client.force_login(self.user)
-        response = self.client.get(self.url)
-        pks = [entry.pk for entry in response.context['entries']]
-        self.assertIn(item.pk, pks)
+    def test_private_catalog_name_not_rendered_for_anonymous_or_unbound_user(self):
+        e = self.master('Alpha')
+        make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'), approved_public=True)
+        make_catalog_item(self.Q, e, 'version_curated', live=meta('Alpha'), approved_public=True)
+        self.assertNotContains(self.client.get(self.url), 'Zq Hidden Cat')
+        self.client.force_login(self.stranger)
+        self.assertNotContains(self.client.get(self.url), 'Zq Hidden Cat')
 
-    def test_filtered_count_reflects_filter(self):
-        _, _, m1 = make_catalog_model('m1', type_val='Capacity Expansion')
-        _, _, m2 = make_catalog_model('m2', type_val='Production Cost')
-        make_public_catalog([m1, m2])
+    def test_query_count_does_not_grow_with_rows(self):
+        def count():
+            self.client.force_login(self.stranger)
+            with CaptureQueriesContext(connection) as ctx:
+                self.client.get(self.url)
+            return len(ctx)
+        make_catalog_item(self.P, self.master('n0'), 'version_curated', live=meta('n0'))
+        few = count()
+        for i in range(1, 8):
+            make_catalog_item(self.P, self.master(f'n{i}'), 'version_curated', live=meta(f'n{i}'))
+        self.assertEqual(count(), few)
 
-        response = self.client.get(self.url + '?type=Capacity+Expansion')
-        self.assertEqual(response.context['filtered_count'], 1)
-        self.assertEqual(response.context['total_count'], 2)
-
-    def test_alphabetical_sort_zebra_apple(self):
-        _, _, z = make_catalog_model('zebra')
-        _, _, a = make_catalog_model('apple')
-        make_public_catalog([z, a])
-
-        response = self.client.get(self.url)
-        names = [e.entity_version.metadata['name'] for e in response.context['entries']]
-        self.assertEqual(names[0], 'apple')
-        self.assertEqual(names[1], 'zebra')
-
-    def test_default_view_mode_is_list(self):
-        self.client.force_login(self.user)
-        response = self.client.get(self.url)
-        self.assertEqual(response.context["view_mode"], "list")
-
-    def test_list_view_mode_from_query_param(self):
-        self.client.force_login(self.user)
-        response = self.client.get(self.url + '?view=list')
-        self.assertEqual(response.context['view_mode'], 'list')
-
-    def test_invalid_view_mode_defaults_to_list(self):
-        self.client.force_login(self.user)
-        response = self.client.get(self.url + '?view=table')
-        self.assertEqual(response.context["view_mode"], "list")
+    def test_list_and_grid_modes_render(self):
+        e = self.master('Alpha')
+        item = make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'))
+        self.client.force_login(self.stranger)
+        for mode in ('list', 'grid'):
+            response = self.client.get(self.url + f'?view={mode}')
+            self.assertEqual(response.context['view_mode'], mode)
+            self.assertContains(response, reverse('mycatalog_model_detail', args=[item.pk]))
+        self.assertEqual(self.client.get(self.url + '?view=bogus').context['view_mode'], 'list')
 
 
 class CatalogModelListConfigsInFlightTests(TestCase):
@@ -294,43 +344,6 @@ class CatalogModelListConfigsInFlightTests(TestCase):
         self.assertEqual(list(response.context['configs_in_flight']), [])
 
 
-class CatalogModelListInventoryVisibilityTests(TestCase):
-    def setUp(self):
-        self.url = reverse('mycatalog_model_list')
-        self.admin_role = make_role('Admin', 5)
-        self.user = User.objects.create_user(username='inv_user', password='pass')
-
-    def test_uncurated_item_visible_to_bound_user(self):
-        entity, _, item = make_catalog_model('uncurated_m', user=self.user)
-        ct = ContentType.objects.get_for_model(Entity)
-        UserResourceBinding.objects.create(
-            user=self.user, content_type=ct, object_id=entity.pk, role=self.admin_role,
-        )
-        self.client.force_login(self.user)
-        response = self.client.get(self.url)
-        pks = [e.pk for e in response.context['entries']]
-        self.assertIn(item.pk, pks)
-
-    def test_item_curation_chips_present_on_entry(self):
-        entity, _, item = make_catalog_model('chip_m', user=self.user)
-        catalog = Catalog.objects.create(name='Grid Mod')
-        CatalogCurationItem.objects.create(catalog=catalog, item=item, status=CatalogCurationItem.Status.CURATED)
-        ct_entity = ContentType.objects.get_for_model(Entity)
-        UserResourceBinding.objects.create(
-            user=self.user, content_type=ct_entity, object_id=entity.pk, role=self.admin_role,
-        )
-        # Chips are now visibility-filtered (Finding #1, final review) — the
-        # user must also be able to see the "Grid Mod" catalog itself (not
-        # just the underlying entity) for its chip to render.
-        ct_catalog = ContentType.objects.get_for_model(Catalog)
-        UserResourceBinding.objects.create(
-            user=self.user, content_type=ct_catalog, object_id=catalog.pk, role=self.admin_role,
-        )
-        self.client.force_login(self.user)
-        response = self.client.get(self.url)
-        entry = next(e for e in response.context['entries'] if e.pk == item.pk)
-        self.assertEqual(entry.curation_chips[0]['catalog_name'], 'Grid Mod')
-
 
 class CatalogModelListTemplateRenderTests(TestCase):
     def test_page_renders_configs_in_flight_and_inventory_sections(self):
@@ -363,133 +376,3 @@ class CatalogModelListTemplateRenderTests(TestCase):
         self.assertContains(response, 'Unable to parse')
 
 
-class CatalogModelListPrivateCatalogChipLeakTests(TestCase):
-    """Regression for Finding #1 (final review): a private catalog's chip
-    must not leak to a viewer who can't see that catalog, even when the same
-    item is also visible via a public catalog."""
-
-    def setUp(self):
-        self.url = reverse('mycatalog_model_list')
-        self.unbound_user = User.objects.create_user(username='unbound', password='pass')
-
-    def test_private_catalog_name_not_rendered_for_anonymous_or_unbound_user(self):
-        _, _, item = make_catalog_model('dual_m')
-        make_public_catalog([item])
-        private_catalog = Catalog.objects.create(name='Secret Program', is_public=False)
-        CatalogCurationItem.objects.create(
-            catalog=private_catalog, item=item, status=CatalogCurationItem.Status.CURATED,
-        )
-
-        for is_logged_in in (False, True):
-            if is_logged_in:
-                self.client.force_login(self.unbound_user)
-            else:
-                self.client.logout()
-            response = self.client.get(self.url)
-            pks = [e.pk for e in response.context['entries']]
-            self.assertIn(item.pk, pks, 'item should still show, it is visible via the public catalog')
-            self.assertNotContains(response, 'Secret Program')
-            entry = next(e for e in response.context['entries'] if e.pk == item.pk)
-            chip_catalog_names = {c['catalog_name'] for c in entry.curation_chips}
-            self.assertEqual(chip_catalog_names, {'Public'})
-
-
-class CatalogModelListDetailLinkGatingTests(TestCase):
-    """Regression for Finding #2 (final review): an Inventory row for an
-    uncurated item must render its name as plain text (no link) for a
-    non-Curator viewer, since CatalogModelDetailView 404s for them, but must
-    render a link for a superuser or Curator+."""
-
-    def setUp(self):
-        self.url = reverse('mycatalog_model_list')
-        self.admin_role = make_role('Admin', 5)
-        self.curator_role = make_role('Curator', 4)
-        self.contributor_role = make_role('Contributor', 2)
-
-    def test_uncurated_item_not_linked_for_non_curator_but_linked_for_curator_and_superuser(self):
-        entity, _, item = make_catalog_model('gated_m')
-        ct_entity = ContentType.objects.get_for_model(Entity)
-
-        contributor = User.objects.create_user(username='contrib', password='pass')
-        UserResourceBinding.objects.create(
-            user=contributor, content_type=ct_entity, object_id=entity.pk, role=self.contributor_role,
-        )
-        self.client.force_login(contributor)
-        response = self.client.get(self.url)
-        detail_url = reverse('mycatalog_model_detail', args=[item.pk])
-        self.assertNotContains(response, f'href="{detail_url}"')
-        entry = next(e for e in response.context['entries'] if e.pk == item.pk)
-        self.assertFalse(entry.detail_viewable)
-
-        curator = User.objects.create_user(username='curator', password='pass')
-        UserResourceBinding.objects.create(
-            user=curator, content_type=ct_entity, object_id=entity.pk, role=self.curator_role,
-        )
-        self.client.force_login(curator)
-        response = self.client.get(self.url)
-        self.assertContains(response, f'href="{detail_url}"')
-        entry = next(e for e in response.context['entries'] if e.pk == item.pk)
-        self.assertTrue(entry.detail_viewable)
-
-        superuser = User.objects.create_superuser(username='su', password='pass', email='su@example.com')
-        self.client.force_login(superuser)
-        response = self.client.get(self.url)
-        self.assertContains(response, f'href="{detail_url}"')
-        entry = next(e for e in response.context['entries'] if e.pk == item.pk)
-        self.assertTrue(entry.detail_viewable)
-
-
-class CatalogModelListUncuratedPublicCatalogVisibilityTests(TestCase):
-    """Regression for Finding #3 (final review): an uncurated item in a
-    public catalog must NOT be visible to an authenticated user with no
-    actual RBAC binding — public-catalog membership alone no longer grants
-    uncurated-item visibility in Inventory. A bound user (or superuser)
-    still sees it, per this plan's core feature."""
-
-    def setUp(self):
-        self.url = reverse('mycatalog_model_list')
-        self.admin_role = make_role('Admin', 5)
-
-    def test_unbound_user_does_not_see_uncurated_item_in_public_catalog(self):
-        entity, _, item = make_catalog_model('uncurated_public_m')
-        public_catalog = Catalog.objects.create(name='Open Catalog', is_public=True)
-        public_catalog.items.set([item])
-        # Explicitly leave the auto-seeded CatalogCurationItem row at its
-        # default UNCURATED status (ADR 0020/0026) — not curated anywhere.
-        self.assertTrue(
-            CatalogCurationItem.objects.filter(
-                catalog=public_catalog, item=item, status=CatalogCurationItem.Status.UNCURATED,
-            ).exists()
-        )
-
-        unbound_user = User.objects.create_user(username='unbound2', password='pass')
-        self.client.force_login(unbound_user)
-        response = self.client.get(self.url)
-        pks = [e.pk for e in response.context['entries']]
-        self.assertNotIn(item.pk, pks)
-
-    def test_bound_user_still_sees_uncurated_item_in_public_catalog(self):
-        entity, _, item = make_catalog_model('uncurated_public_bound_m')
-        public_catalog = Catalog.objects.create(name='Open Catalog 2', is_public=True)
-        public_catalog.items.set([item])
-
-        bound_user = User.objects.create_user(username='bound2', password='pass')
-        ct_entity = ContentType.objects.get_for_model(Entity)
-        UserResourceBinding.objects.create(
-            user=bound_user, content_type=ct_entity, object_id=entity.pk, role=self.admin_role,
-        )
-        self.client.force_login(bound_user)
-        response = self.client.get(self.url)
-        pks = [e.pk for e in response.context['entries']]
-        self.assertIn(item.pk, pks)
-
-    def test_superuser_still_sees_uncurated_item_in_public_catalog(self):
-        _, _, item = make_catalog_model('uncurated_public_su_m')
-        public_catalog = Catalog.objects.create(name='Open Catalog 3', is_public=True)
-        public_catalog.items.set([item])
-
-        superuser = User.objects.create_superuser(username='su2', password='pass', email='su2@example.com')
-        self.client.force_login(superuser)
-        response = self.client.get(self.url)
-        pks = [e.pk for e in response.context['entries']]
-        self.assertIn(item.pk, pks)

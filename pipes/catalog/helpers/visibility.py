@@ -165,3 +165,33 @@ def catalog_chips(entity, user):
         }
         for it in rows
     ]
+
+
+def _chip(it):
+    return {
+        'item_id': it.pk,
+        'catalog_id': it.catalog_id,
+        'catalog_name': it.catalog.name,
+        'status': it.status,
+        'status_label': CatalogItem.Status(it.status).label,
+        'approved_public': it.approved_public,
+        'archived': it.archived,
+        'has_pending_update': it.has_pending and it.has_live,
+    }
+
+
+def catalog_chips_by_entity(entities, user):
+    """Batched `catalog_chips`: one status_visible_items query for all `entities`,
+    grouped by entity pk. Same dict shape and ordering as `catalog_chips`; entities
+    with no visible copy are absent from the result."""
+    entity_ids = [e.pk for e in entities]
+    if not entity_ids:
+        return {}
+    rows = (
+        status_visible_items(user).filter(entity_id__in=entity_ids)
+        .select_related('catalog').order_by('catalog__name', 'pk')
+    )
+    grouped = {}
+    for it in rows:
+        grouped.setdefault(it.entity_id, []).append(_chip(it))
+    return grouped

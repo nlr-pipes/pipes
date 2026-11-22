@@ -164,14 +164,14 @@
                       <div class="flex-grow-1">
                         <div class="d-flex align-items-center gap-2">
                           <a href="{% url 'mycatalog_model_detail' entry.pk %}" class="catalog-entry-name text-decoration-none">
-                            {{ entry.entity_version.metadata.name }}
+                            {{ entry.live_metadata.name }}
                           </a>
                         </div>
                         <div class="catalog-entry-meta d-flex gap-3 mt-1">
-                          {% if entry.entity_version.metadata.type %}
+                          {% if entry.live_metadata.type %}
                             <span>
                               <i class="fa-solid fa-tag"></i>
-                              {{ entry.entity_version.metadata.type }}
+                              {{ entry.live_metadata.type }}
                             </span>
                           {% endif %}
                           <span>
@@ -219,20 +219,20 @@
                       <div class="flex-grow-1">
                         <div class="d-flex align-items-center gap-2">
                           <a href="{% url 'mycatalog_dataset_detail' entry.pk %}" class="catalog-entry-name text-decoration-none">
-                            {{ entry.entity_version.metadata.name }}
+                            {{ entry.live_metadata.name }}
                           </a>
                         </div>
                         <div class="catalog-entry-meta d-flex gap-3 mt-1">
-                          {% if entry.entity_version.metadata.version %}
+                          {% if entry.live_metadata.version %}
                             <span>
                               <i class="fa-solid fa-code-branch"></i>
-                              v{{ entry.entity_version.metadata.version }}
+                              v{{ entry.live_metadata.version }}
                             </span>
                           {% endif %}
-                          {% if entry.entity_version.metadata.data_format %}
+                          {% if entry.live_metadata.data_format %}
                             <span>
                               <i class="fa-solid fa-file"></i>
-                              {{ entry.entity_version.metadata.data_format }}
+                              {{ entry.live_metadata.data_format }}
                             </span>
                           {% endif %}
                           <span>

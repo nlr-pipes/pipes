@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% load pipes_tags %}
+{% load catalog_tags %}
 
 {% block title %}Model Catalog | PIPES{% endblock title %}
 
@@ -156,14 +157,14 @@
           </thead>
           <tbody>
             {% for entry in entries %}
-            {% with meta=entry.entity_version.metadata %}
+            {% with meta=entry.meta %}
             {% with type_val=meta.type|default:"" %}
             <tr>
               <td>
-                {% if entry.detail_viewable %}
-                  <a href="{% url 'mycatalog_model_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a>
+                {% if entry.link_url %}
+                  <a href="{{ entry.link_url }}">{{ entry.display_name }}</a>
                 {% else %}
-                  {{ meta.display_name|default:meta.name }}
+                  {{ entry.display_name }}
                 {% endif %}
               </td>
               <td>
@@ -181,11 +182,15 @@
                 {% if entry.approved_public %}<span class="badge-pill badge-public">Approved public</span>{% else %}—{% endif %}
               </td>
               <td>
-                {% if entry.curation_chips %}
-                  {% for chip in entry.curation_chips %}
+                {% if is_public_view %}
+                  <span class="catalog-chip">{{ entry.catalog.name }}</span>
+                {% elif entry.chips %}
+                  {% for chip in entry.chips %}
                     <div class="catalog-chip">
-                      <a href="{% url 'catalog_detail' chip.catalog_id %}">{{ chip.catalog_name }}</a>
-                      <span class="badge-pill">{{ chip.status_label }}</span>
+                      <a href="{% url 'mycatalog_model_detail' chip.item_id %}">{{ chip.catalog_name }}</a>
+                      <span class="badge-pill {{ chip.status|status_badge_class }}">{{ chip.status_label }}</span>
+                      {% if chip.approved_public %}<span class="badge-pill badge-public">Approved Public</span>{% endif %}
+                      {% if chip.has_pending_update %}<span class="badge-pill">Update pending</span>{% endif %}
                     </div>
                   {% endfor %}
                 {% else %}
@@ -204,10 +209,10 @@
       {# Grid view (default) #}
       <div class="catalog-card-grid">
         {% for entry in entries %}
-          {% with meta=entry.entity_version.metadata %}
+          {% with meta=entry.meta %}
           {% with type_val=meta.type|default:"" %}
-          {% if entry.detail_viewable %}
-          <a href="{% url 'mycatalog_model_detail' entry.pk %}" class="catalog-model-card">
+          {% if entry.link_url %}
+          <a href="{{ entry.link_url }}" class="catalog-model-card">
           {% else %}
           <div class="catalog-model-card">
           {% endif %}
@@ -216,7 +221,7 @@
             </div>
             <div>
               <div class="catalog-card-name">
-                {{ meta.display_name|default:meta.name }}
+                {{ entry.display_name }}
               </div>
               {% if type_val %}
                 <span class="catalog-type-badge mt-1
@@ -231,7 +236,7 @@
             {% if meta.description %}
               <div class="catalog-card-description">{{ meta.description|to_display_text }}</div>
             {% endif %}
-          {% if entry.detail_viewable %}
+          {% if entry.link_url %}
           </a>
           {% else %}
           </div>

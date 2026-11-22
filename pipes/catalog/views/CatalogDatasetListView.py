@@ -5,13 +5,7 @@ from django.views.generic import TemplateView
 from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.helpers.config_intake import extract_model_names
-from pipes.catalog.models import CatalogCurationItem
-from pipes.catalog.helpers.utils import (
-    get_curation_chips,
-    get_user_role_on_catalog_item,
-    get_visible_catalogs,
-    get_visible_catalog_items,
-)
+from pipes.catalog.helpers.list_entries import build_list_entries
 from pipes.config.models import ConfigRecord
 
 
@@ -53,59 +47,10 @@ class CatalogDatasetListView(TemplateView):
         view_mode = self.request.GET.get('view', 'list')
         if view_mode not in ('list', 'grid'):
             view_mode = 'list'
-
         q = self.request.GET.get('q', '').strip()
-        is_admin = user.is_superuser if hasattr(user, 'is_superuser') else False
 
-        items = list(
-            get_visible_catalog_items(
-                user, 'catalog_dataset', curated_only=False,
-                require_approved_public=not user.is_authenticated,
-                require_binding_for_uncurated=True,
-            )
-            .select_related('entity_version')
-        )
-
-        all_formats = sorted(set(
-            e.entity_version.metadata.get('data_format', '')
-            for e in items
-            if e.entity_version.metadata.get('data_format', '')
-        ))
-
-        total_count = len(items)
-
-        if active_format:
-            entries = [e for e in items if e.entity_version.metadata.get('data_format') == active_format]
-        else:
-            entries = items
-
-        if q:
-            q_lower = q.lower()
-            entries = [
-                e for e in entries
-                if q_lower in str(e.entity_version.metadata).lower()
-            ]
-
-        entries = sorted(
-            entries,
-            key=lambda e: (e.entity_version.metadata.get('name') or '').lower()
-        )
-
-        visible_catalog_ids = list(get_visible_catalogs(user).values_list('pk', flat=True))
-        is_anonymous = not user.is_authenticated
-        for entry in entries:
-            entry.curation_chips = get_curation_chips(entry, user, visible_catalog_ids=visible_catalog_ids)
-            # Mirrors CatalogDatasetDetailView.get()'s own access logic exactly, so an
-            # Inventory row only links to the detail page when the viewer would NOT
-            # 404 there (Finding #2, final review).
-            is_curated_and_reachable = entry.curation_entries.filter(
-                status=CatalogCurationItem.Status.CURATED
-            ).exists() and (not is_anonymous or entry.approved_public)
-            if is_curated_and_reachable or user.is_superuser:
-                entry.detail_viewable = True
-            else:
-                role = get_user_role_on_catalog_item(user, entry)
-                entry.detail_viewable = role is not None and role.level >= 4
+        entries, all_formats, total_count = build_list_entries(
+            user, 'catalog_dataset', 'data_format', active_format, q)
 
         context['entries'] = entries
         context['all_formats'] = all_formats
@@ -113,7 +58,8 @@ class CatalogDatasetListView(TemplateView):
         context['total_count'] = total_count
         context['filtered_count'] = len(entries)
         context['view_mode'] = view_mode
-        context['is_admin'] = is_admin
+        context['is_admin'] = user.is_superuser
+        context['is_public_view'] = not user.is_authenticated
         context['q'] = q
         context['configs_in_flight'] = _configs_in_flight(user, 'catalog_dataset') if user.is_authenticated else []
         return context

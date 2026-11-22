@@ -1,124 +1,83 @@
 from django.test import TestCase
 from django.urls import reverse
 
-from pipes.access.models import AccessRole
-from pipes.accounts.models import User
-from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
-from pipes.domain.models import Entity, EntityVersion
-from pipes.family.models import Family
+from pipes.catalog.models import CatalogUngroupedScope
+from pipes.catalog.tests.factories import (
+    bind, make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
+)
 
 
-def _make_user(email, superuser=False):
-    u = User.objects.create_user(username=email, email=email, password='pw')
-    if superuser:
-        u.is_superuser = True
-        u.is_staff = True
-        u.save()
-    return u
+def meta(name, type_val='Capacity Expansion', **extra):
+    return {'name': name, 'type': type_val, 'description': 'desc', **extra}
 
 
-def _make_catalog_item(family, kind, name, user):
-    entity = Entity.objects.create(family=family, kind=kind, name=name)
-    ev = EntityVersion.objects.create(entity=entity, version=1, metadata={'name': name})
-    item = CatalogItem.objects.create(entity=entity, entity_version=ev, created_by=user)
-    return item
-
-
-class CatalogBrowseViewTests(TestCase):
+class BrowseBase(TestCase):
     def setUp(self):
-        self.family = Family.objects.get_or_create(name='default')[0]
-        # Ensure Admin role exists so bind_catalog_creator signal fires correctly.
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
-        self.owner = _make_user('owner@example.com')
-        self.other = _make_user('other@example.com')
-
-        # Signal bind_catalog_creator auto-creates Admin UserResourceBinding for created_by user.
-        self.catalog = Catalog.objects.create(name='Test Cat', is_public=False, created_by=self.owner)
-
-        self.item1 = _make_catalog_item(self.family, 'catalog_model', 'ModelA', self.owner)
-        self.item2 = _make_catalog_item(self.family, 'catalog_dataset', 'DatasetB', self.owner)
-        self.catalog.items.add(self.item1, self.item2)
-
-        self.group = CatalogGroup.objects.create(catalog=self.catalog, name='Group1', order=1)
-        self.group.items.add(self.item1)
-
+        make_roles()
+        self.owner = make_user('owner')
+        self.other = make_user('other')
+        self.catalog = make_catalog('Test Cat', is_public=False, admin=self.owner)
+        self.group = make_group(self.catalog, 'Group1', order=1)
+        CatalogUngroupedScope.objects.create(catalog=self.catalog)
         self.url = reverse('catalog_browse', args=[self.catalog.pk])
 
+    def add(self, name, kind='catalog_model', status='version_curated', group=None,
+            catalog=None, **kw):
+        entity = make_master(name, kind=kind)
+        return make_catalog_item(catalog or self.catalog, entity, status, group=group, **kw)
+
+    def sections(self, response):
+        gw = {gd['group'].name: gd['items'] for gd in response.context['groups_with_items']}
+        return gw, response.context['ungrouped_items']
+
+
+class CatalogBrowseViewTests(BrowseBase):
+    def setUp(self):
+        super().setUp()
+        self.item1 = self.add('ModelA', group=self.group, live=meta('ModelA'))
+        self.item2 = self.add('DatasetB', kind='catalog_dataset', live={'name': 'DatasetB'})
+
     def test_anonymous_gets_404_for_private_catalog(self):
-        resp = self.client.get(self.url)
-        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
 
     def test_anonymous_can_browse_public_catalog(self):
         self.catalog.is_public = True
         self.catalog.save(update_fields=['is_public'])
-        resp = self.client.get(self.url)
-        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
 
     def test_404_for_non_visible_catalog(self):
         self.client.force_login(self.other)
-        resp = self.client.get(self.url)
-        self.assertEqual(resp.status_code, 404)
-
-    def test_owner_can_browse(self):
-        self.client.force_login(self.owner)
-        resp = self.client.get(self.url)
-        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
 
     def test_context_keys_present(self):
         self.client.force_login(self.owner)
         resp = self.client.get(self.url)
-        self.assertIn('catalog', resp.context)
-        self.assertIn('groups_with_items', resp.context)
-        self.assertIn('ungrouped_items', resp.context)
-        self.assertIn('is_admin', resp.context)
-        self.assertIn('view_mode', resp.context)
+        for key in ('catalog', 'groups_with_items', 'ungrouped_items', 'is_admin', 'view_mode'):
+            self.assertIn(key, resp.context)
         self.assertTrue(resp.context['right_sidebar_hidden'])
 
-    def test_groups_with_items_structure(self):
+    def test_sections_group_items_by_group_id(self):
         self.client.force_login(self.owner)
-        resp = self.client.get(self.url)
-        gw = resp.context['groups_with_items']
-        self.assertEqual(len(gw), 1)
-        self.assertEqual(gw[0]['group'], self.group)
-        self.assertIn(self.item1, gw[0]['items'])
+        gw, ungrouped = self.sections(self.client.get(self.url))
+        self.assertEqual(gw['Group1'], [self.item1])
+        self.assertEqual(ungrouped, [self.item2])
 
-    def test_ungrouped_items(self):
+    def test_view_mode_default_grid_and_list(self):
         self.client.force_login(self.owner)
-        resp = self.client.get(self.url)
-        ungrouped = list(resp.context['ungrouped_items'])
-        self.assertIn(self.item2, ungrouped)
-        self.assertNotIn(self.item1, ungrouped)
+        self.assertEqual(self.client.get(self.url).context['view_mode'], 'grid')
+        resp = self.client.get(self.url + '?view=list')
+        self.assertEqual(resp.context['view_mode'], 'list')
+        self.assertContains(resp, 'ModelA')
 
-    def test_view_mode_default_grid(self):
+    def test_is_admin_true_for_owner_false_for_viewer(self):
         self.client.force_login(self.owner)
-        resp = self.client.get(self.url)
-        self.assertEqual(resp.context['view_mode'], 'grid')
-
-    def test_view_mode_grid(self):
-        self.client.force_login(self.owner)
-        resp = self.client.get(self.url + '?view=grid')
-        self.assertEqual(resp.context['view_mode'], 'grid')
-
-    def test_is_admin_true_for_owner(self):
-        self.client.force_login(self.owner)
-        resp = self.client.get(self.url)
-        self.assertTrue(resp.context['is_admin'])
-
-    def test_is_admin_false_for_viewer(self):
-        # Make catalog public so other user can see it
+        self.assertTrue(self.client.get(self.url).context['is_admin'])
         self.catalog.is_public = True
         self.catalog.save()
         self.client.force_login(self.other)
         resp = self.client.get(self.url)
         self.assertEqual(resp.status_code, 200)
         self.assertFalse(resp.context['is_admin'])
-
-    def test_public_catalog_visible_to_logged_in_non_member(self):
-        self.catalog.is_public = True
-        self.catalog.save()
-        self.client.force_login(self.other)
-        resp = self.client.get(self.url)
-        self.assertEqual(resp.status_code, 200)
 
     def test_admin_sees_single_manage_button(self):
         self.client.force_login(self.owner)
@@ -127,17 +86,7 @@ class CatalogBrowseViewTests(TestCase):
         self.assertNotContains(resp, 'Curation')
 
     def test_curator_sees_curate_button_not_manage(self):
-        from django.contrib.contenttypes.models import ContentType
-
-        from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding
-
-        AccessRole.objects.get_or_create(name='Curator', defaults={'level': 4})
-        curator_role = AccessRole.objects.get(name='Curator')
-        group = AccessGroup.objects.create(name='Curator Team 2')
-        GroupResourceBinding.objects.create(
-            group=group, content_type=ContentType.objects.get_for_model(Catalog), object_id=self.catalog.pk,
-        )
-        GroupMembership.objects.create(user=self.other, group=group, role=curator_role)
+        bind(self.other, self.catalog, 'Curator')
         self.client.force_login(self.other)
         resp = self.client.get(self.url)
         self.assertTrue(resp.context['is_curator'])
@@ -152,122 +101,121 @@ class CatalogBrowseViewTests(TestCase):
         self.assertNotContains(resp, 'Manage')
         self.assertNotContains(resp, 'Curation')
 
-    def test_group_scoped_curator_sees_uncurated_items_in_their_group(self):
-        # Regression: a CatalogGroup-scoped curator must see their own group's
-        # not-yet-curated items on the browse page, same as Admin — curation
-        # status filtering must not hide items the curator is there to curate.
-        from django.contrib.contenttypes.models import ContentType
+    def test_archived_items_not_listed(self):
+        self.add('Gone', live=meta('Gone'), archived=True)
+        self.client.force_login(self.owner)
+        resp = self.client.get(self.url)
+        self.assertNotContains(resp, 'Gone')
 
-        from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding
+    def test_items_link_to_item_page(self):
+        self.client.force_login(self.owner)
+        resp = self.client.get(self.url)
+        self.assertContains(resp, reverse('mycatalog_model_detail', args=[self.item1.pk]))
+        self.assertContains(resp, reverse('mycatalog_dataset_detail', args=[self.item2.pk]))
 
-        self.catalog.is_public = True
-        self.catalog.save()
 
-        AccessRole.objects.get_or_create(name='Curator', defaults={'level': 4})
-        curator_role = AccessRole.objects.get(name='Curator')
-        group_curator_group = AccessGroup.objects.create(name='Group1 Curators')
-        GroupResourceBinding.objects.create(
-            group=group_curator_group,
-            content_type=ContentType.objects.get_for_model(CatalogGroup),
-            object_id=self.group.pk,
-        )
-        GroupMembership.objects.create(user=self.other, group=group_curator_group, role=curator_role)
-
+class CatalogBrowseStatusAndSearchTests(BrowseBase):
+    def test_browse_status_only_row_has_no_metadata(self):
+        secret = meta('PendingOnlyName', description='PENDINGBODYTEXT')
+        item = self.add('PendingOnly', status='curation_required', pending=secret)
+        bind(self.other, self.catalog, 'Viewer')
         self.client.force_login(self.other)
         resp = self.client.get(self.url)
-        self.assertEqual(resp.status_code, 200)
-        gw = resp.context['groups_with_items']
-        self.assertEqual(len(gw), 1)
-        self.assertIn(self.item1, gw[0]['items'])
+        _, ungrouped = self.sections(resp)
+        self.assertEqual(ungrouped, [item])
+        self.assertTrue(ungrouped[0].is_status_only)
+        self.assertEqual(ungrouped[0].meta, {})
+        self.assertContains(resp, 'Curation Required')
+        self.assertContains(resp, 'Status only')
+        self.assertContains(resp, 'PendingOnly')  # master name, never pending metadata
+        self.assertNotContains(resp, 'PendingOnlyName')
+        self.assertNotContains(resp, 'PENDINGBODYTEXT')
 
-    def test_group_scoped_curator_does_not_see_other_groups_uncurated_items(self):
-        # Regression: a CatalogGroup-scoped curator must NOT see another
-        # group's not-yet-curated items — curator scoping is per-section, not
-        # catalog-wide, unless the curator is bound at the catalog level.
-        from django.contrib.contenttypes.models import ContentType
-
-        from pipes.access.models import AccessGroup, GroupMembership, GroupResourceBinding
-
+    def test_status_only_row_hidden_from_viewer_of_public_catalog_without_binding(self):
         self.catalog.is_public = True
         self.catalog.save()
+        self.add('PendingOnly', status='curation_required', pending=meta('PendingOnly'))
+        self.client.force_login(self.other)
+        _, ungrouped = self.sections(self.client.get(self.url))
+        self.assertEqual(ungrouped, [])
+        self.client.logout()
+        _, ungrouped = self.sections(self.client.get(self.url))
+        self.assertEqual(ungrouped, [])
 
-        other_group = CatalogGroup.objects.create(catalog=self.catalog, name='Group2', order=2)
-        other_item = _make_catalog_item(self.family, 'catalog_model', 'ModelC', self.owner)
-        self.catalog.items.add(other_item)
-        other_group.items.add(other_item)
-        # other_item has no CatalogCurationItem row at all — uncurated.
+    def test_anonymous_sees_only_approved_public_live_items(self):
+        self.catalog.is_public = True
+        self.catalog.save()
+        shown = self.add('Shown', live=meta('Shown'), approved_public=True)
+        self.add('NotApproved', live=meta('NotApproved'))
+        resp = self.client.get(self.url)
+        _, ungrouped = self.sections(resp)
+        self.assertEqual(ungrouped, [shown])
+        self.assertNotContains(resp, 'Version Curated')  # no status chips for anonymous
 
-        AccessRole.objects.get_or_create(name='Curator', defaults={'level': 4})
-        curator_role = AccessRole.objects.get(name='Curator')
-        group_curator_group = AccessGroup.objects.create(name='Group1 Curators')
-        GroupResourceBinding.objects.create(
-            group=group_curator_group,
-            content_type=ContentType.objects.get_for_model(CatalogGroup),
-            object_id=self.group.pk,
-        )
-        GroupMembership.objects.create(user=self.other, group=group_curator_group, role=curator_role)
+    def test_browse_search_ignores_pending(self):
+        self.add('Item', status='in_curation', live=meta('Item'),
+                 pending=meta('Item', description='SECRETPENDINGWORD'))
+        self.client.force_login(self.owner)  # catalog admin: can see pending elsewhere
+        resp = self.client.get(self.url + '?q=secretpendingword')
+        self.assertEqual(self.sections(resp)[1], [])
+        self.assertNotContains(resp, 'SECRETPENDINGWORD')
+        self.assertEqual(len(self.sections(self.client.get(self.url + '?q=desc'))[1]), 1)
 
+    def test_search_on_status_only_row_matches_name_only(self):
+        self.add('Hidden Name', status='curation_required',
+                 pending=meta('x', description='SECRETPENDINGWORD'))
+        self.client.force_login(self.owner)
+        self.assertEqual(len(self.sections(self.client.get(self.url + '?q=hidden'))[1]), 1)
+        self.assertEqual(self.sections(self.client.get(self.url + '?q=secretpendingword'))[1], [])
+
+    def test_type_filter_and_options_use_live_metadata_only(self):
+        self.add('A', live=meta('A', 'Capacity Expansion'),
+                 status='in_curation', pending=meta('A', 'PendingType'))
+        self.add('B', live=meta('B', 'Production Cost'))
+        self.client.force_login(self.owner)
+        resp = self.client.get(self.url + '?type=Production+Cost')
+        self.assertEqual(resp.context['all_types'], ['Capacity Expansion', 'Production Cost'])
+        self.assertEqual([i.display_name for i in self.sections(resp)[1]], ['B'])
+        resp = self.client.get(self.url + '?type=PendingType')
+        self.assertEqual(self.sections(resp)[1], [])
+
+    def test_group_scoped_curator_sees_other_groups_pending_as_status_only(self):
+        other_group = make_group(self.catalog, 'Group2', order=2)
+        own = self.add('Own', status='curation_required', group=self.group, pending=meta('Own'))
+        other = self.add('Other', status='curation_required', group=other_group,
+                         pending=meta('Other', description='OTHERPENDING'))
+        bind(self.other, self.group, 'Curator')
         self.client.force_login(self.other)
         resp = self.client.get(self.url)
-        self.assertEqual(resp.status_code, 200)
-        gw_by_name = {gd['group'].name: gd['items'] for gd in resp.context['groups_with_items']}
-        self.assertIn(self.item1, gw_by_name['Group1'])
-        self.assertNotIn(other_item, gw_by_name.get('Group2', []))
+        gw, _ = self.sections(resp)
+        self.assertEqual(gw['Group1'], [own])
+        self.assertEqual(gw['Group2'], [other])
+        self.assertTrue(gw['Group2'][0].is_status_only)
+        self.assertNotContains(resp, 'OTHERPENDING')
 
 
-class CatalogBrowseCardStatusLayoutTest(TestCase):
-    """Requirement: curation/publication status renders at the bottom of
-    each card, below a divider separating it from the description — same
-    treatment as the catalog Manage page's cards."""
+class CatalogBrowseCardStatusLayoutTest(BrowseBase):
+    """Status renders at the bottom of each card, below a divider."""
 
     def setUp(self):
-        self.family = Family.objects.get_or_create(name='default')[0]
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
-        self.owner = _make_user('status_owner@example.com')
-        self.catalog = Catalog.objects.create(name='Status Cat', is_public=False, created_by=self.owner)
-        self.item = _make_catalog_item(self.family, 'catalog_model', 'StatusModel', self.owner)
-        self.item.entity_version.metadata['description'] = 'a description'
-        self.item.entity_version.save(update_fields=['metadata'])
-        self.catalog.items.add(self.item)
-        self.url = reverse('catalog_browse', args=[self.catalog.pk])
+        super().setUp()
+        self.item = self.add('StatusModel', live=meta('StatusModel'), approved_public=True)
 
     def test_status_badge_renders_after_description_with_divider(self):
         self.client.force_login(self.owner)
-        response = self.client.get(self.url)
-        html = response.content.decode()
-
+        html = self.client.get(self.url).content.decode()
         card_start = html.index('catalog-card-name')
         card_end = html.index('</a>', card_start)
-        card_segment = html[card_start:card_end]
+        card = html[card_start:card_end]
+        self.assertLess(card.index('catalog-card-description'), card.index('catalog-card-status-divider'))
+        self.assertLess(card.index('catalog-card-status-divider'), card.index('catalog-card-status-row'))
+        self.assertIn('Version Curated', card)
 
-        description_pos = card_segment.index('catalog-card-description')
-        divider_pos = card_segment.index('catalog-card-status-divider')
-        status_row_pos = card_segment.index('catalog-card-status-row')
-        self.assertLess(description_pos, divider_pos)
-        self.assertLess(divider_pos, status_row_pos)
-        self.assertIn('Uncurated', card_segment)
-
-    def test_approved_public_badge_renders_for_admin(self):
-        from pipes.catalog.models import CatalogCurationItem
-
-        CatalogCurationItem.objects.filter(catalog=self.catalog, item=self.item).update(
-            status=CatalogCurationItem.Status.CURATED
-        )
-        CatalogItem.objects.filter(pk=self.item.pk).update(approved_public=True)
-
+    def test_approved_public_badge_renders_for_logged_in(self):
         self.client.force_login(self.owner)
-        response = self.client.get(self.url)
-        self.assertContains(response, 'Approved for Public')
+        self.assertContains(self.client.get(self.url), 'Approved for Public')
 
-    def test_status_badges_absent_for_non_admin(self):
-        other = _make_user('status_other@example.com')
-        from pipes.catalog.models import CatalogCurationItem
-        CatalogCurationItem.objects.filter(catalog=self.catalog, item=self.item).update(
-            status=CatalogCurationItem.Status.CURATED
-        )
+    def test_status_badges_absent_for_anonymous(self):
         self.catalog.is_public = True
-        self.catalog.save(update_fields=['is_public'])
-
-        self.client.force_login(other)
-        response = self.client.get(self.url)
-        self.assertNotContains(response, 'catalog-card-status-divider')
+        self.catalog.save()
+        self.assertNotContains(self.client.get(self.url), 'catalog-card-status-divider')

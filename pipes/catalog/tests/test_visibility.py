@@ -3,7 +3,8 @@ from django.contrib.auth.models import AnonymousUser
 from django.test import TestCase
 
 from pipes.catalog.helpers.visibility import (
-    archived_items, bound_catalog_ids, can_see_pending, catalog_chips, is_catalog_admin,
+    archived_items, bound_catalog_ids, can_see_pending, catalog_chips, catalog_chips_by_entity,
+    is_catalog_admin,
     live_items, status_visible_items, user_can_curate_item, user_can_edit_master,
     user_can_see_master, visible_masters,
 )
@@ -13,6 +14,7 @@ from pipes.catalog.tests.factories import (
 )
 
 META = {'name': 'm'}
+
 
 
 class VisibilityMatrix(TestCase):
@@ -162,6 +164,26 @@ class VisibilityMatrix(TestCase):
         self.assertEqual(set(chip), {'item_id', 'catalog_id', 'catalog_name', 'status',
                                      'status_label', 'approved_public', 'archived',
                                      'has_pending_update'})
+
+    def test_catalog_chips_by_entity_equals_catalog_chips_per_entity(self):
+        entities = [self.e_pub, self.e_live, self.e_pend, self.e_arch, self.e_pend_p]
+        for user in (self.anon, self.unbound, self.viewer, self.group_curator,
+                     self.admin, self.root):
+            batched = catalog_chips_by_entity(entities, user)
+            for entity in entities:
+                self.assertEqual(
+                    batched.get(entity.pk, []), catalog_chips(entity, user),
+                    f'{user} / {entity.name}')
+
+    def test_catalog_chips_by_entity_uses_constant_queries(self):
+        entities = [self.e_pub, self.e_live, self.e_pend, self.e_arch, self.e_pend_p]
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as one:
+            catalog_chips_by_entity(entities[:1], self.viewer)
+        with CaptureQueriesContext(connection) as many:
+            catalog_chips_by_entity(entities, self.viewer)
+        self.assertEqual(len(one), len(many))
 
     def test_bound_catalog_ids_excludes_public_only_access(self):
         self.assertEqual(bound_catalog_ids(self.unbound), set())

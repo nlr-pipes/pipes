@@ -3,12 +3,9 @@ from urllib.parse import urlencode
 from django.shortcuts import get_object_or_404, render
 from django.views import View
 
-from pipes.catalog.helpers.utils import (
-    get_user_role_on_catalog_item,
-    get_visible_catalog_items,
-    get_visible_catalogs,
-)
-from pipes.catalog.models import CatalogCurationItem, CatalogGroup
+from pipes.catalog.helpers.utils import get_visible_catalogs
+from pipes.catalog.helpers.visibility import live_items
+from pipes.catalog.models import CatalogGroup
 from pipes.family.helpers.schema_collections import walk_collection_view
 from pipes.family.utils import get_catalog_schema_class, get_collection_view_extractor
 
@@ -33,44 +30,33 @@ class CatalogExamplesView(View):
     'catalog_data_examples'` field (ADR 0028).
 
     Anonymous-reachable for public catalogs, same as CatalogBrowseView.
-    Model visibility uses the Inventory semantics of ADR 0026
-    (`curated_only=False, require_binding_for_uncurated=True`), with
-    `require_approved_public` forcing anonymous visitors down to only
-    curated-and-approved_public models (ADR 0023/0025). Scoping to this
-    catalog is a post-hoc `.filter(catalogs=catalog)` — the
-    require_binding_for_uncurated path refuses a `catalog=` kwarg — followed
-    by a per-item check that an unbound viewer only sees items curated in
-    THIS catalog, matching CatalogBrowseView's per-catalog rule.
+    Rows come from this catalog's own live copies (`live_items(user,
+    'catalog_model', catalog=catalog)`, ADR 0029 §8/§10): anonymous visitors
+    get approved-public copies, everyone else the copies they can see. Only
+    `live_metadata` is walked, so pending, archived and status-only items
+    never contribute rows.
     """
 
     def get(self, request, pk):
         catalog = get_object_or_404(get_visible_catalogs(request.user), pk=pk)
         is_public_view = not request.user.is_authenticated
 
+        # Live copies only (ADR 0029 §10): pending content, archived rows and rows
+        # without a live copy never contribute examples. Every live row is viewable
+        # by construction, so each row links through to its item page.
         items = list(
-            get_visible_catalog_items(
-                request.user, 'catalog_model', curated_only=False,
-                require_binding_for_uncurated=True, require_approved_public=is_public_view,
-            )
-            .filter(catalogs=catalog)
-            .select_related('entity', 'entity_version')
+            live_items(request.user, 'catalog_model', catalog=catalog).select_related('entity')
         )
-        items.sort(key=lambda i: ((i.entity_version.metadata.get('name') or '').lower(), i.pk))
+        items.sort(key=lambda i: ((i.live_metadata.get('name') or '').lower(), i.pk))
 
         # Group membership within THIS catalog only, same grouped/ungrouped split
         # CatalogBrowseView uses.
-        groups = list(
-            CatalogGroup.objects.filter(catalog=catalog)
-            .prefetch_related('items')
-            .order_by('order', 'name')
-        )
-        item_group_ids = {}  # item.pk -> set of str(group.pk) / 'ungrouped'
-        for group in groups:
-            for gi in group.items.all():
-                item_group_ids.setdefault(gi.pk, set()).add(str(group.pk))
-        for item in items:
-            if item.pk not in item_group_ids:
-                item_group_ids[item.pk] = {UNGROUPED_FILTER_VALUE}
+        groups = list(CatalogGroup.objects.filter(catalog=catalog).order_by('order', 'name'))
+        group_pks = {g.pk for g in groups}
+        item_group_ids = {
+            item.pk: {str(item.group_id) if item.group_id in group_pks else UNGROUPED_FILTER_VALUE}
+            for item in items
+        }
 
         # Per-family resolution, cached — both lookups load the family validator.
         family_cache = {}
@@ -83,7 +69,6 @@ class CatalogExamplesView(View):
                 )
             return family_cache[family]
 
-        is_anonymous = is_public_view
         rows = []
         for item in items:
             schema_class, extractor = _family_view(item.entity.family)
@@ -91,51 +76,19 @@ class CatalogExamplesView(View):
                 # e.g. default family — no extractor registered, zero rows.
                 continue
             item_rows = walk_collection_view(
-                schema_class, item.entity_version.metadata, COLLECTION_VIEW_NAME, extractor,
+                schema_class, item.live_metadata, COLLECTION_VIEW_NAME, extractor,
             )
             if not item_rows:
                 continue
 
-            # Per-catalog inclusion rule. get_visible_catalog_items' curated
-            # half is catalog-agnostic ("curated in ANY catalog"), but this page
-            # is scoped to ONE catalog, so — matching CatalogBrowseView's
-            # _is_curated — a viewer with no RBAC binding on the item only sees
-            # it when it is curated in THIS catalog (+ approved_public for
-            # anonymous). A bound viewer keeps Inventory semantics (ADR 0026):
-            # every item regardless of curation status. `role` is reused below
-            # for detail_viewable.
-            role = get_user_role_on_catalog_item(request.user, item)
-            is_bound = request.user.is_superuser or role is not None
-            if not is_bound:
-                is_curated_here = item.curation_entries.filter(
-                    catalog=catalog, status=CatalogCurationItem.Status.CURATED,
-                ).exists()
-                if not (is_curated_here and (not is_anonymous or item.approved_public)):
-                    continue
-
-            # Computed once per item, mirroring CatalogModelDetailView.get()'s
-            # own access logic exactly (same as CatalogModelListView's Inventory
-            # guard, ADR 0026): its curated_only=True fast path is "curated in
-            # some catalog" (+ approved_public for anonymous); its fallback
-            # requires superuser or role level >= 4. Every item here is already
-            # in the detail view's curated_only=False visible set, so this flag
-            # is True exactly when the detail page would render rather than 404.
-            is_curated_and_reachable = item.curation_entries.filter(
-                status=CatalogCurationItem.Status.CURATED,
-            ).exists() and (not is_anonymous or item.approved_public)
-            if is_curated_and_reachable or request.user.is_superuser:
-                detail_viewable = True
-            else:
-                detail_viewable = role is not None and role.level >= 4
-
-            meta = item.entity_version.metadata
+            meta = item.live_metadata
             for row in item_rows:
                 row.update({
                     'model_item': item,
                     'model_name': meta.get('name'),
                     'model_type': meta.get('type'),
                     'group_ids': item_group_ids.get(item.pk, set()),
-                    'detail_viewable': detail_viewable,
+                    'detail_viewable': True,
                 })
                 rows.append(row)
 

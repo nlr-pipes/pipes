@@ -1,17 +1,15 @@
 from urllib.parse import urlencode
 
-from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404, render
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
-from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem
+from pipes.catalog.helpers.visibility import status_visible_items
+from pipes.catalog.models import CatalogGroup
 from pipes.catalog.helpers.utils import (
     get_visible_catalogs,
     user_can_curate,
     user_can_curate_any_scope,
-    user_can_curate_group,
-    user_can_curate_ungrouped,
 )
 
 UNGROUPED_FILTER_VALUE = 'ungrouped'
@@ -32,54 +30,29 @@ class CatalogBrowseView(View):
         is_curator = is_catalog_wide_curator or user_can_curate_any_scope(request.user, catalog)
         is_public_view = not request.user.is_authenticated
 
-        # Curation status is per-catalog (see ADR 0020) — looked up via this catalog's own
-        # CatalogCurationItem rows, not the global CatalogItem.status. A curator needs to see
-        # not-yet-curated items to curate them, same as Admin — CatalogGroup-level RBAC affects
-        # editability, not visibility (ADR 0012). This must be scoped PER SECTION, though: a
-        # group-scoped curator sees uncurated items only in their own group (or catalog-wide,
-        # via is_catalog_wide_curator) — not every other group's uncurated items too.
-        curation_status_by_item_id = dict(
-            CatalogCurationItem.objects.filter(catalog=catalog).values_list('item_id', 'status')
+        # Sections are built from this catalog's own CatalogItem rows (ADR 0029 §8, §10).
+        # Rows without a live copy are visible to RBAC-bound viewers as status only: they
+        # render as status cards and never expose or match on metadata. Only live_metadata
+        # is ever read here, so pending content cannot reach the page or its search.
+        rows = list(
+            status_visible_items(request.user, catalog=catalog).select_related('entity')
         )
-        def _is_curated(item):
-            if curation_status_by_item_id.get(item.pk) != CatalogCurationItem.Status.CURATED:
-                return False
-            if is_public_view:
-                # Anonymous visitors additionally require approved_public=True
-                # (ADR 0023) — "curated" alone only means internally reviewed,
-                # not cleared for public internet exposure. approved_public is
-                # global to the item (CatalogItem.approved_public), not per-catalog.
-                return item.approved_public
-            return True
+        for row in rows:
+            row.meta = row.live_metadata or {}
+            row.is_status_only = not row.has_live
+            row.display_name = row.meta.get('display_name') or row.meta.get('name') or row.entity.name
+        rows.sort(key=lambda r: (r.display_name or '').lower())
 
-        items_prefetch = Prefetch(
-            'items',
-            queryset=CatalogItem.objects.select_related('entity_version', 'entity'),
-        )
-        groups = list(
-            CatalogGroup.objects.filter(catalog=catalog)
-            .prefetch_related(items_prefetch)
-            .order_by('order', 'name')
-        )
-
-        grouped_item_ids = set()
-        groups_with_items = []
-        for group in groups:
-            group_can_see_uncurated = (
-                is_catalog_wide_curator or user_can_curate_group(request.user, group)
-            )
-            group_items = list(group.items.all())
-            grouped_item_ids.update(i.pk for i in group_items)
-            items = group_items if group_can_see_uncurated else [i for i in group_items if _is_curated(i)]
-            groups_with_items.append({'group': group, 'items': items})
-
-        ungrouped_can_see_uncurated = (
-            is_catalog_wide_curator or user_can_curate_ungrouped(request.user, catalog)
-        )
-        ungrouped_qs = catalog.items.select_related('entity_version', 'entity').exclude(pk__in=grouped_item_ids)
-        ungrouped_items = (
-            list(ungrouped_qs) if ungrouped_can_see_uncurated else [i for i in ungrouped_qs if _is_curated(i)]
-        )
+        groups = list(CatalogGroup.objects.filter(catalog=catalog).order_by('order', 'name'))
+        rows_by_group = {}
+        for row in rows:
+            rows_by_group.setdefault(row.group_id, []).append(row)
+        groups_with_items = [
+            {'group': group, 'items': rows_by_group.get(group.pk, [])} for group in groups
+        ]
+        grouped_ids = {g.pk for g in groups}
+        ungrouped_items = [r for r in rows if r.group_id not in grouped_ids]
+        grouped_item_ids = {r.pk for r in rows if r.group_id in grouped_ids}
 
         view_mode = request.GET.get('view', 'grid')
         if view_mode not in ('list', 'grid'):
@@ -92,8 +65,8 @@ class CatalogBrowseView(View):
         # dropdown always offers every available choice, regardless of current selection.
         all_items = [i for gd in groups_with_items for i in gd['items']] + ungrouped_items
         all_types = sorted({
-            i.entity_version.metadata.get('type') for i in all_items
-            if i.entity_version.metadata.get('type')
+            i.meta.get('type') for i in all_items
+            if i.meta.get('type')
         })
         # Only offer the Group facet when the catalog actually has groups defined.
         group_options = []
@@ -110,7 +83,9 @@ class CatalogBrowseView(View):
             q_lower = q.lower()
 
             def _matches_q(item):
-                return q_lower in str(item.entity_version.metadata).lower()
+                if item.is_status_only:
+                    return q_lower in (item.entity.name or '').lower()
+                return q_lower in str(item.live_metadata).lower()
         else:
             def _matches_q(item):
                 return True
@@ -118,7 +93,7 @@ class CatalogBrowseView(View):
         def _matches_facets(item):
             if selected_kinds and item.entity.kind not in selected_kinds:
                 return False
-            if selected_types and item.entity_version.metadata.get('type') not in selected_types:
+            if selected_types and item.meta.get('type') not in selected_types:
                 return False
             return True
 
@@ -187,5 +162,4 @@ class CatalogBrowseView(View):
             'right_sidebar_hidden': True,
             'left_sidebar_hidden': is_public_view,
             'is_public_view': is_public_view,
-            'curation_status_by_item_id': curation_status_by_item_id,
         })

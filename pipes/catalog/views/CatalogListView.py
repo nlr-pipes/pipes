@@ -1,8 +1,9 @@
-from django.db.models import Count, F, Q
+from django.db.models import Count
 from django.views.generic import TemplateView
 
-from pipes.catalog.models import CatalogCurationItem
 from pipes.catalog.helpers.utils import get_visible_catalogs
+from pipes.catalog.helpers.visibility import live_items
+from pipes.catalog.models import CatalogItem
 
 
 class CatalogListView(TemplateView):
@@ -20,42 +21,30 @@ class CatalogListView(TemplateView):
 
         q = self.request.GET.get('q', '').strip()
 
-        base_qs = get_visible_catalogs(user)
+        catalogs = list(
+            get_visible_catalogs(user)
+            .annotate(total_groups=Count('groups', distinct=True))
+            .select_related('created_by')
+        )
+
+        # One grouped query for every catalog's live-item count (live copies only, ADR 0029 §10).
+        live_pks = live_items(user).values('pk')
+        counts = dict(
+            CatalogItem.objects.filter(pk__in=live_pks)
+            .values_list('catalog_id').annotate(n=Count('pk')).order_by()
+        )
         if is_public_view:
-            # An anonymous visitor can only ever see curated-AND-approved_public
-            # items (ADR 0023/0025) — the stats shown alongside each catalog
-            # must reflect that, not every item/group ever added to it
-            # (drafts, uncurated items, and curated-but-not-yet-approved items
-            # are invisible to this viewer and must not inflate the count).
-            # approved_public is global to the item (CatalogItem.approved_public,
-            # not per-catalog), but curation status still is, so the status half
-            # of this filter must stay scoped to *this* catalog specifically —
-            # an item can belong to (and be curated differently in) more than
-            # one catalog.
-            approved_public_filter = Q(
-                items__curation_entries__catalog=F('pk'),
-                items__curation_entries__status=CatalogCurationItem.Status.CURATED,
-                items__approved_public=True,
-            )
-            approved_public_group_filter = Q(
-                groups__items__curation_entries__catalog=F('pk'),
-                groups__items__curation_entries__status=CatalogCurationItem.Status.CURATED,
-                groups__items__approved_public=True,
-            )
-            catalogs = list(
-                base_qs
-                .annotate(
-                    total_items=Count('items', filter=approved_public_filter, distinct=True),
-                    total_groups=Count('groups', filter=approved_public_group_filter, distinct=True),
-                )
-                .select_related('created_by')
-            )
-        else:
-            catalogs = list(
-                base_qs
-                .annotate(total_items=Count('items', distinct=True), total_groups=Count('groups', distinct=True))
-                .select_related('created_by')
-            )
+            # An anonymous visitor only sees groups that hold a visible live item.
+            group_counts = {}
+            for catalog_id, group_id in (
+                CatalogItem.objects.filter(pk__in=live_pks, group__isnull=False)
+                .values_list('catalog_id', 'group_id').distinct()
+            ):
+                group_counts[catalog_id] = group_counts.get(catalog_id, 0) + 1
+        for catalog in catalogs:
+            catalog.total_items = counts.get(catalog.pk, 0)
+            if is_public_view:
+                catalog.total_groups = group_counts.get(catalog.pk, 0)
 
         if q:
             q_lower = q.lower()

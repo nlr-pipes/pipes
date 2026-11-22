@@ -213,24 +213,17 @@
         </thead>
         <tbody>
           {% for item in gd.items %}
-          {% with meta=item.entity_version.metadata %}
+          {% with meta=item.meta %}
           {% with type_val=meta.type|default:"" %}
           <tr>
             <td class="k-col-shrink">
               <div class="k-name-cell">
                 <a class="k-name-text" href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}">
-                  {{ meta.display_name|default:meta.name }}
+                  {{ item.display_name }}
                 </a>
-                {% if is_admin %}
-                  {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
-                  {% if item_status == 'curated' %}
-                    <span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
-                  {% elif item_status == 'in_curation' %}
-                    <span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
-                  {% else %}
-                    <span class="badge bg-secondary" style="font-size:0.6rem;">Uncurated</span>
-                  {% endif %}
-                  {% endwith %}
+                {% if not is_public_view %}
+                  <span class="badge-pill {{ item.status|status_badge_class }}">{{ item.status|status_label }}</span>
+                  {% if item.is_status_only %}<span class="badge bg-light text-muted border" style="font-size:0.6rem;">Status only</span>{% endif %}
                 {% endif %}
               </div>
             </td>
@@ -261,7 +254,7 @@
     {% else %}
     <div class="catalog-card-grid">
       {% for item in gd.items %}
-      {% with meta=item.entity_version.metadata %}
+      {% with meta=item.meta %}
       {% with type_val=meta.type|default:"" %}
       <a href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}"
          class="catalog-model-card"
@@ -270,7 +263,7 @@
           <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %}"></i>
         </div>
         <div>
-          <div class="catalog-card-name">{{ meta.display_name|default:meta.name }}</div>
+          <div class="catalog-card-name">{{ item.display_name }}</div>
           <span class="badge mt-1" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
             {{ item|item_kind_label }}
           </span>
@@ -287,18 +280,11 @@
         {% if meta.description %}
           <div class="catalog-card-description">{{ meta.description|to_display_text|truncatechars:100 }}</div>
         {% endif %}
-        {% if is_admin %}
+        {% if not is_public_view %}
           <div class="catalog-card-status-divider">
             <div class="catalog-card-status-row">
-              {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
-              {% if item_status == 'curated' %}
-                <span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
-              {% elif item_status == 'in_curation' %}
-                <span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
-              {% else %}
-                <span class="badge bg-secondary" style="font-size:0.6rem;">Uncurated</span>
-              {% endif %}
-              {% endwith %}
+              <span class="badge-pill {{ item.status|status_badge_class }}">{{ item.status|status_label }}</span>
+                  {% if item.is_status_only %}<span class="badge bg-light text-muted border" style="font-size:0.6rem;">Status only</span>{% endif %}
               {% if item.approved_public %}
                 <span class="badge" style="font-size:0.6rem;background-color:#8E44AD;">Approved for Public</span>
               {% endif %}
@@ -338,24 +324,17 @@
         </thead>
         <tbody>
           {% for item in ungrouped_items %}
-          {% with meta=item.entity_version.metadata %}
+          {% with meta=item.meta %}
           {% with type_val=meta.type|default:"" %}
           <tr>
             <td class="k-col-shrink">
               <div class="k-name-cell">
                 <a class="k-name-text" href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}">
-                  {{ meta.display_name|default:meta.name }}
+                  {{ item.display_name }}
                 </a>
-                {% if is_admin %}
-                  {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
-                  {% if item_status == 'curated' %}
-                    <span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
-                  {% elif item_status == 'in_curation' %}
-                    <span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
-                  {% else %}
-                    <span class="badge bg-secondary" style="font-size:0.6rem;">Uncurated</span>
-                  {% endif %}
-                  {% endwith %}
+                {% if not is_public_view %}
+                  <span class="badge-pill {{ item.status|status_badge_class }}">{{ item.status|status_label }}</span>
+                  {% if item.is_status_only %}<span class="badge bg-light text-muted border" style="font-size:0.6rem;">Status only</span>{% endif %}
                 {% endif %}
               </div>
             </td>
@@ -386,7 +365,7 @@
     {% else %}
     <div class="catalog-card-grid">
       {% for item in ungrouped_items %}
-      {% with meta=item.entity_version.metadata %}
+      {% with meta=item.meta %}
       {% with type_val=meta.type|default:"" %}
       <a href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}"
          class="catalog-model-card"
@@ -395,7 +374,7 @@
           <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %}"></i>
         </div>
         <div>
-          <div class="catalog-card-name">{{ meta.display_name|default:meta.name }}</div>
+          <div class="catalog-card-name">{{ item.display_name }}</div>
           <span class="badge mt-1" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
             {{ item|item_kind_label }}
           </span>
@@ -412,18 +391,11 @@
         {% if meta.description %}
           <div class="catalog-card-description">{{ meta.description|to_display_text|truncatechars:100 }}</div>
         {% endif %}
-        {% if is_admin %}
+        {% if not is_public_view %}
           <div class="catalog-card-status-divider">
             <div class="catalog-card-status-row">
-              {% with item_status=curation_status_by_item_id|dict_get:item.pk %}
-              {% if item_status == 'curated' %}
-                <span class="badge" style="font-size:0.6rem;background-color:#7DA544;">Curated</span>
-              {% elif item_status == 'in_curation' %}
-                <span class="badge" style="font-size:0.6rem;background-color:#0079C2;">In Curation</span>
-              {% else %}
-                <span class="badge bg-secondary" style="font-size:0.6rem;">Uncurated</span>
-              {% endif %}
-              {% endwith %}
+              <span class="badge-pill {{ item.status|status_badge_class }}">{{ item.status|status_label }}</span>
+                  {% if item.is_status_only %}<span class="badge bg-light text-muted border" style="font-size:0.6rem;">Status only</span>{% endif %}
               {% if item.approved_public %}
                 <span class="badge" style="font-size:0.6rem;background-color:#8E44AD;">Approved for Public</span>
               {% endif %}
