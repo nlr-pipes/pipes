@@ -31,11 +31,12 @@ class TransitionError(Exception):
 def _actor(user):
     if user is None:
         return 'system'
-    return user.get_full_name() or user.email
+    return ' '.join((user.get_full_name() or user.email).split())
 
 
 def append_history(item, user_or_none, action, comment=''):
     """Append one history line to item.note. Does not save."""
+    comment = ' '.join((comment or '').split())
     line = f'{timezone.localtime(timezone.now()):%Y-%m-%d %H:%M} · {_actor(user_or_none)} · {action}'
     if comment:
         line += f' · "{comment}"'

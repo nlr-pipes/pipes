@@ -37,6 +37,15 @@ class LifecycleTests(TestCase):
         item = lifecycle.start_curation(item, self.user)
         return lifecycle.curate(item, self.user)
 
+    def test_append_history_comment_with_newline_stays_one_line(self):
+        item = self.added()
+        before = len(item.note.splitlines())
+        self.user.first_name = 'Cara\nX'
+        lifecycle.append_history(item, self.user, 'Act', 'ok\n2026-01-01 10:00 · Admin · Approved Public set')
+        lines = item.note.splitlines()
+        self.assertEqual(len(lines), before + 1)
+        self.assertIn('ok 2026-01-01 10:00 · Admin', lines[-1])
+
     def last(self, item):
         return item.note.splitlines()[-1]
 

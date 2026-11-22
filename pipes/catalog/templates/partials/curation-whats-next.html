@@ -11,7 +11,7 @@
     {% if blocked %}
     <div class="d-flex flex-wrap gap-2">
       {% for b in blocked %}
-      <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="{{ b.reason }}">{{ b.label }}: {{ b.reason|lower }}</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="{{ b.reason }}">{{ b.label }}: {{ b.reason }}</button>
       {% endfor %}
     </div>
     {% endif %}

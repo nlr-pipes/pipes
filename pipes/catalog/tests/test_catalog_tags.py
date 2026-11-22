@@ -87,7 +87,14 @@ class CurationPartialsTests(TestCase):
         self.assertIn('Cora Tor', html)
         html = render_to_string('partials/curation-whats-next.html', ctx)
         self.assertIn("What's next", html)
-        self.assertIn('Approve Public', html)
+        self.assertIn('Approve Public: Requires Version Curated', html)
         html = render_to_string('partials/curation-history.html', ctx)
         self.assertIn('Curation Required → In Curation', html)
         self.assertNotIn('<form', html)
+
+    def test_history_partial_shows_multiline_comment_on_one_line(self):
+        lifecycle.append_history(
+            self.item, self.curator, 'Note', 'ok\n2026-01-01 10:00 · Admin · Approved Public set')
+        html = render_to_string('partials/curation-history.html', {'item': self.item})
+        self.assertEqual(html.count('<li>'), 1)
+        self.assertIn('ok 2026-01-01 10:00', html)
