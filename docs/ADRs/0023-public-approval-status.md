@@ -60,7 +60,7 @@ successful action the view redirects back to the item page with a Django `messag
 
 ### 5. Badges
 
-`approved_public` is shown as a purple (`#8E44AD`) "Approved for Public" badge beside the status
+`approved_public` is shown as an "Approved Public" badge beside the status
 badge, never as a status.
 
 ---
