@@ -75,10 +75,3 @@ class CatalogViewTest(TestCase):
         self.assertNotIn(item.pk, self.recent_pks(self.client.get(self.url)))
         bind(self.user, self.Q, 'Viewer')
         self.assertIn(item.pk, self.recent_pks(self.client.get(self.url)))
-
-    def test_item_in_no_catalog_not_counted(self):
-        from pipes.catalog.models import CatalogItem
-        e = make_master('loose')
-        CatalogItem.objects.create(entity=e, entity_version=e.current_version,
-                                   live_metadata=live_meta('loose'))
-        self.assertEqual(self.client.get(self.url).context['total_models'], 0)

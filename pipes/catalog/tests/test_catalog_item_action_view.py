@@ -115,7 +115,8 @@ class PermissionTests(ActionBase):
         grouped = make_catalog_item(
             self.catalog, make_master('m2', owner=self.admin),
             group=make_group(self.catalog, 'A'))
-        self.assertEqual(self.post(self.item(), 'start', user=ug, **self.form(self.item())).status_code, 302)
+        ungrouped = self.item()
+        self.assertEqual(self.post(ungrouped, 'start', user=ug, **self.form(ungrouped)).status_code, 302)
         self.assertEqual(self.post(grouped, 'start', user=ug, **self.form(grouped)).status_code, 403)
 
     def test_superuser_allowed(self):

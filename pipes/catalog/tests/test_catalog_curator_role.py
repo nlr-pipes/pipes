@@ -9,9 +9,10 @@ from django.urls import reverse
 from pipes.access.models import (
     AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding,
 )
-from pipes.catalog.models import Catalog, CatalogCurationItem, CatalogGroup, CatalogItem
+from pipes.catalog.models import Catalog, CatalogGroup
 from pipes.catalog.helpers.utils import user_can_curate, user_can_curate_any_scope, user_can_curate_group
-from pipes.domain.models import Entity, EntityVersion
+from pipes.catalog.tests import factories
+from pipes.domain.models import Entity
 
 
 def make_role(name, level):
@@ -40,12 +41,6 @@ def bind_group_to_catalog(group, catalog):
 def bind_group_to_catalog_group(group, catalog_group):
     ct = ContentType.objects.get_for_model(CatalogGroup)
     GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=catalog_group.pk)
-
-
-def make_catalog_item(name, kind='catalog_model', user=None):
-    e = Entity.objects.create(family='default', kind=kind, name=name, created_by=user)
-    ev = EntityVersion.objects.create(entity=e, version=1, is_current=True, metadata={'name': name})
-    return CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user)
 
 
 class UserCanCurateTest(TestCase):
@@ -93,8 +88,7 @@ class UserCanCurateTest(TestCase):
         self.assertFalse(user_can_curate(self.user, self.other_catalog))
 
     def test_entity_level_admin_does_not_grant_curation(self):
-        item = make_catalog_item('m1', user=self.user)
-        self.catalog.items.add(item)
+        item = factories.make_catalog_item(self.catalog, factories.make_master('m1'))
         admin_role = AccessRole.objects.get(name='Admin')
         ct_entity = ContentType.objects.get_for_model(Entity)
         UserResourceBinding.objects.create(
