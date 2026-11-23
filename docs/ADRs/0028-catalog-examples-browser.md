@@ -1,7 +1,7 @@
 # ADR 0028 — Catalog Examples Browser
 
 **Date:** 2026-11-18
-**Updated:** 2026-11-18
+**Updated:** 2026-11-18, 2026-11-22
 **Status:** Accepted
 
 ---
@@ -107,63 +107,41 @@ every standalone dataset. `ExampleDatasetSchema` is a strict superset of
 `CatalogDatasetSchema` (adds optional fields only), so its use as `examples`' item type
 is backward compatible with every already-submitted example.
 
-### 5. `CatalogExamplesView` visibility: Inventory-style binding visibility, scoped post-hoc to one catalog
+### 5. `CatalogExamplesView` visibility: live copies in this catalog
 
 `CatalogExamplesView` (`GET /catalogs/<pk>/examples/`, `catalog_examples`) resolves its
 catalog via `get_visible_catalogs(request.user)` — the same gate `CatalogBrowseView`
-uses — and 404s if the catalog isn't visible. It resolves the `catalog_model` items it
-walks via `get_visible_catalog_items(user, 'catalog_model', curated_only=False,
-require_binding_for_uncurated=True, require_approved_public=is_public_view)` — the same
-Inventory-visibility semantics introduced by ADR 0026 (any RBAC-bound member sees every
-item regardless of curation status; an uncurated item in a merely-public catalog stays
-hidden without an actual binding). Because `get_visible_catalog_items` does not accept a
-`catalog=` argument when `require_binding_for_uncurated=True` (that flag is deliberately
-catalog-agnostic), the view narrows the resulting queryset to this one catalog
-afterward by filtering on `catalogs=catalog`.
+uses — and 404s if the catalog isn't visible. It walks the `catalog_model` copies returned by
+`live_items(user, 'catalog_model', catalog=catalog)`
+(`pipes/catalog/helpers/visibility.py`, ADR 0029 §8, §10): this catalog's own non-archived
+copies that have a live version, and for an anonymous viewer only `approved_public` copies in a
+public catalog. Only `live_metadata` is walked, so pending content, archived rows and
+status-only rows never contribute examples, and an item that is curated only in another catalog
+never appears on this page.
 
-That call's "curated" half is itself catalog-agnostic ("curated in *some* catalog the
-item belongs to"), which is acceptable for `CatalogModelListView`'s Inventory section (no
-catalog in scope there) but not for a page scoped to one catalog. The view therefore
-applies a per-item inclusion check matching `CatalogBrowseView`'s per-catalog curation
-rule: an item contributes rows only if the viewer is RBAC-bound to it (superuser, or
-`get_user_role_on_catalog_item(user, item)` is not `None` — Inventory semantics, every
-item regardless of curation status), or it is curated in *this* catalog
-(`CatalogCurationItem(catalog=catalog, status='curated')`) and, for an anonymous viewer,
-also `approved_public`. An item curated in catalog A but merely an uncurated member of
-public catalog B never shows its examples on B's page to an unbound viewer. The same
-`role` lookup also feeds `detail_viewable` below.
-
-Each row additionally carries a `detail_viewable` flag, computed per row to exactly
-mirror `CatalogModelDetailView`'s own access check for the current user — the same guard
-ADR 0026 added to the Inventory table for the identical reason. The template links a
-row's Model column through `CatalogModelDetailView` only when `detail_viewable` is true;
-otherwise it renders plain text, so this page never produces a 404 by linking somewhere
-the viewer cannot actually reach.
+Each row carries `detail_viewable`, which is always `True` here: every row comes from a live copy
+the viewer can already open, so the Model column always links to the item page
+(`mycatalog_model_detail`).
 
 ### 6. Anonymous access: `private`/`NDA` describe the dataset, not a metadata-access restriction
 
-`CatalogExamplesView` is anonymous-reachable, the same as `CatalogBrowseView`. For an
-anonymous visitor, `require_approved_public=True` on the `get_visible_catalog_items` call
-plus the per-catalog inclusion check in §5 restrict the underlying model set to items
-curated in *this* public catalog and `approved_public` — the same rule `CatalogBrowseView`
-already applies. Beyond that single gate,
-there is no extra restriction tied to an individual example's `private`/`NDA` flags:
-those fields describe whether the *described dataset itself* is private or requires an
-NDA to obtain, not whether its metadata is restricted from view. If the owning model is
-approved for public viewing, all of its examples — private or NDA-flagged ones included —
-are fully visible and searchable to everyone, exactly as any other field on that model's
-detail page already is today.
+`CatalogExamplesView` is anonymous-reachable, the same as `CatalogBrowseView`. For an anonymous
+visitor, `live_items` restricts the underlying model set to `approved_public` live copies in this
+public catalog. Beyond that single gate there is no extra restriction tied to an individual
+example's `private`/`NDA` flags: those fields describe whether the *described dataset itself* is
+private or requires an NDA to obtain, not whether its metadata is restricted from view. If the
+owning model copy is approved for public viewing, all of its examples — private or NDA-flagged
+ones included — are fully visible and searchable to everyone.
 
 ### 7. Non-goals
 
 This feature adds no new DB model or migration — examples are extracted live from
-`EntityVersion.metadata` on each request, the same in-Python, request-time approach
+`CatalogItem.live_metadata` on each request, the same in-Python, request-time approach
 `CatalogModelListView`/`CatalogBrowseView` already use for filtering; a precomputed index
 table would scale better but introduces sync-staleness risk not justified at today's
 catalog sizes. There is no example detail page — an example is nested metadata on a
-model, not a first-class entity, so a row links back to the owning model's existing
-detail page, and editing continues to go through the existing schema-driven
-`CatalogItemEditView` form on that model. There is no pagination in this first version,
+model, not a first-class entity, so a row links back to the owning model's item page, and
+editing goes through the master edit page and the curation workflow (ADR 0029). There is no pagination in this first version,
 consistent with the existing `CatalogModelListView`/`CatalogBrowseView` pages, which also
 do not paginate; this is revisited only if performance proves this to be a problem in
 practice.
@@ -191,7 +169,5 @@ practice.
 - The default family's catalogs show an empty Examples page, since `DefaultValidator`
   declares no `COLLECTION_VIEW_EXTRACTORS` entry for `catalog_data_examples` — no
   special-casing of "IFAC only" is needed anywhere in `CatalogExamplesView` itself.
-- Visibility for this page reuses, rather than introduces, RBAC semantics: the same
-  `get_visible_catalog_items`/`get_visible_catalogs` calls and `detail_viewable` guard
-  pattern established by ADR 0025/0026 govern who sees which rows and which rows link to
-  a model's detail page.
+- Visibility for this page reuses, rather than introduces, RBAC semantics: the
+  `live_items`/`get_visible_catalogs` helpers govern who sees which rows (ADR 0025, ADR 0029 §8).

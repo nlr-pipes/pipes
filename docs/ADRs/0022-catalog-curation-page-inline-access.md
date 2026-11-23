@@ -1,7 +1,7 @@
 # ADR 0022 — Inline Per-Section Access Area on the Catalog Manage Page, and the Ungrouped Binding Scope
 
 **Date:** 2026-11-01
-**Updated:** 2026-11-01, 2026-11-02, 2026-11-09, 2026-11-10
+**Updated:** 2026-11-01, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22
 **Status:** Accepted
 
 ---
@@ -174,9 +174,8 @@ and "an existing scope row with no bindings" render identically.
 bound, via `GroupResourceBinding`, to this catalog's `CatalogUngroupedScope` row. If no
 such row exists, nobody is scoped-Ungrouped curator — there is nothing bound yet.
 `user_can_curate_any_scope` ORs this in as a third alternative alongside catalog-wide and
-per-`CatalogGroup`. `CatalogItemCurateView._can_curate_item` gains the matching branch
-back: an item that belongs to no `CatalogGroup` within this catalog is curatable by a
-catalog-wide Curator **or** an Ungrouped-scope Curator (previously catalog-wide only).
+per-`CatalogGroup`. `user_can_curate_item` includes the matching branch: an item with no group is curatable by a
+catalog-wide Curator **or** an Ungrouped-scope Curator.
 
 Four views, siblings of the existing `CatalogGroupAccessGroupAddView`/`RevokeView` +
 `CatalogGroupCollaboratorCreateView`/`MemberView` pattern, manage this scope's bindings,
@@ -242,42 +241,19 @@ last-admin check (§5). The Ungrouped scope is, in other words, now a third peer
 `Catalog` and `CatalogGroup` in every mechanism ADR 0021 built — not a special case bolted
 back on with the old name-matching approach.
 
-### 6. A section-scoped curator must see their own section's uncurated items
+### 6. A section-scoped curator sees their own section's in-progress items
 
-`CatalogDetailView` resolves who can curate which section; `CatalogDetailView` and
-`CatalogBrowseView`, which render the same catalog's items in their "Grouped
-Items"/"Ungrouped Items" lists, also resolve item visibility per section — rather than one
-catalog-wide `status=CURATED`-only filter (an `is_admin`-gated bypass, Admin sees
-everything, anyone else sees only curated items, regardless of which section an uncurated
-item sits in), a curator scoped to exactly one `CatalogGroup` sees that group's uncurated
-items directly on the Manage page, which a curator reasonably lands on first and which
-links to the curate action.
+Per-section item visibility on the Manage page and Browse is specified in ADR 0029 §8–§10. A
+curator scoped to one `CatalogGroup` (or the ungrouped scope) sees that section's pending content
+and archived items, and sees other sections' in-progress items as status only. Admins see every
+section for oversight. Per-section curate gating uses `user_can_curate_group` /
+`user_can_curate_ungrouped` and, per item, `user_can_curate_item`.
 
-Both views resolve visibility **per section**: `is_catalog_wide_curator` — on its own just
-a catalog-wide `user_can_curate` grant, deliberately **not** admin-inclusive (admin
-inclusion lives separately in `is_curator = is_admin or is_catalog_wide_curator or
-user_can_curate_any_scope(...)`, so the Curate button and other curator-only affordances
-reflect a genuine Curator grant rather than every Admin) — sees every item regardless of
-status, same as before, since every call site that uses it for item-visibility purposes
-(`can_curate`, `group_can_see_uncurated`, `ungrouped_can_curate`) is itself OR'd against
-`is_admin` separately; for each `CatalogGroup`, `group_can_see_uncurated` is
-`is_catalog_wide_curator or user_can_curate_group(user, group)` — a group-scoped curator
-sees their own group's items regardless of status, but another group's items only if
-curated; the Ungrouped section applies the same pattern via `user_can_curate_ungrouped`.
-This mirrors `CatalogDetailView`'s own per-section `can_curate` gating, just applied to
-item visibility instead of to whether the section's access area is shown.
+### 7. Item pages admit a Curator
 
-### 7. Item detail pages admit a Curator, not only Admin, to an uncurated item
-
-`CatalogModelDetailView`/`CatalogDatasetDetailView` fall back, when an item isn't in the
-curated set, to a second lookup (`curated_only=False`) gated on `role.level >= 5`
-(Admin) — the item-level role `get_user_role_on_catalog_item()` resolves. Curator sits at
-level 4 (ADR 0020 §1), below that gate, so a group-scoped or catalog-wide Curator reviewing
-an item they are specifically there to curate got a 404 on the item they'd just clicked
-through to from the Manage page or a detail/browse page per §6 above. The gate is now
-`role.level >= 4`, admitting Curator as well as Admin; `ctx['is_admin']` on these views is
-unaffected — it stays a strict `role.level >= 5` check, so a Curator viewing this page sees
-it exactly as before (no Admin-only controls), just without the 404.
+`CatalogItemDetailView` admits an item's Curators (via `user_can_curate_item`) and catalog Admins to
+the pending content of an in-progress item (ADR 0029 §8). `ctx['is_admin']` stays a strict
+`role.level >= 5` check, so a Curator sees no Admin-only controls.
 
 ---
 
@@ -286,9 +262,9 @@ it exactly as before (no Admin-only controls), just without the 404.
 - New model `CatalogUngroupedScope` (migration `0007_catalogungroupedscope.py`), a plain
   `OneToOneField` to `Catalog` with no other fields, created lazily via `get_or_create`
   from the four new access views only — never from `CatalogDetailView.get()`.
-- New permission check `pipes.catalog.utils.user_can_curate_ungrouped`; `user_can_curate_any_scope`
-  gains it as a third OR branch; `CatalogItemCurateView._can_curate_item` gains the matching
-  ungrouped branch back for an item in no `CatalogGroup`.
+- New permission check `pipes.catalog.helpers.utils.user_can_curate_ungrouped`; `user_can_curate_any_scope`
+  gains it as a third OR branch; `user_can_curate_item` includes the matching ungrouped
+  branch for an item with no group.
 - New views `CatalogUngroupedAccessGroupAddView`, `CatalogUngroupedAccessGroupRevokeView`,
   `CatalogUngroupedCollaboratorCreateView`, `CatalogUngroupedCollaboratorMemberView`, and
   their 6 URL patterns (`catalog_ungrouped_access_group_add`,
@@ -331,14 +307,11 @@ it exactly as before (no Admin-only controls), just without the 404.
   button or modal; each section, including the catalog-wide one, includes
   `curation-section-access.html` directly, with mutation controls admin-gated and the
   roster itself always visible to any viewer who reaches that section (§1a).
-- `CatalogDetailView` and `CatalogBrowseView` (§6) resolve item visibility per section —
-  `is_catalog_wide_curator` sees every item; a `CatalogGroup`- or Ungrouped-scoped curator
-  sees their own section's items regardless of curation status, but any other section's
-  items only once curated — rather than one catalog-wide `status=CURATED` filter gated only
-  on `is_admin`.
-- `CatalogModelDetailView`/`CatalogDatasetDetailView` (§7) admit `role.level >= 4`
-  (Curator or Admin) to view an item outside the curated set, not only `role.level >= 5`
-  (Admin); `is_admin` context remains a strict Admin-only check.
+- `CatalogDetailView` and `CatalogBrowseView` (§6) resolve item visibility per section under
+  ADR 0029 §8: a section-scoped curator sees their own section's pending content, and other
+  sections' in-progress items as status only.
+- `CatalogItemDetailView` (§7) admits an item's Curators (`user_can_curate_item`) and catalog
+  Admins to pending content; `is_admin` context remains a strict Admin-only check.
 - ADR 0020 §2b/§6 and ADR 0021 §1/§2's statements that the ungrouped scope is permanently
   dropped describe their own time accurately and are not edited; this ADR is the current,
   authoritative record of the scope's (re)existence and shape.

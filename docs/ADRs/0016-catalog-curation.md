@@ -1,8 +1,8 @@
 # ADR 0016 — Catalog Curation Lifecycle
 
 **Date:** 2026-07-24
-**Updated:** 2026-07-27, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-09
-**Status:** Accepted (status storage, visibility, and the edit view are superseded by ADR 0020 — see note below each affected section)
+**Updated:** 2026-07-27, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-09, 2026-11-22
+**Status:** Accepted. Status values, storage, visibility and the edit surfaces are specified by ADR 0029; the schema-driven metadata form (§4) is current.
 
 ---
 
@@ -10,18 +10,15 @@
 
 Catalog items are created via the config intake flow (ADR 0005, ADR 0012): a user submits a
 TOML/JSON/YAML config file containing `[[catalog_models]]` or `[[catalog_datasets]]` blocks, and
-`_ingest_catalog_items()` creates `Entity` + `EntityVersion` + `CatalogItem` rows atomically.
+`_ingest_catalog_items()` creates `Entity` + `EntityVersion` masters atomically (ADR 0029 §4).
 The submitter is often not a catalog curator — they may be a modeler or data producer who knows
 their tool or dataset but lacks the curation context to write a complete, accurate, and
 standardized catalog entry.
 
-There is no intermediate step between submission and public visibility. An item submitted via
-config is immediately visible to everyone with access to any containing `Catalog`. This means
-incomplete, inconsistently formatted, or inaccurate metadata goes live with no review.
-
-PIPES needs a curation lifecycle: a mechanism for catalog admins to review submitted items, enrich
-or correct their metadata, and explicitly mark them ready for public display. Items not yet curated
-must be hidden from non-admin users.
+Incomplete, inconsistently formatted, or inaccurate metadata must not go live without review.
+PIPES has a curation lifecycle: catalog curators review an item's pending copy in a catalog,
+enrich or correct its metadata, and release it. Until a version is curated, viewers see no live
+copy of it.
 
 ---
 
@@ -29,94 +26,53 @@ must be hidden from non-admin users.
 
 ### 1. Curation Status
 
-`CatalogItem` carries no curation status of its own. The authoritative curation status
-lives entirely on a separate model, `CatalogCurationItem`, keyed on `(catalog, item)` —
-curation is per-catalog, not a single global value on the item. See **ADR 0020** for the
-full model definition and rationale; a `CatalogCurationItem` row is created automatically,
-defaulting to `uncurated`, when an item is added to a catalog.
+Curation status is stored on each per-catalog `CatalogItem` row (`CatalogItem.status`). The
+values, transitions, and the live/pending copies are specified in **ADR 0029 §1–§3**:
 
 | Value | Label | Meaning |
 |-------|-------|---------|
-| `uncurated` | Uncurated | Default when an item is added to a catalog — not yet reviewed |
-| `in_curation` | In Curation | Curator has begun reviewing |
-| `curated` | Curated | Approved and visible to all eligible users, in this catalog |
+| `curation_required` | Curation Required | Added to the catalog; not yet picked up |
+| `in_curation` | In Curation | A Curator is reviewing the pending copy |
+| `version_curated` | Version Curated | The pending copy was released as the live copy |
 
-**No status on `Entity` or `EntityVersion`.** The curation lifecycle is catalog-specific
-(the same entity's `CatalogItem` can appear in multiple catalogs with different curation
-states), so status belongs on `CatalogCurationItem`, not the generic domain layer.
+There is no status on `Entity` or `EntityVersion`. The master's displayed status is always
+Version Initialized, derived from the kind.
 
-**Rejection is implicit.** Items not advanced to `curated` remain `uncurated` or `in_curation`
-and are invisible to non-admin users. There is no explicit `rejected` state — a declined item is
-simply left in `uncurated` and the submitter can re-submit a corrected config.
-
----
-
-### 2. `EntityVersion.metadata` Mutability
-
-During curation, an admin may correct or enrich the item's metadata fields (name, description,
-type, format, etc.). These edits update `EntityVersion.metadata` in place via `save()`. No new
-`EntityVersion` row is created — curation is an enrichment step, not a new publication event.
-The `version` counter and `is_current` flag are unchanged.
-
-A curator who needs a full re-publication (e.g. the submitter re-submits a corrected config)
-creates a new `CatalogItem` pointing to a new `EntityVersion` via the normal config intake flow.
+**Rejection is implicit.** A version that won't be approved stays where it is, its pending
+changes are discarded, or a catalog Admin removes the item (ADR 0029 §3, §5). There is no
+`rejected` state.
 
 ---
 
-### 3. Visibility Filter
+### 2. Metadata Mutability
 
-`get_visible_catalog_items(user, kind, curated_only=True, catalog=None)` in
-`pipes/catalog/utils.py` filters to curated items entirely via `CatalogCurationItem` —
-see ADR 0020 §3-4 for the per-catalog join, the `catalog=` parameter, and the visibility
-rule for an item that belongs to no catalog at all. When `curated_only=False`, all
-statuses pass through — used exclusively by admin views.
-
-Each calling view computes `is_admin` locally (as it does today) and passes
-`curated_only=not is_admin`. This keeps admin-check logic in the view layer.
-
-**`CatalogView` (landing page) always passes `curated_only=True`** regardless of user — the
-public landing page shows only curated items even to superusers.
-
-**`CatalogBrowseView`** filters `CatalogGroup.items` and `Catalog.items` against that
-catalog's own `CatalogCurationItem` rows, applying the same `is_admin` logic.
+The master's `EntityVersion.metadata` is edited in place by the entity's owners; no new
+`EntityVersion` row is created and the `version` counter and `is_current` flag are unchanged. A
+catalog's pending copy is edited in place on the catalog item page by a Curator. The live copy
+changes only when the pending copy is released (ADR 0029 §2–§4).
 
 ---
 
-### 4. Metadata Edit Page
+### 3. Visibility
 
-`CatalogItemEditView` at:
+Visibility rules are in ADR 0029 §8 and `pipes/catalog/helpers/visibility.py`.
 
-```
-GET/POST  /catalog/models/<pk>/edit/    → catalog_model_edit
-GET/POST  /catalog/datasets/<pk>/edit/  → catalog_dataset_edit
-```
+---
 
-The `kind` is passed as a URL extra-kwargs dict (`{'kind': 'catalog_model'}`) so a single view
-class handles both item types.
+### 4. Schema-Driven Metadata Form
 
-**This view is metadata-only — it does not touch curation status.** Editing
-`EntityVersion.metadata` is catalog-agnostic (an entity's metadata is the same regardless
-of which catalogs reference it), so it stays entity-scoped here. Curation status is
-per-catalog and is changed through a separate, catalog-scoped view,
-`CatalogItemCurateView` (see ADR 0020 §5), reached from the catalog's own Manage page
-rather than from this one.
-
-**Access:** `LoginRequiredMixin` + 403 if the user's role on the item is below Admin
-(level 5 — see ADR 0020 §1). The view resolves the item with `curated_only=False` so
-admins can open items that aren't yet curated.
-
-**GET:** Renders `catalog-item-edit.html` with the current `EntityVersion.metadata`
-pre-populated into form fields.
-
-**POST:** Updates `entity_version.metadata` in place; redirects to the item detail page.
+Two surfaces use the same form and validation: the master edit page
+(`CatalogMasterEditView`, `mycatalog_model_master_edit` / `mycatalog_dataset_master_edit`, for
+`Entity`-bound Editor+ users) and the pending-copy form on the catalog item page
+(`CatalogItemActionView`, `catalog_item_action`, for Curators). Both go through
+`apply_and_validate_metadata` in `pipes/catalog/helpers/metadata_submission.py`.
 
 **Schema-driven, not a hand-typed field list per kind.** The editable field set is derived at
 request time from whichever Pydantic schema class validates this item's kind for its own family
 (`get_catalog_schema_class(family, kind)` — the same resolution the detail page uses, ADR 0012
 §3-4) via `build_metadata_form_fields(meta, schema_class)` in
-`pipes/family/common/metadata_form.py`. A field added to any family's catalog schema becomes
-editable automatically; nothing in `CatalogItemEditView` or `catalog-item-edit.html` is keyed on
-a field name. Recursion rule:
+`pipes/family/helpers/metadata_form.py`. A field added to any family's catalog schema becomes
+editable automatically; nothing in the form views or templates is keyed on a field name. Recursion rule:
 - Every scalar field (str/int/float/bool) and every list of scalars is editable — widget chosen
   from the field's declared type (checkbox for `bool`, including an `Optional[bool]` union;
   number for `int`/`float`, including `Optional`; a one-item-per-line textarea for a list; a long
@@ -162,8 +118,7 @@ a field name. Recursion rule:
   found — same unbounded, `visited`-guarded recursion as a single nested model. Each existing
   item is one row of child field descriptors, with an Add Row control and a client-side-cloned
   blank-row `<template>` (`pipes/catalog/templates/partials/metadata-form-field.html`,
-  `pipes/catalog/static/js/metadata-form.js`, vanilla JS event-delegation + `cloneNode`, same
-  convention as the catalog detail page's item-picker in `catalog-detail.html`). Rows are keyed
+  `pipes/catalog/static/js/metadata-form.js`, vanilla JS event-delegation + `cloneNode`). Rows are keyed
   `<field>.<index>.<subfield>` (e.g. `teams.0.organization`, `requirements.spatial.0.extent`);
   each row carries a `<field>.<index>.__row__` marker and the field itself carries a
   `<field>.__present__` marker, so the server can tell "zero rows submitted" apart from "field
@@ -186,89 +141,48 @@ a field name. Recursion rule:
   it's list-shaped it's editable as a one-paragraph-per-line textarea like any other list field,
   not specially disabled.
 
-On submit, `apply_metadata_form_submission(meta, schema_class, request.POST)` reconstructs the
+On submit, `apply_metadata_form_submission(meta, schema_class, request.POST)` (called by `apply_and_validate_metadata`) reconstructs the
 merged metadata dict from the same field descriptors the GET page rendered — a read-only field is
 never read from POST regardless of what's submitted (defends against a forged POST key), and an
 unchecked checkbox / blank field with no prior value creates no new key (minimal diff). The
 result is then re-validated against `schema_class` through a disposable `BaseValidator` subclass
-before saving — unlike the pre-schema-driven version, which wrote directly to
-`EntityVersion.metadata` with no validation at all, so a required field already missing from a
-legacy record is now a hard rejection with the same formatted error every other validator in the
-app produces, not a silent write of still-invalid data. If no schema is resolvable (unregistered
+before saving. A required field missing from the record is a hard rejection with the same
+formatted error every other validator in the app produces. If no schema is resolvable (unregistered
 family, or `Family`/`FamilyKind` rows not yet synced — see `sync_families`), the view refuses the
 save with an explanatory error rather than silently skipping the metadata update.
 
 Shared type-introspection helpers (`extract_base_model_classes`, `is_list_annotation`,
 `is_dict_annotation`, `list_item_annotation`, `non_none_union_args`) live in
-`pipes/family/common/schema_introspection.py`; `extract_base_model_classes`/`is_list_annotation`/
+`pipes/family/helpers/schema_introspection.py`; `extract_base_model_classes`/`is_list_annotation`/
 `is_dict_annotation` are also used by the detail page's `metadata_display.py` (ADR 0012 §12), so
 the two surfaces can never disagree about a field's shape — `list_item_annotation` and
 `non_none_union_args` are form-only (list-widget item typing and `Optional[...]` unwrapping,
 respectively).
 
-**Entry point:** Admin-only "Edit" item in the Actions dropdown on
-`CatalogModelDetailView` and `CatalogDatasetDetailView`.
-
----
-
 ### 5. Status Badges
 
-Status is surfaced as colour-coded badges across catalog UI surfaces:
+Status is shown as colour-coded badges on the catalog item page, the Manage page cards, the
+Models/Datasets lists (one chip per visible catalog copy), and Browse:
 
 | Status | Colour | Hex |
 |--------|--------|-----|
-| `uncurated` | Grey | `#626D72` |
+| `curation_required` | Grey | `#626D72` |
 | `in_curation` | Blue | `#0079C2` |
-| `curated` | Green | `#7DA544` |
-
-Badge placement — within a specific catalog's own pages, badges read that catalog's
-`CatalogCurationItem.status` (see ADR 0020 §4); catalog-agnostic pages (the model/dataset
-list and detail views) show no status badge at all, since there is no single status to
-show outside a catalog context:
-- **Detail pages** (`catalog-model-detail.html`, `catalog-dataset-detail.html`): no status
-  badge — these pages are catalog-agnostic (ADR 0020 §4)
-- **List views** (`catalog-model-list.html`, `catalog-dataset-list.html`): no Status
-  column — catalog-agnostic (ADR 0020 §4)
-- **Browse view** (`catalog-browse.html`): a small badge after the item name in both list
-  and grid modes, shown only when `is_admin` is `True`, reading that catalog's
-  `CatalogCurationItem.status`
-- **Catalog detail page** (`catalog-detail.html`): a Status column in the Ungrouped Items
-  and Grouped Items tables (both admin and non-admin variants), positioned before the
-  Description column, reading that catalog's `CatalogCurationItem.status`
+| `version_curated` | Green | `#7DA544` |
 
 ---
 
 ### 6. Access Control Summary
 
-| Action | Required role |
-|--------|--------------|
-| View `curated` items (in this catalog) | Any user (including anonymous for public catalogs) |
-| View `uncurated` / `in_curation` items (in this catalog) | Admin (level 5) on the catalog or entity |
-| Open metadata edit page | Admin (level 5) |
-| Save metadata edits | Admin (level 5) |
-| Change curation status | Exact-match Curator — see ADR 0020 §1/§6 |
-
-Role resolution for metadata/visibility actions follows the existing
-`get_user_role_on_catalog_item()` hierarchy: CatalogGroup binding → Catalog binding →
-Entity `UserResourceBinding`. Curation-status changes use a separate, exact-match
-resolution (`user_can_curate`, ADR 0020 §1) that does not consult this hierarchy.
-
-**Note:** On list views (`CatalogModelListView`, `CatalogDatasetListView`), `is_admin` is determined
-by `user.is_superuser` only. Role-based admins (level 5 via `GroupResourceBinding`) are treated as
-non-admins on list views because there is no single item to resolve the role against.
+Who may edit the master, edit the pending copy, change status, approve for public, archive and
+add items is tabulated in ADR 0029 §7. Curation-status changes use the exact-match
+resolution `user_can_curate_item` (ADR 0020 §1), never satisfied by Admin.
 
 ---
 
 ## Consequences
 
-- `CatalogItem` carries no status field at all — curation status lives exclusively on
-  `CatalogCurationItem`, keyed per `(catalog, item)` (ADR 0020 §3)
-- `get_visible_catalog_items()` filters against `CatalogCurationItem`, with an optional
-  `catalog=` parameter for per-catalog vs. OR-across-catalogs semantics; an item in no
-  catalog at all is never visible under `curated_only=True` (ADR 0020 §4)
-- `CatalogItemEditView` is metadata-only; curation status is changed through
-  `CatalogItemCurateView` at a catalog-scoped URL (ADR 0020 §5)
-- `EntityVersion.metadata` is intentionally mutable; curation edits update it in place without
-  incrementing the version counter
-- Structured sub-fields are not editable via the curation form — re-submission via config is
-  the path for those changes
+- Curation status lives on `CatalogItem.status`, one row per `(catalog, entity)` (ADR 0029 §1)
+- The master and each catalog's pending copy are edited in place; the live copy changes only
+  through a curation release
+- One schema-driven form serves both edit surfaces

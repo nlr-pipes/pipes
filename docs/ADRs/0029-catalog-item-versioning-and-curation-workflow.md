@@ -1,10 +1,9 @@
 # ADR 0029 — Per-Catalog Item Versioning and a Visible Curation Workflow
 
 **Date:** 2026-11-20
-**Updated:** 2026-11-20
-**Status:** Proposed. Not implemented yet. On implementation, this ADR supersedes the parts of
-ADRs 0012, 0016, 0019, 0020, 0023, 0024, 0025, 0026 and 0028 listed in §14, and those ADRs get
-supersession notes in the same change.
+**Updated:** 2026-11-22
+**Status:** Accepted. This ADR supersedes the parts of ADRs 0012, 0016, 0019, 0020, 0023, 0024,
+0025, 0026 and 0028 listed in §14. Those ADRs describe the current system or point here.
 
 ---
 
@@ -40,7 +39,7 @@ unchanged.
 
 ### 1. Data model
 
-Four models. `CatalogCurationItem` is removed, and no new version table is added.
+Four models: `CatalogItem`, `Catalog`, `CatalogGroup`, `CatalogUngroupedScope`. There is no per-catalog curation table and no version table.
 
 ```
 Entity X ── EntityVersion (master)          one current row, edited in place by X's owners
@@ -61,9 +60,9 @@ retired master (§5).
 
 | Field | Type | Meaning |
 |---|---|---|
-| `catalog` | FK `Catalog`, CASCADE, `related_name='items'` | Replaces the `Catalog.items` M2M. `catalog.items.all()` keeps working. |
-| `entity` | FK `Entity`, PROTECT, `related_name='catalog_items'` | PROTECT enforces §5: a master can't be hard-deleted while any catalog holds it. |
-| `group` | FK `CatalogGroup`, null, SET_NULL, `related_name='items'` | At most one group, which must belong to `catalog` (validated in `clean()` and in every write path). Null means ungrouped. Replaces the `CatalogGroup.items` M2M. |
+| `catalog` | FK `Catalog`, CASCADE, `related_name='catalog_items'` | `catalog.catalog_items.all()` lists the catalog's copies. |
+| `entity` | FK `Entity`, PROTECT, `related_name='catalog_items'` | `entity.catalog_items` lists every catalog copy of X. PROTECT enforces §5: a master can't be hard-deleted while any catalog holds it. |
+| `group` | FK `CatalogGroup`, null, SET_NULL, `related_name='catalog_items'` | At most one group, which must belong to `catalog` (validated in `clean()` and in every write path). Null means ungrouped. `group.catalog_items` lists the group's items. |
 | `live_metadata` | JSON, null | The released copy every viewer sees. Null until the first Version Curated. |
 | `live_fingerprint` | Char(64), blank | Fingerprint of the master metadata `live_metadata` was copied from. |
 | `pending_metadata` | JSON, null | The copy under review. Null when nothing is under review. |
@@ -74,18 +73,25 @@ retired master (§5).
 | `published_by` / `published_at` | FK User / DateTime, null | Stamped when `approved_public` turns True, cleared when it turns False. |
 | `archived` | Bool | §5. A flag, independent of `status`. |
 | `archived_by` / `archived_at` | FK User / DateTime, null | |
-| `created_by` / `created_at` | existing fields | Now mean "added to this catalog by/at." |
+| `created_by` / `created_at` | existing fields | Mean "added to this catalog by/at." |
 | `curation_started_by` / `curation_started_at` | FK User / DateTime, null | Last move into In Curation. |
 | `curated_by` / `curated_at` | FK User / DateTime, null | Last move to Version Curated. |
 | `note` | Text | Append-only history log (§6). |
 
 Constraint: `unique_together = ('catalog', 'entity')`.
 
-The `CatalogItem.entity_version` FK is removed.
+`CatalogItem` has no `entity_version` FK. It reaches the master through `entity`.
 
 **Fingerprint.** SHA-256 hex of the master metadata serialized as canonical JSON
-(`json.dumps(metadata, sort_keys=True, separators=(',', ':'))`), computed by one helper in
-`pipes/catalog/helpers/`.
+(`json.dumps(metadata, sort_keys=True, separators=(',', ':'))`), computed by `metadata_fingerprint` in
+`pipes/catalog/helpers/fingerprint.py`.
+
+**Concurrent edits.** Curation forms carry hidden `expected_status`, `pending_fingerprint` and
+`pending_content_fingerprint` inputs (`pending_content_fingerprint` is a form field, not a model
+field: the fingerprint of the current `pending_metadata`, checked in `CatalogItemActionView`). A
+save, start, return, curate, or discard whose values differ from the row is refused with
+"This item changed since you opened it. Reload and try again." and nothing is written. Every
+lifecycle mutator re-reads the row under `select_for_update`.
 
 ### 2. Lifecycle and status
 
@@ -156,16 +162,17 @@ it is, its pending changes are discarded (§3), or a catalog Admin removes the i
   `apply_metadata_form_submission`) and the same `BaseValidator` +
   `validate_required_non_empty_fields` validation.
 - **Configs only create masters.** Config submission never updates an existing master and never
-  attaches items to a catalog. The web `catalog` param and the `ConfigSubmitAPI` `catalog` field
-  are removed. `_ingest_catalog_items()` creates `Entity` + `EntityVersion` +
+  attaches items to a catalog. The web `catalog` param does not exist, and `ConfigSubmitAPI` rejects a
+  `catalog` field with an error (`catalog_param_removed`). `_ingest_catalog_items()` creates `Entity` + `EntityVersion` +
   Admin `UserResourceBinding` only, with no `CatalogItem`. The ConfigRecord ↔ Entity group
-  binding mirror (ADR 0012 §7a) is unchanged and now applies to the master.
+  binding mirror (ADR 0012 §7a) applies to the master.
 
 ### 5. Removing X from a catalog, and retiring a master
 
 **Remove from catalog** (catalog Admin):
 - When the item has never had a live version (Curation Required or In Curation, with
   `live_metadata` null), a simple confirm deletes the `CatalogItem`.
+- Every lifecycle transition except restore is refused on an archived item.
 - Otherwise a dialog states what's at stake (who curated it and when, who approved it for
   public and when) and offers:
   - **Archive** (the default): sets `archived`. The item is hidden from every list, Browse,
@@ -177,6 +184,9 @@ it is, its pending changes are discarded (§3), or a catalog Admin removes the i
     adding X again starts over at Curation Required.
   - A pointer to **Withdraw public approval** for the case where the goal is only to hide X from
     anonymous visitors.
+
+**Add to catalog** is refused for a retired master with an error message and a redirect (the
+batch rolls back).
 
 **Delete master** (X's owner, Admin level on the Entity, as today):
 - If any `CatalogItem` references X, including archived ones, the master is **retired**
@@ -228,12 +238,18 @@ Live is what anyone outside the review sees. A `CatalogItem` row is visible:
 | RBAC-bound to the catalog, a group, or the ungrouped scope (not a Curator there) | The above, plus in-progress items (no live copy) as **status only**: name, stage, stepper. No metadata. |
 | The item's Curators, catalog Admins, superusers | Everything, including pending content. Archived items appear only in the Manage page's Archived section. |
 
+A group-scoped curator sees other sections' in-progress items on Browse as status-only (no
+metadata). The Manage page is a per-section workspace: a scoped curator sees only their own
+sections there, including Archived. For a viewer who isn't bound to the entity and can see
+several copies, list search and filters match the first visible copy by catalog name.
+
 Masters: content only for `Entity`-bound users (§7). For anyone else, X's master page shows only
 X's name and the list of catalog copies they can see, each linking to that copy.
 
-`get_visible_catalog_items()` is rewritten around these rules. `curated_only`,
-`require_binding_for_uncurated` and `require_approved_public` are replaced by explicit
-live/pending/archived conditions on `CatalogItem`.
+`pipes/catalog/helpers/visibility.py` implements these rules: `live_items`,
+`status_visible_items`, `archived_items`, `visible_masters`, `catalog_chips`,
+`user_can_see_master`, `user_can_edit_master`, `user_can_curate_item`, `can_see_pending`.
+Visibility is expressed as explicit live/pending/archived conditions on `CatalogItem`.
 
 ### 9. Pages and URLs
 
@@ -265,9 +281,16 @@ the `CatalogItem` id. These are the existing URLs, so links already shared keep 
   pending changes and Withdraw curation. For catalog Admins: Archive / Remove.
 - **History** box (§6).
 
+**URL names**: item page `mycatalog_model_detail` / `mycatalog_dataset_detail`
+(`CatalogItemDetailView`); master page `mycatalog_model_master` / `_edit` / `_delete` and the
+`mycatalog_dataset_*` equivalents (`CatalogMasterDetailView`, `CatalogMasterEditView`,
+`CatalogMasterDeleteView`); lifecycle POSTs at `catalog_item_action`
+(`CatalogItemActionView`), `catalog_item_add`, `catalog_item_remove`, `catalog_item_restore`.
+
 **Redirects**: `/catalog/models/<pk>/edit/`, `/catalog/datasets/<pk>/edit/` and
-`/catalogs/<catalog_pk>/items/<pk>/curate/` redirect to the catalog item page.
-`CatalogItemEditView`, `CatalogItemCurateView` and their templates are deleted.
+`/catalogs/<catalog_pk>/items/<pk>/curate/` are served by `CatalogLegacyRedirectView`. The
+`edit` routes redirect to the catalog item page. The `curate` route resolves to that catalog's
+copy of the same entity, even when the shared pk moved to another catalog.
 
 **Manage page** (`/catalogs/<pk>/`, `CatalogDetailView`): a **curation overview** at the top
 with counts for Curation Required, In Curation, Version Curated (of which Approved Public),
@@ -278,6 +301,8 @@ and Archived, plus a "N items have master changes waiting" line.
 - A collapsible "How curation works here" legend explains the stages and who can do what.
   Its collapsed state is remembered per browser.
 - Item cards show their stage badge plus "pending update" and "master changed" markers.
+- Admins get a per-card "Move to…" control that reassigns the item's group (or Ungrouped)
+  without losing curation state.
 - The add-item picker lists masters per §7.
 
 **Models / Datasets lists** (`/catalog/models/`, `/catalog/datasets/`):
@@ -304,6 +329,8 @@ The same five read-only URLs. Each item in a response is one `CatalogItem` (a ca
 - `metadata` is always the live copy, or `null` for a status-only row.
 - `status` is `curation_required | in_curation | version_curated`.
 - New `approved_public` and `has_pending_update` fields.
+- `note` (history, which includes curator names) is `null` for anonymous callers.
+- Item detail returns 404 for an item the caller can't see.
 - `?status=` takes the new values.
 
 Pending content and masters are never returned. This is a breaking change with no
@@ -311,20 +338,21 @@ compatibility layer, since the API has no external consumers.
 
 ### 12. Curator notification email (ADR 0024)
 
-The per-section, manual, admin-triggered button stays. Qualifying items: those with a pending
+The per-section, manual, admin-triggered button (ADR 0024) is unchanged. Qualifying items: those with a pending
 copy (Curation Required or In Curation), and those with an active "master changed" notice.
-"Version Curated but not Approved Public" no longer qualifies. The `require_public_approval`
-parameter is removed. There are no automatic emails.
+"Version Curated but not Approved Public" does not qualify. There is no `require_public_approval`
+parameter. There are no automatic emails.
 
 ### 13. Data migration
 
-The catalog tables are deployed with real data, so the migration must preserve it and
-`python manage.py migrate` must run without errors. The migration ships in the same change as
-the code that stops using the old structures. Three migrations in the `catalog` app:
+The catalog tables are deployed with real data, so the migration preserves it and
+`python manage.py migrate` runs without errors. Three migrations in the `catalog` app:
 
-1. **Schema add.** Add every new `CatalogItem` field from §1 as nullable/blank, plus a temporary
-   nullable `catalog` FK. No constraint yet.
-2. **Data (`RunPython`).** For each existing `CatalogItem`, ordered by pk:
+1. **0011 `catalogitem_per_catalog_fields` (schema add).** Adds every new `CatalogItem` field
+   from §1 as nullable/blank, plus a temporary nullable `catalog` FK. No constraint yet.
+2. **0012 `split_shared_catalog_items` (data, `RunPython`).** Implemented by
+   `migrate_shared_items` in `pipes/catalog/helpers/legacy_migration.py`. It is idempotent: rows
+   that already have a catalog are skipped. For each existing `CatalogItem`, ordered by pk:
    - Find its catalogs (`Catalog.items`, ordered by pk).
    - **No catalog**: delete the `CatalogItem` row. The `Entity` and `EntityVersion` are kept,
      and X becomes a master at Version Initialized.
@@ -350,21 +378,31 @@ the code that stops using the old structures. Three migrations in the `catalog` 
    - **Duplicate (catalog, entity) pairs** (two old items for the same entity in the same
      catalog): keep the most recently created item's row for that catalog. The others lose
      their link to that catalog, and their `note` content is appended to the kept row.
-3. **Schema finalize.** Make `catalog` non-null. Add `unique_together ('catalog', 'entity')`.
-   Change `entity` to PROTECT. Remove `CatalogItem.entity_version`, `Catalog.items` and
-   `CatalogGroup.items` (replaced by FKs with the same reverse names), and delete
-   `CatalogCurationItem`. Remove the `seed_curation_item_on_catalog_items_add` signal in the
-   same change.
+3. **0013 `remove_shared_catalog_structures` (schema finalize).** Starts with a guard
+   (`RunPython`) that deletes any `CatalogItem` row still lacking a catalog (only possible if
+   pre-0029 code wrote one after 0012 ran, in a mixed deploy), applying 0012's orphan rule so the
+   NOT NULL change cannot fail. Then it removes `Catalog.items` and `CatalogGroup.items`, adds
+   `unique_together ('catalog', 'entity')`, makes `catalog` non-null with
+   `related_name='catalog_items'`, changes `entity` to PROTECT, deletes `CatalogCurationItem`
+   (any rows still present are mapped already by 0012, or stale because their item had left that
+   catalog), and removes `CatalogItem.entity_version`.
 
-**Dry run.** A read-only management command runs the step-2 mapping without writing and prints
-a report: item count before and after, rows per catalog, status counts before and after, items
-dropped as no-catalog, items that had multiple groups, and duplicate pairs. It runs inside the
-docker `app` container against a copy of the deployed database before deploy.
+**Dry run.** `manage.py catalog_migration_report` runs 0012's mapping at migration state 0011
+against historical models, inside a transaction that is always rolled back, and prints a report.
+It refuses to run unless the `catalog` app is at exactly 0011. The report lists: item counts
+before and after, rows per catalog, status counts before and after, items dropped as
+no-catalog (with those carrying a note), items in several groups, duplicate pairs with each
+copy's old status and public flag, the groups duplicate losers lose, Approved Public items with
+no curated catalog, groups from another catalog, and stale curation rows (their item left that
+catalog; 0013 deletes them). Run it in the docker `app` container against a copy of the deployed
+database before deploy.
 
-**Reverse.** Step 2's reverse function rebuilds `Catalog.items`, `CatalogGroup.items` and
-`CatalogCurationItem` from the per-catalog rows, as a best effort. Archive state, pending
-copies distinct from live, and history lines can't be represented in the old schema. **A
-database snapshot taken immediately before deploy is the supported rollback.**
+**Single runner.** Migrations run from one runner, never concurrently from several containers.
+
+**Reverse.** 0012's reverse function (`reverse_shared_items`) rebuilds `Catalog.items`,
+`CatalogGroup.items` and `CatalogCurationItem` from the per-catalog rows, as a best effort.
+Archive state, pending copies distinct from live, and history lines can't be represented in the
+old schema. **A database snapshot taken immediately before deploy is the supported rollback.**
 
 ### 14. ADRs superseded on implementation
 
@@ -385,7 +423,7 @@ database snapshot taken immediately before deploy is the supported rollback.**
 ## Consequences
 
 - One metadata-editing surface per object. Owners edit the master, and Curators edit a
-  catalog's pending copy. The confusing Edit/Curate duplication is gone.
+  catalog's pending copy. There is no Edit/Curate duplication.
 - Catalogs can't affect each other. Curating, approving for public or archiving in Catalog A
   never changes Catalog B.
 - Every stage, actor and next step is shown on the page (stepper, What's next, overview,
@@ -398,9 +436,5 @@ database snapshot taken immediately before deploy is the supported rollback.**
   decide.
 - Older released versions aren't kept. Only the current live copy and at most one pending copy
   exist. A version table can be added later if release history becomes a requirement.
-- Breaking changes: API `status` values and one row per catalog copy, removal of the
-  `ConfigSubmitAPI` `catalog` field, removal of the Edit/Curate routes (redirected), and
-  `get_visible_catalog_items()` signature changes across every caller.
-- Docs to update on implementation: the ADRs in §14, CLAUDE.md (project structure, catalog
-  description), `docs/claude/02-project-modules.md`, the ADR table, and `cli/README.md` if any
-  CLI command touches the removed `catalog` field.
+- Breaking changes: API `status` values and one row per catalog copy, rejection of the
+  `ConfigSubmitAPI` `catalog` field, and Edit/Curate routes that redirect.

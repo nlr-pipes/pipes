@@ -1,7 +1,7 @@
 # ADR 0024 — Catalog Curator Email Notification
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-09, 2026-11-09
+**Updated:** 2026-11-02, 2026-11-09, 2026-11-09, 2026-11-22
 **Status:** Accepted
 
 ---
@@ -9,7 +9,7 @@
 ## Context
 
 The per-catalog Manage page (`/catalogs/<pk>/`, `CatalogDetailView`/`catalog-detail.html`,
-ADR 0020 as amended by ADR 0021/0022/0023) lets an Admin and scoped Curators see which
+ADR 0020 as amended by ADR 0021/0022/0023/0029) lets an Admin and scoped Curators see which
 items still need attention, but there is no way to proactively tell a curator their items
 are waiting — a curator only finds out by visiting the page. For a catalog with many
 curators spread across several `CatalogGroup` sections and the Ungrouped section, an
@@ -27,7 +27,7 @@ email — scoped strictly to that one section, never catalog-wide (§6).
 
 ### 1. Resolution logic lives in `pipes/catalog/helpers/notify.py`
 
-`resolve_curator_notifications(catalog, require_public_approval, *, scope=None)` is the
+`resolve_curator_notifications(catalog, *, scope=None)` is the
 single source of truth for "who gets notified, and about what." With `scope` omitted, it
 mirrors the same three-scope model used for curation permissions (ADR 0020 §1, ADR 0021
 §1, ADR 0022):
@@ -58,14 +58,13 @@ the per-section "Send curators email notification" button (§6) always uses this
 a group's notify action can never reach curators or items outside that group, and never
 implicitly notifies a catalog-wide curator either.
 
-### 2. Status filter: qualifying = not fully done
+### 2. Qualifying items
 
-An item "qualifies" for notification when its `CatalogCurationItem.status` is
-`uncurated` or `in_curation`. A `curated`-but-not-yet-`approved_public` item (ADR 0023)
-also always qualifies — it's `curated` but not yet fully done. A `curated` item that is
-already `approved_public=True` is never included. `require_public_approval` is always
-passed as `True` by every call site (§6) — there is no admin-facing toggle for this; every
-notification unconditionally reminds curators to mark qualifying items Approved for Public.
+A non-archived per-catalog `CatalogItem` qualifies when it has a pending copy (status Curation
+Required or In Curation; reason `pending`), or when it has no pending copy but the master changed
+since the copy was made (`lifecycle.master_changed`; reason `master_changed`, ADR 0029 §3). A
+Version Curated item with neither does not qualify, whether or not it is Approved Public. There
+is no automatic email.
 
 ### 3. Preview before send; recipient emails listed, distinct-item count shown
 
@@ -77,8 +76,7 @@ preview view (`CatalogGroupNotifyCuratorsPreviewView`/`CatalogUngroupedNotifyCur
 return that section's resolved recipient emails and distinct pending-item count
 (`{'recipients': int, 'recipient_emails': [str, ...], 'items': int}`) without sending
 anything. The `items` count is the number of **distinct** items across all of that
-section's recipients (`{ni.curation_item.item_id for n in notifications for ni in
-n.items}`), not recipients × items. The confirmation modal lists every recipient's email
+section's recipients (`{ni.item.pk for n in notifications for ni in n.items}`), not recipients × items. The confirmation modal lists every recipient's email
 address as a bullet list, plus the item count in its lead sentence, so an Admin can see
 exactly who is about to be emailed and how much is pending before confirming — an Admin
 recognizing a stale/wrong email on the list can cancel and go fix the underlying
@@ -101,7 +99,7 @@ outside the section they intended to nudge.
 
 ### 4. Email content
 
-`send_notification_email(request, catalog, notification, require_public_approval)` renders
+`send_notification_email(request, catalog, notification)` renders
 `catalog-curation-notify-email-subject.txt` and `catalog-curation-notify-email-body.txt`
 (plain text, not HTML) and sends via `django.core.mail.send_mail`. Both templates wrap
 their content in `{% autoescape off %}...{% endautoescape %}` — Django's `render_to_string`
@@ -113,10 +111,9 @@ A recipient's items are grouped into sections by label (`CatalogGroup.name` or "
 Items") and ordered deterministically: `CatalogGroup`s first, in the catalog's own display
 order (`order`, `name` — the same ordering `CatalogDetailView` uses for the page itself),
 then "Ungrouped Items" always last. Items within a section are sorted alphabetically by
-display name, resolved the same way the Manage page template resolves it
-(`metadata.display_name` → `metadata.name` → `entity.name`). Each item line includes its
-kind label (`get_kind_label`), current status label, and an absolute URL
-(`request.build_absolute_uri`) to its `catalog_item_curate` page.
+display name, resolved from the copy a curator sees (pending, else live): `metadata.display_name` → `metadata.name` → `entity.name`. Each item line includes its
+kind label (`get_kind_label`), current status label, an "Update available to pull in" line when the master changed, and an absolute URL
+(`request.build_absolute_uri`) to its item page (`mycatalog_model_detail` / `mycatalog_dataset_detail`).
 
 `send_notification_email`'s try/except wraps the entire function body — context building
 (`get_kind_label`, `reverse`, `build_absolute_uri`), both template renders, and
@@ -163,10 +160,7 @@ Each `CatalogGroup`'s card in the "Grouped Items" section, and the "Ungrouped It
 render their own "Send curators email notification" button (admin-only,
 `.notify-group-curators-btn`, `data-preview-url`/`data-send-url`/`data-group-name`
 pointing at that section's own URLs) directly below that section's collaborator/access
-panel. There is no catalog-wide notify button or checkbox anywhere on the page — the
-former single "Notify Curators via Email" card (right column) and its "Require curators to
-mark items as Approved for Public" checkbox are removed entirely, replaced by this
-per-section placement plus the always-on public-approval reminder (§2).
+panel. There is no catalog-wide notify button anywhere on the page.
 
 ---
 

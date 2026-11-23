@@ -21,7 +21,7 @@ Six read-only endpoints under `/api/` (groups endpoint disabled pending a use ca
 | Method | URL | Description |
 |--------|-----|-------------|
 | `GET` | `/api/catalogs/` | List catalogs visible to the caller |
-| `GET` | `/api/catalogs/<pk>/` | Catalog detail with `grouped_items` and `ungrouped_items` |
+| `GET` | `/api/catalogs/<pk>/` | Catalog detail with `item_count` and `groups` |
 | `GET` | `/api/catalogs/<pk>/items/` | Items within a catalog (slim; `?full=true` for full) |
 | `GET` | `/api/catalogs/<pk>/groups/` | Groups within a catalog — **disabled**, re-enable when a use case arises |
 | `GET` | `/api/catalog/items/` | All visible items across all catalogs (slim; `?full=true` for full) |
@@ -91,7 +91,7 @@ Each item is one per-catalog `CatalogItem` copy (ADR 0029). The same entity in t
 
 **Catalog detail (`GET /api/catalogs/<pk>/`)** returns catalog fields, `item_count` (live copies the caller can see; status-only rows are not counted) and a flat `groups` list.
 
-**Catalog items (`GET /api/catalogs/<pk>/items/`)** returns catalog fields plus a flat `items` list of slim (or full) rows, each with a `group` field (summary dict from the item's group, or `null`).
+**Catalog items (`GET /api/catalogs/<pk>/items/`)** returns catalog fields (without `item_count` and `groups`) plus a flat `items` list of slim (or full) rows, each with a `group` field (summary dict from the item's group, or `null`).
 
 ### Authorization
 
@@ -114,7 +114,7 @@ authentication_classes = [APIKeyAuthentication, SessionAuthentication]
 permission_classes = []  # unauthenticated allowed — visibility filtered in queryset
 ```
 
-`permission_classes = []` is intentional: all endpoints allow anonymous access with filtered results (public-only). Catalog data is designed to be publicly browsable — the web `CatalogModelDetailView` is accessible without login too. Authenticated callers receive additional visibility based on their RBAC bindings.
+`permission_classes = []` is intentional: all endpoints allow anonymous access with filtered results (public-only). Catalog data is designed to be publicly browsable — the web `CatalogItemDetailView` is accessible without login too. Authenticated callers receive additional visibility based on their RBAC bindings.
 
 ### Error response shape
 

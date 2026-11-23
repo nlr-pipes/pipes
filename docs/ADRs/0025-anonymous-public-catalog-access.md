@@ -1,70 +1,53 @@
 # ADR 0025 — Anonymous Public Catalog Access
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02
+**Updated:** 2026-11-02, 2026-11-22
 **Status:** Accepted
 
 ---
 
 ## Context
 
-`get_visible_catalogs`/`get_visible_catalog_items` (ADR 0012, ADR 0020) already define
-public visibility rules that include anonymous users (`Catalog.is_public=True`,
-`curated_only=True` filtering), but the views that would actually let an anonymous visitor
-reach that content — `CatalogListView`, `CatalogBrowseView`,
-`CatalogModelDetailView`/`CatalogDatasetDetailView` — all carried `LoginRequiredMixin`,
-unconditionally redirecting a logged-out visitor to the login page. `CatalogView`,
-`CatalogModelListView`, and `CatalogDatasetListView` had no such mixin and already allowed
-anonymous access (ADR 0012), but relied on `curated_only=True` alone — not on whether the
-item had also been formally approved for public exposure (ADR 0023) — meaning an internally
-curated-but-not-yet-approved item was already indirectly reachable by an anonymous visitor
-who guessed its detail URL, once the four still-login-walled views above were opened up.
+Anonymous visitors need to reach public catalog content: browse public catalogs, browse one
+catalog's contents, and view an individual item's metadata, without registering or logging in.
+The visitor-facing views (`CatalogListView`, `CatalogBrowseView`, `CatalogItemDetailView`,
+`CatalogExamplesView`, `MyCatalogView`, the Models/Datasets lists) therefore do not carry
+`LoginRequiredMixin`.
 
-PIPES needs a public-facing catalog section: visitors with no account should be able to
-browse public catalogs, browse one catalog's contents, and view an individual item's full
-metadata, without needing to register or log in — but only for content a catalog Admin has
-both curated internally and explicitly approved for public (ADR 0023), and in a page layout
-that doesn't expose internal navigation (left sidebar directory links, admin/curator
-actions) that have no meaning for a logged-out visitor.
+Anonymous visitors see only content a Curator has both curated internally and explicitly
+approved for public (ADR 0023), in a page layout that doesn't expose internal navigation
+(left sidebar directory links, admin/curator actions).
 
 ---
 
 ## Decision
 
-### 1. `require_approved_public`: a second, independent visibility gate
+### 1. The anonymous rule
 
-`get_visible_catalog_items(user, kind, curated_only=True, catalog=None,
-require_approved_public=False)` gains a fourth filter parameter. When `True`, it
-additionally requires `CatalogCurationItem.approved_public=True` (not just
-`status=curated`) via the same `catalog=`-scoped-or-OR-across-catalogs pattern
-`curated_only` already uses. This is a parameter, not a change to `curated_only`'s own
-behavior, because the two checks answer different questions for different audiences:
+An anonymous visitor sees a `CatalogItem` only when all of these hold (ADR 0029 §8):
 
-- A **logged-in**, non-admin internal user still sees a `curated`-but-not-yet-`approved_public`
-  item (e.g. while reviewing it, per existing ADR 0020/0022 visibility) — `curated_only=True,
-  require_approved_public=False` (the default).
-- An **anonymous** visitor requires both — `curated_only=True, require_approved_public=True`.
+- its `catalog.is_public` is `True`,
+- it has a live copy (`live_metadata` is set),
+- `approved_public=True`,
+- it is not archived.
 
-Every call site reachable by an anonymous request passes
-`require_approved_public=not user.is_authenticated`: `CatalogView`,
-`CatalogModelListView`, `CatalogDatasetListView`, `CatalogModelDetailView`,
-`CatalogDatasetDetailView`, and `CatalogBrowseView`'s own equivalent per-item
-`_is_curated()` check (which doesn't go through `get_visible_catalog_items` at all, since it
-already has `CatalogCurationItem.status` loaded in bulk for the whole catalog — it now also
-loads `approved_public` the same way and additionally requires it when
-`is_public_view`). Internal/admin visibility is unchanged by this ADR in every case.
+Only the live copy is ever shown; pending content and status-only rows are never visible to
+anonymous requests. `pipes/catalog/helpers/visibility.py:live_items(user, ...)` applies the
+rule when `user` is unauthenticated; for a logged-in user the same function applies the
+logged-in rule (live copies in catalogs the user can see, no `approved_public` requirement).
+Every anonymous-reachable call site (`MyCatalogView`, the Models/Datasets lists,
+`CatalogItemDetailView`, `CatalogBrowseView`, `CatalogExamplesView`) goes through these helpers, so
+the rule is defined in one place.
 
-### 2. `LoginRequiredMixin` removed from the four visitor-facing views
+### 2. No login requirement on the visitor-facing views
 
-`CatalogListView`, `CatalogBrowseView`, `CatalogModelDetailView`,
-`CatalogDatasetDetailView` no longer require login. Each already resolves its own
-admin/curator flags (`is_admin`, `is_curator`, role lookups) through helpers
-(`user_has_role_on_object`, `user_can_curate*`, `get_user_role_on_catalog_item`) that all
-short-circuit to a non-privileged result for a user with no `pk` — so no additional
-anonymous-specific permission branching was needed in any of the four views beyond the
-`require_approved_public` gate above and the `is_public_view` layout branch (§3).
+`CatalogListView`, `CatalogBrowseView`, `CatalogItemDetailView` do not require login. Each
+resolves its own admin/curator flags (`is_admin`, `is_curator`, role lookups) through helpers
+(`user_has_role_on_object`, `user_can_curate*`, `user_can_curate_item`) that short-circuit to a
+non-privileged result for a user with no `pk`, so no further anonymous-specific permission
+branching is needed beyond the §1 rule and the `is_public_view` layout branch (§3).
 
-**Bug found and fixed in the same change:** `collaborators_context()`
+`collaborators_context()`
 (`pipes/access/utils.py`) crashed for `AnonymousUser` — it filtered
 `AccessGroup.objects.filter(memberships__user=request.user)` where `request.user` is an
 `AnonymousUser` instance, which Django's ORM cannot coerce into a FK lookup value
@@ -75,7 +58,7 @@ page that calls `collaborators_context()`.
 
 ### 3. `is_public_view`: a narrow, sidebar-free layout, not a different page
 
-Every one of the four views computes `is_public_view = not request.user.is_authenticated`
+Each visitor-facing view computes `is_public_view = not request.user.is_authenticated`
 and threads it into the template as a context flag, rather than building a separate
 anonymous-only template. Each affected template branches internally
 (`{% if is_public_view %}...{% else %}...{% endif %}`) on the *existing* template file:
@@ -112,15 +95,11 @@ across two files.
 
 ### 4. "Back to Catalog" navigation and catalog/group identification on item detail pages
 
-The public branch of `catalog-model-detail.html`/`catalog-dataset-detail.html` adds, above
-the metadata table, the public catalog's name (linked to `catalog_browse`) and, if the item
-belongs to a `CatalogGroup` within that catalog, that group's name alongside it
-(`"<Catalog Name> / <Group Name>"`) — plus a "← Back to Catalog" button both at the top
-(next to the catalog name) and below the metadata table. An item can belong to more than
-one `Catalog`; the view resolves `public_catalog = entry.catalogs.filter(is_public=True)
-.first()` and, from that, the one `CatalogGroup` (if any) whose `.catalog_id` matches —
-i.e. the specific public catalog/section that made this item reachable to an anonymous
-visitor, not an arbitrary or first-created catalog the item happens to also belong to.
+The public branch of the item page (`catalog-item-detail.html`) shows, above the metadata table,
+the item's catalog name (linked to `catalog_browse`) and, if the item has a `group`, that group's
+name (`"<Catalog Name> / <Group Name>"`), plus a "← Back to Catalog" button at the top and below
+the metadata table. Because each `CatalogItem` belongs to exactly one catalog, the page names the
+specific public catalog that made the item reachable.
 
 ### 5. Family-aware kind labels resolved per-item, not from session
 
@@ -131,8 +110,8 @@ reflects one session-selected family, not necessarily the family of the specific
 viewed. Neither property is usable for a public, family-mixed catalog page.
 
 Each item already carries its own, permanently-stored `family` on its `Entity` row — no new
-field or catalog-level family setting was needed. `CatalogModelDetailView`/
-`CatalogDatasetDetailView` now resolve `kind_label`/`kind_label_plural` directly via
+field or catalog-level family setting was needed. `CatalogItemDetailView`
+resolves `kind_label`/`kind_label_plural` directly via
 `get_kind_label(entity.family, kind)` and pass them explicitly into the template context,
 used only in the public branch's own page header (the authenticated branch's header and
 every page's breadcrumb are unchanged, still reading from the session-based
@@ -141,10 +120,7 @@ authenticated UI was left out of scope — see Consequences). `catalog-browse.ht
 lists items from potentially many different `CatalogGroup`s/families on one page, uses a
 new template filter instead of a single context value — `item_kind_label`
 (`pipes/catalog/templatetags/catalog_tags.py`), which takes a `CatalogItem` and resolves its
-label from that item's own `entity.family`/`entity.kind`. This replaced four occurrences of
-a hardcoded `{% if item.entity.kind == 'catalog_model' %}Model{% else %}Dataset{% endif %}`
-in `catalog-browse.html` (list and grid view, grouped and ungrouped sections) that had
-never been family-aware for *any* viewer, logged in or not.
+label from that item's own `entity.family`/`entity.kind`. `catalog-browse.html` uses it in list and grid view, grouped and ungrouped sections, for every viewer.
 
 ### 6. New top-nav link for anonymous visitors
 
@@ -156,36 +132,15 @@ actually discoverable without knowing the URL in advance.
 
 ## Consequences
 
-- No new model fields or migrations — `require_approved_public` is a query-time parameter
-  reusing the existing `CatalogCurationItem.approved_public` field (ADR 0023); `is_public_view`
-  is a per-request, not persisted, flag.
-- `get_visible_catalog_items` callers that don't pass `require_approved_public` keep their
-  exact prior behavior (parameter defaults to `False`) — `CatalogDetailView`,
-  `CatalogItemEditView`, `CatalogUpdateView`, `CatalogModelDeleteView`,
-  `CatalogDatasetDeleteView` are all unaffected by this ADR.
-- `collaborators_context()`'s anonymous-safety fix (§2) is a defensive fix in a shared
-  helper already used by several authenticated-only call sites; it changes behavior only
-  for a request where `request.user` is unauthenticated, which was previously impossible to
-  reach for any of those call sites and is now reachable via the two item detail views
-  (guarded by `is_public_view`, which skips calling it at all in the public branch — so in
-  practice this fix is defense-in-depth for a path the public branch itself no longer takes,
-  rather than something currently exercised).
-- `catalog-browse.html`'s per-item kind-label badges and `catalog-model-detail.html`/
-  `catalog-dataset-detail.html`'s *authenticated*-branch header and every page's breadcrumb
-  still read from the session-based `kind_labels`/`kind_labels_singular` — only the public
-  branch of the two detail pages, and all of `catalog-browse.html` (both branches, via the
-  new `item_kind_label` filter), were made family-aware as part of this ADR. Extending the
-  same per-item resolution to the authenticated header/breadcrumb, or to
-  `CatalogModelListView`/`CatalogDatasetListView`'s own list rendering, is left to a future
-  change if the inconsistency (now visible only between a public item's header and its own
-  breadcrumb) becomes worth closing everywhere at once.
-- `pipes/catalog/templatetags/` is a new package (this app previously had none) — its one
-  module, `catalog_tags.py`, holds `item_kind_label`.
-- Updated tests across `test_catalog_list_view.py`, `test_catalog_browse_view.py`,
-  `test_catalog_model_detail_view.py`, `test_catalog_dataset_detail_view.py`,
-  `test_catalog_model_list_view.py`, `test_catalog_dataset_list_view.py`,
-  `test_catalog_view.py` — several `test_login_required`-style assertions were replaced
-  with assertions of the new, correct anonymous-access behavior (200 for public/approved,
-  404 for private/uncurated/unapproved); test fixture helpers (`make_public_catalog`,
-  `make_catalog`) gained an `approved_public` parameter, defaulting to `True` where a
-  helper's whole purpose is constructing a "fully public" item.
+- No model fields back this ADR; `is_public_view` is a per-request flag, not persisted.
+- `collaborators_context()` (`pipes/access/utils.py`) returns an empty `user_groups` queryset
+  for an `AnonymousUser` rather than filtering by an unauthenticated user, so it is safe for any
+  anonymous-reachable page that calls it. The public branch skips calling it at all.
+- `catalog-browse.html`'s per-item kind-label badges and the item page's public header use the
+  per-item `entity.family`. The authenticated item-page header and every page's breadcrumb read
+  the session-based `kind_labels`/`kind_labels_singular`; extending per-item resolution there is
+  left to a future change.
+- `pipes/catalog/templatetags/catalog_tags.py` holds `item_kind_label`.
+- Tests across the catalog list, browse, item detail, model/dataset list and landing views assert
+  the anonymous behavior: 200 for a public, live, approved item and 404 for a private,
+  unapproved, archived or status-only one.

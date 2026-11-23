@@ -1,7 +1,7 @@
 # ADR 0021 — Unified Collaborator Management for Catalog and CatalogGroup
 
 **Date:** 2026-10-31
-**Updated:** 2026-11-01, 2026-11-09
+**Updated:** 2026-11-01, 2026-11-09, 2026-11-22
 **Status:** Accepted
 
 ---
@@ -79,9 +79,7 @@ justified by actual need. Ungrouped items are now curatable only by a catalog-wi
 Curator; `user_can_curate_ungrouped` is removed. `user_can_curate_any_scope(user,
 catalog)` becomes "catalog-wide OR any of the catalog's `CatalogGroup`s."
 
-`CatalogItemCurateView._can_curate_item` is updated accordingly: catalog-wide Curator, OR
-Curator on one of the item's `CatalogGroup`s within this catalog; an item in no group can
-only be curated by a catalog-wide Curator.
+Per-item curation resolves through `user_can_curate_item` (ADR 0020 §2, ADR 0022 §4).
 
 **Existing data requires no migration for the catalog-wide and per-group dedicated
 groups.** They are already ordinary `AccessGroup` rows bound via ordinary

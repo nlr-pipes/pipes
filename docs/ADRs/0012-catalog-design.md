@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06, 2026-11-09
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06, 2026-11-09, 2026-11-22
 **Status:** Accepted
 
 ---
@@ -25,27 +25,18 @@ level, not the item level. Items in no catalog are unlisted.
 
 #### `CatalogItem`
 
-`CatalogItem` (in `pipes/catalog/models.py`) is a versioned, immutable snapshot linking a
-specific `EntityVersion` to the catalog at publication time.
+`CatalogItem` (in `pipes/catalog/models.py`) is one catalog's copy of one `Entity`: one row per
+`(catalog, entity)`, with its own live and pending metadata copies, curation status, public
+approval and archive flag. The master (`Entity` + its single `EntityVersion`) is edited in place
+by the entity's owners; catalog copies change only through the curation lifecycle. The field
+list, lifecycle, and fingerprinting are specified in ADR 0029 §1–§3.
 
-```python
-class CatalogItem(models.Model):
-    entity         = ForeignKey('domain.Entity', on_delete=CASCADE)
-    entity_version = ForeignKey('domain.EntityVersion', on_delete=PROTECT)
-    note       = TextField(blank=True)
-    created_at = DateTimeField(auto_now_add=True)
-    created_by = ForeignKey(User, null=True, on_delete=SET_NULL)
+`catalog.catalog_items`, `catalog_group.catalog_items` and `entity.catalog_items` are the reverse
+accessors. There is no `is_public` field on the item; the catalog's `is_public` and the item's
+own `approved_public` together decide anonymous visibility (ADR 0025, ADR 0029 §8).
 
-    class Meta:
-        ordering = ['-created_at']
-```
-
-No `is_public` or `catalog_version` fields. Visibility is determined entirely by the `Catalog`(s)
-the item belongs to. Re-publishing an entity with updated metadata creates a new `EntityVersion`
-and a new `CatalogItem` pointing to it — versioning is handled by `EntityVersion`, not here.
-
-Items in no `Catalog` are unlisted: accessible only to their publisher (via `UserResourceBinding`)
-and superusers.
+An entity in no catalog is a master only. Its content is visible to users with an `Entity`
+binding and superusers.
 
 #### `Catalog`
 
@@ -57,7 +48,6 @@ class Catalog(models.Model):
     name        = CharField(max_length=256)
     description = TextField(blank=True)
     is_public   = BooleanField(default=False)
-    items       = ManyToManyField(CatalogItem, blank=True, related_name='catalogs')
     created_by  = ForeignKey(User, null=True, on_delete=SET_NULL)
     created_at  = DateTimeField(auto_now_add=True)
 ```
@@ -80,14 +70,11 @@ class CatalogGroup(models.Model):
     name        = CharField(max_length=256)
     description = TextField(blank=True)
     order       = PositiveIntegerField(default=0)
-    items       = ManyToManyField(CatalogItem, blank=True, related_name='catalog_groups')
 ```
 
-A `CatalogGroup` is scoped to exactly one `Catalog`. A `CatalogItem` can belong to multiple
-`CatalogGroup`s within the same catalog (M2M). If an item is in a `CatalogGroup`, it must also
-be in the parent `Catalog.items` — enforced at the application layer.
-
-Items in `Catalog.items` but in no `CatalogGroup` are displayed as ungrouped.
+A `CatalogGroup` is scoped to exactly one `Catalog`. A `CatalogItem` has at most one `group`
+(`CatalogItem.group`, nullable FK, `related_name='catalog_items'`), which must belong to the
+item's own `catalog` (ADR 0029 §1). Items with a null `group` are displayed as ungrouped.
 
 CatalogGroup-level RBAC affects **editability only**, not visibility. Visibility is still
 determined at the `Catalog` level (see § 7). Bindings on `CatalogGroup` are managed via the
@@ -175,42 +162,42 @@ data keys.
 
 ### 5. Config Intake
 
-Catalog items are created via the existing config intake flow (see ADR 0005):
+Catalog masters are created via the existing config intake flow (see ADR 0005). Config
+submission creates masters only; it never attaches an item to a catalog (ADR 0029 §4).
 
 **Web path (`ConfigRecordUpdateView`):**
 - `context_kind='catalog_model'` or `context_kind='catalog_dataset'` set at create time
 - No anchor entity — `_resolve_intake_context` returns `(None, kind)` for catalog kinds
 - The config context panel shows "Config for Model Catalog" / "Config for Dataset Catalog"
-- The submit button label changes to "Submit to Catalog"
-- Optional `catalog` param (Catalog pk) — if provided and user has Editor+ on that Catalog,
-  created items are added to `Catalog.items` immediately; otherwise items are unlisted
-- On submit, `_ingest_catalog_items()` creates entities and catalog items, marks the record
-  `SUBMITTED`, and redirects to `/catalog/`
+- The submit button label is "Submit to Catalog"
+- On submit, `_ingest_catalog_items()` creates entities and marks the record `SUBMITTED`, then
+  redirects to that kind's list page (`mycatalog_model_list` / `mycatalog_dataset_list`)
 
 **REST API path (`ConfigSubmitAPI` at `POST /api/config/submit/`):**
-- Accepts `kind` param (`catalog_model` or `catalog_dataset`), `family` param, optional
-  `catalog` param (Catalog pk)
-- Returns `{"config_id": ..., "catalog_items": [...pks], "message": "..."}` with `201`
+- Accepts `kind` (`catalog_model` or `catalog_dataset`) and `family`. A `catalog` field is
+  rejected with an error (`catalog_param_removed`).
+- Returns `{"config_id": ..., "entities": [...pks], "message": "..."}` with `201`, where the
+  listed pks identify the created master entities.
 
-**Shared helper `_ingest_catalog_items(validator, record, kind, family, user, catalog=None)`:**
+**Shared helper `_ingest_catalog_items(validator, record, kind, family, user)`:**
 - Lives in `pipes/config/views/ConfigRecordUpdateView.py`, imported by `ConfigSubmitAPI`
-- Per validated item: creates `Entity`, `EntityVersion` (v1), `CatalogItem`,
-  `UserResourceBinding` (Admin) for submitting user on the entity
-- If `catalog` provided and user has Editor+ on it: adds items to `Catalog.items`
-- Adds all created entities to `ConfigRecord.entities` M2M
+- Per validated item: creates `Entity`, one `EntityVersion` (v1), and an Admin
+  `UserResourceBinding` for the submitting user on the entity
+- Adds all created entities to the `ConfigRecord.entities` M2M
+
+A catalog Admin adds a master to a catalog afterwards (`CatalogItemAddView`, ADR 0029 §3).
 
 ---
 
 ### 6. Access Control
 
-Both `Catalog` and `CatalogGroup` are RBAC targets via `GroupResourceBinding`. Role resolution
-for a `CatalogItem` is performed by `get_user_role_on_catalog_item(user, catalog_item)` in
-`pipes/catalog/utils.py`, which returns the highest `AccessRole` across all sources:
-
-1. `GroupResourceBinding` on any `CatalogGroup` containing the item (group-scoped edit)
-2. `GroupResourceBinding` on any parent `Catalog` containing the item (catalog-wide access)
-3. `UserResourceBinding` on the underlying `Entity` (publisher auto-binding)
-4. `GroupResourceBinding` on the underlying `Entity`
+Both `Catalog` and `CatalogGroup` are RBAC targets via `GroupResourceBinding`. Access to a
+catalog copy resolves against the item's own scope: its `group` (or the catalog's
+`CatalogUngroupedScope` when ungrouped), the parent `Catalog`, and, for the master, bindings on
+the underlying `Entity` (`UserResourceBinding` publisher auto-binding, `GroupResourceBinding`).
+Curation rights come from `user_can_curate_item` (`pipes/catalog/helpers/visibility.py`); master
+rights from `user_can_see_master` / `user_can_edit_master` (ADR 0029 §7). Catalog roles grant
+nothing on a master.
 
 | Binding | Meaning |
 |---------|---------|
@@ -219,8 +206,8 @@ for a `CatalogItem` is performed by `get_user_role_on_catalog_item(user, catalog
 | `GroupResourceBinding(group, CatalogGroup)` | Grants group members edit access to items in that group only; does not affect visibility |
 | `GroupResourceBinding(group, Entity)` | Grants group members access to the item directly, independent of catalog membership; managed via the "Manage" button on the item detail page |
 
-The item detail pages (`CatalogModelDetailView`/`CatalogDatasetDetailView`) show a Collaborators
-card with an Admin-only "Manage" button opening `#itemAccessModal`, backed by
+The master pages (`CatalogMasterDetailView`, `mycatalog_model_master` / `mycatalog_dataset_master`)
+show a Collaborators card with an Admin-only "Manage" button opening `#itemAccessModal`, backed by
 `EntityAccessGroupAddView`/`EntityAccessGroupRevokeView` (binding target: the underlying `Entity`,
 same views already used elsewhere in the domain app). This item-level panel is on `Entity`, not
 `Catalog`/`CatalogGroup`, so it keeps the simple attach/detach form (no "+ New Group" action, no
@@ -234,9 +221,8 @@ same Collaborators panel and are both gated identically on resource-admin
 internal-admin status. See ADR 0003 §"Access Groups UI" and ADR 0021 for the panel's two
 explicit actions ("+ New Group" / "Attach Existing Group") and the inline membership editing.
 
-Adding items to a catalog or catalog group requires **Editor (level 3) or Admin (level 5)**
-on that catalog or group. Deleting a catalog item requires **Admin (level 5)** on the item's
-group, parent catalog, or underlying entity. (Admin's level is 5, not 4 — ADR 0020 inserts
+Adding an item to a catalog, and archiving, restoring or removing one, require **Admin (level 5)**
+on the `Catalog` (ADR 0029 §7). (Admin's level is 5, not 4 — ADR 0020 inserts
 a **Curator** role at level 4 between Editor and Admin, for catalog curation only; see that
 ADR for the role and for `user_can_curate`, a separate exact-match check that governs
 curation-status changes without using this `>=`-based role resolution.)
@@ -246,25 +232,15 @@ curation-status changes without using this `>=`-based role resolution.)
 
 ---
 
-### 7. Visibility (`get_visible_catalog_items`)
+### 7. Visibility
 
-A `CatalogItem` is visible to a user if any of the following:
-
-1. It belongs to a `Catalog` with `is_public=True`
-2. The user has a `UserResourceBinding` on any `Catalog` containing it
-3. The user has a `GroupResourceBinding` (via membership) on any `Catalog` containing it
-4. The user has a `GroupResourceBinding` (via membership) on any `CatalogGroup` or
-   `CatalogUngroupedScope` belonging to a `Catalog` containing it — resolved back to the
-   parent `Catalog`, the same way `get_visible_catalogs()` resolves catalog-level
-   visibility (§10); a section-scoped grant (e.g. Curator on one `CatalogGroup`) sees
-   every item in that catalog, not only the items in that specific section, since §6's
-   "CatalogGroup-level RBAC affects editability only, not visibility" still applies —
-   visibility is resolved at the `Catalog` level regardless of which binding grants it
-5. The user has a direct `UserResourceBinding` on the underlying `Entity` (publisher auto-binding)
-6. The user has a `GroupResourceBinding` (via membership) on the underlying `Entity`
-7. The user is a superuser
-
-Items belonging to no `Catalog` are unlisted (only conditions 5-7 apply).
+Item visibility is defined per viewer class (anonymous, logged-in catalog viewer, RBAC-bound
+viewer, curator/admin) over each `CatalogItem` row's live copy, pending copy and archived flag.
+It is specified in ADR 0029 §8 and implemented in `pipes/catalog/helpers/visibility.py`
+(`live_items`, `status_visible_items`, `archived_items`, `visible_masters`). Catalog-level
+discoverability is `get_visible_catalogs()` in `pipes/catalog/helpers/utils.py`: public catalogs,
+bindings on the `Catalog`, and bindings on any of its `CatalogGroup`s or its
+`CatalogUngroupedScope`, resolved back to the parent `Catalog`.
 
 ---
 
@@ -293,21 +269,23 @@ before any mirroring happens.
 
 `CatalogView` (anonymous access allowed for public catalogs):
 
+`MyCatalogView` (`mycatalog`, anonymous access allowed for public catalogs):
+
 **Context passed to template:**
 
 | Key | Value |
 |-----|-------|
-| `recent_catalog_models` | 5 most recent visible `CatalogItem` with `entity__kind='catalog_model'` |
-| `recent_catalog_datasets` | Same for `entity__kind='catalog_dataset'` |
-| `total_models` | Count of visible model items |
-| `total_datasets` | Count of visible dataset items |
+| `recent_catalog_models` | 5 most recent live `CatalogItem` of kind `catalog_model` visible to the viewer |
+| `recent_catalog_datasets` | Same for `catalog_dataset` |
+| `total_models` | Count of visible model copies |
+| `total_datasets` | Count of visible dataset copies |
 | `total_entries` | Sum of above |
 
 ---
 
 ### 9. Catalog Detail Page
 
-A `Catalog` detail page (`/catalog/<pk>/`) renders items organized by `CatalogGroup`:
+A `Catalog` detail page (`/catalogs/<pk>/`) renders items organized by `CatalogGroup`:
 
 ```
 [Catalog: NLR Energy Models]
@@ -323,7 +301,7 @@ Ungrouped
   - Some Dataset
 ```
 
-Items in `Catalog.items` but in no `CatalogGroup` appear in an "Ungrouped" section.
+Items with no `group` appear in an "Ungrouped" section.
 
 ---
 
@@ -341,17 +319,20 @@ Items in `Catalog.items` but in no `CatalogGroup` appear in an "Ungrouped" secti
 
 ### 11. Model and Dataset List Views
 
-`CatalogModelListView` at `/catalog/models/` — "Model Catalog" heading, list/grid toggle (default list), `?type=` server-side filter. List view columns: Name, Type badge, Description, Created — no Status column, since this page is catalog-agnostic and curation status is per-catalog (ADR 0020 §4). `?q=` searches the full `entity_version.metadata` dict stringified (matches any field).
-
-`CatalogDatasetListView` at `/catalog/datasets/` — "Dataset Catalog" heading, list/grid toggle (default list), `?format=` filter by `data_format`. List view columns: Name, Format badge, Description, Version, Created — no Status column, same reason. `?q=` searches the full `entity_version.metadata` dict stringified (matches any field).
-
-Both views use `get_visible_catalog_items(user, kind)` from `pipes/catalog/utils.py`. View mode preserved across filter, clear-filter, and empty-state navigation links.
+`CatalogModelListView` at `/catalog/models/` (`mycatalog_model_list`) and
+`CatalogDatasetListView` at `/catalog/datasets/` (`mycatalog_dataset_list`) render a "Configs in
+Flight" section (ADR 0026) and an Inventory section. Inventory rows are built by
+`pipes/catalog/helpers/list_entries.py:build_list_entries`: one row per master the viewer can see,
+with a status chip per visible catalog copy (logged in), or one row per public catalog copy
+(anonymous). Content and search are specified in ADR 0029 §9. List/grid toggle via `?view=`
+(default list); `?q=` searches the master's metadata for entity-bound viewers and a visible
+copy's live metadata otherwise.
 
 ---
 
 ### 11. CatalogBrowseView (`/catalogs/<pk>/browse/`)
 
-`CatalogBrowseView` — authenticated-only (`LoginRequiredMixin`), visibility gate via
+`CatalogBrowseView` — anonymous-reachable for public catalogs (ADR 0025), visibility gate via
 `get_visible_catalogs(request.user)`. Template: `catalog-browse.html`. Both right sidebar and
 (for anonymous users) left sidebar are hidden; the catalog left sidebar is shown for logged-in
 users.
@@ -360,7 +341,7 @@ users.
   `order, name`), `ungrouped_items`, `has_items` (bool — true if any items exist across all
   groups and ungrouped), `is_admin`, `view_mode`, `right_sidebar_hidden=True`
 - **`view_mode`:** `'grid'` default, `'list'` via `?view=list`; invalid values fall back to `'grid'`
-- **`?q=`:** filters items in-memory by `str(entity_version.metadata).lower()` — matches any metadata field across both grouped and ungrouped items
+- **`?q=`:** filters items in-memory by the stringified live metadata — matches any live metadata field across both grouped and ungrouped items. Status-only rows never match on metadata.
 - **Breadcrumb:** `Catalogs → [catalog.name] → Browse`; catalog name links to `catalog_detail`
   for admins only (plain text for non-admins)
 - **Page header:** avatar + catalog name + Public/Private badge (left); list/grid
@@ -372,22 +353,22 @@ users.
   false
 - **List view:** per section; Name (linked), Kind badge, Description (truncated 120 chars)
 - **Grid view:** per item: avatar, name (linked), kind badge, description snippet (truncated 100 chars)
-- **Item links:** `catalog_model_detail` and `catalog_dataset_detail` (both take `item.pk`)
+- **Item links:** `mycatalog_model_detail` and `mycatalog_dataset_detail` (both take the `CatalogItem` pk)
 - No editing, access management, or collaborator UI
 
 ### 12. Detail Views
 
-`CatalogModelDetailView` at `/catalog/models/<pk>/` — page header with avatar + `[kind] title`
-+ visibility badge (derived from any containing `Catalog`) + Back button (`history.back()` with
-fallback to `catalog_model_list`) + Admin-only Actions dropdown (delete).
-Left col: `k-detail-table` built **schema-driven** — section layout is derived at request time
-from whichever Pydantic schema class actually validated the item's metadata
-(`CatalogModelSchema` under `default`, `ToolSchema` under `ifac`), not hardcoded per field name.
-`CatalogDatasetDetailView` at `/catalog/datasets/<pk>/` works identically for
-`CatalogDatasetSchema` (per-family). Right col: Sources/Collaborators/Record Info.
+`CatalogItemDetailView` serves `/catalog/models/<pk>/` (`mycatalog_model_detail`) and
+`/catalog/datasets/<pk>/` (`mycatalog_dataset_detail`), where `<pk>` is the `CatalogItem` id. It
+shows the status stepper, "What's next" guidance, live and pending copies, the master-changed
+notice, and History (ADR 0029 §9). Metadata renders in a `k-detail-table` built
+**schema-driven**: section layout is derived at request time from whichever Pydantic schema class
+actually validated the item's metadata (`CatalogModelSchema` under `default`, `ToolSchema` under
+`ifac`), not hardcoded per field name. `CatalogMasterDetailView`
+(`/catalog/models/master/<entity_pk>/`) shows the master's content and the "In catalogs" list.
 Breadcrumbs: Catalog / Models / Model[pk] and Catalog / Datasets / Dataset[pk].
 
-**Schema-driven rendering** (`pipes/family/common/metadata_display.py`,
+**Schema-driven rendering** (`pipes/family/helpers/metadata_display.py`,
 `build_metadata_sections(meta, schema_class)`):
 - `schema_class` is resolved per-request via `pipes.family.utils.get_catalog_schema_class(family,
   kind)`, which reads `CATALOG_KIND_VALIDATORS` on the family's own validator class
@@ -434,10 +415,10 @@ action is triggered from a confirmation modal on `catalog-detail.html` (Actions 
 
 `catalog-left-sidebar.html` sections:
 - **My Catalog** — Catalogs (→ `catalog_list`)
-- **My Items** — Models (→ `catalog_model_list`); Datasets (→ `catalog_dataset_list`)
+- **My Items** — Models (→ `mycatalog_model_list`); Datasets (→ `mycatalog_dataset_list`)
 - **Settings** — Access Groups (→ `mycatalog_access_group_list`), Access Roles (→ `mycatalog_access_role_list`)
 
-There is no "Sources" entry — `catalog_model_list`/`catalog_dataset_list` each render a "Configs
+There is no "Sources" entry — `mycatalog_model_list`/`mycatalog_dataset_list` each render a "Configs
 in Flight" section inline (ADR 0026), so there is no separate catalog-section config list page to
 link to.
 
@@ -462,8 +443,8 @@ redirects to `catalog_detail/<pk>/`. Breadcrumb: `Catalogs / New Catalog`.
 ### 17. CatalogDetailView (`/catalogs/<pk>/`)
 
 Visible to users who can see the catalog via `get_visible_catalogs()`.
-Two-column layout. Left col: Catalog Info card (read-only) + **Items** card + **Groups** card
-(both editable for Admin, read-only for others). Right col, top to bottom: Collaborators card
+Two-column layout. Left col: a curation overview (ADR 0029 §9), Catalog Info card (read-only),
+and the per-section item grids (item cards, group reassignment for Admin). Right col, top to bottom: Collaborators card
 (HTMX, via `CatalogAccessGroupAddView` / `CatalogAccessGroupRevokeView`), Record Info card
 (`created_by`/`created_at`/`updated_by`/`updated_at`), Visibility card (Admin toggle), Notify
 Curators card (Admin). The Comments card is commented out in the template (temporarily hidden
@@ -476,8 +457,7 @@ on every save — both the main `catalog-edit-form` autosave and the dedicated V
 POST to the same view, so either path refreshes Record Info's "Last updated" fields.
 
 `is_admin` is set via `collaborators_context` (see ADR 0003) — which includes the superuser
-check. The item picker is a Bootstrap modal with client-side JS search over `all_visible_items`
-loaded at page load. Breadcrumb: `Catalogs / Catalog[pk]`.
+check. The add-item picker lists the masters the Admin can see (ADR 0029 §7). Breadcrumb: `Catalogs / Catalog[pk]`.
 
 **Admin edit flow (Items & Groups cards):** A single `<form id="catalog-edit-form">` wraps both
 the Items card and the Groups card. Every edit action (add item, remove item, add group, remove
@@ -487,7 +467,7 @@ metadata so metadata is preserved through every auto-save.
 
 **Group section layout:** Each group is rendered as a left-rail section (`border-left: 3px solid #0079C2`, no border box). The group header row contains an editable group name input (auto-saves on blur) and two buttons: **Group Collaborators** (opens per-group collaborators modal) and **Remove**. Per-group `CatalogGroupAccessGroupAddView` / `CatalogGroupAccessGroupRevokeView` are used for HTMX add/revoke inside the modal.
 
-**Left column card names:** "Ungrouped Items" (items not in any group) and "Grouped Items" (all groups and their items). Both tables use columns: Name, Kind, Status, Description (+ action button for admins). The Kind column renders the family-aware singular label (`kind_labels_singular.catalog_model` / `kind_labels_singular.catalog_dataset`, e.g. IFAC's "Tool" for `catalog_model`) rather than the hardcoded kind name — same convention in the item-picker modal.
+**Left column section names:** "Ungrouped Items" (items with no group) and one section per group. Item cards show name, kind, stage badge and description. The Kind label renders the family-aware singular label (`kind_labels_singular.catalog_model` / `kind_labels_singular.catalog_dataset`, e.g. IFAC's "Tool" for `catalog_model`) rather than the hardcoded kind name — same convention in the item-picker modal.
 
 **Collaborators card:** Displays grouped collaborator table (Group | Name+Org | Role) identical to the config-record-update page pattern (see ADR 0003). Creator row pinned first with a Creator badge. "Manage" button (Admin only) opens `#catalogAccessModal` (`modal-xl`). On modal close, Alpine.js `changed` flag triggers `window.location.reload()`. `collaboratorGranted` custom event auto-closes the modal after a successful grant. `CatalogDetailView.get()` calls `collaborators_context(request, catalog)` and merges the result into the page context.
 
@@ -496,8 +476,8 @@ metadata so metadata is preserved through every auto-save.
 ### 18. CatalogUpdateView (`POST /catalogs/<pk>/update/`)
 
 Admin-only (403 otherwise). Commits all edits in one transaction: catalog metadata update,
-group deletions (items moved to ungrouped), group renames, new group creation, item M2M
-reconciliation. When called via AJAX (`X-Requested-With: XMLHttpRequest`), returns
+group deletions (items moved to ungrouped), group renames, new group creation, and group
+assignment of existing items (`CatalogItem.group`). It never adds or removes items. When called via AJAX (`X-Requested-With: XMLHttpRequest`), returns
 `{"ok": true}` JSON instead of redirecting. When called via normal form POST, redirects to
 `catalog_detail/<pk>/` with success flash message.
 
@@ -506,7 +486,7 @@ reconciliation. When called via AJAX (`X-Requested-With: XMLHttpRequest`), retur
 ## URL Structure
 
 ```
-GET       /catalog/                            → CatalogView (landing page)              (catalog)
+GET       /mycatalog/                          → MyCatalogView (landing page)            (mycatalog)
 GET       /catalogs/                           → CatalogListView                         (catalog_list)
 GET/POST  /catalogs/create/                    → CatalogCreateView                       (catalog_create)
 GET       /catalogs/<pk>/                      → CatalogDetailView                       (catalog_detail)
@@ -520,15 +500,22 @@ POST      /catalogs/<pk>/groups/<cgid>/access/<gid>/revoke/ → CatalogGroupAcce
 POST      /catalogs/<pk>/comments/add/                     → CatalogCommentAddView                  (catalog_comment_add)
 POST      /catalogs/comments/<comment_pk>/edit/            → CatalogCommentEditView                 (catalog_comment_edit)
 POST      /catalogs/comments/<comment_pk>/delete/          → CatalogCommentDeleteView               (catalog_comment_delete)
-GET       /catalog/models/                     → CatalogModelListView (?type= filter)    (catalog_model_list)
-GET       /catalog/models/<pk>/                → CatalogModelDetailView                  (catalog_model_detail)
-GET       /catalog/datasets/                   → CatalogDatasetListView (?format= filter) (catalog_dataset_list)
-GET       /catalog/datasets/<pk>/              → CatalogDatasetDetailView                (catalog_dataset_detail)
+GET       /catalog/models/                     → CatalogModelListView                    (mycatalog_model_list)
+GET       /catalog/models/<pk>/                → CatalogItemDetailView                   (mycatalog_model_detail)
+GET       /catalog/datasets/                   → CatalogDatasetListView                  (mycatalog_dataset_list)
+GET       /catalog/datasets/<pk>/              → CatalogItemDetailView                   (mycatalog_dataset_detail)
+GET       /catalog/{models,datasets}/master/<entity_pk>/        → CatalogMasterDetailView  (mycatalog_*_master)
+GET/POST  /catalog/{models,datasets}/master/<entity_pk>/edit/   → CatalogMasterEditView    (mycatalog_*_master_edit)
+POST      /catalog/{models,datasets}/master/<entity_pk>/delete/ → CatalogMasterDeleteView  (mycatalog_*_master_delete)
+POST      /catalog/items/<pk>/action/          → CatalogItemActionView                   (catalog_item_action)
+POST      /catalogs/<pk>/items/add/            → CatalogItemAddView                      (catalog_item_add)
+POST      /catalogs/<pk>/items/<item_pk>/remove/  → CatalogItemRemoveView                (catalog_item_remove)
+POST      /catalogs/<pk>/items/<item_pk>/restore/ → CatalogItemRestoreView               (catalog_item_restore)
 ```
 
 There is no standalone `/catalog/configs/*` route — config creation/editing for catalog-bound
-records goes through `myproject_config_record_create`/`_update` (`?kind=catalog_model|catalog_dataset`),
-and `catalog_model_list`/`catalog_dataset_list` surface those records inline in a "Configs in
+records goes through `mycatalog_model_config_record_*` / `mycatalog_dataset_config_record_*` (ADR 0026),
+and `mycatalog_model_list`/`mycatalog_dataset_list` surface those records inline in a "Configs in
 Flight" section (ADR 0026).
 
 ### 19. Catalog Comments
@@ -571,69 +558,40 @@ rendered with `|safe` — all rendering goes through JavaScript `escapeHtml()` a
 
 ### 20. Curation Lifecycle
 
-See **ADR 0016** (`docs/ADRs/0016-catalog-curation.md`) and **ADR 0020**
-(`docs/ADRs/0020-catalog-curator.md`) for the full specification.
+Per-catalog items, the lifecycle (Curation Required → In Curation → Version Curated, plus the
+Approved Public flag), the live/pending copies, and the single edit surface per object are
+specified in **ADR 0029 §1–§9**. ADR 0016 and ADR 0020 cover the curation form and the Curator
+role. Curation status lives on `CatalogItem.status`.
 
-Curation status is per-catalog, tracked exclusively on `CatalogCurationItem` (keyed on
-`(catalog, item)`). `CatalogItem` carries no status of its own — it is just the published
-record (entity, entity version, creator, note).
+**Curation role:** a dedicated **Curator** `AccessRole` (level 4, between Editor and Admin)
+grants the ability to change an item's status within a specific catalog or `CatalogGroup` —
+checked by an exact-match role+binding function (`user_can_curate`/`user_can_curate_group`/
+`user_can_curate_ungrouped`, resolved per item by `user_can_curate_item`), never satisfied by
+holding Admin. Curator is assigned through the unified Collaborators panel (ADR 0021).
 
-| Value | Label | Meaning |
-|-------|-------|---------|
-| `uncurated` | Uncurated | Default when an item is added to a catalog — not yet reviewed |
-| `in_curation` | In Curation | Curator has begun reviewing |
-| `curated` | Curated | Approved and visible to all eligible users, in this catalog |
+**Metadata editing:** the master is edited at `mycatalog_*_master_edit` by `Entity`-bound
+Editor+ users; a catalog's pending copy is edited on the catalog item page by a Curator. The
+legacy `/catalog/models/<pk>/edit/` and `/catalogs/<catalog_pk>/items/<pk>/curate/` URLs are
+served by `CatalogLegacyRedirectView`.
 
-An item that belongs to no `Catalog` at all has no `CatalogCurationItem` row and is never
-visible under curated-only visibility rules, even to its own publisher via an entity-level
-binding (ADR 0020 §4).
-
-**Curation role:** a dedicated **Curator** `AccessRole` (level 4, between Editor and
-Admin) grants the ability to change an item's status within a specific catalog or
-`CatalogGroup` — checked by an exact-match role+binding function (`user_can_curate`/
-`user_can_curate_group`), never satisfied by holding Admin. Curator is assigned through the
-same unified Collaborators panel used for every other role on a `Catalog`/`CatalogGroup`,
-managed by that resource's Admin (ADR 0021).
-
-**Visibility:** `get_visible_catalog_items(user, kind, curated_only=True, catalog=None)`
-filters against `CatalogCurationItem`. Pass `catalog=<Catalog>` for per-catalog filtering;
-omit it for OR-across-catalogs visibility (catalog-agnostic pages). Pass
-`curated_only=False` to see all statuses (admin use only). `CatalogView` (landing page)
-always uses `curated_only=True`.
-
-**Metadata edit page:** `CatalogItemEditView` at `GET/POST /catalog/models/<pk>/edit/`
-(`catalog_model_edit`) and `/catalog/datasets/<pk>/edit/` (`catalog_dataset_edit`).
-Admin-only (403 otherwise). POST saves `EntityVersion.metadata` in place (no new version
-row) — metadata-only, does not touch curation status. Entry point: "Edit" in the Actions
-dropdown on the detail pages (Admin only).
-
-**Curation status page:** `CatalogItemCurateView` at
-`GET/POST /catalogs/<catalog_pk>/items/<pk>/curate/`. Requires the exact-match Curator
-check for that catalog. Saves `CatalogCurationItem.status`/`.note`/`.curated_by`/
-`.curated_at`. Reached from the catalog's own Manage page
-(`/catalogs/<pk>/`, `CatalogDetailView`), not from the metadata edit page.
-
-**Rejection is implicit:** items that are not advanced to `curated` remain `uncurated` or
-`in_curation` and are not visible to non-admin users. No explicit rejected state.
-
-**Badge colors:** `uncurated` grey (`#626D72`), `in_curation` blue (`#0079C2`), `curated`
-green (`#7DA544`). Shown only on pages with a single catalog in context (ADR 0020 §4).
+**Badge colors:** `curation_required` grey (`#626D72`), `in_curation` blue (`#0079C2`),
+`version_curated` green (`#7DA544`).
 
 ---
 
 ## Consequences
 
-- `CatalogItem` table has no `is_public` or `catalog_version` fields; `is_public` lives on `Catalog`
-- `Catalog` model: `name`, `description`, `is_public`, `items` M2M → `CatalogItem`, `created_by`, `created_at`, `updated_by`, `updated_at` (`auto_now`)
-- `CatalogGroup` model: `catalog` FK, `name`, `description`, `order`, `items` M2M → `CatalogItem`; scoped to one catalog; item can appear in multiple groups within same catalog
+- `CatalogItem` has no `is_public` field; `is_public` lives on `Catalog`
+- `Catalog` model: `name`, `description`, `is_public`, `created_by`, `created_at`, `updated_by`, `updated_at` (`auto_now`); its items are `catalog.catalog_items`
+- `CatalogGroup` model: `catalog` FK, `name`, `description`, `order`; its items are `group.catalog_items` (each item has at most one group)
 - `GroupResourceBinding` and `UserResourceBinding` target `Catalog`, not individual `CatalogItem` entities
-- Adding items to a catalog requires Editor+ on the `Catalog`
-- `_ingest_catalog_items()` takes an optional `catalog` param
-- `get_visible_catalog_items()` visibility query joins through `Catalog`
-- Items in no `Catalog` are unlisted — visible only to publisher and superusers
-- `CatalogGroup` is an RBAC target via `GroupResourceBinding`; group-level bindings grant edit access to items in that group; enforced at application layer that group items are a subset of catalog items
+- Adding items to a catalog requires Admin on the `Catalog`
+- `_ingest_catalog_items()` creates masters only
+- Visibility rules live in `pipes/catalog/helpers/visibility.py` (ADR 0029 §8)
+- An entity in no catalog is a master only, visible to `Entity`-bound users and superusers
+- `CatalogGroup` is an RBAC target via `GroupResourceBinding`; group-level bindings grant curation rights over the items whose `group` it is
 - `catalog_model` and `catalog_dataset` kinds registered in `registry.json` for both `default` and `ifac` families; run `sync_families` at deploy time
-- `ConfigSubmitAPI` accepts optional `catalog` param (default: no catalog)
+- `ConfigSubmitAPI` rejects a `catalog` field
 - All catalog templates use `kind_labels.catalog_model` / `kind_labels.catalog_dataset` for family-aware labels
 - `catalog.css` independent stylesheet; includes `.k-detail-table` rules
 
