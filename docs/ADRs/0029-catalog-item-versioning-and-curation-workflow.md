@@ -268,10 +268,11 @@ Visibility is expressed as explicit live/pending/archived conditions on `Catalog
   `.../master/<entity_pk>/edit/`).
 - An **In catalogs** list: one row per catalog copy the viewer can see, with that catalog's
   status chip, Approved Public, and an "Archived" or "Master retired" badge where it applies.
-- The item-level Collaborators panel (ADR 0012 §6, binding target `Entity`) moves here.
+- The item-level Collaborators panel (ADR 0012 §6, binding target `Entity`) is on this page.
 
 **Catalog item page**: `/catalog/models/<pk>/` and `/catalog/datasets/<pk>/`, where `<pk>` is
-the `CatalogItem` id. These are the existing URLs, so links already shared keep working.
+the `CatalogItem` id. A migrated row keeps the pk of the shared item it came from in its first
+catalog (§13), so an item URL resolves to that catalog's copy.
 - **Status stepper**: Version Initialized → Curation Required → In Curation → Version Curated →
   Approved Public (marked optional). Each completed step shows who did it and when, and the
   current step is highlighted.
@@ -452,4 +453,5 @@ old schema. **A database snapshot taken immediately before deploy is the support
 - Older released versions aren't kept. Only the current live copy and at most one pending copy
   exist. A version table can be added later if release history becomes a requirement.
 - Breaking changes: API `status` values and one row per catalog copy, rejection of the
-  `ConfigSubmitAPI` `catalog` field, and Edit/Curate routes that redirect.
+  `ConfigSubmitAPI` `catalog` field. The `edit` and `curate` URLs serve redirects only
+  (`CatalogLegacyRedirectView`, §9); neither renders an edit page.

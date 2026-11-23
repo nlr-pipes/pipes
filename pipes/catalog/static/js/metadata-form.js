@@ -1,6 +1,7 @@
 // Add Row / Remove Row behaviour for schema-driven repeatable-row fields on
-// the catalog Edit & Curate form (pipes/catalog/templates/catalog-item-edit.html,
-// partials/metadata-form-field.html). Vanilla JS, following the same
+// the master edit page (pipes/catalog/templates/catalog-master-edit.html) and
+// the catalog item page's pending-copy form (catalog-item-detail.html), both
+// rendered via partials/metadata-form-field.html. Vanilla JS, following the same
 // event-delegation + <template>/cloneNode convention used by the catalog
 // detail page's item-picker (catalog-detail.html).
 //

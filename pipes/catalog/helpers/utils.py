@@ -11,12 +11,12 @@ def get_visible_catalogs(user):
       1. Catalog.is_public=True
       2. User has UserResourceBinding on the Catalog
       3. User has GroupResourceBinding via group membership on the Catalog
-      4. User has GroupResourceBinding via group membership on a CatalogGroup
-         or CatalogUngroupedScope belonging to the Catalog — a section-scoped
-         grant (e.g. Curator on one CatalogGroup) is otherwise unreachable from
-         anywhere but a direct /catalogs/<pk>/ Manage page URL, since
-         user_can_curate_any_scope already treats these as valid grants on
-         the parent catalog.
+      4. User has a UserResourceBinding, or a GroupResourceBinding via group
+         membership, on a CatalogGroup or CatalogUngroupedScope belonging to
+         the Catalog — a section-scoped grant (e.g. Curator on one
+         CatalogGroup) is otherwise unreachable from anywhere but a direct
+         /catalogs/<pk>/ Manage page URL, since user_can_curate_any_scope
+         already treats these as valid grants on the parent catalog.
       5. User is superuser (sees all)
     """
     if not user.is_authenticated:
@@ -139,8 +139,9 @@ def user_can_curate_any_scope(user, catalog):
     """True if user can curate this catalog — catalog-wide, via this catalog's
     CatalogUngroupedScope row, or via any CatalogGroup within it. Used to gate
     whether the catalog Manage page's curation controls are reachable at
-    all; actual per-item edit permission still resolves each scope individually (see
-    CatalogItemCurateView)."""
+    all; actual per-item permission still resolves each item's own scope (see
+    pipes.catalog.helpers.visibility.user_can_curate_item, used by
+    CatalogItemActionView)."""
     if user_can_curate(user, catalog):
         return True
     if user_can_curate_ungrouped(user, catalog):
