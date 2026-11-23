@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import collaborators_context
+from pipes.catalog.helpers.fingerprint import metadata_fingerprint
 from pipes.catalog.helpers.lifecycle import master_changed
 from pipes.catalog.helpers.utils import (
     build_catalog_record_info,
@@ -18,14 +19,14 @@ from pipes.catalog.helpers.utils import (
 )
 from pipes.catalog.helpers.visibility import (
     archived_items,
-    can_see_pending,
+    bound_entity_ids,
     is_catalog_admin,
     status_visible_items,
-    user_can_see_master,
     visible_masters,
 )
 from pipes.catalog.models import CatalogGroup, CatalogItem, CatalogUngroupedScope
 from pipes.catalog.views.CatalogCommentAddView import _catalog_comments_context
+from pipes.domain.models import EntityVersion
 from pipes.family.utils import get_kind_label
 
 S = CatalogItem.Status
@@ -55,7 +56,34 @@ def _query(**params):
     return '?' + urlencode({k: v for k, v in params.items() if v})
 
 
-def _annotate(item, see_pending):
+class _CardLookups:
+    """Per-request lookups shared by every card, so the page's query count
+    does not grow with the number of cards: the masters' current metadata
+    fingerprints (one query) and one kind label per (family, kind)."""
+
+    def __init__(self, items):
+        entity_ids = {i.entity_id for i in items}
+        self.master_fps = {
+            entity_id: metadata_fingerprint(metadata)
+            for entity_id, metadata in EntityVersion.objects.filter(
+                entity_id__in=entity_ids, is_current=True,
+            ).values_list('entity_id', 'metadata')
+        }
+        self._labels = {}
+
+    def kind_label(self, entity):
+        key = (entity.family, entity.kind)
+        if key not in self._labels:
+            self._labels[key] = get_kind_label(entity.family, entity.kind)
+        return self._labels[key]
+
+    def master_changed(self, item):
+        fp = self.master_fps.get(item.entity_id)
+        # A master with no current version has nothing to compare against.
+        return fp is not None and master_changed(item, master_fingerprint=fp)
+
+
+def _annotate(item, see_pending, lookups):
     """Card fields. `card_meta` is the live copy when there is one, the pending
     copy only for a viewer who passes can_see_pending, else {} (the card then
     shows the entity name and stage only, ADR 0029 §8)."""
@@ -70,7 +98,8 @@ def _annotate(item, see_pending):
     item.has_pending_update = item.has_pending and item.has_live
     # The notice is curator work, shown only where pending content is visible
     # (as on the item page); master_changed() is False for a retired master.
-    item.master_changed = bool(see_pending and not item.archived and master_changed(item))
+    item.master_changed = bool(see_pending and not item.archived and lookups.master_changed(item))
+    item.kind_label = lookups.kind_label(item.entity)
     item.detail_url = reverse(
         DETAIL_URL_NAMES.get(item.entity.kind, 'mycatalog_model_detail'), args=[item.pk])
     return item
@@ -105,19 +134,21 @@ def _overview(items, archived):
     return counts
 
 
-def _add_picker_masters(user, catalog):
+def _add_picker_masters(user, catalog, lookups):
     """Active masters the Admin has an Entity binding on (ADR 0029 §7), minus
     those with any row in this catalog (archived included, since a second row
     for the same entity is refused)."""
     in_catalog = CatalogItem.objects.filter(catalog=catalog).values('entity_id')
     masters = []
     for kind in CATALOG_KINDS:
-        qs = (visible_masters(user, kind).filter(is_active=True)
-              .exclude(pk__in=in_catalog).order_by('name', 'pk'))
-        for entity in qs:
-            if user_can_see_master(user, entity):
-                entity.kind_label = get_kind_label(entity.family, entity.kind)
-                masters.append(entity)
+        candidates = list(visible_masters(user, kind).filter(is_active=True)
+                          .exclude(pk__in=in_catalog).order_by('name', 'pk'))
+        if not user.is_superuser:
+            bound = bound_entity_ids(user, [e.pk for e in candidates])
+            candidates = [e for e in candidates if e.pk in bound]
+        for entity in candidates:
+            entity.kind_label = lookups.kind_label(entity)
+            masters.append(entity)
     return masters
 
 
@@ -158,6 +189,10 @@ class CatalogDetailView(LoginRequiredMixin, View):
         rows_by_group = defaultdict(list)
         for item in rows:
             rows_by_group[item.group_id].append(item)
+        archived_rows = list(archived_items(user, catalog).select_related(*ITEM_RELATED))
+        lookups = _CardLookups(rows + archived_rows)
+        # Section key -> can_see_pending for that section's items.
+        section_sees_pending = {}
 
         groups = list(CatalogGroup.objects.filter(catalog=catalog).order_by('order', 'name'))
         sections = []  # (section key, can_curate, items) for every visible section
@@ -167,7 +202,8 @@ class CatalogDetailView(LoginRequiredMixin, View):
             if not (is_admin or can_curate or is_viewer_only):
                 continue
             see_pending = is_admin or can_curate
-            items = [_annotate(i, see_pending) for i in rows_by_group.get(group.pk, [])]
+            section_sees_pending[str(group.pk)] = see_pending
+            items = [_annotate(i, see_pending, lookups) for i in rows_by_group.get(group.pk, [])]
             sections.append((str(group.pk), items))
             gw = {'group': group, 'items': items, 'can_curate': can_curate,
                   'assign_input_name': f'group_{group.pk}_items'}
@@ -203,7 +239,8 @@ class CatalogDetailView(LoginRequiredMixin, View):
         ungrouped_items = []
         if ungrouped_visible:
             see_pending = is_admin or ungrouped_can_curate
-            ungrouped_items = [_annotate(i, see_pending) for i in rows_by_group.get(None, [])]
+            section_sees_pending['ungrouped'] = see_pending
+            ungrouped_items = [_annotate(i, see_pending, lookups) for i in rows_by_group.get(None, [])]
             sections.append(('ungrouped', ungrouped_items))
         # Rows whose group belongs to no section here (a group from another
         # catalog, which every write path refuses) are never shown.
@@ -211,10 +248,11 @@ class CatalogDetailView(LoginRequiredMixin, View):
         # archived_items() returns every archived row to any curator of the
         # catalog; keep only rows in a section this viewer is shown, so a
         # scoped curator never sees another section's archived items.
+        # can_see_pending(user, item) for an archived row is its section's value.
         section_keys = {key for key, _ in sections}
         archived = [
-            _annotate(i, can_see_pending(user, i))
-            for i in archived_items(user, catalog).select_related(*ITEM_RELATED)
+            _annotate(i, section_sees_pending[_section_key(i)], lookups)
+            for i in archived_rows
             if _section_key(i) in section_keys
         ]
         overview = _overview([i for _, items in sections for i in items], archived)
@@ -288,7 +326,7 @@ class CatalogDetailView(LoginRequiredMixin, View):
             'record_info': build_catalog_record_info(catalog),
         }
         if is_admin:
-            ctx['add_picker_masters'] = _add_picker_masters(user, catalog)
+            ctx['add_picker_masters'] = _add_picker_masters(user, catalog, lookups)
             # Per-card "Move to" targets: the catalog-edit-form field that puts
             # an item in each section (an Admin sees every group).
             ctx['move_targets'] = [

@@ -195,11 +195,20 @@ def update_pending_metadata(item, metadata, user):
     item.pending_metadata = metadata
 
 
-def master_changed(item):
+def master_changed(item, master_fingerprint=None):
+    """True when the master's current metadata differs from the copy's source
+    and was not dismissed. `master_fingerprint`, when given, is the master's
+    precomputed current fingerprint (callers batch-load it for many items);
+    otherwise the current version is read once here."""
     entity = item.entity
-    if not entity.is_active or entity.current_version is None:
+    if not entity.is_active:
         return False
-    master_fp = metadata_fingerprint(entity.current_version.metadata)
+    master_fp = master_fingerprint
+    if master_fp is None:
+        version = entity.current_version
+        if version is None:
+            return False
+        master_fp = metadata_fingerprint(version.metadata)
     copy_fp = item.pending_fingerprint if item.has_pending else item.live_fingerprint
     return master_fp != copy_fp and master_fp != item.dismissed_fingerprint
 

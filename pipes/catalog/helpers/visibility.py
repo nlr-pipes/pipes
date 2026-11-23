@@ -116,6 +116,22 @@ def _entity_binding_exists(user, entity):
     )
 
 
+def bound_entity_ids(user, entity_ids):
+    """Entity pks (of `entity_ids`) the user holds an Entity binding on, via a
+    UserResourceBinding or a GroupResourceBinding through membership. Two
+    queries regardless of how many ids; set-based twin of user_can_see_master
+    (superusers are not special-cased here, callers handle them)."""
+    if not getattr(user, 'pk', None):
+        return set()
+    ct = ContentType.objects.get_for_model(Entity)
+    urb = UserResourceBinding.objects.filter(
+        user=user, content_type=ct, object_id__in=entity_ids).values_list('object_id', flat=True)
+    grb = GroupResourceBinding.objects.filter(
+        content_type=ct, object_id__in=entity_ids, group__memberships__user=user,
+    ).values_list('object_id', flat=True)
+    return set(urb) | set(grb)
+
+
 def user_can_see_master(user, entity):
     if _is_superuser(user):
         return True

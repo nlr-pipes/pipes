@@ -703,3 +703,62 @@ class FormIntegrityTests(ManageBase):
         self.assertIn(f'name="group_ids" value="{self.group.pk}"', segment)
         self.assertIn('name="group_names" value="Group NF"', segment)
         self.assertNotRegex(segment, r'name="(group_\d+_items|ungrouped_items)"')
+
+
+class QueryCountTests(ManageBase):
+    """The Manage page's query count does not grow with the number of cards
+    or add-picker candidates (one batched master-metadata read, one kind
+    label per (family, kind), set-based Entity-binding check for the picker)."""
+
+    def setUp(self):
+        super().setUp()
+        from pipes.family.models import Family, FamilyKind
+        family, _ = Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default', 'version': '1.0.0',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'})
+        FamilyKind.objects.update_or_create(
+            family=family, kind='catalog_model', defaults={'label': 'Tool', 'label_plural': 'Tools'})
+        self.group = make_group(self.catalog, 'G')
+        self.curator = make_user('qc-curator')
+        bind(self.curator, self.catalog, 'Curator')
+        self.n = 0
+
+    def grow(self, count):
+        from pipes.domain.models import EntityVersion
+        for _ in range(count):
+            self.n += 1
+            group = self.group if self.n % 2 else None
+            item = self.item(f'qc-item-{self.n}', status=S.IN_CURATION, group=group)
+            # A master edit after the copy was made, so the "master changed" check runs.
+            EntityVersion.objects.filter(entity=item.entity, is_current=True).update(
+                metadata=meta(f'qc-item-{self.n}', description='edited master'))
+            make_master(f'qc-addable-{self.n}', owner=self.admin)
+            make_master(f'qc-addable-ds-{self.n}', kind='catalog_dataset', owner=self.admin)
+
+    def count_queries(self, user):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        self.client.force_login(user)
+        with CaptureQueriesContext(connection) as ctx:
+            response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        return len(ctx.captured_queries), response
+
+    def assert_flat(self, user):
+        self.grow(1)
+        self.count_queries(user)  # warm per-process caches (ContentType, etc.)
+        one, response = self.count_queries(user)
+        self.grow(5)
+        many, response = self.count_queries(user)
+        self.assertEqual(one, many, f'{one} queries for 1 item, {many} for {self.n}')
+        return response
+
+    def test_admin_query_count_flat_with_picker_populated(self):
+        response = self.assert_flat(self.admin)
+        self.assertEqual(len(response.context['add_picker_masters']), 2 * self.n)
+        self.assertTrue(all(i.master_changed for i in response.context['ungrouped_items']))
+
+    def test_curator_query_count_flat(self):
+        response = self.assert_flat(self.curator)
+        self.assertTrue(all(i.master_changed for i in response.context['ungrouped_items']))

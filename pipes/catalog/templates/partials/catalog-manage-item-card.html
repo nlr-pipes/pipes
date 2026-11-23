@@ -2,7 +2,7 @@
 {% comment %}
   One item card on the catalog Manage page (ADR 0029 §9).
   Context: `item` (annotated by CatalogDetailView: card_meta, card_name, detail_url,
-  has_pending_update, master_changed), optional `assign_input_name` (the
+  has_pending_update, master_changed, kind_label), optional `assign_input_name` (the
   catalog-edit-form field that records the card's section), optional
   `show_remove` and `show_restore` (catalog Admin only).
   `item.card_meta` is the live copy, the pending copy only for a viewer who
@@ -18,7 +18,7 @@
     <div>
       <div class="catalog-card-name">{{ item.card_name }}</div>
       <span class="badge mt-1" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
-        {{ item|item_kind_label }}
+        {{ item.kind_label }}
       </span>
       {% with type_val=meta.type|default:"" %}
       {% if type_val %}

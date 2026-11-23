@@ -5,30 +5,17 @@ copy; anonymous visitors get one row per public catalog copy. Metadata shown and
 searched is the master's (for Entity-bound viewers) or a visible copy's *live*
 metadata. Pending content never reaches these rows.
 """
-from django.contrib.contenttypes.models import ContentType
 from django.urls import reverse
 
-from pipes.access.models import GroupResourceBinding, UserResourceBinding
 from pipes.catalog.helpers.visibility import (
-    catalog_chips_by_entity, live_items, visible_masters,
+    bound_entity_ids, catalog_chips_by_entity, live_items, visible_masters,
 )
-from pipes.domain.models import Entity, EntityVersion
+from pipes.domain.models import EntityVersion
 
 URL_NAMES = {
     'catalog_model': ('mycatalog_model_master', 'mycatalog_model_detail'),
     'catalog_dataset': ('mycatalog_dataset_master', 'mycatalog_dataset_detail'),
 }
-
-
-def _bound_entity_ids(user, entity_ids):
-    """Entity pks (of `entity_ids`) the user holds an Entity binding on; two queries."""
-    ct = ContentType.objects.get_for_model(Entity)
-    urb = UserResourceBinding.objects.filter(
-        user=user, content_type=ct, object_id__in=entity_ids).values_list('object_id', flat=True)
-    grb = GroupResourceBinding.objects.filter(
-        content_type=ct, object_id__in=entity_ids, group__memberships__user=user,
-    ).values_list('object_id', flat=True)
-    return set(urb) | set(grb)
 
 
 def _anonymous_entries(user, kind):
@@ -52,7 +39,7 @@ def _logged_in_entries(user, kind):
         for v in EntityVersion.objects.filter(entity_id__in=entity_ids, is_current=True)
     }
     bound = (
-        set(entity_ids) if user.is_superuser else _bound_entity_ids(user, entity_ids)
+        set(entity_ids) if user.is_superuser else bound_entity_ids(user, entity_ids)
     )
     live_by_entity = {}
     for it in live_items(user, kind).filter(entity_id__in=entity_ids).select_related('catalog') \

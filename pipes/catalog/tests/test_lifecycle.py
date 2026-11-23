@@ -212,6 +212,21 @@ class LifecycleTests(TestCase):
         self.edit_master()
         self.assertTrue(lifecycle.master_changed(item))
 
+    def test_master_changed_uses_precomputed_fingerprint_without_reading_master(self):
+        item = self.added()
+        item = CatalogItem.objects.select_related('entity').get(pk=item.pk)
+        with self.assertNumQueries(0):
+            self.assertFalse(lifecycle.master_changed(
+                item, master_fingerprint=item.pending_fingerprint))
+            self.assertTrue(lifecycle.master_changed(
+                item, master_fingerprint=metadata_fingerprint({'other': 1})))
+
+    def test_master_changed_reads_current_version_once(self):
+        item = self.added()
+        item = CatalogItem.objects.select_related('entity').get(pk=item.pk)
+        with self.assertNumQueries(1):
+            lifecycle.master_changed(item)
+
     def test_master_changed_false_for_retired_master(self):
         item = self.added()
         self.edit_master()
