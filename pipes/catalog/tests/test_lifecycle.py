@@ -159,6 +159,15 @@ class LifecycleTests(TestCase):
         self.assertIn('Version Curated → In Curation', self.last(item))
         assert_invariant(self, item)
 
+    def test_withdraw_without_pending_stamps_curation_started_actor(self):
+        item = self.curated()
+        withdrawer = make_user('withdrawer')
+        item = lifecycle.withdraw_curation(item, withdrawer)
+        self.assertEqual(item.status, S.IN_CURATION)
+        self.assertEqual(item.curation_started_by, withdrawer)
+        self.assertIsNotNone(item.curation_started_at)
+        self.assertGreater(item.curation_started_at, item.curated_at)
+
     def test_withdraw_with_pending_drops_live_keeps_pending_status(self):
         item = self.curated()
         self.edit_master()

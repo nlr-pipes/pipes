@@ -150,7 +150,53 @@ class DeleteTests(MasterBase):
         self.assertFalse(self.master.is_active)
         self.item.refresh_from_db()
         self.assertIn('Master retired', self.item.note)
-        self.assertContains(resp, 'Retired. 1 catalogs still hold a copy.')
+        self.assertContains(resp, 'Retired. 1 catalog still holds a copy.')
+
+    def test_retire_message_pluralises_catalogs(self):
+        make_catalog_item(make_catalog('Cat2', admin=self.owner), self.master)
+        self.client.force_login(self.owner)
+        resp = self.client.post(master_url(self.master, '_delete'), follow=True)
+        self.assertContains(resp, 'Retired. 2 catalogs still hold a copy.')
+
+    def test_re_retire_writes_no_history_and_says_already_retired(self):
+        self.client.force_login(self.owner)
+        self.client.post(master_url(self.master, '_delete'), follow=True)  # consumes its message
+        self.item.refresh_from_db()
+        note_after_first = self.item.note
+        self.assertEqual(note_after_first.count('Master retired'), 1)
+        resp = self.client.post(master_url(self.master, '_delete'), follow=True)
+        self.assertRedirects(resp, reverse('mycatalog_model_list'))
+        self.assertContains(resp, 'This master is already retired.')
+        self.assertNotContains(resp, 'still hold')
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.note, note_after_first)
+        self.assertTrue(Entity.objects.filter(pk=self.master.pk).exists())
+
+    def test_retired_master_page_hides_delete_button(self):
+        Entity.objects.filter(pk=self.master.pk).update(is_active=False)
+        self.client.force_login(self.owner)
+        resp = self.client.get(master_url(self.master))
+        self.assertFalse(resp.context.get('can_delete'))
+        self.assertNotContains(resp, 'data-bs-target="#deleteModal"')
+
+    def test_dialog_says_retire_when_copies_are_invisible_to_viewer(self):
+        # An Entity Admin with no binding on the (private) catalog sees no
+        # chip, but the master still has a copy, so Delete retires it.
+        entity_admin = make_user('entity-admin')
+        bind(entity_admin, self.master, 'Admin')
+        self.client.force_login(entity_admin)
+        resp = self.client.get(master_url(self.master))
+        self.assertEqual(resp.context['chips'], [])
+        self.assertTrue(resp.context['has_copies'])
+        self.assertContains(resp, 'This retires')
+        self.assertNotContains(resp, 'This permanently deletes')
+
+    def test_dialog_says_delete_when_no_copies_exist(self):
+        e = make_master('solo', owner=self.owner)
+        self.client.force_login(self.owner)
+        resp = self.client.get(master_url(e))
+        self.assertFalse(resp.context['has_copies'])
+        self.assertContains(resp, 'This permanently deletes')
 
     def test_delete_master_in_no_catalog_hard_deletes(self):
         e = make_master('solo', owner=self.owner)

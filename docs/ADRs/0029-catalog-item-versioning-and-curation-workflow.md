@@ -118,7 +118,7 @@ Allowed moves, all by a Curator at the item's scope (§7):
 | Curation Required → In Curation | Stamps `curation_started_by/at`. |
 | In Curation → Curation Required | Step back, for example on handoff. |
 | In Curation → Version Curated | `pending_metadata` replaces `live_metadata`. `pending_fingerprint` replaces `live_fingerprint`. Pending is cleared and `curated_by/at` is stamped. If the item is `approved_public`, the same POST must re-agree to the Publication Disclaimer to keep it public. Otherwise `approved_public` is cleared, and the new version is released to logged-in viewers only. |
-| Version Curated → In Curation ("Withdraw curation") | The live copy is withdrawn and `approved_public` is cleared. With no pending copy, the live copy moves into pending (status In Curation). With a pending copy, the live copy is dropped and the pending copy keeps its own status. Either way the item has no live version until it's curated again. |
+| Version Curated → In Curation ("Withdraw curation") | The live copy is withdrawn and `approved_public` is cleared. With no pending copy, the live copy moves into pending (status In Curation), and `curation_started_by/at` record the withdrawing curator. With a pending copy, the live copy is dropped and the pending copy keeps its own status. Either way the item has no live version until it's curated again. |
 
 Curation Required → Version Curated is not allowed. Review always passes through In Curation.
 
@@ -182,8 +182,8 @@ it is, its pending changes are discarded (§3), or a catalog Admin removes the i
     clears `archived` and brings back the exact prior state, including `approved_public`.
   - **Delete permanently**: requires typing X's name. The `CatalogItem` row is deleted, and
     adding X again starts over at Curation Required.
-  - A pointer to **Withdraw public approval** for the case where the goal is only to hide X from
-    anonymous visitors.
+  - A pointer to **Ask a curator to clear Approved Public** (clearing it is Curator-only) for
+    the case where the goal is only to hide X from anonymous visitors.
 
 **Add to catalog** is refused for a retired master with an error message and a redirect (the
 batch rolls back).
@@ -192,8 +192,11 @@ batch rolls back).
 - If any `CatalogItem` references X, including archived ones, the master is **retired**
   (`Entity.is_active=False`). It disappears from owners' lists, can't be edited, and can't be
   pulled from. Every catalog copy stays, with a "Master retired" badge. Each catalog's Admins
-  decide whether to archive or delete their copy.
+  decide whether to archive or delete their copy. The confirm dialog says Delete retires
+  whenever any copy exists, including copies the viewer can't see.
 - If no `CatalogItem` references X, the master is hard-deleted, as today.
+- A retired master shows no Delete button. A Delete POST on a retired master writes nothing and
+  answers "This master is already retired."
 
 Deleting a whole `Catalog` cascades to its `CatalogItem` rows. Masters are unaffected.
 

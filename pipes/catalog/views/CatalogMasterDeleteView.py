@@ -28,6 +28,10 @@ class CatalogMasterDeleteView(LoginRequiredMixin, View):
         if not (request.user.is_superuser
                 or user_has_role_on_object(request.user, entity, min_level=5)):
             raise PermissionDenied
+        if not entity.is_active:
+            # A replayed or second Delete on a retired master writes nothing.
+            messages.info(request, 'This master is already retired.')
+            return redirect(reverse(LIST_URL_NAMES[kind]))
         with transaction.atomic():
             copies = list(CatalogItem.objects.select_for_update().filter(entity=entity))
             if copies:
@@ -36,8 +40,11 @@ class CatalogMasterDeleteView(LoginRequiredMixin, View):
                 for copy in copies:
                     append_history(copy, request.user, 'Master retired')
                     copy.save(update_fields=['note'])
+                count = len(copies)
                 messages.success(
-                    request, f'Retired. {len(copies)} catalogs still hold a copy.')
+                    request,
+                    'Retired. 1 catalog still holds a copy.' if count == 1
+                    else f'Retired. {count} catalogs still hold a copy.')
             else:
                 entity.versions.all().delete()
                 entity.delete()

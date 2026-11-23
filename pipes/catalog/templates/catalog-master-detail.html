@@ -121,7 +121,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body small">
-        {% if chips %}
+        {% if has_copies %}
         This retires <strong>{{ display_name }}</strong>. Catalogs keep their copies, but the master can no longer be edited or pulled in.
         {% else %}
         This permanently deletes <strong>{{ display_name }}</strong> and all its versions. This cannot be undone.
@@ -131,7 +131,7 @@
         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
         <form method="post" action="{{ delete_url }}">
           {% csrf_token %}
-          <button type="submit" class="btn btn-danger btn-sm">{% if chips %}Retire{% else %}Delete{% endif %}</button>
+          <button type="submit" class="btn btn-danger btn-sm">{% if has_copies %}Retire{% else %}Delete{% endif %}</button>
         </form>
       </div>
     </div>

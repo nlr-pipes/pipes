@@ -75,3 +75,34 @@ class CatalogViewTest(TestCase):
         self.assertNotIn(item.pk, self.recent_pks(self.client.get(self.url)))
         bind(self.user, self.Q, 'Viewer')
         self.assertIn(item.pk, self.recent_pks(self.client.get(self.url)))
+
+
+class RecentsNameFallbackTests(TestCase):
+    """Recents link text falls back display_name -> name -> entity name (migrated `{}` copies)."""
+
+    def setUp(self):
+        make_roles()
+        self.admin = make_user('admin')
+        self.P = make_catalog('Pub', is_public=True, admin=self.admin)
+
+    def test_empty_live_metadata_falls_back_to_entity_name(self):
+        model = make_catalog_item(self.P, make_master('EntityModelName'), 'version_curated',
+                                  live={}, approved_public=True)
+        ds = make_catalog_item(self.P, make_master('EntityDatasetName', kind='catalog_dataset'),
+                               'version_curated', live={}, approved_public=True)
+        response = self.client.get(reverse('mycatalog'))
+        html = response.content.decode()
+        self.assertRegex(
+            html, r'href="%s"[^>]*>\s*EntityModelName\s*</a>'
+            % reverse('mycatalog_model_detail', args=[model.pk]))
+        self.assertRegex(
+            html, r'href="%s"[^>]*>\s*EntityDatasetName\s*</a>'
+            % reverse('mycatalog_dataset_detail', args=[ds.pk]))
+
+    def test_display_name_preferred_over_name(self):
+        make_catalog_item(self.P, make_master('ent'), 'version_curated',
+                          live={'name': 'plain', 'display_name': 'Pretty Name'},
+                          approved_public=True)
+        response = self.client.get(reverse('mycatalog'))
+        self.assertEqual(response.context['recent_catalog_models'][0].display_name, 'Pretty Name')
+        self.assertContains(response, 'Pretty Name')

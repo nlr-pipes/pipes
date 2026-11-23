@@ -157,6 +157,9 @@ def withdraw_curation(item, user, comment=''):
         item.pending_metadata = item.live_metadata
         item.pending_fingerprint = item.live_fingerprint
         item.status = S.IN_CURATION
+        # The item enters In Curation now, so the stepper credits this user.
+        item.curation_started_by = user
+        item.curation_started_at = timezone.now()
         action = 'Version Curated → In Curation (curation withdrawn)'
     item.live_metadata = None
     item.live_fingerprint = ''

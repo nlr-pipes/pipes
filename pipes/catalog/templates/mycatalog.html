@@ -164,7 +164,7 @@
                       <div class="flex-grow-1">
                         <div class="d-flex align-items-center gap-2">
                           <a href="{% url 'mycatalog_model_detail' entry.pk %}" class="catalog-entry-name text-decoration-none">
-                            {{ entry.live_metadata.name }}
+                            {{ entry.display_name }}
                           </a>
                         </div>
                         <div class="catalog-entry-meta d-flex gap-3 mt-1">
@@ -219,7 +219,7 @@
                       <div class="flex-grow-1">
                         <div class="d-flex align-items-center gap-2">
                           <a href="{% url 'mycatalog_dataset_detail' entry.pk %}" class="catalog-entry-name text-decoration-none">
-                            {{ entry.live_metadata.name }}
+                            {{ entry.display_name }}
                           </a>
                         </div>
                         <div class="catalog-entry-meta d-flex gap-3 mt-1">

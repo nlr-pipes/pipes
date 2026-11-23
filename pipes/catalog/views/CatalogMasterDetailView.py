@@ -85,7 +85,12 @@ class CatalogMasterDetailView(LoginRequiredMixin, View):
             ctx['meta'] = meta
             ctx['sections'] = build_metadata_sections(meta, schema_class)
             ctx['team_contact_sections'] = build_team_contact_sections(meta, schema_class)
-            ctx['can_delete'] = user.is_superuser or _is_entity_admin(user, entity)
+            # A retired master has nothing left to delete; its copies keep it.
+            ctx['can_delete'] = entity.is_active and (
+                user.is_superuser or _is_entity_admin(user, entity))
+            # Every copy counts (archived, or in a catalog this viewer can't
+            # see): the dialog must say Delete retires rather than deletes.
+            ctx['has_copies'] = CatalogItem.objects.filter(entity=entity).exists()
             ctx.update(collaborators_context(
                 request, entity,
                 add_url_name='entity_access_group_add',
