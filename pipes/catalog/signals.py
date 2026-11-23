@@ -1,5 +1,5 @@
 from django.contrib.contenttypes.models import ContentType
-from django.db.models.signals import post_save, m2m_changed
+from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from pipes.catalog.models import Catalog
@@ -21,18 +21,3 @@ def bind_catalog_creator(sender, instance, created, **kwargs):
         defaults={'role': admin_role},
     )
 
-
-@receiver(m2m_changed, sender=Catalog.items.through)
-def seed_curation_item_on_catalog_items_add(sender, instance, action, pk_set, **kwargs):
-    """Ensure every (catalog, item) pair added to Catalog.items gets a
-    CatalogCurationItem row, defaulting to Uncurated. Catches every path
-    that adds an item to a catalog — view code, config ingestion, Django
-    admin, tests — not just the ones that remember to create the row
-    explicitly (see ADR 0020 §3).
-    """
-    if action != 'post_add' or not pk_set:
-        return
-    from pipes.catalog.models import CatalogCurationItem, CatalogItem
-
-    for item in CatalogItem.objects.filter(pk__in=pk_set):
-        CatalogCurationItem.objects.get_or_create(catalog=instance, item=item)

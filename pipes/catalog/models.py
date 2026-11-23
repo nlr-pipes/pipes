@@ -6,25 +6,19 @@ from pipes.comments.models import Comment
 
 
 class CatalogItem(models.Model):
-    """`approved_public`/`published_by`/`published_at` are global to the
-    item, not per-catalog — unlike curation `status` (see
-    CatalogCurationItem), an item approved for public is public regardless
-    of which catalog it's viewed through. `published_by`/`published_at` are
-    stamped together with `approved_public` turning True and cleared
-    together with it turning False, mirroring `curated_by`/`curated_at`'s
-    relationship to curation status."""
+    """One master Entity as it appears in one Catalog (ADR 0029 §1).
+
+    Each row holds its own live/pending metadata copies, curation `status`
+    and `approved_public` flag, so curating or approving in one catalog never
+    affects another. `published_by`/`published_at` are stamped when
+    `approved_public` turns True and cleared when it turns False. `entity` is
+    PROTECT: a master can't be hard-deleted while any catalog holds it.
+    """
     entity = models.ForeignKey(
         'domain.Entity',
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='catalog_items',
         verbose_name='Entity',
-    )
-    entity_version = models.ForeignKey(
-        'domain.EntityVersion',
-        on_delete=models.PROTECT,
-        null=True,
-        related_name='catalog_items',
-        verbose_name='Entity Version',
     )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='Created At')
     created_by = models.ForeignKey(
@@ -50,10 +44,8 @@ class CatalogItem(models.Model):
         IN_CURATION = 'in_curation', 'In Curation'
         VERSION_CURATED = 'version_curated', 'Version Curated'
 
-    # Per-catalog fields (ADR 0029). Nullable until the data migration backfills them.
     catalog = models.ForeignKey(
         'Catalog',
-        null=True,
         on_delete=models.CASCADE,
         related_name='catalog_items',
         verbose_name='Catalog',
@@ -111,6 +103,7 @@ class CatalogItem(models.Model):
         verbose_name_plural = 'Catalog Items'
         db_table = 'pipes_catalog_items'
         ordering = ['-created_at']
+        unique_together = ('catalog', 'entity')
 
     def __str__(self):
         return str(self.entity)
@@ -120,12 +113,6 @@ class Catalog(models.Model):
     name = models.CharField(max_length=256, verbose_name='Name')
     description = models.TextField(blank=True, verbose_name='Description')
     is_public = models.BooleanField(default=False, verbose_name='Is Public')
-    items = models.ManyToManyField(
-        CatalogItem,
-        blank=True,
-        related_name='catalogs',
-        verbose_name='Items',
-    )
     created_by = models.ForeignKey(
         User,
         null=True,
@@ -166,12 +153,6 @@ class CatalogGroup(models.Model):
     name = models.CharField(max_length=256, verbose_name='Name')
     description = models.TextField(blank=True, verbose_name='Description')
     order = models.PositiveIntegerField(default=0, verbose_name='Order')
-    items = models.ManyToManyField(
-        CatalogItem,
-        blank=True,
-        related_name='catalog_groups',
-        verbose_name='Items',
-    )
 
     class Meta:
         verbose_name = 'Catalog Group'
@@ -199,54 +180,3 @@ class CatalogUngroupedScope(models.Model):
     def __str__(self):
         return f"{self.catalog.name} / Ungrouped"
 
-
-class CatalogCurationItem(models.Model):
-    """Per-catalog curation status for a CatalogItem (see ADR 0020).
-
-    Curation `status`/`note`/`curated_by`/`curated_at` stay per-catalog —
-    curating an item in one catalog never affects its status in another
-    catalog that happens to contain the same item. Public-approval state
-    (`CatalogItem.approved_public`/`published_by`/`published_at`) is global,
-    not per-catalog — see CatalogItem.
-    """
-    class Status(models.TextChoices):
-        UNCURATED   = 'uncurated',   'Uncurated'
-        IN_CURATION = 'in_curation', 'In Curation'
-        CURATED     = 'curated',     'Curated'
-
-    catalog = models.ForeignKey(
-        Catalog,
-        on_delete=models.CASCADE,
-        related_name='curation_items',
-        verbose_name='Catalog',
-    )
-    item = models.ForeignKey(
-        CatalogItem,
-        on_delete=models.CASCADE,
-        related_name='curation_entries',
-        verbose_name='Catalog Item',
-    )
-    status = models.CharField(
-        max_length=20,
-        choices=Status.choices,
-        default=Status.UNCURATED,
-        verbose_name='Status',
-    )
-    note = models.TextField(blank=True, verbose_name='Note')
-    curated_by = models.ForeignKey(
-        User,
-        null=True,
-        on_delete=models.SET_NULL,
-        related_name='+',
-        verbose_name='Curated By',
-    )
-    curated_at = models.DateTimeField(null=True, verbose_name='Curated At')
-
-    class Meta:
-        verbose_name = 'Catalog Curation Item'
-        verbose_name_plural = 'Catalog Curation Items'
-        db_table = 'pipes_catalog_curation_items'
-        unique_together = ('catalog', 'item')
-
-    def __str__(self):
-        return f"{self.catalog.name} / {self.item} ({self.status})"

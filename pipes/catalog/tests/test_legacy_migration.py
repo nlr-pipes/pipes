@@ -525,6 +525,24 @@ class MigrateSharedItemsTests(LegacyMigrationTestBase):
         self.assertIn(f'  item #{loser.pk} (duplicate; note merged into item #{winner.pk})',
                       lines)
 
+    def test_second_run_does_not_split_again(self):
+        """The reused row stays linked to every old catalog; a second run must not
+        split it again (0013's unique (catalog, entity) would then fail)."""
+        entity = self.master('M')
+        item = self.item(entity, note='n')
+        c1, c2, c3 = self.catalog('C1'), self.catalog('C2'), self.catalog('C3')
+        self.link(c1, item, 'curated')
+        self.link(c2, item, 'in_curation')
+        self.link(c3, item, 'uncurated')
+        self.run_migration()
+        first = [(r.pk, r.catalog_id, r.status) for r in self.rows_for(entity)]
+
+        report = self.run_migration()
+
+        self.assertEqual([(r.pk, r.catalog_id, r.status) for r in self.rows_for(entity)], first)
+        self.assertEqual(report.rows_created, 0)
+        self.assertEqual(report.stale_curation_rows, [])
+
     def test_already_migrated_row_without_old_link_is_kept(self):
         entity = self.master('M')
         catalog = self.catalog('C1')

@@ -93,7 +93,7 @@ def add_to_catalog(catalog, entity, user):
             raise TransitionError('This item is already in the catalog.')
         metadata = _master_metadata(entity)
         item = CatalogItem(
-            catalog=catalog, entity=entity, entity_version=entity.current_version,
+            catalog=catalog, entity=entity,
             created_by=user, pending_metadata=metadata,
             pending_fingerprint=metadata_fingerprint(metadata),
             status=S.CURATION_REQUIRED,

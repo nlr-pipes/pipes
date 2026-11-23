@@ -61,7 +61,6 @@ class LifecycleTests(TestCase):
         self.assertIsNone(item.live_metadata)
         self.assertEqual(item.pending_fingerprint, metadata_fingerprint(self.master_md))
         self.assertEqual(item.live_fingerprint, '')
-        self.assertEqual(item.entity_version, self.master.current_version)
         self.assertIn('Added to catalog', self.last(item))
         assert_invariant(self, item)
 

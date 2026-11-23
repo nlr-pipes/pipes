@@ -129,7 +129,7 @@ class CatalogItemDetailView(View):
                 .select_related('entity', 'catalog', 'group').first())
         if item is None:
             archived = (CatalogItem.objects.filter(
-                pk=pk, archived=True, catalog__isnull=False, entity__kind=kind)
+                pk=pk, archived=True, entity__kind=kind)
                 .select_related('entity', 'catalog', 'group').first())
             if archived is None or not archived_items(user, archived.catalog).filter(pk=pk).exists():
                 raise Http404

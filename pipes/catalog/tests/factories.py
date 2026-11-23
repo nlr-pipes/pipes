@@ -85,7 +85,7 @@ def make_catalog_item(catalog, entity, status='curation_required', live=None, pe
         else:
             pending = master
     return CatalogItem.objects.create(
-        entity=entity, entity_version=version, catalog=catalog, group=group,
+        entity=entity, catalog=catalog, group=group,
         live_metadata=live, pending_metadata=pending,
         live_fingerprint=metadata_fingerprint(live),
         pending_fingerprint=metadata_fingerprint(pending),

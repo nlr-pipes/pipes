@@ -29,7 +29,7 @@ def master_chips(entity, user):
     the viewer may see (ADR 0029 §9: the In catalogs list shows Archived)."""
     chips = catalog_chips(entity, user)
     archived_catalog_ids = (
-        CatalogItem.objects.filter(entity=entity, archived=True, catalog__isnull=False)
+        CatalogItem.objects.filter(entity=entity, archived=True)
         .values_list('catalog_id', flat=True).distinct())
     for catalog in Catalog.objects.filter(pk__in=archived_catalog_ids):
         for it in archived_items(user, catalog).filter(entity=entity):

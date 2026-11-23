@@ -60,7 +60,7 @@ class CatalogItemActionView(LoginRequiredMixin, View):
     def post(self, request, pk, *args, **kwargs):
         item = get_object_or_404(
             CatalogItem.objects.select_related('entity', 'catalog', 'group'),
-            pk=pk, catalog__isnull=False)
+            pk=pk)
         if not user_can_curate_item(request.user, item):
             raise PermissionDenied
 

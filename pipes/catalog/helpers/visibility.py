@@ -69,8 +69,7 @@ def _scope(qs, kind, catalog):
 
 def live_items(user, kind=None, catalog=None):
     """Items with a live copy, not archived, in a catalog the viewer can see."""
-    qs = CatalogItem.objects.filter(
-        catalog__isnull=False, archived=False, live_metadata__isnull=False)
+    qs = CatalogItem.objects.filter(archived=False, live_metadata__isnull=False)
     if not _is_authenticated(user):
         qs = qs.filter(catalog__is_public=True, approved_public=True)
     elif not _is_superuser(user):
@@ -82,13 +81,13 @@ def status_visible_items(user, kind=None, catalog=None):
     """live_items plus, for RBAC-bound viewers, in-progress rows (no live copy)
     as status-only. Public-catalog membership alone never reveals those rows."""
     if _is_superuser(user):
-        qs = CatalogItem.objects.filter(catalog__isnull=False, archived=False)
+        qs = CatalogItem.objects.filter(archived=False)
         return _scope(qs, kind, catalog).distinct()
     live = live_items(user, kind, catalog)
     if not _is_authenticated(user):
         return live
     status_only = CatalogItem.objects.filter(
-        catalog__isnull=False, archived=False, live_metadata__isnull=True,
+        archived=False, live_metadata__isnull=True,
         catalog_id__in=bound_catalog_ids(user),
     )
     status_only = _scope(status_only, kind, catalog)

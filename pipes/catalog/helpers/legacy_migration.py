@@ -161,6 +161,14 @@ def migrate_shared_items(apps, report):
             'catalogitem_id', 'catalog_id'):
         catalogs_of[item_id].append(catalog_id)
     original_catalogs = {pk: set(cats) for pk, cats in catalogs_of.items()}
+    # A row that already has a catalog was split before. Its links to other
+    # catalogs are leftovers of that split (rows created then hold them), so
+    # it keeps only its own catalog. Splitting it again would duplicate rows.
+    for item in items:
+        if item.catalog_id is not None:
+            catalogs_of[item.pk] = (
+                [item.catalog_id] if item.catalog_id in original_catalogs.get(item.pk, ())
+                else [])
 
     curation = {(c.catalog_id, c.item_id): c for c in CatalogCurationItem.objects.all()}
     for (catalog_id, item_id), entry in sorted(curation.items()):
