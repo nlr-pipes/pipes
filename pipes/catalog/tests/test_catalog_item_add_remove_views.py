@@ -96,6 +96,17 @@ class AddTests(AddRemoveBase):
         r = self.client.post(self.add_url(), {'entity_ids': [self.master.pk]})
         self.assertEqual(r.status_code, 302)
 
+    def test_add_non_ascii_digit_ids_404_and_write_nothing(self):
+        # '²' passes str.isdigit() but int() rejects it; it must 404, not 500.
+        make_group(self.catalog, 'G')
+        self.client.force_login(self.admin)
+        r = self.client.post(self.add_url(), {'entity_ids': ['\u00b2']})
+        self.assertEqual(r.status_code, 404)
+        r = self.client.post(self.add_url(),
+                             {'entity_ids': [self.master.pk], 'group_id': '\u00b2'})
+        self.assertEqual(r.status_code, 404)
+        self.assertFalse(CatalogItem.objects.filter(catalog=self.catalog).exists())
+
     def test_add_non_catalog_kind_404(self):
         other = make_master('proj', kind='project', owner=self.admin)
         self.client.force_login(self.admin)
@@ -184,7 +195,8 @@ class ModalRenderTests(AddRemoveBase):
                                 {'item': item})
         self.assertIn('value="archive"', html)
         self.assertIn('confirm_name', html)
-        self.assertIn('Withdraw public approval', html)
+        self.assertIn('Ask a curator to clear Approved Public', html)
+        self.assertNotIn('Withdraw public approval', html)
 
     def test_item_page_shows_remove_action_to_admin_only(self):
         item = self.curated()

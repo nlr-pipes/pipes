@@ -7,6 +7,7 @@ from pipes.catalog.helpers.fingerprint import metadata_fingerprint
 from pipes.catalog.helpers.lifecycle import (
     blocked_actions, master_changed, stepper_steps, whats_next,
 )
+from pipes.catalog.helpers.metadata_submission import no_schema_message
 from pipes.catalog.helpers.visibility import (
     archived_items, can_see_pending, is_catalog_admin, status_visible_items,
     user_can_curate_item, user_can_see_master,
@@ -98,6 +99,9 @@ def build_item_context(user, item, kind, form_metadata=None):
         ctx['master_changed'] = changed
         ctx['master_diff'] = (
             _master_diff(item, pending if pending is not None else live) if changed else [])
+    if can_curate and not item.archived and schema_class is None:
+        # Curators would otherwise get no edit form and no reason why.
+        ctx['schema_missing_message'] = no_schema_message(entity.family)
     if can_curate and not item.archived and pending is not None and schema_class is not None:
         form = build_metadata_form_fields(
             form_metadata if form_metadata is not None else pending, schema_class)

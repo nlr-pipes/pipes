@@ -16,10 +16,11 @@
       <label for="id_comment" class="form-label small mb-1">Note for the history (optional)</label>
       <textarea name="comment" id="id_comment" class="form-control form-control-sm mb-3" rows="2" maxlength="500"></textarea>
       {% if item.status == 'in_curation' and item.approved_public %}
+      {% include "partials/catalog-item-public-warning.html" %}
       <div class="form-check mb-3">
         <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_curate" value="1">
         <label class="form-check-label small" for="id_agree_curate">
-          I agree to the Publication Disclaimer, so this new version stays Approved Public. Leave it unchecked to release the version to logged-in viewers only.
+          I agree to the <a href="{% url 'publication_disclaimer' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimer</a>, so this new version stays Approved Public. Leave it unchecked to release the version to logged-in viewers only.
         </label>
       </div>
       {% endif %}

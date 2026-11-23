@@ -146,6 +146,24 @@ class CuratorAndAdminTests(CatalogItemDetailBase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context['metadata_fields'] if 'metadata_fields' in resp.context else [], [])
 
+    def test_unsynced_family_tells_curator_why_metadata_cannot_be_edited(self):
+        master = make_master('odd', family='no-such-family', owner=self.admin)
+        item = make_catalog_item(self.catalog, master)
+        curator = make_user('curator3')
+        bind(curator, self.catalog, 'Curator')
+        self.client.force_login(curator)
+        resp = self.client.get(url(item))
+        self.assertContains(
+            resp,
+            "No schema is registered for family &#x27;no-such-family&#x27;. Metadata cannot be "
+            "edited until the family is synced (run the sync_families management command).")
+
+    def test_unsynced_family_message_hidden_from_non_curator(self):
+        master = make_master('odd', family='no-such-family', owner=self.admin)
+        item = make_catalog_item(self.catalog, master)
+        self.client.force_login(self.admin)
+        self.assertNotContains(self.client.get(url(item)), 'No schema is registered')
+
     def test_archived_item_reachable_by_admin_only(self):
         item = make_catalog_item(self.catalog, self.master, archived=True)
         self.client.force_login(self.admin)
@@ -245,7 +263,7 @@ class PublicationAndTeamTests(CatalogItemDetailBase):
                                  approved_public=True)
         self.client.force_login(self.admin)
         resp = self.client.get(url(item))
-        for text in ('Approved for Public', 'Approved for Public By', 'Published At', 'Published By'):
+        for text in ('Approved Public', 'Approved Public By', 'Published At', 'Published By'):
             self.assertContains(resp, text)
 
     def test_authors_render_in_team_contacts_section(self):
@@ -254,3 +272,47 @@ class PublicationAndTeamTests(CatalogItemDetailBase):
         resp = self.client.get(url(item))
         self.assertContains(resp, 'Team, Authors')
         self.assertContains(resp, 'A Author')
+
+
+class ApprovePublicSafeguardTests(CatalogItemDetailBase):
+    """ADR 0023 safeguards on the Approve Public controls."""
+
+    def setUp(self):
+        super().setUp()
+        self.curator = make_user('pubcurator')
+        bind(self.curator, self.catalog, 'Curator')
+        self.client.force_login(self.curator)
+
+    def test_live_actions_disclaimer_links_and_approve_button_starts_disabled(self):
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        html = self.client.get(url(item)).content.decode()
+        disclaimer = reverse('publication_disclaimer')
+        self.assertIn(
+            f'<a href="{disclaimer}" target="_blank" rel="noopener noreferrer">Publication Disclaimer</a>',
+            html)
+        self.assertIn('has obtained the approval from your organization and with proper license', html)
+        self.assertRegex(html, r'<button type="button" id="id_approve_public_btn"[^>]*\sdisabled\b')
+        # The checked checkbox is what enables the button.
+        self.assertIn("document.getElementById('id_approve_public_btn').disabled = !this.checked", html)
+
+    def test_approve_public_post_goes_through_a_confirm_modal(self):
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        html = self.client.get(url(item)).content.decode()
+        # The visible button only opens the modal; the modal's button submits.
+        self.assertIn('data-bs-target="#approve-public-modal"', html)
+        self.assertIn('id="approve-public-modal"', html)
+        self.assertIn('visible to anyone on the public internet', html)
+        self.assertRegex(
+            html,
+            r'<button type="submit" form="curation-live-form" name="action" value="approve_public"')
+        self.assertNotRegex(html, r'<button type="submit" name="action" value="approve_public"')
+
+    def test_curate_disclaimer_links_when_item_is_public(self):
+        item = make_catalog_item(self.catalog, self.master, status=S.IN_CURATION,
+                                 approved_public=True)
+        html = self.client.get(url(item)).content.decode()
+        disclaimer = reverse('publication_disclaimer')
+        self.assertIn(
+            f'<a href="{disclaimer}" target="_blank" rel="noopener noreferrer">Publication Disclaimer</a>, so this new version stays Approved Public',
+            html)
+        self.assertIn('has obtained the approval from your organization and with proper license', html)

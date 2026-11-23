@@ -16,13 +16,17 @@ class MetadataFormError(Exception):
         self.attempted = attempted
 
 
+def no_schema_message(family):
+    """Shown, and raised, wherever a family has no registered catalog schema."""
+    return (f"No schema is registered for family '{family}'. "
+            'Metadata cannot be edited until the family is synced '
+            '(run the sync_families management command).')
+
+
 def apply_and_validate_metadata(current_metadata, family, kind, post):
     schema_class = get_catalog_schema_class(family, kind)
     if schema_class is None:
-        raise MetadataFormError(
-            f"No schema is registered for family '{family}'. "
-            'Metadata cannot be edited until the family is synced '
-            '(run the sync_families management command).')
+        raise MetadataFormError(no_schema_message(family))
     new_metadata = apply_metadata_form_submission(current_metadata, schema_class, post)
     validator_class = type(
         '_CatalogMetadataValidator', (BaseValidator,), {'SCHEMA_CLASS': schema_class})

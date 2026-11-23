@@ -213,7 +213,9 @@ class CatalogBrowseCardStatusLayoutTest(BrowseBase):
 
     def test_approved_public_badge_renders_for_logged_in(self):
         self.client.force_login(self.owner)
-        self.assertContains(self.client.get(self.url), 'Approved for Public')
+        html = self.client.get(self.url).content.decode()
+        self.assertIn('>Approved Public</span>', html)
+        self.assertNotIn('Approved for Public', html)
 
     def test_status_badges_absent_for_anonymous(self):
         self.catalog.is_public = True

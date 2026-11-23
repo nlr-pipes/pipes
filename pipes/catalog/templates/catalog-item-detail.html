@@ -110,6 +110,9 @@
   {% if error %}
   <div class="alert alert-danger" role="alert">{{ error }}</div>
   {% endif %}
+  {% if schema_missing_message %}
+  <div class="alert alert-warning" role="alert" id="schema-missing-message">{{ schema_missing_message }}</div>
+  {% endif %}
 
   {% if is_admin and not item.archived %}{% include "partials/catalog-item-remove-modal.html" %}{% endif %}
 

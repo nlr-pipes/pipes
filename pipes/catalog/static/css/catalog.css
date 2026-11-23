@@ -800,7 +800,8 @@ hr.divider {
     color: #7a3d00;
 }
 
-.badge-pill.badge-public {
+.badge-pill.badge-public,
+.badge.badge-public {
     background: #d1e7dd;
     color: #0a3622;
 }

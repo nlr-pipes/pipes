@@ -31,12 +31,12 @@ class CatalogItemAddView(LoginRequiredMixin, View):
         group = None
         group_id = request.POST.get('group_id', '').strip()
         if group_id:
-            if not group_id.isdigit():
+            if not group_id.isdecimal():
                 raise Http404
             group = get_object_or_404(catalog.groups, pk=int(group_id))
 
         raw = request.POST.getlist('entity_ids')
-        if not raw or not all(v.isdigit() for v in raw):
+        if not raw or not all(v.isdecimal() for v in raw):
             raise Http404
         ids = list(dict.fromkeys(int(v) for v in raw))
         entities = {e.pk: e for e in Entity.objects.filter(pk__in=ids, kind__in=CATALOG_KINDS)}

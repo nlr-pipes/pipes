@@ -20,7 +20,7 @@
           </div>
           {% endif %}
           {% if item.approved_public %}
-          <p class="small">This item is public. <a href="{% if item.entity.kind == 'catalog_dataset' %}{% url 'mycatalog_dataset_detail' item.pk %}{% else %}{% url 'mycatalog_model_detail' item.pk %}{% endif %}">Withdraw public approval</a> on the item page first if you want it hidden before removal.</p>
+          <p class="small">This item is public. <a href="{% if item.entity.kind == 'catalog_dataset' %}{% url 'mycatalog_dataset_detail' item.pk %}{% else %}{% url 'mycatalog_model_detail' item.pk %}{% endif %}">Ask a curator to clear Approved Public</a> on the item page first if you want it hidden before removal.</p>
           {% endif %}
 
           <div class="form-check mb-2">

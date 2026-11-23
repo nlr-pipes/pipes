@@ -7,7 +7,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views import View
 
-from pipes.catalog.helpers.metadata_submission import MetadataFormError, apply_and_validate_metadata
+from pipes.catalog.helpers.metadata_submission import (
+    MetadataFormError, apply_and_validate_metadata, no_schema_message,
+)
 from pipes.catalog.helpers.visibility import user_can_edit_master
 from pipes.domain.models import Entity, EntityVersion
 from pipes.family.helpers.metadata_form import build_metadata_form_fields
@@ -74,10 +76,7 @@ class CatalogMasterEditView(LoginRequiredMixin, View):
             'error': error,
         }
         if schema_class is None:
-            ctx['error'] = error or (
-                f"No schema is registered for family '{entity.family}'. "
-                'Metadata cannot be edited until the family is synced '
-                '(run the sync_families management command).')
+            ctx['error'] = error or no_schema_message(entity.family)
         else:
             form = build_metadata_form_fields(meta, schema_class)
             ctx['identity_fields'] = form['identity']

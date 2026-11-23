@@ -4,7 +4,7 @@
     <div class="row g-3 justify-content-end text-md-end">
       {% if not is_public_view %}
       <div class="col-6 col-md-3">
-        <p class="catalog-pub-status-label mb-1">Approved for Public</p>
+        <p class="catalog-pub-status-label mb-1">Approved Public</p>
         <p class="catalog-pub-status-value mb-0">
           {% if entry.approved_public %}
             <span class="badge-pill badge-public">Approved</span>
@@ -14,7 +14,7 @@
         </p>
       </div>
       <div class="col-6 col-md-3">
-        <p class="catalog-pub-status-label mb-1">Approved for Public By</p>
+        <p class="catalog-pub-status-label mb-1">Approved Public By</p>
         <p class="catalog-pub-status-value mb-0">{% if entry.published_by %}{{ entry.published_by.get_full_name|default:entry.published_by.email }}{% else %}—{% endif %}</p>
       </div>
       {% endif %}
