@@ -327,12 +327,6 @@ class CatalogDetailView(LoginRequiredMixin, View):
         }
         if is_admin:
             ctx['add_picker_masters'] = _add_picker_masters(user, catalog, lookups)
-            # Per-card "Move to" targets: the catalog-edit-form field that puts
-            # an item in each section (an Admin sees every group).
-            ctx['move_targets'] = [
-                {'field': gw['assign_input_name'], 'label': gw['group'].name}
-                for gw in groups_with_items
-            ] + [{'field': 'ungrouped_items', 'label': 'Ungrouped Items'}]
         if is_admin or ungrouped_can_curate:
             ungrouped_scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first()
             ctx['ungrouped_access'] = collaborators_context(

@@ -1,7 +1,7 @@
 # ADR 0029 — Per-Catalog Item Versioning and a Visible Curation Workflow
 
 **Date:** 2026-11-20
-**Updated:** 2026-11-22
+**Updated:** 2026-11-22, 2026-11-23
 **Status:** Accepted. This ADR supersedes the parts of ADRs 0012, 0016, 0019, 0020, 0023, 0024,
 0025, 0026 and 0028 listed in §14. Those ADRs describe the current system or point here.
 
@@ -311,8 +311,6 @@ and Archived, plus a "N items have master changes waiting" line.
 - A collapsible "How curation works here" legend explains the stages and who can do what.
   Its collapsed state is remembered per browser.
 - Item cards show their stage badge plus "pending update" and "master changed" markers.
-- Admins get a per-card "Move to…" control that reassigns the item's group (or Ungrouped)
-  without losing curation state.
 - The add-item picker lists masters per §7.
 
 **Models / Datasets lists** (`/catalog/models/`, `/catalog/datasets/`):

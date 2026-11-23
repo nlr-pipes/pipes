@@ -195,7 +195,7 @@
               </div>
               <div class="catalog-card-grid mb-2" id="group-items-{{ gd.group.pk }}">
                 {% for item in gd.items %}
-                {% include "partials/catalog-manage-item-card.html" with item=item assign_input_name=gd.assign_input_name show_remove=is_admin show_move=is_admin %}
+                {% include "partials/catalog-manage-item-card.html" with item=item assign_input_name=gd.assign_input_name show_remove=is_admin %}
                 {% empty %}
                 {% if status_filter %}
                 <p class="text-muted small mb-0">No items in this group match the filter.</p>
@@ -256,7 +256,7 @@
         <div class="card-body pb-3">
           <div class="catalog-card-grid mb-3" id="ungrouped-items-list">
             {% for item in ungrouped_items %}
-            {% include "partials/catalog-manage-item-card.html" with item=item assign_input_name="ungrouped_items" show_remove=is_admin show_move=is_admin %}
+            {% include "partials/catalog-manage-item-card.html" with item=item assign_input_name="ungrouped_items" show_remove=is_admin %}
             {% empty %}
             {% if status_filter %}
             <p class="text-muted small mb-0">No ungrouped items match the filter.</p>
@@ -451,8 +451,6 @@
 </div>
 {% endif %}
 
-{% if is_admin %}{{ move_targets|json_script:"move-targets" }}{% endif %}
-
 {# Remove-from-catalog dialogs, one per removable card (ADR 0029 §5). #}
 {% for item in removable_items %}
 {% include "partials/catalog-item-remove-modal.html" with item=item %}
@@ -620,35 +618,6 @@
     input.setAttribute('form', 'catalog-edit-form');
     container.appendChild(input);
     nameInput.value = '';
-    autoSave(function () { location.reload(); });
-  });
-
-  // ---- Move an item to another section: rename its assignment input, then save ----
-  const moveTargetsEl = document.getElementById('move-targets');
-  const MOVE_TARGETS = moveTargetsEl ? JSON.parse(moveTargetsEl.textContent) : [];
-  document.querySelectorAll('.move-item-select').forEach(function (select) {
-    const placeholder = document.createElement('option');
-    placeholder.value = '';
-    placeholder.textContent = 'Move to…';
-    placeholder.selected = true;
-    select.appendChild(placeholder);
-    MOVE_TARGETS.forEach(function (target) {
-      if (target.field === select.dataset.current) return;
-      const option = document.createElement('option');
-      option.value = target.field;
-      option.textContent = target.label;
-      select.appendChild(option);
-    });
-  });
-
-  document.addEventListener('change', function (e) {
-    const select = e.target.closest('.move-item-select');
-    if (!select || !select.value) return;
-    const row = select.closest('.item-row');
-    const input = row ? row.querySelector('input[type="hidden"][form="catalog-edit-form"]') : null;
-    if (!input) return;
-    input.name = select.value;
-    select.disabled = true;
     autoSave(function () { location.reload(); });
   });
 

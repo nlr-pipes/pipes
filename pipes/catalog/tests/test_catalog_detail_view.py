@@ -6,7 +6,6 @@ tests below cover what a manual browser check would: the overview links, the
 filters, the legend's collapse markup, the add picker form, the remove modals
 and the archive/restore controls."""
 import os
-import re
 
 from django.test import TestCase
 from django.urls import reverse
@@ -564,31 +563,10 @@ class CardRenderingTests(ManageBase):
         self.assertNotContains(r, 'remove-item-modal-')
         self.assertNotContains(r, 'remove-item-btn')
 
-    def test_move_select_for_admin_only(self):
-        """Admins move an item between sections with a per-card select; its
-        options are built in JS from the json_script targets (no innerHTML)."""
-        other = make_group(self.catalog, 'Other <Group>', order=2)
+    def test_no_move_select_on_cards(self):
         html = self.get(self.admin).content.decode()
-        self.assertEqual(html.count('class="form-select form-select-sm move-item-select"'), 2)
-        self.assertIn(f'data-current="group_{self.group.pk}_items"', html)
-        self.assertIn('data-current="ungrouped_items"', html)
-        targets = html[html.index('id="move-targets"'):]
-        targets = targets[:targets.index('</script>')]
-        self.assertIn(f'"field": "group_{self.group.pk}_items"', targets)
-        self.assertIn(f'"field": "group_{other.pk}_items"', targets)
-        self.assertIn('"field": "ungrouped_items"', targets)
-        self.assertIn('Other \\u003CGroup\\u003E', targets)
-        self.assertNotIn('<Group>', targets)
-        inline = ''.join(re.findall(r'<script>(.*?)</script>', html, re.S))
-        self.assertIn('move-item-select', inline)
-        self.assertNotIn('innerHTML', inline)
-
-        curator = make_user('curator')
-        bind(curator, self.catalog, 'Curator')
-        for user in (curator, make_user('viewer')):
-            r = self.get(user)
-            self.assertNotContains(r, 'move-item-select')
-            self.assertNotContains(r, 'id="move-targets"')
+        self.assertNotIn('move-item-select', html)
+        self.assertNotIn('id="move-targets"', html)
 
     def test_old_autosave_item_removal_is_gone(self):
         html = self.get(self.admin).content.decode()
