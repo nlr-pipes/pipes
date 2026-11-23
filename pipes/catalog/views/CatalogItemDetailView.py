@@ -84,6 +84,8 @@ def build_item_context(user, item, kind, form_metadata=None):
         'whats_next': whats_next(item, user) if user.is_authenticated else None,
         'blocked': blocked_actions(item, user) if user.is_authenticated else [],
         'can_curate': can_curate,
+        # History names curators and holds comments (Ruling F1).
+        'can_see_history': see_pending,
         # Curator controls are hidden on an archived item (the lifecycle refuses it).
         'can_act': can_curate and not item.archived,
         'is_admin': is_admin,

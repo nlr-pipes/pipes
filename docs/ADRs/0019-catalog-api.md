@@ -76,7 +76,7 @@ Each item is one per-catalog `CatalogItem` copy (ADR 0029). The same entity in t
 ```
 `name` and `description` come from the live copy, falling back to the entity name and `""` for a status-only row. `has_pending_update` is true when the row has both a live and a pending copy. Pending content is never returned.
 
-**Full item (detail endpoint, or list with `?full=true`):** the slim fields plus `note` (the append-only history log, which names curators and holds comments; `null` for anonymous callers, matching the web UI hiding History from them), `group` (group summary or `null`) and `metadata` (the live copy, `null` for a status-only row).
+**Full item (detail endpoint, or list with `?full=true`):** the slim fields plus `note` (the append-only history log, which names curators and holds comments; returned only to a caller who passes `can_see_pending` for that item — a Curator at the item's scope, a catalog Admin, or a superuser — and `null` for everyone else, including anonymous callers, plain bound Viewers and logged-in viewers of a public catalog, matching the web UI showing History only to the same viewers; ADR 0029 §6), `group` (group summary or `null`) and `metadata` (the live copy, `null` for a status-only row).
 
 **Catalog list item:**
 ```json

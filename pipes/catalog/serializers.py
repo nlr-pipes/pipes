@@ -1,6 +1,6 @@
 from django.contrib.auth.models import AnonymousUser
 from rest_framework import serializers
-from pipes.catalog.helpers.visibility import live_items
+from pipes.catalog.helpers.visibility import can_see_pending, live_items
 from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
 
 
@@ -70,9 +70,17 @@ class CatalogItemFullSerializer(CatalogItemSlimSerializer):
         fields = CatalogItemSlimSerializer.Meta.fields + ['note', 'group', 'metadata']
 
     def get_note(self, obj) -> str | None:
-        """History names curators and holds comments; anonymous callers (and
-        serializer use without a request) never receive it."""
+        """History names curators and holds comments, so it is returned only to
+        a caller who passes `can_see_pending` for the item (ADR 0029 §11,
+        Ruling F1); anyone else, and serializer use without a request, gets null."""
         request = self.context.get('request')
-        if not getattr(getattr(request, 'user', None), 'is_authenticated', False):
+        user = getattr(request, 'user', None)
+        if not getattr(user, 'is_authenticated', False):
             return None
-        return obj.note
+        # can_see_pending depends only on the item's catalog and curate scope
+        # (its group), so a list resolves it once per (catalog, group).
+        cache = self.__dict__.setdefault('_see_pending_cache', {})
+        key = (obj.catalog_id, obj.group_id)
+        if key not in cache:
+            cache[key] = can_see_pending(user, obj)
+        return obj.note if cache[key] else None

@@ -316,3 +316,40 @@ class ApprovePublicSafeguardTests(CatalogItemDetailBase):
             f'<a href="{disclaimer}" target="_blank" rel="noopener noreferrer">Publication Disclaimer</a>, so this new version stays Approved Public',
             html)
         self.assertIn('has obtained the approval from your organization and with proper license', html)
+
+
+class HistoryVisibilityTests(CatalogItemDetailBase):
+    """Ruling F1: the History box renders only for viewers who pass can_see_pending."""
+
+    def setUp(self):
+        super().setUp()
+        self.item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        CatalogItem.objects.filter(pk=self.item.pk).update(
+            note='2026-01-01 10:00 · Cora Curator · In Curation → Version Curated · "SECRET-COMMENT"')
+
+    def assert_history(self, user, shown):
+        self.client.force_login(user)
+        resp = self.client.get(url(self.item))
+        self.assertEqual(resp.status_code, 200)
+        check = self.assertContains if shown else self.assertNotContains
+        check(resp, 'curation-history')
+        check(resp, 'SECRET-COMMENT')
+
+    def test_plain_bound_viewer_sees_no_history(self):
+        viewer = make_user('hviewer')
+        bind(viewer, self.catalog, 'Viewer')
+        self.assert_history(viewer, shown=False)
+
+    def test_logged_in_viewer_of_public_catalog_sees_no_history(self):
+        self.assert_history(make_user('houtsider'), shown=False)
+
+    def test_curator_sees_history(self):
+        curator = make_user('hcurator')
+        bind(curator, self.catalog, 'Curator')
+        self.assert_history(curator, shown=True)
+
+    def test_catalog_admin_sees_history(self):
+        self.assert_history(self.admin, shown=True)
+
+    def test_superuser_sees_history(self):
+        self.assert_history(make_user('hroot', superuser=True), shown=True)

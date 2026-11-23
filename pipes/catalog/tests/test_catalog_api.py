@@ -299,12 +299,47 @@ class AccessTierTests(ApiBase):
         rows = self.client.get(ITEMS + '?full=true').json()
         self.assertTrue(all(r['note'] is None for r in rows))
 
-    def test_note_shown_to_authenticated_viewer(self):
+    def note_for(self, user):
         self.approved.note = 'history line'
         self.approved.save()
+        self.client.force_authenticate(user)
+        detail = self.client.get(f'{ITEMS}{self.approved.pk}/').json()['note']
+        rows = self.client.get(ITEMS + '?full=true').json()
+        listed = next(r['note'] for r in rows if r['id'] == self.approved.pk)
+        self.assertEqual(detail, listed)
+        return detail
+
+    def test_note_hidden_from_plain_bound_viewer(self):
+        # Ruling F1: history names curators and holds comments, so it follows can_see_pending.
+        self.assertIsNone(self.note_for(self.viewer))
+
+    def test_note_hidden_from_logged_in_viewer_of_public_catalog(self):
+        self.assertIsNone(self.note_for(make_user('outsider')))
+
+    def test_note_shown_to_curator(self):
+        curator = make_user('curator')
+        bind(curator, self.catalog, 'Curator')
+        self.assertEqual(self.note_for(curator), 'history line')
+
+    def test_note_shown_to_catalog_admin(self):
+        self.assertEqual(self.note_for(self.admin), 'history line')
+
+    def test_note_shown_to_superuser(self):
+        self.assertEqual(self.note_for(make_user('root', superuser=True)), 'history line')
+
+    def test_note_check_does_not_grow_queries_per_row(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
         self.client.force_authenticate(self.viewer)
-        self.assertEqual(self.client.get(f'{ITEMS}{self.approved.pk}/').json()['note'],
-                         'history line')
+        self.client.get(ITEMS + '?full=true')
+        with CaptureQueriesContext(connection) as one:
+            self.client.get(ITEMS + '?full=true')
+        for i in range(4):
+            make_catalog_item(self.catalog, make_master(f'Extra{i}', owner=self.admin),
+                              status=CURATED, live=meta(f'Extra{i}'))
+        with CaptureQueriesContext(connection) as many:
+            self.client.get(ITEMS + '?full=true')
+        self.assertEqual(len(one.captured_queries), len(many.captured_queries))
 
     def test_error_json_shape(self):
         self.client.force_authenticate(self.viewer)

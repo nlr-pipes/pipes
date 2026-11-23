@@ -212,6 +212,12 @@ master retired. The user's optional comment goes at the end of the line. The UI 
 read-only in a History box under the stepper and offers no way to edit it. The stepper reads
 its who/when values from the dedicated fields in §1, never by parsing `note`.
 
+`note` names curators and holds their comments, so it is shown only to a viewer who passes
+`can_see_pending` for the item (a Curator at the item's scope, a catalog Admin, or a
+superuser). Everyone else, including a plain bound Viewer and a logged-in viewer of a public
+catalog, sees no History box, and the API returns `note: null` to them (§11). The stepper is
+shown to every viewer of the item page.
+
 ### 7. Permissions
 
 | Action | Who |
@@ -279,7 +285,7 @@ the `CatalogItem` id. These are the existing URLs, so links already shared keep 
   notice with View diff and Pull in.
 - For Curators: one form for editing the pending copy and changing status, plus Discard
   pending changes and Withdraw curation. For catalog Admins: Archive / Remove.
-- **History** box (§6).
+- **History** box (§6), shown only to viewers who pass `can_see_pending`.
 
 **URL names**: item page `mycatalog_model_detail` / `mycatalog_dataset_detail`
 (`CatalogItemDetailView`); master page `mycatalog_model_master` / `_edit` / `_delete` and the
@@ -329,7 +335,9 @@ The same five read-only URLs. Each item in a response is one `CatalogItem` (a ca
 - `metadata` is always the live copy, or `null` for a status-only row.
 - `status` is `curation_required | in_curation | version_curated`.
 - New `approved_public` and `has_pending_update` fields.
-- `note` (history, which includes curator names) is `null` for anonymous callers.
+- `note` (history, which includes curator names and comments) is returned only to a caller who
+  passes `can_see_pending` for that item (§6); it is `null` for everyone else, including
+  anonymous callers, plain bound Viewers and logged-in viewers of a public catalog.
 - Item detail returns 404 for an item the caller can't see.
 - `?status=` takes the new values.
 
