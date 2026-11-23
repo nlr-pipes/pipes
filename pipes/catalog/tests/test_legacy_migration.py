@@ -680,3 +680,56 @@ class DryRunCommandTests(LegacyMigrationTestBase):
                 CommandError,
                 'Apply migrations up to catalog 0011 first: manage.py migrate catalog 0011'):
             call_command('catalog_migration_report', stdout=StringIO())
+
+
+STATE_0013 = ('catalog', '0013_remove_shared_catalog_structures')
+
+
+class Migration0013GuardTests(LegacyMigrationTestBase):
+    """0013 deletes only catalog-NULL rows with no Catalog.items link, and
+    refuses (deleting nothing) when a catalog-NULL row still has one."""
+
+    def setUp(self):
+        super().setUp()
+        executor = MigrationExecutor(connection)
+        executor.migrate([STATE_0012])
+        executor.loader.build_graph()
+        self.use_apps(executor.loader.project_state(STATE_0012).apps)
+
+    def migrate_to_0013(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate([STATE_0013])
+
+    def test_linked_catalog_null_row_raises_and_deletes_nothing(self):
+        # A pre-0029 writer added this row to a catalog after 0012 ran.
+        linked = self.item(self.master('Linked'))
+        self.catalog('C1').items.add(linked)
+        unlinked = self.item(self.master('Unlinked'))
+
+        with self.assertRaisesMessage(
+                RuntimeError,
+                'catalog 0013: 1 catalog items still have catalog links but no catalog; '
+                'restore the pre-deploy snapshot and rerun migrations from a single runner'):
+            self.migrate_to_0013()
+
+        # The whole migration rolled back: both rows and the link are still there.
+        self.assertEqual(
+            set(self.CatalogItem.objects.filter(catalog__isnull=True).values_list('pk', flat=True)),
+            {linked.pk, unlinked.pk})
+        self.assertTrue(self.Catalog.objects.filter(items=linked).exists())
+        # Let the cleanup migrate forward.
+        self.CatalogItem.objects.filter(pk__in=[linked.pk, unlinked.pk]).delete()
+
+    def test_unlinked_catalog_null_row_is_deleted(self):
+        unlinked = self.item(self.master('Unlinked'))
+        kept_entity_pk = unlinked.entity_id
+
+        self.migrate_to_0013()
+
+        executor = MigrationExecutor(connection)
+        apps = executor.loader.project_state(STATE_0013).apps
+        self.assertFalse(apps.get_model('catalog', 'CatalogItem').objects.filter(
+            pk=unlinked.pk).exists())
+        # The master Entity stays.
+        self.assertTrue(apps.get_model('domain', 'Entity').objects.filter(
+            pk=kept_entity_pk).exists())

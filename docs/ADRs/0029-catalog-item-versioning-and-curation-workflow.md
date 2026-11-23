@@ -359,8 +359,9 @@ The catalog tables are deployed with real data, so the migration preserves it an
 1. **0011 `catalogitem_per_catalog_fields` (schema add).** Adds every new `CatalogItem` field
    from §1 as nullable/blank, plus a temporary nullable `catalog` FK. No constraint yet.
 2. **0012 `split_shared_catalog_items` (data, `RunPython`).** Implemented by
-   `migrate_shared_items` in `pipes/catalog/helpers/legacy_migration.py`. It is idempotent: rows
-   that already have a catalog are skipped. For each existing `CatalogItem`, ordered by pk:
+   `migrate_shared_items` in `pipes/catalog/helpers/legacy_migration.py`. It is idempotent: a
+   row that already has a catalog keeps only that catalog and is not split again. For each
+   existing `CatalogItem`, ordered by pk:
    - Find its catalogs (`Catalog.items`, ordered by pk).
    - **No catalog**: delete the `CatalogItem` row. The `Entity` and `EntityVersion` are kept,
      and X becomes a master at Version Initialized.
@@ -387,9 +388,12 @@ The catalog tables are deployed with real data, so the migration preserves it an
      catalog): keep the most recently created item's row for that catalog. The others lose
      their link to that catalog, and their `note` content is appended to the kept row.
 3. **0013 `remove_shared_catalog_structures` (schema finalize).** Starts with a guard
-   (`RunPython`) that deletes any `CatalogItem` row still lacking a catalog (only possible if
-   pre-0029 code wrote one after 0012 ran, in a mixed deploy), applying 0012's orphan rule so the
-   NOT NULL change cannot fail. Then it removes `Catalog.items` and `CatalogGroup.items`, adds
+   (`RunPython`) for `CatalogItem` rows still lacking a catalog (only possible if pre-0029 code
+   wrote one after 0012 ran, in a mixed deploy). A catalog-NULL row with no `Catalog.items` link
+   is deleted, applying 0012's orphan rule (the row goes, the master `Entity` stays). If any
+   catalog-NULL row still has a `Catalog.items` link, the migration raises and deletes nothing,
+   with the message "catalog 0013: N catalog items still have catalog links but no catalog;
+   restore the pre-deploy snapshot and rerun migrations from a single runner". Then it removes `Catalog.items` and `CatalogGroup.items`, adds
    `unique_together ('catalog', 'entity')`, makes `catalog` non-null with
    `related_name='catalog_items'`, changes `entity` to PROTECT, deletes `CatalogCurationItem`
    (any rows still present are mapped already by 0012, or stale because their item had left that

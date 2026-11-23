@@ -7,18 +7,30 @@ CatalogCurationItem rows still present here are either mapped already (0012
 copied their status, note and curator onto the per-catalog rows) or stale
 (their item had left that catalog); `catalog_migration_report` lists the
 stale ones before deploy.
+
+Before the catalog FK becomes NOT NULL, a CatalogItem row with no catalog is
+handled here:
+- with no `Catalog.items` link, it is deleted (0012's own orphan rule: the
+  row goes, the master Entity stays);
+- with a `Catalog.items` link, the migration raises and deletes nothing,
+  since deleting it would lose that catalog membership. This happens only if
+  pre-0029 code wrote the row after 0012 ran (a mixed deploy).
 """
 import django.db.models.deletion
 from django.db import migrations, models
 
 
 def drop_rows_without_catalog(apps, schema_editor):
-    """0012 leaves no row without a catalog. A row can only lack one here if
-    pre-0029 code wrote it after 0012 ran (a mixed deploy). Apply 0012's own
-    orphan rule to it (the row goes, the master Entity stays) so the NOT NULL
-    change below can't fail."""
+    """Delete catalog-NULL rows that have no Catalog.items link; raise, writing
+    nothing, if any catalog-NULL row still has one."""
     CatalogItem = apps.get_model('catalog', 'CatalogItem')
     rows = CatalogItem.objects.filter(catalog__isnull=True)
+    # `catalogs` is the reverse accessor of the old Catalog.items M2M.
+    linked = rows.filter(catalogs__isnull=False).distinct().count()
+    if linked:
+        raise RuntimeError(
+            f'catalog 0013: {linked} catalog items still have catalog links but no catalog; '
+            'restore the pre-deploy snapshot and rerun migrations from a single runner')
     count = rows.count()
     if not count:
         return
