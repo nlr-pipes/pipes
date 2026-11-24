@@ -108,9 +108,9 @@ class VisibilityMatrix(TestCase):
             self.assertTrue(user_can_curate_item(wide, it))
         self.assertFalse(user_can_curate_item(wide, self.p_pend))
 
-    def test_admin_is_not_curator(self):
+    def test_catalog_admin_curates_every_item(self):
         self.assertTrue(is_catalog_admin(self.admin, self.Q))
-        self.assertFalse(user_can_curate_item(self.admin, self.q_pend_g1))
+        self.assertTrue(user_can_curate_item(self.admin, self.q_pend_g1))
         self.assertFalse(is_catalog_admin(self.group_curator, self.Q))
 
     def test_master_content_visible_only_to_entity_bound(self):
@@ -163,7 +163,7 @@ class VisibilityMatrix(TestCase):
         self.assertEqual(chip['status_label'], 'In Curation')
         self.assertEqual(set(chip), {'item_id', 'catalog_id', 'catalog_name', 'status',
                                      'status_label', 'approved_public', 'archived',
-                                     'has_pending_update'})
+                                     'has_pending_update', 'version_name', 'updated_at'})
 
     def test_catalog_chips_by_entity_equals_catalog_chips_per_entity(self):
         entities = [self.e_pub, self.e_live, self.e_pend, self.e_arch, self.e_pend_p]

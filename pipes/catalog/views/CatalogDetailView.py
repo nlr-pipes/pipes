@@ -159,7 +159,7 @@ class CatalogDetailView(LoginRequiredMixin, View):
         user = request.user
 
         is_admin = is_catalog_admin(user, catalog)
-        # Deliberately NOT admin-inclusive (ADR 0021): Admin never implies Curator.
+        # Curator or Admin on the Catalog itself (ADR 0029 §7).
         is_catalog_wide_curator = user_can_curate(user, catalog)
         is_curator = is_admin or is_catalog_wide_curator or user_can_curate_any_scope(user, catalog)
         is_viewer_only = not is_admin and not is_curator

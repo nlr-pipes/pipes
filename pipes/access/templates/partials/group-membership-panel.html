@@ -201,12 +201,12 @@
       hx-swap="outerHTML">
   {% csrf_token %}
   {% if render_mode == "inline" %}<input type="hidden" name="_render" value="inline">{% endif %}
-  <div class="d-flex gap-2 align-items-end flex-wrap">
-    <input type="email" class="form-control form-control-sm" style="width:220px;" name="email" placeholder="Email address" required>
-    <input type="text" class="form-control form-control-sm" style="width:130px;" name="first_name" placeholder="First name">
-    <input type="text" class="form-control form-control-sm" style="width:130px;" name="last_name" placeholder="Last name">
-    <input type="text" class="form-control form-control-sm" style="width:150px;" name="organization" placeholder="Organization">
-    <select name="role_id" class="form-select form-select-sm" style="width:auto;">
+  <div class="d-flex gap-2 align-items-end flex-wrap w-100">
+    <input type="email" class="form-control form-control-sm" style="flex:2 1 220px;min-width:0;" name="email" placeholder="Email address" aria-label="Email address" required>
+    <input type="text" class="form-control form-control-sm" style="flex:1 1 120px;min-width:0;" name="first_name" placeholder="First name" aria-label="First name">
+    <input type="text" class="form-control form-control-sm" style="flex:1 1 120px;min-width:0;" name="last_name" placeholder="Last name" aria-label="Last name">
+    <input type="text" class="form-control form-control-sm" style="flex:1.5 1 150px;min-width:0;" name="organization" placeholder="Organization" aria-label="Organization">
+    <select name="role_id" class="form-select form-select-sm" style="flex:0 0 auto;width:auto;" aria-label="Role">
       {% for role in roles %}
       <option value="{{ role.pk }}">{{ role.name }}</option>
       {% endfor %}

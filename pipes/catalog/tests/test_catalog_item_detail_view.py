@@ -104,6 +104,14 @@ class CuratorAndAdminTests(CatalogItemDetailBase):
         self.assertEqual(
             ctx['master_diff'],
             [{'field': 'description', 'catalog': 'desc', 'master': 'master-new-desc'}])
+        # Curation Required: the pending copy is read only until curation starts.
+        self.assertNotIn('identity_fields', ctx)
+        self.assertContains(resp, 'id="pending-read-only-note"')
+        self.assertNotContains(resp, 'id="curation-form"')
+        item.status = S.IN_CURATION
+        item.save(update_fields=['status'])
+        resp = self.client.get(url(item))
+        ctx = resp.context
         self.assertTrue(ctx['identity_fields'])
         self.assertEqual(ctx['pending_fingerprint'], item.pending_fingerprint)
         self.assertContains(resp, 'id="curation-form-fields"')
@@ -112,17 +120,16 @@ class CuratorAndAdminTests(CatalogItemDetailBase):
         # A curator without an Entity binding cannot see the master.
         self.assertIsNone(ctx['master_url'])
 
-    def test_admin_non_curator_sees_pending_readonly_and_waiting_on_message(self):
+    def test_catalog_admin_can_curate_from_the_item_page(self):
         item = make_catalog_item(self.catalog, self.master)
         self.client.force_login(self.admin)
         resp = self.client.get(url(item))
         self.assertEqual(resp.status_code, 200)
-        self.assertFalse(resp.context['can_curate'])
+        self.assertTrue(resp.context['can_curate'])
         self.assertTrue(resp.context['is_admin'])
         self.assertIn('pending_sections', resp.context)
-        self.assertNotIn('identity_fields', resp.context)
-        self.assertContains(resp, 'Waiting on Curators')
-        self.assertNotContains(resp, 'id="curation-form-fields"')
+        self.assertEqual(resp.context['whats_next']['role'], 'curator')
+        self.assertContains(resp, 'id="curation-start-form"')
 
     def test_retired_master_shows_badge_and_hides_pull_in(self):
         item = make_catalog_item(self.catalog, self.master)
@@ -161,7 +168,9 @@ class CuratorAndAdminTests(CatalogItemDetailBase):
     def test_unsynced_family_message_hidden_from_non_curator(self):
         master = make_master('odd', family='no-such-family', owner=self.admin)
         item = make_catalog_item(self.catalog, master)
-        self.client.force_login(self.admin)
+        viewer = make_user('schemaviewer')
+        bind(viewer, self.catalog, 'Viewer')
+        self.client.force_login(viewer)
         self.assertNotContains(self.client.get(url(item)), 'No schema is registered')
 
     def test_archived_item_reachable_by_admin_only(self):
@@ -188,8 +197,23 @@ class CuratorAndAdminTests(CatalogItemDetailBase):
         self.assertContains(resp, 'LIVE-DESC-TEXT')
         self.assertContains(resp, 'PENDING-DESC-TEXT')
         self.assertContains(resp, 'col-md-6', count=2)
-        self.assertContains(resp, '<h6 class="fw-semibold mb-2">Live</h6>')
-        self.assertContains(resp, '<h6 class="fw-semibold mb-2">Pending</h6>')
+        self.assertContains(resp, '<h5 class="catalog-item-section-head"><i class="fa-solid fa-table-list me-1" aria-hidden="true"></i>Metadata</h5>')
+        self.assertContains(resp, 'Curated version <span class="text-muted fw-normal small">(what viewers see)</span>')
+        self.assertContains(resp, 'Pending version <span class="text-muted fw-normal small">(under review')
+        self.assertNotContains(resp, '>Live</h6>')
+
+    def test_pending_only_label_joins_metadata_title(self):
+        item = make_catalog_item(self.catalog, self.master, status=S.IN_CURATION, live=None,
+                                 pending=default_metadata('m1'))
+        self.client.force_login(self.admin)
+        html = self.client.get(url(item)).content.decode()
+        title = html[html.index('catalog-item-section-head'):]
+        title = title[:title.index('</h5>')]
+        self.assertIn('Pending version', title)
+        self.assertIn('(under review, not visible to viewers)', title)
+        # Not repeated as a separate heading above the form.
+        self.assertNotIn('<h6 class="fw-semibold mb-2">Pending version', html)
+        self.assertIn('id="curation-form-fields" class="card mb-3"', html)
 
     def test_logged_in_viewer_sees_live_description(self):
         live = dict(default_metadata('m1'), description='LIVE-DESC-TEXT')
@@ -258,13 +282,28 @@ class RoutingAndKindTests(CatalogItemDetailBase):
 
 
 class PublicationAndTeamTests(CatalogItemDetailBase):
-    def test_private_view_shows_all_four_publication_fields(self):
+    def test_private_view_summary_shows_publication_row_once(self):
         item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED,
                                  approved_public=True)
         self.client.force_login(self.admin)
-        resp = self.client.get(url(item))
-        for text in ('Approved Public', 'Approved Public By', 'Published At', 'Published By'):
-            self.assertContains(resp, text)
+        html = self.client.get(url(item)).content.decode()
+        summary = html[html.index('id="catalog-item-meta"'):]
+        summary = summary[:summary.index('</dl>')]
+        self.assertIn('<dt>Public</dt>', summary)
+        self.assertIn('k-status-public">Approved Public</span>', summary)
+        # One borderless line: no separate publication strip, no duplicated "Published By".
+        self.assertNotIn('Published By', summary)
+        self.assertNotIn('catalog-pub-status', html)
+
+    def test_description_sits_under_title_not_in_metadata_column(self):
+        live = dict(default_metadata('m1'), description='TOP-DESCRIPTION-TEXT')
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED, live=live)
+        self.client.force_login(self.admin)
+        html = self.client.get(url(item)).content.decode()
+        self.assertLess(html.index('TOP-DESCRIPTION-TEXT'), html.index('id="catalog-item-meta"'))
+        start = html.index('Metadata</h5>')
+        metadata_column = html[start:html.index('<div class="col-lg-4">', start)]
+        self.assertNotIn('TOP-DESCRIPTION-TEXT', metadata_column)
 
     def test_authors_render_in_team_contacts_section(self):
         item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED,
@@ -353,3 +392,241 @@ class HistoryVisibilityTests(CatalogItemDetailBase):
 
     def test_superuser_sees_history(self):
         self.assert_history(make_user('hroot', superuser=True), shown=True)
+
+
+class CurationPanelAndAccessTests(CatalogItemDetailBase):
+    """Curation progress runs top to bottom in the right column, What's next sits in
+    the step it belongs to, and the "Your access" card names roles and abilities."""
+
+    def html(self, user, item):
+        self.client.force_login(user)
+        return self.client.get(url(item)).content.decode()
+
+    @staticmethod
+    def step_html(html, marker):
+        """The markup of one stepper step, from `marker` to the next step."""
+        start = html.index(marker)
+        nxt = html.find('<li class="curation-step ', start)
+        return html[start:nxt if nxt != -1 else html.index('id="curation-public-approval"', start)]
+
+    def test_progress_and_access_are_in_the_right_column(self):
+        curator = make_user('panelcurator')
+        bind(curator, self.catalog, 'Curator')
+        item = make_catalog_item(self.catalog, self.master, status=S.CURATION_REQUIRED)
+        html = self.html(curator, item)
+        right = html[html.index('<div class="col-lg-4">'):]
+        self.assertIn('id="curation-progress"', right)
+        self.assertIn('id="curation-access"', right)
+        left = html[:html.index('<div class="col-lg-4">')]
+        self.assertNotIn('id="curation-progress"', left)
+
+    def test_whats_next_in_current_step_and_actions_in_the_step_they_lead_to(self):
+        curator = make_user('stepcurator')
+        bind(curator, self.catalog, 'Curator')
+        item = make_catalog_item(self.catalog, self.master, status=S.IN_CURATION)
+        html = self.html(curator, item)
+        current = self.step_html(html, 'aria-current="step"')
+        self.assertIn('In Curation', current)
+        self.assertIn('>Current</span>', current)
+        self.assertIn('id="curation-whats-next"', current)
+        self.assertIn('Started by', current)
+        curated = self.step_html(html, '<span class="curation-step-label">Version Curated</span>')
+        self.assertIn('>Not started</span>', curated)
+        self.assertIn('form="curation-form" name="action" value="curate"', curated)
+        self.assertIn('form="curation-form" name="action" value="return"', curated)
+        # The pending form keeps Save only; status buttons live in the steps.
+        form = html[html.index('id="curation-form"'):]
+        form = form[:form.index('</form>')]
+        self.assertIn('value="save"', form)
+        self.assertNotIn('value="curate"', form)
+
+    def test_start_curation_button_sits_in_the_in_curation_step(self):
+        curator = make_user('startcurator')
+        bind(curator, self.catalog, 'Curator')
+        item = make_catalog_item(self.catalog, self.master, status=S.CURATION_REQUIRED)
+        html = self.html(curator, item)
+        step = self.step_html(html, '<span class="curation-step-label">In Curation</span>')
+        self.assertIn('id="curation-start-form"', step)
+        self.assertIn('name="action" value="start"', step)
+        self.assertIn('Start curation', step)
+        self.assertNotIn('id="curation-form"', html)
+        added = self.step_html(html, '<span class="curation-step-label">Curation Required</span>')
+        self.assertIn('Added to catalog <strong>Cat</strong>', added)
+        self.assertIn('Added by', added)
+
+    def test_public_approval_is_its_own_card_after_progress(self):
+        curator = make_user('pubstepcurator')
+        bind(curator, self.catalog, 'Curator')
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        html = self.html(curator, item)
+        right = html[html.index('<div class="col-lg-4">'):]
+        self.assertLess(right.index('id="curation-access"'), right.index('id="curation-progress"'))
+        self.assertLess(right.index('id="curation-progress"'), right.index('id="curation-public-approval"'))
+        card = right[right.index('id="curation-public-approval"'):]
+        self.assertIn('Not approved', card)
+        self.assertIn('id="curation-whats-next"', card)
+        self.assertIn('form="curation-live-form"', card)
+        self.assertIn('id="id_approve_public_btn"', card)
+
+    def test_approved_public_card_shows_who_and_when(self):
+        from django.utils import timezone
+        curator = make_user('approvedviewer')
+        bind(curator, self.catalog, 'Curator')
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED, approved_public=True)
+        item.published_by = self.admin
+        item.published_at = timezone.now()
+        item.save(update_fields=['published_by', 'published_at'])
+        html = self.html(curator, item)
+        card = html[html.index('id="curation-public-approval"'):]
+        self.assertIn('Approved by', card)
+        self.assertIn(self.admin.email, card)
+        self.assertIn('value="clear_public"', card)
+
+    def test_access_card_lists_group_role_and_curation_ability(self):
+        curator = make_user('accesscurator')
+        membership = bind(curator, self.catalog, 'Curator')
+        item = make_catalog_item(self.catalog, self.master, status=S.CURATION_REQUIRED)
+        html = self.html(curator, item)
+        card = html[html.index('id="curation-access"'):]
+        self.assertIn(membership.group.name, card)
+        self.assertIn('Catalog &quot;Cat&quot;', card)
+        self.assertIn('>Curator</span>', card)
+        self.assertIn('Curate this item', card)
+        self.assertNotIn('Add, archive or remove items', card)
+        self.assertNotIn('fa-xmark text-danger', card)
+
+    def test_catalog_admin_access_card_allows_curation(self):
+        item = make_catalog_item(self.catalog, self.master, status=S.CURATION_REQUIRED)
+        html = self.html(self.admin, item)
+        card = html[html.index('id="curation-access"'):]
+        self.assertIn('Curate this item', card[:card.index('</ul>')])
+        self.assertIn('Direct (creator)', html)
+        self.assertIn('value="start"', html)
+        self.assertNotIn('Admin does not include curation', html)
+
+    def test_editor_is_told_which_role_curates(self):
+        editor = make_user('cateditor')
+        bind(editor, self.catalog, 'Editor')
+        item = make_catalog_item(self.catalog, self.master, status=S.CURATION_REQUIRED)
+        html = self.html(editor, item)
+        card = html[html.index('id="curation-access"'):]
+        card = card[:card.index('</div>\n</div>')]
+        # Abilities the editor lacks are left out of the card entirely.
+        self.assertNotIn('Curate this item', card)
+        self.assertNotIn('fa-xmark', card)
+        self.assertIn('View this item. Curating or editing it needs a role', card)
+        self.assertNotIn('value="start"', html)
+
+    def test_superuser_is_labelled_and_can_act(self):
+        root = make_user('root', superuser=True)
+        item = make_catalog_item(self.catalog, self.master, status=S.CURATION_REQUIRED)
+        html = self.html(root, item)
+        self.assertIn('>Superuser</span>You can do everything here', html)
+        self.assertIn('id="curation-start-form"', html)
+
+
+class ItemPageLayoutTests(CatalogItemDetailBase):
+    """Header actions, section order, the Curation tabs, the Approved Public card and the
+    version name (ADR 0029 §9)."""
+
+    def setUp(self):
+        super().setUp()
+        self.curator = make_user('layoutcurator')
+        bind(self.curator, self.catalog, 'Curator')
+
+    def html(self, user, item):
+        self.client.force_login(user)
+        return self.client.get(url(item)).content.decode()
+
+    def test_go_back_then_actions_dropdown_with_master_and_remove(self):
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        html = self.html(self.admin, item)
+        self.assertLess(html.index('Go back'), html.index('id="item-actions"'))
+        menu = html[html.index('id="item-actions"'):]
+        menu = menu[:menu.index('</ul>')]
+        self.assertIn('View master version', menu)
+        self.assertIn('Remove from catalog', menu)
+        self.assertIn(f'data-bs-target="#remove-item-modal-{item.pk}"', menu)
+
+    def test_actions_dropdown_hidden_without_master_or_admin_rights(self):
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        html = self.html(self.curator, item)
+        self.assertNotIn('id="item-actions"', html)
+        self.assertIn('Go back', html)
+
+    def test_team_contacts_sit_under_the_metadata_title(self):
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        html = self.html(self.curator, item)
+        main = html[:html.index('<div class="col-lg-4">')]
+        self.assertLess(main.index('Metadata</h5>'), main.index('Team, Authors'))
+        self.assertLess(main.index('Team, Authors'), main.index('k-detail-table'))
+
+    def test_history_is_a_tab_in_the_curation_card(self):
+        item = make_catalog_item(self.catalog, self.master, status=S.CURATION_REQUIRED)
+        html = self.html(self.curator, item)
+        card = html[html.index('id="curation-progress"'):html.index('id="curation-public-approval"')]
+        self.assertIn('id="curation-tab-progress"', card)
+        self.assertIn('id="curation-tab-history"', card)
+        self.assertIn('id="curation-pane-history"', card)
+        self.assertEqual(html.count('id="curation-history"'), 1)
+
+    def test_viewer_without_history_rights_gets_no_history_tab(self):
+        viewer = make_user('tabviewer')
+        bind(viewer, self.catalog, 'Viewer')
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        html = self.html(viewer, item)
+        self.assertNotIn('id="curation-tab-history"', html)
+        self.assertNotIn('id="curation-history"', html)
+
+    def test_approved_public_card_is_purple_with_a_serious_button(self):
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        html = self.html(self.curator, item)
+        card = html[html.index('id="curation-public-approval"'):]
+        head = card[:card.index('</div>')]
+        self.assertIn('k-public-header', head)
+        self.assertIn('Approved Public</span>', head)
+        self.assertNotIn('(optional)', head)
+        self.assertRegex(card, r'id="id_approve_public_btn" class="btn btn-public w-100" disabled')
+        self.assertIn('<i class="fa-solid fa-globe me-1"></i>Approve Public', card)
+        self.assertIn('class="btn btn-sm btn-public"', html)  # the confirm modal's button
+
+    def test_withdraw_curation_sits_in_the_version_curated_step(self):
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        html = self.html(self.curator, item)
+        start = html.index('<span class="curation-step-label">Version Curated</span>')
+        step = html[start:html.index('id="curation-public-approval"')]
+        self.assertIn('form="curation-live-form" name="action" value="withdraw"', step)
+        main = html[:html.index('<div class="col-lg-4">')]
+        self.assertNotIn('value="withdraw"', main)
+
+    def test_version_name_shown_and_editable_by_curator(self):
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        item.version_name = '2026.1'
+        item.save(update_fields=['version_name'])
+        html = self.html(self.curator, item)
+        self.assertIn('<span class="catalog-item-version-name">2026.1</span>', html)
+        self.assertIn('id="version-name-form"', html)
+        self.assertIn('value="set_version_name"', html)
+
+    def test_header_strip_labels_catalog_status_and_version(self):
+        group = make_group(self.catalog, 'NLR')
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED, group=group)
+        html = self.html(self.curator, item)
+        strip = html[html.index('id="catalog-item-meta"'):]
+        strip = strip[:strip.index('id="version-name-form"')]
+        labels = ('<dt>Version</dt>', '<dt>Catalog</dt>', '<dt>Status</dt>', '<dt>Public</dt>')
+        positions = [strip.index(label) for label in labels]
+        self.assertEqual(positions, sorted(positions))  # Version comes first
+        self.assertIn('>Cat</a>', strip)
+        self.assertIn('NLR', strip)
+        self.assertIn('class="k-status-badge k-status-curated">Version Curated', strip)
+        title = html[:html.index('id="catalog-item-meta"')]
+        self.assertNotIn('Version Curated', title[title.rindex('<h4'):])
+
+    def test_version_name_read_only_for_viewer(self):
+        viewer = make_user('versionviewer')
+        bind(viewer, self.catalog, 'Viewer')
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        html = self.html(viewer, item)
+        self.assertIn('Not set', html)
+        self.assertNotIn('id="version-name-form"', html)

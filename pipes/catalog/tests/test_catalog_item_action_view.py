@@ -84,11 +84,29 @@ class PermissionTests(ActionBase):
         self.assertEqual(resp.status_code, 403)
         self.assertEqual(self.reload(item).status, S.CURATION_REQUIRED)
 
-    def test_admin_non_curator_post_forbidden(self):
+    def test_catalog_admin_can_curate(self):
         item = self.item()
         resp = self.post(item, 'start', user=self.admin)
-        self.assertEqual(resp.status_code, 403)
-        self.assertEqual(self.reload(item).status, S.CURATION_REQUIRED)
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(self.reload(item).status, S.IN_CURATION)
+
+    def test_group_admin_curates_only_that_groups_items(self):
+        ga, gb = make_group(self.catalog, 'A'), make_group(self.catalog, 'B')
+        group_admin = make_user('groupadmin')
+        bind(group_admin, ga, 'Admin')
+        in_a = make_catalog_item(self.catalog, make_master('in-a'), group=ga)
+        in_b = make_catalog_item(self.catalog, make_master('in-b'), group=gb)
+        ungrouped = make_catalog_item(self.catalog, make_master('loose'))
+        self.assertEqual(self.post(in_a, 'start', user=group_admin).status_code, 302)
+        self.assertEqual(self.post(in_b, 'start', user=group_admin).status_code, 403)
+        self.assertEqual(self.post(ungrouped, 'start', user=group_admin).status_code, 403)
+
+    def test_viewer_and_editor_cannot_curate(self):
+        item = self.item()
+        for role in ('Viewer', 'Editor'):
+            user = make_user(f'catalog-{role.lower()}')
+            bind(user, self.catalog, role)
+            self.assertEqual(self.post(item, 'start', user=user).status_code, 403)
 
     def test_group_curator_cannot_act_on_other_group_item(self):
         ga, gb = make_group(self.catalog, 'A'), make_group(self.catalog, 'B')
@@ -148,13 +166,21 @@ class FlowTests(ActionBase):
         self.master.current_version.refresh_from_db()
         self.assertEqual(self.master.current_version.metadata, master_before)
 
+    def test_save_before_curation_starts_is_refused(self):
+        item = self.item()
+        resp = self.post(item, 'save', **self.form(item, description='too early'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Start curation before you edit the pending version.')
+        self.assertEqual(self.reload(item).pending_metadata['description'], 'desc')
+
     def test_start_then_curate_flow_releases_live(self):
         item = self.item()
-        self.post(item, 'start', **self.form(item, description='edited'))
+        # Start never reads form fields: the pending copy is read only until curation starts.
+        self.post(item, 'start', **self.form(item, description='ignored'))
         item = self.reload(item)
         self.assertEqual(item.status, S.IN_CURATION)
-        self.assertEqual(item.pending_metadata['description'], 'edited')
-        resp = self.post(item, 'curate', comment='ok', **self.form(item))
+        self.assertEqual(item.pending_metadata['description'], 'desc')
+        resp = self.post(item, 'curate', comment='ok', **self.form(item, description='edited'))
         self.assertEqual(resp.status_code, 302)
         item = self.reload(item)
         self.assertEqual(item.status, S.VERSION_CURATED)
@@ -187,7 +213,7 @@ class FlowTests(ActionBase):
         after = self.reload(item)
         self.assertFalse(after.approved_public)
         self.assertIsNone(after.live_metadata)
-        self.assertEqual(after.status, S.IN_CURATION)
+        self.assertEqual(after.status, S.CURATION_REQUIRED)
 
     def test_pull_in_replaces_pending(self):
         item = self.item(status=S.IN_CURATION)
@@ -227,6 +253,33 @@ class FlowTests(ActionBase):
             'pending_content_fingerprint': metadata_fingerprint(item.pending_metadata),
             **self.form(item)}, follow=True)
         self.assertTrue(any('In Curation' in str(m) for m in resp.context['messages']))
+
+
+class VersionNameTests(ActionBase):
+    def test_curator_sets_and_clears_version_name_with_history(self):
+        item = self.item(status=S.VERSION_CURATED)
+        resp = self.post(item, 'set_version_name', version_name='  2026.1  march  ')
+        self.assertEqual(resp.status_code, 302)
+        item = self.reload(item)
+        self.assertEqual(item.version_name, '2026.1 march')
+        self.assertIn('Version name set to "2026.1 march"', item.note.splitlines()[-1])
+        self.post(item, 'set_version_name', version_name='')
+        item = self.reload(item)
+        self.assertEqual(item.version_name, '')
+        self.assertIn('Version name cleared', item.note.splitlines()[-1])
+
+    def test_unchanged_version_name_is_refused(self):
+        item = self.item(status=S.VERSION_CURATED)
+        resp = self.post(item, 'set_version_name', version_name='')
+        self.assertContains(resp, 'The version name is unchanged.')
+
+    def test_viewer_cannot_set_version_name(self):
+        viewer = make_user('vn-viewer')
+        bind(viewer, self.catalog, 'Viewer')
+        item = self.item(status=S.VERSION_CURATED)
+        resp = self.post(item, 'set_version_name', user=viewer, version_name='x')
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(self.reload(item).version_name, '')
 
 
 class StaleTests(ActionBase):
@@ -469,10 +522,11 @@ class PageFormTests(ActionBase):
         self.assertContains(resp, 'value="withdraw"')
         self.assertContains(resp, 'name="agree_publication_disclaimer"')
 
-    def test_admin_non_curator_sees_no_action_form(self):
+    def test_catalog_admin_sees_the_start_form(self):
         item = self.item()
         resp = self.get(item, user=self.admin)
-        self.assertNotContains(resp, f'action="{action_url(item)}"')
+        self.assertContains(resp, f'action="{action_url(item)}"')
+        self.assertContains(resp, 'id="curation-start-form"')
 
     def test_archived_item_renders_read_only_without_form(self):
         item = self.item(archived=True)

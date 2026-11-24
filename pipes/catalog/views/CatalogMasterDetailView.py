@@ -26,7 +26,8 @@ URL_NAMES = {
 
 def master_chips(entity, user):
     """`catalog_chips` plus each catalog's archived rows for this entity that
-    the viewer may see (ADR 0029 §9: the In catalogs list shows Archived)."""
+    the viewer may see (ADR 0029 §9: the Versions table shows Archived),
+    newest update first."""
     chips = catalog_chips(entity, user)
     archived_catalog_ids = (
         CatalogItem.objects.filter(entity=entity, archived=True)
@@ -42,14 +43,17 @@ def master_chips(entity, user):
                 'approved_public': it.approved_public,
                 'archived': True,
                 'has_pending_update': False,
+                'version_name': it.version_name,
+                'updated_at': it.updated_at,
             })
     chips.sort(key=lambda c: (c['catalog_name'], c['item_id']))
+    chips.sort(key=lambda c: c['updated_at'], reverse=True)
     return chips
 
 
 class CatalogMasterDetailView(LoginRequiredMixin, View):
     """Master page (ADR 0029 §9). Entity-bound users see the content; everyone
-    who can see at least one copy sees the name and the In catalogs list.
+    who can see at least one copy sees the name and the Versions table.
     Login is required: a master is never reached anonymously."""
 
     def get(self, request, entity_pk, kind, *args, **kwargs):
@@ -68,6 +72,7 @@ class CatalogMasterDetailView(LoginRequiredMixin, View):
         ctx = {
             'entity': entity,
             'kind': kind,
+            'master_version': version,
             'chips': chips,
             'can_see_content': can_see_content,
             'can_edit': user_can_edit_master(user, entity),

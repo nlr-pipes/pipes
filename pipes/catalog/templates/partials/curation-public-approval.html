@@ -1,0 +1,67 @@
+{% load catalog_tags %}
+{% comment %}
+  Public approval (ADR 0023, ADR 0029 §2): a separate, optional step after Version Curated.
+  Context: `item`, `catalog`, `guidance_key`, `can_act`, plus the What's next context.
+  The checkbox and buttons submit #curation-live-form (partials/catalog-item-live-actions.html).
+{% endcomment %}
+<div class="card border-0 shadow-sm mb-3" id="curation-public-approval">
+  <div class="card-header py-2 d-flex justify-content-between align-items-center k-public-header">
+    <span class="fw-semibold small"><i class="fa-solid fa-globe me-1"></i>Approved Public</span>
+    {% if item.approved_public %}
+      <span class="k-status-badge k-public-state">Approved</span>
+    {% else %}
+      <span class="k-status-badge k-public-state">Not approved</span>
+    {% endif %}
+  </div>
+  <div class="card-body py-3 small">
+    {% if item.approved_public %}
+    <p class="mb-2">This curated version is approved for public viewing. When the catalog is public, anyone on the internet can see it.</p>
+    <dl class="curation-step-meta">
+      <dt>Approved by</dt><dd>{% if item.published_by %}{{ item.published_by.get_full_name|default:item.published_by.email }}{% else %}—{% endif %}</dd>
+      <dt>Approved at</dt><dd>{% if item.published_at %}<time data-localize="datetime" datetime="{{ item.published_at|date:'c' }}">{{ item.published_at|date:"Y-m-d H:i" }}</time>{% else %}—{% endif %}</dd>
+    </dl>
+    {% if can_act %}
+    {# Folded away like Withdraw curation: removing public access is rare and immediate. #}
+    <details class="curation-step-secondary curation-fold mt-2" id="clear-public-fold">
+      <summary class="curation-fold-summary">
+        <i class="fa-solid fa-chevron-right fa-xs curation-fold-chevron" aria-hidden="true"></i>Clear Approved Public
+      </summary>
+      <div class="curation-fold-body">
+        <div class="text-muted mb-2">Hides this version from the public right away. Logged-in catalog viewers still see it.</div>
+        <button type="submit" form="curation-live-form" name="action" value="clear_public" class="btn btn-sm btn-outline-danger">
+          <i class="fa-solid fa-eye-slash me-1"></i>Clear Approved Public
+        </button>
+      </div>
+    </details>
+    {% endif %}
+    {% else %}
+    <p class="mb-2">Not approved. Only logged-in catalog viewers with access permissions can see the curated version.</p>
+    {% endif %}
+
+    {% if guidance_key == 'approved_public' %}{% include "partials/curation-whats-next.html" %}{% endif %}
+
+    {% if can_act and not item.approved_public %}
+      {% if item.status == 'version_curated' %}
+      <div class="mt-2">
+        {% include "partials/catalog-item-public-warning.html" %}
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_public" value="1"
+                 form="curation-live-form" autocomplete="off"
+                 onchange="document.getElementById('id_approve_public_btn').disabled = !this.checked;">
+          <label class="form-check-label" for="id_agree_public">
+            I agree to the <a href="{% url 'publication_disclaimer' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimer</a>.
+          </label>
+        </div>
+        <button type="button" id="id_approve_public_btn" class="btn btn-public w-100" disabled
+                data-bs-toggle="modal" data-bs-target="#approve-public-modal">
+          <i class="fa-solid fa-globe me-1"></i>Approve Public
+        </button>
+        <div class="text-muted mt-1">You confirm once more before it is published.</div>
+      </div>
+      {% else %}
+      <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Requires Version Curated"><i class="fa-solid fa-globe me-1"></i>Approve Public</button>
+      <div class="text-muted mt-1">Available after the version is curated.</div>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>

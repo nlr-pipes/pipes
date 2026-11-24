@@ -34,7 +34,7 @@
             {{ filtered_count }} dataset{{ filtered_count|pluralize }} matching <strong>{{ active_format }}</strong>
             &mdash; <a href="{% url 'mycatalog_dataset_list' %}?view={{ view_mode }}">clear filter</a>
           {% else %}
-            {{ total_count }} dataset{{ total_count|pluralize }} in inventory
+            {{ total_count }} {{ kind_labels_singular.catalog_dataset|default:"Dataset"|lower }}{{ total_count|pluralize }} ingested
           {% endif %}
         </p>
       </div>
@@ -92,7 +92,7 @@
 
     <div class="section-head">
       <i class="fa-solid fa-file-pen"></i>
-      <h2>Configs in Progress</h2>
+      <h2>{{ kind_labels_singular.catalog_dataset|default:"Dataset" }} Configs</h2>
     </div>
     <hr class="divider">
     {% if configs_in_flight %}
@@ -135,7 +135,7 @@
 
     <div class="section-head">
       <i class="fa-solid fa-boxes-stacked"></i>
-      <h2>Dataset Inventory</h2>
+      <h2>{{ kind_labels_singular.catalog_dataset|default:"Dataset" }} Ingested</h2>
     </div>
     <hr class="divider">
 
@@ -264,7 +264,7 @@
             No {{ kind_labels.catalog_dataset|default:"datasets" }} match the format <strong>{{ active_format }}</strong>.
             <a href="{% url 'mycatalog_dataset_list' %}?view={{ view_mode }}">View all {{ kind_labels.catalog_dataset|default:"datasets" }}</a>
           {% else %}
-            No catalog {{ kind_labels.catalog_dataset|default:"datasets" }} in inventory yet.
+            No catalog {{ kind_labels.catalog_dataset|default:"datasets" }} ingested yet.
           {% endif %}
         </p>
       </div>

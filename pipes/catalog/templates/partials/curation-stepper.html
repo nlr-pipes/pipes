@@ -1,9 +1,150 @@
-<ol class="curation-stepper mb-3" aria-label="Curation progress">
-  {% for step in steps %}
-  <li class="curation-step step-{{ step.state }}"{% if step.state == 'current' %} aria-current="step"{% endif %}>
-    <div>{{ step.label }}{% if step.state == 'optional' %} <span class="text-muted">(optional)</span>{% endif %}</div>
-    {% if step.actor %}<div class="small text-muted">{{ step.actor.get_full_name|default:step.actor.email }}</div>{% endif %}
-    {% if step.at %}<div class="small text-muted"><time data-localize="date" datetime="{{ step.at|date:'c' }}">{{ step.at|date:"Y-m-d" }}</time></div>{% endif %}
-  </li>
-  {% endfor %}
-</ol>
+{% load catalog_tags %}
+{% comment %}
+  Curation progress (ADR 0029 §9): one block per step, top to bottom, each with its
+  status, what happened, who and when, and, for a Curator, the action that moves the
+  item into that step. Approved Public has its own card (partials/curation-public-approval.html).
+  Context: `item`, `entity`, `catalog`, `steps`, `guidance_key`, `source_config`,
+  `can_act`, `has_pending_form` (the editable pending form #curation-form exists, In
+  Curation only), `pending_content_fingerprint`, plus the What's next context.
+{% endcomment %}
+<div class="card border-0 shadow-sm mb-3" id="curation-progress">
+  <div class="card-header py-2" style="background-color:#f8f9fa;">
+    <div class="d-flex justify-content-between align-items-center gap-2">
+      <span class="fw-semibold small"><i class="fa-solid fa-list-check me-1"></i>Curation</span>
+      {% if can_see_history %}
+      <ul class="nav nav-pills curation-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="curation-tab-progress" data-bs-toggle="tab" data-bs-target="#curation-pane-progress"
+                  type="button" role="tab" aria-controls="curation-pane-progress" aria-selected="true">Progress</button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="curation-tab-history" data-bs-toggle="tab" data-bs-target="#curation-pane-history"
+                  type="button" role="tab" aria-controls="curation-pane-history" aria-selected="false">History</button>
+        </li>
+      </ul>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card-body py-3 tab-content">
+    <div class="tab-pane fade show active" id="curation-pane-progress" role="tabpanel" aria-labelledby="curation-tab-progress">
+    <ol class="curation-stepper" aria-label="Curation progress">
+      {% for step in steps %}{% if step.key != 'approved_public' %}
+      <li class="curation-step step-{{ step.state }}{% if step.key == guidance_key %} step-guided{% endif %}"{% if step.state == 'current' %} aria-current="step"{% endif %}>
+        <span class="curation-step-marker" aria-hidden="true">{% if step.state == 'done' %}<i class="fa-solid fa-check"></i>{% else %}{{ forloop.counter }}{% endif %}</span>
+        <div class="curation-step-body">
+          <div class="curation-step-head">
+            <span class="curation-step-label">{{ step.label }}</span>
+            {% if step.state == 'done' %}<span class="curation-step-state state-done">Done</span>
+            {% elif step.state == 'current' %}<span class="curation-step-state state-current">Current</span>
+            {% else %}<span class="curation-step-state state-todo">Not started</span>{% endif %}
+          </div>
+
+          <p class="curation-step-explain">
+            {% if step.key == 'version_initialized' %}
+              Master version created{% if source_config %} from config <strong>{{ source_config.name }}</strong>{% endif %}.
+            {% elif step.key == 'curation_required' %}
+              Added to catalog <strong>{{ catalog.name }}</strong>{% if item.group %} / {{ item.group.name }}{% endif %} and waiting for a Curator.
+            {% elif step.key == 'in_curation' %}
+              {% if step.state == 'todo' %}A Curator starts the review.{% else %}A Curator is reviewing the pending version.{% endif %}
+            {% elif step.key == 'version_curated' %}
+              {% if step.state == 'done' %}Released to logged-in catalog viewers with access permissions.{% else %}Releases the reviewed version to logged-in catalog viewers with access permissions.{% endif %}
+            {% endif %}
+          </p>
+
+          {% if step.state != 'todo' %}
+          <dl class="curation-step-meta">
+            {% if step.key == 'version_initialized' %}<dt>Created by</dt>{% elif step.key == 'curation_required' %}<dt>Added by</dt>{% elif step.key == 'in_curation' %}<dt>Started by</dt>{% else %}<dt>Curated by</dt>{% endif %}
+            <dd>{% if step.actor %}{{ step.actor.get_full_name|default:step.actor.email }}{% else %}—{% endif %}</dd>
+            {% if step.key == 'version_initialized' %}<dt>Created at</dt>{% elif step.key == 'curation_required' %}<dt>Added at</dt>{% elif step.key == 'in_curation' %}<dt>Started at</dt>{% else %}<dt>Curated at</dt>{% endif %}
+            <dd>{% if step.at %}<time data-localize="datetime" datetime="{{ step.at|date:'c' }}">{{ step.at|date:"Y-m-d H:i" }}</time>{% else %}—{% endif %}</dd>
+          </dl>
+          {% endif %}
+
+          {% if step.key == guidance_key %}{% include "partials/curation-whats-next.html" %}{% endif %}
+
+          {% if can_act and step.key == 'in_curation' and item.status == 'curation_required' and item.has_pending %}
+          <form method="post" action="{% url 'catalog_item_action' item.pk %}" id="curation-start-form" class="mt-2">
+            {% csrf_token %}
+            <input type="hidden" name="expected_status" value="{{ item.status }}">
+            <input type="hidden" name="pending_fingerprint" value="{{ item.pending_fingerprint }}">
+            <input type="hidden" name="pending_content_fingerprint" value="{{ pending_content_fingerprint }}">
+            <button type="submit" name="action" value="start" class="btn btn-sm btn-primary">
+              <i class="fa-solid fa-play me-1"></i>Start curation
+            </button>
+            <div class="small text-muted mt-1">The pending version becomes editable after you start.</div>
+          </form>
+          {% endif %}
+          {% if can_act and has_pending_form %}
+            {% if step.key == 'version_curated' and item.status == 'in_curation' %}
+            <div class="d-flex flex-wrap gap-2 mt-2">
+              <button type="submit" form="curation-form" name="action" value="curate" class="btn btn-sm btn-success">
+                <i class="fa-solid fa-check me-1"></i>Mark Version Curated
+              </button>
+              <button type="submit" form="curation-form" name="action" value="return" class="btn btn-sm btn-outline-secondary">Back to Curation Required</button>
+            </div>
+            {% endif %}
+          {% endif %}
+          {% if can_act and step.key == 'version_curated' and item.has_live %}
+          {# Rarely needed and disruptive, so it stays folded away until asked for. #}
+          <details class="curation-step-secondary curation-fold mt-2" id="withdraw-curation-fold">
+            <summary class="curation-fold-summary">
+              <i class="fa-solid fa-chevron-right fa-xs curation-fold-chevron" aria-hidden="true"></i>Withdraw curation
+            </summary>
+            <div class="curation-fold-body">
+              <div class="small text-muted mb-2">Takes the released version back from viewers, for example when it turns out to be wrong. It also clears Approved Public.</div>
+              <button type="button" class="btn btn-sm btn-outline-danger"
+                      data-bs-toggle="modal" data-bs-target="#withdraw-curation-modal">
+                <i class="fa-solid fa-rotate-left me-1"></i>Withdraw curation
+              </button>
+            </div>
+          </details>
+          {% endif %}
+          {% if can_act and step.key == 'version_curated' and item.status == 'curation_required' %}
+          <button type="button" class="btn btn-sm btn-outline-secondary mt-2" disabled title="Requires In Curation">Mark Version Curated</button>
+          <div class="small text-muted mt-1">Available after curation starts.</div>
+          {% endif %}
+        </div>
+      </li>
+      {% endif %}{% endfor %}
+    </ol>
+    </div>
+    {% if can_see_history %}
+    <div class="tab-pane fade" id="curation-pane-history" role="tabpanel" aria-labelledby="curation-tab-history">
+      {% include "partials/curation-history.html" %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if can_act and item.has_live %}
+<div class="modal fade" id="withdraw-curation-modal" tabindex="-1" aria-labelledby="withdraw-curation-modal-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold" id="withdraw-curation-modal-title">
+          <i class="fa-solid fa-rotate-left me-2 text-danger"></i>Withdraw curation
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body small">
+        <p class="mb-2">Withdraw the curated version of <strong>{{ display_name }}</strong> from <strong>{{ catalog.name }}</strong>?</p>
+        <ul class="mb-0 ps-3">
+          <li>Logged-in catalog viewers stop seeing this item.</li>
+          {% if item.approved_public %}<li>Approved Public is cleared, so the public can no longer see it either.</li>{% endif %}
+          {% if item.has_pending %}
+          <li>The pending version under review stays as it is.</li>
+          {% else %}
+          <li>The item goes back to <strong>Curation Required</strong>. A curator starts curation again before it can be edited.</li>
+          {% endif %}
+        </ul>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" form="curation-live-form" name="action" value="withdraw" class="btn btn-danger btn-sm">
+          <i class="fa-solid fa-rotate-left me-1"></i>Withdraw curation
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}

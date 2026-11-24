@@ -1,0 +1,14 @@
+{% load catalog_tags %}
+{% comment %}
+  Curation status and public-approval badges for one Browse row/card, in one shared
+  style, stacked top to bottom: curation status, then public approval ("–" when the
+  item isn't Approved Public). Context: `item` (a CatalogItem).
+{% endcomment %}
+<span class="k-status-stack">
+  <span class="k-status-badge {{ item.status|status_badge_class }}">{{ item.status|status_label }}</span>
+  {% if item.approved_public %}
+    <span class="k-status-badge k-status-public">Approved Public</span>
+  {% else %}
+    <span class="k-status-badge k-status-placeholder" title="Not approved for public" aria-label="Not approved for public">–</span>
+  {% endif %}
+</span>

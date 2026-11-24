@@ -1,7 +1,7 @@
 # ADR 0021 — Unified Collaborator Management for Catalog and CatalogGroup
 
 **Date:** 2026-10-31
-**Updated:** 2026-11-01, 2026-11-09, 2026-11-22
+**Updated:** 2026-11-01, 2026-11-09, 2026-11-22, 2026-11-23
 **Status:** Accepted
 
 ---
@@ -62,13 +62,14 @@ Admin/Editor/Contributor/Viewer, on any group bound to a Catalog or CatalogGroup
 `user_can_curate(user, catalog)` and `user_can_curate_group(user, catalog_group)` are
 rewritten as a plain role+binding check, structurally identical in shape to every other
 role check in the app (`get_user_role_on_object`'s pattern) — "is there a
-`GroupMembership(role__name='Curator')` in a group with a `GroupResourceBinding` to this
-resource" — with **no name requirement at all**. Superuser bypass is retained.
+`GroupMembership` with role Curator or Admin in a group with a `GroupResourceBinding` to this
+resource, or a direct `UserResourceBinding` with one of those roles" — with **no group-name
+requirement at all**. Superuser bypass is retained.
 
-**Admin still does not imply Curator.** This exact-match carve-out from ADR 0020 §1 is a
-deliberate security decision, independent of the old dedicated-group mechanism, and is
-preserved unchanged: the new check is still `role__name='Curator'` exactly, never a
-`level >=` comparison, so holding Admin on the same binding never satisfies it.
+**Admin of a scope curates that scope.** The check matches the role names Curator and Admin
+(`utils.CURATION_ROLE_NAMES`), never a `level >=` comparison, so Editor and below never curate.
+A catalog-level Admin curates every item in the catalog; an Admin bound to a `CatalogGroup` or
+the ungrouped section curates only that section's items (ADR 0029 §7).
 
 **The distinct "ungrouped items" curator scope is dropped.** Under the old mechanism,
 "curate only this catalog's items that aren't in any CatalogGroup" was faked by binding a

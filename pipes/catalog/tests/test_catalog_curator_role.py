@@ -68,16 +68,23 @@ class UserCanCurateTest(TestCase):
         GroupMembership.objects.create(user=self.user, group=group, role=curator_role)
         self.assertTrue(user_can_curate(self.user, self.catalog))
 
-    def test_user_can_curate_false_for_admin_role_same_group(self):
-        # Admin-role membership in a group bound to the catalog does NOT satisfy Curator
+    def test_user_can_curate_true_for_admin_role_same_group(self):
+        # Admin of the catalog curates every item in it (ADR 0029 §7).
         group = AccessGroup.objects.create(name='Totally Normal Team Name')
         bind_group_to_catalog(group, self.catalog)
         admin_role = AccessRole.objects.get(name='Admin')
         GroupMembership.objects.create(user=self.user, group=group, role=admin_role)
-        self.assertFalse(user_can_curate(self.user, self.catalog))
+        self.assertTrue(user_can_curate(self.user, self.catalog))
 
-    def test_admin_binding_alone_cannot_curate(self):
+    def test_admin_binding_alone_can_curate(self):
         bind_user_as_admin(self.user, self.catalog)
+        self.assertTrue(user_can_curate(self.user, self.catalog))
+
+    def test_editor_role_cannot_curate(self):
+        group = AccessGroup.objects.create(name='Editors')
+        bind_group_to_catalog(group, self.catalog)
+        editor_role, _ = AccessRole.objects.get_or_create(name='Editor', defaults={'level': 3})
+        GroupMembership.objects.create(user=self.user, group=group, role=editor_role)
         self.assertFalse(user_can_curate(self.user, self.catalog))
 
     def test_curator_on_one_catalog_does_not_grant_another(self):
@@ -166,7 +173,7 @@ class UserCanCurateUngroupedTest(TestCase):
         GroupMembership.objects.create(user=self.user, group=group, role=curator_role)
         self.assertTrue(user_can_curate_ungrouped(self.user, self.catalog))
 
-    def test_admin_role_alone_does_not_satisfy(self):
+    def test_admin_of_ungrouped_scope_curates_it(self):
         from pipes.catalog.helpers.utils import user_can_curate_ungrouped
 
         admin_role = AccessRole.objects.get(name='Admin')
@@ -174,7 +181,7 @@ class UserCanCurateUngroupedTest(TestCase):
         ct = ContentType.objects.get_for_model(type(self.scope))
         GroupResourceBinding.objects.create(group=group, content_type=ct, object_id=self.scope.pk)
         GroupMembership.objects.create(user=self.user, group=group, role=admin_role)
-        self.assertFalse(user_can_curate_ungrouped(self.user, self.catalog))
+        self.assertTrue(user_can_curate_ungrouped(self.user, self.catalog))
 
     def test_user_can_curate_any_scope_true_via_ungrouped(self):
         from pipes.catalog.helpers.utils import user_can_curate_any_scope

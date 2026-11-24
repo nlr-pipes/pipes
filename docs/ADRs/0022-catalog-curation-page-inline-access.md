@@ -1,7 +1,7 @@
 # ADR 0022 — Inline Per-Section Access Area on the Catalog Manage Page, and the Ungrouped Binding Scope
 
 **Date:** 2026-11-01
-**Updated:** 2026-11-01, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22
+**Updated:** 2026-11-01, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-11-23 (×2)
 **Status:** Accepted
 
 ---
@@ -51,8 +51,17 @@ naming the group, whose "Detach" button is the actual HTMX-POSTing form, and tha
 full membership roster inline via `partials/group-membership-panel.html` (the same
 sub-partial already used inside the modal-based panel — email / name / role picker /
 remove, plus the search-by-email "Add member" control, rendered with no surrounding
-modal). The catalog-wide Collaborators card (§1a below) renders in the Manage page's own
-right column, not inline inside each `CatalogGroup` section.
+modal). The catalog-wide Collaborators area (§1a below) renders inside the Manage page's
+Catalog Info card, not inside each `CatalogGroup` section.
+
+Each access area sits behind a one-line, in-place disclosure bar
+(`pipes/catalog/templates/partials/manage-access-bar.html`) at the bottom of its section,
+titled "Catalog-level Collaborators", "Group-level Access" or "Ungrouped-level Access":
+the bar names the bound access groups, or states in amber that none is attached, and opens
+to the full roster on click. Every bar starts collapsed on page load. The roster stays in the
+page's DOM inside the bar (no modal, no extra request), and the bar re-reads the group names
+after each HTMX swap inside it, so attaching or detaching a group updates the summary
+without a reload.
 
 **Creating a new group or attaching an existing one still opens a small modal**, scoped to
 just that one action, keyed per section (`modal_key`: `catalog-wide`, or a
@@ -75,8 +84,8 @@ Every per-member add/remove/role-update form inside the inline roster still targ
 `hx-target="closest .collaborators-panel" hx-swap="outerHTML"`, exactly as the modal-based
 panel did.
 
-**The catalog-wide Collaborators card (right column) moves to this same inline shape for
-every viewer** — it keeps the heading "Collaborators" and the explanatory copy, but, like
+**The catalog-wide Collaborators area (inside Catalog Info) uses this same inline shape** —
+it keeps the title "Collaborators" and the explanatory copy, but, like
 a `CatalogGroup` section, includes `partials/curation-section-access.html` directly
 (`modal_key="catalog-wide"`) rather than opening the old `#catalogAccessModal` behind a
 "Manage" button; that modal and its reload-on-close JS are removed from
@@ -107,9 +116,9 @@ modal-based Collaborators panel of its own.
 
 #### 1a. Every viewer sees the same catalog-wide Collaborators card, mutation controls admin-gated
 
-There is no separate "Catalog-wide Curators" roster. Every viewer of the Manage page
-(Admin, a scoped Curator, or a plain viewer) sees the same catalog-wide Collaborators
-card, built from the same `collaborators_context()`/`partials/curation-section-access.html`
+There is no separate "Catalog-wide Curators" roster. Admins and plain viewers of the
+Manage page see the same catalog-wide Collaborators area (a scoped Curator sees only their
+own sections' access bars), built from the same `collaborators_context()`/`partials/curation-section-access.html`
 shape as any `CatalogGroup` section — the full roster of every group bound to the Catalog
 is always visible; only the "Detach group," "Create New Group," "Attach Existing Group,"
 and per-member add/remove/role controls are hidden for a non-admin viewer (the same
@@ -170,12 +179,13 @@ condition as any other section, whether or not a row has been persisted; "no sco
 and "an existing scope row with no bindings" render identically.
 
 `user_can_curate_ungrouped(user, catalog)` is the Ungrouped counterpart to
-`user_can_curate_group`: an exact-match `GroupMembership(role__name='Curator')` in a group
-bound, via `GroupResourceBinding`, to this catalog's `CatalogUngroupedScope` row. If no
+`user_can_curate_group`: a Curator or Admin role, through a group bound via
+`GroupResourceBinding` or a direct `UserResourceBinding`, on this catalog's
+`CatalogUngroupedScope` row. If no
 such row exists, nobody is scoped-Ungrouped curator — there is nothing bound yet.
 `user_can_curate_any_scope` ORs this in as a third alternative alongside catalog-wide and
 per-`CatalogGroup`. `user_can_curate_item` includes the matching branch: an item with no group is curatable by a
-catalog-wide Curator **or** an Ungrouped-scope Curator.
+catalog-wide Curator or Admin **or** an Ungrouped-scope Curator or Admin.
 
 Four views, siblings of the existing `CatalogGroupAccessGroupAddView`/`RevokeView` +
 `CatalogGroupCollaboratorCreateView`/`MemberView` pattern, manage this scope's bindings,

@@ -10,7 +10,7 @@ from pipes.catalog.helpers.notify import resolve_curator_notifications, send_not
 
 
 class CatalogUngroupedNotifyCuratorsSendView(LoginRequiredMixin, View):
-    """Admin-only Ungrouped Items "Send curators email notification" action
+    """Admin-only Ungrouped Items "Send curators reminder email" action
     on the catalog Manage page (ADR 0024 §6) — emails only the catalog's
     ungrouped-scope curators about ungrouped outstanding items, then
     redirects back to the Manage page with a success/warning banner."""

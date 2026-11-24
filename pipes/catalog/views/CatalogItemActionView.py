@@ -23,8 +23,9 @@ DETAIL_URL_NAMES = {
     'catalog_dataset': 'mycatalog_dataset_detail',
 }
 
-# Actions that apply the submitted metadata form to the pending copy first.
-FORM_ACTIONS = {'save', 'start', 'return', 'curate'}
+# Actions that apply the submitted metadata form to the pending copy first. The pending
+# copy is editable only In Curation, so Start curation never reads form fields.
+FORM_ACTIONS = {'save', 'return', 'curate'}
 
 SUCCESS_MESSAGES = {
     'save': 'Your changes were saved.',
@@ -36,6 +37,7 @@ SUCCESS_MESSAGES = {
     'clear_public': 'Approved Public was cleared.',
     'pull_in': "Pulled in the master's latest version.",
     'discard': 'Pending changes were discarded.',
+    'set_version_name': 'The version name was saved.',
 }
 
 
@@ -52,7 +54,8 @@ class CatalogItemActionView(LoginRequiredMixin, View):
     """The single POST endpoint for curating a per-catalog CatalogItem (ADR 0029 §2-§4).
 
     Edits the pending copy and moves the item through its curation statuses.
-    Requires a Curator at the item's scope; Admin alone gets 403 (ADR 0021).
+    Requires Curator or Admin at the item's scope: the catalog, the item's group,
+    or the ungrouped section (ADR 0029 §7). Anyone else gets 403.
     Every state change goes through `pipes.catalog.helpers.lifecycle`."""
 
     http_method_names = ['post', 'options']
@@ -101,18 +104,21 @@ class CatalogItemActionView(LoginRequiredMixin, View):
                 raise TransitionError(STALE_MESSAGE)
             if fresh.has_pending and post.get('pending_fingerprint', '') != fresh.pending_fingerprint:
                 raise TransitionError(STALE_MESSAGE)
-            if (fresh.has_pending and (action in FORM_ACTIONS or action == 'discard')
+            if (fresh.has_pending and (action in FORM_ACTIONS or action in ('start', 'discard'))
                     and post.get('pending_content_fingerprint', '')
                     != metadata_fingerprint(fresh.pending_metadata)):
                 raise TransitionError(STALE_MESSAGE)
 
-            if action in FORM_ACTIONS and fresh.has_pending and not fresh.archived:
+            if action == 'save' and not fresh.has_pending:
+                raise TransitionError('There is no pending version to edit.')
+            if action == 'save' and fresh.status != CatalogItem.Status.IN_CURATION:
+                raise TransitionError(lifecycle.START_FIRST_MESSAGE)
+            if (action in FORM_ACTIONS and fresh.has_pending and not fresh.archived
+                    and fresh.status == CatalogItem.Status.IN_CURATION):
                 new_metadata = self._validated_metadata(fresh, post)
                 lifecycle.update_pending_metadata(fresh, new_metadata, user, **kw)
 
             if action == 'save':
-                if not fresh.has_pending:
-                    raise TransitionError('There is no pending version to edit.')
                 return CatalogItem.objects.get(pk=item.pk)
             if action == 'start':
                 return lifecycle.start_curation(fresh, user, comment, **kw)
@@ -129,6 +135,8 @@ class CatalogItemActionView(LoginRequiredMixin, View):
                 return lifecycle.clear_approved_public(fresh, user, comment, **kw)
             if action == 'pull_in':
                 return lifecycle.pull_in(fresh, user, **kw)
+            if action == 'set_version_name':
+                return lifecycle.set_version_name(fresh, user, post.get('version_name', ''), **kw)
             return lifecycle.discard_pending(fresh, user, comment, **kw)
 
     def _validated_metadata(self, item, post):

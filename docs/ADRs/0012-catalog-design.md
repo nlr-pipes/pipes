@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06, 2026-11-09, 2026-11-22
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23 (×2)
 **Status:** Accepted
 
 ---
@@ -365,7 +365,7 @@ notice, and History (ADR 0029 §9). Metadata renders in a `k-detail-table` built
 **schema-driven**: section layout is derived at request time from whichever Pydantic schema class
 actually validated the item's metadata (`CatalogModelSchema` under `default`, `ToolSchema` under
 `ifac`), not hardcoded per field name. `CatalogMasterDetailView`
-(`/catalog/models/master/<entity_pk>/`) shows the master's content and the "In catalogs" list.
+(`/catalog/models/master/<entity_pk>/`) shows the master's content and the "Versions" table (the master first, then one row per catalog copy: version name, catalog, last updated).
 Breadcrumbs: Catalog / Models / Model[pk] and Catalog / Datasets / Dataset[pk].
 
 **Schema-driven rendering** (`pipes/family/helpers/metadata_display.py`,
@@ -443,33 +443,45 @@ redirects to `catalog_detail/<pk>/`. Breadcrumb: `Catalogs / New Catalog`.
 ### 17. CatalogDetailView (`/catalogs/<pk>/`)
 
 Visible to users who can see the catalog via `get_visible_catalogs()`.
-Two-column layout. Left col: a curation overview (ADR 0029 §9), Catalog Info card (read-only),
-and the per-section item grids (item cards, group reassignment for Admin). Right col, top to bottom: Collaborators card
-(HTMX, via `CatalogAccessGroupAddView` / `CatalogAccessGroupRevokeView`), Record Info card
-(`created_by`/`created_at`/`updated_by`/`updated_at`), Visibility card (Admin toggle), Notify
-Curators card (Admin). The Comments card is commented out in the template (temporarily hidden
-by product decision, not deleted) and `_catalog_comments_context()` is left wired for when it
-is reinstated. All right-column card headers use `background-color:#f8f9fa` (light gray) with
-`py-2` padding for visual consistency.
+Single-column layout of flat blocks (square corners, no shadows, no hover lift), each a heading
+followed directly by its own containers, with 3rem between blocks. Top to bottom: a header (name,
+Public/Private status pill, the description clamped to two lines, Browse / Examples / Actions
+buttons; Actions, Admin only, holds Make Private or Make Public and Delete Catalog); **Catalog
+Info**; the curation overview (ADR 0029 §9); Grouped Items; Ungrouped Items; Archived. Catalog Info
+holds Name and Description (editable inputs for Admin), Visibility (the current Public/Private
+status pill plus a one-line explanation; Admin gets a "Make Private" or "Make Public" button),
+Created and Last updated (`created_by`/`created_at`/`updated_by`/`updated_at`), and, for Admins
+and plain viewers, the **Catalog-level Collaborators** access bar
+(`partials/manage-access-bar.html`, ADR 0022 §1).
+
+**Visibility modal** (`#catalogVisibilityModal`, Admin): titled "Make this catalog private?" or
+"Make this catalog public?", it shows the current and resulting visibility side by side and
+explains who gains or loses access (the public direction carries the internet-exposure
+warning). Its form posts the opposite of the current value as a hidden `is_public`; there are
+no radio buttons.
+The Comments card is commented out in the template (temporarily hidden by product decision,
+not deleted) and `_catalog_comments_context()` is left wired for when it is reinstated.
 
 `Catalog.updated_by`/`Catalog.updated_at` (`auto_now`) are stamped by `CatalogUpdateView.post()`
-on every save — both the main `catalog-edit-form` autosave and the dedicated Visibility form
-POST to the same view, so either path refreshes Record Info's "Last updated" fields.
+on every save — both the main `catalog-edit-form` autosave and the Visibility modal's form
+POST to the same view, so either path refreshes Catalog Info's "Last updated" row.
 
 `is_admin` is set via `collaborators_context` (see ADR 0003) — which includes the superuser
 check. The add-item picker lists the masters the Admin can see (ADR 0029 §7). Breadcrumb: `Catalogs / Catalog[pk]`.
 
-**Admin edit flow (Items & Groups cards):** A single `<form id="catalog-edit-form">` wraps both
-the Items card and the Groups card. Every edit action (add item, remove item, add group, remove
-group, group name blur) auto-saves via `fetch` (AJAX POST to `catalog_update`) immediately after
-the DOM change. There is no manual Save button. The form carries hidden inputs for catalog
-metadata so metadata is preserved through every auto-save.
+**Admin edit flow:** `<form id="catalog-edit-form">` wraps only the Catalog Info table; group
+ids, group names and group assignment inputs elsewhere on the page join it through
+`form="catalog-edit-form"`, so no access-panel form nests inside it. Catalog name/description
+blur, group rename blur, add group and remove group auto-save via `fetch` (AJAX POST to
+`catalog_update`). There is no manual Save button; a "Saving… / Saved" status shows in the
+Catalog Info header and next to Add Catalog Group. Adding and removing items goes through the
+item picker and the remove dialogs, which are separate forms.
 
-**Group section layout:** Each group is rendered as a left-rail section (`border-left: 3px solid #0079C2`, no border box). The group header row contains an editable group name input (auto-saves on blur) and two buttons: **Group Collaborators** (opens per-group collaborators modal) and **Remove**. Per-group `CatalogGroupAccessGroupAddView` / `CatalogGroupAccessGroupRevokeView` are used for HTMX add/revoke inside the modal.
+**Group section layout:** Each group is its own bordered container (`.manage-section`) under the Grouped Items heading. Its header bar holds the group name (an inline-editable input for Admin, auto-saved on blur), the item count, and, for Admin, **Add Items** (opens the item picker for that group) and **Remove Group**, both borderless buttons that show a border on hover or focus. The body is the item card grid, or a one-line empty message. The section's "Group-level Access" bar sits at the bottom (ADR 0022 §1). After the last group, Admins see a dashed "new group" container of the same shape (`#add-group-row`): a name input, "0 items", and **Add Catalog Group** (Enter also adds), which saves and reloads so the new group gets its own container. The Ungrouped Items heading is followed by one container of the same shape ("Items not in any group", with its count, Add Items, and an "Ungrouped-level Access" bar). Item cards use the Browse card size and the Browse status badges (`partials/browse-status-badges.html`): curation status above Approved Public, or "–" when not approved; Pending update, Master changed, Archived and Master retired markers sit on a row below.
 
 **Left column section names:** "Ungrouped Items" (items with no group) and one section per group. Item cards show name, kind, stage badge and description. The Kind label renders the family-aware singular label (`kind_labels_singular.catalog_model` / `kind_labels_singular.catalog_dataset`, e.g. IFAC's "Tool" for `catalog_model`) rather than the hardcoded kind name — same convention in the item-picker modal.
 
-**Collaborators card:** Displays grouped collaborator table (Group | Name+Org | Role) identical to the config-record-update page pattern (see ADR 0003). Creator row pinned first with a Creator badge. "Manage" button (Admin only) opens `#catalogAccessModal` (`modal-xl`). On modal close, Alpine.js `changed` flag triggers `window.location.reload()`. `collaboratorGranted` custom event auto-closes the modal after a successful grant. `CatalogDetailView.get()` calls `collaborators_context(request, catalog)` and merges the result into the page context.
+**Collaborators:** the catalog-wide access bar inside Catalog Info, rendered by `partials/manage-access-bar.html` around `partials/curation-section-access.html` (`modal_key="catalog-wide"`, ADR 0022 §1). `CatalogDetailView.get()` calls `collaborators_context(request, catalog)` and merges the result into the page context.
 
 **Comments card:** Shows catalog-level discussion comments via `_catalog_comments_context()`. The card header (icon + "Comments" title, `#f8f9fa` background) wraps the shared `comments/_panel.html` partial. The partial renders `id="catalog-comments-panel"` — HTMX swaps this entire `div` on add/edit/delete. Contributor+ can post; edit is author-only + Contributor+; Viewer role sees a lock message. Superuser sees a delete (soft) action per comment; author sees an edit action. Max `Comment.content` length is 2000 characters. `Comment.updated_at` nullable — `· edited` marker shown with tooltip when set. The template includes quote-reply buttons, inline edit toggle, blockquote rendering (gray left-border blocks), and a delete confirmation modal. `{{ comment.content }}` is NEVER rendered with `|safe` — all rendering goes through JavaScript `escapeHtml()` and `innerHTML` assignment.
 

@@ -1,7 +1,7 @@
 # ADR 0024 — Catalog Curator Email Notification
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-09, 2026-11-09, 2026-11-22
+**Updated:** 2026-11-02, 2026-11-09, 2026-11-09, 2026-11-22, 2026-11-23
 **Status:** Accepted
 
 ---
@@ -16,7 +16,7 @@ curators spread across several `CatalogGroup` sections and the Ungrouped section
 Admin has no way to nudge a specific section's curators without emailing every curator in
 the catalog.
 
-This ADR adds a "Send curators email notification" action **per section** (each
+This ADR adds a "Send curators reminder email" action **per section** (each
 `CatalogGroup` and the Ungrouped Items section) on the Manage page that resolves that
 section's own curators and their outstanding items and sends each one a personalized
 email — scoped strictly to that one section, never catalog-wide (§6).
@@ -54,7 +54,7 @@ blank email address, is excluded entirely — nothing is sent and they are not c
 Passing `scope` (a specific `CatalogGroup` or `CatalogUngroupedScope` instance) restricts
 resolution to that one section only: only curators bound **directly** to that resource
 (never catalog-wide curators) and only that section's own qualifying items are resolved —
-the per-section "Send curators email notification" button (§6) always uses this form, so
+the per-section "Send curators reminder email" button (§6) always uses this form, so
 a group's notify action can never reach curators or items outside that group, and never
 implicitly notifies a catalog-wide curator either.
 
@@ -68,15 +68,18 @@ is no automatic email.
 
 ### 3. Preview before send; recipient emails listed, distinct-item count shown
 
-Each section's "Send curators email notification" button first calls that section's own
+Each section's "Send curators reminder email" button first calls that section's own
 preview view (`CatalogGroupNotifyCuratorsPreviewView`/`CatalogUngroupedNotifyCuratorsPreviewView`,
 `POST /catalogs/<pk>/groups/<cgid>/notify-curators/preview/` /
 `POST /catalogs/<pk>/ungrouped/notify-curators/preview/`,
 `catalog_group_notify_curators_preview` / `catalog_ungrouped_notify_curators_preview`) to
 return that section's resolved recipient emails and distinct pending-item count
-(`{'recipients': int, 'recipient_emails': [str, ...], 'items': int}`) without sending
-anything. The `items` count is the number of **distinct** items across all of that
-section's recipients (`{ni.item.pk for n in notifications for ni in n.items}`), not recipients × items. The confirmation modal lists every recipient's email
+(`{'recipients': int, 'recipient_emails': [str, ...], 'items': int, 'section_items': int}`)
+without sending anything. The `items` count is the number of **distinct** items across all of that
+section's recipients (`{ni.item.pk for n in notifications for ni in n.items}`), not recipients × items.
+`section_items` (`helpers/notify.py:section_qualifying_count`) is the number of qualifying items
+in the section whether or not anyone would be emailed, so the modal can tell "nothing needs
+curation" apart from "items are waiting but no bound member has the Curator role". The confirmation modal lists every recipient's email
 address as a bullet list, plus the item count in its lead sentence, so an Admin can see
 exactly who is about to be emailed and how much is pending before confirming — an Admin
 recognizing a stale/wrong email on the list can cancel and go fix the underlying
@@ -124,15 +127,18 @@ rest of the catalog's curators.
 
 ### 5. Frontend: preview-then-confirm, CSRF via the DOM not the cookie
 
-`pipes/catalog/static/js/notify-curators.js` drives every "Send curators email
-notification" button on `catalog-detail.html` (one per `CatalogGroup` plus Ungrouped
+`pipes/catalog/static/js/notify-curators.js` drives every "Send curators reminder
+email" button on `catalog-detail.html` (one per `CatalogGroup` plus Ungrouped
 Items) through a single shared modal (`#notifyGroupCuratorsModal`), using event
 delegation on `.notify-group-curators-btn` rather than one listener per button: click a
 section's button → fetch that button's own `data-preview-url` → show the confirmation
-modal (titled with that section's name), body built from `recipient_emails` and `items` as
-"This will send email to the following curators in group '<name>' about N item(s) pending
-curation:" followed by a bullet list of addresses, then "Curators will be requested to
-perform catalog item curations in this group." (each value HTML-escaped via a throwaway
+modal (titled "Send curators reminder email — <name>"), body built from `recipient_emails`,
+`items` and `section_items`: with recipients, "This emails a reminder to the curators of
+'<name>' about N item(s) waiting for curation:" followed by a bullet list of addresses, then
+"Each email lists the items and links straight to them."; with no recipients but
+`section_items > 0`, a statement that N item(s) need curation but no member of the section's
+access groups has the Curator role (Send Reminder disabled); with neither, "Nothing in '<name>'
+needs curation right now" (Send Reminder disabled). Each value is HTML-escaped via a throwaway
 `<div>.textContent`, not interpolated raw, since an email address or group name is
 attacker-/user-influenced content being written into `innerHTML`) → Confirm builds and
 submits a plain POST `<form>` to that same
@@ -157,7 +163,7 @@ action in its click handler to prevent a double-click from submitting the send f
 ### 6. Button placement: inside each section, never catalog-wide
 
 Each `CatalogGroup`'s card in the "Grouped Items" section, and the "Ungrouped Items" card,
-render their own "Send curators email notification" button (admin-only,
+render their own "Send curators reminder email" button (admin-only,
 `.notify-group-curators-btn`, `data-preview-url`/`data-send-url`/`data-group-name`
 pointing at that section's own URLs) directly below that section's collaborator/access
 panel. There is no catalog-wide notify button anywhere on the page.

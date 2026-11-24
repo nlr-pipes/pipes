@@ -1,7 +1,7 @@
 # ADR 0020 — Catalog Curator Role and Per-Catalog Curation
 
 **Date:** 2026-10-21
-**Updated:** 2026-10-21, 2026-10-30 (×2), 2026-10-31 (×2), 2026-11-01, 2026-11-06, 2026-11-09, 2026-11-22
+**Updated:** 2026-10-21, 2026-10-30 (×2), 2026-10-31 (×2), 2026-11-01, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23
 **Status:** Accepted. The Curator role, the level ladder and the exact-match permission rule are current. Curator assignment follows ADR 0021 and ADR 0022; per-catalog status, visibility and the edit surfaces follow ADR 0029.
 
 ---
@@ -102,7 +102,7 @@ There is one page per catalog and no cross-catalog queue. The Manage button on
 | View a live copy | Per ADR 0029 §8 |
 | View in-progress items (status only) | RBAC binding on the catalog, a group, or the ungrouped scope |
 | View pending content | Curator at the item's scope, catalog Admin, superuser |
-| Edit pending copy, change status, Approved Public, pull in, discard | Exact-match Curator at the item's scope; not satisfied by Admin or by `Entity` bindings |
+| Edit pending copy, change status, Approved Public, pull in, discard | Curator or Admin at the item's scope (catalog, its `CatalogGroup`, or the ungrouped section); never `Entity` bindings |
 | Edit master metadata | `Entity` binding at Editor (level 3) or higher |
 | Add, archive, restore, remove items | Admin (level 5) on the catalog |
 | Assign/revoke Curator | Admin (level 5) on the catalog (Collaborators panel) |
@@ -115,7 +115,9 @@ There is one page per catalog and no cross-catalog queue. The Manage button on
 - `AccessRole` Curator at level `4`; Admin at level `5`.
 - Curation permission is a plain role+binding check at three scopes
   (`user_can_curate`, `user_can_curate_group`, `user_can_curate_ungrouped`), resolved per item by
-  `user_can_curate_item`. Admin never implies Curator.
+  `user_can_curate_item`. Curator or Admin on a scope both curate that scope; a catalog-level
+  Admin curates every item in the catalog, a `CatalogGroup` Admin only that group's items
+  (ADR 0029 §7).
 - `CatalogItem` carries the per-catalog status; the item serializers expose it as `status`
   (ADR 0019).
 - Deferred: a cross-catalog "my curation queue" page and push notifications for pending curation

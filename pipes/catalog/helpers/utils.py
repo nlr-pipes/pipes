@@ -63,76 +63,60 @@ def _bound_catalog_pk_subqueries(user):
     ).values_list('pk', flat=True)
 
 
-def user_can_curate(user, catalog):
-    """True if user holds a Curator GroupMembership in ANY AccessGroup bound to
-    this catalog via GroupResourceBinding — a plain role+binding query, the
-    same structural pattern as get_user_role_on_object, with no dedicated or
-    auto-provisioned curator group and no group-name matching (ADR 0021).
+# Roles that may curate at the scope they are bound to (ADR 0029 §7): a Curator, or an
+# Admin of that same scope. Matched by role name, never by a level threshold.
+CURATION_ROLE_NAMES = ('Curator', 'Admin')
 
-    Unlike role checks such as user_has_role_on_object (which use
-    >=-threshold levels), this is a deliberate exact-match on role name: holding Admin — even though Admin's
-    level is numerically higher than Curator's — does NOT satisfy this check.
-    Entity-level bindings are never consulted — curation must be explicit per
-    Catalog, not inherited from owning the underlying entity/project.
 
-    Superusers bypass this check, consistent with every other permission check
-    in the app.
-    """
+def _holds_curation_role(user, resource):
+    """True if `user` holds Curator or Admin on `resource` itself, through an access
+    group bound to it (GroupResourceBinding + GroupMembership) or a direct
+    UserResourceBinding (e.g. the catalog creator's Admin). Superusers always pass.
+    Entity-level bindings are never consulted: owning the master doesn't let you
+    curate a catalog's copy."""
     if getattr(user, 'is_superuser', False):
         return True
     if not getattr(user, 'pk', None):
         return False
-    from pipes.access.models import GroupMembership
-    ct_catalog = ContentType.objects.get_for_model(Catalog)
-    return GroupMembership.objects.filter(
+    from pipes.access.models import GroupMembership, UserResourceBinding
+    ct = ContentType.objects.get_for_model(type(resource))
+    if GroupMembership.objects.filter(
         user=user,
-        role__name='Curator',
-        group__resource_bindings__content_type=ct_catalog,
-        group__resource_bindings__object_id=catalog.pk,
+        role__name__in=CURATION_ROLE_NAMES,
+        group__resource_bindings__content_type=ct,
+        group__resource_bindings__object_id=resource.pk,
+    ).exists():
+        return True
+    return UserResourceBinding.objects.filter(
+        user=user, content_type=ct, object_id=resource.pk, role__name__in=CURATION_ROLE_NAMES,
     ).exists()
+
+
+def user_can_curate(user, catalog):
+    """True if user can curate every item in this catalog: Curator or Admin on the
+    Catalog itself (ADR 0029 §7)."""
+    return _holds_curation_role(user, catalog)
 
 
 def user_can_curate_group(user, catalog_group):
-    """Same shape as user_can_curate, scoped to a Curator GroupMembership in
-    any AccessGroup bound to this specific CatalogGroup. Does NOT fall back to
-    catalog-wide curator status — callers that want "catalog-wide OR this
-    group" should check user_can_curate(user, catalog_group.catalog)
-    separately, or call user_can_curate_any_scope (ADR 0021)."""
-    if getattr(user, 'is_superuser', False):
-        return True
-    if not getattr(user, 'pk', None):
-        return False
-    from pipes.access.models import GroupMembership
-    ct_group = ContentType.objects.get_for_model(CatalogGroup)
-    return GroupMembership.objects.filter(
-        user=user,
-        role__name='Curator',
-        group__resource_bindings__content_type=ct_group,
-        group__resource_bindings__object_id=catalog_group.pk,
-    ).exists()
+    """True if user is Curator or Admin on this specific CatalogGroup. Does NOT fall
+    back to catalog-wide status: callers that want "catalog-wide OR this group"
+    check user_can_curate(user, catalog_group.catalog) too, or call
+    user_can_curate_any_scope."""
+    return _holds_curation_role(user, catalog_group)
 
 
 def user_can_curate_ungrouped(user, catalog):
-    """Same shape as user_can_curate_group, scoped to this catalog's
-    CatalogUngroupedScope row (if one exists — a catalog with no scope row
-    has nothing bound, so nobody is ungrouped-scope curator yet). Does NOT
-    fall back to catalog-wide curator status."""
+    """True if user is Curator or Admin on this catalog's CatalogUngroupedScope row
+    (a catalog with no scope row has nothing bound there yet). Does NOT fall back
+    to catalog-wide status."""
     if getattr(user, 'is_superuser', False):
         return True
-    if not getattr(user, 'pk', None):
-        return False
-    from pipes.access.models import GroupMembership
     from pipes.catalog.models import CatalogUngroupedScope
     scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first()
     if scope is None:
         return False
-    ct_scope = ContentType.objects.get_for_model(CatalogUngroupedScope)
-    return GroupMembership.objects.filter(
-        user=user,
-        role__name='Curator',
-        group__resource_bindings__content_type=ct_scope,
-        group__resource_bindings__object_id=scope.pk,
-    ).exists()
+    return _holds_curation_role(user, scope)
 
 
 def user_can_curate_any_scope(user, catalog):

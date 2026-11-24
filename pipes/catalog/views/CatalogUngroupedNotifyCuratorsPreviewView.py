@@ -6,12 +6,12 @@ from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogUngroupedScope
-from pipes.catalog.helpers.notify import resolve_curator_notifications
+from pipes.catalog.helpers.notify import resolve_curator_notifications, section_qualifying_count
 
 
 class CatalogUngroupedNotifyCuratorsPreviewView(LoginRequiredMixin, View):
-    """Admin-only preview of the Ungrouped Items "Send curators email
-    notification" action on the catalog Manage page (ADR 0024 §6) — returns
+    """Admin-only preview of the Ungrouped Items "Send curators
+    reminder email" action on the catalog Manage page (ADR 0024 §6) — returns
     recipient/item counts for the ungrouped scope only, without sending
     anything. Resolved the same way as the ungrouped scope's qualifying
     items elsewhere — a CatalogUngroupedScope row is not required to exist
@@ -40,4 +40,5 @@ class CatalogUngroupedNotifyCuratorsPreviewView(LoginRequiredMixin, View):
             'recipients': len(notifications),
             'recipient_emails': [n.user.email for n in notifications],
             'items': len(distinct_item_ids),
+            'section_items': section_qualifying_count(catalog, scope),
         })

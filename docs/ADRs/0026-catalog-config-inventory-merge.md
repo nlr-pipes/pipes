@@ -1,7 +1,7 @@
 # ADR 0026 — Catalog Config/Inventory Merge
 
 **Date:** 2026-11-05
-**Updated:** 2026-11-06, 2026-11-09, 2026-11-22
+**Updated:** 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23
 **Status:** Accepted
 
 ---
@@ -27,7 +27,11 @@ inventory (ADR 0029 §9 specifies the inventory content).
 ### 1. One page, two sections: Configs in Flight + Inventory
 
 `CatalogModelListView`/`CatalogDatasetListView` (`pipes/catalog/views/`) each render two
-sections on the same page (`catalog-model-list.html`/`catalog-dataset-list.html`):
+sections on the same page (`catalog-model-list.html`/`catalog-dataset-list.html`). The
+section headings use the active family's singular kind label (`kind_labels_singular`, e.g.
+"Model" or IFAC's "Tool"): "<Label> Configs" for Configs in Flight and "<Label> Ingested"
+for Inventory, so the model page reads "Model Configs" / "Model Ingested" and the dataset
+page "Dataset Configs" / "Dataset Ingested".
 
 - **Configs in Flight** — `ConfigRecord`s with `context_kind` matching the page's kind
   (`catalog_model`/`catalog_dataset`) and `status` in `{DRAFT, VALIDATED}` (i.e. not yet

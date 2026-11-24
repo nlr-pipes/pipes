@@ -1,7 +1,7 @@
 # ADR 0029 — Per-Catalog Item Versioning and a Visible Curation Workflow
 
 **Date:** 2026-11-20
-**Updated:** 2026-11-22, 2026-11-23
+**Updated:** 2026-11-22, 2026-11-23 (×11)
 **Status:** Accepted. This ADR supersedes the parts of ADRs 0012, 0016, 0019, 0020, 0023, 0024,
 0025, 0026 and 0028 listed in §14. Those ADRs describe the current system or point here.
 
@@ -52,9 +52,10 @@ Entity X ── EntityVersion (master)          one current row, edited in place
 
 **`Entity` + `EntityVersion` = X's master.** Unchanged models. For catalog kinds, the entity
 keeps exactly one `EntityVersion` row (`is_current=True`), edited in place. Saving never
-creates a new version row. The master's displayed status is always **Version Initialized**.
-This is a label derived from the kind, not a stored field. `Entity.is_active=False` marks a
-retired master (§5).
+creates a new version row. The master carries no curation status, and its page shows
+none. **Version Initialized** is the first step of each catalog copy's Curation progress,
+recording when and from which config the master was created. It is a label, not a stored
+field. `Entity.is_active=False` marks a retired master (§5).
 
 **`CatalogItem` = X as it appears in one catalog.** One row per `(catalog, entity)`.
 
@@ -71,9 +72,11 @@ retired master (§5).
 | `status` | Char, choices | `curation_required` · `in_curation` · `version_curated` (§2). |
 | `approved_public` | Bool | Applies to the live copy in this catalog only. |
 | `published_by` / `published_at` | FK User / DateTime, null | Stamped when `approved_public` turns True, cleared when it turns False. |
+| `version_name` | Char(100), blank | A curator-set name for this catalog's version of the item, e.g. "2026.1". Set through `lifecycle.set_version_name`, which records it in the history (migration 0014). |
 | `archived` | Bool | §5. A flag, independent of `status`. |
 | `archived_by` / `archived_at` | FK User / DateTime, null | |
 | `created_by` / `created_at` | existing fields | Mean "added to this catalog by/at." |
+| `updated_at` | DateTime, `auto_now` | When this catalog copy last changed. Every lifecycle transition saves the full row, so it moves with each status, metadata, public-approval, archive or version-name change. Migration 0015 adds it and fills existing rows with the latest of `created_at`, `curation_started_at`, `curated_at`, `published_at` and `archived_at`. |
 | `curation_started_by` / `curation_started_at` | FK User / DateTime, null | Last move into In Curation. |
 | `curated_by` / `curated_at` | FK User / DateTime, null | Last move to Version Curated. |
 | `note` | Text | Append-only history log (§6). |
@@ -118,7 +121,7 @@ Allowed moves, all by a Curator at the item's scope (§7):
 | Curation Required → In Curation | Stamps `curation_started_by/at`. |
 | In Curation → Curation Required | Step back, for example on handoff. |
 | In Curation → Version Curated | `pending_metadata` replaces `live_metadata`. `pending_fingerprint` replaces `live_fingerprint`. Pending is cleared and `curated_by/at` is stamped. If the item is `approved_public`, the same POST must re-agree to the Publication Disclaimer to keep it public. Otherwise `approved_public` is cleared, and the new version is released to logged-in viewers only. |
-| Version Curated → In Curation ("Withdraw curation") | The live copy is withdrawn and `approved_public` is cleared. With no pending copy, the live copy moves into pending (status In Curation), and `curation_started_by/at` record the withdrawing curator. With a pending copy, the live copy is dropped and the pending copy keeps its own status. Either way the item has no live version until it's curated again. |
+| Version Curated → Curation Required ("Withdraw curation") | The live copy is withdrawn and `approved_public` is cleared. With no pending copy, the live copy moves into pending at Curation Required, and `curation_started_by/at` are cleared, so a Curator starts curation again before anyone edits it. With a pending copy, the live copy is dropped and the pending copy keeps its own status. Either way the item has no live version until it's curated again. |
 
 Curation Required → Version Curated is not allowed. Review always passes through In Curation.
 
@@ -156,8 +159,11 @@ it is, its pending changes are discarded (§3), or a catalog Admin removes the i
   at Editor (level 3) or higher (`UserResourceBinding` or `GroupResourceBinding`, the latter
   directly or through a group). Catalog roles grant nothing on the master.
 - **Pending copy**: edited in place on the catalog item page by a Curator at the item's scope,
-  in the same form and POST as the status change. The live copy is never edited directly.
-  It changes only through Version Curated.
+  only while the item is In Curation. Before that it is read only, and Start curation never
+  reads form fields. Save changes, Mark Version Curated and Back to Curation Required apply the
+  form's edits in the same POST. `lifecycle.update_pending_metadata` and the action endpoint
+  both refuse an edit in any other status ("Start curation before you edit the pending
+  version."). The live copy is never edited directly. It changes only through Version Curated.
 - Both forms use the existing schema-driven form (`build_metadata_form_fields` /
   `apply_metadata_form_submission`) and the same `BaseValidator` +
   `validate_required_non_empty_fields` validation.
@@ -212,13 +218,13 @@ newest first:
 Lines are appended by the server, never typed in full by a user, for: added to catalog, status
 moves, pull-in, discard (note required), archive, restore, Approved Public set or cleared, and
 master retired. The user's optional comment goes at the end of the line. The UI shows `note`
-read-only in a History box under the stepper and offers no way to edit it. The stepper reads
+read-only in the History tab of the item page's Curation card and offers no way to edit it. The stepper reads
 its who/when values from the dedicated fields in §1, never by parsing `note`.
 
 `note` names curators and holds their comments, so it is shown only to a viewer who passes
 `can_see_pending` for the item (a Curator at the item's scope, a catalog Admin, or a
 superuser). Everyone else, including a plain bound Viewer and a logged-in viewer of a public
-catalog, sees no History box, and the API returns `note: null` to them (§11). The stepper is
+catalog, sees no History tab, and the API returns `note: null` to them (§11). The stepper is
 shown to every viewer of the item page.
 
 ### 7. Permissions
@@ -229,12 +235,12 @@ shown to every viewer of the item page.
 | See master content | Any `Entity` binding on X |
 | Add X to a catalog | Catalog Admin (level 5 on the `Catalog`). The picker lists only masters the Admin can see (an `Entity` binding on X). |
 | Archive / restore / delete-from-catalog | Catalog Admin |
-| Edit pending copy, change status, set or clear Approved Public, pull in, discard | Curator at the item's scope: catalog-wide, the item's `group`, or `CatalogUngroupedScope` when `group` is null. Plain role+binding check (ADR 0021). Never satisfied by Admin alone, and never by `Entity` bindings. |
-| See pending content | The item's Curators (as above), catalog Admins, superusers |
+| Edit pending copy, change status, set or clear Approved Public, pull in, discard | Curator or Admin at the item's scope: the catalog (every item), the item's `group`, or `CatalogUngroupedScope` when `group` is null. Matched by role name (`utils.CURATION_ROLE_NAMES`), so Editor and below never curate, and never by `Entity` bindings. A `CatalogGroup` Admin curates only that group's items and has no catalog-level Admin rights. |
+| See pending content | Everyone who can curate the item (as above), catalog Admins, superusers |
 | Retire / delete master | Admin on X's `Entity`, as today |
 
 Because each item has at most one group, "who curates this item?" always has exactly one
-answer: catalog-wide Curators plus that one scope's Curators.
+answer: catalog-wide Curators and Admins, plus that one scope's Curators and Admins.
 
 ### 8. Visibility
 
@@ -264,32 +270,103 @@ Visibility is expressed as explicit live/pending/archived conditions on `Catalog
 
 **Master page**: `/catalog/models/master/<entity_pk>/` and
 `/catalog/datasets/master/<entity_pk>/`.
-- Metadata (`Entity`-bound users), with an **Edit** button for Editor+ (an edit page at
-  `.../master/<entity_pk>/edit/`).
-- An **In catalogs** list: one row per catalog copy the viewer can see, with that catalog's
-  status chip, Approved Public, and an "Archived" or "Master retired" badge where it applies.
+- The header shows the title, the master's version number ("Master version v<N>", from the
+  current `EntityVersion.version`, plus the metadata's own `version` value when it has one)
+  and when it was last updated. On the right sit **Go back** and an **Actions** menu with Edit
+  master version (Editor+, edit page at `.../master/<entity_pk>/edit/`) and Retire master or
+  Delete master (Admin on the `Entity`).
+- `Entity`-bound users see the Versions table, then a **Metadata** title with Team, Authors
+  & Contacts directly under it, then the description and the master's metadata table. Empty
+  fields are left out of the page; the edit page lists every schema field, empty or not.
+- A **Versions** table (`#master-versions`). The first row is always the master itself:
+  Version name is the master metadata's `version` value, or "Master version" when that is empty
+  or the viewer can't see the master's content (never `EntityVersion.version` or a schema version),
+  In catalogs "—", and Last updated from `EntityVersion.updated_at`. Below it sits one row per
+  catalog copy the viewer can see, most recently updated first, with three columns. **Version name** is the copy's
+  `version_name` ("Unnamed" when blank). **In catalogs** links to the copy and carries that
+  catalog's status chip, Approved Public, Archived and Update pending badges. **Last updated**
+  is the copy's `updated_at`. Viewers who are not bound to the `Entity` see only this table.
 - The item-level Collaborators panel (ADR 0012 §6, binding target `Entity`) is on this page.
 
 **Catalog item page**: `/catalog/models/<pk>/` and `/catalog/datasets/<pk>/`, where `<pk>` is
 the `CatalogItem` id. A migrated row keeps the pk of the shared item it came from in its first
 catalog (§13), so an item URL resolves to that catalog's copy.
-- **Status stepper**: Version Initialized → Curation Required → In Curation → Version Curated →
-  Approved Public (marked optional). Each completed step shows who did it and when, and the
-  current step is highlighted.
-- **What's next**, based on the viewer's role:
-  - Curator: the action to take and what's required.
-  - Admin who isn't a Curator: "Waiting on Curators: [names] ([scope])," with a hint about
-    granting Curator.
+The header shows the title, then, in a row on the same column grid as the content below (so it
+spans exactly the left column), the item's description (the curated version's, or the pending
+version's when nothing is curated yet) and one borderless **item summary** line
+(`partials/catalog-item-meta-strip.html`, a `<dl>` of labelled facts with no boxes or grid):
+in this order: Version, Catalog with its section, Status (curation status plus Archived /
+Master retired badges), and Public ("Not approved", or "Approved Public by <name> on <date>"). A viewer who can
+curate edits the version name inline (`set_version_name` action). The logged-in page has no
+separate publication-status strip. On the right sit **Go back** and an **Actions** menu
+with View master version (for `Entity`-bound viewers), and Remove from catalog or Restore to
+catalog (catalog Admins). The main column holds the item's metadata under a **Metadata**
+heading, with Team, Authors & Contacts directly under the heading and above the metadata
+tables or form. When both copies exist they sit side by side as
+"Curated version (what viewers see)" and "Pending version (under review, not visible to
+viewers)". The **Metadata** title is a header bar with the same background, border, padding and type as
+the right column's card headers, so it lines up with "Your access" on the same row; a wide
+gap separates it from the header above. When only the pending copy exists, its label joins
+that bar as "Metadata – Pending version (under review, not visible to viewers)" with no second
+heading above the form.
+The whole page is flat and square: every card has a light 1px border and no shadow, and no
+container, card, input or button has rounded corners (status pills, radio buttons and the round
+step markers stay round). The name and description are in the page header and aren't repeated above the curated
+metadata; the pending version shows its own name and description only when a curated version
+also exists. The
+right column holds, top to bottom, Your access, the Curation card (Progress and History tabs)
+and the Approved Public card.
+- **Curation progress** (`partials/curation-stepper.html`): one block per step, top to bottom:
+  Version Initialized, Curation Required, In Curation, Version Curated. Each block shows the
+  step's status (Done / Current / Not started), a sentence on what the step means (for
+  example "Master version created from config <name>", "Added to catalog <name> and waiting
+  for a Curator"), and, once reached, who did it and when (Created / Added / Started /
+  Curated by and at, with "—" when the record has no value).
+- For a Curator, each step carries the action that moves the item into it: **Start
+  curation** in the In Curation step (its own small form, since the pending version is read
+  only until then, with a "Read only until curation starts" note above it), and **Mark
+  Version Curated** and **Back to Curation Required** in the Version Curated step. Before
+  curation starts, Mark Version Curated is shown disabled with "Available after curation
+  starts". The In Curation buttons submit the pending form through the HTML `form` attribute,
+  so they also save edits made there. The pending form ends with the optional note for the
+  history and a **Save changes** button, which keeps edits without changing the status.
+- The Version Curated step also carries **Withdraw curation** once a curated version exists,
+  folded behind a collapsed "Withdraw curation" line (a native `<details>`) that opens to the
+  explanation and the red button, which in turn opens a confirm modal. It
+  takes the released version back from viewers, clears Approved Public, and returns the item
+  to Curation Required.
+- Each done step shows who and when as "Created by / Created at", "Added by / Added at",
+  "Started by / Started at" or "Curated by / Curated at". Discard pending changes stays beside the pending version in the main column,
+  with its required note.
+- **Approved Public** (`partials/curation-public-approval.html`) is its own card after the
+  Curation card, with a purple header. It shows Approved or Not approved and, once approved,
+  Approved by and Approved at. A Curator gets the Publication Disclaimer checkbox and a
+  full-width purple Approve Public button with a globe icon, which opens a "Publish to the
+  public" confirm modal, once the version is curated. Before that the button is disabled with
+  "Available after the version is curated". Once approved, the card offers Clear Approved
+  Public, folded behind a collapsed "Clear Approved Public" line that opens to a one-line
+  explanation and a red outline button with an eye-slash icon.
+- **What's next** sits in the step it belongs to: the current step, or the Public approval
+  card once the version is curated (`lifecycle.guidance_step_key`). It states the next move
+  in one line, then lists the steps to take, based on the viewer's role:
+  - Curator: the steps for this state, pointing at the step's button.
   - X's owner: "With the catalog's Curators. Master edits appear here only when a Curator pulls
     them in."
+  - Archived item: curation is paused until a catalog Admin restores it.
   - Plain viewer: no guidance box.
-- Blocked actions are rendered disabled with their reason (for example, "Approve Public:
-  requires Version Curated"), never hidden.
+- Actions the state blocks are shown disabled in their step with the reason, never hidden.
+- **Your access** (`partials/curation-access.html`, built by
+  `pipes/catalog/helpers/item_access.py:describe_item_access`): every role the viewer holds on
+  the catalog, the item's section and the master, with the access group (or "Direct
+  (creator)") that grants it, and a list of only the abilities the viewer has (abilities they
+  lack are not listed). With none, the card says the viewer can view the item and that curating
+  or editing needs a role on the catalog, its section or the master. A superuser is labelled as
+  able to do everything.
 - **Live** and **Pending** shown side by side when both exist, plus the "master changed"
   notice with View diff and Pull in.
-- For Curators: one form for editing the pending copy and changing status, plus Discard
-  pending changes and Withdraw curation. For catalog Admins: Archive / Remove.
-- **History** box (§6), shown only to viewers who pass `can_see_pending`.
+- For Curators: one form for editing the pending copy, ending with the history note and Save
+  changes. For catalog Admins: Remove from catalog / Restore in the Actions menu.
+- **History** tab (§6) in the Curation card, shown only to viewers who pass `can_see_pending`.
 
 **URL names**: item page `mycatalog_model_detail` / `mycatalog_dataset_detail`
 (`CatalogItemDetailView`); master page `mycatalog_model_master` / `_edit` / `_delete` and the
@@ -302,15 +379,14 @@ catalog (§13), so an item URL resolves to that catalog's copy.
 `edit` routes redirect to the catalog item page. The `curate` route resolves to that catalog's
 copy of the same entity, even when the shared pk moved to another catalog.
 
-**Manage page** (`/catalogs/<pk>/`, `CatalogDetailView`): a **curation overview** at the top
-with counts for Curation Required, In Curation, Version Curated (of which Approved Public),
+**Manage page** (`/catalogs/<pk>/`, `CatalogDetailView`): a **curation overview** below the
+Catalog Info card and above the section grids, with counts for Curation Required, In Curation, Version Curated (of which Approved Public),
 and Archived, plus a "N items have master changes waiting" line.
 - Each count is a filter for the section grids below.
 - Counts respect §8 for the viewer.
 - A section filter is included.
-- A collapsible "How curation works here" legend explains the stages and who can do what.
-  Its collapsed state is remembered per browser.
-- Item cards show their stage badge plus "pending update" and "master changed" markers.
+- Item cards show their stage badge above Approved Public (or "–"), in the Browse badge
+  style, plus "pending update" and "master changed" markers.
 - The add-item picker lists masters per §7.
 
 **Models / Datasets lists** (`/catalog/models/`, `/catalog/datasets/`):

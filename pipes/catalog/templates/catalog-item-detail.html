@@ -34,7 +34,7 @@
 
 {% comment %}Shared markup for one metadata table; `sections` is set by the caller.{% endcomment %}
 {% if is_public_view %}
-<div class="container my-4">
+<div class="container my-4 catalog-item-page">
   <div class="d-flex justify-content-between align-items-center mb-3 gap-3">
     <span class="fw-semibold">
       <a href="{% url 'catalog_browse' catalog.pk %}" class="text-decoration-none">
@@ -68,42 +68,63 @@
   </div>
 </div>
 {% else %}
-<div class="container-fluid px-4 my-4">
+<div class="container-fluid px-4 my-4 catalog-item-page">
 
   <div class="d-flex justify-content-between align-items-center mb-3 gap-3">
     <div class="d-flex align-items-center gap-3" style="min-width:0;flex:1 1 auto;">
       <div class="catalog-card-avatar flex-shrink-0{% if kind == 'catalog_dataset' %} catalog-dataset-card{% endif %}">
         <i class="fa-solid {% if kind == 'catalog_dataset' %}fa-database{% else %}fa-cube{% endif %}"></i>
       </div>
-      <div style="min-width:0;">
-        <h4 class="mb-0 fw-semibold text-truncate"><span class="text-muted fw-normal">[{{ kind_label }}]</span> {{ display_name }}</h4>
-        <div class="small text-muted">
-          <a href="{% url 'catalog_browse' catalog.pk %}" class="text-decoration-none">{{ catalog.name }}</a>{% if item.group %} / {{ item.group.name }}{% endif %}
-          <span class="badge rounded-pill ms-2 {{ item.status|status_badge_class }}">{{ item.status|status_label }}</span>
-          {% if item.approved_public %}<span class="badge rounded-pill badge-public ms-1">Approved Public</span>{% endif %}
-          {% if item.archived %}<span class="badge rounded-pill bg-secondary ms-1">Archived</span>{% endif %}
-          {% if master_retired %}<span class="badge rounded-pill bg-warning text-dark ms-1">Master retired</span>{% endif %}
-        </div>
-      </div>
+      <h4 class="mb-0 fw-semibold catalog-item-title" style="min-width:0;"><span class="text-muted fw-normal">[{{ kind_label }}]</span> {{ display_name }}</h4>
     </div>
     <div class="d-flex gap-2 align-items-center flex-shrink-0">
-      {% if is_admin and not item.archived %}
-      <button type="button" class="btn btn-sm btn-outline-danger text-nowrap" data-bs-toggle="modal"
-              data-bs-target="#remove-item-modal-{{ item.pk }}">Remove from catalog</button>
-      {% endif %}
-      {% if is_admin and item.archived %}
-      <form method="post" action="{% url 'catalog_item_restore' catalog.pk item.pk %}" class="d-inline">
-        {% csrf_token %}
-        <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">Restore</button>
-      </form>
-      {% endif %}
-      {% if master_url %}
-      <a href="{{ master_url }}" class="btn btn-sm btn-outline-secondary text-nowrap">View master</a>
-      {% endif %}
       <a href="#" class="btn btn-sm btn-outline-secondary text-nowrap" style="font-size:0.82rem;"
          onclick="history.length > 1 ? history.back() : location.href='{% url list_url_name %}'; return false;">
-        <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Go Back
+        <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Go back
       </a>
+      {% if master_url or is_admin %}
+      <div class="dropdown" id="item-actions">
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle text-nowrap" type="button" style="font-size:0.82rem;"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-gear me-1 fa-sm"></i>Actions
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:210px;font-size:0.82rem;">
+          {% if master_url %}
+          <li><a class="dropdown-item py-1" href="{{ master_url }}"><i class="fa-solid fa-code-branch me-2 fa-sm"></i>View master version</a></li>
+          {% endif %}
+          {% if is_admin and item.archived %}
+          <li>
+            <form method="post" action="{% url 'catalog_item_restore' catalog.pk item.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="dropdown-item py-1"><i class="fa-solid fa-rotate-left me-2 fa-sm"></i>Restore to catalog</button>
+            </form>
+          </li>
+          {% endif %}
+          {% if is_admin and not item.archived %}
+          {% if master_url %}<li><hr class="dropdown-divider"></li>{% endif %}
+          <li>
+            <button type="button" class="dropdown-item py-1 text-danger" data-bs-toggle="modal"
+                    data-bs-target="#remove-item-modal-{{ item.pk }}">
+              <i class="fa-solid fa-trash-can me-2 fa-sm"></i>Remove from catalog
+            </button>
+          </li>
+          {% endif %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# Description and summary share the content grid below, so they span exactly the left column. #}
+  <div class="row g-4 catalog-item-header-row">
+    <div class="col-lg-8">
+      {# The curated version's description (the pending one's when nothing is curated yet). #}
+      {% if meta.description %}
+      <p class="catalog-item-description" id="catalog-item-description">
+        {% if meta.description|is_list %}{% for para in meta.description %}{{ para }}{% if not forloop.last %}<br>{% endif %}{% endfor %}{% else %}{{ meta.description }}{% endif %}
+      </p>
+      {% endif %}
+      {% include "partials/catalog-item-meta-strip.html" %}
     </div>
   </div>
 
@@ -115,9 +136,6 @@
   {% endif %}
 
   {% if is_admin and not item.archived %}{% include "partials/catalog-item-remove-modal.html" %}{% endif %}
-
-  {% include "partials/curation-stepper.html" %}
-  {% include "partials/curation-whats-next.html" %}
 
   {% if master_changed %}
   <div class="alert alert-info small" role="status">
@@ -153,8 +171,6 @@
   </div>
   {% endif %}
 
-  {% include "partials/catalog-item-publication-status.html" %}
-
   <div class="row g-4">
     <div class="col-lg-8">
 
@@ -168,10 +184,11 @@
       {% endif %}
 
       {% if live_sections is not None and pending_sections is not None %}
+      <h5 class="catalog-item-section-head"><i class="fa-solid fa-table-list me-1" aria-hidden="true"></i>Metadata</h5>
+      {% include "partials/catalog-item-team-contacts.html" %}
       <div class="row g-4">
         <div class="col-12 col-md-6">
-          <h6 class="fw-semibold mb-2">Live</h6>
-          {% include "partials/catalog-item-header-block.html" with m=live_meta %}
+          <h6 class="fw-semibold mb-2">Curated version <span class="text-muted fw-normal small">(what viewers see)</span></h6>
           {% include "partials/catalog-item-metadata-table.html" with sections=live_sections %}
           {% include "partials/catalog-item-live-actions.html" %}
         </div>
@@ -180,19 +197,24 @@
         </div>
       </div>
       {% elif live_sections is not None %}
-      <h6 class="fw-semibold mb-2">Live</h6>
-      {% include "partials/catalog-item-header-block.html" with m=live_meta %}
+      <h5 class="catalog-item-section-head"><i class="fa-solid fa-table-list me-1" aria-hidden="true"></i>Metadata</h5>
+      {% include "partials/catalog-item-team-contacts.html" %}
       {% include "partials/catalog-item-metadata-table.html" with sections=live_sections %}
       {% include "partials/catalog-item-live-actions.html" %}
       {% elif pending_sections is not None %}
-      {% include "partials/catalog-item-pending-block.html" %}
-      {% endif %}
-
+      {# Only the pending version exists, so its label joins the section title. #}
+      <h5 class="catalog-item-section-head"><i class="fa-solid fa-table-list me-1" aria-hidden="true"></i>Metadata
+        <span class="catalog-item-metadata-subtitle">&ndash; Pending version <span class="text-muted">(under review, not visible to viewers)</span></span>
+      </h5>
       {% include "partials/catalog-item-team-contacts.html" %}
+      {% include "partials/catalog-item-pending-block.html" with hide_heading=True %}
+      {% endif %}
     </div>
 
     <div class="col-lg-4">
-      {% if can_see_history %}{% include "partials/curation-history.html" %}{% endif %}
+      {% include "partials/curation-access.html" %}
+      {% include "partials/curation-stepper.html" %}
+      {% include "partials/curation-public-approval.html" %}
     </div>
   </div>
 </div>

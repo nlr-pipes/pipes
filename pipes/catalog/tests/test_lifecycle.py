@@ -149,24 +149,23 @@ class LifecycleTests(TestCase):
         self.assertIsNotNone(item.published_by)
         self.assertNotIn('Approved Public cleared', item.note.splitlines()[-2])
 
-    def test_withdraw_without_pending_moves_live_to_pending_in_curation(self):
+    def test_withdraw_without_pending_moves_live_to_pending_curation_required(self):
         item = lifecycle.withdraw_curation(self.curated(), self.user, comment='bug')
-        self.assertEqual(item.status, S.IN_CURATION)
+        self.assertEqual(item.status, S.CURATION_REQUIRED)
         self.assertEqual(item.pending_metadata, self.master_md)
         self.assertIsNone(item.live_metadata)
         self.assertEqual(item.live_fingerprint, '')
         self.assertEqual(item.pending_fingerprint, metadata_fingerprint(self.master_md))
-        self.assertIn('Version Curated → In Curation', self.last(item))
+        self.assertIn('Version Curated → Curation Required (curation withdrawn)', self.last(item))
         assert_invariant(self, item)
 
-    def test_withdraw_without_pending_stamps_curation_started_actor(self):
+    def test_withdraw_without_pending_clears_curation_started(self):
         item = self.curated()
         withdrawer = make_user('withdrawer')
         item = lifecycle.withdraw_curation(item, withdrawer)
-        self.assertEqual(item.status, S.IN_CURATION)
-        self.assertEqual(item.curation_started_by, withdrawer)
-        self.assertIsNotNone(item.curation_started_at)
-        self.assertGreater(item.curation_started_at, item.curated_at)
+        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertIsNone(item.curation_started_by)
+        self.assertIsNone(item.curation_started_at)
 
     def test_withdraw_with_pending_drops_live_keeps_pending_status(self):
         item = self.curated()
@@ -191,7 +190,7 @@ class LifecycleTests(TestCase):
         self.assertIsNone(item.published_by)
         lines = item.note.splitlines()
         self.assertIn('Approved Public cleared', lines[-2])
-        self.assertIn('Version Curated → In Curation', lines[-1])
+        self.assertIn('Version Curated → Curation Required', lines[-1])
 
     def test_withdraw_requires_live(self):
         with self.assertRaises(TransitionError):
@@ -327,10 +326,14 @@ class LifecycleTests(TestCase):
 
     def test_update_pending_metadata(self):
         item = self.added()
+        with self.assertRaises(TransitionError) as ctx:
+            lifecycle.update_pending_metadata(item, {'name': 'X'}, self.user)
+        self.assertEqual(ctx.exception.message, 'Start curation before you edit the pending version.')
+        item = lifecycle.start_curation(item, self.user)
         item = lifecycle.update_pending_metadata(item, {'name': 'X'}, self.user)
         self.assertEqual(item.pending_metadata, {'name': 'X'})
         self.assertEqual(item.pending_fingerprint, metadata_fingerprint(self.master_md))
-        self.assertEqual(len(item.note.splitlines()), 1)
+        self.assertEqual(len(item.note.splitlines()), 2)
         with self.assertRaises(TransitionError):
             lifecycle.update_pending_metadata(self.curated(), {'a': 1}, self.user)
 
@@ -423,3 +426,32 @@ class LifecycleTests(TestCase):
             lifecycle.clear_approved_public(item, self.user)
         self.assertEqual(cm.exception.message, 'This item is not approved for public.')
         self.assertEqual(CatalogItem.objects.get(pk=item.pk).note.splitlines(), lines)
+
+
+class UpdatedAtTests(TestCase):
+    def test_transition_bumps_updated_at(self):
+        from pipes.catalog.tests.factories import make_catalog, make_catalog_item, make_master, make_roles, make_user
+        make_roles()
+        owner = make_user('stamp-owner')
+        item = make_catalog_item(make_catalog('StampCat', admin=owner), make_master('stamp', owner=owner))
+        before = item.updated_at
+        item = lifecycle.set_version_name(item, owner, 'v2')
+        self.assertGreater(item.updated_at, before)
+
+    def test_migration_backfill_uses_latest_known_timestamp(self):
+        import importlib
+        from datetime import timedelta
+        from django.apps import apps
+        from django.utils import timezone
+        from pipes.catalog.tests.factories import make_catalog, make_catalog_item, make_master, make_roles, make_user
+        backfill = importlib.import_module(
+            'pipes.catalog.migrations.0015_catalogitem_updated_at').backfill_updated_at
+        make_roles()
+        owner = make_user('backfill-owner')
+        item = make_catalog_item(make_catalog('BackfillCat', admin=owner), make_master('bf', owner=owner))
+        curated = item.created_at + timedelta(days=3)
+        CatalogItem.objects.filter(pk=item.pk).update(
+            curated_at=curated, updated_at=timezone.now() + timedelta(days=30))
+        backfill(apps, None)
+        item.refresh_from_db()
+        self.assertEqual(item.updated_at, curated)

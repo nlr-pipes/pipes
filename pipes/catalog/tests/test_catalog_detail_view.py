@@ -3,7 +3,7 @@ CatalogItem rows (ADR 0029 §8, §9).
 
 There is no browser in the test environment (Ruling P5), so the template-render
 tests below cover what a manual browser check would: the overview links, the
-filters, the legend's collapse markup, the add picker form, the remove modals
+filters, the add picker form, the remove modals
 and the archive/restore controls."""
 import os
 
@@ -183,7 +183,7 @@ class AccessAndTierTests(ManageBase):
         self.assertNotIn('Detach group', member_html)
         self.assertNotIn('Create &amp; Attach', member_html)
         self.assertNotIn('catalogAccessModal', admin_html)
-        self.assertIn('Send curators email notification', admin_html)
+        self.assertIn('Send curators reminder email', admin_html)
 
     def test_viewing_page_provisions_nothing(self):
         make_group(self.catalog, 'Group X')
@@ -280,23 +280,10 @@ class OverviewTests(ManageBase):
         self.assertFalse(cards[self.curated.pk].has_pending_update)
         self.assertContains(r, 'Pending update', count=1)
 
-    def test_legend_is_collapsible_and_remembers_state_safely(self):
-        html = self.get(self.admin).content.decode()
-        self.assertIn('How curation works here', html)
-        self.assertIn('pipes.curationLegend.collapsed', html)
-        start = html.index('id="curation-legend"')
-        legend = html[start:html.index('</section>', start)]
-        self.assertIn('x-data', legend)
-        self.assertIn('x-show="!collapsed"', legend)
-        # Every localStorage access sits in a try block.
-        self.assertEqual(legend.count('localStorage'), legend.count('try {'))
-        self.assertEqual(legend.count('localStorage'), 2)
-        for stage in ('Version Initialized', 'Curation Required', 'In Curation',
-                      'Version Curated', 'Approved Public'):
-            self.assertIn(stage, legend)
-
-    def test_legend_shown_to_plain_viewer(self):
-        self.assertContains(self.get(make_user('viewer')), 'How curation works here')
+    def test_no_curation_legend(self):
+        r = self.get(self.admin)
+        self.assertNotContains(r, 'How curation works here')
+        self.assertNotContains(r, 'curation-legend')
 
 
 class SectionFilterTests(ManageBase):
@@ -586,15 +573,31 @@ class CardRenderingTests(ManageBase):
         groups_pos = html.index('id="groups-card"')
         ungrouped_pos = html.index('id="catalog-items-card"')
         self.assertLess(groups_pos, ungrouped_pos)
-        segment = html[ungrouped_pos:html.index('col-lg-4', ungrouped_pos)]
+        segment = html[ungrouped_pos:html.index('id="catalogVisibilityModal"', ungrouped_pos)]
         self.assertIn('curation-section-access-wrap', segment)
 
-    def test_add_card_is_last_in_grid(self):
+    def test_catalog_info_comes_before_curation_overview(self):
         html = self.get(self.admin).content.decode()
-        grid_start = html.index(f'id="group-items-{self.group.pk}"')
-        add_pos = html.index('catalog-add-card', grid_start)
-        segment = html[grid_start:html.index('</div>', add_pos)]
-        self.assertNotIn('item-row', segment[segment.index('catalog-add-card'):])
+        self.assertLess(html.index('id="catalog-info-card"'), html.index('id="curation-overview"'))
+        self.assertLess(html.index('id="curation-overview"'), html.index('id="groups-card"'))
+
+    def test_access_panels_start_collapsed_behind_a_summary(self):
+        html = self.get(self.admin).content.decode()
+        start = html.rindex('<div class="group-section', 0,
+                            html.index(f'data-group-id="{self.group.pk}"') + 1)
+        segment = html[start:html.index('id="add-group-row"')]
+        self.assertIn('class="manage-access-toggle"', segment)
+        self.assertIn('aria-expanded="false"', segment)
+        self.assertIn('x-show="open" style="display:none;"', segment)
+        self.assertIn('No access group attached', segment)
+
+    def test_add_items_button_sits_in_section_header(self):
+        html = self.get(self.admin).content.decode()
+        start = html.rindex('<div class="group-section', 0,
+                            html.index(f'data-group-id="{self.group.pk}"') + 1)
+        header = html[start:html.index('manage-section-body', start)]
+        self.assertIn('add-items-btn', header)
+        self.assertNotIn('catalog-add-card', html)
 
     def test_status_badges_render_after_description_with_divider(self):
         html = self.get(self.admin).content.decode()
@@ -659,20 +662,35 @@ class FormIntegrityTests(ManageBase):
             self.catalog.pk, CatalogItem.objects.get(catalog=self.catalog, archived=True).pk]), after)
 
     def test_hidden_is_public_input_value_matches_catalog(self):
-        """ADR 0012 addendum regression: catalog-edit-form's hidden is_public and
-        the visibility form's radios both use 'public'/'private'."""
+        """ADR 0012 addendum regression: catalog-edit-form's hidden is_public keeps
+        the current value; the visibility modal posts the opposite one, both as
+        'public'/'private'."""
         r = self.get(self.admin)
         self.assertContains(r, '<input type="hidden" name="is_public" value="public">', count=1)
         self.assertNotContains(r, 'name="is_public" value="on"')
-        self.assertRegex(r.content.decode(),
-                         r'name="is_public" value="public" id="vis-public"\s+checked')
+        self.assertContains(r, 'name="is_public" value="private" id="vis-target"')
+        self.assertContains(r, 'Make this catalog private?')
+        self.assertNotContains(r, 'type="radio" name="is_public"')
 
         self.catalog.is_public = False
         self.catalog.save(update_fields=['is_public'])
         r = self.get(self.admin)
         self.assertContains(r, '<input type="hidden" name="is_public" value="private">', count=1)
-        self.assertRegex(r.content.decode(),
-                         r'name="is_public" value="private" id="vis-private"\s+checked')
+        self.assertContains(r, 'name="is_public" value="public" id="vis-target"')
+        self.assertContains(r, 'Make this catalog public?')
+
+    def test_actions_menu_has_no_create_entries(self):
+        html = self.get(self.admin).content.decode()
+        start = html.index('dropdown-menu', html.index('fa-gear'))
+        menu = html[start:html.index('</ul>', start)]
+        self.assertNotIn('config_record_create', menu)
+        self.assertNotIn('kind=catalog_model', menu)
+        self.assertIn('Make Private', menu)
+
+    def test_access_bar_titles(self):
+        r = self.get(self.admin)
+        self.assertContains(r, 'Catalog-level Collaborators')
+        self.assertContains(r, 'Group-level Access')
 
     def test_visibility_form_posts_every_group_but_no_item_lists(self):
         html = self.get(self.admin).content.decode()

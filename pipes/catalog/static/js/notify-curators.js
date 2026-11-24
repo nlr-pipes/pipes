@@ -1,4 +1,4 @@
-// Per-section "Send curators email notification" buttons on the catalog
+// Per-section "Send curators reminder email" buttons on the catalog
 // Manage page (pipes/catalog/templates/catalog-detail.html, one per
 // CatalogGroup plus Ungrouped Items, ADR 0024 §6). Clicking a button
 // previews the send (recipient emails for that section only) via a fetch
@@ -40,7 +40,7 @@
 
       pendingBtn = btn;
       const groupName = btn.dataset.groupName;
-      titleEl.textContent = `Send Curators Email Notification — ${groupName}`;
+      titleEl.textContent = `Send curators reminder email — ${groupName}`;
 
       fetch(btn.dataset.previewUrl, {
         method: 'POST',
@@ -59,19 +59,27 @@
           const recipients = data.recipients;
           const emails = data.recipient_emails || [];
           const items = data.items || 0;
+          const waiting = data.section_items || 0;
+          const name = escapeHtml(groupName);
+          const plural = function (n, word) { return `${n} ${word}${n === 1 ? '' : 's'}`; };
 
-          if (recipients === 0) {
-            summaryEl.innerHTML = `<p class="mb-0">Nothing pending in "${escapeHtml(groupName)}" — no curators to notify.</p>`;
+          if (recipients === 0 && waiting === 0) {
+            summaryEl.innerHTML = `<p class="mb-0">Nothing in "${name}" needs curation right now, so there is no one to remind.</p>`;
+            confirmBtn.disabled = true;
+          } else if (recipients === 0) {
+            summaryEl.innerHTML = `
+              <p>${plural(waiting, 'item')} in "${name}" ${waiting === 1 ? 'needs' : 'need'} curation, but no member of this section's access groups has the Curator role, so there is no one to email.</p>
+              <p class="mb-0">Give someone the Curator role under this section's access, then send the reminder.</p>
+            `;
             confirmBtn.disabled = true;
           } else {
             const emailItems = emails.map(function (email) {
               return `<li>${escapeHtml(email)}</li>`;
             }).join('');
-            const itemLabel = `${items} item${items === 1 ? '' : 's'} pending curation`;
             summaryEl.innerHTML = `
-              <p>This will send email to the following curators in group "${escapeHtml(groupName)}" about ${itemLabel}:</p>
+              <p>This emails a reminder to the curators of "${name}" about ${plural(items, 'item')} waiting for curation:</p>
               <ul class="mb-3">${emailItems}</ul>
-              <p class="mb-0">Curators will be requested to perform catalog item curations in this group.</p>
+              <p class="mb-0">Each email lists the items and links straight to them.</p>
             `;
             confirmBtn.disabled = false;
           }

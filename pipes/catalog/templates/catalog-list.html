@@ -107,19 +107,19 @@
     <div class="catalog-panel-list">
       {% for cat in catalogs %}
       <div class="catalog-list-panel {% if cat.is_public %}is-public{% else %}is-private{% endif %}">
-        <div class="catalog-list-panel-top">
+        <a href="{% url 'catalog_browse' cat.pk %}" class="catalog-list-panel-top">
           <div class="catalog-list-panel-icon">
             <i class="fa-solid fa-layer-group"></i>
           </div>
           <div class="flex-grow-1">
-            <a href="{% url 'catalog_browse' cat.pk %}" class="catalog-list-panel-name">{{ cat.name }}</a>
+            <span class="catalog-list-panel-name">{{ cat.name }}</span>
           </div>
           {% if cat.is_public %}
             <span class="catalog-visibility-pill public"><i class="fa-solid fa-globe"></i>Public</span>
           {% else %}
             <span class="catalog-visibility-pill private"><i class="fa-solid fa-lock"></i>Private</span>
           {% endif %}
-        </div>
+        </a>
 
         <p class="catalog-list-panel-desc">{{ cat.description|default:"No description provided." }}</p>
 

@@ -35,7 +35,7 @@
             {{ filtered_count }} model{{ filtered_count|pluralize }} matching <strong>{{ active_type }}</strong>
             &mdash; <a href="{% url 'mycatalog_model_list' %}?view={{ view_mode }}">clear filter</a>
           {% else %}
-            {{ total_count }} model{{ total_count|pluralize }} in inventory
+            {{ total_count }} {{ kind_labels_singular.catalog_model|default:"Model"|lower }}{{ total_count|pluralize }} ingested
           {% endif %}
         </p>
       </div>
@@ -93,7 +93,7 @@
 
     <div class="section-head">
       <i class="fa-solid fa-file-pen"></i>
-      <h2>Configs in Progress</h2>
+      <h2>{{ kind_labels_singular.catalog_model|default:"Model" }} Configs</h2>
     </div>
     <hr class="divider">
     {% if configs_in_flight %}
@@ -136,7 +136,7 @@
 
     <div class="section-head">
       <i class="fa-solid fa-boxes-stacked"></i>
-      <h2>Model Inventory</h2>
+      <h2>{{ kind_labels_singular.catalog_model|default:"Model" }} Ingested</h2>
     </div>
     <hr class="divider">
 
@@ -258,7 +258,7 @@
             No {{ kind_labels.catalog_model|default:"models" }} match the type <strong>{{ active_type }}</strong>.
             <a href="{% url 'mycatalog_model_list' %}?view={{ view_mode }}">View all {{ kind_labels.catalog_model|default:"models" }}</a>
           {% else %}
-            No catalog {{ kind_labels.catalog_model|default:"models" }} in inventory yet.
+            No catalog {{ kind_labels.catalog_model|default:"models" }} ingested yet.
           {% endif %}
         </p>
       </div>

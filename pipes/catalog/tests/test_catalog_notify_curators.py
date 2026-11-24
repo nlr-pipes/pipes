@@ -219,6 +219,16 @@ class CatalogGroupNotifyCuratorsViewTest(NotifyViewsBase):
         self.assertEqual(data['recipients'], 1)
         self.assertEqual(data['recipient_emails'], ['gcur@example.com'])
         self.assertEqual(data['items'], 1)
+        self.assertEqual(data['section_items'], 1)
+
+    def test_preview_counts_waiting_items_when_no_curator(self):
+        bare = make_group(self.catalog, 'G2')
+        pending(self.catalog, 'i3', group=bare)
+        self.client.force_login(self.admin)
+        data = self.client.post(
+            reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, bare.pk])).json()
+        self.assertEqual(data['recipients'], 0)
+        self.assertEqual(data['section_items'], 1)
 
     def test_send_emails_and_redirects_with_message(self):
         self.client.force_login(self.admin)
@@ -257,6 +267,7 @@ class CatalogUngroupedNotifyCuratorsViewTest(NotifyViewsBase):
         self.assertEqual(data['recipients'], 1)
         self.assertEqual(data['recipient_emails'], ['ucur@example.com'])
         self.assertEqual(data['items'], 1)
+        self.assertEqual(data['section_items'], 1)
 
     def test_send_emails_and_redirects_with_message(self):
         self.client.force_login(self.admin)

@@ -6,12 +6,12 @@ from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import CatalogGroup
-from pipes.catalog.helpers.notify import resolve_curator_notifications
+from pipes.catalog.helpers.notify import resolve_curator_notifications, section_qualifying_count
 
 
 class CatalogGroupNotifyCuratorsPreviewView(LoginRequiredMixin, View):
-    """Admin-only preview of the per-CatalogGroup "Send curators email
-    notification" action on the catalog Manage page (ADR 0024 §6) — returns
+    """Admin-only preview of the per-CatalogGroup "Send curators
+    reminder email" action on the catalog Manage page (ADR 0024 §6) — returns
     this group's recipient emails and distinct pending-item count, without
     sending anything, so the confirmation modal can show a summary first."""
 
@@ -36,4 +36,5 @@ class CatalogGroupNotifyCuratorsPreviewView(LoginRequiredMixin, View):
             'recipients': len(notifications),
             'recipient_emails': [n.user.email for n in notifications],
             'items': len(distinct_item_ids),
+            'section_items': section_qualifying_count(catalog_group.catalog, catalog_group),
         })

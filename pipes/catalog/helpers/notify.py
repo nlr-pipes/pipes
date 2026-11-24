@@ -225,6 +225,16 @@ def send_notification_email(request, catalog: Catalog, notification: CuratorNoti
         return False
 
 
+def section_qualifying_count(catalog: Catalog, scope: CatalogGroup | CatalogUngroupedScope) -> int:
+    """Number of qualifying items in one section (a CatalogGroup, or the
+    ungrouped scope, saved or not), whether or not anyone would be emailed
+    about them — lets the preview tell "nothing to curate" apart from
+    "items waiting, but no Curator to remind"."""
+    if isinstance(scope, CatalogGroup):
+        return sum(1 for item, _ in _qualifying_items(catalog) if item.group_id == scope.pk)
+    return sum(1 for item, _ in _qualifying_items(catalog) if item.group_id is None)
+
+
 def section_count(notifications: list[CuratorNotification]) -> int:
     """Count of distinct sections (by label) with >=1 qualifying item across
     the whole catalog (not per-recipient) — used for the modal's "across N

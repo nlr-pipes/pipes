@@ -36,24 +36,26 @@
       <div class="catalog-card-description">{{ meta.description|to_display_text|truncatechars:100 }}</div>
     {% endif %}
     <div class="catalog-card-status-divider">
+      {# Curation status over public approval ("–" when not Approved Public), as on Browse. #}
       <div class="catalog-card-status-row">
-        <span class="badge {{ item.status|status_badge_class }}" style="font-size:0.6rem;">{{ item.status|status_label }}</span>
-        {% if item.approved_public %}
-          <span class="badge" style="font-size:0.6rem;background-color:#8E44AD;">Approved Public</span>
-        {% endif %}
+        {% include "partials/browse-status-badges.html" with item=item %}
+      </div>
+      {% if item.has_pending_update or item.master_changed or item.archived or not item.entity.is_active %}
+      <div class="catalog-card-status-row mt-2">
         {% if item.has_pending_update %}
-          <span class="badge k-marker-pending" style="font-size:0.6rem;" title="A new version is under review. Viewers still see the curated version.">Pending update</span>
+          <span class="k-status-badge k-marker-pending" title="A new version is under review. Viewers still see the curated version.">Pending update</span>
         {% endif %}
         {% if item.master_changed %}
-          <span class="badge k-marker-master-changed" style="font-size:0.6rem;" title="The master was edited after this copy was made. A curator can pull the changes in.">Master changed</span>
+          <span class="k-status-badge k-marker-master-changed" title="The master was edited after this copy was made. A curator can pull the changes in.">Master changed</span>
         {% endif %}
         {% if item.archived %}
-          <span class="badge bg-secondary" style="font-size:0.6rem;">Archived</span>
+          <span class="k-status-badge bg-secondary text-white">Archived</span>
         {% endif %}
         {% if not item.entity.is_active %}
-          <span class="badge bg-warning text-dark" style="font-size:0.6rem;">Master retired</span>
+          <span class="k-status-badge bg-warning text-dark">Master retired</span>
         {% endif %}
       </div>
+      {% endif %}
     </div>
   </a>
   {% if assign_input_name %}

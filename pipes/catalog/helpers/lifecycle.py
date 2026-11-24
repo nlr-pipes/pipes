@@ -11,13 +11,14 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
-from pipes.catalog.helpers.notify import _curators_for_resource
 from pipes.catalog.helpers.visibility import (
     is_catalog_admin, user_can_curate_item, user_can_see_master,
 )
 from pipes.catalog.models import CatalogItem
 
 S = CatalogItem.Status
+
+START_FIRST_MESSAGE = 'Start curation before you edit the pending version.'
 STALE_MESSAGE = 'This item changed since you opened it. Reload and try again.'
 PUBLIC_CLEARED_ON_CURATE = 'Approved Public cleared (new version released internally)'
 
@@ -154,13 +155,14 @@ def withdraw_curation(item, user, comment=''):
     if item.has_pending:
         action = f'Curated version withdrawn (pending stays {S(item.status).label})'
     else:
+        # The withdrawn version goes back to the start of review: a Curator starts
+        # curation again before anyone can edit it.
         item.pending_metadata = item.live_metadata
         item.pending_fingerprint = item.live_fingerprint
-        item.status = S.IN_CURATION
-        # The item enters In Curation now, so the stepper credits this user.
-        item.curation_started_by = user
-        item.curation_started_at = timezone.now()
-        action = 'Version Curated → In Curation (curation withdrawn)'
+        item.status = S.CURATION_REQUIRED
+        item.curation_started_by = None
+        item.curation_started_at = None
+        action = 'Version Curated → Curation Required (curation withdrawn)'
     item.live_metadata = None
     item.live_fingerprint = ''
     if was_public:
@@ -191,10 +193,23 @@ def clear_approved_public(item, user, comment=''):
 
 
 @_locked
+def set_version_name(item, user, version_name):
+    """Name this catalog's version of the item. Blank clears it."""
+    version_name = ' '.join((version_name or '').split())[:100]
+    if version_name == item.version_name:
+        raise TransitionError('The version name is unchanged.')
+    item.version_name = version_name
+    append_history(item, user, f'Version name set to "{version_name}"' if version_name
+                   else 'Version name cleared')
+
+
+@_locked
 def update_pending_metadata(item, metadata, user):
     """Replace the pending copy's content. The fingerprint tracks the master source and is untouched."""
     if not item.has_pending:
         raise TransitionError('There is no pending version to edit.')
+    if item.status != S.IN_CURATION:
+        raise TransitionError(START_FIRST_MESSAGE)
     item.pending_metadata = metadata
 
 
@@ -305,56 +320,52 @@ def stepper_steps(item):
     return steps
 
 
-def _name(user):
-    return user.get_full_name() or user.email
-
-
-def _scope_curators(item):
-    """(names, scope label) for Curators at the item's scope."""
-    from pipes.catalog.models import CatalogUngroupedScope
-    seen = {}
-    for user in _curators_for_resource(item.catalog):
-        seen[user.pk] = user
-    if item.group_id is not None:
-        scope = item.group.name
-        for user in _curators_for_resource(item.group):
-            seen[user.pk] = user
-    else:
-        scope = 'Ungrouped'
-        ungrouped = CatalogUngroupedScope.objects.filter(catalog=item.catalog).first()
-        if ungrouped is not None:
-            for user in _curators_for_resource(ungrouped):
-                seen[user.pk] = user
-    return sorted(_name(u) for u in seen.values()), scope
+def guidance_step_key(item):
+    """The stepper step that carries the What's next box: the current step, or
+    Approved Public once the version is curated."""
+    return 'approved_public' if item.status == S.VERSION_CURATED else item.status
 
 
 def whats_next(item, user):
-    """Role-based guidance dict, or None for a plain viewer (ADR 0029 §9)."""
-    if user_can_curate_item(user, item):
+    """Role-based guidance dict, or None for a plain viewer (ADR 0029 §9).
+
+    Keys: `role` (curator/owner), `message` (one-line summary),
+    `requirements` (the numbered steps to take), `waiting_on` (Curator names)."""
+    curator = user_can_curate_item(user, item)
+    if item.archived and (curator or is_catalog_admin(user, item.catalog)):
+        return {'role': 'curator',
+                'message': 'This item is archived, so curation is paused.',
+                'requirements': ['A catalog Admin can restore it with the Restore button at the top of the page.'],
+                'waiting_on': []}
+    if curator:
         if item.status == S.CURATION_REQUIRED:
-            message = 'Move this item to In Curation to start your review.'
-            requirements = ['Review the pending version before you start.']
+            message = 'Your move: start the review.'
+            requirements = [
+                'Click Start curation in the In Curation step. This tells other curators you are reviewing it.',
+                'Then check and correct the pending version in the form on this page.',
+            ]
         elif item.status == S.IN_CURATION:
-            message = 'Review the pending version, then mark it Version Curated.'
-            requirements = ['Check the metadata is complete and correct.',
-                            'Mark it Version Curated to release it to logged-in viewers.']
+            message = 'Your move: finish the review.'
+            requirements = [
+                'Check every field of the pending version in the form, and fix anything wrong.',
+                'Click Save changes in the form to keep your edits without releasing them.',
+                'Click Mark Version Curated in the Version Curated step to release this version to logged-in catalog viewers with access permissions.',
+            ]
+            if item.approved_public:
+                requirements.append(
+                    'This item is Approved Public. To keep it public, tick the Publication Disclaimer '
+                    'box in the form before you mark it curated. Otherwise it goes back to logged-in viewers only.')
         elif item.approved_public:
-            message = 'This version is curated and public. No action is needed.'
+            message = 'Nothing to do. This version is curated and public.'
             requirements = []
         else:
-            message = 'This version is curated. You can approve it for public viewing.'
-            requirements = ['Agree to the Publication Disclaimer when you approve it.']
+            message = 'Optional: make this version public.'
+            requirements = [
+                'Read the Publication Disclaimer and tick the box below to agree to it.',
+                'Click Approve Public. When the catalog is public, anyone on the internet can then see this version.',
+            ]
         return {'role': 'curator', 'message': message,
                 'requirements': requirements, 'waiting_on': []}
-    if is_catalog_admin(user, item.catalog):
-        names, scope = _scope_curators(item)
-        listed = ', '.join(names) if names else 'no Curators assigned yet'
-        return {
-            'role': 'admin',
-            'message': (f'Waiting on Curators: {listed} ({scope}). '
-                        'To speed this up, grant a user the Curator role on this catalog or section.'),
-            'requirements': [], 'waiting_on': names,
-        }
     if user_can_see_master(user, item.entity):
         return {
             'role': 'owner',

@@ -115,6 +115,20 @@ class CatalogBrowseViewTests(BrowseBase):
 
 
 class CatalogBrowseStatusAndSearchTests(BrowseBase):
+    def test_status_and_public_badges_share_one_style(self):
+        self.add('PublicOne', status='version_curated', live=meta('PublicOne'), approved_public=True)
+        self.add('InternalOne', status='version_curated', live=meta('InternalOne'))
+        bind(self.other, self.catalog, 'Viewer')
+        self.client.force_login(self.other)
+        for view in ('grid', 'list'):
+            html = self.client.get(self.url, {'view': view}).content.decode()
+            self.assertIn('class="k-status-badge k-status-curated">Version Curated', html)
+            self.assertIn('class="k-status-badge k-status-public">Approved Public', html)
+            self.assertIn('class="k-status-badge k-status-placeholder"', html)
+            self.assertNotIn('badge-pill k-status', html)
+            stack = html[html.index('class="k-status-stack"'):][:500]
+            self.assertLess(stack.index('k-status-curated'), stack.index('k-status-p'))
+
     def test_browse_status_only_row_has_no_metadata(self):
         secret = meta('PendingOnlyName', description='PENDINGBODYTEXT')
         item = self.add('PendingOnly', status='curation_required', pending=secret)
@@ -126,7 +140,8 @@ class CatalogBrowseStatusAndSearchTests(BrowseBase):
         self.assertTrue(ungrouped[0].is_status_only)
         self.assertEqual(ungrouped[0].meta, {})
         self.assertContains(resp, 'Curation Required')
-        self.assertContains(resp, 'Status only')
+        self.assertNotContains(resp, 'Status only')
+        self.assertContains(resp, 'title="Not approved for public"')
         self.assertContains(resp, 'PendingOnly')  # master name, never pending metadata
         self.assertNotContains(resp, 'PendingOnlyName')
         self.assertNotContains(resp, 'PENDINGBODYTEXT')

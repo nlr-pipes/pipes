@@ -27,7 +27,7 @@ This table is an index, not a summary — read the linked ADR for details before
 | 0021 | `docs/ADRs/0021-unified-collaborator-management.md` | Curator becomes a plain role+binding check (no dedicated groups); unified Collaborators panel for Catalog/CatalogGroup |
 | 0022 | `docs/ADRs/0022-catalog-curation-page-inline-access.md` | Catalog Manage page's per-section curation roster moves inline; reinstates an "ungrouped items" curator scope as `CatalogUngroupedScope` |
 | 0023 | `docs/ADRs/0023-public-approval-status.md` | `CatalogItem.approved_public` (per catalog item, applies to the live copy) — requires Version Curated + Publication Disclaimer agreement; confirmation email on approval |
-| 0024 | `docs/ADRs/0024-catalog-curator-email-notification.md` | Per-section "Send curators email notification" action (one per CatalogGroup/Ungrouped), never catalog-wide |
+| 0024 | `docs/ADRs/0024-catalog-curator-email-notification.md` | Per-section "Send curators reminder email" action (one per CatalogGroup/Ungrouped), never catalog-wide |
 | 0025 | `docs/ADRs/0025-anonymous-public-catalog-access.md` | Anonymous visitors can browse public catalogs and view live, approved-for-public items |
 | 0026 | `docs/ADRs/0026-catalog-config-inventory-merge.md` | Catalog model/dataset list pages combine Configs-in-Flight + Inventory sections; `catalog_config_record_*` list route replaced by per-kind config create/update/delete routes; idempotent resubmit |
 | 0027 | `docs/ADRs/0027-access-invitation.md` | `AccessInvitation` model — invite a user by email to an `AccessGroup` (or, superuser-only, with no group) before they have a PIPES account; resolves into `GroupMembership`(s) on registration across both auth backends |

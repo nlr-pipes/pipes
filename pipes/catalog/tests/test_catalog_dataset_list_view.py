@@ -360,9 +360,9 @@ class CatalogDatasetListTemplateRenderTests(TestCase):
         UserResourceBinding.objects.create(user=user, content_type=ct, object_id=record.pk, role=self.contributor_role)
         self.client.force_login(user)
         response = self.client.get(reverse('mycatalog_dataset_list'))
-        self.assertContains(response, 'Configs in Progress')
+        self.assertContains(response, 'Dataset Configs')
+        self.assertContains(response, 'Dataset Ingested')
         self.assertContains(response, 'Render Dataset')
-        self.assertContains(response, 'Inventory')
 
     def test_parse_failed_config_shows_unable_to_parse_indicator(self):
         self.contributor_role = make_role('Contributor', 2)

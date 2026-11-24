@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31, 2026-11-01, 2026-11-06
+**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31, 2026-11-01, 2026-11-06, 2026-11-23
 **Status:** Accepted
 
 ---
@@ -62,10 +62,10 @@ more privileges.
 | Admin       | 5     | Full CRUD + manage access groups, members, and memberships on resources they administer. |
 
 `Admin` is the highest role on the ordinary ladder. Curator sits between Editor and Admin
-numerically but is checked differently for its one purpose (ADR 0020 §1) — every other
-`min_level`/`role.level >=` check in the app still treats Admin as the highest attainable
-role, since Curator never satisfies those generic checks by being lower than Admin, and
-Admin never automatically satisfies the Curator-specific exact-match check either. Domain
+numerically but is checked differently for its one purpose (ADR 0020 §1, ADR 0029 §7). Every
+other `min_level`/`role.level >=` check in the app treats Admin as the highest attainable role,
+so Curator never satisfies an Admin-level check. Curation is a check by role name: Curator or
+Admin on the catalog, the item's group, or the ungrouped section. Domain
 ownership (e.g. the PI of a project) is stored as metadata on the resource
 (`Project.metadata['owner']`), not as a PIPES access role.
 

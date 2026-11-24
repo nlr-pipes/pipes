@@ -547,46 +547,6 @@
     z-index: 2;
 }
 
-/* "Add Items" placeholder card — same footprint as a real item card, sits
-   last in the grid so it reads as part of the row rather than a bar below it.
-   min-height is a fixed value, not a percentage: when this card is alone in
-   its grid row (a brand-new, still-empty group), there's no taller sibling
-   card to stretch against, and a percentage height can't resolve against a
-   row whose own size is determined by that same content — it collapses to
-   the card's tiny intrinsic size instead. The fixed value approximates a
-   populated card's natural height so the placeholder still looks right. */
-.catalog-add-card {
-    background: transparent;
-    border: 1px dashed #ced4da;
-    border-radius: 4px;
-    padding: 1.25rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    color: #6c757d;
-    cursor: pointer;
-    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
-    min-height: 210px;
-}
-
-.catalog-add-card:hover {
-    border-color: #0079C2;
-    color: #0079C2;
-    background-color: #f5fafd;
-}
-
-.catalog-add-card i {
-    font-size: 1.5rem;
-}
-
-.catalog-add-card span {
-    font-size: 0.8125rem;
-    font-weight: 600;
-}
-
-
 /* Catalog browse list table: shrink-to-content columns, description fills remaining space */
 .k-col-shrink {
     width: 1%;
@@ -881,6 +841,23 @@ a.catalog-list-panel:hover {
     text-decoration: underline;
 }
 
+a.catalog-list-panel-top {
+    cursor: pointer;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color .15s ease;
+}
+
+a.catalog-list-panel-top:hover {
+    background: #eef5fb;
+}
+
+a.catalog-list-panel-top:hover .catalog-list-panel-name,
+a.catalog-list-panel-top:focus-visible .catalog-list-panel-name {
+    color: #0079C2;
+    text-decoration: underline;
+}
+
 .catalog-visibility-pill {
     display: inline-flex;
     align-items: center;
@@ -1027,14 +1004,144 @@ a.catalog-list-panel:hover {
 .k-status-required { background-color: #626D72; color: #fff; }
 .k-status-in-curation { background-color: #0079C2; color: #fff; }
 .k-status-curated { background-color: #7DA544; color: #fff; }
+.k-status-badge {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.2;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+.k-status-stack {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    vertical-align: middle;
+}
+.k-status-public { background-color: #8E44AD; color: #fff; }
+.k-status-placeholder { background-color: #e9ecef; color: #6c757d; min-width: 2rem; text-align: center; }
 
 /* Curation stepper */
-.curation-stepper { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0; }
-.curation-step { flex: 1 1 8rem; border-top: 4px solid #dee2e6; padding-top: 0.5rem; font-size: 0.875rem; }
-.curation-step.step-done { border-top-color: #7DA544; }
-.curation-step.step-current { border-top-color: #0079C2; font-weight: 600; }
-.curation-step.step-optional { border-top-style: dashed; color: #6c757d; }
-.curation-step.step-todo { color: #6c757d; }
+/* Catalog item page: vertical curation progress (ADR 0029 §9) */
+.curation-stepper { list-style: none; padding: 0; margin: 0; }
+.curation-step { position: relative; display: flex; gap: 0.75rem; padding-bottom: 1.25rem; font-size: 0.875rem; }
+.curation-step:last-child { padding-bottom: 0; }
+.curation-step:not(:last-child)::before {
+    content: ""; position: absolute; left: 0.8rem; top: 1.75rem; bottom: 0.25rem;
+    border-left: 2px solid #dee2e6;
+}
+.curation-step.step-done:not(:last-child)::before { border-left-color: #7DA544; }
+.curation-step-marker {
+    flex: 0 0 1.6rem; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 0.75rem; font-weight: 600; background: #fff; color: #6c757d;
+    border: 2px solid #ced4da; position: relative; z-index: 1;
+}
+.curation-step.step-done .curation-step-marker { background: #7DA544; border-color: #7DA544; color: #fff; }
+.curation-step.step-current .curation-step-marker { background: #0079C2; border-color: #0079C2; color: #fff; }
+.curation-step.step-optional .curation-step-marker { border-style: dashed; }
+.curation-step-body { flex: 1 1 auto; min-width: 0; }
+.curation-step-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.curation-step-label { font-weight: 600; }
+.curation-step-state {
+    font-size: 0.68rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 999px; white-space: nowrap;
+}
+.curation-step-state.state-done { background: #e6f0db; color: #3d5a1f; }
+.curation-step-state.state-current { background: #e1effa; color: #00578c; }
+.curation-step-state.state-todo { background: #f1f3f5; color: #6c757d; }
+.curation-step-explain { margin: 0.2rem 0 0.35rem; color: #495057; font-size: 0.82rem; }
+.curation-step-meta {
+    display: grid; grid-template-columns: max-content 1fr; column-gap: 0.75rem; row-gap: 0.1rem;
+    margin: 0; font-size: 0.8rem;
+}
+.curation-step-meta dt { font-weight: 500; color: #6c757d; }
+.curation-step-meta dd { margin: 0; }
+.curation-step.step-todo .curation-step-label,
+.curation-step.step-optional .curation-step-label { color: #6c757d; }
+.curation-step.step-current .curation-step-label { color: #0079C2; }
+.curation-whats-next {
+    background: #f1f7fc; border-left: 3px solid #0079C2; border-radius: 0.25rem;
+    padding: 0.6rem 0.75rem; font-size: 0.85rem;
+}
+.curation-whats-next .alert { font-size: 0.8rem; }
+.curation-tabs .nav-link { padding: 0.15rem 0.6rem; font-size: 0.78rem; }
+.curation-tabs .nav-link.active { background-color: #0079C2; }
+.curation-step-secondary { border-top: 1px dashed #dee2e6; padding-top: 0.5rem; }
+
+/* Folded destructive actions on the catalog item page (Withdraw curation,
+   Clear Approved Public): a quiet summary line that opens in place. */
+.curation-fold-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    list-style: none;
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: #6c757d;
+    padding: 0.15rem 0;
+}
+.curation-fold-summary::-webkit-details-marker { display: none; }
+.curation-fold-summary:hover { color: #dc3545; }
+.curation-fold-summary:focus-visible { outline: 2px solid #0079C2; outline-offset: 2px; }
+.curation-fold-chevron { transition: transform 0.15s ease; }
+.curation-fold[open] .curation-fold-chevron { transform: rotate(90deg); }
+.curation-fold-body { padding-top: 0.5rem; }
+@media (prefers-reduced-motion: reduce) {
+    .curation-fold-chevron { transition: none; }
+}
+.curation-history-list li { padding: 0.3rem 0; border-bottom: 1px solid #f1f3f5; }
+.curation-history-list li:last-child { border-bottom: 0; }
+
+/* Approved Public: purple, deliberate (ADR 0023) */
+.k-public-header { background-color: #8E44AD !important; color: #fff; }
+.k-public-header .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
+.k-public-state { background-color: rgba(255, 255, 255, 0.2); color: #fff; }
+.btn-public {
+    background-color: #8E44AD; border-color: #8E44AD; color: #fff; font-weight: 600;
+}
+.btn-public:hover, .btn-public:focus-visible { background-color: #732d91; border-color: #732d91; color: #fff; }
+.btn-public:disabled, .btn-public.disabled { background-color: #c39bd3; border-color: #c39bd3; color: #fff; opacity: 1; }
+
+/* Catalog item page: labelled summary under the title */
+/* Catalog item page: description, then one borderless line of labelled facts
+   (no boxes or grid), both spanning the left content column. */
+.catalog-item-title { line-height: 1.3; }
+.catalog-item-description {
+    margin: 0 0 0.9rem;
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: #495057;
+}
+.catalog-item-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.6rem 2.25rem;
+    margin: 0;
+    font-size: 0.875rem;
+}
+.catalog-item-fact { display: flex; align-items: baseline; gap: 0.5rem; min-width: 0; }
+.catalog-item-fact dt { font-weight: 500; color: #6c757d; margin: 0; white-space: nowrap; }
+.catalog-item-fact dd {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem;
+    margin: 0; color: #212529; overflow-wrap: anywhere;
+}
+.catalog-item-fact .k-status-badge { align-self: center; }
+.catalog-item-facts .catalog-item-version-name {
+    background: none; border: 0; padding: 0; font-weight: 600;
+}
+.catalog-item-fact-edit { font-size: 0.8rem; }
+
+/* Catalog item page: this catalog's version name */
+.catalog-item-version { font-size: 0.85rem; }
+.catalog-item-version-label { color: #6c757d; font-weight: 500; margin-right: 0.35rem; }
+.catalog-item-version-name {
+    display: inline-block; font-weight: 700; color: #212529; background: #fff3cd;
+    border: 1px solid #ffe69c; border-radius: 0.25rem; padding: 0.05rem 0.45rem;
+}
 
 /* Catalog Manage page: curation overview and card markers (ADR 0029 §9) */
 .curation-overview-tiles { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -1048,3 +1155,207 @@ a.catalog-list-panel:hover {
 .curation-overview-label { font-size: 0.75rem; color: #495057; }
 .k-marker-pending { background-color: #fff3cd; color: #664d03; }
 .k-marker-master-changed { background-color: #fde8cc; color: #7a3d00; }
+
+/* Catalog Manage page layout: one column of flat, square-cornered blocks,
+   each a heading followed by its containers; rosters and forms open in place
+   (ADR 0012 §17, ADR 0022 §1). */
+.catalog-manage-description {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-width: 80ch;
+}
+
+/* Flat: no rounded corners, no shadows, no hover lift on this page's
+   cards and containers. */
+.catalog-manage .card,
+.catalog-manage .manage-section,
+.catalog-manage .manage-section-header,
+.catalog-manage .curation-overview-tile,
+.catalog-manage .catalog-model-card,
+.catalog-manage .access-group-empty-state { border-radius: 0; }
+.catalog-manage .catalog-model-card { box-shadow: none; transition: border-color 0.15s ease; }
+.catalog-manage .catalog-model-card:hover { transform: none; box-shadow: none; border-color: #0079C2; }
+@media (prefers-reduced-motion: reduce) {
+    .catalog-manage .catalog-model-card { transition: none; }
+}
+
+/* Vertical rhythm: generous space between the large blocks */
+.manage-block { margin-bottom: 3rem; }
+.manage-block:last-child { margin-bottom: 1rem; }
+.manage-heading-row {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    margin-bottom: 0.85rem;
+}
+.manage-heading-row [data-save-status] { margin-left: auto; }
+.manage-heading {
+    display: flex;
+    align-items: center;
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: #212529;
+    margin: 0;
+}
+
+.manage-section {
+    border: 1px solid #dee2e6;
+    background: #fff;
+    margin-bottom: 1.25rem;
+}
+.manage-section:last-child { margin-bottom: 0; }
+.manage-section-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    min-height: 3.25rem;
+    padding: 0.5rem 1.25rem;
+    background: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+}
+.manage-section-name {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #212529;
+    margin: 0;
+}
+input.manage-section-name {
+    border: 1px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    padding: 0.15rem 0.4rem;
+    margin-left: -0.4rem;
+    min-width: 8ch;
+    max-width: 320px;
+    field-sizing: content;
+}
+input.manage-section-name:hover { border-color: #ced4da; background: #fff; }
+input.manage-section-name:focus {
+    border-color: #0079C2;
+    background: #fff;
+    outline: none;
+    box-shadow: 0 0 0 0.2rem rgba(0, 121, 194, 0.2);
+}
+.manage-section-count { font-size: 0.78rem; color: #6c757d; white-space: nowrap; }
+.manage-section-actions { display: flex; align-items: center; gap: 0.25rem; margin-left: auto; }
+.manage-section-body { padding: 1.25rem; }
+
+/* "New group" placeholder: same shape as a group, dashed until it exists */
+.manage-section-new { border-style: dashed; border-color: #adb5bd; background: transparent; }
+.manage-section-new .manage-section-header { background: transparent; border-bottom-style: dashed; border-bottom-color: #ced4da; }
+.manage-new-group-input { max-width: 320px; border-radius: 0; }
+
+/* Catalog Info rows */
+.catalog-info-table { margin: 0; }
+.catalog-info-table td { vertical-align: middle; padding: 0.7rem 1.25rem; border-bottom: 1px solid #e9ecef; }
+.catalog-info-table tr:last-child td { border-bottom: 0; }
+.catalog-info-table td:first-child { color: #6c757d; }
+.catalog-info-table .form-control { border-radius: 0; }
+.catalog-info-label-col { width: 160px; }
+@media (max-width: 575.98px) {
+    .catalog-info-label-col { width: 96px; }
+    .catalog-info-table td { font-size: 0.85rem; padding: 0.6rem 0.75rem; }
+}
+
+/* Borderless action buttons that show their border on hover/focus */
+.manage-ghost-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: #0079C2;
+    font-size: 0.82rem;
+}
+.manage-ghost-btn:hover,
+.manage-ghost-btn:focus-visible {
+    border-color: currentColor;
+    background: transparent;
+    color: #0079C2;
+}
+.manage-ghost-btn.is-danger,
+.manage-ghost-btn.is-danger:hover,
+.manage-ghost-btn.is-danger:focus-visible { color: #dc3545; }
+
+/* Catalog visibility status pill (Catalog Info row and the visibility modal) */
+.catalog-visibility-status {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+.catalog-visibility-status.is-public { background: #f3e8fb; color: #6c3483; border: 1px solid #d7b8ea; }
+.catalog-visibility-status.is-private { background: #e9ecef; color: #343a40; border: 1px solid #ced4da; }
+.catalog-visibility-change { display: flex; align-items: flex-end; gap: 1rem; margin-bottom: 1rem; }
+
+/* Collapsible access bar (partials/manage-access-bar.html) */
+.manage-access { border-top: 1px solid #dee2e6; }
+.manage-access-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 3.75rem;
+    padding: 1.1rem 1.25rem;
+    border: 0;
+    background: none;
+    text-align: left;
+    font-size: 0.9rem;
+    color: #212529;
+}
+.manage-access-toggle:hover { background: #f8f9fa; }
+.manage-access-toggle:focus-visible { outline: 2px solid #0079C2; outline-offset: -2px; }
+.manage-access-title { font-weight: 600; white-space: nowrap; }
+.manage-access-summary {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #495057;
+}
+.manage-access-summary.is-empty { color: #B7621F; }
+.manage-access-hint { margin-left: auto; color: #0079C2; font-size: 0.8rem; white-space: nowrap; }
+.manage-access-chevron { color: #6c757d; transition: transform 0.15s ease; }
+.manage-access-hint + .manage-access-chevron { margin-left: 0; }
+.manage-access-summary + .manage-access-chevron { margin-left: auto; }
+.manage-access-toggle[aria-expanded="true"] .manage-access-chevron { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+    .manage-access-chevron { transition: none; }
+}
+
+/* Catalog item page (view and edit modes): flat and square. Every card gets a
+   light border and no shadow; nothing has rounded corners except status pills,
+   radio buttons and the round step markers, which are indicators rather than
+   containers. */
+.catalog-item-page .card {
+    border: 1px solid #dee2e6 !important;
+    box-shadow: none !important;
+}
+.catalog-item-page *:not(.k-status-badge):not(.badge):not(.badge-pill):not(.curation-step-state):not(.curation-step-marker):not(.rounded-circle):not([type="radio"]):not(.form-switch .form-check-input),
+.catalog-item-page *::before,
+.catalog-item-page *::after {
+    border-radius: 0 !important;
+}
+/* Clear break between the header (title, description, facts) and the content row */
+.catalog-item-header-row { margin-bottom: 2.75rem; }
+/* The Metadata title is a header bar matching the right column's card headers
+   ("Your access"): same background, border, padding and type, so the two line up
+   on the same row. */
+.catalog-item-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem;
+    margin: 0 0 1rem;
+    padding: 0.5rem 1rem;
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.5rem; /* the card headers' line box (1.5 x the 16px body size) */
+    color: #212529;
+}
+.catalog-item-metadata-subtitle { font-weight: 400; color: #495057; }

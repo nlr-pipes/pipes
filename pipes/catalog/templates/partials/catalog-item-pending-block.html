@@ -1,9 +1,10 @@
-<h6 class="fw-semibold mb-2">Pending</h6>
+{% comment %}`hide_heading`: the page title already names the pending version (pending-only layout).{% endcomment %}
+{% if not hide_heading %}<h6 class="fw-semibold mb-2">Pending version <span class="text-muted fw-normal small">(under review, not visible to viewers)</span></h6>{% endif %}
 {% if identity_fields or metadata_fields %}
 <form method="post" action="{% url 'catalog_item_action' item.pk %}" id="curation-form">
   {% csrf_token %}
   <input type="hidden" name="expected_status" value="{{ item.status }}">
-  <div id="curation-form-fields" class="card border-0 shadow-sm mb-3">
+  <div id="curation-form-fields" class="card mb-3">
     <div class="card-body">
       <input type="hidden" name="pending_fingerprint" value="{{ pending_fingerprint }}">
       <input type="hidden" name="pending_content_fingerprint" value="{{ pending_content_fingerprint }}">
@@ -13,9 +14,7 @@
   </div>
   <div class="card border-0 shadow-sm mb-4" id="curation-form-actions">
     <div class="card-body">
-      <label for="id_comment" class="form-label small mb-1">Note for the history (optional)</label>
-      <textarea name="comment" id="id_comment" class="form-control form-control-sm mb-3" rows="2" maxlength="500"></textarea>
-      {% if item.status == 'in_curation' and item.approved_public %}
+      {% if item.approved_public %}
       {% include "partials/catalog-item-public-warning.html" %}
       <div class="form-check mb-3">
         <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_curate" value="1">
@@ -24,19 +23,26 @@
         </label>
       </div>
       {% endif %}
-      <div class="d-flex flex-wrap gap-2">
-        <button type="submit" name="action" value="save" class="btn btn-sm btn-primary">Save changes</button>
-        {% if item.status == 'curation_required' %}
-        <button type="submit" name="action" value="start" class="btn btn-sm btn-outline-primary">Move to In Curation</button>
-        {% elif item.status == 'in_curation' %}
-        <button type="submit" name="action" value="return" class="btn btn-sm btn-outline-secondary">Back to Curation Required</button>
-        <button type="submit" name="action" value="curate" class="btn btn-sm btn-success">Mark Version Curated</button>
-        {% endif %}
+      <label for="id_comment" class="form-label small mb-1">Note for the history (optional)</label>
+      <textarea name="comment" id="id_comment" class="form-control form-control-sm mb-1" rows="2" maxlength="500"
+                placeholder="For example: fixed the units in the description"></textarea>
+      <div class="small text-muted mb-3">Saved with your next status change (Mark Version Curated or Back to Curation Required) and shown in Curation history.</div>
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 border-top pt-3">
+        <span class="small text-muted">Save keeps your edits without changing the status.</span>
+        <button type="submit" name="action" value="save" class="btn btn-primary">
+          <i class="fa-solid fa-floppy-disk me-1"></i>Save changes
+        </button>
       </div>
     </div>
   </div>
 </form>
 {% else %}
-{% include "partials/catalog-item-header-block.html" with m=pending_meta %}
+{% if can_act and item.status == 'curation_required' %}
+<div class="alert alert-light border small py-2" role="status" id="pending-read-only-note">
+  <i class="fa-solid fa-lock me-1"></i>Read only until curation starts. Click <strong>Start curation</strong> in Curation progress to edit it.
+</div>
+{% endif %}
+{# With no curated version, the title and description above already come from this pending version. #}
+{% if item.has_live %}{% include "partials/catalog-item-header-block.html" with m=pending_meta %}{% endif %}
 {% include "partials/catalog-item-metadata-table.html" with sections=pending_sections %}
 {% endif %}

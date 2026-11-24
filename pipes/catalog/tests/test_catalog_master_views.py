@@ -70,13 +70,117 @@ class DetailTests(MasterBase):
         make_catalog_item(other, self.master, archived=True)
         self.client.force_login(self.owner)
         chips = self.client.get(master_url(self.master)).context['chips']
+        # Newest update first.
         self.assertEqual([(c['catalog_name'], c['archived']) for c in chips],
-                         [('Cat', False), ('Other', True)])
+                         [('Other', True), ('Cat', False)])
 
     def test_item_page_links_to_master_when_visible(self):
         self.client.force_login(self.owner)
         resp = self.client.get(reverse('mycatalog_model_detail', kwargs={'pk': self.item.pk}))
         self.assertEqual(resp.context['master_url'], master_url(self.master))
+
+
+class MasterLayoutTests(MasterBase):
+    def html(self, user):
+        self.client.force_login(user)
+        return self.client.get(master_url(self.master)).content.decode()
+
+    def test_go_back_then_actions_with_edit_and_retire(self):
+        html = self.html(self.owner)
+        self.assertLess(html.index('Go back'), html.index('id="master-actions"'))
+        menu = html[html.index('id="master-actions"'):]
+        menu = menu[:menu.index('</ul>')]
+        self.assertIn('Edit master version', menu)
+        self.assertIn('data-bs-target="#deleteModal"', menu)
+        self.assertIn('Retire master', menu)  # a catalog still holds a copy
+
+    def test_actions_hidden_for_viewer_without_master_rights(self):
+        viewer = make_user('layoutviewer')
+        bind(viewer, self.catalog, 'Viewer')
+        html = self.html(viewer)
+        self.assertNotIn('id="master-actions"', html)
+
+    def test_master_page_shows_every_stored_field(self):
+        meta = dict(default_metadata('m1'), description='MASTER-DESC-TEXT',
+                    requirements={'temporal_resolution': 'annual'}, other={'license': 'open'})
+        self.master.current_version.__class__.objects.filter(entity=self.master).update(metadata=meta)
+        self.client.force_login(self.owner)
+        resp = self.client.get(master_url(self.master))
+        # The description sits above the generic table, which leaves it out.
+        self.assertContains(resp, 'MASTER-DESC-TEXT')
+        shown = set()
+        for section in resp.context['sections']:
+            shown.add(section['title'])
+            shown.update(row[0] for row in section.get('rows', []))
+        shown.update(s['title'] for s in resp.context['team_contact_sections'])
+        missing = set(meta) - shown - {'name', 'display_name', 'description'}
+        self.assertEqual(missing, set())
+
+    def test_master_page_has_no_curation_status(self):
+        html = self.html(self.owner)
+        header = html[:html.index('id="master-version"')]
+        self.assertNotIn('Version Initialized', header)
+
+    def test_master_version_shown_under_the_title(self):
+        html = self.html(self.owner)
+        block = html[html.index('id="master-version"'):]
+        self.assertIn('Master version', block)
+        self.assertIn('<span class="catalog-item-version-name">v1</span>', block)
+
+    def test_versions_table_shows_version_name_catalog_and_last_updated(self):
+        from pipes.catalog.helpers import lifecycle
+        item = lifecycle.set_version_name(self.item, self.owner, '2026.1')
+        html = self.html(self.owner)
+        table = html[html.index('id="master-versions"'):]
+        table = table[:table.index('</table>')]
+        self.assertIn('>Versions</h6>', table)
+        self.assertNotIn('In catalogs</h6>', html)
+        for header in ('Version name', 'In catalogs', 'Last updated'):
+            self.assertIn(f'>{header}</th>', table)
+        self.assertIn('2026.1', table)
+        self.assertIn('>Cat</a>', table)
+        from django.utils import dateformat, timezone
+        stamp = dateformat.format(timezone.localtime(item.updated_at), 'c')
+        self.assertIn(f'datetime="{stamp}"', table)
+
+    def test_master_version_is_the_first_row(self):
+        other = make_catalog('Newer', admin=self.owner)
+        make_catalog_item(other, self.master)
+        html = self.html(self.owner)
+        body = html[html.index('id="master-versions"'):]
+        body = body[body.index('<tbody>'):body.index('</tbody>')]
+        first_row = body[:body.index('</tr>')]
+        self.assertIn('id="master-version-row"', first_row)
+        # No metadata version: the default name, never the row number or schema version.
+        self.assertIn('Master version', first_row)
+        self.assertNotIn('v1', first_row)
+        self.assertLess(body.index('master-version-row'), body.index('>Newer</a>'))
+        self.assertLess(body.index('master-version-row'), body.index('>Cat</a>'))
+
+    def test_master_row_uses_metadata_version_when_set(self):
+        meta = dict(self.master.current_version.metadata, version='2026.3')
+        EntityVersion.objects.filter(entity=self.master).update(metadata=meta)
+        html = self.html(self.owner)
+        row = html[html.index('id="master-version-row"'):]
+        row = row[:row.index('</tr>')]
+        self.assertIn('2026.3', row)
+        self.assertNotIn('Master version', row)
+
+    def test_master_row_shown_to_viewer_without_master_access(self):
+        viewer = make_user('rowviewer')
+        bind(viewer, self.catalog, 'Viewer')
+        self.assertIn('id="master-version-row"', self.html(viewer))
+
+    def test_versions_table_marks_unnamed_copy(self):
+        html = self.html(self.owner)
+        table = html[html.index('id="master-versions"'):]
+        self.assertIn('Unnamed', table[:table.index('</table>')])
+
+    def test_team_contacts_sit_under_the_metadata_title(self):
+        html = self.html(self.owner)
+        self.assertLess(html.index('id="master-versions"'), html.index('Metadata</h5>'))
+        self.assertLess(html.index('Metadata</h5>'), html.index('Team, Authors'))
+        self.assertLess(html.index('Team, Authors'), html.index('k-detail-table'))
 
 
 class EditTests(MasterBase):

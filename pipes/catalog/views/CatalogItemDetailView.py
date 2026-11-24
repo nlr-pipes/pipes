@@ -4,8 +4,9 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
+from pipes.catalog.helpers.item_access import describe_item_access
 from pipes.catalog.helpers.lifecycle import (
-    blocked_actions, master_changed, stepper_steps, whats_next,
+    blocked_actions, guidance_step_key, master_changed, stepper_steps, whats_next,
 )
 from pipes.catalog.helpers.metadata_submission import no_schema_message
 from pipes.catalog.helpers.visibility import (
@@ -81,7 +82,12 @@ def build_item_context(user, item, kind, form_metadata=None):
         'team_contact_sections': (
             build_team_contact_sections(shown, schema_class) if shown is not None else []),
         'steps': stepper_steps(item),
+        'guidance_key': guidance_step_key(item),
+        'source_config': (entity.configs.filter(context_kind=kind).order_by('created_at').first()
+                          if user.is_authenticated else None),
         'whats_next': whats_next(item, user) if user.is_authenticated else None,
+        'access': (describe_item_access(user, item, get_kind_label(entity.family, kind))
+                   if user.is_authenticated else None),
         'blocked': blocked_actions(item, user) if user.is_authenticated else [],
         'can_curate': can_curate,
         # History names curators and holds comments (Ruling F1).
@@ -104,11 +110,13 @@ def build_item_context(user, item, kind, form_metadata=None):
     if can_curate and not item.archived and schema_class is None:
         # Curators would otherwise get no edit form and no reason why.
         ctx['schema_missing_message'] = no_schema_message(entity.family)
-    if can_curate and not item.archived and pending is not None and schema_class is not None:
+    if (can_curate and not item.archived and pending is not None and schema_class is not None
+            and item.status == CatalogItem.Status.IN_CURATION):
         form = build_metadata_form_fields(
             form_metadata if form_metadata is not None else pending, schema_class)
         ctx['identity_fields'] = form['identity']
         ctx['metadata_fields'] = form['fields']
+        ctx['has_pending_form'] = bool(form['identity'] or form['fields'])
         ctx['pending_fingerprint'] = item.pending_fingerprint
     if can_curate and item.has_pending:
         # Detects a concurrent edit of the pending copy's content (the source

@@ -1,7 +1,7 @@
 # ADR 0016 — Catalog Curation Lifecycle
 
 **Date:** 2026-07-24
-**Updated:** 2026-07-27, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-09, 2026-11-22
+**Updated:** 2026-07-27, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-09, 2026-11-22, 2026-11-23
 **Status:** Accepted. Status values, storage, visibility and the edit surfaces are specified by ADR 0029; the schema-driven metadata form (§4) is current.
 
 ---
@@ -175,8 +175,8 @@ Models/Datasets lists (one chip per visible catalog copy), and Browse:
 ### 6. Access Control Summary
 
 Who may edit the master, edit the pending copy, change status, approve for public, archive and
-add items is tabulated in ADR 0029 §7. Curation-status changes use the exact-match
-resolution `user_can_curate_item` (ADR 0020 §1), never satisfied by Admin.
+add items is tabulated in ADR 0029 §7. Curation-status changes use `user_can_curate_item`:
+Curator or Admin at the item's scope (catalog, its group, or the ungrouped section).
 
 ---
 

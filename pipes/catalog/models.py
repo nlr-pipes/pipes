@@ -21,6 +21,8 @@ class CatalogItem(models.Model):
         verbose_name='Entity',
     )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='Created At')
+    # Bumped on every full save, which every lifecycle transition makes (ADR 0029 §9).
+    updated_at = models.DateTimeField(auto_now=True, verbose_name='Updated At')
     created_by = models.ForeignKey(
         User,
         null=True,
@@ -68,6 +70,8 @@ class CatalogItem(models.Model):
         default=Status.CURATION_REQUIRED,
         verbose_name='Status',
     )
+    # A curator-set name for this catalog's version of the item, e.g. "2026.1" (ADR 0029 §9).
+    version_name = models.CharField(max_length=100, blank=True, default='', verbose_name='Version Name')
     archived = models.BooleanField(default=False, verbose_name='Archived')
     archived_by = models.ForeignKey(
         User, null=True, on_delete=models.SET_NULL, related_name='+',

@@ -40,14 +40,13 @@ class CurationPartialsTests(TestCase):
     def test_whats_next_curator_message_lists_requirements(self):
         nxt = lifecycle.whats_next(self.item, self.curator)
         self.assertEqual(nxt['role'], 'curator')
-        self.assertIn('In Curation', nxt['message'])
-        self.assertTrue(nxt['requirements'])
+        self.assertIn('start the review', nxt['message'])
+        self.assertIn('Start curation', nxt['requirements'][0])
 
-    def test_whats_next_admin_lists_waiting_curators(self):
+    def test_whats_next_catalog_admin_gets_curator_guidance(self):
         nxt = lifecycle.whats_next(self.item, self.admin)
-        self.assertEqual(nxt['role'], 'admin')
-        self.assertEqual(nxt['waiting_on'], ['Cora Tor'])
-        self.assertIn('Waiting on Curators: Cora Tor (Ungrouped)', nxt['message'])
+        self.assertEqual(nxt['role'], 'curator')
+        self.assertIn('start the review', nxt['message'])
 
     def test_whats_next_owner_message(self):
         nxt = lifecycle.whats_next(self.item, self.owner)
@@ -80,14 +79,20 @@ class CurationPartialsTests(TestCase):
             'item': item, 'steps': lifecycle.stepper_steps(item),
             'whats_next': lifecycle.whats_next(item, self.curator),
             'blocked': lifecycle.blocked_actions(item, self.curator),
+            'can_act': True, 'has_pending_form': True,
+            'guidance_key': lifecycle.guidance_step_key(item),
+            'catalog': item.catalog,
         }
         html = render_to_string('partials/curation-stepper.html', ctx)
         self.assertIn('Version Initialized', html)
-        self.assertIn('Approved Public', html)
+        self.assertIn('Started by', html)
         self.assertIn('Cora Tor', html)
-        html = render_to_string('partials/curation-whats-next.html', ctx)
         self.assertIn("What's next", html)
-        self.assertIn('Approve Public: Requires Version Curated', html)
+        self.assertIn('form="curation-form" name="action" value="curate"', html)
+        self.assertNotIn('<li class="curation-step step-optional', html)  # Approved Public has its own card
+        html = render_to_string('partials/curation-public-approval.html', ctx)
+        self.assertIn('Approve Public', html)
+        self.assertIn('Available after the version is curated.', html)
         html = render_to_string('partials/curation-history.html', ctx)
         self.assertIn('Curation Required → In Curation', html)
         self.assertNotIn('<form', html)

@@ -44,8 +44,8 @@ def is_catalog_admin(user, catalog):
 
 
 def user_can_curate_item(user, item):
-    """Curator at the item's scope: catalog-wide, or its group, or the ungrouped
-    scope when it has no group. Never satisfied by Admin alone (ADR 0021)."""
+    """Curator or Admin at the item's scope (ADR 0029 §7): on the catalog (every item),
+    or on the item's group, or on the ungrouped section when it has no group."""
     if user_can_curate(user, item.catalog):
         return True
     if item.group_id is not None:
@@ -167,19 +167,7 @@ def catalog_chips(entity, user):
         status_visible_items(user).filter(entity=entity)
         .select_related('catalog').order_by('catalog__name', 'pk')
     )
-    return [
-        {
-            'item_id': it.pk,
-            'catalog_id': it.catalog_id,
-            'catalog_name': it.catalog.name,
-            'status': it.status,
-            'status_label': CatalogItem.Status(it.status).label,
-            'approved_public': it.approved_public,
-            'archived': it.archived,
-            'has_pending_update': it.has_pending and it.has_live,
-        }
-        for it in rows
-    ]
+    return [_chip(it) for it in rows]
 
 
 def _chip(it):
@@ -192,6 +180,8 @@ def _chip(it):
         'approved_public': it.approved_public,
         'archived': it.archived,
         'has_pending_update': it.has_pending and it.has_live,
+        'version_name': it.version_name,
+        'updated_at': it.updated_at,
     }
 
 
