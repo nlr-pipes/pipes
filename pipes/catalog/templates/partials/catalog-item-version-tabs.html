@@ -1,0 +1,94 @@
+{% load pipes_tags %}
+{% comment %}
+  Item page, when the item has both a curated and a pending version (ADR 0029 §9):
+  full-width tabs Curated version | Pending version | Changes.
+  Context: `version_changes` (helpers/metadata_diff.py:metadata_changes, curated → pending),
+  `version_tab` ('changes' or 'pending', the tab open on load), `live_sections`,
+  plus everything partials/catalog-item-pending-block.html reads.
+  The pending form (#curation-form) stays in the DOM on every tab, so the Curation card's
+  buttons that submit it through the `form` attribute keep working.
+{% endcomment %}
+<ul class="nav nav-tabs catalog-version-tabs" id="version-tabs" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" id="version-tab-curated"
+            data-bs-toggle="tab" data-bs-target="#version-pane-curated" type="button" role="tab"
+            aria-controls="version-pane-curated" aria-selected="false">
+      Curated version
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link{% if version_tab == 'pending' %} active{% endif %}" id="version-tab-pending"
+            data-bs-toggle="tab" data-bs-target="#version-pane-pending" type="button" role="tab"
+            aria-controls="version-pane-pending" aria-selected="{% if version_tab == 'pending' %}true{% else %}false{% endif %}">
+      Pending version
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link{% if version_tab == 'changes' %} active{% endif %}" id="version-tab-changes"
+            data-bs-toggle="tab" data-bs-target="#version-pane-changes" type="button" role="tab"
+            aria-controls="version-pane-changes" aria-selected="{% if version_tab == 'changes' %}true{% else %}false{% endif %}">
+      Changes <span class="catalog-version-tab-count">{{ version_changes|length }}</span>
+    </button>
+  </li>
+</ul>
+
+<div class="tab-content catalog-version-panes">
+  <div class="tab-pane" id="version-pane-curated" role="tabpanel" aria-labelledby="version-tab-curated" tabindex="0">
+    <p class="catalog-version-caption">What viewers see.</p>
+    {% include "partials/catalog-item-metadata-table.html" with sections=live_sections %}
+  </div>
+
+  <div class="tab-pane{% if version_tab == 'pending' %} show active{% endif %}" id="version-pane-pending"
+       role="tabpanel" aria-labelledby="version-tab-pending" tabindex="0">
+    <p class="catalog-version-caption">Under review, not visible to viewers.</p>
+    {% include "partials/catalog-item-pending-block.html" with hide_heading=True %}
+  </div>
+
+  <div class="tab-pane{% if version_tab == 'changes' %} show active{% endif %}" id="version-pane-changes"
+       role="tabpanel" aria-labelledby="version-tab-changes" tabindex="0">
+    {% if version_changes %}
+    <p class="catalog-version-caption">
+      {{ version_changes|length }} field{{ version_changes|length|pluralize }} differ{{ version_changes|length|pluralize:"s," }}
+      between the curated version (what viewers see) and the pending version (under review).
+    </p>
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body p-0">
+        <table class="table table-bordered mb-0 k-detail-table catalog-version-changes" id="version-changes-table">
+          <colgroup>
+            <col class="catalog-version-changes-field">
+            <col>
+            <col>
+          </colgroup>
+          <thead class="table-light">
+            <tr><th>Field</th><th>Curated</th><th>Pending</th></tr>
+          </thead>
+          <tbody>
+            {% for change in version_changes %}
+            <tr>
+              <td class="text-muted">{{ change.label }}</td>
+              <td class="catalog-version-before">{{ change.before|nested_value }}</td>
+              <td class="catalog-version-after">{{ change.after|nested_value }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% else %}
+    <p class="catalog-version-caption" id="version-changes-none">
+      The pending version matches the curated version. Nothing changed.
+    </p>
+    {% endif %}
+  </div>
+</div>
+
+{% if has_pending_form %}
+<script>
+  // A required field on the pending form can fail validation while another tab is open,
+  // which the browser cannot point at. Bring the Pending tab forward so it can.
+  document.getElementById('curation-form').addEventListener('invalid', function () {
+    var tab = document.getElementById('version-tab-pending');
+    if (tab && !tab.classList.contains('active')) bootstrap.Tab.getOrCreateInstance(tab).show();
+  }, true);
+</script>
+{% endif %}

@@ -189,8 +189,9 @@ def _chip(it):
         'item_id': it.pk,
         'catalog_id': it.catalog_id,
         'catalog_name': it.catalog.name,
-        'status': it.status,
-        'status_label': CatalogItemStatus(it.status).label,
+        # The status of the version viewers see (ADR 0029 §2).
+        'status': it.display_status,
+        'status_label': CatalogItemStatus(it.display_status).label,
         'approved_public': it.approved_public,
         'archived': it.archived,
         'has_pending_update': it.has_pending and it.has_live,

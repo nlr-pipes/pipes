@@ -1,7 +1,7 @@
 # ADR 0016 — Catalog Curation Lifecycle
 
 **Date:** 2026-07-24
-**Updated:** 2026-07-27, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-09, 2026-11-22, 2026-11-23
+**Updated:** 2026-07-27, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24
 **Status:** Accepted. Status values, storage, visibility and the edit surfaces are specified by ADR 0029; the schema-driven metadata form (§4) is current.
 
 ---
@@ -144,7 +144,11 @@ editable automatically; nothing in the form views or templates is keyed on a fie
 On submit, `apply_metadata_form_submission(meta, schema_class, request.POST)` (called by `apply_and_validate_metadata`) reconstructs the
 merged metadata dict from the same field descriptors the GET page rendered — a read-only field is
 never read from POST regardless of what's submitted (defends against a forged POST key), and an
-unchecked checkbox / blank field with no prior value creates no new key (minimal diff). The
+unchecked checkbox / blank field with no prior value creates no new key (minimal diff). A key
+the stored metadata holds as null (ingestion stores every unset optional field that way) stays
+null when its input comes back empty (`_restore_null_keys`), so submitting the form unchanged
+returns metadata equal to what was stored and leaves its fingerprint as it was. A value the user
+clears is still removed. The
 result is then re-validated against `schema_class` through a disposable `BaseValidator` subclass
 before saving. A required field missing from the record is a hard rejection with the same
 formatted error every other validator in the app produces. If no schema is resolvable (unregistered

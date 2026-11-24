@@ -45,28 +45,28 @@
           <span class="badge bg-secondary flex-shrink-0" style="font-size:0.7rem;">Private</span>
         {% endif %}
       </div>
-      <div class="d-flex align-items-center gap-2 flex-wrap" style="flex:0 0 auto;">
+      <div class="d-flex align-items-center gap-2 flex-wrap catalog-toolbar" style="flex:0 0 auto;">
       {% if total_count or q or has_active_filters %}
       <form method="get">
         <div class="d-flex align-items-center gap-2">
           <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
             <input type="text" name="q" class="form-control" placeholder="Search examples, models, metadata…" value="{{ q }}">
-            <button class="btn" style="border-color:#ced4da;background-color:#fff;" type="submit">
-              <i class="fa-solid fa-magnifying-glass text-muted"></i>
+            <button class="btn catalog-btn-secondary" type="submit" title="Search" aria-label="Search">
+              <i class="fa-solid fa-magnifying-glass"></i>
             </button>
             {% if q %}
-              <a href="?{{ clear_filters_qs }}" class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
+              <a href="?{{ clear_filters_qs }}" class="btn catalog-btn-secondary">Clear</a>
             {% endif %}
           </div>
 
           {# Filters dropdown #}
           <div class="dropdown">
-            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+            <button class="btn catalog-btn-secondary dropdown-toggle" type="button"
                     id="examplesFilterToggle" data-bs-toggle="dropdown" data-bs-auto-close="outside"
                     aria-expanded="false">
-              <i class="fa-solid fa-filter me-1"></i>Filters
+              <i class="fa-solid fa-filter"></i>Filters
               {% if has_active_filters %}
-                <span class="badge rounded-pill ms-1" style="background-color:#0079C2;">
+                <span class="badge" style="background-color:#0079C2;">
                   {{ active_filter_count }}
                 </span>
               {% endif %}
@@ -177,15 +177,15 @@
 
               <div class="d-flex justify-content-between align-items-center pt-1 border-top">
                 <a href="?{{ clear_filters_qs }}" class="small text-muted">Clear filters</a>
-                <button type="submit" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">Apply</button>
+                <button type="submit" class="btn catalog-btn-primary">Apply</button>
               </div>
             </div>
           </div>
         </div>
       </form>
       {% endif %}
-      <a href="{% url 'catalog_browse' catalog.pk %}" class="btn btn-sm btn-outline-secondary">
-        <i class="fa-solid fa-layer-group me-1 fa-sm"></i>Browse
+      <a href="{% url 'catalog_browse' catalog.pk %}" class="btn catalog-btn-primary">
+        <i class="fa-solid fa-eye"></i>Browse
       </a>
     </div>
     </div>

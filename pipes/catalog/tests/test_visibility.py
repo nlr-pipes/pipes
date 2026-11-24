@@ -160,7 +160,8 @@ class VisibilityMatrix(TestCase):
         chip = catalog_chips(self.e_arch, self.viewer)[0]
         self.assertEqual(chip['catalog_name'], 'Q')
         self.assertTrue(chip['has_pending_update'])
-        self.assertEqual(chip['status_label'], 'In Curation')
+        # The chip shows the curated version's status; the update is the marker.
+        self.assertEqual(chip['status_label'], 'Version Curated')
         self.assertEqual(set(chip), {'item_id', 'catalog_id', 'catalog_name', 'status',
                                      'status_label', 'approved_public', 'archived',
                                      'has_pending_update', 'version_name', 'updated_at'})

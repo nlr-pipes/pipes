@@ -446,6 +446,29 @@ def _read_field(descriptor, post_data, existing_value):
     return existing_value, False
 
 
+def _restore_null_keys(before, after):
+    """`after` with every key `before` stored as None, and `after` lacks, put
+    back as None, at any depth (lists are matched item by item).
+
+    The form rebuilds each field from the POST and leaves out a key whose
+    input came back empty, so a key stored as null (as ingestion stores every
+    unset optional field) would vanish on a save with no edits. A missing key
+    and a null one mean the same thing, so restoring only nulls never changes
+    the metadata's meaning: a value the user cleared is not restored, and a
+    key that was never stored is not added."""
+    if isinstance(before, dict) and isinstance(after, dict):
+        restored = {key: _restore_null_keys(before[key], value) if key in before else value
+                    for key, value in after.items()}
+        for key, value in before.items():
+            if value is None and key not in after:
+                restored[key] = None
+        return restored
+    if isinstance(before, list) and isinstance(after, list):
+        return ([_restore_null_keys(old, new) for old, new in zip(before, after)]
+                + after[len(before):])
+    return after
+
+
 def apply_metadata_form_submission(meta: dict, schema_class, post_data) -> dict:
     """Reconstruct the metadata dict from submitted form data, using the same
     field descriptors `build_metadata_form_fields` would show for `meta`.
@@ -456,6 +479,9 @@ def apply_metadata_form_submission(meta: dict, schema_class, post_data) -> dict:
     schema — see `_describe_field`) is left exactly as it already was, the
     same way a disabled HTML input is never submitted — there's no
     special-casing of specific field names here.
+
+    Keys `meta` stores as None come back as None (`_restore_null_keys`), so
+    submitting the form unchanged returns metadata equal to `meta`.
     """
     new_meta = dict(meta)
     descriptors = build_metadata_form_fields(meta, schema_class)
@@ -465,4 +491,4 @@ def apply_metadata_form_submission(meta: dict, schema_class, post_data) -> dict:
         new_val, changed = _read_field(descriptor, post_data, existing)
         if changed:
             new_meta[name] = new_val
-    return new_meta
+    return _restore_null_keys(meta, new_meta)

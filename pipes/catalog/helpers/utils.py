@@ -308,3 +308,11 @@ def build_catalog_record_info(catalog):
         info['updated'] = {'actor': _actor(catalog.updated_by), 'timestamp': catalog.updated_at}
 
     return info
+
+
+def item_sort_key(item):
+    """Order of a catalog's items on Browse and Manage alike: by the name the
+    live copy shows (the entity name when there is none), then pk."""
+    meta = item.live_metadata or {}
+    name = meta.get('display_name') or meta.get('name') or item.entity.name or ''
+    return (name.lower(), item.pk)

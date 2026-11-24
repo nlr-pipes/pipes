@@ -211,19 +211,19 @@ class OverviewTests(ManageBase):
 
     def test_overview_counts_match_viewer_visibility(self):
         self.assertEqual(self.get(self.admin).context['overview'], {
-            'curation_required': 1, 'in_curation': 2, 'version_curated': 2,
+            'curation_required': 1, 'in_curation': 2, 'version_curated': 3,
             'approved_public': 1, 'archived': 1, 'master_changed': 0,
         })
         # Public-catalog access alone: live copies only.
         self.assertEqual(self.get(make_user('viewer')).context['overview'], {
-            'curation_required': 0, 'in_curation': 1, 'version_curated': 2,
+            'curation_required': 0, 'in_curation': 1, 'version_curated': 3,
             'approved_public': 1, 'archived': 0, 'master_changed': 0,
         })
         # RBAC-bound viewer: also the in-progress rows, status only; no archived.
         bound = make_user('bound')
         bind(bound, self.catalog, 'Viewer')
         self.assertEqual(self.get(bound).context['overview'], {
-            'curation_required': 1, 'in_curation': 2, 'version_curated': 2,
+            'curation_required': 1, 'in_curation': 2, 'version_curated': 3,
             'approved_public': 1, 'archived': 0, 'master_changed': 0,
         })
         # Scoped curator: only their own section, archived included; the
@@ -258,7 +258,7 @@ class OverviewTests(ManageBase):
         self.assertNotContains(r, 'required-item')
         self.assertNotContains(r, 'curated-item')
         # Counts stay unfiltered so the other stages remain clickable.
-        self.assertEqual(r.context['overview']['version_curated'], 2)
+        self.assertEqual(r.context['overview']['version_curated'], 3)
 
         r = self.get(self.admin, stage='approved_public')
         self.assertEqual(card_pks(r), {self.public.pk})
@@ -275,10 +275,10 @@ class OverviewTests(ManageBase):
     def test_pending_update_marker(self):
         r = self.get(self.admin)
         cards = {i.pk: i for i in r.context['ungrouped_items']}
-        self.assertTrue(cards[self.updating.pk].has_pending_update)
-        self.assertFalse(cards[self.in_curation.pk].has_pending_update)
-        self.assertFalse(cards[self.curated.pk].has_pending_update)
-        self.assertContains(r, 'Pending update', count=1)
+        self.assertEqual(cards[self.updating.pk].pending_update_status, S.IN_CURATION)
+        self.assertIsNone(cards[self.in_curation.pk].pending_update_status)
+        self.assertIsNone(cards[self.curated.pk].pending_update_status)
+        self.assertContains(r, 'Pending update · In Curation', count=1)
 
     def test_no_curation_legend(self):
         r = self.get(self.admin)
@@ -685,7 +685,10 @@ class FormIntegrityTests(ManageBase):
         menu = html[start:html.index('</ul>', start)]
         self.assertNotIn('config_record_create', menu)
         self.assertNotIn('kind=catalog_model', menu)
-        self.assertIn('Make Private', menu)
+        # One generic label whatever the current visibility; the modal says which way it goes.
+        self.assertIn('Change Visibility', menu)
+        self.assertNotIn('Make Private', menu)
+        self.assertNotIn('Make Public', menu)
 
     def test_access_bar_titles(self):
         r = self.get(self.admin)

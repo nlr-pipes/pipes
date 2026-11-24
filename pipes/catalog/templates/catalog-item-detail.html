@@ -77,16 +77,16 @@
       </div>
       <h4 class="mb-0 fw-semibold catalog-item-title" style="min-width:0;"><span class="text-muted fw-normal">[{{ kind_label }}]</span> {{ display_name }}</h4>
     </div>
-    <div class="d-flex gap-2 align-items-center flex-shrink-0">
-      <a href="#" class="btn btn-sm btn-outline-secondary text-nowrap" style="font-size:0.82rem;"
+    <div class="d-flex gap-2 align-items-center flex-shrink-0 catalog-toolbar">
+      <a href="#" class="btn catalog-btn-secondary"
          onclick="history.length > 1 ? history.back() : location.href='{% url list_url_name %}'; return false;">
-        <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Go back
+        <i class="fa-solid fa-arrow-left"></i>Go back
       </a>
       {% if master_url or is_admin %}
       <div class="dropdown" id="item-actions">
-        <button class="btn btn-sm btn-outline-secondary dropdown-toggle text-nowrap" type="button" style="font-size:0.82rem;"
+        <button class="btn catalog-btn-primary dropdown-toggle" type="button"
                 data-bs-toggle="dropdown" aria-expanded="false">
-          <i class="fa-solid fa-gear me-1 fa-sm"></i>Actions
+          <i class="fa-solid fa-gear"></i>Actions
         </button>
         <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:210px;font-size:0.82rem;">
           {% if master_url %}
@@ -139,19 +139,24 @@
 
   {% if master_changed %}
   <div class="alert alert-info small" role="status">
+    {% if master_diff %}
     <strong>The master changed.</strong> It differs from this catalog's copy in
     {{ master_diff|length }} field{{ master_diff|length|pluralize }}.
+    {% else %}
+    <strong>The master was saved again.</strong> No values differ from this catalog's copy; only
+    how empty fields are stored changed. Pulling it in is safe and clears this notice.
+    {% endif %}
     {% if master_diff %}
     <details class="mt-2">
       <summary>View diff</summary>
       <table class="table table-sm table-bordered mt-2 mb-0">
         <thead><tr><th>Field</th><th>This catalog</th><th>Master</th></tr></thead>
         <tbody>
-          {% for d in master_diff %}
+          {% for change in master_diff %}
           <tr>
-            <td>{{ d.field|pretty_key }}</td>
-            <td>{{ d.catalog|nested_value }}</td>
-            <td>{{ d.master|nested_value }}</td>
+            <td>{{ change.label }}</td>
+            <td>{{ change.before|nested_value }}</td>
+            <td>{{ change.after|nested_value }}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -159,16 +164,47 @@
     </details>
     {% endif %}
     {% if can_act and not master_retired %}
-    <form method="post" action="{% url 'catalog_item_action' item.pk %}" class="mt-2"
-          {% if item.has_pending %}onsubmit="return confirm('Pull in the master? Curator edits to the pending version will be lost.');"{% endif %}>
+    <form method="post" action="{% url 'catalog_item_action' item.pk %}" class="mt-2" id="pull-in-form">
       {% csrf_token %}
       <input type="hidden" name="expected_status" value="{{ item.status }}">
       <input type="hidden" name="pending_fingerprint" value="{{ item.pending_fingerprint }}">
-      <button type="submit" name="action" value="pull_in" class="btn btn-sm btn-outline-primary">Pull in master</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#pull-in-modal">Pull in master</button>
       {% if item.has_pending %}<span class="text-muted ms-2">Replaces the pending version and sets it to Curation Required.</span>{% endif %}
     </form>
     {% endif %}
   </div>
+  {% if can_act and not master_retired %}
+  <div class="modal fade" id="pull-in-modal" tabindex="-1" aria-labelledby="pull-in-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h6 class="modal-title fw-semibold" id="pull-in-modal-title">
+            <i class="fa-solid fa-code-pull-request me-2 text-primary"></i>Pull in master
+          </h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body small">
+          <p class="mb-2">Pull the current master of <strong>{{ display_name }}</strong> into <strong>{{ catalog.name }}</strong>?</p>
+          <ul class="mb-0 ps-3">
+            {% if item.has_pending %}
+            <li class="text-danger">The pending version is replaced by the master. Curator edits to it are lost.</li>
+            {% else %}
+            <li>The master becomes this catalog's pending version.</li>
+            {% endif %}
+            <li>The item goes to <strong>Curation Required</strong>. A curator starts curation again before it can be edited.</li>
+            {% if item.has_live %}<li>The curated version stays visible to viewers until a new version is curated.</li>{% endif %}
+          </ul>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" form="pull-in-form" name="action" value="pull_in" class="btn btn-primary btn-sm">
+            <i class="fa-solid fa-code-pull-request me-1"></i>Pull in master
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
   {% endif %}
 
   <div class="row g-4">
@@ -186,16 +222,8 @@
       {% if live_sections is not None and pending_sections is not None %}
       <h5 class="catalog-item-section-head"><i class="fa-solid fa-table-list me-1" aria-hidden="true"></i>Metadata</h5>
       {% include "partials/catalog-item-team-contacts.html" %}
-      <div class="row g-4">
-        <div class="col-12 col-md-6">
-          <h6 class="fw-semibold mb-2">Curated version <span class="text-muted fw-normal small">(what viewers see)</span></h6>
-          {% include "partials/catalog-item-metadata-table.html" with sections=live_sections %}
-          {% include "partials/catalog-item-live-actions.html" %}
-        </div>
-        <div class="col-12 col-md-6">
-          {% include "partials/catalog-item-pending-block.html" %}
-        </div>
-      </div>
+      {% include "partials/catalog-item-version-tabs.html" %}
+      {% include "partials/catalog-item-live-actions.html" %}
       {% elif live_sections is not None %}
       <h5 class="catalog-item-section-head"><i class="fa-solid fa-table-list me-1" aria-hidden="true"></i>Metadata</h5>
       {% include "partials/catalog-item-team-contacts.html" %}

@@ -126,8 +126,25 @@ class CatalogBrowseStatusAndSearchTests(BrowseBase):
             self.assertIn('class="k-status-badge k-status-public">Approved Public', html)
             self.assertIn('class="k-status-badge k-status-placeholder"', html)
             self.assertNotIn('badge-pill k-status', html)
-            stack = html[html.index('class="k-status-stack"'):][:500]
-            self.assertLess(stack.index('k-status-curated'), stack.index('k-status-p'))
+        grid = self.client.get(self.url, {'view': 'grid'}).content.decode()
+        stack = grid[grid.index('class="k-status-stack"'):][:500]
+        self.assertLess(stack.index('k-status-curated'), stack.index('k-status-p'))
+
+    def test_list_view_has_status_and_public_columns(self):
+        """List view: status and public approval sit in their own columns, after Type and
+        before Description, never inside the Name cell."""
+        self.add('PublicOne', status='version_curated', live=meta('PublicOne'), approved_public=True)
+        bind(self.other, self.catalog, 'Viewer')
+        self.client.force_login(self.other)
+        html = self.client.get(self.url, {'view': 'list'}).content.decode()
+        head = html[html.index('<thead'):html.index('</thead>')]
+        cols = [h for h in ('>Name<', '>Kind<', '>Type<', '>Status<', '>Public<', '>Description<')]
+        positions = [head.index(c) for c in cols]
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotIn('k-status-stack', html)
+        row = html[html.index('title="PublicOne"'):]
+        name_cell = row[:row.index('</td>')]
+        self.assertNotIn('k-status-badge', name_cell)
 
     def test_browse_status_only_row_has_no_metadata(self):
         secret = meta('PendingOnlyName', description='PENDINGBODYTEXT')

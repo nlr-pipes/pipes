@@ -12,6 +12,7 @@ from pipes.catalog.helpers.lifecycle import master_changed
 from pipes.catalog.helpers.utils import (
     build_catalog_record_info,
     get_visible_catalogs,
+    item_sort_key,
     user_can_curate,
     user_can_curate_any_scope,
     user_can_curate_group,
@@ -95,7 +96,6 @@ def _annotate(item, see_pending, lookups):
         item.card_meta = {}
     item.card_name = (item.card_meta.get('display_name') or item.card_meta.get('name')
                       or item.entity.name)
-    item.has_pending_update = item.has_pending and item.has_live
     # The notice is curator work, shown only where pending content is visible
     # (as on the item page); master_changed() is False for a retired master.
     item.master_changed = bool(see_pending and not item.archived and lookups.master_changed(item))
@@ -113,7 +113,7 @@ def _matches_stage(item, stage):
     if stage is None:
         return True
     if stage in S.values:
-        return item.status == stage
+        return stage in _item_stages(item)
     if stage == 'approved_public':
         return item.approved_public
     if stage == 'master_changed':
@@ -121,11 +121,21 @@ def _matches_stage(item, stage):
     return False  # 'archived': the section grids hold no archived items
 
 
+def _item_stages(item):
+    """Curation stages an item counts under: the status viewers see, plus the
+    status of an update under review. An item with a curated version and a
+    pending update counts as Version Curated and as its pending stage."""
+    stages = {item.display_status}
+    if item.pending_update_status:
+        stages.add(item.pending_update_status)
+    return stages
+
+
 def _overview(items, archived):
     counts = dict.fromkeys(OVERVIEW_KEYS, 0)
     for item in items:
-        if item.status in counts:
-            counts[item.status] += 1
+        for status in _item_stages(item):
+            counts[status] += 1
         if item.approved_public:
             counts['approved_public'] += 1
         if item.master_changed:
@@ -182,6 +192,7 @@ class CatalogDetailView(LoginRequiredMixin, View):
             CatalogItem.objects.filter(catalog=catalog, archived=False)
             .select_related(*ITEM_RELATED)
         )
+        rows.sort(key=item_sort_key)  # same order as Browse
         if is_viewer_only:
             visible_ids = set(
                 status_visible_items(user, catalog=catalog).values_list('pk', flat=True))
@@ -189,7 +200,8 @@ class CatalogDetailView(LoginRequiredMixin, View):
         rows_by_group = defaultdict(list)
         for item in rows:
             rows_by_group[item.group_id].append(item)
-        archived_rows = list(archived_items(user, catalog).select_related(*ITEM_RELATED))
+        archived_rows = sorted(archived_items(user, catalog).select_related(*ITEM_RELATED),
+                               key=item_sort_key)
         lookups = _CardLookups(rows + archived_rows)
         # Section key -> can_see_pending for that section's items.
         section_sees_pending = {}

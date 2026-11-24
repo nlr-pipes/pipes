@@ -2,7 +2,7 @@
 {% comment %}
   One item card on the catalog Manage page (ADR 0029 §9).
   Context: `item` (annotated by CatalogDetailView: card_meta, card_name, detail_url,
-  has_pending_update, master_changed, kind_label), optional `assign_input_name` (the
+  master_changed, kind_label), optional `assign_input_name` (the
   catalog-edit-form field that records the card's section), optional
   `show_remove` and `show_restore` (catalog Admin only).
   `item.card_meta` is the live copy, the pending copy only for a viewer who
@@ -33,18 +33,15 @@
       {% endwith %}
     </div>
     {% if meta.description %}
-      <div class="catalog-card-description">{{ meta.description|to_display_text|truncatechars:100 }}</div>
+      <div class="catalog-card-description">{{ meta.description|to_display_text|truncatechars:200 }}</div>
     {% endif %}
     <div class="catalog-card-status-divider">
-      {# Curation status over public approval ("–" when not Approved Public), as on Browse. #}
+      {# Curation status, then any pending update's status, then public approval. #}
       <div class="catalog-card-status-row">
-        {% include "partials/browse-status-badges.html" with item=item %}
+        {% include "partials/browse-status-badges.html" with item=item show_pending=True %}
       </div>
-      {% if item.has_pending_update or item.master_changed or item.archived or not item.entity.is_active %}
+      {% if item.master_changed or item.archived or not item.entity.is_active %}
       <div class="catalog-card-status-row mt-2">
-        {% if item.has_pending_update %}
-          <span class="k-status-badge k-marker-pending" title="A new version is under review. Viewers still see the curated version.">Pending update</span>
-        {% endif %}
         {% if item.master_changed %}
           <span class="k-status-badge k-marker-master-changed" title="The master was edited after this copy was made. A curator can pull the changes in.">Master changed</span>
         {% endif %}

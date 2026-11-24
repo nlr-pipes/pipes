@@ -34,7 +34,8 @@
   <div class="catalog-item-fact">
     <dt>Status</dt>
     <dd>
-      <span class="k-status-badge {{ item.status|status_badge_class }}">{{ item.status|status_label }}</span>
+      <span class="k-status-badge {{ item.display_status|status_badge_class }}">{{ item.display_status|status_label }}</span>
+      {% if item.pending_update_status %}<span class="k-status-badge k-marker-pending" title="A new version is under review. Viewers still see the curated version.">Pending update · {{ item.pending_update_status|status_label }}</span>{% endif %}
       {% if item.archived %}<span class="k-status-badge bg-secondary text-white">Archived</span>{% endif %}
       {% if master_retired %}<span class="k-status-badge bg-warning text-dark">Master retired</span>{% endif %}
     </dd>

@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23 (×2)
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23 (×2), 2026-11-24
 **Status:** Accepted
 
 ---
@@ -351,7 +351,10 @@ users.
   items are shown (`{% if gd.items %}` guard); ungrouped items rendered last under "Other Items"
   with a grey left rail; empty state ("This catalog has no items yet.") shown when `has_items` is
   false
-- **List view:** per section; Name (linked), Kind badge, Description (truncated 120 chars)
+- **List view:** per section (`partials/browse-list-table.html`); Name (linked), Kind badge,
+  Type, Status (curation stage badge), Public (Approved Public or "–"), Description. Status
+  and Public are hidden from anonymous visitors. Fixed column widths; every cell is one line
+  truncated with an ellipsis, full text in its tooltip
 - **Grid view:** per item: avatar, name (linked), kind badge, description snippet (truncated 100 chars)
 - **Item links:** `mycatalog_model_detail` and `mycatalog_dataset_detail` (both take the `CatalogItem` pk)
 - No editing, access management, or collaborator UI
@@ -446,7 +449,8 @@ Visible to users who can see the catalog via `get_visible_catalogs()`.
 Single-column layout of flat blocks (square corners, no shadows, no hover lift), each a heading
 followed directly by its own containers, with 3rem between blocks. Top to bottom: a header (name,
 Public/Private status pill, the description clamped to two lines, Browse / Examples / Actions
-buttons; Actions, Admin only, holds Make Private or Make Public and Delete Catalog); **Catalog
+buttons; Actions, Admin only, holds Change Visibility, which opens the same confirm modal as the
+Visibility row's button, and Delete Catalog); **Catalog
 Info**; the curation overview (ADR 0029 §9); Grouped Items; Ungrouped Items; Archived. Catalog Info
 holds Name and Description (editable inputs for Admin), Visibility (the current Public/Private
 status pill plus a one-line explanation; Admin gets a "Make Private" or "Make Public" button),

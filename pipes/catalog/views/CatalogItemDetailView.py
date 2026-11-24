@@ -8,6 +8,7 @@ from pipes.catalog.helpers.item_access import describe_item_access
 from pipes.catalog.helpers.lifecycle import (
     blocked_actions, guidance_step_key, master_changed, stepper_steps, whats_next,
 )
+from pipes.catalog.helpers.metadata_diff import metadata_changes
 from pipes.catalog.helpers.metadata_submission import no_schema_message
 from pipes.catalog.helpers.visibility import (
     archived_items, can_see_pending, is_catalog_admin, status_visible_items,
@@ -30,18 +31,14 @@ MASTER_URL_NAMES = {
 }
 
 
-def _master_diff(item, copy_metadata):
-    """Top-level fields whose value differs between the master's current
-    metadata and the copy under review."""
+def _master_diff(item, copy_metadata, schema_class):
+    """Every leaf field whose value differs between the copy under review
+    (`before`) and the master's current metadata (`after`), as
+    helpers/metadata_diff.py:metadata_changes reports it. A key stored as null
+    on one side and missing on the other is no difference."""
     version = item.entity.current_version
     master = version.metadata if version is not None else {}
-    copy_metadata = copy_metadata or {}
-    diff = []
-    for field in sorted(set(master) | set(copy_metadata)):
-        if master.get(field) != copy_metadata.get(field):
-            diff.append({'field': field, 'catalog': copy_metadata.get(field),
-                         'master': master.get(field)})
-    return diff
+    return metadata_changes(copy_metadata, master, schema_class)
 
 
 def build_item_context(user, item, kind, form_metadata=None):
@@ -106,7 +103,11 @@ def build_item_context(user, item, kind, form_metadata=None):
         changed = master_changed(item)
         ctx['master_changed'] = changed
         ctx['master_diff'] = (
-            _master_diff(item, pending if pending is not None else live) if changed else [])
+            _master_diff(item, pending if pending is not None else live, schema_class)
+            if changed else [])
+    if see_pending and live is not None and pending is not None:
+        # Both versions exist: the page shows Changes / Pending / Curated tabs.
+        ctx['version_changes'] = metadata_changes(live, pending, schema_class)
     if can_curate and not item.archived and schema_class is None:
         # Curators would otherwise get no edit form and no reason why.
         ctx['schema_missing_message'] = no_schema_message(entity.family)
@@ -118,6 +119,10 @@ def build_item_context(user, item, kind, form_metadata=None):
         ctx['metadata_fields'] = form['fields']
         ctx['has_pending_form'] = bool(form['identity'] or form['fields'])
         ctx['pending_fingerprint'] = item.pending_fingerprint
+    if 'version_changes' in ctx:
+        # Open on the editable form while curating, else on what changed.
+        ctx['version_tab'] = (
+            'pending' if ctx.get('has_pending_form') or not ctx['version_changes'] else 'changes')
     if can_curate and item.has_pending:
         # Detects a concurrent edit of the pending copy's content (the source
         # fingerprint above only changes on pull-in).

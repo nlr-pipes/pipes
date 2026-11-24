@@ -72,7 +72,7 @@ pipes/
 │   │   └── urls.py             # HTTP URL patterns
 │   ├── catalog/                # Catalog/CatalogGroup/CatalogUngroupedScope/CatalogItem models (one CatalogItem per catalog+entity, with live/pending metadata); visibility, curation lifecycle, collaborator mgmt; per-catalog Examples browser (see ADRs 0012, 0016, 0019-0029)
 │   │   ├── apis/               # Read-only catalog REST endpoints (ADR 0019)
-│   │   ├── helpers/            # visibility.py, lifecycle.py, item_access.py, fingerprint.py, metadata_submission.py, list_entries.py, utils.py, notify.py, public_approval_email.py, config_intake.py — see §8
+│   │   ├── helpers/            # visibility.py, lifecycle.py, item_access.py, fingerprint.py, metadata_diff.py, metadata_submission.py, list_entries.py, utils.py, notify.py, public_approval_email.py, config_intake.py — see §8
 │   │   ├── migrations/helpers/ # per_catalog_items.py — one-time split used by migration 0003
 │   │   ├── views/              # Catalog*/CatalogItemDetailView, CatalogItemActionView, CatalogItemAddView/RemoveView/RestoreView, CatalogMaster{Detail,Edit,Delete}View, CatalogLegacyRedirectView, list/browse/examples/manage views
 │   │   └── serializers.py      # DRF serializers for catalog API

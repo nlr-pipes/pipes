@@ -103,7 +103,7 @@ class CuratorAndAdminTests(CatalogItemDetailBase):
         self.assertTrue(ctx['master_changed'])
         self.assertEqual(
             ctx['master_diff'],
-            [{'field': 'description', 'catalog': 'desc', 'master': 'master-new-desc'}])
+            [{'label': 'Description', 'before': 'desc', 'after': 'master-new-desc'}])
         # Curation Required: the pending copy is read only until curation starts.
         self.assertNotIn('identity_fields', ctx)
         self.assertContains(resp, 'id="pending-read-only-note"')
@@ -196,11 +196,66 @@ class CuratorAndAdminTests(CatalogItemDetailBase):
         self.assertContains(resp, 'PENDING-OTHER-VALUE')
         self.assertContains(resp, 'LIVE-DESC-TEXT')
         self.assertContains(resp, 'PENDING-DESC-TEXT')
-        self.assertContains(resp, 'col-md-6', count=2)
         self.assertContains(resp, '<h5 class="catalog-item-section-head"><i class="fa-solid fa-table-list me-1" aria-hidden="true"></i>Metadata</h5>')
-        self.assertContains(resp, 'Curated version <span class="text-muted fw-normal small">(what viewers see)</span>')
-        self.assertContains(resp, 'Pending version <span class="text-muted fw-normal small">(under review')
+        # Full-width tabs, not two half-width columns.
+        self.assertNotContains(resp, 'col-md-6')
+        html = resp.content.decode()
+        tabs = html[html.index('id="version-tabs"'):html.index('</ul>', html.index('id="version-tabs"'))]
+        self.assertLess(tabs.index('id="version-tab-curated"'), tabs.index('id="version-tab-pending"'))
+        self.assertLess(tabs.index('id="version-tab-pending"'), tabs.index('id="version-tab-changes"'))
+        self.assertContains(resp, 'Under review, not visible to viewers.')
+        self.assertContains(resp, 'What viewers see.')
         self.assertNotContains(resp, '>Live</h6>')
+
+    def test_changes_tab_lists_differing_fields_and_opens_first(self):
+        live = dict(default_metadata('m1'), description='LIVE-DESC-TEXT',
+                    other={'k': 'LIVE-OTHER-VALUE', 'same': 'SAME-VALUE'})
+        pending = dict(live, description='PENDING-DESC-TEXT',
+                       other={'k': 'PENDING-OTHER-VALUE', 'same': 'SAME-VALUE'})
+        item = make_catalog_item(self.catalog, self.master, status=S.CURATION_REQUIRED,
+                                 live=live, pending=pending)
+        self.client.force_login(self.admin)
+        resp = self.client.get(url(item))
+        self.assertEqual(
+            [c['label'] for c in resp.context['version_changes']], ['Description', 'Other › K'])
+        self.assertEqual(resp.context['version_tab'], 'changes')
+        html = resp.content.decode()
+        table = html[html.index('id="version-changes-table"'):]
+        table = table[:table.index('</table>')]
+        self.assertIn('Other › K', table)
+        self.assertIn('LIVE-OTHER-VALUE', table)
+        self.assertIn('PENDING-OTHER-VALUE', table)
+        self.assertNotIn('SAME-VALUE', table)
+        self.assertIn('class="nav-link active" id="version-tab-changes"', html)
+
+    def test_pending_tab_opens_first_when_versions_match_or_while_editing(self):
+        live = dict(default_metadata('m1'), description='SAME')
+        item = make_catalog_item(self.catalog, self.master, status=S.CURATION_REQUIRED,
+                                 live=live, pending=dict(live))
+        self.client.force_login(self.admin)
+        resp = self.client.get(url(item))
+        self.assertEqual(resp.context['version_changes'], [])
+        self.assertEqual(resp.context['version_tab'], 'pending')
+        self.assertContains(resp, 'id="version-changes-none"')
+        item.pending_metadata = dict(live, description='EDITED')
+        item.status = S.IN_CURATION
+        item.save(update_fields=['pending_metadata', 'status'])
+        resp = self.client.get(url(item))
+        self.assertTrue(resp.context['has_pending_form'])
+        self.assertEqual(resp.context['version_tab'], 'pending')
+        self.assertContains(resp, 'id="curation-form"')
+
+    def test_viewer_without_pending_access_gets_no_tabs(self):
+        live = dict(default_metadata('m1'), description='LIVE-DESC-TEXT')
+        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED,
+                                 live=live, pending=dict(live, description='PENDING-SECRET'))
+        viewer = make_user('tabviewer')
+        bind(viewer, self.catalog, 'Viewer')
+        self.client.force_login(viewer)
+        resp = self.client.get(url(item))
+        self.assertNotIn('version_changes', resp.context)
+        self.assertNotContains(resp, 'id="version-tabs"')
+        self.assertNotContains(resp, 'PENDING-SECRET')
 
     def test_pending_only_label_joins_metadata_title(self):
         item = make_catalog_item(self.catalog, self.master, status=S.IN_CURATION, live=None,
@@ -480,7 +535,9 @@ class CurationPanelAndAccessTests(CatalogItemDetailBase):
         card = html[html.index('id="curation-public-approval"'):]
         self.assertIn('Approved by', card)
         self.assertIn(self.admin.email, card)
-        self.assertIn('value="clear_public"', card)
+        # The card's button opens a confirm modal, which submits the action.
+        self.assertIn('data-bs-target="#clear-public-modal"', card)
+        self.assertIn('value="clear_public"', html)
 
     def test_access_card_lists_group_role_and_curation_ability(self):
         curator = make_user('accesscurator')
@@ -630,3 +687,31 @@ class ItemPageLayoutTests(CatalogItemDetailBase):
         html = self.html(viewer, item)
         self.assertIn('Not set', html)
         self.assertNotIn('id="version-name-form"', html)
+
+
+class MasterDiffTests(CatalogItemDetailBase):
+    """The master-changed notice's View diff lists only fields whose values differ."""
+
+    def test_null_versus_missing_keys_are_not_listed(self):
+        copy = dict(default_metadata('m1'), other={'k': 'v', 'misc': None},
+                    requirements={'spatial': [{'name': 'z', 'years': None}]})
+        master = dict(default_metadata('m1'), description='master-new-desc', other={'k': 'v'},
+                      requirements={'spatial': [{'name': 'z'}]})
+        item = make_catalog_item(self.catalog, self.master, pending=copy)
+        new_master_version(self.master, master)
+        self.client.force_login(self.admin)
+        resp = self.client.get(url(item))
+        self.assertTrue(resp.context['master_changed'])
+        self.assertEqual([c['label'] for c in resp.context['master_diff']], ['Description'])
+        self.assertRegex(resp.content.decode(), r'copy in\s+1 field\.')
+
+    def test_storage_only_difference_explains_itself(self):
+        copy = dict(default_metadata('m1'), other={'misc': None})
+        item = make_catalog_item(self.catalog, self.master, pending=copy)
+        new_master_version(self.master, dict(default_metadata('m1'), other={}))
+        self.client.force_login(self.admin)
+        resp = self.client.get(url(item))
+        self.assertTrue(resp.context['master_changed'])
+        self.assertEqual(resp.context['master_diff'], [])
+        self.assertContains(resp, 'No values differ from this catalog')
+        self.assertNotContains(resp, 'View diff')

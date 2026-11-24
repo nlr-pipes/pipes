@@ -1,7 +1,7 @@
 # ADR 0029 — Per-Catalog Item Versioning and a Visible Curation Workflow
 
 **Date:** 2026-11-20
-**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×2)
+**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×6)
 **Status:** Accepted. This ADR supersedes the parts of ADRs 0012, 0016, 0019, 0020, 0023, 0024,
 0025, 0026 and 0028 listed in §14. Those ADRs describe the current system or point here.
 
@@ -114,6 +114,15 @@ CatalogItem (A, X):   Curation Required ─▶ In Curation ─▶ Version Curate
 Invariant: `pending_metadata IS NULL ⇔ status = 'version_curated'`, and
 `status = 'version_curated' ⇒ live_metadata IS NOT NULL`.
 
+Pages never show `status` on its own. Two derived properties split it for display:
+`CatalogItem.display_status` is the status of the version viewers see (Version Curated
+whenever a live copy exists, else `status`), and `CatalogItem.pending_update_status` is the
+status of an update under review on top of a live copy (`status` when both copies exist, else
+`None`). Approved Public applies to the live copy, so it always sits next to `display_status`.
+An item with a curated, public version and a pending update at Curation Required reads
+"Version Curated · Approved Public" to viewers, and "Version Curated · Pending update ·
+Curation Required · Approved Public" on the Manage page and the item page.
+
 Allowed moves, all by a Curator at the item's scope (§7):
 
 | Move | Effect |
@@ -144,14 +153,18 @@ it is, its pending changes are discarded (§3), or a catalog Admin removes the i
   `dismissed_fingerprint`. The notice offers a field-by-field diff between the master and that
   copy. The notice is hidden for a retired master.
 - **Pull in** (Curator): replaces `pending_metadata` (creating it if absent) with a fresh copy of
-  the master, sets status Curation Required, and clears `dismissed_fingerprint`. If a pending
-  copy exists, the confirm dialog warns that curator edits made to it will be lost and shows
-  the diff of what will be replaced. The live copy keeps serving viewers throughout.
+  the master, sets status Curation Required, and clears `dismissed_fingerprint`. The Pull in
+  master button opens a confirm modal (`#pull-in-modal`) that states the item goes to
+  Curation Required and, when a live copy exists, that it keeps serving viewers until a new
+  version is curated. If a pending copy exists, the modal warns that curator edits made to it
+  will be lost; the notice's View diff shows what will be replaced. The live copy keeps
+  serving viewers throughout.
 - **Discard pending changes** (Curator): offered only when a live copy exists. It clears the
   pending copy, sets status Version Curated, and records the discarded copy's source
   fingerprint in `dismissed_fingerprint`, so the notice stays hidden until the master changes
-  again. A note is required. When no live copy exists, discard isn't offered, and removal goes
-  through §5 instead.
+  again. A note is required: an empty note is flagged under the field, and a filled one opens a
+  confirm modal (`#discard-pending-modal`) that warns the pending version and its edits are
+  lost. When no live copy exists, discard isn't offered, and removal goes through §5 instead.
 
 ### 4. Who edits what
 
@@ -268,6 +281,11 @@ Visibility is expressed as explicit live/pending/archived conditions on `Catalog
 
 ### 9. Pages and URLs
 
+Every confirmation on the catalog pages is a centered Bootstrap modal
+(`modal-dialog-centered`): a question, a short list of consequences, Cancel and the action
+button, which submits the form. No catalog page asks through the browser's `confirm()`, and
+form errors show inline under the field rather than in an `alert()`.
+
 **Master page**: `/catalog/models/master/<entity_pk>/` and
 `/catalog/datasets/master/<entity_pk>/`.
 - The header shows the title, the master's version number ("Master version v<N>", from the
@@ -295,16 +313,22 @@ The header shows the title, then, in a row on the same column grid as the conten
 spans exactly the left column), the item's description (the curated version's, or the pending
 version's when nothing is curated yet) and one borderless **item summary** line
 (`partials/catalog-item-meta-strip.html`, a `<dl>` of labelled facts with no boxes or grid):
-in this order: Version, Catalog with its section, Status (curation status plus Archived /
-Master retired badges), and Public ("Not approved", or "Approved Public by <name> on <date>"). A viewer who can
+in this order: Version, Catalog with its section, Status (`display_status`, then "Pending
+update · <status>" when `pending_update_status` is set, then Archived / Master retired badges), and Public ("Not approved", or "Approved Public by <name> on <date>"). A viewer who can
 curate edits the version name inline (`set_version_name` action). The logged-in page has no
 separate publication-status strip. On the right sit **Go back** and an **Actions** menu
 with View master version (for `Entity`-bound viewers), and Remove from catalog or Restore to
 catalog (catalog Admins). The main column holds the item's metadata under a **Metadata**
 heading, with Team, Authors & Contacts directly under the heading and above the metadata
-tables or form. When both copies exist they sit side by side as
-"Curated version (what viewers see)" and "Pending version (under review, not visible to
-viewers)". The **Metadata** title is a header bar with the same background, border, padding and type as
+tables or form. When both copies exist (and the viewer passes `can_see_pending`), they sit
+in full-width tabs (`partials/catalog-item-version-tabs.html`): **Curated version** ("What
+viewers see."), **Pending version** ("Under review, not visible to viewers.") and **Changes
+(N)**. Changes is a Field / Curated / Pending table of every leaf field that differs
+(`helpers/metadata_diff.py:metadata_changes`, nested sections walked down to the changed
+field, e.g. "Requirements › Environment › Packages", in the schema's declaration order). The
+page opens on Pending while the curator has the edit form (In Curation) or when nothing
+differs, and on Changes otherwise. The pending form stays in the page on every tab, so the
+Curation card's buttons that submit it keep working. The **Metadata** title is a header bar with the same background, border, padding and type as
 the right column's card headers, so it lines up with "Your access" on the same row; a wide
 gap separates it from the header above. When only the pending copy exists, its label joins
 that bar as "Metadata – Pending version (under review, not visible to viewers)" with no second
@@ -345,7 +369,9 @@ and the Approved Public card.
   public" confirm modal, once the version is curated. Before that the button is disabled with
   "Available after the version is curated". Once approved, the card offers Clear Approved
   Public, folded behind a collapsed "Clear Approved Public" line that opens to a one-line
-  explanation and a red outline button with an eye-slash icon.
+  explanation and a red outline button with an eye-slash icon, which opens a confirm modal
+  (`#clear-public-modal`) stating the public loses access right away, logged-in catalog
+  viewers keep it, and making it public again needs a new approval.
 - **What's next** sits in the step it belongs to: the current step, or the Public approval
   card once the version is curated (`lifecycle.guidance_step_key`). It states the next move
   in one line, then lists the steps to take, based on the viewer's role:
@@ -362,8 +388,12 @@ and the Approved Public card.
   lack are not listed). With none, the card says the viewer can view the item and that curating
   or editing needs a role on the catalog, its section or the master. A superuser is labelled as
   able to do everything.
-- **Live** and **Pending** shown side by side when both exist, plus the "master changed"
-  notice with View diff and Pull in.
+- **Curated**, **Pending** and **Changes** tabs when both copies exist, plus the "master
+  changed" notice with View diff and Pull in. View diff lists the leaf fields whose values
+  differ between this catalog's copy and the master (`metadata_changes`, the same diff as the
+  Changes tab), so a key stored as null on one side and missing on the other is not listed.
+  When the fingerprints differ but no value does, the notice says only how empty fields are
+  stored changed, and that pulling in is safe.
 - For Curators: one form for editing the pending copy, ending with the history note and Save
   changes. For catalog Admins: Remove from catalog / Restore in the Actions menu.
 - **History** tab (§6) in the Curation card, shown only to viewers who pass `can_see_pending`.
@@ -383,10 +413,16 @@ copy of the same entity, even when the shared pk moved to another catalog.
 Catalog Info card and above the section grids, with counts for Curation Required, In Curation, Version Curated (of which Approved Public),
 and Archived, plus a "N items have master changes waiting" line.
 - Each count is a filter for the section grids below.
-- Counts respect §8 for the viewer.
+- Counts respect §8 for the viewer. An item counts under every stage in
+  `{display_status, pending_update_status}`, so an item with a curated version and a pending
+  update counts under Version Curated and under its pending stage, and both filters show it.
 - A section filter is included.
-- Item cards show their stage badge above Approved Public (or "–"), in the Browse badge
-  style, plus "pending update" and "master changed" markers.
+- Item cards stack, in the Browse badge style: `display_status`, then "Pending update ·
+  <status>" when `pending_update_status` is set, then Approved Public (or "–"). "Master
+  changed", Archived and Master retired markers sit on a row below.
+- Browse and Manage list each section's items in the same order
+  (`helpers/utils.py:item_sort_key`: the live copy's display name, else the entity name, then
+  pk). Archived items use the same order.
 - The add-item picker lists masters per §7.
 
 **Models / Datasets lists** (`/catalog/models/`, `/catalog/datasets/`):
@@ -410,6 +446,11 @@ One exception on Browse: a status-only card shows the description from `pending_
 viewer who may see that item's pending content (the item's Curators, catalog Admins,
 superusers), resolved for the whole page by `visibility.pending_visibility`. Everyone else sees
 the card as status only. Names, types, facets and search on Browse stay live-only.
+
+Browse cards and list rows, and the per-catalog status chips on the Models / Datasets lists
+and the master page, show `display_status` (§2) and Approved Public, never the status of a
+pending update: a curated version reads Version Curated while an update to it is under
+review. The chips mark such an update with "Update pending".
 
 ### 11. REST API (ADR 0019)
 

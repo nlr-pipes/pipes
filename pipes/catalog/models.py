@@ -104,6 +104,21 @@ class CatalogItem(models.Model):
     def has_pending(self):
         return self.pending_metadata is not None
 
+    # `status` is the curation state of the copy under review: the pending copy
+    # when there is one, else the live copy (always Version Curated). The two
+    # properties below split it for display (ADR 0029 §2).
+
+    @property
+    def display_status(self):
+        """Status of the version viewers see: Version Curated while a live copy
+        exists, even while an update to it is under review."""
+        return CatalogItemStatus.VERSION_CURATED if self.has_live else self.status
+
+    @property
+    def pending_update_status(self):
+        """Status of an update under review on top of a live copy, else None."""
+        return self.status if self.has_live and self.has_pending else None
+
     def clean(self):
         super().clean()
         if self.group_id and self.group.catalog_id != self.catalog_id:

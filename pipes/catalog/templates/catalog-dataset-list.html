@@ -26,7 +26,7 @@
 <div class="container-fluid">
   <div class="m-3">
 
-    <div class="d-flex align-items-center gap-3 mb-3 flex-wrap">
+    <div class="d-flex align-items-center gap-3 mb-3 flex-wrap catalog-toolbar">
       <div class="me-auto">
         <h1 class="h3 mb-1 fw-bold">{{ kind_labels.catalog_dataset|default:"Datasets" }}</h1>
         <p class="text-muted small mb-0">
@@ -44,31 +44,31 @@
         <input type="hidden" name="view" value="{{ view_mode }}">
         <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
           <input type="text" name="q" class="form-control" placeholder="Search name, format, description, metadata…" value="{{ q }}">
-          <button class="btn" style="border-color:#ced4da;background-color:#fff;" type="submit">
-            <i class="fa-solid fa-magnifying-glass text-muted"></i>
+          <button class="btn catalog-btn-secondary" type="submit" title="Search" aria-label="Search">
+            <i class="fa-solid fa-magnifying-glass"></i>
           </button>
           {% if q %}
-            <a href="{% url 'mycatalog_dataset_list' %}?{% if active_format %}format={{ active_format|urlencode }}&{% endif %}view={{ view_mode }}" class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
+            <a href="{% url 'mycatalog_dataset_list' %}?{% if active_format %}format={{ active_format|urlencode }}&{% endif %}view={{ view_mode }}" class="btn catalog-btn-secondary">Clear</a>
           {% endif %}
         </div>
       </form>
       {% endif %}
       <div class="d-flex align-items-center gap-2">
-        <div class="btn-group btn-group-sm" role="group" aria-label="View mode">
+        <div class="btn-group" role="group" aria-label="View mode">
           <a href="?{% if active_format %}format={{ active_format|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}view=list"
-             class="btn {% if view_mode == 'list' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+             class="btn catalog-btn-secondary{% if view_mode == 'list' %} active{% endif %}"
              title="List view">
             <i class="fa-solid fa-list"></i>
           </a>
           <a href="?{% if active_format %}format={{ active_format|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}view=grid"
-             class="btn {% if view_mode == 'grid' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+             class="btn catalog-btn-secondary{% if view_mode == 'grid' %} active{% endif %}"
              title="Grid view">
             <i class="fa-solid fa-table-cells"></i>
           </a>
         </div>
         <a href="{% url 'mycatalog_dataset_config_record_create' %}?kind=catalog_dataset"
-           class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
-          <i class="fa-solid fa-plus me-1"></i>{{ kind_labels_singular.catalog_dataset|default:"Dataset" }} Config
+           class="btn catalog-btn-primary">
+          <i class="fa-solid fa-plus"></i>{{ kind_labels_singular.catalog_dataset|default:"Dataset" }} Config
         </a>
       </div>
     </div>

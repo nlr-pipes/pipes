@@ -8,6 +8,7 @@ from pipes.catalog.helpers.visibility import pending_visibility, status_visible_
 from pipes.catalog.models import CatalogGroup
 from pipes.catalog.helpers.utils import (
     get_visible_catalogs,
+    item_sort_key,
     user_can_curate,
     user_can_curate_any_scope,
 )
@@ -48,7 +49,7 @@ class CatalogBrowseView(View):
                 row.card_description = (row.pending_metadata or {}).get('description')
             else:
                 row.card_description = row.meta.get('description')
-        rows.sort(key=lambda r: (r.display_name or '').lower())
+        rows.sort(key=item_sort_key)
 
         rows_by_group = {}
         for row in rows:

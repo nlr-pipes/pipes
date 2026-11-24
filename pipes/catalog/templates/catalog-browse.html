@@ -49,29 +49,29 @@
           <span class="badge bg-secondary flex-shrink-0" style="font-size:0.7rem;">Private</span>
         {% endif %}
       </div>
-      <div class="d-flex align-items-center gap-2 flex-wrap" style="flex:0 0 auto;">
+      <div class="d-flex align-items-center gap-2 flex-wrap catalog-toolbar" style="flex:0 0 auto;">
       {% if has_items or q or has_active_filters %}
       <form method="get">
         <input type="hidden" name="view" value="{{ view_mode }}">
         <div class="d-flex align-items-center gap-2">
           <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
             <input type="text" name="q" class="form-control" placeholder="Search name, description, metadata…" value="{{ q }}">
-            <button class="btn" style="border-color:#ced4da;background-color:#fff;" type="submit">
-              <i class="fa-solid fa-magnifying-glass text-muted"></i>
+            <button class="btn catalog-btn-secondary" type="submit" title="Search" aria-label="Search">
+              <i class="fa-solid fa-magnifying-glass"></i>
             </button>
             {% if q %}
-              <a href="?{{ clear_filters_qs }}" class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
+              <a href="?{{ clear_filters_qs }}" class="btn catalog-btn-secondary">Clear</a>
             {% endif %}
           </div>
 
           {# Filters dropdown #}
           <div class="dropdown">
-            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+            <button class="btn catalog-btn-secondary dropdown-toggle" type="button"
                     id="catalogFilterToggle" data-bs-toggle="dropdown" data-bs-auto-close="outside"
                     aria-expanded="false">
-              <i class="fa-solid fa-filter me-1"></i>Filters
+              <i class="fa-solid fa-filter"></i>Filters
               {% if has_active_filters %}
-                <span class="badge rounded-pill ms-1" style="background-color:#0079C2;">
+                <span class="badge" style="background-color:#0079C2;">
                   {{ active_filter_count }}
                 </span>
               {% endif %}
@@ -119,36 +119,36 @@
 
               <div class="d-flex justify-content-between align-items-center pt-1 border-top">
                 <a href="?{{ clear_filters_qs }}" class="small text-muted">Clear filters</a>
-                <button type="submit" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">Apply</button>
+                <button type="submit" class="btn catalog-btn-primary">Apply</button>
               </div>
             </div>
           </div>
         </div>
       </form>
       {% endif %}
-      <div class="btn-group btn-group-sm" role="group" aria-label="View mode">
+      <div class="btn-group" role="group" aria-label="View mode">
         <a href="?{{ list_qs }}"
-           class="btn {% if view_mode == 'list' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+           class="btn catalog-btn-secondary{% if view_mode == 'list' %} active{% endif %}"
            title="List view">
           <i class="fa-solid fa-list"></i>
         </a>
         <a href="?{{ grid_qs }}"
-           class="btn {% if view_mode == 'grid' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+           class="btn catalog-btn-secondary{% if view_mode == 'grid' %} active{% endif %}"
            title="Grid view">
           <i class="fa-solid fa-table-cells"></i>
         </a>
       </div>
       {% if is_admin %}
-      <a href="{% url 'catalog_detail' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
-        <i class="fa-solid fa-pen-to-square me-1 fa-sm"></i>Manage
+      <a href="{% url 'catalog_detail' catalog.pk %}" class="btn catalog-btn-primary">
+        <i class="fa-solid fa-pen-to-square"></i>Manage
       </a>
       {% elif is_curator %}
-      <a href="{% url 'catalog_detail' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
-        <i class="fa-solid fa-pen-to-square me-1 fa-sm"></i>Curate
+      <a href="{% url 'catalog_detail' catalog.pk %}" class="btn catalog-btn-primary">
+        <i class="fa-solid fa-pen-to-square"></i>Curate
       </a>
       {% endif %}
-      <a href="{% url 'catalog_examples' catalog.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
-        <i class="fa-solid fa-table-list me-1 fa-sm"></i>Examples
+      <a href="{% url 'catalog_examples' catalog.pk %}" class="btn catalog-btn-primary">
+        <i class="fa-solid fa-table-list"></i>Examples
       </a>
     </div>
     </div>
@@ -195,61 +195,7 @@
     <h6 class="fw-semibold mb-3" style="font-size:0.95rem;">{{ gd.group.name }}</h6>
 
     {% if view_mode == 'list' %}
-    <div class="table-responsive">
-      <table class="table table-sm k-table mb-0" style="font-size:0.85rem;width:100%;table-layout:fixed;">
-        <colgroup>
-          <col style="width:20%">
-          <col style="width:12%">
-          <col style="width:12%">
-          <col style="width:56%">
-        </colgroup>
-        <thead class="table-light">
-          <tr>
-            <th class="k-col-shrink">Name</th>
-            <th class="k-col-shrink">Kind</th>
-            <th class="k-col-shrink">Type</th>
-            <th>Description</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for item in gd.items %}
-          {% with meta=item.meta %}
-          {% with type_val=meta.type|default:"" %}
-          <tr>
-            <td class="k-col-shrink">
-              <div class="k-name-cell">
-                <a class="k-name-text" href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}">
-                  {{ item.display_name }}
-                </a>
-                {% if not is_public_view %}
-                  {% include "partials/browse-status-badges.html" with item=item %}
-                {% endif %}
-              </div>
-            </td>
-            <td class="k-col-shrink">
-              <span class="badge" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
-                {{ item|item_kind_label }}
-              </span>
-            </td>
-            <td class="k-col-shrink">
-              {% if type_val %}
-                <span class="catalog-type-badge
-                  {% if 'capacity' in type_val|lower %}badge-blue
-                  {% elif 'demand' in type_val|lower or 'load' in type_val|lower %}badge-green
-                  {% elif 'production' in type_val|lower or 'cost' in type_val|lower %}badge-orange
-                  {% else %}badge-gray{% endif %}">
-                  {{ type_val }}
-                </span>
-              {% else %}—{% endif %}
-            </td>
-            <td class="text-muted k-desc-cell" title="{{ item.card_description|to_display_text }}">{{ item.card_description|to_display_text|default:"—" }}</td>
-          </tr>
-          {% endwith %}
-          {% endwith %}
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+    {% include "partials/browse-list-table.html" with items=gd.items %}
     {% else %}
     <div class="catalog-card-grid">
       {% for item in gd.items %}
@@ -277,7 +223,7 @@
           {% endif %}
         </div>
         {% if item.card_description %}
-          <div class="catalog-card-description">{{ item.card_description|to_display_text|truncatechars:100 }}</div>
+          <div class="catalog-card-description">{{ item.card_description|to_display_text|truncatechars:200 }}</div>
         {% endif %}
         {% if not is_public_view %}
           <div class="catalog-card-status-divider">
@@ -301,61 +247,7 @@
     <h6 class="fw-semibold mb-3 text-muted" style="font-size:0.95rem;">Other Items</h6>
 
     {% if view_mode == 'list' %}
-    <div class="table-responsive">
-      <table class="table table-sm k-table mb-0" style="font-size:0.85rem;width:100%;table-layout:fixed;">
-        <colgroup>
-          <col style="width:20%">
-          <col style="width:12%">
-          <col style="width:12%">
-          <col style="width:56%">
-        </colgroup>
-        <thead class="table-light">
-          <tr>
-            <th class="k-col-shrink">Name</th>
-            <th class="k-col-shrink">Kind</th>
-            <th class="k-col-shrink">Type</th>
-            <th>Description</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for item in ungrouped_items %}
-          {% with meta=item.meta %}
-          {% with type_val=meta.type|default:"" %}
-          <tr>
-            <td class="k-col-shrink">
-              <div class="k-name-cell">
-                <a class="k-name-text" href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}">
-                  {{ item.display_name }}
-                </a>
-                {% if not is_public_view %}
-                  {% include "partials/browse-status-badges.html" with item=item %}
-                {% endif %}
-              </div>
-            </td>
-            <td class="k-col-shrink">
-              <span class="badge" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">
-                {{ item|item_kind_label }}
-              </span>
-            </td>
-            <td class="k-col-shrink">
-              {% if type_val %}
-                <span class="catalog-type-badge
-                  {% if 'capacity' in type_val|lower %}badge-blue
-                  {% elif 'demand' in type_val|lower or 'load' in type_val|lower %}badge-green
-                  {% elif 'production' in type_val|lower or 'cost' in type_val|lower %}badge-orange
-                  {% else %}badge-gray{% endif %}">
-                  {{ type_val }}
-                </span>
-              {% else %}—{% endif %}
-            </td>
-            <td class="text-muted k-desc-cell" title="{{ item.card_description|to_display_text }}">{{ item.card_description|to_display_text|default:"—" }}</td>
-          </tr>
-          {% endwith %}
-          {% endwith %}
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+    {% include "partials/browse-list-table.html" with items=ungrouped_items %}
     {% else %}
     <div class="catalog-card-grid">
       {% for item in ungrouped_items %}
@@ -383,7 +275,7 @@
           {% endif %}
         </div>
         {% if item.card_description %}
-          <div class="catalog-card-description">{{ item.card_description|to_display_text|truncatechars:100 }}</div>
+          <div class="catalog-card-description">{{ item.card_description|to_display_text|truncatechars:200 }}</div>
         {% endif %}
         {% if not is_public_view %}
           <div class="catalog-card-status-divider">

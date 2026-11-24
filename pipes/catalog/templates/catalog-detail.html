@@ -43,25 +43,24 @@
         <p class="text-muted small mb-0 catalog-manage-description" title="{{ catalog.description }}">{{ catalog.description }}</p>
       {% endif %}
     </div>
-    <div class="d-flex align-items-start gap-2 flex-shrink-0">
-      <a href="{% url 'catalog_browse' catalog.pk %}" class="btn btn-sm text-nowrap" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
-        <i class="fa-solid fa-eye me-1 fa-sm"></i>Browse
+    <div class="d-flex align-items-start gap-2 flex-shrink-0 catalog-toolbar">
+      <a href="{% url 'catalog_browse' catalog.pk %}" class="btn catalog-btn-primary">
+        <i class="fa-solid fa-eye"></i>Browse
       </a>
-      <a href="{% url 'catalog_examples' catalog.pk %}" class="btn btn-sm text-nowrap" style="background-color:#0079C2;color:#fff;font-size:0.82rem;">
-        <i class="fa-solid fa-table-list me-1 fa-sm"></i>Examples
+      <a href="{% url 'catalog_examples' catalog.pk %}" class="btn catalog-btn-primary">
+        <i class="fa-solid fa-table-list"></i>Examples
       </a>
       {% if is_admin %}
       <div class="dropdown">
-        <button class="btn btn-sm dropdown-toggle text-nowrap" type="button"
-                style="background-color:#0079C2;color:#fff;"
+        <button class="btn catalog-btn-primary dropdown-toggle" type="button"
                 data-bs-toggle="dropdown" aria-expanded="false">
-          <i class="fa-solid fa-gear me-1 fa-sm"></i>Actions
+          <i class="fa-solid fa-gear"></i>Actions
         </button>
         <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:200px;font-size:0.82rem;">
           <li>
             <a class="dropdown-item py-1" href="#"
                data-bs-toggle="modal" data-bs-target="#catalogVisibilityModal">
-              <i class="fa-solid {% if catalog.is_public %}fa-lock{% else %}fa-globe{% endif %} me-2 fa-sm"></i>{% if catalog.is_public %}Make Private{% else %}Make Public{% endif %}
+              <i class="fa-solid fa-eye me-2 fa-sm"></i>Change Visibility
             </a>
           </li>
           <li><hr class="dropdown-divider my-1"></li>

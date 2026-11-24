@@ -450,10 +450,17 @@
     text-decoration: none;
 }
 
-/* Card grid */
+/* Card grid. One fixed card size on every page that shows item cards
+   (Browse, Manage, Models, Datasets): fixed-width columns instead of
+   stretched 1fr ones, so a card's size never depends on how wide the page's
+   container is. min(100%, ...) lets a card shrink on a phone-width screen. */
+:root {
+    --catalog-card-width: 18.5rem;
+    --catalog-card-min-height: 19.5rem;
+}
 .catalog-card-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--catalog-card-width)), var(--catalog-card-width)));
     grid-auto-rows: 1fr;
     gap: 1.25rem;
     align-content: start;
@@ -473,6 +480,9 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
     transition: transform 0.15s ease, box-shadow 0.15s ease;
     height: 100%;
+    min-height: var(--catalog-card-min-height);
+    min-width: 0;
+    overflow-wrap: anywhere; /* a long name or type wraps inside the card */
 }
 
 .catalog-model-card:hover {
@@ -507,7 +517,7 @@
     color: #6c757d;
     line-height: 1.5;
     display: -webkit-box;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
@@ -547,49 +557,49 @@
     z-index: 2;
 }
 
-/* Catalog browse list table: shrink-to-content columns, description fills remaining space */
-.k-col-shrink {
-    width: 1%;
-    white-space: nowrap;
+/* Browse list view (partials/browse-list-table.html): fixed column widths,
+   every cell one line with an ellipsis. Below the min-width the table scrolls
+   sideways inside .table-responsive instead of squeezing the columns. */
+.k-browse-table {
+    table-layout: fixed;
+    width: 100%;
+    min-width: 46rem;
+    font-size: 0.85rem;
 }
-
-.k-name-cell {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    min-width: 0;
-}
-
-.k-name-cell .k-name-text {
-    flex: 0 1 auto;
-    min-width: 0;
+.k-browse-table th,
+.k-browse-table td { vertical-align: middle; }
+.k-browse-col-name   { width: 20%; }
+.k-browse-col-kind   { width: 5.5rem; }
+.k-browse-col-type   { width: 13%; }
+.k-browse-col-status { width: 9.5rem; }
+.k-browse-col-public { width: 8.5rem; }
+.k-trunc {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-
-.k-name-cell .badge {
-    flex: 0 0 auto;
-}
-
-.k-desc-cell {
-    max-width: 0;
-    width: 100%;
+.k-trunc .catalog-type-badge {
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 /* Type badges */
+/* A long type wraps onto further lines rather than running past the card. */
 .catalog-type-badge {
     display: inline-block;
-    font-size: 0.7rem;
+    max-width: 100%;
+    font-size: 0.6rem;
     font-weight: 600;
-    padding: 0.2rem 0.5rem;
+    line-height: 1.3;
+    padding: 0.15rem 0.4rem;
     border-radius: 4px;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    white-space: nowrap;
+    letter-spacing: 0.03em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    vertical-align: middle;
 }
 
 .badge-blue   { background: #d0e9f7; color: #004f80; }
@@ -617,17 +627,104 @@
     background: #7DA544;
 }
 
-/* Entity info table (migrated from family.css) */
-.k-detail-table td {
+/* Entity info table (migrated from family.css). Fixed layout and wrapping
+   keep long values (package lists, URLs) and nested blocks inside the
+   table's own column instead of pushing it wider. */
+.k-detail-table {
+  table-layout: fixed;
+  width: 100%;
+}
+.k-detail-table td,
+.k-detail-table th {
   font-size: 0.875rem;
   vertical-align: middle;
   border-color: #dee2e6 !important;
+  overflow-wrap: anywhere;
 }
+.k-detail-table .nested-meta-block .flex-grow-1 { min-width: 0; }
+
+/* Item page: Changes / Pending version / Curated version tabs
+   (partials/catalog-item-version-tabs.html). */
+.catalog-version-tabs { margin-bottom: 0.75rem; }
+.catalog-version-tabs .nav-link {
+  border-radius: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #495057;
+}
+.catalog-version-tabs .nav-link.active { color: #0079C2; }
+.catalog-version-tab-count {
+  display: inline-block;
+  min-width: 1.4rem;
+  margin-left: 0.25rem;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.7rem;
+  line-height: 1.2;
+  text-align: center;
+  background: #e9ecef;
+  color: #495057;
+}
+.catalog-version-tabs .nav-link.active .catalog-version-tab-count { background: #0079C2; color: #fff; }
+.catalog-version-caption { font-size: 0.82rem; color: #6c757d; margin-bottom: 0.75rem; }
+.catalog-version-changes-field { width: 28%; }
+.catalog-version-changes th { font-size: 0.8rem; font-weight: 600; }
+.catalog-version-changes td { vertical-align: top; }
+.catalog-version-changes td.catalog-version-before { background: #fdf3f3; }
+.catalog-version-changes td.catalog-version-after { background: #f1f8ec; }
 
 .k-detail-table td.section-header {
   height: 6rem;
   vertical-align: bottom;
   padding-bottom: 0.5rem;
+}
+
+/* Page-header toolbar (Browse, Manage, Examples, Models, Datasets, master and
+   item pages): every button has one height, one font size and square corners.
+   catalog-btn-primary (blue) is for navigation and actions; catalog-btn-secondary
+   (white, grey border) is for utility controls: search, filters, view mode,
+   Go back. The radius variables reach the search input, badges and dropdown
+   menus inside the toolbar too. */
+.catalog-toolbar {
+    --bs-border-radius: 0;
+    --bs-border-radius-sm: 0;
+    --bs-border-radius-lg: 0;
+}
+.catalog-toolbar .btn {
+    height: 2rem;
+    padding: 0 0.75rem;
+    font-size: 0.82rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+}
+.catalog-toolbar .btn > i { font-size: 0.875em; }
+.catalog-toolbar .form-control { height: 2rem; font-size: 0.82rem; }
+.catalog-btn-primary {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: #0079C2;
+    --bs-btn-border-color: #0079C2;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #005f99;
+    --bs-btn-hover-border-color: #005f99;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #004f80;
+    --bs-btn-active-border-color: #004f80;
+    --bs-btn-focus-shadow-rgb: 0, 121, 194;
+}
+.catalog-btn-secondary {
+    --bs-btn-color: #495057;
+    --bs-btn-bg: #fff;
+    --bs-btn-border-color: #ced4da;
+    --bs-btn-hover-color: #212529;
+    --bs-btn-hover-bg: #f1f3f5;
+    --bs-btn-hover-border-color: #adb5bd;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #495057;
+    --bs-btn-active-border-color: #495057;
+    --bs-btn-focus-shadow-rgb: 108, 117, 125;
 }
 
 .btn-pipes-blue { background-color:#0079C2;color:#fff;transition:background-color .15s ease,box-shadow .15s ease; }

@@ -14,14 +14,45 @@
   <div class="card border-0 shadow-sm mb-4" id="curation-live-actions">
     <div class="card-body">
       <label for="id_live_comment" class="form-label small mb-1">Why discard the pending changes?</label>
-      <textarea name="comment" id="id_live_comment" class="form-control form-control-sm mb-3" rows="2" maxlength="500"></textarea>
-      <button type="submit" name="action" value="discard" class="btn btn-sm btn-outline-danger"
-              onclick="var c = document.getElementById('id_live_comment'); if (!c.value.trim()) { c.focus(); alert('Add a note explaining why the pending changes are discarded.'); return false; } return confirm('Discard the pending changes?');">Discard pending changes</button>
+      <textarea name="comment" id="id_live_comment" class="form-control form-control-sm" rows="2" maxlength="500"
+                aria-describedby="id_live_comment_error"
+                oninput="if (this.value.trim()) this.classList.remove('is-invalid');"></textarea>
+      <div class="invalid-feedback" id="id_live_comment_error">Add a note explaining why the pending changes are discarded.</div>
+      <button type="button" class="btn btn-sm btn-outline-danger mt-3"
+              onclick="var c = document.getElementById('id_live_comment'); if (!c.value.trim()) { c.classList.add('is-invalid'); c.focus(); return; } bootstrap.Modal.getOrCreateInstance(document.getElementById('discard-pending-modal')).show();">Discard pending changes</button>
       <div class="small text-muted mt-2">Drops the pending version and keeps the curated version as it is.</div>
     </div>
   </div>
   {% endif %}
 </form>
+{% if item.has_live and item.has_pending %}
+<div class="modal fade" id="discard-pending-modal" tabindex="-1" aria-labelledby="discard-pending-modal-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold" id="discard-pending-modal-title">
+          <i class="fa-solid fa-trash-can me-2 text-danger"></i>Discard pending changes
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body small">
+        <p class="mb-2">Discard the pending version of <strong>{{ display_name }}</strong> in <strong>{{ catalog.name }}</strong>?</p>
+        <ul class="mb-0 ps-3">
+          <li class="text-danger">The pending version and any curator edits to it are lost.</li>
+          <li>The curated version stays as it is, and the item returns to <strong>Version Curated</strong>.</li>
+          <li>Your note is saved to the item's history.</li>
+        </ul>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" form="curation-live-form" name="action" value="discard" class="btn btn-danger btn-sm">
+          <i class="fa-solid fa-trash-can me-1"></i>Discard pending changes
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% if item.status == 'version_curated' and not item.approved_public %}
 <div class="modal fade" id="approve-public-modal" tabindex="-1" aria-labelledby="approve-public-modal-title" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
@@ -39,6 +70,34 @@
         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
         <button type="submit" form="curation-live-form" name="action" value="approve_public" class="btn btn-sm btn-public">
           <i class="fa-solid fa-globe me-1"></i>Approve Public
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% if item.approved_public %}
+<div class="modal fade" id="clear-public-modal" tabindex="-1" aria-labelledby="clear-public-modal-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold" id="clear-public-modal-title">
+          <i class="fa-solid fa-eye-slash me-2 text-danger"></i>Clear Approved Public
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body small">
+        <p class="mb-2">Clear Approved Public for <strong>{{ display_name }}</strong> in <strong>{{ catalog.name }}</strong>?</p>
+        <ul class="mb-0 ps-3">
+          <li>The public, including anonymous visitors, can no longer see this item, right away.</li>
+          <li>Logged-in catalog viewers still see the curated version.</li>
+          <li>Making it public again needs a new approval and agreement to the Publication Disclaimer.</li>
+        </ul>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" form="curation-live-form" name="action" value="clear_public" class="btn btn-danger btn-sm">
+          <i class="fa-solid fa-eye-slash me-1"></i>Clear Approved Public
         </button>
       </div>
     </div>

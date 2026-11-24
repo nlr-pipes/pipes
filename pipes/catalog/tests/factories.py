@@ -91,3 +91,59 @@ def make_catalog_item(catalog, entity, status='curation_required', live=None, pe
         pending_fingerprint=metadata_fingerprint(pending),
         status=status, approved_public=approved_public, archived=archived,
     )
+
+
+def rendered_form_data(html, form_id):
+    """The fields a browser would submit for `<form id=form_id>` in `html`, unchanged:
+    named inputs (checked checkboxes and radios only, no buttons), textareas and the
+    selected option of each select. Returns a QueryDict, so repeated names keep every
+    value. Lets a test prove that submitting a form as rendered changes nothing."""
+    from html.parser import HTMLParser
+
+    from django.http import QueryDict
+
+    class _Collector(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.pairs, self.inside, self.textarea, self.select = [], False, None, None
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == 'form':
+                self.inside = attrs.get('id') == form_id
+            if not self.inside or not attrs.get('name'):
+                if tag == 'option' and self.select is not None and 'selected' in attrs:
+                    self.select[1] = attrs.get('value', '')
+                return
+            kind = attrs.get('type', 'text')
+            if tag == 'input' and kind not in ('submit', 'button', 'reset', 'file'):
+                if kind in ('checkbox', 'radio') and 'checked' not in attrs:
+                    return
+                self.pairs.append((attrs['name'], attrs.get('value', 'on' if kind == 'checkbox' else '')))
+            elif tag == 'textarea':
+                self.textarea = [attrs['name'], '']
+            elif tag == 'select':
+                self.select = [attrs['name'], '']
+
+        def handle_data(self, data):
+            if self.textarea is not None:
+                self.textarea[1] += data
+
+        def handle_endtag(self, tag):
+            if tag == 'textarea' and self.textarea is not None:
+                name, value = self.textarea
+                # Browsers drop the one newline that may follow <textarea>.
+                self.pairs.append((name, value[1:] if value.startswith('\n') else value))
+                self.textarea = None
+            elif tag == 'select' and self.select is not None:
+                self.pairs.append(tuple(self.select))
+                self.select = None
+            elif tag == 'form':
+                self.inside = False
+
+    collector = _Collector()
+    collector.feed(html)
+    data = QueryDict(mutable=True)
+    for name, value in collector.pairs:
+        data.appendlist(name, value)
+    return data

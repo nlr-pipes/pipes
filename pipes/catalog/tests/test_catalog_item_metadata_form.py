@@ -13,6 +13,18 @@ from pipes.catalog.tests.factories import (
 S = CatalogItemStatus
 
 
+def ifac_maturity():
+    maturity = {k: True for k in [
+        'software_license', 'publication_history', 'external_validation_documented',
+        'application', 'external_validation_via_usage', 'input_output_interoperability',
+        'data_accessibility_public', 'data_accessibility_proprietary',
+        'secure_for_sensitive_data_handling', 'secure_independent_usage',
+        'usability_via_GUI', 'usability_via_CLI', 'accessible_for_external_users',
+        'support_available']}
+    maturity['workflow_integration_list'] = ['dsgrid']
+    return maturity
+
+
 class FormBase(TestCase):
     def setUp(self):
         from pipes.family.models import Family
@@ -158,14 +170,7 @@ class DefaultFamilyFormTests(FormBase):
 class IfacFormTests(FormBase):
     def setUp(self):
         super().setUp()
-        maturity = {k: True for k in [
-            'software_license', 'publication_history', 'external_validation_documented',
-            'application', 'external_validation_via_usage', 'input_output_interoperability',
-            'data_accessibility_public', 'data_accessibility_proprietary',
-            'secure_for_sensitive_data_handling', 'secure_independent_usage',
-            'usability_via_GUI', 'usability_via_CLI', 'accessible_for_external_users',
-            'support_available']}
-        maturity['workflow_integration_list'] = ['dsgrid']
+        maturity = ifac_maturity()
         self.teams = [{'organization': 'NLR', 'role': 'developer', 'contact': 'a@b.com'}]
         self.make_item('ifac_model', 'ifac', {
             'name': 'ifac_model', 'display_name': 'IFAC Model', 'type': 'Capacity Expansion',
@@ -349,3 +354,66 @@ class IfacFormTests(FormBase):
     def test_post_removes_list_group_row_nested_inside_a_group(self):
         self.save(self.base(**{'requirements.spatial.__present__': '1'}))
         self.assertEqual(self.pending()['requirements']['spatial'], [])
+
+
+class UnchangedSaveTests(FormBase):
+    """Submitting a metadata form exactly as rendered stores exactly what was there.
+
+    Ingestion stores the schema's full output, so an empty optional field is a key
+    holding null. The form rebuilds the metadata from the POST and used to drop those
+    keys, so a save with no edits changed the stored metadata, its fingerprint, and
+    flagged every catalog copy "master changed"."""
+
+    def setUp(self):
+        super().setUp()
+        from pipes.family.utils import get_catalog_schema_class
+        schema = get_catalog_schema_class('ifac', 'catalog_model')
+        self.metadata = schema(**{
+            'name': 'ifac_model', 'display_name': 'IFAC Model', 'type': 'Capacity Expansion',
+            'catalog_schema': 'ifac_catalog_model', 'schema_version': '1.0',
+            'description': ['Paragraph one.'], 'prime_organization': 'NLR',
+            'use_cases': ['planning'],
+            'maturity': ifac_maturity(),
+            'teams': [{'organization': 'NLR', 'role': 'developer', 'contact': 'a@b.com'}],
+            'expected_scenarios': [{'name': 's1', 'description': 'd'}],
+            'requirements': {
+                'spatial': [{'name': 'Zonal', 'extent': 'WECC', 'fidelity': 'balancing area'}],
+                'temporal': [{'name': 'Hourly', 'extent': 'year', 'resolution': 'hour'}]},
+            'authors': [{'first_name': 'A', 'last_name': 'Author', 'email': 'a@example.com',
+                         'organization': 'NLR'}],
+        }).model_dump(mode='json')
+        self.assertIsNone(self.metadata['expected_scenarios'][0]['years'])  # fixture sanity
+        self.make_item('ifac_model', 'ifac', self.metadata)
+
+    def test_unchanged_pending_form_save_keeps_metadata_identical(self):
+        from pipes.catalog.tests.factories import rendered_form_data
+        html = self.html()
+        data = rendered_form_data(html, 'curation-form')
+        self.assertIn('name', data)  # the form was found and harvested
+        data['action'] = 'save'
+        resp = self.client.post(reverse('catalog_item_action', kwargs={'pk': self.item.pk}), data)
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(self.pending(), self.metadata)
+
+    def test_unchanged_master_edit_save_keeps_metadata_and_flags_no_copy(self):
+        from pipes.catalog.helpers.lifecycle import master_changed
+        from pipes.catalog.tests.factories import rendered_form_data
+        edit_url = reverse('mycatalog_model_master_edit', kwargs={'entity_pk': self.item.entity_id})
+        self.client.force_login(self.admin)
+        data = rendered_form_data(self.client.get(edit_url).content.decode(), 'master-edit-form')
+        self.assertIn('name', data)
+        self.assertEqual(self.client.post(edit_url, data).status_code, 302)
+        version = self.item.entity.current_version
+        version.refresh_from_db()
+        self.assertEqual(version.metadata, self.metadata)
+        self.assertFalse(master_changed(CatalogItem.objects.get(pk=self.item.pk)))
+
+    def test_clearing_a_value_still_removes_it(self):
+        """Only keys that were already null come back; a value the curator clears goes."""
+        from pipes.catalog.tests.factories import rendered_form_data
+        data = rendered_form_data(self.html(), 'curation-form')
+        data['action'] = 'save'
+        data['prime_organization'] = ''
+        self.client.post(reverse('catalog_item_action', kwargs={'pk': self.item.pk}), data)
+        self.assertIn(self.pending().get('prime_organization'), (None, ''))
+        self.assertNotEqual(self.pending().get('prime_organization'), 'NLR')
