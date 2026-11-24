@@ -67,14 +67,6 @@ from pipes.family.helpers.schema_introspection import (
 # field descriptors to pull from.
 _IDENTITY_FIELDS = ('name', 'display_name')
 
-# Fields that must carry at least one entry on save, even though their schema
-# declaration itself has `default=[]` (so existing config files, example
-# data, and pre-existing DB records that never set the field stay valid to
-# ingest/re-validate). "Required" here is a form/save-time policy on top of
-# the schema, not a schema-level constraint — enforced in the edit/curate
-# views via `is_required_non_empty`/the save-time check, not by pydantic.
-REQUIRE_NON_EMPTY_FIELDS = frozenset({'authors'})
-
 # Placeholder a client-side "Add Row" button substitutes with the next row
 # index before cloning a blank row's markup into the live form.
 ROW_INDEX_PLACEHOLDER = '__INDEX__'
@@ -272,7 +264,7 @@ def build_metadata_form_fields(meta: dict, schema_class) -> dict:
     for field_name, field_info in schema_class.model_fields.items():
         value = meta.get(field_name)
         descriptor = _describe_field(field_name, field_info.annotation, value)
-        descriptor['required'] = field_info.is_required() or field_name in REQUIRE_NON_EMPTY_FIELDS
+        descriptor['required'] = field_info.is_required()
         if field_name in _IDENTITY_FIELDS:
             identity.append(descriptor)
         else:
@@ -474,17 +466,3 @@ def apply_metadata_form_submission(meta: dict, schema_class, post_data) -> dict:
         if changed:
             new_meta[name] = new_val
     return new_meta
-
-
-def validate_required_non_empty_fields(meta: dict, schema_class) -> list[str]:
-    """Return a human-readable error per `REQUIRE_NON_EMPTY_FIELDS` entry the
-    schema declares but `meta` has empty/missing — a save-time policy on top
-    of the schema (see `REQUIRE_NON_EMPTY_FIELDS`), checked by the edit/curate
-    views in addition to normal schema validation."""
-    errors = []
-    for field_name in REQUIRE_NON_EMPTY_FIELDS:
-        if field_name not in schema_class.model_fields:
-            continue
-        if not meta.get(field_name):
-            errors.append(f"Field '{field_name}' must have at least one entry.")
-    return errors

@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
-from pipes.catalog.helpers.visibility import status_visible_items
+from pipes.catalog.helpers.visibility import pending_visibility, status_visible_items
 from pipes.catalog.models import CatalogGroup
 from pipes.catalog.helpers.utils import (
     get_visible_catalogs,
@@ -32,18 +32,24 @@ class CatalogBrowseView(View):
 
         # Sections are built from this catalog's own CatalogItem rows (ADR 0029 §8, §10).
         # Rows without a live copy are visible to RBAC-bound viewers as status only: they
-        # render as status cards and never expose or match on metadata. Only live_metadata
-        # is ever read here, so pending content cannot reach the page or its search.
+        # render as status cards and never match on metadata. Names, types, facets and
+        # search read live_metadata only. The one exception is a status-only card's
+        # description, taken from the pending copy for viewers who may see pending content.
         rows = list(
             status_visible_items(request.user, catalog=catalog).select_related('entity')
         )
+        groups = list(CatalogGroup.objects.filter(catalog=catalog).order_by('order', 'name'))
+        sees_pending = pending_visibility(request.user, catalog, groups)
         for row in rows:
             row.meta = row.live_metadata or {}
             row.is_status_only = not row.has_live
             row.display_name = row.meta.get('display_name') or row.meta.get('name') or row.entity.name
+            if row.is_status_only and sees_pending(row):
+                row.card_description = (row.pending_metadata or {}).get('description')
+            else:
+                row.card_description = row.meta.get('description')
         rows.sort(key=lambda r: (r.display_name or '').lower())
 
-        groups = list(CatalogGroup.objects.filter(catalog=catalog).order_by('order', 'name'))
         rows_by_group = {}
         for row in rows:
             rows_by_group.setdefault(row.group_id, []).append(row)

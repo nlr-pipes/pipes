@@ -209,6 +209,57 @@ class CatalogBrowseStatusAndSearchTests(BrowseBase):
         self.assertNotContains(resp, 'OTHERPENDING')
 
 
+class CatalogBrowsePendingDescriptionTests(BrowseBase):
+    """Status-only cards show the pending description only to viewers allowed to see
+    pending content (the item's Curators, catalog Admins, superusers)."""
+
+    def test_catalog_admin_sees_pending_description_in_grid_and_list(self):
+        self.add('Pending', status='curation_required',
+                 pending=meta('Pending', description='PENDINGDESC'))
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(self.url), 'PENDINGDESC')
+        self.assertContains(self.client.get(self.url + '?view=list'), 'PENDINGDESC')
+
+    def test_superuser_sees_pending_description(self):
+        self.add('Pending', status='in_curation', pending=meta('Pending', description='PENDINGDESC'))
+        self.other.is_superuser = True
+        self.other.save(update_fields=['is_superuser'])
+        self.client.force_login(self.other)
+        self.assertContains(self.client.get(self.url), 'PENDINGDESC')
+
+    def test_group_curator_sees_own_group_pending_description_only(self):
+        other_group = make_group(self.catalog, 'Group2', order=2)
+        self.add('Own', status='curation_required', group=self.group,
+                 pending=meta('Own', description='OWNPENDING'))
+        self.add('Other', status='curation_required', group=other_group,
+                 pending=meta('Other', description='OTHERPENDING'))
+        self.add('Loose', status='curation_required', pending=meta('Loose', description='LOOSEPENDING'))
+        bind(self.other, self.group, 'Curator')
+        self.client.force_login(self.other)
+        resp = self.client.get(self.url)
+        self.assertContains(resp, 'OWNPENDING')
+        self.assertNotContains(resp, 'OTHERPENDING')
+        self.assertNotContains(resp, 'LOOSEPENDING')
+
+    def test_ungrouped_curator_sees_ungrouped_pending_description_only(self):
+        self.add('Grouped', status='curation_required', group=self.group,
+                 pending=meta('Grouped', description='GROUPEDPENDING'))
+        self.add('Loose', status='curation_required', pending=meta('Loose', description='LOOSEPENDING'))
+        bind(self.other, self.catalog.ungrouped_scope, 'Curator')
+        self.client.force_login(self.other)
+        resp = self.client.get(self.url)
+        self.assertContains(resp, 'LOOSEPENDING')
+        self.assertNotContains(resp, 'GROUPEDPENDING')
+
+    def test_live_item_shows_live_description_not_pending(self):
+        self.add('Item', status='in_curation', live=meta('Item', description='LIVEDESC'),
+                 pending=meta('Item', description='NEWPENDINGDESC'))
+        self.client.force_login(self.owner)
+        resp = self.client.get(self.url)
+        self.assertContains(resp, 'LIVEDESC')
+        self.assertNotContains(resp, 'NEWPENDINGDESC')
+
+
 class CatalogBrowseCardStatusLayoutTest(BrowseBase):
     """Status renders at the bottom of each card, below a divider."""
 

@@ -166,6 +166,25 @@ class FlowTests(ActionBase):
         self.master.current_version.refresh_from_db()
         self.assertEqual(self.master.current_version.metadata, master_before)
 
+    def test_save_with_no_authors_succeeds_for_model_and_dataset(self):
+        dataset_master = make_master('d1', kind='catalog_dataset', owner=self.admin)
+        cases = [
+            (self.master, 'mycatalog_model_detail', self.form),
+            (dataset_master, 'mycatalog_dataset_detail', lambda item, **o: {
+                'name': 'd1', 'catalog_schema': 'default_catalog_dataset',
+                'description': 'desc', 'version': '1.0.0', **o}),
+        ]
+        for master, detail_name, form in cases:
+            with self.subTest(kind=master.kind):
+                pending = {**master.current_version.metadata, 'authors': []}
+                item = make_catalog_item(self.catalog, master, S.IN_CURATION, pending=pending)
+                resp = self.post(item, 'save', **form(item, description='saved without authors'))
+                self.assertRedirects(resp, reverse(detail_name, kwargs={'pk': item.pk}),
+                                     fetch_redirect_response=False)
+                after = self.reload(item)
+                self.assertEqual(after.pending_metadata['description'], 'saved without authors')
+                self.assertEqual(after.pending_metadata['authors'], [])
+
     def test_save_before_curation_starts_is_refused(self):
         item = self.item()
         resp = self.post(item, 'save', **self.form(item, description='too early'))

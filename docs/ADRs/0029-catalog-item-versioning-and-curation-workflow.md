@@ -1,7 +1,7 @@
 # ADR 0029 — Per-Catalog Item Versioning and a Visible Curation Workflow
 
 **Date:** 2026-11-20
-**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24
+**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×2)
 **Status:** Accepted. This ADR supersedes the parts of ADRs 0012, 0016, 0019, 0020, 0023, 0024,
 0025, 0026 and 0028 listed in §14. Those ADRs describe the current system or point here.
 
@@ -405,6 +405,11 @@ Catalog Browse, the `/catalog/` landing page, the Examples browser (ADR 0028), t
 `search_catalog` tool and every `?q=` search read **`live_metadata` only** and apply §8.
 Status-only rows (no live copy) appear only where §8 allows, and never contribute metadata to
 search, Examples or the assistant.
+
+One exception on Browse: a status-only card shows the description from `pending_metadata` to a
+viewer who may see that item's pending content (the item's Curators, catalog Admins,
+superusers), resolved for the whole page by `visibility.pending_visibility`. Everyone else sees
+the card as status only. Names, types, facets and search on Browse stay live-only.
 
 ### 11. REST API (ADR 0019)
 

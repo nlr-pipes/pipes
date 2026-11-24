@@ -59,6 +59,20 @@ def can_see_pending(user, item):
     return user_can_curate_item(user, item) or is_catalog_admin(user, item.catalog)
 
 
+def pending_visibility(user, catalog, groups):
+    """`can_see_pending` for every item of one catalog, with a fixed number of
+    queries: returns a function of an item. `groups` are the catalog's CatalogGroups."""
+    if not _is_authenticated(user):
+        return lambda item: False
+    if is_catalog_admin(user, catalog) or user_can_curate(user, catalog):
+        return lambda item: True
+    curated_groups = {g.pk for g in groups if user_can_curate_group(user, g)}
+    curates_ungrouped = user_can_curate_ungrouped(user, catalog)
+    return lambda item: (
+        item.group_id in curated_groups if item.group_id is not None else curates_ungrouped
+    )
+
+
 def _scope(qs, kind, catalog):
     if kind is not None:
         qs = qs.filter(entity__kind=kind)
