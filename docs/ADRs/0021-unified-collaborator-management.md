@@ -1,7 +1,7 @@
 # ADR 0021 — Unified Collaborator Management for Catalog and CatalogGroup
 
 **Date:** 2026-10-31
-**Updated:** 2026-11-01, 2026-11-09, 2026-11-22, 2026-11-23
+**Updated:** 2026-11-01, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24
 **Status:** Accepted
 
 ---
@@ -222,19 +222,11 @@ bound resource as a clickable link to that resource's own page, alongside the ro
 that group's members hold there — directly answering "can I safely remove this" without
 guessing.
 
-### 8. Data migration: promote, then clean up, the "(Ungrouped)" groups only
+### 8. No data migration for dedicated curator groups
 
-A one-time `RunPython` migration (following this app's established convention —
-`pipes/catalog/migrations/0004_*.py`, `0005_*.py`) finds every `AccessGroup` whose name
-matches the historical `"Curators of {catalog} (Ungrouped)"` pattern, bound to a
-`Catalog` via `GroupResourceBinding`. For each, every member is granted Curator on that
-same catalog's catalog-wide dedicated group (reusing one if it already exists by its
-historical name, else creating one bound to the catalog) — then the now-empty
-"(Ungrouped)" group and its binding are deleted. No other existing group, binding, or
-membership is touched; the catalog-wide and per-`CatalogGroup` dedicated groups from
-before this ADR require no migration at all (§1).
-
----
+The deployed database predates the Curator role and never held dedicated curator groups
+(catalog-wide, per-`CatalogGroup`, or `"Curators of {catalog} (Ungrouped)"`), so nothing needs
+promoting or cleaning up. Curators are assigned through ordinary group bindings from the start.
 
 ## Consequences
 
@@ -278,7 +270,6 @@ before this ADR require no migration at all (§1).
 - `Entity`/`ConfigRecord` collaborator panels and the group role picker on
   `AccessGroupDetailView` are **untouched** — Curator remains visible and selectable
   there unconditionally, per §6.
-- New migration `pipes/catalog/migrations/0006_promote_ungrouped_curators.py`.
 - `sync_roles.py`'s `Curator` role description is updated to drop the
   "within catalogs they are explicitly assigned to curate [via a dedicated group]"
   framing tied to the removed mechanism.

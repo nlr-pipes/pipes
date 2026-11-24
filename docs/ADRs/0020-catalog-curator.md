@@ -1,7 +1,7 @@
 # ADR 0020 — Catalog Curator Role and Per-Catalog Curation
 
 **Date:** 2026-10-21
-**Updated:** 2026-10-21, 2026-10-30 (×2), 2026-10-31 (×2), 2026-11-01, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23
+**Updated:** 2026-10-21, 2026-10-30 (×2), 2026-10-31 (×2), 2026-11-01, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24
 **Status:** Accepted. The Curator role, the level ladder and the exact-match permission rule are current. Curator assignment follows ADR 0021 and ADR 0022; per-catalog status, visibility and the edit surfaces follow ADR 0029.
 
 ---
@@ -32,7 +32,7 @@ A `Curator` `AccessRole` sits between Editor and Admin in the shared ladder:
 
 Every call site that means "Admin" compares against level `5` (`min_level=5`,
 `role.level >= 5`, `role__level__gte=5`, and `user_level_in_group()`'s superuser shortcut).
-`sync_roles` seeds both rows, and `pipes/access/migrations/0002_curator_role.py` performs the same
+`sync_roles` seeds both rows, and `pipes/access/migrations/0002_curator_role_accessinvitation.py` performs the same
 change for databases where `sync_roles` has not been re-run. Call sites that resolve Admin by
 name are unaffected.
 

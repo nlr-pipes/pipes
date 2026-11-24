@@ -15,7 +15,7 @@ from pipes.catalog.helpers.metadata_submission import (
 )
 from pipes.catalog.helpers.public_approval_email import send_public_approval_email
 from pipes.catalog.helpers.visibility import user_can_curate_item
-from pipes.catalog.models import CatalogItem
+from pipes.catalog.models import CatalogItem, CatalogItemStatus
 from pipes.catalog.views.CatalogItemDetailView import build_item_context
 
 DETAIL_URL_NAMES = {
@@ -111,10 +111,10 @@ class CatalogItemActionView(LoginRequiredMixin, View):
 
             if action == 'save' and not fresh.has_pending:
                 raise TransitionError('There is no pending version to edit.')
-            if action == 'save' and fresh.status != CatalogItem.Status.IN_CURATION:
+            if action == 'save' and fresh.status != CatalogItemStatus.IN_CURATION:
                 raise TransitionError(lifecycle.START_FIRST_MESSAGE)
             if (action in FORM_ACTIONS and fresh.has_pending and not fresh.archived
-                    and fresh.status == CatalogItem.Status.IN_CURATION):
+                    and fresh.status == CatalogItemStatus.IN_CURATION):
                 new_metadata = self._validated_metadata(fresh, post)
                 lifecycle.update_pending_metadata(fresh, new_metadata, user, **kw)
 

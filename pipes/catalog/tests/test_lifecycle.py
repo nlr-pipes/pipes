@@ -5,12 +5,12 @@ from django.test import TestCase
 from pipes.catalog.helpers import lifecycle
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
 from pipes.catalog.helpers.lifecycle import TransitionError
-from pipes.catalog.models import CatalogItem
+from pipes.catalog.models import CatalogItem, CatalogItemStatus
 from pipes.catalog.tests.factories import (
     make_catalog, make_master, make_roles, make_user,
 )
 
-S = CatalogItem.Status
+S = CatalogItemStatus
 LINE_RE = re.compile(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2} · .+ · .+$')
 
 
@@ -437,21 +437,3 @@ class UpdatedAtTests(TestCase):
         before = item.updated_at
         item = lifecycle.set_version_name(item, owner, 'v2')
         self.assertGreater(item.updated_at, before)
-
-    def test_migration_backfill_uses_latest_known_timestamp(self):
-        import importlib
-        from datetime import timedelta
-        from django.apps import apps
-        from django.utils import timezone
-        from pipes.catalog.tests.factories import make_catalog, make_catalog_item, make_master, make_roles, make_user
-        backfill = importlib.import_module(
-            'pipes.catalog.migrations.0015_catalogitem_updated_at').backfill_updated_at
-        make_roles()
-        owner = make_user('backfill-owner')
-        item = make_catalog_item(make_catalog('BackfillCat', admin=owner), make_master('bf', owner=owner))
-        curated = item.created_at + timedelta(days=3)
-        CatalogItem.objects.filter(pk=item.pk).update(
-            curated_at=curated, updated_at=timezone.now() + timedelta(days=30))
-        backfill(apps, None)
-        item.refresh_from_db()
-        self.assertEqual(item.updated_at, curated)

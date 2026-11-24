@@ -5,6 +5,18 @@ from django.db import models
 from pipes.comments.models import Comment
 
 
+class CatalogItemStatus(models.TextChoices):
+    CURATION_REQUIRED = 'curation_required', 'Curation Required'
+    IN_CURATION = 'in_curation', 'In Curation'
+    VERSION_CURATED = 'version_curated', 'Version Curated'
+
+    @classmethod
+    def get_choices(cls):
+        # Passed to the field as a callable, so migrations store a reference to
+        # this method instead of the list: editing statuses needs no migration.
+        return cls.choices
+
+
 class CatalogItem(models.Model):
     """One master Entity as it appears in one Catalog (ADR 0029 §1).
 
@@ -41,11 +53,6 @@ class CatalogItem(models.Model):
     )
     published_at = models.DateTimeField(null=True, verbose_name='Published At')
 
-    class Status(models.TextChoices):
-        CURATION_REQUIRED = 'curation_required', 'Curation Required'
-        IN_CURATION = 'in_curation', 'In Curation'
-        VERSION_CURATED = 'version_curated', 'Version Curated'
-
     catalog = models.ForeignKey(
         'Catalog',
         on_delete=models.CASCADE,
@@ -66,8 +73,8 @@ class CatalogItem(models.Model):
     dismissed_fingerprint = models.CharField(max_length=64, blank=True, default='')
     status = models.CharField(
         max_length=20,
-        choices=Status.choices,
-        default=Status.CURATION_REQUIRED,
+        choices=CatalogItemStatus.get_choices,
+        default=CatalogItemStatus.CURATION_REQUIRED,
         verbose_name='Status',
     )
     # A curator-set name for this catalog's version of the item, e.g. "2026.1" (ADR 0029 §9).

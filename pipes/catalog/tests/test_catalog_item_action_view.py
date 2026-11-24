@@ -8,13 +8,13 @@ from django.urls import reverse
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership
 from pipes.catalog.helpers import lifecycle
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
-from pipes.catalog.models import CatalogItem
+from pipes.catalog.models import CatalogItem, CatalogItemStatus
 from pipes.catalog.tests.factories import (
     bind, default_metadata, make_catalog, make_catalog_item, make_group, make_master,
     make_roles, make_user,
 )
 
-S = CatalogItem.Status
+S = CatalogItemStatus
 
 
 def action_url(item):

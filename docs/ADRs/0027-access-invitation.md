@@ -1,7 +1,7 @@
 # ADR 0027 — Access Invitation
 
 **Date:** 2026-11-10
-**Updated:** 2026-11-10
+**Updated:** 2026-11-10, 2026-11-24
 **Status:** Accepted
 
 ---
@@ -41,7 +41,11 @@ email: `email` (always stored lowercased), optional `first_name`/
 `last_name`/`organization` (pre-fill hints, not authoritative — the invitee
 can change them during registration), optional `group` FK + `role` FK (a
 `group=None` invitation is a bare "come register for PIPES" invite, with no
-role), `status` (`pending`/`sent`/`accepted`/`expired`/`revoked`), `token`
+role), `status` (`pending`/`sent`/`accepted`/`expired`/`revoked`, defined by
+`InvitationStatus` (`models.TextChoices`) in `pipes/access/models.py`; the
+field takes the `InvitationStatus.get_choices` callable, so the migration
+stores a reference, not the list, and editing a status needs no migration),
+`token`
 (a random opaque string, `secrets.token_urlsafe`), `invited_by`,
 `created_at`/`sent_at`/`expires_at`/`accepted_at`.
 

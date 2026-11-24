@@ -1,7 +1,7 @@
 # ADR 0022 — Inline Per-Section Access Area on the Catalog Manage Page, and the Ungrouped Binding Scope
 
 **Date:** 2026-11-01
-**Updated:** 2026-11-01, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-11-23 (×2)
+**Updated:** 2026-11-01, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-11-23 (×2), 2026-11-24
 **Status:** Accepted
 
 ---
@@ -269,7 +269,7 @@ the pending content of an in-progress item (ADR 0029 §8). `ctx['is_admin']` sta
 
 ## Consequences
 
-- New model `CatalogUngroupedScope` (migration `0007_catalogungroupedscope.py`), a plain
+- New model `CatalogUngroupedScope` (created by catalog migration `0003_per_catalog_items`), a plain
   `OneToOneField` to `Catalog` with no other fields, created lazily via `get_or_create`
   from the four new access views only — never from `CatalogDetailView.get()`.
 - New permission check `pipes.catalog.helpers.utils.user_can_curate_ungrouped`; `user_can_curate_any_scope`

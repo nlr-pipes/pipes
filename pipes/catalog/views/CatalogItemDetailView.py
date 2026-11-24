@@ -13,7 +13,7 @@ from pipes.catalog.helpers.visibility import (
     archived_items, can_see_pending, is_catalog_admin, status_visible_items,
     user_can_curate_item, user_can_see_master,
 )
-from pipes.catalog.models import CatalogItem
+from pipes.catalog.models import CatalogItem, CatalogItemStatus
 from pipes.family.helpers.metadata_display import build_metadata_sections, build_team_contact_sections
 from pipes.family.helpers.metadata_form import build_metadata_form_fields
 from pipes.family.utils import get_catalog_schema_class, get_kind_label
@@ -111,7 +111,7 @@ def build_item_context(user, item, kind, form_metadata=None):
         # Curators would otherwise get no edit form and no reason why.
         ctx['schema_missing_message'] = no_schema_message(entity.family)
     if (can_curate and not item.archived and pending is not None and schema_class is not None
-            and item.status == CatalogItem.Status.IN_CURATION):
+            and item.status == CatalogItemStatus.IN_CURATION):
         form = build_metadata_form_fields(
             form_metadata if form_metadata is not None else pending, schema_class)
         ctx['identity_fields'] = form['identity']

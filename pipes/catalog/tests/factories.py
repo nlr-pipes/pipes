@@ -6,7 +6,7 @@ from pipes.access.models import (
     AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding,
 )
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
-from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
+from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem, CatalogItemStatus
 from pipes.domain.models import Entity, EntityVersion
 
 ROLE_LEVELS = {'Viewer': 1, 'Contributor': 2, 'Editor': 3, 'Curator': 4, 'Admin': 5}
@@ -80,7 +80,7 @@ def make_catalog_item(catalog, entity, status='curation_required', live=None, pe
     version = entity.current_version
     if live is None and pending is None:
         master = version.metadata if version else None
-        if status == CatalogItem.Status.VERSION_CURATED:
+        if status == CatalogItemStatus.VERSION_CURATED:
             live = master
         else:
             pending = master

@@ -4,7 +4,7 @@ from datetime import timedelta
 from django.contrib.auth.models import User
 from django.utils import timezone
 
-from pipes.access.models import AccessInvitation, GroupMembership
+from pipes.access.models import AccessInvitation, GroupMembership, InvitationStatus
 
 
 def create_or_update_invitation(email, *, group=None, role=None, invited_by, first_name='', last_name='', organization=''):
@@ -21,7 +21,7 @@ def create_or_update_invitation(email, *, group=None, role=None, invited_by, fir
         return None, 'A role must be selected when inviting to a group.'
 
     existing = AccessInvitation.objects.filter(
-        email__iexact=email, group=group, status__in=[AccessInvitation.PENDING, AccessInvitation.SENT],
+        email__iexact=email, group=group, status__in=[InvitationStatus.PENDING, InvitationStatus.SENT],
     ).first()
 
     if existing:
@@ -41,15 +41,15 @@ def create_or_update_invitation(email, *, group=None, role=None, invited_by, fir
         organization=organization,
         invited_by=invited_by,
         token=secrets.token_urlsafe(32),
-        status=AccessInvitation.PENDING,
+        status=InvitationStatus.PENDING,
     )
     return invitation, None
 
 
 def effective_status(invitation):
     """Return the invitation's status, lazily resolving SENT -> EXPIRED past expiry."""
-    if invitation.status == AccessInvitation.SENT and invitation.expires_at and invitation.expires_at < timezone.now():
-        return AccessInvitation.EXPIRED
+    if invitation.status == InvitationStatus.SENT and invitation.expires_at and invitation.expires_at < timezone.now():
+        return InvitationStatus.EXPIRED
     return invitation.status
 
 
@@ -58,28 +58,28 @@ def send_invitation(invitation):
 
     Returns an error string, or None on success.
     """
-    if effective_status(invitation) not in (AccessInvitation.PENDING, AccessInvitation.SENT, AccessInvitation.EXPIRED):
+    if effective_status(invitation) not in (InvitationStatus.PENDING, InvitationStatus.SENT, InvitationStatus.EXPIRED):
         return 'This invitation can no longer be sent.'
     invitation.token = secrets.token_urlsafe(32)
     invitation.sent_at = timezone.now()
     invitation.expires_at = invitation.sent_at + timedelta(days=14)
-    invitation.status = AccessInvitation.SENT
+    invitation.status = InvitationStatus.SENT
     invitation.save()
     return None
 
 
 def revoke_invitation(invitation):
     """Mark `invitation` as revoked. Returns an error string, or None on success."""
-    if effective_status(invitation) not in (AccessInvitation.PENDING, AccessInvitation.SENT):
+    if effective_status(invitation) not in (InvitationStatus.PENDING, InvitationStatus.SENT):
         return 'This invitation can no longer be revoked.'
-    invitation.status = AccessInvitation.REVOKED
+    invitation.status = InvitationStatus.REVOKED
     invitation.save()
     return None
 
 
 def update_invitation(invitation, *, group=None, role=None):
     """Edit `group`/`role` on an in-flight invitation. Returns an error string, or None."""
-    if effective_status(invitation) not in (AccessInvitation.PENDING, AccessInvitation.SENT):
+    if effective_status(invitation) not in (InvitationStatus.PENDING, InvitationStatus.SENT):
         return 'This invitation can no longer be edited.'
     if group is not None and role is None:
         return 'A role must be selected when inviting to a group.'
@@ -97,15 +97,15 @@ def apply_invitations_for_user(user):
     """
     invitations = AccessInvitation.objects.filter(
         email__iexact=user.email, accepted_at__isnull=True,
-    ).exclude(status=AccessInvitation.REVOKED)
+    ).exclude(status=InvitationStatus.REVOKED)
 
     for invitation in invitations:
-        if effective_status(invitation) == AccessInvitation.EXPIRED:
+        if effective_status(invitation) == InvitationStatus.EXPIRED:
             continue
         if invitation.group_id:
             GroupMembership.objects.get_or_create(
                 user=user, group=invitation.group, defaults={'role': invitation.role},
             )
         invitation.accepted_at = timezone.now()
-        invitation.status = AccessInvitation.ACCEPTED
+        invitation.status = InvitationStatus.ACCEPTED
         invitation.save()

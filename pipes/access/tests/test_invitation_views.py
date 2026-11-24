@@ -1,7 +1,7 @@
 from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
-from pipes.access.models import AccessGroup, AccessInvitation, AccessRole, GroupMembership
+from pipes.access.models import AccessGroup, AccessInvitation, AccessRole, GroupMembership, InvitationStatus
 
 
 def make_role(name, level):
@@ -49,10 +49,10 @@ class GroupInvitationViewTest(TestCase):
         inv = AccessInvitation.objects.create(email='new@x.com', token='tk', group=self.group, role=self.contrib_role)
         self.client.post(reverse('access_group_invite_send', args=[self.group.pk, inv.pk]))
         inv.refresh_from_db()
-        self.assertEqual(inv.status, AccessInvitation.SENT)
+        self.assertEqual(inv.status, InvitationStatus.SENT)
         self.client.post(reverse('access_group_invite_revoke', args=[self.group.pk, inv.pk]))
         inv.refresh_from_db()
-        self.assertEqual(inv.status, AccessInvitation.REVOKED)
+        self.assertEqual(inv.status, InvitationStatus.REVOKED)
 
     def test_update_role(self):
         inv = AccessInvitation.objects.create(email='new@x.com', token='tk2', group=self.group, role=self.contrib_role)
@@ -132,7 +132,7 @@ class GlobalInvitationListViewTest(TestCase):
         self.client.force_login(self.superuser)
         self.client.post(reverse('access_invitation_send', args=[inv.pk]))
         inv.refresh_from_db()
-        self.assertEqual(inv.status, AccessInvitation.SENT)
+        self.assertEqual(inv.status, InvitationStatus.SENT)
         self.client.post(reverse('access_invitation_revoke', args=[inv.pk]))
         inv.refresh_from_db()
-        self.assertEqual(inv.status, AccessInvitation.REVOKED)
+        self.assertEqual(inv.status, InvitationStatus.REVOKED)

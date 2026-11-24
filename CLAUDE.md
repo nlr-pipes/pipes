@@ -72,8 +72,8 @@ pipes/
 │   │   └── urls.py             # HTTP URL patterns
 │   ├── catalog/                # Catalog/CatalogGroup/CatalogUngroupedScope/CatalogItem models (one CatalogItem per catalog+entity, with live/pending metadata); visibility, curation lifecycle, collaborator mgmt; per-catalog Examples browser (see ADRs 0012, 0016, 0019-0029)
 │   │   ├── apis/               # Read-only catalog REST endpoints (ADR 0019)
-│   │   ├── helpers/            # visibility.py, lifecycle.py, item_access.py, fingerprint.py, legacy_migration.py, metadata_submission.py, list_entries.py, utils.py, notify.py, public_approval_email.py, config_intake.py — see §8
-│   │   ├── management/commands/  # catalog_migration_report (dry run of migration 0012)
+│   │   ├── helpers/            # visibility.py, lifecycle.py, item_access.py, fingerprint.py, metadata_submission.py, list_entries.py, utils.py, notify.py, public_approval_email.py, config_intake.py — see §8
+│   │   ├── migrations/helpers/ # per_catalog_items.py — one-time split used by migration 0003
 │   │   ├── views/              # Catalog*/CatalogItemDetailView, CatalogItemActionView, CatalogItemAddView/RemoveView/RestoreView, CatalogMaster{Detail,Edit,Delete}View, CatalogLegacyRedirectView, list/browse/examples/manage views
 │   │   └── serializers.py      # DRF serializers for catalog API
 │   ├── comments/               # Generic Comment model; CommentPanelMixin + base Add/Edit/Delete views, shared across config/catalog
@@ -208,3 +208,5 @@ DO NOT use any other virtual environment like `.venv`, or ones created from `pye
 ## 8. Module Naming Convention
 
 Non-model, non-view helper modules (utility functions, schema-driven form/display logic, email senders, notification resolvers, etc.) live in a `helpers/` subpackage within their app — e.g. `pipes/catalog/helpers/`, `pipes/family/helpers/` — never as loose, arbitrarily-named files directly under the app directory (`pipes/<app>/utils.py`, `pipes/<app>/notify.py`, etc.). `models.py`, `views/`, `apis/`, `urls.py`, `admin.py`, `signals.py`, `serializers.py`, and `templatetags/` keep their conventional Django locations; everything else that doesn't fit one of those roles goes in `helpers/`.
+
+Code used only by a one-time data migration lives in `pipes/<app>/migrations/helpers/` (e.g. `pipes/catalog/migrations/helpers/per_catalog_items.py`), never in the app's `helpers/`. Short `RunPython` functions stay in the migration file itself. Django's migration loader ignores sub-packages, so `migrations/helpers/` is never mistaken for a migration.

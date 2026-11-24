@@ -14,9 +14,9 @@ from pipes.catalog.helpers.fingerprint import metadata_fingerprint
 from pipes.catalog.helpers.visibility import (
     is_catalog_admin, user_can_curate_item, user_can_see_master,
 )
-from pipes.catalog.models import CatalogItem
+from pipes.catalog.models import CatalogItem, CatalogItemStatus
 
-S = CatalogItem.Status
+S = CatalogItemStatus
 
 START_FIRST_MESSAGE = 'Start curation before you edit the pending version.'
 STALE_MESSAGE = 'This item changed since you opened it. Reload and try again.'

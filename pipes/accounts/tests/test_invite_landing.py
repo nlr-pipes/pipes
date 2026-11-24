@@ -3,7 +3,7 @@ from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
 
-from pipes.access.models import AccessInvitation
+from pipes.access.models import AccessInvitation, InvitationStatus
 
 
 class InviteLandingViewTest(TestCase):
@@ -33,6 +33,6 @@ class InviteLandingViewTest(TestCase):
         self.assertEqual(len(mail.outbox), 1)
 
     def test_revoked_invitation_shows_invalid(self):
-        AccessInvitation.objects.create(email='z@x.com', token='tok4', status=AccessInvitation.REVOKED)
+        AccessInvitation.objects.create(email='z@x.com', token='tok4', status=InvitationStatus.REVOKED)
         resp = self.client.get(reverse('account_invite_landing', args=['tok4']))
         self.assertTemplateUsed(resp, 'activation-invalid.html')

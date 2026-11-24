@@ -19,7 +19,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 
 from pipes.access.models import GroupMembership, GroupResourceBinding
-from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem, CatalogUngroupedScope
+from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem, CatalogItemStatus, CatalogUngroupedScope
 from pipes.family.utils import get_kind_label
 
 logger = logging.getLogger(__name__)
@@ -177,7 +177,7 @@ def _build_sections_context(request, catalog: Catalog, notification: CuratorNoti
         section['items'].append({
             'name': _item_display_name(item),
             'kind_label': get_kind_label(entity.family, entity.kind),
-            'status_label': CatalogItem.Status(item.status).label,
+            'status_label': CatalogItemStatus(item.status).label,
             'update_available': notify_item.reason == 'master_changed',
             'url': request.build_absolute_uri(reverse(url_name, kwargs={'pk': item.pk})),
         })

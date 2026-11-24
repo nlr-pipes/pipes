@@ -6,7 +6,7 @@ from drf_spectacular.utils import extend_schema, OpenApiParameter
 from drf_spectacular.types import OpenApiTypes
 
 from pipes.accounts.auth import APIKeyAuthentication
-from pipes.catalog.models import Catalog, CatalogItem
+from pipes.catalog.models import Catalog, CatalogItemStatus
 from pipes.catalog.serializers import (
     CatalogDetailSerializer,
     CatalogGroupSerializer,
@@ -52,10 +52,10 @@ class CatalogItemsAPI(APIView):
         include_full = request.query_params.get('full', '').lower() == 'true'
         q = request.query_params.get('q', '').strip()
 
-        if status_filter and status_filter not in CatalogItem.Status.values:
+        if status_filter and status_filter not in CatalogItemStatus.values:
             return Response(
                 {'error': 'invalid_status',
-                 'message': f"status must be one of: {', '.join(CatalogItem.Status.values)}"},
+                 'message': f"status must be one of: {', '.join(CatalogItemStatus.values)}"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

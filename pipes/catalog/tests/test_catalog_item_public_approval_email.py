@@ -3,12 +3,12 @@ from django.core import mail
 from django.test import RequestFactory, TestCase
 
 from pipes.catalog.helpers.public_approval_email import send_public_approval_email
-from pipes.catalog.models import CatalogItem
+from pipes.catalog.models import CatalogItemStatus
 from pipes.catalog.tests.factories import (
     bind, make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
 )
 
-S = CatalogItem.Status
+S = CatalogItemStatus
 
 
 def request_for(user):

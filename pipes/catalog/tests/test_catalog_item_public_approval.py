@@ -3,12 +3,12 @@ from django.urls import reverse
 
 from pipes.catalog.helpers import lifecycle
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
-from pipes.catalog.models import CatalogItem
+from pipes.catalog.models import CatalogItem, CatalogItemStatus
 from pipes.catalog.tests.factories import (
     bind, make_catalog, make_catalog_item, make_master, make_roles, make_user,
 )
 
-S = CatalogItem.Status
+S = CatalogItemStatus
 
 
 class PublicApprovalActionTest(TestCase):

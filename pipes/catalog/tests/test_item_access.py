@@ -1,12 +1,12 @@
 from django.test import TestCase
 
 from pipes.catalog.helpers.item_access import describe_item_access
-from pipes.catalog.models import CatalogItem
+from pipes.catalog.models import CatalogItemStatus
 from pipes.catalog.tests.factories import (
     bind, make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
 )
 
-S = CatalogItem.Status
+S = CatalogItemStatus
 
 
 class DescribeItemAccessTests(TestCase):

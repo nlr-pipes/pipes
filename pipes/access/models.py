@@ -61,19 +61,21 @@ class GroupMembership(models.Model):
         return f"{self.user.email} → {self.group.name} ({self.role.name})"
 
 
+class InvitationStatus(models.TextChoices):
+    PENDING = 'pending', 'Pending'
+    SENT = 'sent', 'Sent'
+    ACCEPTED = 'accepted', 'Accepted'
+    EXPIRED = 'expired', 'Expired'
+    REVOKED = 'revoked', 'Revoked'
+
+    @classmethod
+    def get_choices(cls):
+        # Passed to the field as a callable, so migrations store a reference to
+        # this method instead of the list: editing statuses needs no migration.
+        return cls.choices
+
+
 class AccessInvitation(models.Model):
-    PENDING = 'pending'
-    SENT = 'sent'
-    ACCEPTED = 'accepted'
-    EXPIRED = 'expired'
-    REVOKED = 'revoked'
-    STATUS_CHOICES = [
-        (PENDING, 'Pending'),
-        (SENT, 'Sent'),
-        (ACCEPTED, 'Accepted'),
-        (EXPIRED, 'Expired'),
-        (REVOKED, 'Revoked'),
-    ]
 
     email = models.EmailField(max_length=254)
     first_name = models.CharField(max_length=150, blank=True)
@@ -93,7 +95,7 @@ class AccessInvitation(models.Model):
         blank=True,
         related_name='invitations',
     )
-    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=PENDING)
+    status = models.CharField(max_length=10, choices=InvitationStatus.get_choices, default=InvitationStatus.PENDING)
     token = models.CharField(max_length=64, unique=True)
     invited_by = models.ForeignKey(
         User,

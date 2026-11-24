@@ -5,15 +5,15 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.helpers.invitations import effective_status
-from pipes.access.models import AccessInvitation
+from pipes.access.models import AccessInvitation, InvitationStatus
 from pipes.accounts.views.internal.RegisterView import send_activation_email
 
 _INVITE_PREFILL_KEY = "_invite_prefill"
 
 _INVALID_STATUSES = (
-    AccessInvitation.EXPIRED,
-    AccessInvitation.REVOKED,
-    AccessInvitation.ACCEPTED,
+    InvitationStatus.EXPIRED,
+    InvitationStatus.REVOKED,
+    InvitationStatus.ACCEPTED,
 )
 
 

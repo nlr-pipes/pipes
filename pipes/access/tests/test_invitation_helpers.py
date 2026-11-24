@@ -9,7 +9,7 @@ from pipes.access.helpers.invitations import (
     revoke_invitation, update_invitation, apply_invitations_for_user,
 )
 from pipes.access.helpers.notify import send_invitation_email
-from pipes.access.models import AccessGroup, AccessInvitation, AccessRole, GroupMembership
+from pipes.access.models import AccessGroup, AccessInvitation, AccessRole, GroupMembership, InvitationStatus
 
 
 class CreateOrUpdateInvitationTest(TestCase):
@@ -22,7 +22,7 @@ class CreateOrUpdateInvitationTest(TestCase):
         inv, err = create_or_update_invitation('Foo@X.com', group=self.group, role=self.role, invited_by=self.admin)
         self.assertIsNone(err)
         self.assertEqual(inv.email, 'foo@x.com')
-        self.assertEqual(inv.status, AccessInvitation.PENDING)
+        self.assertEqual(inv.status, InvitationStatus.PENDING)
 
     def test_rejects_active_user_email(self):
         User.objects.create_user(username='b', email='b@x.com', password='p', is_active=True)
@@ -51,7 +51,7 @@ class CreateOrUpdateInvitationTest(TestCase):
         self.assertEqual(second.pk, first.pk)
         second.refresh_from_db()
         self.assertEqual(second.role, role2)
-        self.assertEqual(second.status, AccessInvitation.SENT)  # untouched by role edit
+        self.assertEqual(second.status, InvitationStatus.SENT)  # untouched by role edit
 
 
 class SendResendRevokeTest(TestCase):
@@ -61,7 +61,7 @@ class SendResendRevokeTest(TestCase):
     def test_send_sets_sent_status_and_expiry(self):
         send_invitation(self.inv)
         self.inv.refresh_from_db()
-        self.assertEqual(self.inv.status, AccessInvitation.SENT)
+        self.assertEqual(self.inv.status, InvitationStatus.SENT)
         self.assertIsNotNone(self.inv.sent_at)
         self.assertAlmostEqual(
             (self.inv.expires_at - self.inv.sent_at).total_seconds(), timedelta(days=14).total_seconds(), delta=5,
@@ -71,7 +71,7 @@ class SendResendRevokeTest(TestCase):
         send_invitation(self.inv)
         AccessInvitation.objects.filter(pk=self.inv.pk).update(expires_at=timezone.now() - timedelta(days=1))
         self.inv.refresh_from_db()
-        self.assertEqual(effective_status(self.inv), AccessInvitation.EXPIRED)
+        self.assertEqual(effective_status(self.inv), InvitationStatus.EXPIRED)
 
     def test_resend_resets_clock_from_expired(self):
         send_invitation(self.inv)
@@ -80,31 +80,31 @@ class SendResendRevokeTest(TestCase):
         old_token = self.inv.token
         send_invitation(self.inv)
         self.inv.refresh_from_db()
-        self.assertEqual(effective_status(self.inv), AccessInvitation.SENT)
+        self.assertEqual(effective_status(self.inv), InvitationStatus.SENT)
         self.assertNotEqual(self.inv.token, old_token)
 
     def test_revoke_sets_status(self):
         err = revoke_invitation(self.inv)
         self.assertIsNone(err)
         self.inv.refresh_from_db()
-        self.assertEqual(self.inv.status, AccessInvitation.REVOKED)
+        self.assertEqual(self.inv.status, InvitationStatus.REVOKED)
 
     def test_send_rejects_revoked_invitation(self):
-        self.inv.status = AccessInvitation.REVOKED
+        self.inv.status = InvitationStatus.REVOKED
         self.inv.save()
         err = send_invitation(self.inv)
         self.assertIsNotNone(err)
         self.inv.refresh_from_db()
-        self.assertEqual(self.inv.status, AccessInvitation.REVOKED)
+        self.assertEqual(self.inv.status, InvitationStatus.REVOKED)
 
     def test_revoke_rejects_accepted_invitation(self):
-        self.inv.status = AccessInvitation.ACCEPTED
+        self.inv.status = InvitationStatus.ACCEPTED
         self.inv.accepted_at = timezone.now()
         self.inv.save()
         err = revoke_invitation(self.inv)
         self.assertIsNotNone(err)
         self.inv.refresh_from_db()
-        self.assertEqual(self.inv.status, AccessInvitation.ACCEPTED)
+        self.assertEqual(self.inv.status, InvitationStatus.ACCEPTED)
 
 
 class UpdateInvitationTest(TestCase):
@@ -121,7 +121,7 @@ class UpdateInvitationTest(TestCase):
         self.assertEqual(self.inv.role, role2)
 
     def test_edit_rejected_once_accepted(self):
-        self.inv.status = AccessInvitation.ACCEPTED
+        self.inv.status = InvitationStatus.ACCEPTED
         self.inv.save()
         err = update_invitation(self.inv, group=self.group, role=self.role)
         self.assertIsNotNone(err)
@@ -142,19 +142,19 @@ class ApplyInvitationsForUserTest(TestCase):
         self.group_b = AccessGroup.objects.create(name='B')
 
     def test_applies_all_matching_invitations(self):
-        AccessInvitation.objects.create(email='a@x.com', token='t1', group=self.group_a, role=self.role, status=AccessInvitation.SENT)
-        AccessInvitation.objects.create(email='A@X.com', token='t2', group=self.group_b, role=self.role, status=AccessInvitation.SENT)
+        AccessInvitation.objects.create(email='a@x.com', token='t1', group=self.group_a, role=self.role, status=InvitationStatus.SENT)
+        AccessInvitation.objects.create(email='A@X.com', token='t2', group=self.group_b, role=self.role, status=InvitationStatus.SENT)
         user = User.objects.create_user(username='a', email='a@x.com', password='p', is_active=True)
         apply_invitations_for_user(user)
         self.assertTrue(GroupMembership.objects.filter(user=user, group=self.group_a).exists())
         self.assertTrue(GroupMembership.objects.filter(user=user, group=self.group_b).exists())
         self.assertEqual(
             AccessInvitation.objects.filter(email__iexact='a@x.com').count(),
-            AccessInvitation.objects.filter(email__iexact='a@x.com', status=AccessInvitation.ACCEPTED).count(),
+            AccessInvitation.objects.filter(email__iexact='a@x.com', status=InvitationStatus.ACCEPTED).count(),
         )
 
     def test_bare_invitation_accepted_with_no_membership_side_effect(self):
-        AccessInvitation.objects.create(email='a@x.com', token='t3', status=AccessInvitation.SENT)
+        AccessInvitation.objects.create(email='a@x.com', token='t3', status=InvitationStatus.SENT)
         user = User.objects.create_user(username='a', email='a@x.com', password='p', is_active=True)
         apply_invitations_for_user(user)
         self.assertEqual(GroupMembership.objects.filter(user=user).count(), 0)
@@ -162,20 +162,20 @@ class ApplyInvitationsForUserTest(TestCase):
     def test_expired_invitation_left_expired_not_accepted(self):
         inv = AccessInvitation.objects.create(
             email='a@x.com', token='t4', group=self.group_a, role=self.role,
-            status=AccessInvitation.SENT, expires_at=timezone.now() - timedelta(days=1),
+            status=InvitationStatus.SENT, expires_at=timezone.now() - timedelta(days=1),
         )
         user = User.objects.create_user(username='a', email='a@x.com', password='p', is_active=True)
         apply_invitations_for_user(user)
         self.assertFalse(GroupMembership.objects.filter(user=user, group=self.group_a).exists())
         inv.refresh_from_db()
-        self.assertNotEqual(inv.status, AccessInvitation.ACCEPTED)
+        self.assertNotEqual(inv.status, InvitationStatus.ACCEPTED)
 
     def test_existing_membership_not_duplicated(self):
         GroupMembership.objects.create(
             user=User.objects.create_user(username='a', email='a@x.com', password='p', is_active=True),
             group=self.group_a, role=self.role,
         )
-        AccessInvitation.objects.create(email='a@x.com', token='t5', group=self.group_a, role=self.role, status=AccessInvitation.SENT)
+        AccessInvitation.objects.create(email='a@x.com', token='t5', group=self.group_a, role=self.role, status=InvitationStatus.SENT)
         user = User.objects.get(email='a@x.com')
         apply_invitations_for_user(user)  # must not raise IntegrityError
         self.assertEqual(GroupMembership.objects.filter(user=user, group=self.group_a).count(), 1)

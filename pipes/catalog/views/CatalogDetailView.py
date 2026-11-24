@@ -24,12 +24,12 @@ from pipes.catalog.helpers.visibility import (
     status_visible_items,
     visible_masters,
 )
-from pipes.catalog.models import CatalogGroup, CatalogItem, CatalogUngroupedScope
+from pipes.catalog.models import CatalogGroup, CatalogItem, CatalogItemStatus, CatalogUngroupedScope
 from pipes.catalog.views.CatalogCommentAddView import _catalog_comments_context
 from pipes.domain.models import EntityVersion
 from pipes.family.utils import get_kind_label
 
-S = CatalogItem.Status
+S = CatalogItemStatus
 
 # Overview keys, in display order. Each is also a valid `?stage=` value.
 OVERVIEW_KEYS = (

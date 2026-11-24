@@ -1,6 +1,6 @@
 from django import template
 
-from pipes.catalog.models import CatalogItem
+from pipes.catalog.models import CatalogItem, CatalogItemStatus
 from pipes.family.utils import get_kind_label
 
 register = template.Library()
@@ -19,16 +19,16 @@ def item_kind_label(item, plural=False):
 
 
 _STATUS_BADGE = {
-    CatalogItem.Status.CURATION_REQUIRED: 'k-status-required',
-    CatalogItem.Status.IN_CURATION: 'k-status-in-curation',
-    CatalogItem.Status.VERSION_CURATED: 'k-status-curated',
+    CatalogItemStatus.CURATION_REQUIRED: 'k-status-required',
+    CatalogItemStatus.IN_CURATION: 'k-status-in-curation',
+    CatalogItemStatus.VERSION_CURATED: 'k-status-curated',
 }
 
 
 @register.filter
 def status_label(value):
     try:
-        return CatalogItem.Status(value).label
+        return CatalogItemStatus(value).label
     except ValueError:
         return value
 

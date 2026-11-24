@@ -1,7 +1,7 @@
 """Read-only catalog REST API (ADR 0019, ADR 0029 §11): one row per per-catalog copy."""
 from rest_framework.test import APITestCase
 
-from pipes.catalog.models import CatalogItem
+from pipes.catalog.models import CatalogItemStatus
 from pipes.catalog.serializers import (
     CatalogDetailSerializer, CatalogGroupSerializer, CatalogItemFullSerializer,
     CatalogItemSlimSerializer, CatalogListSerializer,
@@ -10,9 +10,9 @@ from pipes.catalog.tests.factories import (
     bind, make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
 )
 
-CURATED = CatalogItem.Status.VERSION_CURATED
-REQUIRED = CatalogItem.Status.CURATION_REQUIRED
-IN_CURATION = CatalogItem.Status.IN_CURATION
+CURATED = CatalogItemStatus.VERSION_CURATED
+REQUIRED = CatalogItemStatus.CURATION_REQUIRED
+IN_CURATION = CatalogItemStatus.IN_CURATION
 
 ITEMS = '/api/catalog/items/'
 

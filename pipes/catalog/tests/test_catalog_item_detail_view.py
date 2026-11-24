@@ -4,14 +4,14 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import UserResourceBinding
-from pipes.catalog.models import CatalogItem
+from pipes.catalog.models import CatalogItem, CatalogItemStatus
 from pipes.catalog.tests.factories import (
     bind, default_metadata, make_catalog, make_catalog_item, make_group, make_master,
     make_roles, make_user,
 )
 from pipes.domain.models import Entity, EntityVersion
 
-S = CatalogItem.Status
+S = CatalogItemStatus
 
 
 def url(item, kind='catalog_model'):

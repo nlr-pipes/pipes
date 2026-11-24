@@ -11,13 +11,13 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import AccessGroup, GroupResourceBinding
-from pipes.catalog.models import CatalogItem, CatalogUngroupedScope
+from pipes.catalog.models import CatalogItem, CatalogItemStatus, CatalogUngroupedScope
 from pipes.catalog.tests.factories import (
     bind, default_metadata, make_catalog, make_catalog_item, make_group, make_master,
     make_roles, make_user,
 )
 
-S = CatalogItem.Status
+S = CatalogItemStatus
 
 
 def meta(name, description='desc', kind='catalog_model'):

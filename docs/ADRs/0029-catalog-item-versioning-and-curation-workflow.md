@@ -1,7 +1,7 @@
 # ADR 0029 — Per-Catalog Item Versioning and a Visible Curation Workflow
 
 **Date:** 2026-11-20
-**Updated:** 2026-11-22, 2026-11-23 (×11)
+**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24
 **Status:** Accepted. This ADR supersedes the parts of ADRs 0012, 0016, 0019, 0020, 0023, 0024,
 0025, 0026 and 0028 listed in §14. Those ADRs describe the current system or point here.
 
@@ -69,14 +69,14 @@ field. `Entity.is_active=False` marks a retired master (§5).
 | `pending_metadata` | JSON, null | The copy under review. Null when nothing is under review. |
 | `pending_fingerprint` | Char(64), blank | Fingerprint of the master metadata `pending_metadata` was copied from. |
 | `dismissed_fingerprint` | Char(64), blank | Master fingerprint whose pull-in a curator discarded (§3). |
-| `status` | Char, choices | `curation_required` · `in_curation` · `version_curated` (§2). |
+| `status` | Char, choices | `curation_required` · `in_curation` · `version_curated` (§2), defined by the module-level `CatalogItemStatus` (`models.TextChoices`). The field takes the `CatalogItemStatus.get_choices` callable, so the migration stores a reference, not the list, and editing a status needs no migration. |
 | `approved_public` | Bool | Applies to the live copy in this catalog only. |
 | `published_by` / `published_at` | FK User / DateTime, null | Stamped when `approved_public` turns True, cleared when it turns False. |
-| `version_name` | Char(100), blank | A curator-set name for this catalog's version of the item, e.g. "2026.1". Set through `lifecycle.set_version_name`, which records it in the history (migration 0014). |
+| `version_name` | Char(100), blank | A curator-set name for this catalog's version of the item, e.g. "2026.1". Set through `lifecycle.set_version_name`, which records it in the history. |
 | `archived` | Bool | §5. A flag, independent of `status`. |
 | `archived_by` / `archived_at` | FK User / DateTime, null | |
 | `created_by` / `created_at` | existing fields | Mean "added to this catalog by/at." |
-| `updated_at` | DateTime, `auto_now` | When this catalog copy last changed. Every lifecycle transition saves the full row, so it moves with each status, metadata, public-approval, archive or version-name change. Migration 0015 adds it and fills existing rows with the latest of `created_at`, `curation_started_at`, `curated_at`, `published_at` and `archived_at`. |
+| `updated_at` | DateTime, `auto_now` | When this catalog copy last changed. Every lifecycle transition saves the full row, so it moves with each status, metadata, public-approval, archive or version-name change. Migration 0003 adds it and fills existing rows with their `created_at`. |
 | `curation_started_by` / `curation_started_at` | FK User / DateTime, null | Last move into In Curation. |
 | `curated_by` / `curated_at` | FK User / DateTime, null | Last move to Version Curated. |
 | `note` | Text | Append-only history log (§6). |
@@ -431,68 +431,62 @@ parameter. There are no automatic emails.
 
 ### 13. Data migration
 
-The catalog tables are deployed with real data, so the migration preserves it and
-`python manage.py migrate` runs without errors. Three migrations in the `catalog` app:
+The catalog tables are deployed with real data at catalog `0002_catalogitem_status`: one
+`CatalogItem` per master, shared by every catalog listing it through `Catalog.items`,
+grouped through `CatalogGroup.items`, with one `status` (`uncurated` / `in_curation` /
+`curated`) for all of them, and pointing at a version through `entity_version`. One migration,
+`0003_per_catalog_items`, takes that data to the per-catalog model in three phases inside a
+single transaction:
 
-1. **0011 `catalogitem_per_catalog_fields` (schema add).** Adds every new `CatalogItem` field
-   from §1 as nullable/blank, plus a temporary nullable `catalog` FK. No constraint yet.
-2. **0012 `split_shared_catalog_items` (data, `RunPython`).** Implemented by
-   `migrate_shared_items` in `pipes/catalog/helpers/legacy_migration.py`. It is idempotent: a
-   row that already has a catalog keeps only that catalog and is not split again. For each
-   existing `CatalogItem`, ordered by pk:
+1. **Add.** Every new `CatalogItem` field from §1, `catalog` as nullable,
+   `Catalog.updated_at` / `updated_by`, and the `CatalogUngroupedScope` model.
+2. **Split (`RunPython`).** Implemented by `migrate_shared_items` in
+   `pipes/catalog/migrations/helpers/per_catalog_items.py`. For each existing `CatalogItem`, ordered by pk:
    - Find its catalogs (`Catalog.items`, ordered by pk).
    - **No catalog**: delete the `CatalogItem` row. The `Entity` and `EntityVersion` are kept,
      and X becomes a master at Version Initialized.
    - **First catalog**: reuse this row (keeping its pk, so URLs stay valid). **Each further
      catalog**: create a new row for the same entity.
-   - Per row, map that catalog's `CatalogCurationItem` (no row is treated as `uncurated`):
+   - Every row of the item maps the item's one old status:
 
-     | Old status | New `status` | Metadata copy (`EntityVersion.metadata`) goes to |
+     | Old status | New `status` | Metadata copy (`entity_version.metadata`) goes to |
      |---|---|---|
      | `uncurated` | `curation_required` | `pending_metadata` |
      | `in_curation` | `in_curation` | `pending_metadata` |
      | `curated` | `version_curated` | `live_metadata` |
 
-     The matching `*_fingerprint` is set to the fingerprint of that metadata.
-   - `approved_public` / `published_by` / `published_at`: copied onto every row of that item
-     whose new status is `version_curated`, and cleared on the others.
-   - `curated_by` / `curated_at` are copied from `CatalogCurationItem`. `created_by` /
-     `created_at` (added by/at) are copied from the original item.
-   - `note` = original `CatalogItem.note` + `CatalogCurationItem.note` (where non-empty) + one
-     line `"<date> · system · Migrated from shared catalog item #<old pk>"`.
+     Any other value maps to `curation_required`. The matching `*_fingerprint` is set to the
+     fingerprint of that metadata.
+   - `approved_public` starts False on every row; nothing in the deployed schema is approved
+     public. `created_by` / `created_at` (added by/at) are copied from the original item, and
+     `updated_at` is set to `created_at`.
+   - `note` = original `CatalogItem.note` + one line
+     `"<date> · system · Migrated from shared catalog item #<old pk>"`.
    - `group` = the first of the item's `CatalogGroup`s within that catalog by
-     `(order, name)`, or null.
+     `(order, name)`, or null. A group from a catalog the item isn't in is ignored.
    - **Duplicate (catalog, entity) pairs** (two old items for the same entity in the same
      catalog): keep the most recently created item's row for that catalog. The others lose
-     their link to that catalog, and their `note` content is appended to the kept row.
-3. **0013 `remove_shared_catalog_structures` (schema finalize).** Starts with a guard
-   (`RunPython`) for `CatalogItem` rows still lacking a catalog (only possible if pre-0029 code
-   wrote one after 0012 ran, in a mixed deploy). A catalog-NULL row with no `Catalog.items` link
-   is deleted, applying 0012's orphan rule (the row goes, the master `Entity` stays). If any
-   catalog-NULL row still has a `Catalog.items` link, the migration raises and deletes nothing,
-   with the message "catalog 0013: N catalog items still have catalog links but no catalog;
-   restore the pre-deploy snapshot and rerun migrations from a single runner". Then it removes `Catalog.items` and `CatalogGroup.items`, adds
-   `unique_together ('catalog', 'entity')`, makes `catalog` non-null with
-   `related_name='catalog_items'`, changes `entity` to PROTECT, deletes `CatalogCurationItem`
-   (any rows still present are mapped already by 0012, or stale because their item had left that
-   catalog), and removes `CatalogItem.entity_version`.
+     their link to that catalog, and their `note` plus a "Merged duplicate shared catalog item"
+     line are appended to the kept row.
 
-**Dry run.** `manage.py catalog_migration_report` runs 0012's mapping at migration state 0011
-against historical models, inside a transaction that is always rolled back, and prints a report.
-It refuses to run unless the `catalog` app is at exactly 0011. The report lists: item counts
-before and after, rows per catalog, status counts before and after, items dropped as
-no-catalog (with those carrying a note), items in several groups, duplicate pairs with each
-copy's old status and public flag, the groups duplicate losers lose, Approved Public items with
-no curated catalog, groups from another catalog, and stale curation rows (their item left that
-catalog; 0013 deletes them). Run it in the docker `app` container against a copy of the deployed
-database before deploy.
+   When there was data, the step prints a report to the migration output: item counts before
+   and after, rows created, rows per catalog, status counts before and after, items dropped as
+   no-catalog (with those carrying a note), items in several groups of one catalog, duplicate
+   pairs, the groups duplicate losers lose, and groups from another catalog. It ends with
+   `SET CONSTRAINTS ALL IMMEDIATE` on PostgreSQL, since PostgreSQL refuses `ALTER TABLE` on a
+   table with pending trigger events in the same transaction.
+3. **Finalize.** Removes `Catalog.items`, `CatalogGroup.items` and
+   `CatalogItem.entity_version`, makes `catalog` non-null, changes `entity` to PROTECT, and adds
+   `unique_together ('catalog', 'entity')`.
+
+**Dry run.** Restore a copy of the deployed database in the docker `app` container, run
+`manage.py migrate catalog 0003`, and read the printed report.
 
 **Single runner.** Migrations run from one runner, never concurrently from several containers.
 
-**Reverse.** 0012's reverse function (`reverse_shared_items`) rebuilds `Catalog.items`,
-`CatalogGroup.items` and `CatalogCurationItem` from the per-catalog rows, as a best effort.
-Archive state, pending copies distinct from live, and history lines can't be represented in the
-old schema. **A database snapshot taken immediately before deploy is the supported rollback.**
+**Reverse.** The migration reverses only while no `CatalogItem` rows exist; with data it raises
+and changes nothing, since a shared item can't be rebuilt faithfully from per-catalog copies.
+**A database snapshot taken immediately before deploy is the supported rollback.**
 
 ### 14. ADRs superseded on implementation
 

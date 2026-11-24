@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
-from pipes.access.models import AccessGroup, AccessInvitation, AccessRole, GroupMembership
+from pipes.access.models import AccessGroup, AccessInvitation, AccessRole, GroupMembership, InvitationStatus
 from pipes.accounts.auth import CognitoAuthBackend
 from pipes.accounts.forms import CognitoConfirmationCodeForm, CognitoPasswordChangeForm, RegistrationForm
 from pipes.accounts.views import CognitoLogoutView, CognitoPasswordChangeView
@@ -1408,7 +1408,7 @@ class ActivateViewInvitationTest(TestCase):
             username="inv@x.com", email="inv@x.com", password="pw", is_active=False,
         )
         AccessInvitation.objects.create(
-            email="inv@x.com", token="tk", group=group, role=role, status=AccessInvitation.SENT,
+            email="inv@x.com", token="tk", group=group, role=role, status=InvitationStatus.SENT,
         )
         uid = urlsafe_base64_encode(force_bytes(user.pk))
         token = account_activation_token.make_token(user)
@@ -1442,7 +1442,7 @@ class CognitoRegisterConfirmViewInvitationTest(TestCase):
             token="tk",
             group=group,
             role=role,
-            status=AccessInvitation.SENT,
+            status=InvitationStatus.SENT,
         )
 
         mock_cognito = MagicMock()
@@ -1471,7 +1471,7 @@ class CognitoAuthBackendInvitationTest(TestCase):
             token="tk",
             group=group,
             role=role,
-            status=AccessInvitation.SENT,
+            status=InvitationStatus.SENT,
         )
 
         mock_cognito = MagicMock()

@@ -1,12 +1,12 @@
 from django.test import TestCase
 
-from pipes.access.models import AccessGroup, AccessInvitation, AccessRole
+from pipes.access.models import AccessGroup, AccessInvitation, AccessRole, InvitationStatus
 
 
 class AccessInvitationModelTest(TestCase):
     def test_create_bare_invitation(self):
         inv = AccessInvitation.objects.create(email='a@x.com', token='tok1')
-        self.assertEqual(inv.status, AccessInvitation.PENDING)
+        self.assertEqual(inv.status, InvitationStatus.PENDING)
         self.assertIsNone(inv.group)
         self.assertIsNone(inv.role)
 

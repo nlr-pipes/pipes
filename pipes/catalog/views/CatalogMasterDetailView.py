@@ -9,7 +9,7 @@ from pipes.catalog.helpers.utils import build_catalog_item_record_info
 from pipes.catalog.helpers.visibility import (
     archived_items, catalog_chips, user_can_edit_master, user_can_see_master,
 )
-from pipes.catalog.models import Catalog, CatalogItem
+from pipes.catalog.models import Catalog, CatalogItem, CatalogItemStatus
 from pipes.domain.models import Entity
 from pipes.family.helpers.metadata_display import build_metadata_sections, build_team_contact_sections
 from pipes.family.utils import get_catalog_schema_class, get_kind_label
@@ -39,7 +39,7 @@ def master_chips(entity, user):
                 'catalog_id': it.catalog_id,
                 'catalog_name': catalog.name,
                 'status': it.status,
-                'status_label': CatalogItem.Status(it.status).label,
+                'status_label': CatalogItemStatus(it.status).label,
                 'approved_public': it.approved_public,
                 'archived': True,
                 'has_pending_update': False,

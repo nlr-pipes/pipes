@@ -3,13 +3,13 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import UserResourceBinding
-from pipes.catalog.models import CatalogItem
+from pipes.catalog.models import CatalogItemStatus
 from pipes.catalog.tests.factories import (
     bind, default_metadata, make_catalog, make_catalog_item, make_master, make_roles, make_user,
 )
 from pipes.domain.models import Entity, EntityVersion
 
-S = CatalogItem.Status
+S = CatalogItemStatus
 
 
 def master_url(entity, suffix='', kind='model'):

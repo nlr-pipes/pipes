@@ -17,7 +17,7 @@ from pipes.catalog.helpers.utils import (
     user_can_curate_group,
     user_can_curate_ungrouped,
 )
-from pipes.catalog.models import CatalogItem
+from pipes.catalog.models import CatalogItem, CatalogItemStatus
 from pipes.domain.models import Entity
 
 
@@ -176,7 +176,7 @@ def _chip(it):
         'catalog_id': it.catalog_id,
         'catalog_name': it.catalog.name,
         'status': it.status,
-        'status_label': CatalogItem.Status(it.status).label,
+        'status_label': CatalogItemStatus(it.status).label,
         'approved_public': it.approved_public,
         'archived': it.archived,
         'has_pending_update': it.has_pending and it.has_live,
