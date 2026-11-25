@@ -121,6 +121,10 @@ Vist http://localhost:8000/api/docs/
 
 CLI usage, please refer to [cli/README](./cli/README.md)
 
+### Production Deployment
+
+To deploy PIPES on your own infrastructure (containers or virtual servers), see [deployment/README](./deployment/README.md).
+
 ---
 
 ## 2. AI Setup

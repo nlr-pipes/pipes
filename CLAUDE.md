@@ -49,7 +49,12 @@ pipes/
 │   ├── main.py                 # Click commands: login, logout, get, status
 │   └── settings.py             # Local credential storage
 │
-├── deployment/                 # Production deployment docs and config
+├── deployment/                 # Self-hosting guides for client infrastructure
+│   ├── README.md               # Index: source code, architecture diagram, infrastructure requirements, host planning + sizing, first deployment (6 steps incl. go-live checklist), after go-live
+│   ├── host/                   # container.md (image, Compose, K8s/ECS) · server.md (venv, systemd)
+│   ├── database.md · storage.md · authentication.md · email.md   # per-component guides
+│   ├── ai-assistant.md · network.md · secrets.md               # secrets.md = full env var reference
+│   └── operations.md           # after go-live: start-up commands, upgrades, rollback, backups, monitoring
 │
 ├── pipes/                      # Django project package
 │   ├── settings/
