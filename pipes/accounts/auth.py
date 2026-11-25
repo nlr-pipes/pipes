@@ -8,6 +8,8 @@ from django.utils import timezone
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 
+from pipes.access.helpers.invitations import apply_invitations_for_user
+
 from .models import APIKeyModel
 
 logger = logging.getLogger(__name__)
@@ -58,6 +60,7 @@ class CognitoAuthBackend:
             user = User(username=username, email=username, is_active=True)
             user.set_unusable_password()
             user.save()
+            apply_invitations_for_user(user)
             logger.info("User %s auto-provisioned and logged in via CognitoAuthBackend", username)
         else:
             logger.info("User %s logged in via CognitoAuthBackend", user.email)

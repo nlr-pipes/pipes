@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ kind_labels.project|default:"Projects" }}</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "myproject-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid px-4 my-4">
+
+  <div class="d-flex align-items-center gap-3 mb-4 flex-wrap">
+    <div class="me-auto">
+      <h4 class="mb-1 fw-semibold">My {{ kind_labels.project|default:"Projects" }}</h4>
+      <p class="text-muted small mb-0">{{ kind_labels.project|default:"Projects" }} you created or have access to through your groups.</p>
+    </div>
+    {% if entities or q %}
+    <form method="get" class="d-flex align-items-center gap-1">
+      <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
+        <input type="text" name="q" class="form-control" placeholder="Search name, description, owner, metadata…" value="{{ q }}">
+        <button class="btn" style="border-color:#ced4da;background-color:#fff;" type="submit">
+          <i class="fa-solid fa-magnifying-glass text-muted"></i>
+        </button>
+        {% if q %}
+          <a href="{% url 'project_list' %}" class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
+        {% endif %}
+      </div>
+    </form>
+    {% endif %}
+    <div class="dropdown">
+      <button class="btn btn-sm dropdown-toggle" style="background-color:#0079C2;color:#fff;"
+              data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="fa-solid fa-plus me-1"></i>{{ kind_labels_singular.project|default:"Project" }}
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:200px;font-size:0.82rem;">
+        <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Create {{ kind_labels_singular.project|default:"Project" }}</h6></li>
+        <li><hr class="dropdown-divider my-1"></li>
+        <li>
+          <a class="dropdown-item py-1" href="{% url 'myproject_config_record_create' %}">
+            <i class="fa-solid fa-file-code me-2 fa-sm" style="color:#0079C2;"></i>From Config
+          </a>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card border-0">
+    {% if entities %}
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" style="table-layout:fixed;width:100%;">
+        <colgroup>
+          <col style="width:10%">
+          <col style="width:18%">
+          <col style="width:10%">
+          <col style="width:22%">
+          <col style="width:18%">
+          <col style="width:22%">
+        </colgroup>
+        <thead class="table-light">
+          <tr>
+            <th scope="col" class="ps-4">Kind</th>
+            <th scope="col">Name</th>
+            <th scope="col">Family</th>
+            <th scope="col">Title</th>
+            <th scope="col">Owner</th>
+            <th scope="col">Schedule</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entity in entities %}
+          {% url 'project_overview' entity.pk as overview_url %}
+          <tr>
+            <td class="ps-4 text-muted small">{{ kind_labels_singular.project|default:"Project" }}</td>
+            <td class="fw-medium text-truncate">
+              <a href="{% if overview_url %}{{ overview_url }}{% else %}#{% endif %}">{{ entity.current_version.metadata.name|default:entity.name }}</a>
+            </td>
+            <td class="text-muted small">{{ entity.family|default:"—" }}</td>
+            <td class="text-muted small text-truncate">{{ entity.current_version.metadata.title|default:"—" }}</td>
+            <td class="text-muted small text-truncate">
+              {{ entity.current_version.metadata.owner.first_name }} {{ entity.current_version.metadata.owner.last_name }}
+            </td>
+            <td class="text-muted small">{{ entity.current_version.metadata.scheduled_start|default:"—"|slice:":10" }} – {{ entity.current_version.metadata.scheduled_end|default:"—"|slice:":10" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if is_paginated %}
+    <div class="d-flex justify-content-center mt-3 pb-3">
+      <nav aria-label="Entity list pagination">
+        <ul class="pagination pagination-sm mb-0">
+          {% if page_obj.has_previous %}
+            <li class="page-item">
+              <a class="page-link" href="?{% if q %}q={{ q }}&{% endif %}page={{ page_obj.previous_page_number }}">
+                <i class="fa-solid fa-chevron-left"></i>
+              </a>
+            </li>
+          {% endif %}
+          {% for num in page_obj.paginator.page_range %}
+            {% if page_obj.number == num %}
+              <li class="page-item active"><span class="page-link">{{ num }}</span></li>
+            {% elif num > page_obj.number|add:"-3" and num < page_obj.number|add:"3" %}
+              <li class="page-item">
+                <a class="page-link" href="?{% if q %}q={{ q }}&{% endif %}page={{ num }}">{{ num }}</a>
+              </li>
+            {% endif %}
+          {% endfor %}
+          {% if page_obj.has_next %}
+            <li class="page-item">
+              <a class="page-link" href="?{% if q %}q={{ q }}&{% endif %}page={{ page_obj.next_page_number }}">
+                <i class="fa-solid fa-chevron-right"></i>
+              </a>
+            </li>
+          {% endif %}
+        </ul>
+      </nav>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="card-body text-center py-5">
+      <i class="fa-regular fa-folder-open fa-2x text-muted mb-3"></i>
+      {% if q %}
+        <p class="text-muted mb-3">No {{ kind_labels.project|default:"Projects" }} match "<strong>{{ q }}</strong>".</p>
+        <a href="{% url 'project_list' %}" class="btn btn-outline-secondary">Clear search</a>
+      {% else %}
+        <p class="text-muted mb-3">No {{ kind_labels.project|default:"Projects" }} found.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock content %}

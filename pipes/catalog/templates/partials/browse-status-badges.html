@@ -1,0 +1,21 @@
+{% load catalog_tags %}
+{% comment %}
+  Curation status and public-approval badges for one Browse row/card or Manage card,
+  in one shared style, stacked top to bottom: the status of the version viewers see
+  (Version Curated while a curated version exists, ADR 0029 §2), then, only when
+  `show_pending` is set (Manage), the status of an update under review, then public
+  approval ("–" when the item isn't Approved Public). Context: `item` (a CatalogItem),
+  optional `show_pending`.
+{% endcomment %}
+<span class="k-status-stack">
+  <span class="k-status-badge {{ item.display_status|status_badge_class }}">{{ item.display_status|status_label }}</span>
+  {% if show_pending and item.pending_update_status %}
+    <span class="k-status-badge k-marker-pending"
+          title="A new version is under review. Viewers still see the curated version.">Pending update · {{ item.pending_update_status|status_label }}</span>
+  {% endif %}
+  {% if item.approved_public %}
+    <span class="k-status-badge k-status-public">Approved Public</span>
+  {% else %}
+    <span class="k-status-badge k-status-placeholder" title="Not approved for public" aria-label="Not approved for public">–</span>
+  {% endif %}
+</span>

@@ -6,7 +6,6 @@
 .pipes-card .pipes-card-header,
 .pipes-card-header {
   background-color: #0079c2;
-  border-radius: 0;
   color: #fff;
   text-align: start;
 }
@@ -26,6 +25,5 @@
   background-color: #f5f9fc;
   border: 1px solid #0079c2;
   border-left: 4px solid #0079c2;
-  border-radius: 0;
   padding: 1.5rem 1.75rem;
 }

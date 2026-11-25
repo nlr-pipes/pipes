@@ -453,7 +453,7 @@ Replace stub at `pipes/family/templates/project-dataset-list.html`:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
       <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.project|default:"Projects" }}</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
       <li class="breadcrumb-item active" aria-current="page">{{ kind_labels.dataset|default:"Datasets" }}</li>
@@ -551,7 +551,7 @@ Replace stub at `pipes/family/templates/project-dataset-detail.html`:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
       <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.project|default:"Projects" }}</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_dataset_list' entity.pk %}">{{ kind_labels.dataset|default:"Datasets" }}</a></li>

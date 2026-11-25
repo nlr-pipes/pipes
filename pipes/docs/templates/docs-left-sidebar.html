@@ -1,6 +1,6 @@
 {% load wagtailcore_tags %}
 
-<div class="p-2 small">
+<div class="p-2 small docs-left-sidebar">
 
   {# FullDoc Links #}
   <ul class="nav nav-pills flex-column" id="left-sidebar-items" data-reorder-url="{% url 'docs:left_item_reorder' %}">
@@ -45,7 +45,7 @@
     <div class="mb-1">
       {# Family toggle — icon-only when collapsed #}
       <a class="nav-link schema-family-toggle d-flex align-items-center"
-         style="cursor:pointer;background:#f1f3f5;border-radius:4px;"
+         style="cursor:pointer;background:#f1f3f5;"
          data-bs-toggle="collapse"
          data-bs-target="#schema-family-{{ family }}"
          title="{{ family|title }}">
@@ -66,7 +66,7 @@
                 title="{{ entry.name }}"
                 data-bs-toggle="tooltip"
                 data-bs-placement="right">
-                <i class="fa-regular fa-rectangle-list"></i><span class="nav-label">{{ entry.name }}</span>
+                <i class="fa-regular fa-rectangle-list fa-xs"></i><span class="nav-label">{{ entry.name }}</span>
               </a>
             </li>
             {% endif %}

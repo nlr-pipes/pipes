@@ -1,0 +1,220 @@
+{% if members %}
+<table class="table table-sm k-table mb-2 membership-table">
+  <thead>
+    <tr>
+      <th scope="col">Email</th>
+      <th scope="col">Name</th>
+      <th scope="col">Role</th>
+      <th scope="col">Since</th>
+      <th scope="col"></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for membership in members %}
+    <tr>
+      <td>{{ membership.user.email|default:"—" }}</td>
+      <td>{{ membership.user.get_full_name|default:"—" }}</td>
+      <td>
+        {% if is_admin and membership.role_update_url %}
+        <form hx-post="{{ membership.role_update_url }}"
+              hx-target="{% if render_mode == 'inline' %}closest .access-area{% else %}closest .collaborators-panel{% endif %}"
+              hx-swap="outerHTML"
+              hx-trigger="change">
+          {% csrf_token %}
+          {% if render_mode == "inline" %}<input type="hidden" name="_render" value="inline">{% endif %}
+          <select name="role_id" class="form-select form-select-sm" style="width:auto;">
+            {% for role in roles %}
+            <option value="{{ role.pk }}" {% if role.pk == membership.role.pk %}selected{% endif %}>
+              {{ role.name }}
+            </option>
+            {% endfor %}
+          </select>
+        </form>
+        {% else %}
+        {% with rn=membership.role.name %}
+        <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">{{ rn }}</span>
+        {% endwith %}
+        {% endif %}
+      </td>
+      <td class="text-muted small"><time data-localize="date" datetime="{{ membership.created_at|date:'c' }}">{{ membership.created_at|date:"Y-m-d" }}</time></td>
+      <td class="text-end">
+        {% if is_admin and membership.remove_url %}
+        <form hx-post="{{ membership.remove_url }}"
+              hx-target="{% if render_mode == 'inline' %}closest .access-area{% else %}closest .collaborators-panel{% endif %}"
+              hx-swap="outerHTML">
+          {% csrf_token %}
+          {% if render_mode == "inline" %}<input type="hidden" name="_render" value="inline">{% endif %}
+          <button type="submit" class="btn btn-link text-danger p-0" title="Remove member">
+            <i class="fa-solid fa-xmark fa-sm"></i>
+          </button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="text-muted small mb-2">No members yet.</p>
+{% endif %}
+
+{% if is_admin and member_add_url %}
+<div x-data="{ userId: '', selectedName: '' }" @user-selected-{{ group.pk }}.window="userId = $event.detail.id; selectedName = $event.detail.name">
+  <div class="d-flex gap-2 align-items-start flex-wrap">
+    <div class="position-relative flex-grow-1" style="min-width:220px;">
+      <input type="text" class="form-control form-control-sm"
+             placeholder="Search by email…"
+             name="q"
+             onfocus="window._activeCollabMemberGroup = {{ group.pk }};"
+             hx-get="{% url 'access_user_search' %}"
+             hx-trigger="input changed delay:300ms"
+             hx-target="#user-search-results-{{ group.pk }}">
+      <div id="user-search-results-{{ group.pk }}" class="position-absolute w-100" style="z-index:100;top:100%;"></div>
+    </div>
+    <form hx-post="{{ member_add_url }}"
+          hx-target="{% if render_mode == 'inline' %}closest .access-area{% else %}closest .collaborators-panel{% endif %}"
+          hx-swap="outerHTML"
+          class="d-flex gap-2 align-items-start">
+      {% csrf_token %}
+      {% if render_mode == "inline" %}<input type="hidden" name="_render" value="inline">{% endif %}
+      <input type="hidden" name="user_id" x-bind:value="userId">
+      <select name="role_id" class="form-select form-select-sm" style="width:auto;">
+        {% for role in roles %}
+        <option value="{{ role.pk }}">{{ role.name }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-sm"
+              style="background-color:#0079C2;color:#fff;"
+              x-bind:disabled="!userId">
+        <i class="fa-solid fa-plus me-1"></i>Add
+      </button>
+    </form>
+  </div>
+  <div class="mt-1">
+    <small class="text-muted" x-show="!selectedName">Type an email, then click a result to select.</small>
+    <small class="text-success" x-show="selectedName">
+      <i class="fa-solid fa-check me-1"></i>Selected: <span x-text="selectedName"></span>
+    </small>
+  </div>
+</div>
+<script>
+  // Shared dispatcher — access-user-search-results.html calls window.selectCollabUser(id, name)
+  // if defined. Several group-membership panels can be on screen at once (one per group
+  // binding), so we route the selection to whichever search box was last focused, tracked
+  // via window._activeCollabMemberGroup (set on focus of each panel's own search input).
+  if (typeof window.selectCollabUser !== 'function') {
+    window.selectCollabUser = function (id, name) {
+      var gid = window._activeCollabMemberGroup;
+      if (!gid) return;
+      window.dispatchEvent(new CustomEvent('user-selected-' + gid, { detail: { id: id, name: name } }));
+      var resultsEl = document.getElementById('user-search-results-' + gid);
+      if (resultsEl) resultsEl.innerHTML = '';
+    };
+  }
+</script>
+{% endif %}
+
+{% if invitations is not None %}
+<hr class="my-3">
+<p class="small fw-semibold text-uppercase text-muted mb-2">Invitations</p>
+{% if invite_error %}
+<div class="alert alert-danger py-1 px-2 small mb-2">{{ invite_error }}</div>
+{% endif %}
+{% if invitations %}
+<table class="table table-sm k-table mb-2 invitations-table">
+  <thead>
+    <tr>
+      <th scope="col">Email</th>
+      <th scope="col">Name / Org</th>
+      <th scope="col">Role</th>
+      <th scope="col">Status</th>
+      <th scope="col">Sent</th>
+      <th scope="col">Expires</th>
+      <th scope="col"></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for invitation in invitations %}
+    <tr>
+      <td>{{ invitation.email }}</td>
+      <td class="text-muted small">
+        {{ invitation.first_name }} {{ invitation.last_name }}
+        {% if invitation.organization %}<br>{{ invitation.organization }}{% endif %}
+      </td>
+      <td>
+        {% if invitation.role %}
+        <span class="badge rounded-pill" style="font-size:0.65rem;background-color:#626D72;">{{ invitation.role.name }}</span>
+        {% else %}
+        <span class="text-muted">—</span>
+        {% endif %}
+      </td>
+      <td>
+        <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if invitation.effective_status == 'accepted' %}#7DA544{% elif invitation.effective_status == 'sent' %}#00A3E4{% elif invitation.effective_status == 'revoked' %}#C0392B{% elif invitation.effective_status == 'expired' %}#626D72{% else %}#0079C2{% endif %};">
+          {{ invitation.effective_status|title }}
+        </span>
+      </td>
+      <td class="text-muted small">
+        {% if invitation.sent_at %}<time data-localize="date" datetime="{{ invitation.sent_at|date:'c' }}">{{ invitation.sent_at|date:"Y-m-d" }}</time>{% else %}<span class="text-muted">—</span>{% endif %}
+      </td>
+      <td class="text-muted small">
+        {% if invitation.expires_at %}<time data-localize="date" datetime="{{ invitation.expires_at|date:'c' }}">{{ invitation.expires_at|date:"Y-m-d" }}</time>{% else %}<span class="text-muted">—</span>{% endif %}
+      </td>
+      <td class="text-end">
+        {% if is_admin %}
+        <div class="d-flex gap-2 justify-content-end">
+          {% if invitation.send_url and invitation.effective_status == 'pending' or invitation.send_url and invitation.effective_status == 'sent' or invitation.send_url and invitation.effective_status == 'expired' %}
+          <form hx-post="{{ invitation.send_url }}"
+                hx-target="{% if render_mode == 'inline' %}closest .access-area{% else %}closest .collaborators-panel{% endif %}"
+                hx-swap="outerHTML">
+            {% csrf_token %}
+            {% if render_mode == "inline" %}<input type="hidden" name="_render" value="inline">{% endif %}
+            <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">
+              <i class="fa-solid fa-paper-plane fa-sm me-1"></i>{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %}
+            </button>
+          </form>
+          {% endif %}
+          {% if invitation.revoke_url and invitation.effective_status == 'pending' or invitation.revoke_url and invitation.effective_status == 'sent' %}
+          <form hx-post="{{ invitation.revoke_url }}"
+                hx-target="{% if render_mode == 'inline' %}closest .access-area{% else %}closest .collaborators-panel{% endif %}"
+                hx-swap="outerHTML">
+            {% csrf_token %}
+            {% if render_mode == "inline" %}<input type="hidden" name="_render" value="inline">{% endif %}
+            <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap">
+              <i class="fa-solid fa-xmark fa-sm me-1"></i>Revoke
+            </button>
+          </form>
+          {% endif %}
+        </div>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="text-muted small mb-2">No invitations yet.</p>
+{% endif %}
+
+{% if is_admin and invite_create_url %}
+<form hx-post="{{ invite_create_url }}"
+      hx-target="{% if render_mode == 'inline' %}closest .access-area{% else %}closest .collaborators-panel{% endif %}"
+      hx-swap="outerHTML">
+  {% csrf_token %}
+  {% if render_mode == "inline" %}<input type="hidden" name="_render" value="inline">{% endif %}
+  <div class="d-flex gap-2 align-items-end flex-wrap w-100">
+    <input type="email" class="form-control form-control-sm" style="flex:2 1 220px;min-width:0;" name="email" placeholder="Email address" aria-label="Email address" required>
+    <input type="text" class="form-control form-control-sm" style="flex:1 1 120px;min-width:0;" name="first_name" placeholder="First name" aria-label="First name">
+    <input type="text" class="form-control form-control-sm" style="flex:1 1 120px;min-width:0;" name="last_name" placeholder="Last name" aria-label="Last name">
+    <input type="text" class="form-control form-control-sm" style="flex:1.5 1 150px;min-width:0;" name="organization" placeholder="Organization" aria-label="Organization">
+    <select name="role_id" class="form-select form-select-sm" style="flex:0 0 auto;width:auto;" aria-label="Role">
+      {% for role in roles %}
+      <option value="{{ role.pk }}">{{ role.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-sm text-nowrap" style="background-color:#0079C2;color:#fff;">
+      <i class="fa-solid fa-plus me-1"></i>Invite
+    </button>
+  </div>
+</form>
+{% endif %}
+{% endif %}

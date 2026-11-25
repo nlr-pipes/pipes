@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Implement the full config origin system per ADR 0005 — `OriginRecord` provenance, `ConfigRecord`/`DiagramRecord` state machine + RBAC + `note` field, the submit/validate APIs, and myspace listing with two-phase access.
+**Goal:** Implement the full config origin system per ADR 0005 — `OriginRecord` provenance, `ConfigRecord`/`DiagramRecord` state machine + RBAC + `note` field, the submit/validate APIs, and myproject listing with two-phase access.
 
-**Architecture:** A new `pipes/origins` app owns the generic `OriginRecord` model. `ConfigRecord` and `DiagramRecord` gain `status` + `note` fields and become full RBAC resources. The config submit API is a single atomic transaction: parse → validate → save `ConfigRecord` as `SUBMITTED` → create target resources → write `OriginRecord`. The myspace listing unions explicit bindings with inferred access via `OriginRecord`.
+**Architecture:** A new `pipes/origins` app owns the generic `OriginRecord` model. `ConfigRecord` and `DiagramRecord` gain `status` + `note` fields and become full RBAC resources. The config submit API is a single atomic transaction: parse → validate → save `ConfigRecord` as `SUBMITTED` → create target resources → write `OriginRecord`. The myproject listing unions explicit bindings with inferred access via `OriginRecord`.
 
 **Tech Stack:** Django 5, DRF, Pydantic v2, PostgreSQL, `django.contrib.contenttypes` (GenericForeignKey), `django.db.transaction`
 
@@ -19,7 +19,7 @@ This plan covers six independent subsystems implemented in order:
 3. `ConfigValidator` — `type` discriminator + project/catalog routing
 4. Submit + validate APIs
 5. RBAC wiring — auto `UserResourceBinding` on source record save
-6. MySpace config listing with two-phase access
+6. MyProject config listing with two-phase access
 
 Each task builds on the previous. Run all tests via:
 ```bash
@@ -58,11 +58,11 @@ docker compose exec app python manage.py test pipes --settings pipes.settings.lo
 | `pipes/diagrams/signals.py` | Create | Auto `UserResourceBinding` on `DiagramRecord` save |
 | `pipes/diagrams/apps.py` | Modify | Connect signals |
 | `pipes/configs/tests/test_rbac.py` | Create | RBAC auto-binding tests |
-| `pipes/myspace/views/ConfigRecordListView.py` | Create | MySpace config listing |
-| `pipes/myspace/templates/config-list.html` | Create | Config list template |
-| `pipes/myspace/urls.py` | Modify | Add `/myspace/config/` URL |
-| `pipes/myspace/tests/__init__.py` | Create | Tests package |
-| `pipes/myspace/tests/test_config_list.py` | Create | Two-phase access listing tests |
+| `pipes/project/views/ConfigRecordListView.py` | Create | MyProject config listing |
+| `pipes/project/templates/config-list.html` | Create | Config list template |
+| `pipes/project/urls.py` | Modify | Add `/myproject/config/` URL |
+| `pipes/project/tests/__init__.py` | Create | Tests package |
+| `pipes/project/tests/test_config_list.py` | Create | Two-phase access listing tests |
 | `pipes/settings/base.py` | Modify | Add `pipes.origins` to `INSTALLED_APPS` |
 
 ---
@@ -1347,20 +1347,20 @@ git commit -m "feat(project): write deletion note on source records when Project
 
 ---
 
-## Task 7: MySpace config listing with two-phase access
+## Task 7: MyProject config listing with two-phase access
 
 **Files:**
-- Create: `pipes/myspace/views/ConfigRecordListView.py`
-- Create: `pipes/myspace/templates/config-list.html`
-- Modify: `pipes/myspace/urls.py`
-- Create: `pipes/myspace/tests/__init__.py`
-- Create: `pipes/myspace/tests/test_config_list.py`
+- Create: `pipes/project/views/ConfigRecordListView.py`
+- Create: `pipes/project/templates/config-list.html`
+- Modify: `pipes/project/urls.py`
+- Create: `pipes/project/tests/__init__.py`
+- Create: `pipes/project/tests/test_config_list.py`
 
 - [ ] **Step 1: Write failing tests**
 
-Create `pipes/myspace/tests/__init__.py` — empty file.
+Create `pipes/project/tests/__init__.py` — empty file.
 
-Create `pipes/myspace/tests/test_config_list.py`:
+Create `pipes/project/tests/test_config_list.py`:
 
 ```python
 from django.contrib.auth.models import User
@@ -1440,13 +1440,13 @@ class ConfigRecordListViewTest(TestCase):
 - [ ] **Step 2: Run tests — expect failure (URL not found)**
 
 ```bash
-docker compose exec app python manage.py test pipes.myspace.tests.test_config_list --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.project.tests.test_config_list --settings pipes.settings.local
 ```
 Expected: `NoReverseMatch` for `'config_list'`.
 
 - [ ] **Step 3: Create `ConfigRecordListView`**
 
-Create `pipes/myspace/views/ConfigRecordListView.py`:
+Create `pipes/project/views/ConfigRecordListView.py`:
 
 ```python
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -1504,7 +1504,7 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
 
 - [ ] **Step 4: Create template**
 
-Create `pipes/myspace/templates/config-list.html`:
+Create `pipes/project/templates/config-list.html`:
 
 ```html
 {% extends "base.html" %}
@@ -1555,10 +1555,10 @@ Create `pipes/myspace/templates/config-list.html`:
 
 - [ ] **Step 5: Wire up URL**
 
-Modify `pipes/myspace/urls.py` to add the config list route. First read the file to see what's there, then add:
+Modify `pipes/project/urls.py` to add the config list route. First read the file to see what's there, then add:
 
 ```python
-from pipes.myspace.views.ConfigRecordListView import ConfigRecordListView
+from pipes.project.views.ConfigRecordListView import ConfigRecordListView
 
 # Add to urlpatterns:
 pathconfig/', ConfigRecordListView.as_view(), name='config_list'),
@@ -1566,7 +1566,7 @@ pathconfig/', ConfigRecordListView.as_view(), name='config_list'),
 
 - [ ] **Step 6: Export view from `__init__.py`**
 
-Add to `pipes/myspace/views/__init__.py`:
+Add to `pipes/project/views/__init__.py`:
 ```python
 from .ConfigRecordListView import ConfigRecordListView
 ```
@@ -1574,7 +1574,7 @@ from .ConfigRecordListView import ConfigRecordListView
 - [ ] **Step 7: Run tests — expect pass**
 
 ```bash
-docker compose exec app python manage.py test pipes.myspace.tests.test_config_list --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.project.tests.test_config_list --settings pipes.settings.local
 ```
 Expected: 4 tests pass.
 
@@ -1588,7 +1588,7 @@ Expected: all tests pass.
 - [ ] **Step 9: Commit**
 
 ```bash
-git add pipes/myspace/
+git add pipes/project/
 git commit -m "feat(workspace): add config list view with two-phase access (explicit binding + inferred via OriginRecord)"
 ```
 
@@ -1609,4 +1609,4 @@ All tests should pass. The following capabilities are now live:
 - `ConfigValidateAPI` at `POST /api/config/validate/` — no side effects
 - Auto `Admin` binding on `ConfigRecord` and `DiagramRecord` creation
 - Deletion note written on source records when their target project is deleted
-- MySpace listing at `/myspace/config/` — two-phase access
+- MyProject listing at `/myproject/config/` — two-phase access

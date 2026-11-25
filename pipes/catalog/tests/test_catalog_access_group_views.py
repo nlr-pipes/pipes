@@ -19,7 +19,7 @@ def make_catalog(name, user=None):
 
 
 def bind_user_as_admin(user, catalog):
-    admin_role = make_role('Admin', 4)
+    admin_role = make_role('Admin', 5)
     ct = ContentType.objects.get_for_model(Catalog)
     UserResourceBinding.objects.get_or_create(
         user=user, content_type=ct, object_id=catalog.pk,
@@ -30,13 +30,15 @@ def bind_user_as_admin(user, catalog):
 class CatalogAccessGroupAddViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.viewer_role = make_role('Viewer', 1)
         self.user = User.objects.create_user(username='admin', password='pass')
         self.other = User.objects.create_user(username='other', password='pass')
         self.catalog = make_catalog('Cat', user=self.user)
         bind_user_as_admin(self.user, self.catalog)
         self.group = AccessGroup.objects.create(name='TeamA')
+        # Attach is scoped to groups the acting admin belongs to (ADR 0021 §4).
+        GroupMembership.objects.create(group=self.group, user=self.user, role=self.viewer_role)
         self.url = reverse('catalog_access_group_add', args=[self.catalog.pk])
 
     def test_requires_login(self):
@@ -77,7 +79,7 @@ class CatalogAccessGroupAddViewTest(TestCase):
 class CatalogAccessGroupRevokeViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='admin2', password='pass')
         self.catalog = make_catalog('Cat2', user=self.user)
         bind_user_as_admin(self.user, self.catalog)

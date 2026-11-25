@@ -10,6 +10,7 @@ from django.shortcuts import redirect
 from django.urls import reverse, reverse_lazy
 from django.views.generic.edit import FormView
 
+from pipes.access.helpers.invitations import apply_invitations_for_user
 from pipes.accounts.forms import CognitoConfirmationCodeForm
 from pipes.accounts.models import Organization, UserProfile
 
@@ -64,27 +65,53 @@ class CognitoRegisterConfirmView(FormView):
             form.add_error(None, "An unexpected error occurred. Please try again.")
             return self.form_invalid(form)
 
+        attributes = self._fetch_cognito_attributes(client, email, pending)
+
         with transaction.atomic():
             user = User.objects.create_user(
                 username=email,
                 email=email,
-                first_name=pending["first_name"],
-                last_name=pending["last_name"],
+                first_name=attributes["first_name"],
+                last_name=attributes["last_name"],
                 is_active=True,
             )
             user.set_unusable_password()
             user.save()
-            org_name = pending["organization"]
+            org_name = attributes["organization"]
             org, _ = Organization.objects.get_or_create(
                 name__iexact=org_name,
                 defaults={"name": org_name},
             )
             UserProfile.objects.create(user=user, organization=org)
 
+        apply_invitations_for_user(user)
+
         del self.request.session[_PENDING_KEY]
         logger.info("User %s confirmed and provisioned via CognitoRegisterConfirmView", email)
         messages.success(self.request, "Your email has been verified. You can now log in.")
         return super().form_valid(form)
+
+    def _fetch_cognito_attributes(self, client, email, pending):
+        """Retrieve the authoritative given_name/family_name/organization attributes
+        from Cognito itself rather than trusting the session copy, falling back to the
+        session values only if the Cognito lookup is unavailable."""
+        try:
+            response = client.admin_get_user(
+                UserPoolId=settings.AWS_COGNITO_USER_POOL_ID,
+                Username=email,
+            )
+        except Exception:
+            logger.exception("admin_get_user failed for %s; falling back to session data", email)
+            return pending
+
+        cognito_attrs = {
+            attr["Name"]: attr["Value"] for attr in response.get("UserAttributes", [])
+        }
+        return {
+            "first_name": cognito_attrs.get("given_name") or pending["first_name"],
+            "last_name": cognito_attrs.get("family_name") or pending["last_name"],
+            "organization": cognito_attrs.get("custom:organization") or pending["organization"],
+        }
 
     def post(self, request, *args, **kwargs):
         if "resend" in request.POST:

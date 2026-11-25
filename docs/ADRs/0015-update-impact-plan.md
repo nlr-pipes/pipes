@@ -1,7 +1,7 @@
 # ADR 0015 — Entity Attribute Update with Impact Plan
 
 **Date:** 2026-07-07
-**Updated:** 2026-07-07
+**Updated:** 2026-07-07, 2026-11-06
 **Status:** Accepted
 
 ---
@@ -468,7 +468,7 @@ New props added to `AttributePanel`:
 ## URL Structure
 
 ```
-# API — all in pipes/myspace/apis/
+# API — all in pipes/project/apis/
 POST /api/pipeline/impact/<entity_pk>/    → ImpactAnalyzeAPI   Editor+
 POST /api/pipeline/apply/<entity_pk>/     → ImpactApplyAPI     Editor+
 ```
@@ -492,14 +492,14 @@ No new Django models or migrations are required.
 | `pipes/family/contrib/default/policies/DatasetUpdatePolicy.py` | New |
 | `pipes/family/contrib/default/policies/TaskUpdatePolicy.py` | New |
 | `pipes/family/utils.py` | Add `get_update_policy_class(family)` |
-| `pipes/myspace/apis/ImpactAnalyzeAPI.py` | New |
-| `pipes/myspace/apis/ImpactApplyAPI.py` | New |
-| `pipes/myspace/urls.py` | Two new URL patterns |
+| `pipes/project/apis/ImpactAnalyzeAPI.py` | New |
+| `pipes/project/apis/ImpactApplyAPI.py` | New |
+| `pipes/project/urls.py` | Two new URL patterns |
 | `reactflow/src/common/AttributePanel.jsx` | Three-mode state machine, `RecursiveFieldEditor`, `ImpactPlanPanel` |
 | `reactflow/src/common/nodes/BaseNode.jsx` | `_highlight` prop → border/shadow override |
 | `reactflow/src/project-pipeline/ProjectPipelineViewer.jsx` | `nodeHighlights` state, `onHighlightsChange`, `onNodeDataUpdated`, `defaultNode` with `_entity_pk` spread |
 | `reactflow/src/project-run-pipeline/ProjectRunPipelineViewer.jsx` | Same additions |
-| `pipes/myspace/templates/project-pipeline.html` | Injects `projectMeta._entity_pk = {{ entity.pk }}` so default node API URLs resolve correctly |
+| `pipes/project/templates/project-pipeline.html` | Injects `projectMeta._entity_pk = {{ entity.pk }}` so default node API URLs resolve correctly |
 
 ---
 

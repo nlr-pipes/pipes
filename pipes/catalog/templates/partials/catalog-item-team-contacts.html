@@ -1,0 +1,37 @@
+{% load pipes_tags %}
+{% if team_contact_sections %}
+<div class="catalog-ledger mb-4">
+  <div class="catalog-ledger-head">Team, Authors &amp; Contacts</div>
+  <div class="catalog-ledger-row catalog-ledger-row-head">
+    <div>Role</div>
+    <div>Name</div>
+    <div>Organization</div>
+    <div>Contact</div>
+  </div>
+  {% for section in team_contact_sections %}
+    {% if section.value == "Unknown" %}
+    <div class="catalog-ledger-row">
+      <div class="catalog-ledger-tag">{{ section.title|pretty_key }}</div>
+      <div class="text-muted">Unknown</div>
+      <div></div>
+      <div></div>
+    </div>
+    {% else %}
+      {% for item in section.value %}
+      <div class="catalog-ledger-row">
+        <div class="catalog-ledger-tag">
+          {% if section.title == 'authors' %}Author{% elif item.role %}{{ item.role|pretty_key }}{% else %}Team{% endif %}
+        </div>
+        <div>
+          {% if item.name %}{{ item.name }}
+          {% elif item.first_name or item.last_name %}{{ item.first_name }} {{ item.last_name }}
+          {% else %}{{ section.title|pretty_key }}{% endif %}
+        </div>
+        <div class="text-muted">{{ item.organization|default:"—" }}</div>
+        <div>{% if item.email %}{{ item.email }}{% elif item.contact %}{{ item.contact }}{% else %}—{% endif %}</div>
+      </div>
+      {% endfor %}
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}

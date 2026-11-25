@@ -1,490 +1,381 @@
-from django.contrib.auth.models import User
+"""Read-only catalog REST API (ADR 0019, ADR 0029 §11): one row per per-catalog copy."""
 from rest_framework.test import APITestCase
-from pipes.catalog.models import Catalog, CatalogItem
-from pipes.catalog.serializers import CatalogItemSlimSerializer, CatalogItemFullSerializer, CatalogListSerializer, CatalogDetailSerializer, CatalogGroupSerializer
-from pipes.domain.models import Entity, EntityVersion
+
+from pipes.catalog.models import CatalogItemStatus
+from pipes.catalog.serializers import (
+    CatalogDetailSerializer, CatalogGroupSerializer, CatalogItemFullSerializer,
+    CatalogItemSlimSerializer, CatalogListSerializer,
+)
+from pipes.catalog.tests.factories import (
+    bind, make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
+)
+
+CURATED = CatalogItemStatus.VERSION_CURATED
+REQUIRED = CatalogItemStatus.CURATION_REQUIRED
+IN_CURATION = CatalogItemStatus.IN_CURATION
+
+ITEMS = '/api/catalog/items/'
 
 
-def make_catalog_item(kind='catalog_model', status='curated', user=None, name='Test Model', description='A description'):
-    e = Entity.objects.create(family='default', kind=kind, name=name, created_by=user)
-    ev = EntityVersion.objects.create(
-        entity=e, version=1, is_current=True,
-        metadata={'name': name, 'description': description, 'extra': 'field'},
-    )
-    return CatalogItem.objects.create(
-        entity=e, entity_version=ev, status=status, created_by=user,
-    )
+def meta(name, **extra):
+    d = {'name': name, 'description': f'{name} desc'}
+    d.update(extra)
+    return d
 
 
-class CatalogItemSlimSerializerTest(APITestCase):
-
+class ApiBase(APITestCase):
     def setUp(self):
-        self.user = User.objects.create_user(username='u1', password='pass')
-        self.item = make_catalog_item(user=self.user)
-
-    def test_slim_fields_present(self):
-        data = CatalogItemSlimSerializer(self.item).data
-        self.assertIn('id', data)
-        self.assertIn('kind', data)
-        self.assertIn('family', data)
-        self.assertIn('name', data)
-        self.assertIn('description', data)
-        self.assertIn('status', data)
-        self.assertIn('created_at', data)
-
-    def test_slim_no_metadata(self):
-        data = CatalogItemSlimSerializer(self.item).data
-        self.assertNotIn('metadata', data)
-
-    def test_slim_name_from_metadata(self):
-        data = CatalogItemSlimSerializer(self.item).data
-        self.assertEqual(data['name'], 'Test Model')
-
-    def test_slim_kind_from_entity(self):
-        data = CatalogItemSlimSerializer(self.item).data
-        self.assertEqual(data['kind'], 'catalog_model')
-
-    def test_full_has_metadata(self):
-        data = CatalogItemFullSerializer(self.item).data
-        self.assertIn('metadata', data)
-        self.assertEqual(data['metadata']['extra'], 'field')
-
-    def test_full_has_note_and_catalogs(self):
-        catalog = Catalog.objects.create(name='My Catalog', created_by=self.user)
-        catalog.items.add(self.item)
-        data = CatalogItemFullSerializer(self.item).data
-        self.assertIn('note', data)
-        self.assertIn('catalogs', data)
-        self.assertEqual(len(data['catalogs']), 1)
-        self.assertIsInstance(data['catalogs'][0]['id'], int)
-        self.assertIsInstance(data['catalogs'][0]['name'], str)
+        make_roles()
+        self.admin = make_user('admin')
+        self.viewer = make_user('viewer')
+        self.catalog = make_catalog('Cat A', is_public=True, admin=self.admin)
+        bind(self.viewer, self.catalog, 'Viewer')
 
 
-class CatalogGroupSerializerTest(APITestCase):
+class SerializerTests(ApiBase):
+    def test_slim_and_full_fields(self):
+        e = make_master('M1', owner=self.admin)
+        item = make_catalog_item(self.catalog, e, status=CURATED, live=meta('M1'),
+                                 pending=meta('M1 v2'))
+        slim = CatalogItemSlimSerializer(item).data
+        self.assertEqual(set(slim), {
+            'id', 'catalog', 'kind', 'family', 'name', 'description', 'status',
+            'approved_public', 'has_pending_update', 'created_at'})
+        self.assertEqual(slim['catalog'], {'id': self.catalog.pk, 'name': 'Cat A'})
+        self.assertTrue(slim['has_pending_update'])
+        full = CatalogItemFullSerializer(item).data
+        self.assertEqual(set(full) - set(slim), {'note', 'group', 'metadata'})
+        self.assertNotIn('pending_metadata', full)
 
+    def test_status_only_row_falls_back_to_entity_name(self):
+        e = make_master('Master Name', owner=self.admin)
+        item = make_catalog_item(self.catalog, e, status=REQUIRED)
+        slim = CatalogItemSlimSerializer(item).data
+        self.assertEqual(slim['name'], 'Master Name')
+        self.assertEqual(slim['description'], '')
+        self.assertFalse(slim['has_pending_update'])
+        self.assertIsNone(CatalogItemFullSerializer(item).data['metadata'])
+
+    def test_catalog_serializers(self):
+        group = make_group(self.catalog, 'G', order=2)
+        self.assertEqual(set(CatalogGroupSerializer(group).data),
+                         {'id', 'name', 'description', 'order'})
+        self.assertIn('is_public', CatalogListSerializer(self.catalog).data)
+
+    def test_item_count_counts_live_items_visible_to_caller(self):
+        make_catalog_item(self.catalog, make_master('L', owner=self.admin),
+                          status=CURATED, live=meta('L'))
+        make_catalog_item(self.catalog, make_master('P', owner=self.admin), status=REQUIRED)
+
+        class Req:
+            user = self.viewer
+        data = CatalogDetailSerializer(self.catalog, context={'request': Req}).data
+        self.assertEqual(data['item_count'], 1)
+
+
+class ItemListApiTests(ApiBase):
+    def test_item_list_one_row_per_catalog_copy_with_catalog_field(self):
+        other = make_catalog('Cat B', is_public=True, admin=self.admin)
+        bind(self.viewer, other, 'Viewer')
+        e = make_master('Shared', owner=self.admin)
+        make_catalog_item(self.catalog, e, status=CURATED, live=meta('Shared'))
+        make_catalog_item(other, e, status=CURATED, live=meta('Shared'))
+        self.client.force_authenticate(self.viewer)
+        rows = self.client.get(ITEMS).json()
+        self.assertEqual(len(rows), 2)
+        self.assertEqual({r['catalog']['name'] for r in rows}, {'Cat A', 'Cat B'})
+        self.assertEqual({r['status'] for r in rows}, {'version_curated'})
+
+    def test_metadata_is_live_copy_never_pending(self):
+        e = make_master('M', owner=self.admin)
+        make_catalog_item(self.catalog, e, status=CURATED,
+                          live=meta('Live', marker='LIVE'), pending=meta('Pend', marker='PEND'))
+        self.client.force_authenticate(self.viewer)
+        resp = self.client.get(ITEMS + '?full=true')
+        row = resp.json()[0]
+        self.assertEqual(row['metadata']['marker'], 'LIVE')
+        self.assertEqual(row['name'], 'Live')
+        self.assertTrue(row['has_pending_update'])
+        self.assertNotIn('PEND', resp.content.decode())
+        self.assertNotIn('pending_metadata', resp.content.decode())
+
+    def test_status_only_row_has_null_metadata_for_bound_viewer(self):
+        e = make_master('InProg', owner=self.admin)
+        make_catalog_item(self.catalog, e, status=REQUIRED, pending=meta('InProg', marker='PEND'))
+        self.client.force_authenticate(self.viewer)
+        resp = self.client.get(ITEMS + '?full=true')
+        rows = resp.json()
+        self.assertEqual(len(rows), 1)
+        self.assertIsNone(rows[0]['metadata'])
+        self.assertEqual(rows[0]['status'], 'curation_required')
+        self.assertNotIn('PEND', resp.content.decode())
+
+    def test_anonymous_sees_only_public_approved_live(self):
+        shown = make_catalog_item(self.catalog, make_master('Shown', owner=self.admin),
+                                  status=CURATED, live=meta('Shown'), approved_public=True)
+        make_catalog_item(self.catalog, make_master('NotApproved', owner=self.admin),
+                          status=CURATED, live=meta('NotApproved'))
+        make_catalog_item(self.catalog, make_master('StatusOnly', owner=self.admin),
+                          status=REQUIRED)
+        private = make_catalog('Priv', is_public=False, admin=self.admin)
+        make_catalog_item(private, make_master('Hidden', owner=self.admin),
+                          status=CURATED, live=meta('Hidden'), approved_public=True)
+        rows = self.client.get(ITEMS).json()
+        self.assertEqual([r['id'] for r in rows], [shown.pk])
+
+    def test_status_filter_new_values(self):
+        make_catalog_item(self.catalog, make_master('A', owner=self.admin),
+                          status=CURATED, live=meta('A'))
+        make_catalog_item(self.catalog, make_master('B', owner=self.admin), status=REQUIRED)
+        make_catalog_item(self.catalog, make_master('C', owner=self.admin), status=IN_CURATION)
+        self.client.force_authenticate(self.viewer)
+        for value, name in [('version_curated', 'A'), ('curation_required', 'B'),
+                            ('in_curation', 'C')]:
+            rows = self.client.get(ITEMS + f'?status={value}').json()
+            self.assertEqual([r['name'] for r in rows], [name], value)
+
+    def test_invalid_status_400(self):
+        self.client.force_authenticate(self.viewer)
+        for url in (ITEMS + '?status=curated', f'/api/catalogs/{self.catalog.pk}/items/?status=uncurated'):
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 400)
+            self.assertEqual(resp.json()['error'], 'invalid_status')
+
+    def test_q_search_ignores_pending(self):
+        make_catalog_item(self.catalog, make_master('M', owner=self.admin), status=CURATED,
+                          live=meta('Live one'), pending=meta('Zebra pending'))
+        self.client.force_authenticate(self.viewer)
+        self.assertEqual(len(self.client.get(ITEMS + '?q=live').json()), 1)
+        self.assertEqual(self.client.get(ITEMS + '?q=zebra').json(), [])
+
+    def test_kind_and_family_filters(self):
+        make_catalog_item(self.catalog, make_master('M', owner=self.admin), status=CURATED,
+                          live=meta('M'))
+        make_catalog_item(self.catalog, make_master('D', kind='catalog_dataset', owner=self.admin),
+                          status=CURATED, live=meta('D'))
+        self.client.force_authenticate(self.viewer)
+        self.assertEqual(len(self.client.get(ITEMS + '?kind=catalog_dataset').json()), 1)
+        self.assertEqual(self.client.get(ITEMS + '?family=nonexistent').json(), [])
+        self.assertEqual(self.client.get(ITEMS + '?kind=bogus').status_code, 400)
+
+
+class CatalogItemsApiTests(ApiBase):
+    def test_catalog_items_endpoint_group_field_from_fk(self):
+        group = make_group(self.catalog, 'Grp', order=3)
+        make_catalog_item(self.catalog, make_master('G', owner=self.admin), status=CURATED,
+                          live=meta('G'), group=group)
+        make_catalog_item(self.catalog, make_master('U', owner=self.admin), status=CURATED,
+                          live=meta('U'))
+        other = make_catalog('Other', is_public=True, admin=self.admin)
+        make_catalog_item(other, make_master('O', owner=self.admin), status=CURATED,
+                          live=meta('O'))
+        self.client.force_authenticate(self.viewer)
+        data = self.client.get(f'/api/catalogs/{self.catalog.pk}/items/').json()
+        by_name = {r['name']: r for r in data['items']}
+        self.assertEqual(set(by_name), {'G', 'U'})
+        self.assertEqual(by_name['G']['group'],
+                         {'id': group.pk, 'name': 'Grp', 'description': '', 'order': 3})
+        self.assertIsNone(by_name['U']['group'])
+        self.assertEqual(by_name['G']['catalog']['id'], self.catalog.pk)
+
+    def test_catalog_items_status_filter_and_full(self):
+        make_catalog_item(self.catalog, make_master('A', owner=self.admin), status=CURATED,
+                          live=meta('A', marker='X'))
+        make_catalog_item(self.catalog, make_master('B', owner=self.admin), status=REQUIRED)
+        self.client.force_authenticate(self.viewer)
+        data = self.client.get(
+            f'/api/catalogs/{self.catalog.pk}/items/?status=curation_required&full=true').json()
+        self.assertEqual([r['name'] for r in data['items']], ['B'])
+        self.assertIsNone(data['items'][0]['metadata'])
+
+    def test_catalog_detail_item_count_and_errors(self):
+        make_catalog_item(self.catalog, make_master('A', owner=self.admin), status=CURATED,
+                          live=meta('A'))
+        make_catalog_item(self.catalog, make_master('B', owner=self.admin), status=REQUIRED)
+        self.client.force_authenticate(self.viewer)
+        self.assertEqual(self.client.get(f'/api/catalogs/{self.catalog.pk}/').json()['item_count'], 1)
+        self.assertEqual(self.client.get('/api/catalogs/99999/').status_code, 404)
+        private = make_catalog('Priv', admin=self.admin)
+        self.assertEqual(self.client.get(f'/api/catalogs/{private.pk}/').status_code, 403)
+        self.assertEqual(self.client.get(f'/api/catalogs/{private.pk}/items/').status_code, 403)
+
+    def test_catalog_list_family_filter(self):
+        make_catalog_item(self.catalog, make_master('A', owner=self.admin), status=CURATED,
+                          live=meta('A'))
+        self.client.force_authenticate(self.viewer)
+        names = [c['name'] for c in self.client.get('/api/catalogs/?family=default').json()]
+        self.assertEqual(names, ['Cat A'])
+        self.assertEqual(self.client.get('/api/catalogs/?family=nope').json(), [])
+
+
+class ItemDetailApiTests(ApiBase):
+    def test_detail_returns_full_live_copy(self):
+        item = make_catalog_item(self.catalog, make_master('A', owner=self.admin),
+                                 status=CURATED, live=meta('A', marker='L'),
+                                 pending=meta('A2', marker='PEND'))
+        self.client.force_authenticate(self.viewer)
+        resp = self.client.get(f'{ITEMS}{item.pk}/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['metadata']['marker'], 'L')
+        self.assertNotIn('PEND', resp.content.decode())
+
+    def test_detail_404_for_item_user_cannot_see(self):
+        private = make_catalog('Priv', admin=self.admin)
+        item = make_catalog_item(private, make_master('S', owner=self.admin),
+                                 status=CURATED, live=meta('S'))
+        status_only = make_catalog_item(self.catalog, make_master('P', owner=self.admin),
+                                        status=REQUIRED)
+        archived = make_catalog_item(self.catalog, make_master('Z', owner=self.admin),
+                                     status=CURATED, live=meta('Z'), archived=True)
+        self.client.force_authenticate(self.viewer)
+        self.assertEqual(self.client.get(f'{ITEMS}{item.pk}/').status_code, 404)
+        self.assertEqual(self.client.get(f'{ITEMS}{archived.pk}/').status_code, 404)
+        self.assertEqual(self.client.get(f'{ITEMS}99999/').status_code, 404)
+        self.assertEqual(self.client.get(f'{ITEMS}{status_only.pk}/').status_code, 200)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(f'{ITEMS}{status_only.pk}/').status_code, 404)
+
+
+class AccessTierTests(ApiBase):
     def setUp(self):
-        self.user = User.objects.create_user(username='u2', password='pass')
-        self.catalog = Catalog.objects.create(name='Test Catalog', created_by=self.user)
-        from pipes.catalog.models import CatalogGroup
-        self.group = CatalogGroup.objects.create(
-            catalog=self.catalog, name='Group A', description='desc', order=1,
-        )
-
-    def test_fields_present(self):
-        data = CatalogGroupSerializer(self.group).data
-        self.assertIn('id', data)
-        self.assertIn('name', data)
-        self.assertIn('description', data)
-        self.assertIn('order', data)
-
-    def test_field_values(self):
-        data = CatalogGroupSerializer(self.group).data
-        self.assertEqual(data['name'], 'Group A')
-        self.assertEqual(data['description'], 'desc')
-        self.assertEqual(data['order'], 1)
-
-
-class CatalogListSerializerTest(APITestCase):
-
-    def setUp(self):
-        self.user = User.objects.create_user(username='u3', password='pass')
-        self.catalog = Catalog.objects.create(
-            name='List Catalog', description='listed', is_public=True, created_by=self.user,
-        )
-
-    def test_fields_present(self):
-        data = CatalogListSerializer(self.catalog).data
-        self.assertIn('id', data)
-        self.assertIn('name', data)
-        self.assertIn('description', data)
-        self.assertIn('is_public', data)
-        self.assertIn('created_at', data)
-
-    def test_field_values(self):
-        data = CatalogListSerializer(self.catalog).data
-        self.assertEqual(data['name'], 'List Catalog')
-        self.assertEqual(data['description'], 'listed')
-        self.assertTrue(data['is_public'])
-
-
-class CatalogDetailSerializerTest(APITestCase):
-
-    def setUp(self):
-        self.user = User.objects.create_user(username='u4', password='pass')
-        self.catalog = Catalog.objects.create(name='Detail Catalog', created_by=self.user)
-        from pipes.catalog.models import CatalogGroup
-        self.group = CatalogGroup.objects.create(
-            catalog=self.catalog, name='G1', description='g-desc', order=2,
-        )
-        self.item = make_catalog_item(user=self.user)
-        self.catalog.items.add(self.item)
-
-    def test_detail_fields_present(self):
-        data = CatalogDetailSerializer(self.catalog).data
-        self.assertIn('id', data)
-        self.assertIn('name', data)
-        self.assertIn('description', data)
-        self.assertIn('is_public', data)
-        self.assertIn('created_at', data)
-        self.assertIn('item_count', data)
-        self.assertIn('groups', data)
-
-
-from django.contrib.contenttypes.models import ContentType
-from rest_framework import status as http_status
-from pipes.access.models import AccessRole, UserResourceBinding
-from pipes.catalog.models import CatalogGroup
-
-
-def make_role(name, level):
-    role, _ = AccessRole.objects.get_or_create(name=name, defaults={'level': level})
-    return role
-
-
-def make_catalog(name, is_public=False, user=None):
-    return Catalog.objects.create(name=name, is_public=is_public, created_by=user)
-
-
-def bind_user_to_catalog(user, catalog, level=1):
-    role = make_role(f'Role{level}', level)
-    ct = ContentType.objects.get_for_model(Catalog)
-    UserResourceBinding.objects.get_or_create(
-        user=user, content_type=ct, object_id=catalog.pk,
-        defaults={'role': role},
-    )
-
-
-class CatalogItemListAPITest(APITestCase):
-
-    def setUp(self):
-        self.user = User.objects.create_user(username='u2', password='pass')
-        self.catalog = make_catalog('Public Catalog', is_public=True, user=self.user)
-        self.item = make_catalog_item(user=self.user)
-        self.catalog.items.add(self.item)
-        self.url = '/api/catalog/items/'
-
-    def test_authenticated_gets_curated_items(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self.url)
-        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-
-    def test_unauthenticated_sees_public_catalog_items(self):
-        response = self.client.get(self.url)
-        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
-        ids = [i['id'] for i in response.data]
-        self.assertIn(self.item.pk, ids)
-
-    def test_filter_by_kind(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self.url + '?kind=catalog_dataset')
-        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 0)
-
-    def test_filter_by_kind_model(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self.url + '?kind=catalog_model')
-        self.assertEqual(len(response.data), 1)
-
-    def test_slim_response_has_no_metadata_by_default(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self.url)
-        self.assertNotIn('metadata', response.data[0])
-
-    def test_full_true_includes_metadata(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self.url + '?full=true')
-        self.assertIn('metadata', response.data[0])
-
-    def test_non_admin_cannot_see_uncurated(self):
-        uncurated = make_catalog_item(status='uncurated', user=self.user, name='Hidden')
-        self.catalog.items.add(uncurated)
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self.url)
-        ids = [i['id'] for i in response.data]
-        self.assertNotIn(uncurated.pk, ids)
-
-    def test_superuser_can_filter_by_status(self):
-        su = User.objects.create_superuser(username='su', password='pass', email='su@x.com')
-        uncurated = make_catalog_item(status='uncurated', user=self.user, name='Hidden')
-        self.catalog.items.add(uncurated)
-        self.client.force_authenticate(user=su)
-        response = self.client.get(self.url + '?status=uncurated')
-        ids = [i['id'] for i in response.data]
-        self.assertIn(uncurated.pk, ids)
-
-    def test_filter_by_family(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self.url + '?family=nonexistent')
-        self.assertEqual(len(response.data), 0)
-
-
-class CatalogItemDetailAPITest(APITestCase):
-
-    def setUp(self):
-        self.user = User.objects.create_user(username='u3', password='pass')
-        self.catalog = make_catalog('Public Catalog', is_public=True, user=self.user)
-        self.item = make_catalog_item(user=self.user)
-        self.catalog.items.add(self.item)
-
-    def _url(self, pk):
-        return f'/api/catalog/items/{pk}/'
-
-    def test_authenticated_can_get_visible_item(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self._url(self.item.pk))
-        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
-
-    def test_unauthenticated_can_get_public_item(self):
-        response = self.client.get(self._url(self.item.pk))
-        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
-
-    def test_detail_has_full_metadata(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self._url(self.item.pk))
-        self.assertIn('metadata', response.data)
-        self.assertIn('catalogs', response.data)
-        self.assertIn('note', response.data)
-
-    def test_returns_404_for_nonexistent(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self._url(99999))
-        self.assertEqual(response.status_code, http_status.HTTP_404_NOT_FOUND)
-        self.assertIn('error', response.data)
-        self.assertIn('message', response.data)
-
-    def test_returns_403_for_inaccessible_item(self):
-        private_catalog = make_catalog('Private', is_public=False)
-        private_item = make_catalog_item(user=self.user, name='Private Item')
-        private_catalog.items.add(private_item)
-        other_user = User.objects.create_user(username='other', password='pass')
-        self.client.force_authenticate(user=other_user)
-        response = self.client.get(self._url(private_item.pk))
-        self.assertEqual(response.status_code, http_status.HTTP_403_FORBIDDEN)
-        self.assertIn('error', response.data)
-
-
-class CatalogListAPITest(APITestCase):
-
-    def setUp(self):
-        self.user = User.objects.create_user(username='u4', password='pass')
-        self.public_catalog = make_catalog('Public', is_public=True, user=self.user)
-        self.private_catalog = make_catalog('Private', is_public=False, user=self.user)
-
-    def test_authenticated_sees_public_catalog(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get('/api/catalogs/')
-        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
-        names = [c['name'] for c in response.data]
-        self.assertIn('Public', names)
-
-    def test_authenticated_does_not_see_private_without_binding(self):
-        other = User.objects.create_user(username='u4b', password='pass')
-        self.client.force_authenticate(user=other)
-        response = self.client.get('/api/catalogs/')
-        names = [c['name'] for c in response.data]
-        self.assertNotIn('Private', names)
-
-    def test_unauthenticated_sees_only_public(self):
-        response = self.client.get('/api/catalogs/')
-        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
-        names = [c['name'] for c in response.data]
-        self.assertIn('Public', names)
-        self.assertNotIn('Private', names)
-
-    def test_bound_user_sees_private(self):
-        bind_user_to_catalog(self.user, self.private_catalog, level=1)
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get('/api/catalogs/')
-        names = [c['name'] for c in response.data]
-        self.assertIn('Private', names)
-
-    def test_response_has_expected_fields(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get('/api/catalogs/')
-        self.assertIn('id', response.data[0])
-        self.assertIn('name', response.data[0])
-        self.assertIn('is_public', response.data[0])
-        self.assertIn('created_at', response.data[0])
-
-
-class CatalogDetailAPITest(APITestCase):
-
-    def setUp(self):
-        self.user = User.objects.create_user(username='u5', password='pass')
-        self.catalog = make_catalog('MyC', is_public=True, user=self.user)
-
-    def test_returns_catalog_metadata_with_item_count_and_groups(self):
-        item = make_catalog_item(user=self.user)
-        self.catalog.items.add(item)
-        CatalogGroup.objects.create(catalog=self.catalog, name='G1', order=0)
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(f'/api/catalogs/{self.catalog.pk}/')
-        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
-        self.assertIn('item_count', response.data)
-        self.assertIn('groups', response.data)
-        self.assertNotIn('items', response.data)
-        self.assertEqual(response.data['item_count'], 1)
-        self.assertEqual(len(response.data['groups']), 1)
-
-    def test_returns_404_for_nonexistent(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get('/api/catalogs/99999/')
-        self.assertEqual(response.status_code, http_status.HTTP_404_NOT_FOUND)
-        self.assertIn('error', response.data)
-
-    def test_returns_403_for_inaccessible_private_catalog(self):
-        private = make_catalog('Priv', is_public=False)
-        other = User.objects.create_user(username='u5b', password='pass')
-        self.client.force_authenticate(user=other)
-        response = self.client.get(f'/api/catalogs/{private.pk}/')
-        self.assertEqual(response.status_code, http_status.HTTP_403_FORBIDDEN)
-
-
-class CatalogItemsAPITest(APITestCase):
-
-    def setUp(self):
-        self.user = User.objects.create_user(username='u6', password='pass')
-        self.catalog = make_catalog('Public', is_public=True, user=self.user)
-        self.item = make_catalog_item(user=self.user)
-        self.catalog.items.add(self.item)
-
-    def _url(self, pk):
-        return f'/api/catalogs/{pk}/items/'
-
-    def test_returns_catalog_info_and_items(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self._url(self.catalog.pk))
-        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
-        self.assertIn('items', response.data)
-        self.assertNotIn('item_count', response.data)
-        self.assertNotIn('groups', response.data)
-        self.assertEqual(len(response.data['items']), 1)
-
-    def test_unauthenticated_sees_public_catalog_items(self):
-        response = self.client.get(self._url(self.catalog.pk))
-        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
-        self.assertIn('items', response.data)
-
-    def test_returns_403_for_inaccessible_catalog(self):
-        private = make_catalog('Priv', is_public=False)
-        response = self.client.get(self._url(private.pk))
-        self.assertEqual(response.status_code, http_status.HTTP_403_FORBIDDEN)
-
-    def test_returns_404_for_nonexistent_catalog(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self._url(99999))
-        self.assertEqual(response.status_code, http_status.HTTP_404_NOT_FOUND)
-
-    def test_full_true_returns_full_items(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self._url(self.catalog.pk) + '?full=true')
-        row = response.data['items'][0]
-        self.assertIn('metadata', row)
-        self.assertNotIn('catalogs', row)
-
-    def test_item_without_group_has_group_null(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self._url(self.catalog.pk))
-        self.assertIsNone(response.data['items'][0]['group'])
-
-    def test_item_in_group_has_group_data(self):
-        group = CatalogGroup.objects.create(catalog=self.catalog, name='Group A', order=1)
-        group.items.add(self.item)
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self._url(self.catalog.pk))
-        g = response.data['items'][0]['group']
-        self.assertIsNotNone(g)
-        self.assertEqual(g['name'], 'Group A')
-        self.assertIn('id', g)
-        self.assertIn('order', g)
-
-class AnonymousAccessPermissionTest(APITestCase):
-    """Verify anonymous users cannot access non-curated catalog items."""
-
-    def setUp(self):
-        self.owner = User.objects.create_user(username='owner', password='pass')
-        self.public_catalog = make_catalog('Public', is_public=True, user=self.owner)
-        self.private_catalog = make_catalog('Private', is_public=False, user=self.owner)
-
-        self.curated = make_catalog_item(status='curated', user=self.owner, name='Curated')
-        self.in_curation = make_catalog_item(status='in_curation', user=self.owner, name='InCuration')
-        self.uncurated = make_catalog_item(status='uncurated', user=self.owner, name='Uncurated')
-        self.public_catalog.items.add(self.curated, self.in_curation, self.uncurated)
-
-        self.private_curated = make_catalog_item(status='curated', user=self.owner, name='PrivCurated')
-        self.private_catalog.items.add(self.private_curated)
-
-    # --- /api/catalog/items/<pk>/ ---
-
-    def test_anonymous_can_get_curated_public_item(self):
-        response = self.client.get(f'/api/catalog/items/{self.curated.pk}/')
-        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
-
-    def test_anonymous_cannot_get_in_curation_item(self):
-        response = self.client.get(f'/api/catalog/items/{self.in_curation.pk}/')
-        self.assertEqual(response.status_code, http_status.HTTP_403_FORBIDDEN)
-
-    def test_anonymous_cannot_get_uncurated_item(self):
-        response = self.client.get(f'/api/catalog/items/{self.uncurated.pk}/')
-        self.assertEqual(response.status_code, http_status.HTTP_403_FORBIDDEN)
-
-    def test_anonymous_cannot_get_curated_item_in_private_catalog(self):
-        response = self.client.get(f'/api/catalog/items/{self.private_curated.pk}/')
-        self.assertEqual(response.status_code, http_status.HTTP_403_FORBIDDEN)
-
-    # --- /api/catalog/items/ ---
-
-    def test_anonymous_list_excludes_in_curation_items(self):
-        response = self.client.get('/api/catalog/items/')
-        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
-        ids = [i['id'] for i in response.data]
-        self.assertIn(self.curated.pk, ids)
-        self.assertNotIn(self.in_curation.pk, ids)
-        self.assertNotIn(self.uncurated.pk, ids)
-
-    def test_anonymous_list_excludes_private_catalog_items(self):
-        response = self.client.get('/api/catalog/items/')
-        ids = [i['id'] for i in response.data]
-        self.assertNotIn(self.private_curated.pk, ids)
-
-    # --- /api/catalogs/<pk>/items/ ---
-
-    def test_anonymous_catalog_items_excludes_non_curated(self):
-        response = self.client.get(f'/api/catalogs/{self.public_catalog.pk}/items/')
-        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
-        ids = [i['id'] for i in response.data['items']]
-        self.assertIn(self.curated.pk, ids)
-        self.assertNotIn(self.in_curation.pk, ids)
-        self.assertNotIn(self.uncurated.pk, ids)
-
-
-class CatalogDetailItemGroupFieldTest(APITestCase):
-    """Verify the per-item group field in CatalogDetailAPI."""
-
-    def setUp(self):
-        self.user = User.objects.create_user(username='u7', password='pass')
-        self.catalog = make_catalog('Public', is_public=True, user=self.user)
-        self.group = CatalogGroup.objects.create(catalog=self.catalog, name='Group A', order=1)
-        self.item = make_catalog_item(user=self.user)
-        self.catalog.items.add(self.item)
-        self.group.items.add(self.item)
-
-    def _url(self, pk):
-        return f'/api/catalogs/{pk}/items/'
-
-    def test_item_group_field_has_expected_keys(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self._url(self.catalog.pk))
-        self.assertEqual(response.status_code, http_status.HTTP_200_OK)
-        g = response.data['items'][0]['group']
-        self.assertIn('id', g)
-        self.assertIn('name', g)
-        self.assertIn('description', g)
-        self.assertIn('order', g)
-        self.assertEqual(g['name'], 'Group A')
-
-    def test_item_has_family_field(self):
-        self.client.force_authenticate(user=self.user)
-        response = self.client.get(self._url(self.catalog.pk))
-        self.assertIn('family', response.data['items'][0])
+        super().setUp()
+        self.private = make_catalog('Priv', is_public=False, admin=self.admin)
+        self.private_status_only = make_catalog_item(
+            self.private, make_master('PS', owner=self.admin), status=REQUIRED)
+        self.pub_status_only = make_catalog_item(
+            self.catalog, make_master('PubS', owner=self.admin), status=REQUIRED)
+        self.approved = make_catalog_item(
+            self.catalog, make_master('Appr', owner=self.admin), status=CURATED,
+            live=meta('Appr'), approved_public=True)
+        self.unapproved = make_catalog_item(
+            self.catalog, make_master('Unappr', owner=self.admin), status=CURATED,
+            live=meta('Unappr'))
+
+    def test_catalog_list_visibility(self):
+        names = lambda: [c['name'] for c in self.client.get('/api/catalogs/').json()]
+        self.assertEqual(names(), ['Cat A'])
+        outsider = make_user('outsider')
+        self.client.force_authenticate(outsider)
+        self.assertEqual(names(), ['Cat A'])
+        self.assertNotIn('Priv', names())
+        bound = make_user('bound')
+        bind(bound, self.private, 'Viewer')
+        self.client.force_authenticate(bound)
+        self.assertIn('Priv', names())
+        row = self.client.get('/api/catalogs/').json()[0]
+        self.assertEqual(set(row), {'id', 'name', 'description', 'is_public', 'created_at'})
+
+    def test_anonymous_item_detail(self):
+        self.assertEqual(self.client.get(f'{ITEMS}{self.approved.pk}/').status_code, 200)
+        self.assertEqual(self.client.get(f'{ITEMS}{self.unapproved.pk}/').status_code, 404)
+        hidden = make_catalog_item(self.private, make_master('H', owner=self.admin),
+                                   status=CURATED, live=meta('H'), approved_public=True)
+        self.assertEqual(self.client.get(f'{ITEMS}{hidden.pk}/').status_code, 404)
+
+    def test_anonymous_catalog_items(self):
+        data = self.client.get(f'/api/catalogs/{self.catalog.pk}/items/').json()
+        self.assertEqual([r['id'] for r in data['items']], [self.approved.pk])
+        resp = self.client.get(f'/api/catalogs/{self.private.pk}/items/')
+        self.assertEqual(resp.status_code, 403)
+
+    def test_superuser_sees_unbound_status_only_row(self):
+        su = make_user('root', superuser=True)
+        self.client.force_authenticate(su)
+        rows = self.client.get(ITEMS + '?status=curation_required').json()
+        self.assertIn(self.private_status_only.pk, [r['id'] for r in rows])
+
+    def test_unbound_user_sees_no_status_only_rows_on_public_catalog(self):
+        self.client.force_authenticate(make_user('outsider'))
+        ids = [r['id'] for r in self.client.get(ITEMS).json()]
+        self.assertNotIn(self.pub_status_only.pk, ids)
+        self.assertNotIn(self.private_status_only.pk, ids)
+
+    def test_note_hidden_from_anonymous(self):
+        self.approved.note = '2026-01-01 10:00 · curator@example.com · approved'
+        self.approved.save()
+        resp = self.client.get(f'{ITEMS}{self.approved.pk}/')
+        self.assertIsNone(resp.json()['note'])
+        self.assertNotIn('curator@example.com', resp.content.decode())
+        rows = self.client.get(ITEMS + '?full=true').json()
+        self.assertTrue(all(r['note'] is None for r in rows))
+
+    def note_for(self, user):
+        self.approved.note = 'history line'
+        self.approved.save()
+        self.client.force_authenticate(user)
+        detail = self.client.get(f'{ITEMS}{self.approved.pk}/').json()['note']
+        rows = self.client.get(ITEMS + '?full=true').json()
+        listed = next(r['note'] for r in rows if r['id'] == self.approved.pk)
+        self.assertEqual(detail, listed)
+        return detail
+
+    def test_note_hidden_from_plain_bound_viewer(self):
+        # Ruling F1: history names curators and holds comments, so it follows can_see_pending.
+        self.assertIsNone(self.note_for(self.viewer))
+
+    def test_note_hidden_from_logged_in_viewer_of_public_catalog(self):
+        self.assertIsNone(self.note_for(make_user('outsider')))
+
+    def test_note_shown_to_curator(self):
+        curator = make_user('curator')
+        bind(curator, self.catalog, 'Curator')
+        self.assertEqual(self.note_for(curator), 'history line')
+
+    def test_note_shown_to_catalog_admin(self):
+        self.assertEqual(self.note_for(self.admin), 'history line')
+
+    def test_note_shown_to_superuser(self):
+        self.assertEqual(self.note_for(make_user('root', superuser=True)), 'history line')
+
+    def test_note_check_does_not_grow_queries_per_row(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        self.client.force_authenticate(self.viewer)
+        self.client.get(ITEMS + '?full=true')
+        with CaptureQueriesContext(connection) as one:
+            self.client.get(ITEMS + '?full=true')
+        for i in range(4):
+            make_catalog_item(self.catalog, make_master(f'Extra{i}', owner=self.admin),
+                              status=CURATED, live=meta(f'Extra{i}'))
+        with CaptureQueriesContext(connection) as many:
+            self.client.get(ITEMS + '?full=true')
+        self.assertEqual(len(one.captured_queries), len(many.captured_queries))
+
+    def test_error_json_shape(self):
+        self.client.force_authenticate(self.viewer)
+        cases = [
+            (f'{ITEMS}99999/', 404, 'not_found'),
+            ('/api/catalogs/99999/', 404, 'not_found'),
+            ('/api/catalogs/99999/items/', 404, 'not_found'),
+            (f'/api/catalogs/{self.private.pk}/', 403, 'forbidden'),
+            (f'/api/catalogs/{self.private.pk}/items/', 403, 'forbidden'),
+            (ITEMS + '?kind=bogus', 400, 'invalid_kind'),
+            (ITEMS + '?status=bogus', 400, 'invalid_status'),
+        ]
+        for url, code, error in cases:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, code, url)
+            body = resp.json()
+            self.assertEqual(body['error'], error, url)
+            self.assertTrue(body['message'], url)
+
+    def test_response_shapes(self):
+        self.client.force_authenticate(self.viewer)
+        data = self.client.get(f'/api/catalogs/{self.catalog.pk}/items/').json()
+        self.assertNotIn('item_count', data)
+        self.assertNotIn('groups', data)
+        detail = self.client.get(f'/api/catalogs/{self.catalog.pk}/').json()
+        self.assertIn('groups', detail)
+        self.assertIn('item_count', detail)
+        self.assertNotIn('items', detail)
+        slim = self.client.get(ITEMS).json()[0]
+        self.assertNotIn('metadata', slim)
+        self.assertEqual(set(slim), set(CatalogItemSlimSerializer.Meta.fields))
+        full = self.client.get(ITEMS + '?full=true').json()[0]
+        self.assertEqual(set(full), set(CatalogItemFullSerializer.Meta.fields))
+
+
+class SwaggerTests(APITestCase):
+    def test_swagger_schema_generates(self):
+        resp = self.client.get('/api/schema/')
+        self.assertEqual(resp.status_code, 200)

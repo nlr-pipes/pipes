@@ -9,7 +9,6 @@ from django.views import View
 
 from pipes.access.models import AccessRole, UserResourceBinding
 from pipes.access.utils import collaborators_context, user_has_role_on_object
-from pipes.catalog.models import CatalogItem
 from pipes.config.models import ConfigRecord
 from pipes.config.parser import parse_config_content
 from pipes.config.views.ConfigRecordListView import _section_from_request
@@ -20,55 +19,60 @@ from pipes.family.utils import get_validator_class
 VALID_FORMATS = ('TOML', 'JSON', 'YAML')
 
 
-def _ingest_catalog_items(validator, record, kind, family, user, catalog=None):
-    """Create Entity + EntityVersion + CatalogItem for each validated catalog item.
+def _ingest_catalog_items(validator, record, kind, family, user):
+    """Create the master (Entity + EntityVersion v1 + owner Admin binding) for
+    each validated catalog item. No CatalogItem is created: a catalog Admin
+    adds the master to catalogs later (ADR 0029 §4).
 
     Returns list of created Entity PKs.
     """
-    from pipes.access.models import AccessRole, UserResourceBinding
-    from pipes.catalog.models import Catalog
-    from django.contrib.contenttypes.models import ContentType
-
     vd = validator.validated_data
     items = vd['catalog_models'] if kind == 'catalog_model' else vd['catalog_datasets']
     admin_role = AccessRole.objects.filter(name='Admin').first()
     ct_entity = ContentType.objects.get_for_model(Entity)
     entity_pks = []
 
-    # Validate catalog access if provided
-    if catalog is not None:
-        from pipes.access.utils import user_has_role_on_object
-        if not user.is_superuser and not user_has_role_on_object(user, catalog, min_level=3):
-            catalog = None  # silently drop — insufficient access
-
     for instance in items:
         entity = Entity.objects.create(
             family=family, kind=kind, name=instance.name, created_by=user,
         )
-        ev = EntityVersion.objects.create(
+        EntityVersion.objects.create(
             entity=entity, version=1, schema_version='v1',
             metadata=instance.model_dump(mode='json'),
             is_current=True, created_by=user,
-        )
-        item = CatalogItem.objects.create(
-            entity=entity, entity_version=ev,
-            created_by=user,
         )
         if admin_role:
             UserResourceBinding.objects.get_or_create(
                 user=user, content_type=ct_entity, object_id=entity.pk,
                 defaults={'role': admin_role},
             )
-        if catalog is not None:
-            catalog.items.add(item)
         record.entities.add(entity)
         entity_pks.append(entity.pk)
     return entity_pks
 
 
 def _update_url(section, pk):
-    name = 'catalog_config_record_update' if section == 'catalog' else 'myspace_config_record_update'
-    return reverse(name, kwargs={'pk': pk})
+    url_name = {
+        'mycatalog_model': 'mycatalog_model_config_record_update',
+        'mycatalog_dataset': 'mycatalog_dataset_config_record_update',
+    }.get(section, 'myproject_config_record_update')
+    return reverse(url_name, kwargs={'pk': pk})
+
+
+def _list_url(section):
+    url_name = {
+        'mycatalog_model': 'mycatalog_model_list',
+        'mycatalog_dataset': 'mycatalog_dataset_list',
+    }.get(section, 'myproject_config_record_list')
+    return reverse(url_name)
+
+
+def _delete_url(section, pk):
+    url_name = {
+        'mycatalog_model': 'mycatalog_model_config_record_delete',
+        'mycatalog_dataset': 'mycatalog_dataset_config_record_delete',
+    }.get(section, 'myproject_config_record_delete')
+    return reverse(url_name, kwargs={'pk': pk})
 
 
 def _resolve_context_kind(request, record):
@@ -149,7 +153,7 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
         context_kind = _resolve_context_kind(request, record)
         anchor_entity = record.anchor if (context_kind != 'project' and record.anchor) else None
         is_contributor = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=2)
-        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=4)
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=5)
         ctx = {
             'record': record,
             'section': section,
@@ -162,6 +166,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             'anchor_entity': anchor_entity,
             'is_contributor': is_contributor,
             'is_admin': is_admin,
+            'list_url': _list_url(section),
+            'delete_url': _delete_url(section, record.pk),
         }
         if record.status == ConfigRecord.Status.SUBMITTED:
             ctx['linked_entity'] = record.entities.filter(kind='project').first()
@@ -194,7 +200,7 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                 fmt = {'YML': 'YAML'}.get(ext, ext) if ext in ('TOML', 'JSON', 'YAML', 'YML') else fmt
 
         is_contributor = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=2)
-        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=4)
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, record, min_level=5)
         from pipes.config.views.ConfigCommentAddView import _comments_context
         ctx = {
             'record': record,
@@ -208,6 +214,8 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             'anchor_entity': anchor_entity,
             'is_contributor': is_contributor,
             'is_admin': is_admin,
+            'list_url': _list_url(section),
+            'delete_url': _delete_url(section, record.pk),
         }
         ctx.update(_comments_context(record, request.user))
 
@@ -333,6 +341,10 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
                 return render(request, 'config-record-update.html', ctx)
 
         # Submit
+        if record.status == ConfigRecord.Status.SUBMITTED:
+            messages.info(request, f'"{record.name}" has already been submitted.')
+            return redirect(_update_url(section, record.pk))
+
         if not content:
             ctx['errors'] = ['Configuration content is required.']
             ctx.update(collaborators_context(request, record,
@@ -375,7 +387,7 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
             ))
             return render(request, 'config-record-update.html', ctx)
 
-        if record.status not in (ConfigRecord.Status.VALIDATED, ConfigRecord.Status.SUBMITTED):
+        if record.status != ConfigRecord.Status.VALIDATED:
             ctx['errors'] = ['Please save and validate the config before submitting.']
             ctx.update(collaborators_context(request, record,
                 add_url_name='config_record_access_group_add',
@@ -466,13 +478,6 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
 
                     record.status = ConfigRecord.Status.SUBMITTED
                     record.save(update_fields=['status'])
-
-                    if record.is_catalog:
-                        CatalogItem.objects.create(
-                            entity=project_entity,
-                            entity_version=EntityVersion.objects.get(entity=project_entity, is_current=True),
-                            created_by=request.user,
-                        )
 
                     total = 1 + len(vd['project_runs']) + len(vd['models']) + len(vd['teams'])
                     messages.success(request, f'Config submitted and {total} entit{"y" if total == 1 else "ies"} created successfully.')
@@ -829,32 +834,19 @@ class ConfigRecordUpdateView(LoginRequiredMixin, View):
         elif context_kind in ('catalog_model', 'catalog_dataset'):
             try:
                 with transaction.atomic():
-                    # Resolve optional catalog target
-                    catalog = None
-                    catalog_pk = request.POST.get('catalog', '').strip()
-                    if catalog_pk:
-                        from pipes.catalog.models import Catalog
-                        try:
-                            catalog = Catalog.objects.get(pk=int(catalog_pk))
-                        except (Catalog.DoesNotExist, ValueError):
-                            catalog = None
-
-                    entity_pks = _ingest_catalog_items(validator, record, context_kind, family, request.user, catalog=catalog)
+                    entity_pks = _ingest_catalog_items(validator, record, context_kind, family, request.user)
                     record.status = ConfigRecord.Status.SUBMITTED
                     record.save(update_fields=['status'])
 
                 total = len(entity_pks)
                 kind_label = 'model' if context_kind == 'catalog_model' else 'dataset'
-                messages.success(request, f'Config submitted and {total} catalog {kind_label}{"" if total == 1 else "s"} published.')
-                return redirect(reverse('catalog'))
+                messages.success(
+                    request,
+                    f'Config submitted. {total} catalog {kind_label}{"" if total == 1 else "s"} created. '
+                    f'A catalog Admin can now add {"it" if total == 1 else "them"} to a catalog.')
+                list_url_name = 'mycatalog_model_list' if context_kind == 'catalog_model' else 'mycatalog_dataset_list'
+                return redirect(reverse(list_url_name))
 
-            except IntegrityError:
-                ctx['errors'] = [f'A catalog item with that name already exists.']
-                ctx.update(collaborators_context(request, record,
-                    add_url_name='config_record_access_group_add',
-                    revoke_url_name='config_record_access_group_revoke',
-                ))
-                return render(request, 'config-record-update.html', ctx)
             except Exception as e:
                 ctx['errors'] = [f'Unexpected error: {str(e)}']
                 ctx.update(collaborators_context(request, record,

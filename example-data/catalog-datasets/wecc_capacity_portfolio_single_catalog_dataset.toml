@@ -18,6 +18,12 @@ relevant_links = [
   "https://github.com/NLR/ReEDS-2.0"
 ]
 
+[[catalog_datasets.authors]]
+first_name = "Pat"
+last_name = "Sullivan"
+email = "reeds-support@nlr.gov"
+organization = "NLR"
+
 [catalog_datasets.location]
 system = "nrel_hpc"
 path = "/projects/pipes/catalog/reeds/wecc_capacity_portfolio_2030"

@@ -1,7 +1,7 @@
 from django.shortcuts import get_object_or_404
 
 from pipes.catalog.models import Catalog
-from pipes.catalog.utils import get_visible_catalogs
+from pipes.catalog.helpers.utils import get_visible_catalogs
 from pipes.comments.views import CommentDeleteBaseView
 
 

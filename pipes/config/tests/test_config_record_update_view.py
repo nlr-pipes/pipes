@@ -27,7 +27,7 @@ class ConfigRecordUpdateViewGetTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='u', password='pass')
         self.client.force_login(self.user)
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         Family.objects.get_or_create(
             name='default',
             defaults={'display_name': 'Default', 'version': '1.0.0',
@@ -40,22 +40,22 @@ class ConfigRecordUpdateViewGetTest(TestCase):
         )
 
     def test_url_resolves(self):
-        url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
         self.assertIsNotNone(url)
 
     def test_get_returns_200(self):
-        url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
 
     def test_get_returns_404_for_missing_record(self):
-        url = reverse('myspace_config_record_update', kwargs={'pk': 99999})
+        url = reverse('myproject_config_record_update', kwargs={'pk': 99999})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 404)
 
     def test_unauthenticated_redirects(self):
         self.client.logout()
-        url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 302)
         self.assertIn('login', response['Location'])
@@ -72,13 +72,13 @@ class ConfigRecordUpdateViewPostTest(TestCase):
                       'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
         )
         from pipes.access.models import AccessRole
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         self.record = ConfigRecord.objects.create(
             name='upd-cfg', data='', format='TOML',
             family='default', status=ConfigRecord.Status.DRAFT,
             created_by=self.user, updated_by=self.user,
         )
-        self.url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        self.url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
 
     def test_save_updates_record_name(self):
         self.client.post(self.url, {
@@ -117,6 +117,28 @@ class ConfigRecordUpdateViewPostTest(TestCase):
         self.assertEqual(self.record.status, ConfigRecord.Status.SUBMITTED)
         self.assertIn('overview', response['Location'])
 
+    def test_resubmitting_an_already_submitted_config_does_not_create_duplicate_entities(self):
+        """A browser-back then re-submit (or any replayed submit POST) on an
+        already-SUBMITTED record must be a no-op, not re-run ingestion."""
+        self.client.post(self.url, {
+            'action': 'validate', 'name': 'upd-cfg', 'format': 'TOML', 'content': TOML_FIXTURE,
+        })
+        self.client.post(self.url, {
+            'action': 'submit', 'name': 'upd-cfg', 'format': 'TOML', 'content': TOML_FIXTURE,
+        })
+        self.record.refresh_from_db()
+        self.assertEqual(self.record.status, ConfigRecord.Status.SUBMITTED)
+        entity_count_after_first_submit = self.record.entities.count()
+        self.assertGreater(entity_count_after_first_submit, 0)
+
+        response = self.client.post(self.url, {
+            'action': 'submit', 'name': 'upd-cfg', 'format': 'TOML', 'content': TOML_FIXTURE,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.record.refresh_from_db()
+        self.assertEqual(self.record.status, ConfigRecord.Status.SUBMITTED)
+        self.assertEqual(self.record.entities.count(), entity_count_after_first_submit)
+
 
 class ConfigRecordUpdateViewContextBannerTest(TestCase):
 
@@ -134,7 +156,7 @@ class ConfigRecordUpdateViewContextBannerTest(TestCase):
         FamilyKind.objects.get_or_create(family=fam, kind='project_run',
             defaults={'label': 'Project Run', 'label_plural': 'Project Runs'})
         from pipes.access.models import AccessRole
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         from pipes.domain.models import Entity, EntityVersion
         from pipes.access.models import UserResourceBinding
         from django.contrib.contenttypes.models import ContentType
@@ -162,7 +184,7 @@ class ConfigRecordUpdateViewContextBannerTest(TestCase):
         ct_cfg = ContentType.objects.get_for_model(ConfigRecord)
         URB.objects.get_or_create(user=self.user, content_type=ct_cfg, object_id=self.record.pk,
             defaults={'role': role})
-        self.url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        self.url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
 
     def test_get_with_kind_param_shows_context_banner(self):
         response = self.client.get(self.url, {'kind': 'project_run'})
@@ -192,7 +214,7 @@ class ConfigRecordUpdateViewProjectRunSubmitTest(TestCase):
         FamilyKind.objects.get_or_create(family=fam, kind='project_run',
             defaults={'label': 'Project Run', 'label_plural': 'Project Runs'})
         from pipes.access.models import AccessRole
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         AccessRole.objects.get_or_create(name='Editor', defaults={'level': 3})
         from pipes.domain.models import Entity, EntityVersion
         from pipes.access.models import UserResourceBinding
@@ -222,7 +244,7 @@ class ConfigRecordUpdateViewProjectRunSubmitTest(TestCase):
             user=self.user, content_type=ct_cfg, object_id=self.record.pk,
             defaults={'role': admin_role},
         )
-        self.url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        self.url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
 
     def test_submit_project_run_creates_run_entity_linked_to_project(self):
         from pipes.domain.models import Entity as E, EntityRelationship
@@ -266,7 +288,7 @@ class ConfigRecordUpdateViewModelRunSubmitTest(TestCase):
         FamilyKind.objects.get_or_create(family=fam, kind='model_run',
             defaults={'label': 'Model Run', 'label_plural': 'Model Runs'})
         from pipes.access.models import AccessRole
-        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 4})
+        AccessRole.objects.get_or_create(name='Admin', defaults={'level': 5})
         from pipes.domain.models import Entity, EntityVersion
         from pipes.access.models import UserResourceBinding
         from django.contrib.contenttypes.models import ContentType
@@ -313,7 +335,7 @@ class ConfigRecordUpdateViewModelRunSubmitTest(TestCase):
         )
         ct_cfg = ContentType.objects.get_for_model(ConfigRecord)
         UserResourceBinding.objects.get_or_create(user=self.user, content_type=ct_cfg, object_id=self.record.pk, defaults={'role': admin_role})
-        self.url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        self.url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
 
     def test_submit_model_run_creates_entity_linked_to_model(self):
         from pipes.domain.models import Entity as E, EntityRelationship

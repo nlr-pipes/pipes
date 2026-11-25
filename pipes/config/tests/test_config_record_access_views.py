@@ -16,7 +16,7 @@ def make_role(name, level):
 class ConfigRecordAccessGroupAddViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         make_role('Viewer', 1)
         make_role('Editor', 3)
         self.admin_user = User.objects.create_user(username='admin_user', password='pass')
@@ -53,11 +53,23 @@ class ConfigRecordAccessGroupAddViewTest(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'already has access')
 
+    def test_panel_keeps_simple_attach_detach_layout(self):
+        # ADR 0021: ConfigRecord collaborator panels stay on the original layout.
+        self.client.login(username='admin_user', password='pass')
+        resp = self.client.post(self.url, {'group_id': self.group.pk})
+        content = resp.content.decode()
+        self.assertIn('Add a Group', content)
+        self.assertIn('Groups with Access', content)
+        self.assertIn('<th scope="col">Group</th>', content)
+        self.assertNotIn('Attach Existing Group', content)
+        self.assertNotIn('Create &amp; Attach Group', content)
+        self.assertNotIn('Unbind group', content)
+
 
 class ConfigRecordAccessGroupRevokeViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         make_role('Editor', 3)
         self.admin_user = User.objects.create_user(username='admin_user2', password='pass')
         self.record = ConfigRecord.objects.create(name='cfg-group-revoke', format='TOML', created_by=self.admin_user)
@@ -96,7 +108,7 @@ class ConfigRecordToEntityMirrorTest(TestCase):
     def setUp(self):
         from pipes.domain.models import Entity
 
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.admin_user = User.objects.create_user(username='admin_user3', password='pass')
         self.record = ConfigRecord.objects.create(
             name='cfg-catalog-mirror', format='TOML', created_by=self.admin_user,

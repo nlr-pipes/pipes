@@ -16,6 +16,12 @@ source = "https://github.com/NLR/dsgrid"
 programming_languages = ["Python"]
 license_type = "BSD-3-Clause"
 
+[[catalog_models.authors]]
+first_name = "Jordan"
+last_name = "Lee"
+email = "dsgrid@nlr.gov"
+organization = "NLR"
+
 [[catalog_models.expected_scenarios]]
 name = "moderate_electrification"
 description = "Moderate electrification growth across all end-use sectors."
@@ -70,6 +76,12 @@ source = "https://www.energyexemplar.com/plexos"
 programming_languages = ["C#"]
 license_type = "Proprietary"
 
+[[catalog_models.authors]]
+first_name = "Morgan"
+last_name = "Reyes"
+email = "plexos-team@nlr.gov"
+organization = "Energy Exemplar"
+
 [[catalog_models.expected_scenarios]]
 name = "moderate_electrification"
 description = "Moderate electrification growth across all end-use sectors."
@@ -123,6 +135,12 @@ use_cases = ["transportation_electrification", "grid_integration_studies"]
 source = "https://www.nlr.gov/transportation/tempo.html"
 programming_languages = ["Python"]
 license_type = "BSD-3-Clause"
+
+[[catalog_models.authors]]
+first_name = "Taylor"
+last_name = "Kim"
+email = "tempo@nlr.gov"
+organization = "NLR"
 
 [[catalog_models.expected_scenarios]]
 name = "moderate_electrification_managed_charging"

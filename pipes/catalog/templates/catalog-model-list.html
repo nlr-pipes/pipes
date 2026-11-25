@@ -1,18 +1,19 @@
 {% extends "base.html" %}
 {% load static %}
 {% load pipes_tags %}
+{% load catalog_tags %}
 
 {% block title %}Model Catalog | PIPES{% endblock title %}
 
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
-  <link rel="stylesheet" href="{% static 'css/myspace.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
 {% endblock extra_styles %}
 
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
       <li class="breadcrumb-item active" aria-current="page">{{ kind_labels.catalog_model|default:"Models" }}</li>
     </ol>
   </nav>
@@ -26,15 +27,15 @@
 <div class="container-fluid">
   <div class="m-3">
 
-    <div class="d-flex align-items-center gap-3 mb-3 flex-wrap">
+    <div class="d-flex align-items-center gap-3 mb-3 flex-wrap catalog-toolbar">
       <div class="me-auto">
         <h1 class="h3 mb-1 fw-bold">{{ kind_labels.catalog_model|default:"Models" }}</h1>
         <p class="text-muted small mb-0">
           {% if active_type %}
             {{ filtered_count }} model{{ filtered_count|pluralize }} matching <strong>{{ active_type }}</strong>
-            &mdash; <a href="{% url 'catalog_model_list' %}?view={{ view_mode }}">clear filter</a>
+            &mdash; <a href="{% url 'mycatalog_model_list' %}?view={{ view_mode }}">clear filter</a>
           {% else %}
-            {{ total_count }} model{{ total_count|pluralize }} published
+            {{ total_count }} {{ kind_labels_singular.catalog_model|default:"Model"|lower }}{{ total_count|pluralize }} ingested
           {% endif %}
         </p>
       </div>
@@ -44,31 +45,31 @@
         <input type="hidden" name="view" value="{{ view_mode }}">
         <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
           <input type="text" name="q" class="form-control" placeholder="Search name, type, description, metadata…" value="{{ q }}">
-          <button class="btn" style="border-color:#ced4da;background-color:#fff;" type="submit">
-            <i class="fa-solid fa-magnifying-glass text-muted"></i>
+          <button class="btn catalog-btn-secondary" type="submit" title="Search" aria-label="Search">
+            <i class="fa-solid fa-magnifying-glass"></i>
           </button>
           {% if q %}
-            <a href="{% url 'catalog_model_list' %}?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}view={{ view_mode }}" class="btn" style="border-color:#ced4da;background-color:#fff;">Clear</a>
+            <a href="{% url 'mycatalog_model_list' %}?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}view={{ view_mode }}" class="btn catalog-btn-secondary">Clear</a>
           {% endif %}
         </div>
       </form>
       {% endif %}
       <div class="d-flex align-items-center gap-2">
-        <div class="btn-group btn-group-sm" role="group" aria-label="View mode">
+        <div class="btn-group" role="group" aria-label="View mode">
           <a href="?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}view=list"
-             class="btn {% if view_mode == 'list' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+             class="btn catalog-btn-secondary{% if view_mode == 'list' %} active{% endif %}"
              title="List view">
             <i class="fa-solid fa-list"></i>
           </a>
           <a href="?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}view=grid"
-             class="btn {% if view_mode == 'grid' %}btn-secondary{% else %}btn-outline-secondary{% endif %}"
+             class="btn catalog-btn-secondary{% if view_mode == 'grid' %} active{% endif %}"
              title="Grid view">
             <i class="fa-solid fa-table-cells"></i>
           </a>
         </div>
-        <a href="{% url 'catalog_config_record_create' %}?kind=catalog_model"
-           class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
-          <i class="fa-solid fa-plus me-1"></i>{{ kind_labels.catalog_model|default:"Models" }}
+        <a href="{% url 'mycatalog_model_config_record_create' %}?kind=catalog_model"
+           class="btn catalog-btn-primary">
+          <i class="fa-solid fa-plus"></i>{{ kind_labels_singular.catalog_model|default:"Model" }} Config
         </a>
       </div>
     </div>
@@ -77,18 +78,67 @@
     {% if all_types %}
     <div class="catalog-filter-bar mb-4">
       <span class="catalog-filter-bar-label">Filter by Type</span>
-      <a href="{% url 'catalog_model_list' %}?view={{ view_mode }}"
+      <a href="{% url 'mycatalog_model_list' %}?view={{ view_mode }}"
          class="catalog-filter-pill {% if not active_type %}active{% endif %}">
         All
       </a>
       {% for type_val in all_types %}
-        <a href="{% url 'catalog_model_list' %}?type={{ type_val|urlencode }}&view={{ view_mode }}"
+        <a href="{% url 'mycatalog_model_list' %}?type={{ type_val|urlencode }}&view={{ view_mode }}"
            class="catalog-filter-pill {% if active_type == type_val %}active{% endif %}">
           {{ type_val }}
         </a>
       {% endfor %}
     </div>
     {% endif %}
+
+    <div class="section-head">
+      <i class="fa-solid fa-file-pen"></i>
+      <h2>{{ kind_labels_singular.catalog_model|default:"Model" }} Configs</h2>
+    </div>
+    <hr class="divider">
+    {% if configs_in_flight %}
+    <div class="table-responsive mb-4">
+      <table class="table k-table">
+        <thead>
+          <tr><th>Model Name</th><th>Config</th><th>Status</th><th>Family</th><th>Created By</th><th>Created</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for flight in configs_in_flight %}
+            {% for model_name in flight.model_names %}
+            <tr>
+              <td>
+                {{ model_name }}
+                {% if flight.parse_failed %}<span class="badge-pill badge-draft" title="Could not parse this config's content">Unable to parse</span>{% endif %}
+              </td>
+              {% if forloop.first %}
+              <td rowspan="{{ flight.model_names|length }}" class="align-middle">
+                <a href="{% url 'mycatalog_model_config_record_update' flight.config.pk %}">{{ flight.config.name }}</a>
+              </td>
+              <td rowspan="{{ flight.model_names|length }}">
+                <span class="badge-pill">{{ flight.config.get_status_display }}</span>
+              </td>
+              <td rowspan="{{ flight.model_names|length }}">{{ flight.config.family }}</td>
+              <td rowspan="{{ flight.model_names|length }}">{{ flight.config.created_by }}</td>
+              <td rowspan="{{ flight.model_names|length }}" class="text-muted">{{ flight.config.created_at|date:"Y-m-d" }}</td>
+              <td rowspan="{{ flight.model_names|length }}">
+                {% if flight.can_edit %}<a href="{% url 'mycatalog_model_config_record_update' flight.config.pk %}">Edit / Submit →</a>{% endif %}
+              </td>
+              {% endif %}
+            </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-muted small mb-4">No draft or validated model configs.</p>
+    {% endif %}
+
+    <div class="section-head">
+      <i class="fa-solid fa-boxes-stacked"></i>
+      <h2>{{ kind_labels_singular.catalog_model|default:"Model" }} Ingested</h2>
+    </div>
+    <hr class="divider">
 
     {% if entries %}
 
@@ -100,18 +150,22 @@
             <tr>
               <th>Name</th>
               <th>Type</th>
-              <th>Status</th>
-              <th>Description</th>
+              <th>Public</th>
+              <th>Catalogs &amp; Curation Status</th>
               <th>Created</th>
             </tr>
           </thead>
           <tbody>
             {% for entry in entries %}
-            {% with meta=entry.entity_version.metadata %}
+            {% with meta=entry.meta %}
             {% with type_val=meta.type|default:"" %}
             <tr>
               <td>
-                <a href="{% url 'catalog_model_detail' entry.pk %}">{{ meta.display_name|default:meta.name }}</a>
+                {% if entry.link_url %}
+                  <a href="{{ entry.link_url }}">{{ entry.display_name }}</a>
+                {% else %}
+                  {{ entry.display_name }}
+                {% endif %}
               </td>
               <td>
                 {% if type_val %}
@@ -125,16 +179,25 @@
                 {% else %}—{% endif %}
               </td>
               <td>
-                {% if entry.status == 'curated' %}
-                  <span class="badge" style="font-size:0.65rem;background-color:#7DA544;">Curated</span>
-                {% elif entry.status == 'in_curation' %}
-                  <span class="badge" style="font-size:0.65rem;background-color:#0079C2;">In Curation</span>
+                {% if entry.approved_public %}<span class="badge-pill badge-public">Approved Public</span>{% else %}—{% endif %}
+              </td>
+              <td>
+                {% if is_public_view %}
+                  <span class="catalog-chip">{{ entry.catalog.name }}</span>
+                {% elif entry.chips %}
+                  {% for chip in entry.chips %}
+                    <div class="catalog-chip">
+                      <a href="{% url 'mycatalog_model_detail' chip.item_id %}">{{ chip.catalog_name }}</a>
+                      <span class="badge-pill {{ chip.status|status_badge_class }}">{{ chip.status_label }}</span>
+                      {% if chip.approved_public %}<span class="badge-pill badge-public">Approved Public</span>{% endif %}
+                      {% if chip.has_pending_update %}<span class="badge-pill">Update pending</span>{% endif %}
+                    </div>
+                  {% endfor %}
                 {% else %}
-                  <span class="badge" style="font-size:0.65rem;background-color:#626D72;color:white;">Uncurated</span>
+                  <span class="no-catalog">Not added to any catalog yet</span>
                 {% endif %}
               </td>
-              <td class="text-muted">{{ meta.description|to_display_text|default:"—"|truncatechars:80 }}</td>
-              <td class="text-muted">{{ entry.created_at|date:"Y-m-d" }}</td>
+              <td class="text-muted"><time data-localize="date" datetime="{{ entry.created_at|date:'c' }}">{{ entry.created_at|date:"Y-m-d" }}</time></td>
             </tr>
             {% endwith %}{% endwith %}
             {% endfor %}
@@ -146,15 +209,19 @@
       {# Grid view (default) #}
       <div class="catalog-card-grid">
         {% for entry in entries %}
-          {% with meta=entry.entity_version.metadata %}
+          {% with meta=entry.meta %}
           {% with type_val=meta.type|default:"" %}
-          <a href="{% url 'catalog_model_detail' entry.pk %}" class="catalog-model-card">
+          {% if entry.link_url %}
+          <a href="{{ entry.link_url }}" class="catalog-model-card">
+          {% else %}
+          <div class="catalog-model-card">
+          {% endif %}
             <div class="catalog-card-avatar">
               <i class="fa-solid fa-cube"></i>
             </div>
             <div>
               <div class="catalog-card-name">
-                {{ meta.display_name|default:meta.name }}
+                {{ entry.display_name }}
               </div>
               {% if type_val %}
                 <span class="catalog-type-badge mt-1
@@ -169,16 +236,11 @@
             {% if meta.description %}
               <div class="catalog-card-description">{{ meta.description|to_display_text }}</div>
             {% endif %}
-            <div class="mt-auto pt-2">
-              {% if entry.status == 'curated' %}
-                <span class="badge" style="font-size:0.65rem;background-color:#7DA544;">Curated</span>
-              {% elif entry.status == 'in_curation' %}
-                <span class="badge" style="font-size:0.65rem;background-color:#0079C2;">In Curation</span>
-              {% else %}
-                <span class="badge" style="font-size:0.65rem;background-color:#626D72;color:white;">Uncurated</span>
-              {% endif %}
-            </div>
+          {% if entry.link_url %}
           </a>
+          {% else %}
+          </div>
+          {% endif %}
           {% endwith %}{% endwith %}
         {% endfor %}
       </div>
@@ -191,12 +253,12 @@
         <p class="small">
           {% if q %}
             No {{ kind_labels.catalog_model|default:"models" }} match "<strong>{{ q }}</strong>".
-            <a href="{% url 'catalog_model_list' %}?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}view={{ view_mode }}">Clear search</a>
+            <a href="{% url 'mycatalog_model_list' %}?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}view={{ view_mode }}">Clear search</a>
           {% elif active_type %}
             No {{ kind_labels.catalog_model|default:"models" }} match the type <strong>{{ active_type }}</strong>.
-            <a href="{% url 'catalog_model_list' %}?view={{ view_mode }}">View all {{ kind_labels.catalog_model|default:"models" }}</a>
+            <a href="{% url 'mycatalog_model_list' %}?view={{ view_mode }}">View all {{ kind_labels.catalog_model|default:"models" }}</a>
           {% else %}
-            No catalog {{ kind_labels.catalog_model|default:"models" }} have been published yet.
+            No catalog {{ kind_labels.catalog_model|default:"models" }} ingested yet.
           {% endif %}
         </p>
       </div>

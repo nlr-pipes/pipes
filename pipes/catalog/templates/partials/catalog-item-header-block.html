@@ -1,0 +1,12 @@
+{% load pipes_tags %}
+{% comment %}Context: `m` (metadata dict); `hide_name` skips the name when the page title already shows it.{% endcomment %}
+{% if m.description or not hide_name and m.display_name or not hide_name and m.name %}
+<div class="mb-3">
+  {% if not hide_name %}{% if m.display_name or m.name %}<div class="fw-semibold">{{ m.display_name|default:m.name }}</div>{% endif %}{% endif %}
+  {% if m.description %}
+  <div class="catalog-browse-desc-banner mt-1">
+    {% if m.description|is_list %}{% for para in m.description %}{{ para }}{% if not forloop.last %}<br>{% endif %}{% endfor %}{% else %}{{ m.description }}{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}

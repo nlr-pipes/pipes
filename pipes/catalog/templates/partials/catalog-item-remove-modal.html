@@ -1,0 +1,50 @@
+{% comment %}Remove-from-catalog dialog (ADR 0029 §5). Context: `item`. Admin-only; the caller gates it.{% endcomment %}
+<div class="modal fade" id="remove-item-modal-{{ item.pk }}" tabindex="-1"
+     aria-labelledby="remove-item-title-{{ item.pk }}" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="post" action="{% url 'catalog_item_remove' item.catalog_id item.pk %}">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h5 class="modal-title" id="remove-item-title-{{ item.pk }}">Remove {{ item.entity.name }} from this catalog</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          {% if item.curated_at or item.published_at %}
+          <div class="alert alert-warning small">
+            This item has curation work you would lose:
+            <ul class="mb-0">
+              {% if item.curated_at %}<li>Curated by {{ item.curated_by.get_full_name|default:item.curated_by.email|default:"unknown" }} on {{ item.curated_at|date:"Y-m-d H:i" }}.</li>{% endif %}
+              {% if item.published_at %}<li>Approved for public by {{ item.published_by.get_full_name|default:item.published_by.email|default:"unknown" }} on {{ item.published_at|date:"Y-m-d H:i" }}.</li>{% endif %}
+            </ul>
+          </div>
+          {% endif %}
+          {% if item.approved_public %}
+          <p class="small">This item is public. <a href="{% if item.entity.kind == 'catalog_dataset' %}{% url 'mycatalog_dataset_detail' item.pk %}{% else %}{% url 'mycatalog_model_detail' item.pk %}{% endif %}">Ask a curator to clear Approved Public</a> on the item page first if you want it hidden before removal.</p>
+          {% endif %}
+
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="radio" name="mode" id="rm-archive-{{ item.pk }}" value="archive" checked>
+            <label class="form-check-label" for="rm-archive-{{ item.pk }}"><strong>Archive</strong> (recommended). Hides the item and keeps everything. Restore brings it back exactly as it was.</label>
+          </div>
+          {% if not item.has_live and not item.curated_at %}
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="radio" name="mode" id="rm-delete-{{ item.pk }}" value="delete">
+            <label class="form-check-label" for="rm-delete-{{ item.pk }}"><strong>Delete.</strong> This item was never curated, so nothing is lost.</label>
+          </div>
+          {% endif %}
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="radio" name="mode" id="rm-perm-{{ item.pk }}" value="delete_permanently">
+            <label class="form-check-label" for="rm-perm-{{ item.pk }}"><strong>Delete permanently.</strong> This cannot be undone.</label>
+          </div>
+          <label for="rm-confirm-{{ item.pk }}" class="form-label small mt-2 mb-1">To delete permanently, type <code>{{ item.entity.name }}</code></label>
+          <input type="text" class="form-control form-control-sm" name="confirm_name" id="rm-confirm-{{ item.pk }}" autocomplete="off">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-sm btn-danger">Remove</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

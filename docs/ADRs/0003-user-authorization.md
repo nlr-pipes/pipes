@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07
+**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31, 2026-11-01, 2026-11-06, 2026-11-23
 **Status:** Accepted
 
 ---
@@ -58,10 +58,16 @@ more privileges.
 | Viewer      | 1     | Read-only access to resources (projects, catalogs, catalog groups, and their contents). No create, edit, or delete buttons shown in the UI. |
 | Contributor | 2     | Can create model, model_run, dataset, and task entities (and catalog_model/catalog_dataset in the catalog). Can create, save, and submit config records (including project and catalog item submissions). Cannot create project_run directly. Cannot delete. |
 | Editor      | 3     | Full CRUD on resources (including project_run creation) except managing collaborators/access groups and memberships. |
-| Admin       | 4     | Full CRUD + manage access groups, members, and memberships on resources they administer. |
+| Curator     | 4     | Catalog-only. Grants no general CRUD access — see ADR 0020. May change a catalog item's curation status within catalogs they are explicitly assigned to curate, via an exact-match check that Admin does not automatically satisfy. |
+| Admin       | 5     | Full CRUD + manage access groups, members, and memberships on resources they administer. |
 
-`Admin` is the highest role. Domain ownership (e.g. the PI of a project) is stored as metadata
-on the resource (`Project.metadata['owner']`), not as a PIPES access role.
+`Admin` is the highest role on the ordinary ladder. Curator sits between Editor and Admin
+numerically but is checked differently for its one purpose (ADR 0020 §1, ADR 0029 §7). Every
+other `min_level`/`role.level >=` check in the app treats Admin as the highest attainable role,
+so Curator never satisfies an Admin-level check. Curation is a check by role name: Curator or
+Admin on the catalog, the item's group, or the ungrouped section. Domain
+ownership (e.g. the PI of a project) is stored as metadata on the resource
+(`Project.metadata['owner']`), not as a PIPES access role.
 
 ### AccessGroup
 
@@ -77,7 +83,7 @@ AccessGroup
 ```
 
 The creator receives an Admin `GroupMembership` on creation. There is no `created_by` field —
-any member with Admin role (level 4) can manage the group. Group management includes: adding
+any member with Admin role (level 5) can manage the group. Group management includes: adding
 members, removing members, changing member roles, and deleting the group. Members with Editor
 or lower roles can view the group and its member list but cannot perform any management actions.
 
@@ -141,11 +147,11 @@ at least one Admin on every resource without requiring a group to be created.
 only renders rows from `GroupMembership` on bound groups. `UserResourceBinding` rows are
 internal implementation details — showing them alongside group rows causes duplication
 (creator appears twice when they are also a member of an attached group). The deletion
-access check (`user_has_role_on_object(..., min_level=4)`) still reads `UserResourceBinding`
+access check (`user_has_role_on_object(..., min_level=5)`) still reads `UserResourceBinding`
 rows — hiding them from display does not affect access enforcement.
 
 **`is_admin` in `collaborators_context`:** `collaborators_context` returns an `is_admin` key
-(`request.user.is_superuser or user_has_role_on_object(request.user, resource, min_level=4)`).
+(`request.user.is_superuser or user_has_role_on_object(request.user, resource, min_level=5)`).
 Views that set their own `is_admin` in context and then call `ctx.update(collaborators_context(...))`
 must not set `is_admin` before the update — the `collaborators_context` value is authoritative
 and includes the superuser check. The superuser check is required here; omitting it causes
@@ -160,11 +166,31 @@ that does not control its own Admin (e.g. `CatalogGroup`, where Admin lives on t
 `Catalog`), override `is_admin` in context after calling `collaborators_context`.
 
 **`collaborators.html` partial:** Uses `class="collaborators-panel"` (not a fixed `id`) and
-`hx-target="closest .collaborators-panel"` on both the add and revoke forms, so the partial
-can safely be embedded multiple times on one page (e.g. per-group access modals on the catalog
-detail page) without ID collisions. The modal table uses `{% regroup collaborator_rows by group as modal_collab_grouped %}` — Group is the first column with `rowspan` merging, Name cell shows full name + email + org stacked, Role badge last. Columns: Group | Name | Role.
+`hx-target="closest .collaborators-panel"` on every form it renders, so the partial can safely
+be embedded multiple times on one page (e.g. per-group access modals on the catalog detail page)
+without ID collisions. Each bound group renders as its own card: group name, an admin-only
+"Unbind group" action, and that group's full membership roster via the
+`partials/group-membership-panel.html` sub-partial (columns Email | Name | Role | Since | remove).
+On `Catalog`/`CatalogGroup` — the only resource types `collaborators_context` is called with
+member-management URL names for (ADR 0021) — every row's Role is an inline `<select>` and every
+row has a Remove control, both gated on resource-admin rather than the group's own internal-admin
+status; a visible "Add member" search-and-role-pick control sits below the roster. On every other
+resource type (`Entity`, `ConfigRecord`), no member URL names are passed, so the same roster
+renders read-only — role badges only, no remove/add controls.
 
-**Collaborators inline card (all resource detail pages):** Identical grouped layout — `{% regroup collaborator_rows by group %}`, Group first with `rowspan`, Name+Org sub-line (`font-size:0.7rem`), Role badge. Creator row pinned first (Group "—", Creator badge in `#0079C2`). "Manage" button (Admin only, `type="button"`) opens the collaborators `modal-xl`. On close, Alpine.js `changed` flag triggers `window.location.reload()` so the inline card reflects the new state. `collaboratorGranted` custom event auto-closes the modal after a successful grant. Card header background `#f8f9fa` (light gray), consistent across all pages (config-record-update, catalog-detail, project-overview, catalog-model-detail, catalog-dataset-detail).
+Below the group list, an admin-only action row offers two explicit, side-by-side actions
+(ADR 0021): **"+ New Group"** (a plain text input for the group's own name — never
+auto-generated — that creates the group, makes the acting admin its Admin member, and binds it
+to the resource in one step; shown only when the view passes a `create_url_name`, currently
+`Catalog`/`CatalogGroup` only) and **"Attach Existing Group"** (a `<select>` of groups the acting
+admin already belongs to — the same `AccessGroup.objects.filter(memberships__user=request.user)`
+query, scoped identically across every resource type this panel serves). On a `CatalogGroup`'s
+panel specifically, a read-only "Curators" list above this action row shows which
+members hold Curator on the parent `Catalog` (tagged "Catalog-wide") — context key
+`catalog_wide_curators` — since a catalog-wide Curator can also curate that group's items but
+would not otherwise show up on the group's own panel.
+
+**Collaborators inline card (all resource detail pages):** Identical grouped layout — grouped by `AccessGroup`, Creator row pinned first (Creator badge in `#0079C2`). "Manage" button (Admin only) opens the collaborators modal. On close, an Alpine.js `changed` flag triggers a page reload so the inline card reflects the new state. A `collaboratorGranted` custom event auto-closes the modal after a successful grant. Card header background `#f8f9fa` (light gray), consistent across all pages (config-record-update, catalog-detail, project-overview, catalog-model-detail, catalog-dataset-detail).
 
 ### UI button visibility
 
@@ -187,11 +213,11 @@ All three include `request.user.is_superuser` as the leading OR condition so Dja
 | "+ Model Run" — model detail | Contributor (2) | `{% if is_contributor %}` |
 | "+ Dataset" — model run detail | Contributor (2) | `{% if is_contributor %}` |
 | "+ Tasks" — dataset detail | Contributor (2) | `{% if is_contributor %}` |
-| Actions / Delete dropdowns — run/model/model-run detail | Admin (4) | `{% if is_admin %}` |
-| Actions / Delete — dataset detail | Admin (4) | `{% if is_admin %}` (pre-existing) |
-| Actions / Delete — project overview | Admin (4) | `{% if is_admin %}` (pre-existing) |
+| Actions / Delete dropdowns — run/model/model-run detail | Admin (5) | `{% if is_admin %}` |
+| Actions / Delete — dataset detail | Admin (5) | `{% if is_admin %}` (pre-existing) |
+| Actions / Delete — project overview | Admin (5) | `{% if is_admin %}` (pre-existing) |
 | Task Actions / Delete — task detail | Editor (3) | `{% if can_delete %}` (pre-existing) |
-| Collaborators management | Admin (4) | `{% if is_admin %}` |
+| Collaborators management | Admin (5) | `{% if is_admin %}` |
 
 Delete confirmation modals are also wrapped in `{% if is_admin %}` (or `{% if can_delete %}` for tasks) so they are excluded from the DOM entirely for non-privileged users.
 
@@ -249,42 +275,74 @@ GroupMembership.filter(
 
 #### Navigation
 
-The **Settings** link in the top navigation bar (between Catalog and Documentation, `fa-gear` icon)
-is the entry point to the access management section. It links to `access_group_list`.
+The **Settings** link in the top navigation bar is the entry point to the access
+management section. It links to `access_group_list`.
 
 The `access-left-sidebar.html` sidebar is used by all access pages and provides two nav items:
 - **My Groups** (`access_group_list`) — active on list, detail, and create pages
 - **My Project Roles** (`access_role_list`)
 
-#### My Groups Listing (`/access/groups/`, `/myspace/groups/`)
+#### My Groups Listing (`/access/groups/`, `/myproject/groups/`)
 
 The listing shows **all groups the requesting user is a member of**. The table is a flat
 rowspan layout: Group (merged across all its member rows) | Member Name+Org | Role | Manage button.
 All members of each group are fetched in a single bulk query (`all_members` annotated on each
 group object). Even-numbered groups are striped (`#f8f9fa`).
 
-Groups where the user holds Admin (level 4) display a **Manage** button. Non-admin members
+Groups where the user holds Admin (level 5) display a **Manage** button. Non-admin members
 see the group in the list but the detail page is read-only.
+
+#### Editing a Group (`AccessGroupUpdateView`)
+
+The group detail page's Actions dropdown (Admin/level-5 members only, same gate as
+add/remove member) has an **Edit Group** item above the Danger Zone, linking to
+`/access/groups/<pk>/edit/` (section-aware: `/myproject/groups/<pk>/edit/`,
+`/mycatalog/groups/<pk>/edit/`). A plain name/description form (same shape as
+`access-group-create.html`) — saves and redirects back to the detail page; a blank name
+re-renders the form with an error, same validation as group creation.
 
 Context from `AccessGroupListView.get_context_data`: `manageable_group_ids` (set of PKs),
 `group.my_role` (role name string), `group.all_members` (list of `GroupMembership` objects).
 
 Role badges are color-coded: Admin=`#0079C2`, Editor=`#7DA544`, Contributor=`#00A3E4`, Viewer=`#626D72`.
 
-#### My Roles (`/access/roles/`, `/myspace/roles/`, `/catalog/roles/`)
+#### Deleting a Blocked Group (`AccessGroupDeleteView`)
+
+When a group can't be deleted because one or more `GroupResourceBinding`s still exist,
+`access-group-confirm-delete.html` lists every bound resource as a clickable link to that
+resource's own page (currently resolvable for `Catalog` and `CatalogGroup`; an unresolvable
+resource type renders without a link), alongside the role(s) that group's members hold —
+answering "what do I need to unbind first" directly, rather than showing a bare blocking count.
+
+#### Collaborators Panel on `Catalog`/`CatalogGroup` Pages (ADR 0021)
+
+A `Catalog` or `CatalogGroup`'s own Collaborators panel (reached from `catalog-detail.html`'s
+"Manage" button or a group section's "Group Collaborators" button, not from the standalone
+`/access/groups/` pages above) is a dual-action panel, not a single "Add a Group" `<select>`.
+Admins see two explicit, side-by-side actions — **"+ New Group"** (type the group's own name,
+create it, and bind it to the resource in one step; the acting admin becomes its Admin member)
+and **"Attach Existing Group"** (a `<select>` scoped to groups the acting admin already belongs
+to, same as every other resource's collaborator panel) — plus full inline membership editing
+(add member, remove member, change role) for every group already bound, gated on being Admin of
+the Catalog/CatalogGroup itself rather than Admin inside the group. See the `collaborators.html`
+partial description under **GroupResourceBinding** above for the full mechanics, and ADR 0021 for
+the design rationale (including the last-admin-safety check that blocks an edit which would leave
+any bound resource with zero Admins).
+
+#### My Roles (`/access/roles/`, `/myproject/roles/`, `/mycatalog/roles/`)
 
 `AccessRoleListView` is section-aware via `_section_from_request`. When accessed from the
-catalog section (`/catalog/roles/`), it renders catalog-specific roles; otherwise it shows
+catalog section (`/mycatalog/roles/`), it renders catalog-specific roles; otherwise it shows
 project roles.
 
-**Project roles** (`/myspace/roles/`): shows all projects the requesting user has access to —
+**Project roles** (`/myproject/roles/`): shows all projects the requesting user has access to —
 via direct `UserResourceBinding` or via `GroupResourceBinding` through a group they belong to.
 Table columns: Project (merged `rowspan`) | Access Group (linked or "Direct" badge) | Description | My Role (color-coded badge).
 Description shows the access group's own description when the row is group-based; "Direct resource binding" when the row is a direct `UserResourceBinding`.
 Context key: `project_groups` — list of `{project, rowspan, rows[{group, group_label, role, role_description}]}`.
 Only the active session family's project entities are shown.
 
-**Catalog roles** (`/catalog/roles/`): shows one card per `Catalog` the user has any binding on.
+**Catalog roles** (`/mycatalog/roles/`): shows one card per `Catalog` the user has any binding on.
 Superusers see all catalogs with an implicit Admin role.
 Each card has a flat table with five columns: Catalog | Catalog Group | Access Group | Description | My Role.
 Description shows the access group's own description when group-based; "Direct resource binding" for direct bindings.
@@ -301,6 +359,7 @@ All access pages use `Settings` as the root breadcrumb (links to `access_group_l
 | My Groups list | `Settings / My Groups` |
 | Group detail | `Settings / My Groups / Group(<name>)` |
 | New Group | `Settings / My Groups / New Group` |
+| Edit Group | `Settings / My Groups / Group(<name>) / Edit` |
 | Delete Group | `Settings / My Groups / Group(<name>) / Delete` |
 | My Roles | `Settings / My Roles` |
 

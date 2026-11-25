@@ -6,47 +6,56 @@ from pipes.access.models import AccessGroup, GroupMembership
 
 def _section_from_request(request):
     url_name = request.resolver_match.url_name if request.resolver_match else ''
-    if url_name.startswith('myspace_'):
-        return 'myspace'
-    if url_name.startswith('catalog_'):
-        return 'catalog'
+    if url_name.startswith('myproject_'):
+        return 'myproject'
+    if url_name.startswith('mycatalog_'):
+        return 'mycatalog'
     return ''
 
 
 def _group_list_url(section):
     from django.urls import reverse
-    if section == 'myspace':
-        return reverse('myspace_access_group_list')
-    if section == 'catalog':
-        return reverse('catalog_access_group_list')
+    if section == 'myproject':
+        return reverse('myproject_access_group_list')
+    if section == 'mycatalog':
+        return reverse('mycatalog_access_group_list')
     return reverse('access_group_list')
 
 
 def _group_detail_url(section, pk):
     from django.urls import reverse
-    if section == 'myspace':
-        return reverse('myspace_access_group_detail', args=[pk])
-    if section == 'catalog':
-        return reverse('catalog_access_group_detail', args=[pk])
+    if section == 'myproject':
+        return reverse('myproject_access_group_detail', args=[pk])
+    if section == 'mycatalog':
+        return reverse('mycatalog_access_group_detail', args=[pk])
     return reverse('access_group_detail', args=[pk])
 
 
 def _group_create_url(section):
     from django.urls import reverse
-    if section == 'myspace':
-        return reverse('myspace_access_group_create')
-    if section == 'catalog':
-        return reverse('catalog_access_group_create')
+    if section == 'myproject':
+        return reverse('myproject_access_group_create')
+    if section == 'mycatalog':
+        return reverse('mycatalog_access_group_create')
     return reverse('access_group_create')
 
 
 def _group_delete_url(section, pk):
     from django.urls import reverse
-    if section == 'myspace':
-        return reverse('myspace_access_group_delete', args=[pk])
-    if section == 'catalog':
-        return reverse('catalog_access_group_delete', args=[pk])
+    if section == 'myproject':
+        return reverse('myproject_access_group_delete', args=[pk])
+    if section == 'mycatalog':
+        return reverse('mycatalog_access_group_delete', args=[pk])
     return reverse('access_group_delete', args=[pk])
+
+
+def _group_update_url(section, pk):
+    from django.urls import reverse
+    if section == 'myproject':
+        return reverse('myproject_access_group_update', args=[pk])
+    if section == 'mycatalog':
+        return reverse('mycatalog_access_group_update', args=[pk])
+    return reverse('access_group_update', args=[pk])
 
 
 class AccessGroupListView(LoginRequiredMixin, ListView):
@@ -74,10 +83,10 @@ class AccessGroupListView(LoginRequiredMixin, ListView):
         section = _section_from_request(self.request)
         ctx['section'] = section
         ctx['group_create_url'] = _group_create_url(section)
-        if section == 'myspace':
-            ctx['group_detail_url_name'] = 'myspace_access_group_detail'
-        elif section == 'catalog':
-            ctx['group_detail_url_name'] = 'catalog_access_group_detail'
+        if section == 'myproject':
+            ctx['group_detail_url_name'] = 'myproject_access_group_detail'
+        elif section == 'mycatalog':
+            ctx['group_detail_url_name'] = 'mycatalog_access_group_detail'
         else:
             ctx['group_detail_url_name'] = 'access_group_detail'
         user = self.request.user
@@ -89,7 +98,7 @@ class AccessGroupListView(LoginRequiredMixin, ListView):
             ctx['manageable_group_ids'] = set(
                 AccessGroup.objects.filter(
                     memberships__user=user,
-                    memberships__role__level__gte=4,
+                    memberships__role__level__gte=5,
                 ).values_list('pk', flat=True)
             )
 

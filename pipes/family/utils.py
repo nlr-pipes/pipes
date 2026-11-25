@@ -60,3 +60,20 @@ def get_catalog_schema_class(family, kind):
     if not kind_validators or kind not in kind_validators:
         return None
     return kind_validators[kind].SCHEMA_CLASS
+
+
+def get_collection_view_extractor(family, view_name):
+    """Return the `build_row` callback a family's validator registers for a
+    given `pipes_collection_view` marker name, or None if the family's
+    validator doesn't register one for that view.
+
+    Resolution walks the same validator class `get_validator_class` loads for
+    the family (`COLLECTION_VIEW_EXTRACTORS`), so callers (e.g. catalog detail
+    views) never hardcode a family name to find the right extractor.
+    """
+    try:
+        validator_class = get_validator_class(family)
+    except Family.DoesNotExist:
+        return None
+    extractors = getattr(validator_class, 'COLLECTION_VIEW_EXTRACTORS', {})
+    return extractors.get(view_name)

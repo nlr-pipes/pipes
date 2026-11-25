@@ -59,12 +59,12 @@ entities cannot be deleted.
 The Catalog is a shared library of {catalog_model}s and {catalog_dataset}s that exist \
 independently of any {project}. Catalog items go through a curation lifecycle:
 
-- **Uncurated** — newly submitted; not yet visible to other users.
+- **Submitted** — newly submitted; not yet visible to other users.
 - **In Curation** — an Admin has begun reviewing.
 - **Curated** — approved and visible to all eligible users.
 
-If a user cannot see a catalog item they just submitted, it is likely still uncurated and \
-awaiting Admin review.
+If a user cannot see a catalog item they just submitted, it is likely still in the Submitted \
+status and awaiting Admin review.
 
 ## Access control
 

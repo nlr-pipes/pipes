@@ -11,10 +11,10 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      {% if section == 'myspace' %}
-        <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-      {% elif section == 'catalog' %}
-        <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
+      {% if section == 'myproject' %}
+        <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
+      {% elif section == 'mycatalog' %}
+        <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
       {% endif %}
       <li class="breadcrumb-item active" aria-current="page">Access Roles</li>
     </ol>
@@ -31,7 +31,7 @@
   <div class="d-flex align-items-center gap-3 mb-4 flex-wrap">
     <div class="me-auto">
       <h4 class="mb-1 fw-semibold">My Roles</h4>
-      {% if section == 'catalog' %}
+      {% if section == 'mycatalog' %}
         <p class="text-muted small mb-0">Catalogs and catalog groups you have access to, and your role on each.</p>
       {% else %}
         <p class="text-muted small mb-0">{{ kind_labels.project|default:"Projects" }} you have access to and your role on each.</p>
@@ -41,7 +41,7 @@
     <form method="get">
       <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
         <input type="text" name="q" class="form-control"
-               placeholder="Search {% if section == 'catalog' %}catalog name, description{% else %}{{ kind_labels_singular.project|lower|default:"project" }} name, description{% endif %}…"
+               placeholder="Search {% if section == 'mycatalog' %}catalog name, description{% else %}{{ kind_labels_singular.project|lower|default:"project" }} name, description{% endif %}…"
                value="{{ q }}">
         <button class="btn" style="border-color:#ced4da;background-color:#fff;" type="submit">
           <i class="fa-solid fa-magnifying-glass text-muted"></i>
@@ -54,7 +54,7 @@
     {% endif %}
   </div>
 
-  {% if section == 'catalog' %}
+  {% if section == 'mycatalog' %}
 
     {% if catalog_role_groups %}
     <div class="table-responsive">

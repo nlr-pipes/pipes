@@ -20,3 +20,4 @@ def bind_catalog_creator(sender, instance, created, **kwargs):
         object_id=instance.pk,
         defaults={'role': admin_role},
     )
+

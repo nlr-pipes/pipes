@@ -18,50 +18,53 @@
               </div>
             {% endfor %}
           {% endif %}
-          <form method="post" autocomplete="off">
+          <form method="post" autocomplete="off" x-data="{ agreed: {% if form.agree_terms.value %}true{% else %}false{% endif %} }">
             {% csrf_token %}
-            <div class="mb-3">
-              <label for="id_first_name" class="form-label">First Name <span class="text-danger">*</span></label>
-              <input type="text" class="form-control{% if form.first_name.errors %} is-invalid{% endif %}"
-                     id="id_first_name" name="first_name" autocomplete="off"
-                     value="{{ form.first_name.value|default_if_none:'' }}" required maxlength="150" />
-              {% if form.first_name.errors %}
-                <div class="invalid-feedback">{{ form.first_name.errors|join:" " }}</div>
-              {% endif %}
-            </div>
-            <div class="mb-3">
-              <label for="id_last_name" class="form-label">Last Name <span class="text-danger">*</span></label>
-              <input type="text" class="form-control{% if form.last_name.errors %} is-invalid{% endif %}"
-                     id="id_last_name" name="last_name" autocomplete="off"
-                     value="{{ form.last_name.value|default_if_none:'' }}" required maxlength="150" />
-              {% if form.last_name.errors %}
-                <div class="invalid-feedback">{{ form.last_name.errors|join:" " }}</div>
-              {% endif %}
-            </div>
-            <div class="mb-3">
-              <label for="id_email" class="form-label">Email <span class="text-danger">*</span></label>
-              <input type="email" class="form-control{% if form.email.errors %} is-invalid{% endif %}"
-                     id="id_email" name="email" autocomplete="off"
-                     value="{{ form.email.value|default_if_none:'' }}" required maxlength="150" />
-              {% if form.email.errors %}
-                <div class="invalid-feedback">{{ form.email.errors|join:" " }}</div>
-              {% endif %}
-            </div>
-            <div class="mb-3">
-              <label for="id_organization" class="form-label">Organization <span class="text-danger">*</span></label>
-              <input type="text" class="form-control{% if form.organization.errors %} is-invalid{% endif %}"
-                     id="id_organization" name="organization" autocomplete="off"
-                     value="{{ form.organization.value|default_if_none:'' }}"
-                     placeholder="e.g. NLR" required maxlength="256" />
-              {% if form.organization.errors %}
-                <div class="invalid-feedback">{{ form.organization.errors|join:" " }}</div>
-              {% endif %}
+            <div class="card bg-light rounded p-3">
+              <div class="mb-3">
+                <label for="id_first_name" class="form-label">First Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control{% if form.first_name.errors %} is-invalid{% endif %}"
+                       id="id_first_name" name="first_name" autocomplete="off" readonly onfocus="this.removeAttribute('readonly');"
+                       value="{{ form.first_name.value|default_if_none:'' }}" required maxlength="150" />
+                {% if form.first_name.errors %}
+                  <div class="invalid-feedback">{{ form.first_name.errors|join:" " }}</div>
+                {% endif %}
+              </div>
+              <div class="mb-3">
+                <label for="id_last_name" class="form-label">Last Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control{% if form.last_name.errors %} is-invalid{% endif %}"
+                       id="id_last_name" name="last_name" autocomplete="off" readonly onfocus="this.removeAttribute('readonly');"
+                       value="{{ form.last_name.value|default_if_none:'' }}" required maxlength="150" />
+                {% if form.last_name.errors %}
+                  <div class="invalid-feedback">{{ form.last_name.errors|join:" " }}</div>
+                {% endif %}
+              </div>
+              <div class="mb-3">
+                <label for="id_email" class="form-label">Email <span class="text-danger">*</span></label>
+                <input type="email" class="form-control{% if form.email.errors %} is-invalid{% endif %}"
+                       id="id_email" name="email" autocomplete="off" readonly
+                       {% if not invite_prefill_active %}onfocus="this.removeAttribute('readonly');"{% endif %}
+                       value="{{ form.email.value|default_if_none:'' }}" required maxlength="150" />
+                {% if form.email.errors %}
+                  <div class="invalid-feedback">{{ form.email.errors|join:" " }}</div>
+                {% endif %}
+              </div>
+              <div class="mb-0">
+                <label for="id_organization" class="form-label">Organization <span class="text-danger">*</span></label>
+                <input type="text" class="form-control{% if form.organization.errors %} is-invalid{% endif %}"
+                       id="id_organization" name="organization" autocomplete="off" readonly onfocus="this.removeAttribute('readonly');"
+                       value="{{ form.organization.value|default_if_none:'' }}"
+                       required maxlength="256" />
+                {% if form.organization.errors %}
+                  <div class="invalid-feedback">{{ form.organization.errors|join:" " }}</div>
+                {% endif %}
+              </div>
             </div>
             <div class="card bg-light rounded p-3 mt-4">
               <div class="mb-3">
                 <label for="id_password1" class="form-label">Password <span class="text-danger">*</span></label>
                 <input type="password" class="form-control{% if form.password1.errors %} is-invalid{% endif %}"
-                       id="id_password1" name="password1" autocomplete="off" required />
+                       id="id_password1" name="password1" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" required />
                 {% if form.password1.errors %}
                   <div class="invalid-feedback">{{ form.password1.errors|join:" " }}</div>
                 {% endif %}
@@ -69,13 +72,29 @@
               <div class="mb-0">
                 <label for="id_password2" class="form-label">Confirm Password <span class="text-danger">*</span></label>
                 <input type="password" class="form-control{% if form.password2.errors %} is-invalid{% endif %}"
-                       id="id_password2" name="password2" autocomplete="off" required />
+                       id="id_password2" name="password2" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" required />
                 {% if form.password2.errors %}
                   <div class="invalid-feedback">{{ form.password2.errors|join:" " }}</div>
                 {% endif %}
               </div>
             </div>
-            <button type="submit" class="btn w-100 mt-4" style="background-color: #7DA544; color: white;">
+            <div class="form-check mt-4{% if form.agree_terms.errors %} is-invalid{% endif %}">
+              <input type="checkbox" class="form-check-input{% if form.agree_terms.errors %} is-invalid{% endif %}"
+                     id="id_agree_terms" name="agree_terms" x-model="agreed"
+                     {% if form.agree_terms.value %}checked{% endif %} required />
+              <label for="id_agree_terms" class="form-check-label">
+                I agree to the
+                <a href="{% url 'platform_terms' %}" target="_blank" rel="noopener noreferrer">Platform Terms</a>
+                and
+                <a href="{% url 'assistant_terms' %}" target="_blank" rel="noopener noreferrer">AI Assistant Terms</a>.
+                <span class="text-danger">*</span>
+              </label>
+              {% if form.agree_terms.errors %}
+                <div class="invalid-feedback">{{ form.agree_terms.errors|join:" " }}</div>
+              {% endif %}
+            </div>
+            <button type="submit" class="btn w-100 mt-4" style="background-color: #7DA544; color: white;"
+                    x-bind:disabled="!agreed">
               Register
             </button>
           </form>

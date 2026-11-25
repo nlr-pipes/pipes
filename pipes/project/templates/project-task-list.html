@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ kind_labels.task|default:"Tasks" }} — PIPES{% endblock %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
+      <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.project|default:"Projects" }}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ kind_labels.task|default:"Tasks" }}</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "project-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid px-4 my-4">
+
+  <div class="mb-4">
+    <h4 class="mb-1 fw-semibold">{{ kind_labels.task|default:"Tasks" }}</h4>
+    <p class="text-muted small mb-0">All {{ kind_labels.task|default:"tasks" }} under {{ kind_labels_singular.project|default:"Project" }}({{ entity.current_version.metadata.name|default:entity.name }})</p>
+  </div>
+
+  {% if tasks %}
+  <div class="table-responsive">
+    <table class="table k-table" style="table-layout:fixed;width:100%;">
+      <colgroup>
+        <col style="width:7%">
+        <col style="width:14%">
+        <col style="width:8%">
+        <col style="width:9%">
+        <col style="width:13%">
+        <col style="width:13%">
+        <col style="width:13%">
+        <col style="width:13%">
+        <col style="width:10%">
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">Kind</th>
+          <th scope="col">Name</th>
+          <th scope="col">Label</th>
+          <th scope="col">Status</th>
+          <th scope="col">{{ kind_labels_singular.dataset|default:"Dataset" }}</th>
+          <th scope="col">{{ kind_labels_singular.model_run|default:"Model Run" }}</th>
+          <th scope="col">{{ kind_labels_singular.model|default:"Model" }}</th>
+          <th scope="col">{{ kind_labels_singular.project_run|default:"Project Run" }}</th>
+          <th scope="col">Created</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in tasks %}
+        <tr>
+          <td class="text-muted small">{{ kind_labels_singular.task|default:"Task" }}</td>
+          <td class="fw-medium text-truncate">
+            <a href="{% url 'project_task_detail' entity.pk t.entity.pk %}">{{ t.name }}</a>
+          </td>
+          <td class="text-muted small">{{ t.label|default:"—" }}</td>
+          <td class="small">
+            {% if t.status == "SUCCESS" %}
+              <span class="badge" style="background-color:#7DA544;">SUCCESS</span>
+            {% elif t.status == "RUNNING" %}
+              <span class="badge" style="background-color:#0079C2;">RUNNING</span>
+            {% elif t.status == "PENDING" %}
+              <span class="badge" style="background-color:#FFC423;color:#333;">PENDING</span>
+            {% elif t.status == "FAILURE" %}
+              <span class="badge" style="background-color:#dc3545;">FAILURE</span>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td class="text-truncate">
+            {% if t.dataset and t.project_run and t.model and t.model_run %}
+              <a href="{% url 'project_dataset_detail' entity.pk t.project_run.pk t.model.pk t.model_run.pk t.dataset.pk %}">{{ t.dataset.name }}</a>
+            {% elif t.dataset %}
+              {{ t.dataset.name }}
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td class="text-truncate">
+            {% if t.model_run and t.model and t.project_run %}
+              <a href="{% url 'project_model_run_detail' entity.pk t.model.pk t.model_run.pk %}">{{ t.model_run.name }}</a>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td class="text-truncate">
+            {% if t.model %}
+              <a href="{% url 'project_model_detail' entity.pk t.model.pk %}">{{ t.model.name }}</a>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td class="text-truncate">
+            {% if t.project_run %}
+              <a href="{% url 'project_run_detail' entity.pk t.project_run.pk %}">{{ t.project_run.name }}</a>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td class="text-muted small"><time data-localize="date" datetime="{{ t.entity.created_at|date:'c' }}">{{ t.entity.created_at|date:"Y-m-d" }}</time></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted small">No {{ kind_labels.task|default:"tasks" }} yet.</p>
+  {% endif %}
+
+</div>
+{% endblock %}

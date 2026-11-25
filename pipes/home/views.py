@@ -7,8 +7,38 @@ class HomeView(TemplateView):
 
     def dispatch(self, request, *args, **kwargs):
         if request.user.is_authenticated:
-            return redirect('myspace')
+            return redirect('myproject')
         return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['left_sidebar_hidden'] = True
+        context['right_sidebar_hidden'] = True
+        return context
+
+
+class PlatformTermsView(TemplateView):
+    template_name = "platform-terms.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['left_sidebar_hidden'] = True
+        context['right_sidebar_hidden'] = True
+        return context
+
+
+class AssistantTermsView(TemplateView):
+    template_name = "assistant-terms.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['left_sidebar_hidden'] = True
+        context['right_sidebar_hidden'] = True
+        return context
+
+
+class PublicationDisclaimerView(TemplateView):
+    template_name = "publication-disclaimer.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

@@ -1,0 +1,44 @@
+{% comment %}
+  "Your access" card: the viewer's roles on this item and the abilities they
+  allow. Abilities the viewer lacks are not listed.
+  Context: `access` from pipes/catalog/helpers/item_access.py:describe_item_access.
+{% endcomment %}
+{% if access %}
+<div class="card border-0 shadow-sm mb-3" id="curation-access">
+  <div class="card-header py-2" style="background-color:#f8f9fa;">
+    <span class="fw-semibold small"><i class="fa-solid fa-user-shield me-1"></i>Your access</span>
+  </div>
+  <div class="card-body py-3 small">
+    {% if access.is_superuser %}
+    <p class="mb-2"><span class="badge bg-dark me-1">Superuser</span>You can do everything here, whatever your roles below.</p>
+    {% endif %}
+
+    {% if access.grants %}
+    <table class="table table-sm mb-3">
+      <thead><tr><th>Where</th><th>Via</th><th>Role</th></tr></thead>
+      <tbody>
+        {% for g in access.grants %}
+        <tr><td>{{ g.where }}</td><td>{{ g.via }}</td><td><span class="badge bg-secondary">{{ g.role }}</span></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% elif not access.is_superuser %}
+    <p class="text-muted mb-3">You have no role on this catalog, its {{ access.section_label }} or the master.</p>
+    {% endif %}
+
+    {# Only what the viewer can do; abilities they lack are left out. #}
+    <div class="fw-semibold mb-1">What you can do</div>
+    {% with allowed=access.allowed_capabilities %}
+    {% if allowed %}
+    <ul class="list-unstyled mb-0 curation-capabilities">
+      {% for c in allowed %}
+      <li class="mb-1"><i class="fa-solid fa-check text-success me-1" aria-hidden="true"></i>{{ c.label }}</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-muted mb-0">View this item. Curating or editing it needs a role on this catalog, its section or the master.</p>
+    {% endif %}
+    {% endwith %}
+  </div>
+</div>
+{% endif %}

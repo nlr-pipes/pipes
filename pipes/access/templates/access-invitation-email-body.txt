@@ -1,0 +1,12 @@
+Hi{% if invitation.first_name %} {{ invitation.first_name }}{% endif %},
+
+{{ inviter_name }} has invited you to join PIPES{% if group_name %} as a member of {{ group_name }}{% endif %}.
+
+Click the link below to accept your invitation and set up your account:
+
+{{ invite_url }}
+
+If you did not expect this invitation, you can safely ignore this email.
+
+Thanks,
+The PIPES Team

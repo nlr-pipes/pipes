@@ -1,0 +1,53 @@
+{% comment %}
+  Curation overview at the top of the catalog Manage page (ADR 0029 §9).
+  Context from CatalogDetailView: overview, stage_tiles, master_changed_url,
+  status_filter, status_filter_label, clear_stage_url, section_links.
+  Counts cover only what the viewer can see (§8). Each count links to
+  ?stage=<key>, which filters the section grids below.
+{% endcomment %}
+<section class="manage-block" id="curation-overview" aria-labelledby="curation-overview-heading">
+  <div class="manage-heading-row">
+    <h5 class="manage-heading" id="curation-overview-heading">
+      <i class="fa-solid fa-list-check me-2" style="color:#0079C2;" aria-hidden="true"></i>Curation Overview
+    </h5>
+  </div>
+  <div class="manage-section">
+  <div class="manage-section-body">
+    <div class="curation-overview-tiles">
+      {% for tile in stage_tiles %}
+      <a href="{{ tile.url }}" class="curation-overview-tile{% if tile.active %} active{% endif %}"
+         {% if tile.active %}aria-current="true"{% endif %}>
+        <span class="curation-overview-count">{{ tile.count }}</span>
+        <span class="curation-overview-label">{{ tile.label }}</span>
+      </a>
+      {% endfor %}
+    </div>
+
+    {% if overview.master_changed %}
+    <p class="small mt-3 mb-0">
+      <i class="fa-solid fa-code-compare me-1" style="color:#B7621F;"></i>
+      <a href="{{ master_changed_url }}">{{ overview.master_changed }} item{{ overview.master_changed|pluralize:" has,s have" }} master changes waiting</a>
+    </p>
+    {% endif %}
+
+    {% if status_filter %}
+    <p class="small mt-2 mb-0">
+      Showing only <strong>{{ status_filter_label }}</strong> items.
+      <a href="{{ clear_stage_url }}">Show all stages</a>
+    </p>
+    {% endif %}
+
+    <nav aria-label="Filter by section" class="d-flex align-items-center gap-2 flex-wrap mt-3">
+      <span class="small text-muted">Section</span>
+      <ul class="nav nav-pills small curation-section-filter">
+        {% for link in section_links %}
+        <li class="nav-item">
+          <a class="nav-link py-1 px-2{% if link.active %} active{% endif %}" href="{{ link.url }}"
+             {% if link.active %}aria-current="true"{% endif %}>{{ link.label }}</a>
+        </li>
+        {% endfor %}
+      </ul>
+    </nav>
+  </div>
+  </div>
+</section>

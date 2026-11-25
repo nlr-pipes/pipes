@@ -68,7 +68,7 @@ class GroupResourceBindingTest(TestCase):
 
 class UserResourceBindingTest(TestCase):
     def setUp(self):
-        self.admin = make_role('Admin', 4)
+        self.admin = make_role('Admin', 5)
         self.user = make_user('carol')
         self.record = ConfigRecord.objects.create(name='cfg2', format='TOML', created_by=self.user)
         self.ct = ContentType.objects.get_for_model(ConfigRecord)
@@ -76,6 +76,6 @@ class UserResourceBindingTest(TestCase):
     def test_creator_auto_binding_exists(self):
         self.assertTrue(
             UserResourceBinding.objects.filter(
-                user=self.user, content_type=self.ct, object_id=self.record.pk, role__level=4
+                user=self.user, content_type=self.ct, object_id=self.record.pk, role__level=5
             ).exists()
         )

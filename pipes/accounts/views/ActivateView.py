@@ -5,6 +5,7 @@ from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from django.views import View
 
+from pipes.access.helpers.invitations import apply_invitations_for_user
 from pipes.accounts.tokens import account_activation_token
 
 
@@ -23,6 +24,7 @@ class ActivateView(View):
 
         user.is_active = True
         user.save()
+        apply_invitations_for_user(user)
         messages.success(request, "Your account has been activated. You can now log in.")
         return redirect("account_login")
 

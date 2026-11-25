@@ -94,7 +94,7 @@ POST /project/<project_pk>/models/<model_pk>/runs/<run_pk>/delete/
 
 Breadcrumb:
 ```
-MySpace › [Projects] › [Project][pk] › [Models] › [Model][pk] › [Model Runs]
+MyProject › [Projects] › [Project][pk] › [Models] › [Model][pk] › [Model Runs]
 ```
 Uses `kind_labels` / `kind_labels_singular` throughout.
 
@@ -108,7 +108,7 @@ Header: `<h4>` with kind label, subtitle with parent model name. No action butto
 
 Breadcrumb:
 ```
-MySpace › [Projects] › [Project][pk] › [Models] › [Model][pk] › [Model Runs] › [Model Run][pk]
+MyProject › [Projects] › [Project][pk] › [Models] › [Model][pk] › [Model Runs] › [Model Run][pk]
 ```
 
 Shows `ModelRunSchemaV1` fields in a `k-table`:

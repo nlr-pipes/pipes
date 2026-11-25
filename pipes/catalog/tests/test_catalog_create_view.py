@@ -15,7 +15,7 @@ def make_role(name, level):
 class CatalogCreateViewTest(TestCase):
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='creator', password='pass')
         self.url = reverse('catalog_create')
 
@@ -47,7 +47,7 @@ class CatalogCreateViewTest(TestCase):
             user=self.user, content_type=ct, object_id=catalog.pk
         ).select_related('role').first()
         self.assertIsNotNone(binding)
-        self.assertEqual(binding.role.level, 4)
+        self.assertEqual(binding.role.level, 5)
 
     def test_post_redirects_to_detail(self):
         self.client.force_login(self.user)

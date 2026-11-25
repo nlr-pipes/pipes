@@ -11,12 +11,27 @@ from pipes.accounts.forms import RegistrationForm
 logger = logging.getLogger(__name__)
 
 _PENDING_KEY = "_cognito_pending_registration"
+_INVITE_PREFILL_KEY = "_invite_prefill"
 
 
 class CognitoRegisterView(FormView):
     template_name = "register.html"
     form_class = RegistrationForm
     success_url = reverse_lazy("account_register_confirm")
+
+    def get_initial(self):
+        initial = super().get_initial()
+        prefill = self.request.session.get(_INVITE_PREFILL_KEY)
+        if prefill:
+            initial.update(
+                {
+                    "email": prefill.get("email", ""),
+                    "first_name": prefill.get("first_name", ""),
+                    "last_name": prefill.get("last_name", ""),
+                    "organization": prefill.get("organization", ""),
+                }
+            )
+        return initial
 
     def form_valid(self, form):
         email = form.cleaned_data["email"]
@@ -35,6 +50,7 @@ class CognitoRegisterView(FormView):
                     {"Name": "email", "Value": email},
                     {"Name": "given_name", "Value": first_name},
                     {"Name": "family_name", "Value": last_name},
+                    {"Name": "custom:organization", "Value": org_name},
                 ],
             )
             logger.info(
@@ -65,10 +81,12 @@ class CognitoRegisterView(FormView):
             "last_name": last_name,
             "organization": org_name,
         }
+        self.request.session.pop(_INVITE_PREFILL_KEY, None)
         return super().form_valid(form)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["left_sidebar_hidden"] = True
         context["right_sidebar_hidden"] = True
+        context["invite_prefill_active"] = bool(self.request.session.get(_INVITE_PREFILL_KEY))
         return context

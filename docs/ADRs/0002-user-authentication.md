@@ -1,7 +1,7 @@
 # ADR 0002 — Authentication
 
 **Date:** 2026-05-08  
-**Updated:** 2026-08-24
+**Updated:** 2026-11-09
 **Status:** Implemented
 
 ---
@@ -101,14 +101,20 @@ URL pattern: `/account/activate/<uidb64>/<token>/`
 #### CognitoAuthBackend — self-signup with email verification
 
 `CognitoRegisterView` uses the same `RegistrationForm` but invokes Cognito's `sign_up` API
-instead of creating a Django user directly. Cognito emails a verification code to the
-registrant. The pending registration details (email, name, organization) are stashed in the
-session under `_cognito_pending_registration`; no Django `User` is created yet.
+instead of creating a Django user directly, passing `given_name`, `family_name`, and
+`custom:organization` as Cognito user attributes alongside `email` — Cognito itself is the
+attribute source of record, not just the session. Cognito emails a verification code to the
+registrant. The pending registration details (email, name, organization) are also stashed in the
+session under `_cognito_pending_registration` as a fallback; no Django `User` is created yet.
 
 The user is redirected to `CognitoRegisterConfirmView` where they enter the code. On valid
-submission, `confirm_sign_up` is called; on success, the Django `User` is created with
-`is_active=True` and an unusable password (same as auto-provisioning on first login), the
-`UserProfile` is created, the session key is cleared, and the user is redirected to login.
+submission, `confirm_sign_up` is called; on success, the view calls `admin_get_user` to read
+back the authoritative `given_name`/`family_name`/`custom:organization` attributes from
+Cognito (falling back to the session copy only if that call fails), then the Django `User` is
+created with those values, `is_active=True`, and an unusable password (same as
+auto-provisioning on first login); the `Organization` is looked up/created by name and the
+`UserProfile` is created linking `user` to it. The session key is cleared and the user is
+redirected to login.
 
 Accessing `/account/register/confirm/` without a pending session key redirects back to
 `/account/register/`. A "Resend code" button calls `resend_confirmation_code`.
@@ -190,6 +196,9 @@ The following must be configured on the AWS Cognito User Pool before enabling
 - Sign-in option: **Email** (users log in with their email address, not a username)
 - User account confirmation: accounts must be confirmed before login is possible (Cognito
   rejects unconfirmed users at `initiate_auth` time)
+- A custom attribute `custom:organization` (String) must be defined on the User Pool —
+  `sign_up` writes it and `admin_get_user` reads it back as the organization's source of
+  record
 
 **App client settings (under the App client used by PIPES):**
 - Authentication flows: **ALLOW_USER_PASSWORD_AUTH** must be enabled
@@ -199,12 +208,15 @@ The following must be configured on the AWS Cognito User Pool before enabling
   secret) is the correct configuration for this flow
 - Self-registration: must be **enabled** (`sign_up` is called during registration; if
   disabled, only admin-created users can exist in the pool)
+- Writable attributes for the app client must include `given_name`, `family_name`, and
+  `custom:organization` (`sign_up` sets all three)
 
 **IAM / boto3 credentials:**
 - The AWS credentials available to the PIPES process must have permission to call
-  `cognito-idp:InitiateAuth`, `cognito-idp:ChangePassword`, and `cognito-idp:GlobalSignOut`
-  on the User Pool. `sign_up`, `confirm_sign_up`, and `resend_confirmation_code` are
-  unauthenticated public Cognito operations that require no IAM permissions.
+  `cognito-idp:InitiateAuth`, `cognito-idp:ChangePassword`, `cognito-idp:GlobalSignOut`, and
+  `cognito-idp:AdminGetUser` on the User Pool. `sign_up`, `confirm_sign_up`, and
+  `resend_confirmation_code` are unauthenticated public Cognito operations that require no
+  IAM permissions.
 
 ### Django app
 

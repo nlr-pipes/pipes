@@ -13,10 +13,10 @@
 - Run tests with: `docker compose exec app python manage.py test <test-path> --settings pipes.settings.local`
 - Django app label: `pipes.catalog`
 - Templates live in `pipes/catalog/templates/`
-- Static CSS lives in `pipes/catalog/static/css/catalog.css` — no dependency on `myspace.css`
+- Static CSS lives in `pipes/catalog/static/css/catalog.css` — no dependency on `myproject.css`
 - Colors: blue `#0079C2`, green `#7DA544`, yellow `#FFC423`, orange `#EE9521`, dark-gray `#626D72`
 - `border-radius: 6px` on cards (matches hero)
-- Layout: NO `.container` or `.container-fluid` wrapper — match `myspace.html` pattern (`m-3` on direct children)
+- Layout: NO `.container` or `.container-fluid` wrapper — match `myproject.html` pattern (`m-3` on direct children)
 - URL names: `catalog_model_list`, `catalog_model_detail`
 - Entity kind: `catalog_model`
 - No `LoginRequiredMixin` — anonymous users see public entries

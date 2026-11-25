@@ -13,30 +13,17 @@
   <hr class="my-4">
 
   <h5 class="ps-3 mb-3 left-sidebar-section-title">
-    Directory
+    Configs
   </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
-      <a href="{% url 'catalog_model_list' %}" class="nav-link {% if request.resolver_match.url_name == 'catalog_model_list' or request.resolver_match.url_name == 'catalog_model_detail' %}active{% endif %}" title="{{ kind_labels.catalog_model|default:'Models' }}" data-bs-toggle="tooltip" data-bs-placement="right">
+      <a href="{% url 'mycatalog_model_list' %}" class="nav-link {% if 'catalog_model' in request.resolver_match.url_name %}active{% endif %}" title="{{ kind_labels.catalog_model|default:'Models' }}" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-cubes"></i><span class="nav-label">{{ kind_labels.catalog_model|default:"Models" }}</span>
       </a>
     </li>
     <li class="nav-item mb-1">
-      <a href="{% url 'catalog_dataset_list' %}" class="nav-link {% if request.resolver_match.url_name == 'catalog_dataset_list' or request.resolver_match.url_name == 'catalog_dataset_detail' %}active{% endif %}" title="{{ kind_labels.catalog_dataset|default:'Datasets' }}" data-bs-toggle="tooltip" data-bs-placement="right">
+      <a href="{% url 'mycatalog_dataset_list' %}" class="nav-link {% if 'catalog_dataset' in request.resolver_match.url_name %}active{% endif %}" title="{{ kind_labels.catalog_dataset|default:'Datasets' }}" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-database"></i><span class="nav-label">{{ kind_labels.catalog_dataset|default:"Datasets" }}</span>
-      </a>
-    </li>
-  </ul>
-
-  <hr class="my-4">
-
-  <h5 class="ps-3 mb-3 left-sidebar-section-title">
-    Sources
-  </h5>
-  <ul class="nav nav-pills flex-column">
-    <li class="nav-item mb-1">
-      <a href="{% url 'catalog_config_record_list' %}" class="nav-link {% if request.resolver_match.url_name == 'catalog_config_record_list' or request.resolver_match.url_name == 'catalog_config_record_create' or request.resolver_match.url_name == 'catalog_config_record_update' %}active{% endif %}" title="Configs" data-bs-toggle="tooltip" data-bs-placement="right">
-        <i class="fa-regular fa-file-code"></i><span class="nav-label">Configs</span>
       </a>
     </li>
   </ul>
@@ -48,12 +35,12 @@
   </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
-      <a href="{% url 'catalog_access_group_list' %}" class="nav-link {% if 'catalog_access_group' in request.resolver_match.url_name %}active{% endif %}" title="Access Groups" data-bs-toggle="tooltip" data-bs-placement="right">
+      <a href="{% url 'mycatalog_access_group_list' %}" class="nav-link {% if 'mycatalog_access_group' in request.resolver_match.url_name %}active{% endif %}" title="Access Groups" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-users"></i><span class="nav-label">Access Groups</span>
       </a>
     </li>
     <li class="nav-item mb-1">
-      <a href="{% url 'catalog_access_role_list' %}" class="nav-link {% if request.resolver_match.url_name == 'catalog_access_role_list' %}active{% endif %}" title="Access Roles" data-bs-toggle="tooltip" data-bs-placement="right">
+      <a href="{% url 'mycatalog_access_role_list' %}" class="nav-link {% if request.resolver_match.url_name == 'mycatalog_access_role_list' %}active{% endif %}" title="Access Roles" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-shield-halved"></i><span class="nav-label">Access Roles</span>
       </a>
     </li>

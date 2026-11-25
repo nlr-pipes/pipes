@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load static %}
+{% load pipes_tags %}
+
+{% block title %}Edit {{ display_name }} | Master | PIPES{% endblock %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
+{% endblock extra_styles %}
+
+{% block extra_scripts %}
+  <script src="{% static 'js/metadata-form.js' %}"></script>
+{% endblock extra_scripts %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
+      <li class="breadcrumb-item"><a href="{% url list_url_name %}">{{ kind_label_plural }}</a></li>
+      <li class="breadcrumb-item"><a href="{{ master_url }}">Master[{{ entity.pk }}]</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Edit</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "catalog-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid px-4 my-4">
+  <div class="d-flex justify-content-between align-items-center mb-3 gap-3">
+    <h4 class="mb-0 fw-semibold"><span class="text-muted fw-normal">[{{ kind_label }}]</span> Edit master: {{ display_name }}</h4>
+    <a href="{{ master_url }}" class="btn btn-sm btn-outline-secondary text-nowrap">
+      <i class="fa-solid fa-arrow-left me-1 fa-sm"></i>Back to master
+    </a>
+  </div>
+
+  <div class="alert alert-info small" role="status">
+    Changes here update the master only. Each catalog keeps its own copy until a curator pulls the change in.
+  </div>
+
+  {% if error %}
+  <div class="alert alert-danger" role="alert">{{ error }}</div>
+  {% endif %}
+
+  {% if identity_fields or metadata_fields %}
+  <form method="post" id="master-edit-form">
+    {% csrf_token %}
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-body">
+        {% for field in identity_fields %}{% include "partials/metadata-form-field.html" %}{% endfor %}
+        {% for field in metadata_fields %}{% include "partials/metadata-form-field.html" %}{% endfor %}
+      </div>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-sm btn-primary">Save master</button>
+      <a href="{{ master_url }}" class="btn btn-sm btn-outline-secondary">Cancel</a>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock content %}

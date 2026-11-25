@@ -871,10 +871,10 @@
 
   Expected: all tests pass (tools, backends, consumer).
 
-- [ ] **Step 2: Run existing myspace tests to catch regressions**
+- [ ] **Step 2: Run existing myproject tests to catch regressions**
 
   ```bash
-  docker compose exec app python manage.py test pipes.myspace --settings pipes.settings.local
+  docker compose exec app python manage.py test pipes.myproject --settings pipes.settings.local
   ```
 
   Expected: all pass.
@@ -1197,7 +1197,7 @@
 - [ ] **Step 1: Run the full test suite for touched apps**
 
   ```bash
-  docker compose exec app python manage.py test pipes.assistant pipes.myspace pipes.catalog pipes.config --settings pipes.settings.local
+  docker compose exec app python manage.py test pipes.assistant pipes.myproject pipes.catalog pipes.config --settings pipes.settings.local
   ```
 
   Expected: all pass.

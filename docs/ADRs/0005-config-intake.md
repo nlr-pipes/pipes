@@ -1,7 +1,7 @@
 # ADR 0005 — Config and Diagram Intake
 
 **Date:** 2026-05-12
-**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11, 2026-06-15, 2026-06-18, 2026-06-23, 2026-07-02, 2026-07-31, 2026-08-03
+**Updated:** 2026-05-14, 2026-05-15, 2026-05-21, 2026-06-09, 2026-06-11, 2026-06-15, 2026-06-18, 2026-06-23, 2026-07-02, 2026-07-31, 2026-08-03, 2026-11-05, 2026-11-06, 2026-11-22
 **Status:** Accepted
 
 ---
@@ -99,8 +99,8 @@ Role gates are enforced in the UI: a user with `Viewer` role sees all fields rea
 
 The UI uses two separate views:
 
-- **`ConfigRecordCreateView`** (`GET/POST /myspace/configs/create/`) — minimal create-only form. Accepts name, format, optional content, and optional context params `?anchor=<entity_pk>&kind=<kind>`. On POST, creates a `ConfigRecord` with `status=DRAFT`, stores `anchor` FK and `context_kind` on the record, and redirects to `ConfigRecordUpdateView` with `?kind=<context_kind>` appended to the URL. No validation or submission happens here.
-- **`ConfigRecordUpdateView`** (`GET/POST /myspace/configs/<id>/`) — full editor for an existing record. Resolves `context_kind` from `record.context_kind` (authoritative, stored at create time), falling back to GET/POST params. Handles `action=save` (plain save), `action=validate` (validate/draft), and `action=submit` (entity creation). The validator receives `kind=context_kind` and `context={'project': anchor.metadata}` for non-project kinds. Requires at least `Contributor` role for save, validate, and submit. Returns 403 if the user lacks access (IDOR guard via `user_has_role_on_object`).
+- **`ConfigRecordCreateView`** (`GET/POST /myproject/configs/create/`) — minimal create-only form. Accepts name, format, optional content, and optional context params `?anchor=<entity_pk>&kind=<kind>`. On POST, creates a `ConfigRecord` with `status=DRAFT`, stores `anchor` FK and `context_kind` on the record, and redirects to `ConfigRecordUpdateView` with `?kind=<context_kind>` appended to the URL. No validation or submission happens here.
+- **`ConfigRecordUpdateView`** (`GET/POST /myproject/configs/<id>/`) — full editor for an existing record. Resolves `context_kind` from `record.context_kind` (authoritative, stored at create time), falling back to GET/POST params. Handles `action=save` (plain save), `action=validate` (validate/draft), and `action=submit` (entity creation). The validator receives `kind=context_kind` and `context={'project': anchor.metadata}` for non-project kinds. Requires at least `Contributor` role for save, validate, and submit. Returns 403 if the user lacks access (IDOR guard via `user_has_role_on_object`).
 
 **Context-aware intake:** When a user clicks "+ From Config" on a sub-entity page, the URL includes `?anchor=<entity_pk>&kind=<child_kind>`. The create view validates anchor access by walking up the entity hierarchy (model → project_run → project) since child entities have no direct `UserResourceBinding` — only the root project does. `context_kind` and `anchor` are stored on the record at create time. The update view shows a context banner with the full ancestry path and dispatches the correct validator. Supported intake paths:
 
@@ -110,8 +110,8 @@ The UI uses two separate views:
 | `model` | project_run | `[[models]]` (flat list) | `context['project_run']` | model | `requires` | model listing |
 | `model_run` | model | `[[model_runs]]` | `context['model']` | model_run | `performs` | model detail page |
 | `dataset` | model_run | `[[datasets]]` (flat list) | `context['model_run']` | dataset | `produced` | model detail page |
-| `catalog_model` | none | `[[catalog_models]]` | none | catalog_model entity + CatalogEntry | none | `/catalog/` |
-| `catalog_dataset` | none | `[[catalog_datasets]]` | none | catalog_dataset entity + CatalogEntry | none | `/catalog/` |
+| `catalog_model` | none | `[[catalog_models]]` | none | catalog_model master entity (no CatalogItem) | none | `/catalog/models/` |
+| `catalog_dataset` | none | `[[catalog_datasets]]` | none | catalog_dataset master entity (no CatalogItem) | none | `/catalog/datasets/` |
 
 `ConfigRecord.effective_context_kind` is a model property that returns `context_kind` if set, or infers it from `anchor.kind` for legacy records (e.g. model anchor → `model_run`). Used in the config listing URL to ensure `?kind=` is always present.
 
@@ -125,7 +125,7 @@ No AJAX; both views use standard Django form POST and redirect on success. The R
 
 The config record update page header shows:
 
-- **← Back** button (`history.back()`, fallback to `myspace_config_record_list`) — always visible, leftmost.
+- **← Back** button (`history.back()`, fallback to `myproject_config_record_list`) — always visible, leftmost.
 - **Go to [Project]** button (shown when `linked_entity` exists; links to project overview; uses `kind_labels_singular.project` for family-aware label)
 - **Actions dropdown** with sections:
   - **Danger Zone** — Delete Config (non-SUBMITTED records only; opens delete modal)
@@ -146,8 +146,7 @@ Save and Submit are a single atomic operation. The caller posts raw config conte
 2. Runs the family validator (loaded via `get_validator_class(family)`)
 3. On success: within a single database transaction, saves `ConfigRecord` as `SUBMITTED`,
    creates all target `Entity` + `EntityVersion` + `EntityRelationship` rows, populates
-   `ConfigRecord.entities` with every entity created, and creates `CatalogEntry` records if
-   `ConfigRecord.is_catalog` is `True`. Returns `201`.
+   and `ConfigRecord.entities` with every entity created. Returns `201`.
 4. On validation failure: rejects entirely — no `ConfigRecord` is saved, returns `400` with
    `{"errors": [...]}`. The caller must fix and repost.
 5. On entity creation failure: the transaction rolls back. Returns `400` with
@@ -157,7 +156,7 @@ The submit operation is **fully atomic**: `SUBMITTED` status is only reachable i
 operation — validation, `ConfigRecord` save, all entity creation, and M2M population —
 succeeds as one transaction.
 
-**Catalog ingestion via API:** The `POST /api/config/submit/` endpoint accepts `kind` (default `project`) and `family` (default `default`) params. When `kind` is `catalog_model` or `catalog_dataset`, the API skips the project hierarchy entirely — it validates the flat array, creates `Entity` + `EntityVersion` + `CatalogEntry` per item within one transaction, and returns `{"config_id": ..., "catalog_entries": [...], "message": "..."}` with `201`. The shared `_ingest_catalog_entries()` helper in `ConfigRecordUpdateView` is used by both the web view and the API to avoid duplicating ingestion logic.
+**Catalog ingestion via API:** The `POST /api/config/submit/` endpoint accepts `kind` (default `project`) and `family` (default `default`) params. When `kind` is `catalog_model` or `catalog_dataset`, the API skips the project hierarchy entirely — it validates the flat array, creates a master `Entity` + `EntityVersion` v1 + submitter Admin binding per item within one transaction (no `CatalogItem`; a catalog Admin adds masters to catalogs later, ADR 0029 §4), and returns `{"config_id": ..., "entities": [<entity pks>], "message": "..."}` with `201`. A `catalog` field in the request is rejected with `400 {"error": "catalog_param_removed", ...}`. The shared `_ingest_catalog_items()` helper in `ConfigRecordUpdateView` is used by both the web view and the API.
 
 There is no API-only save-as-draft endpoint. Draft management is a UI concern.
 
@@ -193,7 +192,7 @@ The `default` family config has four top-level sections:
 On submission, `DefaultValidator` validates the full file in hierarchy order (see ADR 0008).
 The submit path creates one `Entity` + `EntityVersion(v1)` per validated kind instance:
 
-- One `project` entity (root — receives `UserResourceBinding` and optional `CatalogEntry`)
+- One `project` entity (root — receives `UserResourceBinding`)
 - One `project_run` entity per `[[project_runs]]` entry
 - One `model` entity per `[[project_runs.models]]` entry (flat list across all runs)
 - One `team` entity per `[[teams]]` entry
@@ -325,7 +324,7 @@ Access to a source record follows two distinct phases:
    `ancestors_with_bindings` CTE traversal) automatically has implied `Viewer` access to
    the `ConfigRecord`. No additional explicit binding on the source record is required.
 
-The myspace listing at `/myspace/config/` surfaces both:
+The myproject listing at `/myproject/config/` surfaces both:
 - Records the user has an explicit binding on (draft collaboration)
 - Records where `entities` M2M contains an entity the user can access (post-submission
   discovery)
@@ -337,7 +336,7 @@ The minimum role required for each action:
 | View `ConfigRecord` | Viewer (explicit or implied via `entities` M2M) |
 | Edit `ConfigRecord` (DRAFT or VALIDATED only) | Contributor |
 | Save / Validate `ConfigRecord` | Contributor |
-| Submit `ConfigRecord` (create entities / catalog items) | Contributor |
+| Submit `ConfigRecord` (create entities / catalog masters) | Contributor |
 | Delete `ConfigRecord` (DRAFT/VALIDATED, or SUBMITTED with `note` set) | Admin |
 
 `Viewer` role is enforced in the UI: Name field, Format tiles, Replace-with-file, and the CodeMirror editor are all rendered read-only; Save, Validate, and Submit buttons are disabled. The backend still rejects POST requests below `min_level=2`.
@@ -345,18 +344,16 @@ The minimum role required for each action:
 ### 9. Listing Pages and `is_catalog`
 
 `ConfigRecord.is_catalog` (Boolean, default `False`) is set at creation time based on
-which section of the UI the user is in (myspace vs. catalog). It is never derived from
+which section of the UI the user is in (myproject vs. catalog). It is never derived from
 config content.
 
 `ConfigRecord`s are surfaced in two places:
 
-1. **Myspace config list** at `/myspace/config/` — shows `ConfigRecord`s where:
+1. **MyProject config list** at `/myproject/config/` — shows `ConfigRecord`s where:
    - `is_catalog=False`, AND
    - The requesting user has an explicit `UserResourceBinding` on the `ConfigRecord`, **OR** is a member of any `AccessGroup` that has a `GroupResourceBinding` on the `ConfigRecord` (both are OR-combined). Superusers see all records.
 
-2. **Catalog config list** at `/catalog/config/` — shows `ConfigRecord`s where:
-   - `is_catalog=True`, AND
-   - The requesting user has an explicit `UserResourceBinding` on the `ConfigRecord`, **OR** is a member of any `AccessGroup` that has a `GroupResourceBinding` on the `ConfigRecord`. Superusers see all records.
+2. **Catalog list pages** — `/catalog/models/` and `/catalog/datasets/` list `DRAFT`/`VALIDATED` catalog-bound `ConfigRecord`s (`is_catalog=True`, matching `context_kind`) in a "Configs in Flight" section, scoped by the same binding rule (ADR 0026). There is no standalone catalog config list route.
 
 3. **Entity detail page** — read-only reference listing all `ConfigRecord`s and
    `DiagramRecord`s that have this entity in their `entities` M2M.
@@ -406,14 +403,21 @@ Unauthenticated requests return `401`.
 
 ```
 # Web UI
-GET  /myspace/configs/             → ConfigRecord listing (ConfigRecordListView)
-GET  /myspace/configs/create/      → Create page — name/format/content only (ConfigRecordCreateView)
-POST /myspace/configs/create/      → Create ConfigRecord, redirect to update view
-GET  /myspace/configs/<id>/        → Update page — full editor (ConfigRecordUpdateView)
-POST /myspace/configs/<id>/        → Save (action=save), Validate (action=validate), or Submit (action=submit)
-GET  /catalog/configs/             → Catalog ConfigRecord listing
-GET  /catalog/configs/create/      → Catalog create page
-GET  /catalog/configs/<id>/        → Catalog update page
+GET  /myproject/configs/             → ConfigRecord listing (ConfigRecordListView)
+GET  /myproject/configs/create/      → Create page — name/format/content only (ConfigRecordCreateView)
+POST /myproject/configs/create/      → Create ConfigRecord, redirect to update view
+GET  /myproject/configs/<id>/        → Update page — full editor (ConfigRecordUpdateView)
+POST /myproject/configs/<id>/        → Save (action=save), Validate (action=validate), or Submit (action=submit)
+```
+
+Config creation and editing for catalog-bound records (`catalog_model`/`catalog_dataset` context
+kinds) goes through the per-kind routes `mycatalog_model_config_record_create`/`_update`/`_delete`
+(`/catalog/models/configs/*`) and `mycatalog_dataset_config_record_create`/`_update`/`_delete`
+(`/catalog/datasets/configs/*`), which reuse the same view classes (ADR 0026 §5). There is no
+standalone catalog-section config list route; the catalog model/dataset list pages surface these
+records inline in a "Configs in Flight" section.
+
+```
 
 # REST API
 POST /api/config/submit/             → Save + validate + create entities (atomic)
@@ -447,15 +451,14 @@ POST /api/config/validate/           → Validate only, no persistence
   (validates without `[project]` section, uses `context['project']` for date containment).
 - `ConfigRecord` has `status` (`DRAFT` / `VALIDATED` / `SUBMITTED`), `note` (nullable text),
   `data` (raw config content), `family` (validator family), `context_kind`, and `is_catalog` (Boolean) fields.
-- `is_catalog` is set at creation time from the URL context (myspace vs. catalog section).
+- `is_catalog` is set at creation time from the URL context (myproject vs. catalog section).
   It is never modified after creation.
 - `DiagramRecord` has `status` (`DRAFT` / `SUBMITTED`) and `note` fields. No `VALIDATED`
   state — diagram saves write directly to the entity graph.
 - `ConfigRecord` and `DiagramRecord` are full RBAC resources: `UserResourceBinding`
   auto-created on save (creator gets Admin). Shared access via `GroupResourceBinding`.
 - The config listing query (`ConfigRecordListView.get_queryset()`) filters by `is_catalog` and combines `UserResourceBinding` (direct) with `GroupResourceBinding` (via user's `GroupMembership`) using OR for non-superusers. Superusers see all records. Entity-based access inference is not applied to the config listing.
-- When `context_kind` is `catalog_model` or `catalog_dataset`, submit creates one `Entity` + `EntityVersion` + `CatalogItem` per validated item. No anchor, no hierarchy, no relationships. Each entity receives a `UserResourceBinding` (Admin) for the submitting user so private entries appear in the catalog view. The `_ingest_catalog_items()` helper in `ConfigRecordUpdateView` is shared by both the web submit path and `ConfigSubmitAPI`.
-- When `is_catalog=True` and submit succeeds for a project-kind config, a `CatalogItem` is created for the root `project` entity only.
+- When `context_kind` is `catalog_model` or `catalog_dataset`, submit creates one master `Entity` + `EntityVersion` per validated item; no `CatalogItem` is created (a catalog Admin adds masters to catalogs, ADR 0029 §4). No anchor, no hierarchy, no relationships. Each entity receives a `UserResourceBinding` (Admin) for the submitting user so the owner can see and edit the master. The `_ingest_catalog_items()` helper in `ConfigRecordUpdateView` is shared by both the web submit path and `ConfigSubmitAPI`.
 - The `pre_delete` signal on `Entity` checks and writes deletion notes on affected source
   records — implementation in `pipes/config/signals.py` and `pipes/diagram/signals.py`.
 - **Comments system:** `ConfigCommentAddView` / `ConfigCommentEditView` / `ConfigCommentDeleteView` at `/configs/<pk>/comments/add/`, `/configs/comments/<pk>/edit/`, `/configs/comments/<pk>/delete/`; all three require `HX-Request`, re-render the full `comments/_panel.html` panel partial (shared with catalog) with `hx-swap="outerHTML"` on `#comments-panel`; `Comment.content` max 2000 chars (view-enforced, not model-level); `Comment.updated_at` nullable — set only on actual content change; Viewer role locked out of add and edit; edit is author-only + Contributor+; delete is author-or-Admin (backend) / superuser-only (UI); over-length inline error preserves draft; `comment_error` / `comment_draft` for add errors, `comment_error` / `edit_draft` / `editing_pk` (int) for edit errors; CodeMirror quote popup (mouseup + 400 ms) fills the new-comment textarea; `· edited` marker with tooltip on `comment.updated_at`; blockquote `> ` lines rendered as styled blocks by `renderCommentBodies()` in `comments.js`; `comments.js` re-inits on `htmx:afterSettle`; `comments.css` loaded per page.

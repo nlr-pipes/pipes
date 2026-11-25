@@ -353,7 +353,7 @@ class ConfigRecordCreateViewContextTest(TestCase):
         UserResourceBinding.objects.create(
             user=self.user, content_type=ct, object_id=self.project.pk, role=role,
         )
-        self.url = reverse('myspace_config_record_create')
+        self.url = reverse('myproject_config_record_create')
 
     def test_get_with_anchor_and_kind_shows_context_banner(self):
         response = self.client.get(self.url, {'anchor': self.project.pk, 'kind': 'project_run'})
@@ -521,7 +521,7 @@ class ConfigRecordCreateView(LoginRequiredMixin, View):
             ctx['errors'] = [f'A config record named "{name}" already exists. Please choose a different name.']
             return render(request, 'config-record-create.html', ctx)
 
-        update_url_name = 'catalog_config_record_update' if section == 'catalog' else 'myspace_config_record_update'
+        update_url_name = 'catalog_config_record_update' if section == 'catalog' else 'myproject_config_record_update'
         update_url = reverse(update_url_name, kwargs={'pk': record.pk})
         if intake_kind:
             update_url += f'?kind={intake_kind}'
@@ -614,7 +614,7 @@ class ConfigRecordUpdateViewContextBannerTest(TestCase):
         from pipes.access.models import UserResourceBinding as URB
         ct_cfg = ContentType.objects.get_for_model(ConfigRecord)
         URB.objects.create(user=self.user, content_type=ct_cfg, object_id=self.record.pk, role=role)
-        self.url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        self.url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
 
     def test_get_with_kind_param_shows_context_banner(self):
         response = self.client.get(self.url, {'kind': 'project_run'})
@@ -666,7 +666,7 @@ class ConfigRecordUpdateViewProjectRunSubmitTest(TestCase):
         UserResourceBinding.objects.create(
             user=self.user, content_type=ct_cfg, object_id=self.record.pk, role=admin_role,
         )
-        self.url = reverse('myspace_config_record_update', kwargs={'pk': self.record.pk})
+        self.url = reverse('myproject_config_record_update', kwargs={'pk': self.record.pk})
 
     def test_submit_project_run_creates_run_entity_linked_to_project(self):
         from pipes.domain.models import Entity as E, EntityRelationship
@@ -1037,7 +1037,7 @@ Also update the `Submit & Create Project` button label to be context-aware:
 In `pipes/family/templates/project-run-list.html`, update the "+ From Config" button:
 
 ```html
-<a href="{% url 'myspace_config_record_create' %}?anchor={{ entity.pk }}&kind=project_run" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
+<a href="{% url 'myproject_config_record_create' %}?anchor={{ entity.pk }}&kind=project_run" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
   <i class="fa-solid fa-plus me-1"></i>From Config
 </a>
 ```

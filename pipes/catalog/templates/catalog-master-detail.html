@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% load static %}
+{% load pipes_tags %}
+{% load catalog_tags %}
+
+{% block title %}{{ display_name }} | Master | PIPES{% endblock %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
+      <li class="breadcrumb-item"><a href="{% url list_url_name %}">{{ kind_label_plural }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Master[{{ entity.pk }}]</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "catalog-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid px-4 my-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-3 gap-3">
+    <div style="min-width:0;flex:1 1 auto;">
+      <h4 class="mb-0 fw-semibold text-truncate"><span class="text-muted fw-normal">[{{ kind_label }}]</span> {{ display_name }}</h4>
+      {% if master_retired %}
+      <div class="small text-muted">
+        <span class="badge rounded-pill bg-warning text-dark">Master retired</span>
+      </div>
+      {% endif %}
+      {% if master_version %}
+      <div class="catalog-item-version mt-1" id="master-version">
+        <span class="catalog-item-version-label"><i class="fa-solid fa-code-branch me-1"></i>Master version</span>
+        <span class="catalog-item-version-name">v{{ master_version.version }}</span>
+        {% if can_see_content and meta.version %}<span class="ms-1">{{ meta.version }}</span>{% endif %}
+        {% if master_version.updated_at %}
+        <span class="text-muted small ms-2">Last updated
+          <time data-localize="datetime" datetime="{{ master_version.updated_at|date:'c' }}">{{ master_version.updated_at|date:"Y-m-d H:i" }}</time></span>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="d-flex gap-2 align-items-center flex-shrink-0 catalog-toolbar">
+      <a href="#" class="btn catalog-btn-secondary"
+         onclick="history.length > 1 ? history.back() : location.href='{% url list_url_name %}'; return false;">
+        <i class="fa-solid fa-arrow-left"></i>Go back
+      </a>
+      {% if can_edit or can_delete %}
+      <div class="dropdown" id="master-actions">
+        <button class="btn catalog-btn-primary dropdown-toggle" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-gear"></i>Actions
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:200px;font-size:0.82rem;">
+          {% if can_edit %}
+          <li><a class="dropdown-item py-1" href="{{ edit_url }}"><i class="fa-solid fa-pen me-2 fa-sm"></i>Edit master version</a></li>
+          {% endif %}
+          {% if can_delete %}
+          {% if can_edit %}<li><hr class="dropdown-divider"></li>{% endif %}
+          <li>
+            <button type="button" class="dropdown-item py-1 text-danger" data-bs-toggle="modal" data-bs-target="#deleteModal">
+              <i class="fa-solid fa-trash-can me-2 fa-sm"></i>{% if has_copies %}Retire master{% else %}Delete master{% endif %}
+            </button>
+          </li>
+          {% endif %}
+        </ul>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="{% if can_see_content %}col-lg-8{% else %}col-12{% endif %}">
+
+      <div class="card border-0 shadow-sm mb-4" id="master-versions">
+        <div class="card-header border-bottom py-2" style="background-color:#e8f4fb;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-code-branch me-2" style="color:#0079C2;"></i>Versions</h6>
+        </div>
+        <div class="card-body p-0" style="font-size:0.875rem;">
+          <table class="table table-sm k-table mb-0" style="width:100%;">
+            <thead>
+              <tr>
+                <th scope="col" class="ps-3">Version name</th>
+                <th scope="col">In catalogs</th>
+                <th scope="col" class="pe-3">Last updated</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if master_version %}
+              <tr id="master-version-row">
+                <td class="ps-3">
+                  <span class="fw-medium">{% if can_see_content and meta.version %}{{ meta.version }}{% else %}Master version{% endif %}</span>
+                </td>
+                <td class="text-muted">&mdash;</td>
+                <td class="pe-3 text-muted text-nowrap">
+                  <time data-localize="datetime" datetime="{{ master_version.updated_at|date:'c' }}">{{ master_version.updated_at|date:"Y-m-d H:i" }}</time>
+                </td>
+              </tr>
+              {% endif %}
+              {% for chip in chips %}
+              <tr>
+                <td class="ps-3">
+                  {% if chip.version_name %}<span class="fw-medium">{{ chip.version_name }}</span>{% else %}<span class="text-muted fst-italic">Unnamed</span>{% endif %}
+                </td>
+                <td>
+                  <a href="{{ chip.url }}" class="text-decoration-none fw-medium">{{ chip.catalog_name }}</a>
+                  <span class="badge rounded-pill ms-2 {{ chip.status|status_badge_class }}">{{ chip.status_label }}</span>
+                  {% if chip.approved_public %}<span class="badge rounded-pill badge-public ms-1">Approved Public</span>{% endif %}
+                  {% if chip.archived %}<span class="badge rounded-pill bg-secondary ms-1">Archived</span>{% endif %}
+                  {% if chip.has_pending_update %}<span class="badge rounded-pill bg-info text-dark ms-1">Update pending</span>{% endif %}
+                </td>
+                <td class="pe-3 text-muted text-nowrap">
+                  <time data-localize="datetime" datetime="{{ chip.updated_at|date:'c' }}">{{ chip.updated_at|date:"Y-m-d H:i" }}</time>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="3" class="ps-3 text-muted">No catalog holds a copy of this item.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {% if can_see_content %}
+        <h5 class="fw-semibold mb-3">Metadata</h5>
+        {% include "partials/catalog-item-team-contacts.html" %}
+        {% include "partials/catalog-item-header-block.html" with m=meta hide_name=True %}
+        {% include "partials/catalog-item-metadata-table.html" %}
+      {% else %}
+      <p class="text-muted small">Only people with access to the master can see its content. Open a catalog copy above to see what you can view.</p>
+      {% endif %}
+    </div>
+
+    {% if can_see_content %}
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header border-bottom py-2" style="background-color:#e8f4fb;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-users me-2" style="color:#0079C2;"></i>Collaborators</h6>
+        </div>
+        <div class="card-body py-2" style="font-size:0.875rem;">
+          {% include "partials/collaborators.html" %}
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header border-bottom" style="background-color:#e8f4fb;">
+          <h6 class="mb-0 fw-semibold"><i class="fa-solid fa-circle-info me-2" style="color:#0079C2;"></i>Record Logs</h6>
+        </div>
+        <div class="card-body">
+          {% include "partials/record-logs.html" %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if can_delete %}
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold"><i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>Delete master</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body small">
+        {% if has_copies %}
+        This retires <strong>{{ display_name }}</strong>. Catalogs keep their copies, but the master can no longer be edited or pulled in.
+        {% else %}
+        This permanently deletes <strong>{{ display_name }}</strong> and all its versions. This cannot be undone.
+        {% endif %}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <form method="post" action="{{ delete_url }}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger btn-sm">{% if has_copies %}Retire{% else %}Delete{% endif %}</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock content %}

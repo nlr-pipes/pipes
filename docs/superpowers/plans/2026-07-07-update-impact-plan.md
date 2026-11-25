@@ -34,17 +34,17 @@
 - `pipes/family/contrib/default/policies/ModelRunUpdatePolicy.py`
 - `pipes/family/contrib/default/policies/DatasetUpdatePolicy.py`
 - `pipes/family/contrib/default/policies/TaskUpdatePolicy.py`
-- `pipes/myspace/apis/ImpactAnalyzeAPI.py`
-- `pipes/myspace/apis/ImpactApplyAPI.py`
+- `pipes/project/apis/ImpactAnalyzeAPI.py`
+- `pipes/project/apis/ImpactApplyAPI.py`
 
 **Modified files — Python:**
 - `pipes/family/utils.py` — add `get_update_policy_class(family)`
-- `pipes/myspace/urls.py` — two new URL patterns
+- `pipes/project/urls.py` — two new URL patterns
 
 **New files — tests:**
 - `pipes/domain/tests/test_impact.py` — ImpactAnalyzer + ImpactRow + ImpactPlan
 - `pipes/family/contrib/default/tests/test_policies.py` — per-kind policy logic
-- `pipes/myspace/tests/test_impact_apis.py` — ImpactAnalyzeAPI + ImpactApplyAPI
+- `pipes/project/tests/test_impact_apis.py` — ImpactAnalyzeAPI + ImpactApplyAPI
 
 **Modified files — React:**
 - `reactflow/src/common/AttributePanel.jsx` — three-mode state machine, RecursiveFieldEditor, ImpactPlanPanel
@@ -817,10 +817,10 @@ git commit -m "feat: implement ImpactAnalyzer with date containment warnings"
 ## Task 5: `ImpactAnalyzeAPI` and `ImpactApplyAPI`
 
 **Files:**
-- Create: `pipes/myspace/apis/ImpactAnalyzeAPI.py`
-- Create: `pipes/myspace/apis/ImpactApplyAPI.py`
-- Modify: `pipes/myspace/urls.py`
-- Create: `pipes/myspace/tests/test_impact_apis.py`
+- Create: `pipes/project/apis/ImpactAnalyzeAPI.py`
+- Create: `pipes/project/apis/ImpactApplyAPI.py`
+- Modify: `pipes/project/urls.py`
+- Create: `pipes/project/tests/test_impact_apis.py`
 
 **Interfaces:**
 - Consumes: `ImpactAnalyzer` from `pipes/domain/impact.py`; `get_validator_class` from `pipes/family/utils.py`; `user_has_role_on_object` from `pipes/access/utils.py`
@@ -831,7 +831,7 @@ git commit -m "feat: implement ImpactAnalyzer with date containment warnings"
 - [ ] **Step 1: Write failing API tests**
 
 ```python
-# pipes/myspace/tests/test_impact_apis.py
+# pipes/project/tests/test_impact_apis.py
 import json
 from django.test import TestCase
 from django.urls import reverse
@@ -990,7 +990,7 @@ class ImpactApplyAPITest(TestCase):
 - [ ] **Step 2: Run tests to verify they fail**
 
 ```bash
-docker compose exec app python manage.py test pipes.myspace.tests.test_impact_apis --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.project.tests.test_impact_apis --settings pipes.settings.local
 ```
 
 Expected: `NoReverseMatch` or `ImportError`
@@ -998,7 +998,7 @@ Expected: `NoReverseMatch` or `ImportError`
 - [ ] **Step 3: Implement `ImpactAnalyzeAPI`**
 
 ```python
-# pipes/myspace/apis/ImpactAnalyzeAPI.py
+# pipes/project/apis/ImpactAnalyzeAPI.py
 from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -1038,7 +1038,7 @@ class ImpactAnalyzeAPI(APIView):
 - [ ] **Step 4: Implement `ImpactApplyAPI`**
 
 ```python
-# pipes/myspace/apis/ImpactApplyAPI.py
+# pipes/project/apis/ImpactApplyAPI.py
 from rest_framework.authentication import SessionAuthentication, TokenAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -1128,14 +1128,14 @@ class ImpactApplyAPI(APIView):
         })
 ```
 
-- [ ] **Step 5: Register URLs in `pipes/myspace/urls.py`**
+- [ ] **Step 5: Register URLs in `pipes/project/urls.py`**
 
 Add these imports and patterns to the existing file:
 
 ```python
 # Add to imports section:
-from pipes.myspace.apis.ImpactAnalyzeAPI import ImpactAnalyzeAPI
-from pipes.myspace.apis.ImpactApplyAPI import ImpactApplyAPI
+from pipes.project.apis.ImpactAnalyzeAPI import ImpactAnalyzeAPI
+from pipes.project.apis.ImpactApplyAPI import ImpactApplyAPI
 
 # Add to urlpatterns (after the existing metadata URL):
 path("api/pipeline/impact/<int:entity_pk>/",
@@ -1147,7 +1147,7 @@ path("api/pipeline/apply/<int:entity_pk>/",
 - [ ] **Step 6: Run all tests**
 
 ```bash
-docker compose exec app python manage.py test pipes.myspace.tests.test_impact_apis pipes.domain.tests.test_impact pipes.family.contrib.default.tests.test_policies --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.project.tests.test_impact_apis pipes.domain.tests.test_impact pipes.family.contrib.default.tests.test_policies --settings pipes.settings.local
 ```
 
 Expected: `OK`
@@ -1155,7 +1155,7 @@ Expected: `OK`
 - [ ] **Step 7: Commit**
 
 ```bash
-git add pipes/myspace/apis/ImpactAnalyzeAPI.py pipes/myspace/apis/ImpactApplyAPI.py pipes/myspace/urls.py pipes/myspace/tests/test_impact_apis.py
+git add pipes/project/apis/ImpactAnalyzeAPI.py pipes/project/apis/ImpactApplyAPI.py pipes/project/urls.py pipes/project/tests/test_impact_apis.py
 git commit -m "feat: add ImpactAnalyzeAPI and ImpactApplyAPI endpoints"
 ```
 
@@ -2008,7 +2008,7 @@ git commit -m "feat: wire nodeHighlights, onHighlightsChange, onNodeDataUpdated 
 - [ ] **Step 1: Run the full backend test suite**
 
 ```bash
-docker compose exec app python manage.py test pipes.domain.tests.test_impact pipes.family.contrib.default.tests.test_policies pipes.myspace.tests.test_impact_apis --settings pipes.settings.local
+docker compose exec app python manage.py test pipes.domain.tests.test_impact pipes.family.contrib.default.tests.test_policies pipes.project.tests.test_impact_apis --settings pipes.settings.local
 ```
 
 Expected: All pass, `OK`

@@ -1,0 +1,70 @@
+{% load pipes_tags catalog_tags %}
+{% comment %}
+  Browse list view: one table per section. Context: `items` (CatalogItems annotated by
+  CatalogBrowseView: meta, display_name, card_description), `is_public_view`.
+  Every cell is one line, truncated with an ellipsis; the full text is in its title.
+  Status and Public are their own columns, hidden from anonymous visitors (every item
+  they can see is Version Curated and Approved Public).
+{% endcomment %}
+<div class="table-responsive">
+  <table class="table table-sm k-table k-browse-table mb-0">
+    <colgroup>
+      <col class="k-browse-col-name">
+      <col class="k-browse-col-kind">
+      <col class="k-browse-col-type">
+      {% if not is_public_view %}
+      <col class="k-browse-col-status">
+      <col class="k-browse-col-public">
+      {% endif %}
+      <col>
+    </colgroup>
+    <thead class="table-light">
+      <tr>
+        <th>Name</th>
+        <th>Kind</th>
+        <th>Type</th>
+        {% if not is_public_view %}
+        <th>Status</th>
+        <th>Public</th>
+        {% endif %}
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      {% with type_val=item.meta.type|default:"" description=item.card_description|to_display_text %}
+      <tr>
+        <td class="k-trunc" title="{{ item.display_name }}">
+          <a href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}">{{ item.display_name }}</a>
+        </td>
+        <td class="k-trunc">
+          <span class="badge" style="font-size:0.65rem;background-color:{% if item.entity.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{{ item|item_kind_label }}</span>
+        </td>
+        <td class="k-trunc">
+          {% if type_val %}
+            <span class="catalog-type-badge
+              {% if 'capacity' in type_val|lower %}badge-blue
+              {% elif 'demand' in type_val|lower or 'load' in type_val|lower %}badge-green
+              {% elif 'production' in type_val|lower or 'cost' in type_val|lower %}badge-orange
+              {% else %}badge-gray{% endif %}" title="{{ type_val }}">{{ type_val }}</span>
+          {% else %}<span class="text-muted">—</span>{% endif %}
+        </td>
+        {% if not is_public_view %}
+        <td class="k-trunc">
+          <span class="k-status-badge {{ item.display_status|status_badge_class }}">{{ item.display_status|status_label }}</span>
+        </td>
+        <td class="k-trunc">
+          {% if item.approved_public %}
+            <span class="k-status-badge k-status-public">Approved Public</span>
+          {% else %}
+            <span class="k-status-badge k-status-placeholder" title="Not approved for public" aria-label="Not approved for public">–</span>
+          {% endif %}
+        </td>
+        {% endif %}
+        <td class="k-trunc text-muted" title="{{ description }}">{{ description|default:"—" }}</td>
+      </tr>
+      {% endwith %}
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

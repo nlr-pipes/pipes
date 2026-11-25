@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Created:** 2026-08-07
-**Updated:** 2026-08-17
+**Updated:** 2026-08-17, 2026-10-30, 2026-11-22
 
 ---
 
@@ -21,7 +21,7 @@ Six read-only endpoints under `/api/` (groups endpoint disabled pending a use ca
 | Method | URL | Description |
 |--------|-----|-------------|
 | `GET` | `/api/catalogs/` | List catalogs visible to the caller |
-| `GET` | `/api/catalogs/<pk>/` | Catalog detail with `grouped_items` and `ungrouped_items` |
+| `GET` | `/api/catalogs/<pk>/` | Catalog detail with `item_count` and `groups` |
 | `GET` | `/api/catalogs/<pk>/items/` | Items within a catalog (slim; `?full=true` for full) |
 | `GET` | `/api/catalogs/<pk>/groups/` | Groups within a catalog — **disabled**, re-enable when a use case arises |
 | `GET` | `/api/catalog/items/` | All visible items across all catalogs (slim; `?full=true` for full) |
@@ -40,18 +40,12 @@ Six read-only endpoints under `/api/` (groups endpoint disabled pending a use ca
 | Parameter | Values | Description |
 |-----------|--------|-------------|
 | `kind` | `catalog_model`, `catalog_dataset` | Filter by entity kind |
-| `status` | `uncurated`, `in_curation`, `curated` | Filter by curation status (admin-only for non-curated values; see Authorization) |
+| `status` | `curation_required`, `in_curation`, `version_curated` | Filter by the copy's status; any other value returns 400 `invalid_status` |
 | `family` | family slug | Filter by entity family |
-| `full` | `true` | Include full item: `note`, `catalogs`, and `EntityVersion.metadata` |
-| `q` | search string | Case-insensitive search across all `EntityVersion.metadata` fields (covers `name`, `description`, and any other metadata) |
+| `full` | `true` | Include full item: `note`, `group`, and `metadata` (the live copy) |
+| `q` | search string | Case-insensitive search across the live metadata only; pending content is never searched |
 
-**`GET /api/catalogs/<pk>/items/`:**
-
-| Parameter | Values | Description |
-|-----------|--------|-------------|
-| `status` | `uncurated`, `in_curation`, `curated` | Filter by curation status (admin-only for non-curated values; see Authorization) |
-| `full` | `true` | Return full item shape (adds `note`, `metadata`; strips `catalogs`) |
-| `q` | search string | Case-insensitive search across all `EntityVersion.metadata` fields (covers `name`, `description`, and any other metadata) |
+**`GET /api/catalogs/<pk>/items/`:** `status`, `full` and `q` as above.
 
 **`GET /api/catalogs/`:**
 
@@ -59,41 +53,30 @@ Six read-only endpoints under `/api/` (groups endpoint disabled pending a use ca
 |-----------|--------|-------------|
 | `family` | family slug | Filter to catalogs that contain at least one item from this family |
 
-No pagination — the catalog is expected to remain small (dozens to low hundreds of items). Pagination may be added in a future ADR if needed.
+No pagination.
 
 ### Response shapes
+
+Each item is one per-catalog `CatalogItem` copy (ADR 0029). The same entity in two catalogs appears as two rows.
 
 **Slim item (list default):**
 ```json
 {
   "id": 42,
+  "catalog": {"id": 1, "name": "Main Catalog"},
   "kind": "catalog_model",
   "family": "default",
   "name": "NEMS Model",
   "description": "National Energy Modeling System",
-  "status": "curated",
+  "status": "version_curated",
+  "approved_public": false,
+  "has_pending_update": true,
   "created_at": "2026-01-15T10:30:00Z"
 }
 ```
-`name` and `description` are extracted from `EntityVersion.metadata`. `family` comes from `Entity.family`.
+`name` and `description` come from the live copy, falling back to the entity name and `""` for a status-only row. `has_pending_update` is true when the row has both a live and a pending copy. Pending content is never returned.
 
-**Full item (detail endpoint, or list with `?full=true`):**
-```json
-{
-  "id": 42,
-  "kind": "catalog_model",
-  "family": "default",
-  "name": "NEMS Model",
-  "description": "National Energy Modeling System",
-  "status": "curated",
-  "note": "Reviewed and curated by energy team.",
-  "created_at": "2026-01-15T10:30:00Z",
-  "catalogs": [
-    {"id": 1, "name": "Main Catalog"}
-  ],
-  "metadata": { }
-}
-```
+**Full item (detail endpoint, or list with `?full=true`):** the slim fields plus `note` (the append-only history log, which names curators and holds comments; returned only to a caller who passes `can_see_pending` for that item — a Curator at the item's scope, a catalog Admin, or a superuser — and `null` for everyone else, including anonymous callers, plain bound Viewers and logged-in viewers of a public catalog, matching the web UI showing History only to the same viewers; ADR 0029 §6), `group` (group summary or `null`) and `metadata` (the live copy, `null` for a status-only row).
 
 **Catalog list item:**
 ```json
@@ -106,61 +89,21 @@ No pagination — the catalog is expected to remain small (dozens to low hundred
 }
 ```
 
-**Catalog detail (`GET /api/catalogs/<pk>/`)** — returns catalog metadata, `item_count` (total items regardless of caller visibility), and a flat `groups` list. No items:
+**Catalog detail (`GET /api/catalogs/<pk>/`)** returns catalog fields, `item_count` (live copies the caller can see; status-only rows are not counted) and a flat `groups` list.
 
-```json
-{
-  "id": 1,
-  "name": "Main Catalog",
-  "description": "...",
-  "is_public": true,
-  "created_at": "2026-01-01T00:00:00Z",
-  "item_count": 10,
-  "groups": [
-    {"id": 7, "name": "Optimization Models", "description": "", "order": 1}
-  ]
-}
-```
-
-**Catalog items (`GET /api/catalogs/<pk>/items/`)** — returns catalog metadata fields plus a flat `items` list where each entry carries a `group` field (group summary dict or `null`). No `item_count` or `groups` fields:
-
-```json
-{
-  "id": 1,
-  "name": "Main Catalog",
-  "description": "...",
-  "is_public": true,
-  "created_at": "2026-01-01T00:00:00Z",
-  "items": [
-    {
-      "id": 42, "kind": "catalog_model", "family": "default",
-      "name": "NEMS Model", "description": "...", "status": "curated",
-      "created_at": "...",
-      "group": {"id": 7, "name": "Optimization Models", "description": "", "order": 1}
-    },
-    {
-      "id": 99, "kind": "catalog_dataset", "family": "default",
-      "name": "Load Data", "description": "...", "status": "curated",
-      "created_at": "...",
-      "group": null
-    }
-  ]
-}
-```
-
-Items are always visibility-filtered (same rules as the items list endpoint). If an item belongs to multiple groups, the first group (by insertion order) is used. `?full=true` expands each item to include `note` and `metadata`; `catalogs` is always stripped (redundant at this endpoint since the catalog is the top-level context).
+**Catalog items (`GET /api/catalogs/<pk>/items/`)** returns catalog fields (without `item_count` and `groups`) plus a flat `items` list of slim (or full) rows, each with a `group` field (summary dict from the item's group, or `null`).
 
 ### Authorization
 
-Mirrors the existing web RBAC exactly via `get_visible_catalogs()` and `get_visible_catalog_items()` helpers:
+Mirrors web RBAC via `get_visible_catalogs()` and `live_items()` / `status_visible_items()` (`pipes/catalog/helpers/visibility.py`):
 
-| Caller | Visible catalogs | Visible items |
-|--------|-----------------|---------------|
-| Unauthenticated | `is_public=True` catalogs | `status=curated` only, from public catalogs |
-| Authenticated (non-admin) | Catalogs with `GroupResourceBinding` or `UserResourceBinding` | `status=curated` only, from visible catalogs |
-| Django superuser | All catalogs | All items; `?status=` filter unrestricted |
+| Caller | Visible items |
+|--------|---------------|
+| Unauthenticated | Live copies that are `approved_public` in public catalogs |
+| Authenticated | Live copies in catalogs they can see, plus status-only rows (`metadata: null`) in catalogs they are RBAC-bound to |
+| Django superuser | Every non-archived row |
 
-Non-admin callers requesting `?status=uncurated` or `?status=in_curation` receive an empty result (not an error) — the visibility filter takes precedence. Catalog-level Admin role holders can see non-curated items via the web UI but not via this API — a follow-up may extend this.
+Archived rows are never returned. Item detail returns 404 for an item the caller cannot see.
 
 ### Authentication
 
@@ -171,7 +114,7 @@ authentication_classes = [APIKeyAuthentication, SessionAuthentication]
 permission_classes = []  # unauthenticated allowed — visibility filtered in queryset
 ```
 
-`permission_classes = []` is intentional: all endpoints allow anonymous access with filtered results (public-only). Catalog data is designed to be publicly browsable — the web `CatalogModelDetailView` is accessible without login too. Authenticated callers receive additional visibility based on their RBAC bindings.
+`permission_classes = []` is intentional: all endpoints allow anonymous access with filtered results (public-only). Catalog data is designed to be publicly browsable — the web `CatalogItemDetailView` is accessible without login too. Authenticated callers receive additional visibility based on their RBAC bindings.
 
 ### Error response shape
 
@@ -207,4 +150,4 @@ All endpoints are annotated with `@extend_schema` decorators (drf-spectacular) s
 - Authorization is consistent with the web UI — no new visibility rules to maintain.
 - Write operations (curation, ingestion via API, catalog membership) are out of scope and deferred to a follow-up ADR.
 - The standard error shape defined here becomes the baseline for all future PIPES API ADRs.
-- `item_count` in `CatalogDetailSerializer` reflects the total number of items in the catalog regardless of the caller's visibility scope (it counts all M2M entries). Callers should not rely on it matching the count of items returned by `/api/catalogs/<pk>/items/` for non-superusers.
+- `item_count` counts live copies visible to the caller, so it can be lower than the number of rows `/api/catalogs/<pk>/items/` returns for bound viewers (status-only rows).

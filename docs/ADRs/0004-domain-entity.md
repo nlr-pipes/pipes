@@ -1,7 +1,7 @@
 # ADR 0004 — Domain Entity Graph
 
 **Date:** 2026-05-20
-**Updated:** 2026-05-21, 2026-06-09, 2026-06-11, 2026-06-30, 2026-10-07
+**Updated:** 2026-05-21, 2026-06-09, 2026-06-11, 2026-06-30, 2026-10-07, 2026-11-06, 2026-11-22
 **Status:** Accepted
 
 ---
@@ -469,52 +469,18 @@ documentation, not enforced by PIPES:
 IFAC entities have `family="ifac"` and `kind="use_case"`, `"tool"`, etc.
 They coexist in the same tables as default entities with no conflict.
 
-### 9. Catalog — Versioned Snapshots of EntityVersion
+### 9. Catalog — Per-Catalog Copies of an Entity
 
-Catalog entries are versioned, immutable snapshots of a specific `EntityVersion` at the
-moment of publication. They live in `pipes/catalog`.
+Catalog kinds (`catalog_model`, `catalog_dataset`) keep exactly one `EntityVersion` per entity
+(`is_current=True`), edited in place: the master. A catalog's view of an entity is a
+`CatalogItem` row, one per `(catalog, entity)`, in `pipes/catalog`. It carries its own live and
+pending metadata copies, curation status and public approval (ADR 0029 §1).
 
-```python
-class CatalogItem(models.Model):
-    entity_version = ForeignKey(
-        "domain.EntityVersion",
-        on_delete=models.PROTECT,
-        related_name="catalog_entries",
-    )
-    # The specific myspace version being published.
-    # e.g. publishing EntityVersion(entity=model_A, version=2) as catalog v1.
-
-    entity = ForeignKey(
-        "domain.Entity",
-        on_delete=models.CASCADE,
-        related_name="catalog_entries",
-    )
-    # Denormalised from entity_version.entity for use in unique_together and ordering.
-    # Must always equal entity_version.entity — enforced in save().
-
-    catalog_version = PositiveIntegerField()
-    # Monotonically increasing per entity. Independent of EntityVersion.version.
-    # e.g. entity myspace v3 published as catalog v2.
-
-    published_at = DateTimeField(auto_now_add=True)
-    published_by = ForeignKey(
-        User, null=True, on_delete=models.SET_NULL, related_name='+'
-    )
-    note         = TextField(blank=True)
-    # Release notes for this catalog publication.
-
-    class Meta:
-        unique_together = [('entity', 'catalog_version')]
-        ordering = ['entity', '-catalog_version']
-```
-
-**Publication rules:**
-- Publishing snapshots a specific `EntityVersion` — the `Entity` and `EntityVersion`
-  rows are never modified.
-- `CatalogItem` rows are immutable after creation.
-- Deleting an `EntityVersion` is blocked (`PROTECT`) if a `CatalogItem` references it.
-- Catalog listing filters by `entity_version__entity__family` and
-  `entity_version__entity__kind`. Latest catalog version per entity is the default view.
+- `CatalogItem.entity` is a `PROTECT` FK (`related_name='catalog_items'`): an entity cannot be
+  hard-deleted while any catalog holds it. Deleting the master of a held entity retires it
+  (`Entity.is_active=False`) instead (ADR 0029 §5).
+- `CatalogItem` has no `entity_version` FK; the live and pending copies are JSON fields on the
+  row.
 
 ### 10. Provenance via M2M
 

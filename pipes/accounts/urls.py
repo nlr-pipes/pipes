@@ -21,6 +21,7 @@ from .views import (
     PasswordResetConfirmView,
     PasswordResetCompleteView,
     ApiKeyView,
+    InviteLandingView,
 )
 
 # Pre-build view callables once; routing decision is deferred to request time
@@ -71,6 +72,7 @@ urlpatterns = [
     path("account/", AccountView.as_view(), name="account_detail"),
     path("account/password-change/", _password_change_router, name="account_password_change"),
     path("account/apikey/", ApiKeyView.as_view(), name="account_apikey"),
+    path("account/invite/<str:token>/", InviteLandingView.as_view(), name="account_invite_landing"),
     path("account/login/", LoginView.as_view(), name="account_login"),
     path("account/logout/", _logout_router, name="account_logout"),
     path("account/register/", _register_router, name="account_register"),

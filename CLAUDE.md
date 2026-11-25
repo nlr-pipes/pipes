@@ -59,58 +59,60 @@ pipes/
 │   ├── urls.py                 # Root URL configuration
 │   ├── swagger.py              # drf-spectacular customisation: allowlist preprocessing hook (catalog endpoints only), APIKeyAuthenticationExtension (HTTP Bearer), remove_cookie_auth postprocessing hook
 │   │
-│   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; `sync_roles` command; access-left-sidebar.html
-│   ├── accounts/               # User model, login/logout/register views, email backend, InternalAuthBackend + CognitoAuthBackend; Cognito views: CognitoRegisterView (sign_up), CognitoRegisterConfirmView (confirm_sign_up + resend), CognitoPasswordChangeView, CognitoLogoutView, CognitoForgotPasswordView (forgot_password), CognitoResetPasswordConfirmView (confirm_forgot_password + resend); PasswordResetView/PasswordResetDoneView/PasswordResetConfirmView/PasswordResetCompleteView (Django built-in password reset, uidb64+token email link); "Forgot password?" link on login page; URL router functions dispatch to Cognito or Django view based on PIPES_AUTH_BACKEND at request time
-│   ├── assistant/              # AI assistant: WebSocket consumer, LangChain agent, RBAC-scoped tools
-│   │   ├── backends/           # LLM backend factory (PIPES_ASSISTANT_BACKEND); azure_openai.py
-│   │   ├── consumers.py        # ChatbotWebsocketConsumer (AsyncWebsocketConsumer, LangChain 1.3 streaming)
-│   │   ├── views.py            # ChatbotView (TemplateView)
-│   │   ├── static/css/         # assistant.css (FAB, panel, message layout, thinking dots, resize handle)
+│   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; sync_roles command
+│   ├── accounts/               # User model; InternalAuthBackend + CognitoAuthBackend; login/register/password-reset views
+│   ├── assistant/              # AI assistant: WebSocket consumer, LangChain agent, RBAC-scoped read-only tools
+│   │   ├── backends/           # LLM backend factory (PIPES_ASSISTANT_BACKEND)
+│   │   ├── consumers.py        # ChatbotWebsocketConsumer
+│   │   ├── views.py            # ChatbotView
+│   │   ├── static/css/         # assistant.css
 │   │   ├── templates/          # chatbot.html
 │   │   ├── tests/              # test_backends.py, test_tools.py, test_consumer.py
-│   │   ├── tools/              # myspace.py (search_projects, get_project_detail, get_project_run_detail, get_model_detail), catalog.py, docs.py, config.py (search_config_records)
+│   │   ├── tools/              # project.py, catalog.py, docs.py, config.py
 │   │   └── urls.py             # HTTP URL patterns
-│   ├── catalog/                # CatalogItem (status: uncurated/in_curation/curated) + Catalog + CatalogGroup models; CatalogView at /catalog/; CatalogListView at /catalogs/; CatalogItemEditView at /catalog/models/<pk>/edit/ and /catalog/datasets/<pk>/edit/; CatalogCommentAddView/EditView/DeleteView; catalog.css; catalog-list.html; catalog-item-edit.html; catalog-left-sidebar.html
-│   │   ├── apis/               # REST API views: CatalogListAPI, CatalogDetailAPI, CatalogItemListAPI, CatalogItemDetailAPI, CatalogItemsAPI (CatalogGroupsAPI disabled — no use case yet)
-│   │   ├── serializers.py      # DRF serializers for catalog API (CatalogListSerializer, CatalogDetailSerializer, CatalogGroupSerializer, CatalogItemSlimSerializer, CatalogItemFullSerializer)
-│   ├── comments/               # Generic Comment model; CommentPanelMixin + base Add/Edit/Delete views
+│   ├── catalog/                # Catalog/CatalogGroup/CatalogUngroupedScope/CatalogItem models (one CatalogItem per catalog+entity, with live/pending metadata); visibility, curation lifecycle, collaborator mgmt; per-catalog Examples browser (see ADRs 0012, 0016, 0019-0029)
+│   │   ├── apis/               # Read-only catalog REST endpoints (ADR 0019)
+│   │   ├── helpers/            # visibility.py, lifecycle.py, item_access.py, fingerprint.py, metadata_diff.py, metadata_submission.py, list_entries.py, utils.py, notify.py, public_approval_email.py, config_intake.py — see §8
+│   │   ├── migrations/helpers/ # per_catalog_items.py — one-time split used by migration 0003
+│   │   ├── views/              # Catalog*/CatalogItemDetailView, CatalogItemActionView, CatalogItemAddView/RemoveView/RestoreView, CatalogMaster{Detail,Edit,Delete}View, CatalogLegacyRedirectView, list/browse/examples/manage views
+│   │   └── serializers.py      # DRF serializers for catalog API
+│   ├── comments/               # Generic Comment model; CommentPanelMixin + base Add/Edit/Delete views, shared across config/catalog
 │   │   ├── migrations/         # 0001_initial, 0002_comment_updated_at
-│   │   ├── static/
-│   │   │   ├── css/comments.css   # shared comment styles (quote-btn, body rendering, edit toggle)
-│   │   │   └── js/comments.js     # initComments(), renderCommentBodies(), edit toggle, quote-reply
-│   │   ├── templates/comments/
-│   │   │   └── _panel.html     # shared panel partial used by config and catalog surfaces
+│   │   ├── static/css/         # comments.css
+│   │   ├── static/js/          # comments.js
+│   │   ├── templates/comments/ # _panel.html — shared panel partial
 │   │   ├── tests/              # test_comment_edit.py — edit + IDOR regression tests
 │   │   └── views.py            # CommentPanelMixin, CommentAddBaseView, CommentEditBaseView, CommentDeleteBaseView
 │   ├── config/                 # ConfigRecord model; TOML/JSON/YAML intake; state machine (DRAFT→VALIDATED→SUBMITTED)
 │   │   ├── apis/               # REST: ConfigSubmitAPI, ConfigValidateAPI
 │   │   ├── templatetags/       # config_tags.py — kind_label filter
 │   │   ├── tests/              # APITestCase + fixture data (test-project.toml)
-│   │   └── views/              # Web: ConfigRecordCreateView (create-only), ConfigRecordUpdateView (edit/validate/submit), ConfigRecordListView, access group views
+│   │   └── views/              # ConfigRecordCreateView, ConfigRecordUpdateView, ConfigRecordListView
 │   ├── diagram/                # DiagramRecord model + ReactFlow editor view
 │   │   ├── templates/          # diagram-create.html
 │   │   └── views/              # DiagramRecordCreateView
-│   ├── docs/                   # Wagtail CMS docs (served at /docs/); HomeDoc/FullDoc/SideDoc/SchemaDoc page types; ContentBlock StreamField; docs.css shared stylesheet; registry.py auto-discovers Pydantic models (is_top_level); ViewSideDocBinding maps URL name/path → SideDoc; side_doc_context processor; highlight.js code blocks (atom-one-light, #f6f8fa bg) via wagtailcodeblock template override (resolved via TEMPLATES['DIRS']); right sidebar hidden on all doc pages; unauthenticated layout: narrow container + inline .docs-inline-sidebar; ViewSideDocBinding in Django Admin; inline superuser sidebar management via HTMX; superuser admin areas in .docs-admin-panel; schema field table uses flat <tr> rows for nested fields with left-rail indent
+│   ├── docs/                   # Wagtail CMS docs (served at /docs/); HomeDoc/FullDoc/SideDoc/SchemaDoc page types; registry.py auto-discovers Pydantic schemas
 │   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + domain DB layer
 │   │   └── static/css/         # domain.css
 │   ├── family/                 # Family + FamilyKind DB models; family contrib packages; SetFamilyView
-│   │   ├── common/             # Shared base schemas and validators
+│   │   ├── common/             # Shared base schemas and validators (schemas.py, validators.py, policies.py)
+│   │   ├── helpers/            # utils.py, metadata_display.py, metadata_form.py, schema_introspection.py, schema_collections.py, section_family.py — see §8
 │   │   ├── contrib/
-│   ├── registry.json           # single registry listing ALL families as a JSON array
+│   ├── registry.json       # single registry listing ALL families as a JSON array
 │   │   │   ├── default/        # PIPES built-in family: schemas/, validators/
-│   │   │   └── ifac/           # IFAC contrib family: schemas/, validators/ (catalog_model label="Tool"/plural="Tools"; catalog_dataset label="Dataset")
+│   │   │   └── ifac/           # IFAC contrib family: schemas/, validators/, collection_views.py
 │   │   ├── management/commands/  # sync_families
 │   │   ├── templates/partials/ # partial templates
-│   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_default_validator.py, test_set_family_view.py, test_sync_families.py
+│   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_default_validator.py, test_ifac_collection_views.py, test_ifac_example_dataset_schema.py, test_schema_collections.py, test_section_family.py, test_set_family_view.py, test_sync_families.py
 │   │   ├── views/              # SetFamilyView only
-│   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind) — dynamic validator loading via Family.validator
-│   ├── home/                   # Landing/home page; shared JS in static/js/: base.js (HTMX CSRF + marked init), left-sidebar.js (toggle + sortable docs menu), right-sidebar.js (toggle/resize/responsive collapse), assistant.js (FAB positioning + panel resize/geometry persistence); left sidebar header has fa-bars (pinned left, always visible, toggles) + fa-angles-left (far right, expanded only, collapses); right sidebar header has fa-angles-right (far left, expanded only, collapses) + fa-circle-question (pinned right via position:absolute, always visible, toggles)
-│   └── myspace/                # User personal dashboard; all project views, APIs, and templates
+│   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind), get_collection_view_extractor(family, view_name)
+│   ├── home/                   # Landing/home page; HomeView, PlatformTermsView, AssistantTermsView, PublicationDisclaimerView
+│   └── project/                # User personal dashboard (MyProject); all project views, APIs, and templates
 │       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, PipelineMetadataAPI, ProjectRunLoadAPI, ProjectRunSaveAPI
-│       ├── static/css/         # myspace.css (includes .k-detail-table rules)
-│       ├── templates/          # myspace.html, myspace-left-sidebar.html, project-list.html, project-overview.html, project-pipeline.html, project-run-list.html, project-run-detail.html, project-timeline.html, project-milestone-list.html, project-team-list.html, project-team-detail.html, project-model-list.html, project-model-detail.html, project-model-run-detail.html, project-access-groups.html, project-access-roles.html, project-left-sidebar.html, project-dataset-list.html, project-dataset-detail.html, project-task-list.html, project-task-detail.html
-│       ├── tests/              # test_project_list_view.py, test_project_overview_view.py, test_project_milestone_list_view.py, test_project_run_list_view.py, test_project_run_viewer.py, test_project_team_list_view.py, test_project_team_detail_view.py, test_project_model_list_view.py, test_project_model_detail_view.py, test_project_model_run_views.py, test_project_task_views.py, test_project_dataset_views.py, test_project_delete_view.py, test_entity_access_group_views.py, test_entity_pipeline_timeline_views.py, test_pipeline_api.py
-│       └── views/              # MyspaceView, ProjectListView, ProjectOverviewView, ProjectPipelineView, ProjectRunListView, ProjectRunDetailView, ProjectRunDeleteView, ProjectTimelineView, ProjectMilestoneListView, ProjectTeamListView, ProjectTeamDetailView, ProjectModelListView, ProjectModelDetailView, ProjectModelRunDetailView, ProjectModelRunDeleteView, ProjectDatasetListView, ProjectDatasetDetailView, ProjectDatasetDeleteView, ProjectTaskListView, ProjectTaskDetailView, ProjectTaskDeleteView, ProjectAccessGroupListView, ProjectAccessRoleListView, ProjectDeleteView, ProjectModelDeleteView
+│       ├── static/css/         # myproject.css
+│       ├── templates/          # myproject.html + all project-*.html page templates
+│       ├── tests/              # per-view test modules, see pipes/project/tests/
+│       └── views/              # MyProjectView + all Project* views (list/overview/run/model/dataset/task/team CRUD)
 │
 ├── reactflow/                  # React/Webpack frontend (diagram editor + pipeline viewers)
 │   ├── src/
@@ -129,7 +131,7 @@ pipes/
 │   ├── package.json            # @xyflow/react, React 19, Webpack 5, elkjs
 │   └── webpack.config.js       # Entry: reactflow, projectPipeline, projectRunPipeline
 │
-├── example-data/               # Sample configs by entity kind: projects/, project-runs/, models/, model-runs/, datasets/, tasks/, catalog-models/, catalog-datasets/ (catalog-models/ and catalog-datasets/ include both default-family and `_ifac` suffixed IFAC-family variants — IFAC validates catalog_model against ToolSchema and catalog_dataset against the IFAC CatalogDatasetSchema, both stricter than the default family's schemas)
+├── example-data/               # Sample configs by entity kind (projects, runs, models, datasets, tasks, catalog items); catalog items have default-family and `_ifac`-suffixed variants
 ├── scripts/                    # Utility scripts (e.g. cleanup_migrations.py)
 │
 └── static/                     # Project-level static files
@@ -148,7 +150,7 @@ Django + PostgreSQL backend with three client interfaces: REST API (DRF + drf-sp
 
 - **Auth:** `pipes/accounts` — Django or AWS Cognito backend, selected via `PIPES_AUTH_BACKEND` env var.
 - **AuthZ:** RBAC — four roles (Viewer/Contributor/Editor/Admin) assigned via `GroupMembership`; access scoped through `GroupResourceBinding`. Most deletes require Admin (level 4); task deletes require Editor (level 3).
-- **Frontend:** Django templates extend `base.html` (three-column layout). Alpine.js for inline reactivity; HTMX for partial updates. Three Webpack bundles: diagram editor, project pipeline viewer, project-run pipeline viewer.
+- **Frontend:** Django templates extend `base.html` (three-column layout). Alpine.js for inline reactivity; HTMX for partial updates. Three Webpack bundles: diagram editor, project pipeline viewer, project-run pipeline viewer. Square corners site-wide (only badges, avatars, icon tiles and small indicators stay rounded) and every confirmation is a centered modal; see the style conventions in the architecture doc.
 - **REST API:** all endpoints under `/api/`; API views in `pipes/<app>/apis/`; web views in `pipes/<app>/views/`.
 - **CMS Docs:** Wagtail served at `/docs/` — four page types (`HomeDoc`, `FullDoc`, `SideDoc`, `SchemaDoc`).
 - **CLI:** `nlr-pipes` package, entry point `pipes`, authenticates via API token.
@@ -200,3 +202,11 @@ This project using `docker-compose` with `postgres`, `app`, and `webapp` contain
 If you need to run Django test cases, please use `docker compose exec app python manage.py test <test-paths> --settings pipes.settings.local` command to run tests.
 
 DO NOT use any other virtual environment like `.venv`, or ones created from `pyenv`.
+
+---
+
+## 8. Module Naming Convention
+
+Non-model, non-view helper modules (utility functions, schema-driven form/display logic, email senders, notification resolvers, etc.) live in a `helpers/` subpackage within their app — e.g. `pipes/catalog/helpers/`, `pipes/family/helpers/` — never as loose, arbitrarily-named files directly under the app directory (`pipes/<app>/utils.py`, `pipes/<app>/notify.py`, etc.). `models.py`, `views/`, `apis/`, `urls.py`, `admin.py`, `signals.py`, `serializers.py`, and `templatetags/` keep their conventional Django locations; everything else that doesn't fit one of those roles goes in `helpers/`.
+
+Code used only by a one-time data migration lives in `pipes/<app>/migrations/helpers/` (e.g. `pipes/catalog/migrations/helpers/per_catalog_items.py`), never in the app's `helpers/`. Short `RunPython` functions stay in the migration file itself. Django's migration loader ignores sub-packages, so `migrations/helpers/` is never mistaken for a migration.

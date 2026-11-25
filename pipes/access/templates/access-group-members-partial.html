@@ -2,7 +2,7 @@
 <div class="alert alert-danger py-1 px-2 small mb-2">{{ error }}</div>
 {% endif %}
 {% if members %}
-<table class="table table-striped k-table">
+<table class="table table-sm k-table align-middle mb-0">
   <thead>
     <tr>
       <th scope="col">Email</th>
@@ -38,7 +38,7 @@
         {% endwith %}
         {% endif %}
       </td>
-      <td class="text-muted small">{{ membership.created_at|date:"Y-m-d" }}</td>
+      <td class="text-muted small"><time data-localize="date" datetime="{{ membership.created_at|date:'c' }}">{{ membership.created_at|date:"Y-m-d" }}</time></td>
       <td class="text-end">
         {% if can_manage %}
         <form hx-post="{% url 'access_group_member_remove' group.pk membership.user.pk %}"

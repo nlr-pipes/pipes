@@ -67,7 +67,7 @@ File: `pipes/family/views/project/ProjectModelDetailView.py`
 ### project-model-list.html
 
 - Extends `base.html`, includes `project/project-left-sidebar.html`
-- Breadcrumb: MySpace → Projects → Project(name) → Models
+- Breadcrumb: MyProject → Projects → Project(name) → Models
 - Table columns: **Name** (link to `project_model_detail`), **Type**, **Description**, **Schedule** (`scheduled_start` – `scheduled_end`)
 - Empty state: "No models yet."
 - Follows `project-team-list.html` structure: `container-fluid px-4 my-4`, `table k-table`
@@ -75,7 +75,7 @@ File: `pipes/family/views/project/ProjectModelDetailView.py`
 ### project-model-detail.html
 
 - Extends `base.html`, includes `project/project-left-sidebar.html`
-- Breadcrumb: MySpace → Projects → Project(name) → Models → Model(name)
+- Breadcrumb: MyProject → Projects → Project(name) → Models → Model(name)
 - Section 1 — **Model Details**: key/value display of all `ModelSchemaV1` fields: name, display_name, type, description, scheduled_start, scheduled_end, modeling_team, assumptions, expected_scenarios, scenario_mappings
 - Section 2 — **Affiliated Team**: link to `project_team_detail` if a team exists, otherwise "—"
 - Follows `project-team-detail.html` visual style

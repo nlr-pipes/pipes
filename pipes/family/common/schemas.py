@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field, EmailStr
 
-__all__ = ["Person", "SourceCode"]
+__all__ = ["Person", "Author", "SourceCode"]
 
 
 class Person(BaseModel):
@@ -22,6 +22,27 @@ class Person(BaseModel):
         title="organization",
         default=None,
         description="Organization name",
+    )
+
+
+class Author(BaseModel):
+    """Author Model Schema. Every field is required — unlike Person, an
+    author entry is never partial."""
+    first_name: str = Field(
+        title="first_name",
+        description="Author's first name",
+    )
+    last_name: str = Field(
+        title="last_name",
+        description="Author's last name",
+    )
+    email: EmailStr = Field(
+        title="email",
+        description="Author's email address",
+    )
+    organization: str = Field(
+        title="organization",
+        description="Author's organization name",
     )
 
 

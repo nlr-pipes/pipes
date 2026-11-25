@@ -1,0 +1,19 @@
+{% comment %}
+  What's next, shown inside the step (or the Public approval card) it belongs to.
+  Context: `whats_next`, `can_act`, `master_changed`, `catalog`. Action buttons are
+  rendered by the step itself.
+{% endcomment %}
+{% if whats_next %}
+<div class="curation-whats-next mt-2" id="curation-whats-next">
+  <div class="fw-semibold mb-1">What's next</div>
+  <p class="mb-1">{{ whats_next.message }}</p>
+  {% if whats_next.requirements %}
+  <ol class="small ps-3 mb-0">
+    {% for req in whats_next.requirements %}<li>{{ req }}</li>{% endfor %}
+  </ol>
+  {% endif %}
+  {% if master_changed and can_act %}
+  <p class="small mt-2 mb-0"><i class="fa-solid fa-code-compare me-1"></i>The master changed since this copy was made. Review the diff on the left and pull it in if you want those changes.</p>
+  {% endif %}
+</div>
+{% endif %}

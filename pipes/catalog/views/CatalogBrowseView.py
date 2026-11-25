@@ -1,47 +1,65 @@
 from urllib.parse import urlencode
 
-from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404, render
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
-from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
-from pipes.catalog.utils import get_visible_catalogs
+from pipes.catalog.helpers.visibility import pending_visibility, status_visible_items
+from pipes.catalog.models import CatalogGroup
+from pipes.catalog.helpers.utils import (
+    get_visible_catalogs,
+    item_sort_key,
+    user_can_curate,
+    user_can_curate_any_scope,
+)
 
 UNGROUPED_FILTER_VALUE = 'ungrouped'
 
 
-class CatalogBrowseView(LoginRequiredMixin, View):
+class CatalogBrowseView(View):
+    """Browse page for one catalog. Anonymous visitors may reach this page
+    only for a public catalog (enforced by get_visible_catalogs, same as
+    CatalogListView) and always see the curated-only, non-curator view —
+    every curator/admin check below resolves to False for an unauthenticated
+    user (user_has_role_on_object and user_can_curate* all require a user
+    pk), so no extra anonymous-specific branching is needed here."""
 
     def get(self, request, pk):
         catalog = get_object_or_404(get_visible_catalogs(request.user), pk=pk)
-        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=4)
+        is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=5)
+        is_catalog_wide_curator = is_admin or user_can_curate(request.user, catalog)
+        is_curator = is_catalog_wide_curator or user_can_curate_any_scope(request.user, catalog)
+        is_public_view = not request.user.is_authenticated
 
-        status_filter = Q() if is_admin else Q(status=CatalogItem.Status.CURATED)
-
-        items_prefetch = Prefetch(
-            'items',
-            queryset=CatalogItem.objects.filter(status_filter).select_related('entity_version', 'entity'),
+        # Sections are built from this catalog's own CatalogItem rows (ADR 0029 §8, §10).
+        # Rows without a live copy are visible to RBAC-bound viewers as status only: they
+        # render as status cards and never match on metadata. Names, types, facets and
+        # search read live_metadata only. The one exception is a status-only card's
+        # description, taken from the pending copy for viewers who may see pending content.
+        rows = list(
+            status_visible_items(request.user, catalog=catalog).select_related('entity')
         )
-        groups = list(
-            CatalogGroup.objects.filter(catalog=catalog)
-            .prefetch_related(items_prefetch)
-            .order_by('order', 'name')
-        )
+        groups = list(CatalogGroup.objects.filter(catalog=catalog).order_by('order', 'name'))
+        sees_pending = pending_visibility(request.user, catalog, groups)
+        for row in rows:
+            row.meta = row.live_metadata or {}
+            row.is_status_only = not row.has_live
+            row.display_name = row.meta.get('display_name') or row.meta.get('name') or row.entity.name
+            if row.is_status_only and sees_pending(row):
+                row.card_description = (row.pending_metadata or {}).get('description')
+            else:
+                row.card_description = row.meta.get('description')
+        rows.sort(key=item_sort_key)
 
-        grouped_item_ids = set()
-        groups_with_items = []
-        for group in groups:
-            items = list(group.items.all())
-            for item in items:
-                grouped_item_ids.add(item.pk)
-            groups_with_items.append({'group': group, 'items': items})
-
-        ungrouped_items = list(
-            catalog.items.filter(status_filter).select_related('entity_version', 'entity')
-            .exclude(pk__in=grouped_item_ids)
-        )
+        rows_by_group = {}
+        for row in rows:
+            rows_by_group.setdefault(row.group_id, []).append(row)
+        groups_with_items = [
+            {'group': group, 'items': rows_by_group.get(group.pk, [])} for group in groups
+        ]
+        grouped_ids = {g.pk for g in groups}
+        ungrouped_items = [r for r in rows if r.group_id not in grouped_ids]
+        grouped_item_ids = {r.pk for r in rows if r.group_id in grouped_ids}
 
         view_mode = request.GET.get('view', 'grid')
         if view_mode not in ('list', 'grid'):
@@ -54,8 +72,8 @@ class CatalogBrowseView(LoginRequiredMixin, View):
         # dropdown always offers every available choice, regardless of current selection.
         all_items = [i for gd in groups_with_items for i in gd['items']] + ungrouped_items
         all_types = sorted({
-            i.entity_version.metadata.get('type') for i in all_items
-            if i.entity_version.metadata.get('type')
+            i.meta.get('type') for i in all_items
+            if i.meta.get('type')
         })
         # Only offer the Group facet when the catalog actually has groups defined.
         group_options = []
@@ -72,7 +90,9 @@ class CatalogBrowseView(LoginRequiredMixin, View):
             q_lower = q.lower()
 
             def _matches_q(item):
-                return q_lower in str(item.entity_version.metadata).lower()
+                if item.is_status_only:
+                    return q_lower in (item.entity.name or '').lower()
+                return q_lower in str(item.live_metadata).lower()
         else:
             def _matches_q(item):
                 return True
@@ -80,7 +100,7 @@ class CatalogBrowseView(LoginRequiredMixin, View):
         def _matches_facets(item):
             if selected_kinds and item.entity.kind not in selected_kinds:
                 return False
-            if selected_types and item.entity_version.metadata.get('type') not in selected_types:
+            if selected_types and item.meta.get('type') not in selected_types:
                 return False
             return True
 
@@ -132,6 +152,7 @@ class CatalogBrowseView(LoginRequiredMixin, View):
             'has_items': has_items,
             'has_search_results': has_search_results,
             'is_admin': is_admin,
+            'is_curator': is_curator,
             'view_mode': view_mode,
             'q': q,
             'all_types': all_types,
@@ -146,4 +167,6 @@ class CatalogBrowseView(LoginRequiredMixin, View):
             'list_qs': _qs(view='list'),
             'grid_qs': _qs(view='grid'),
             'right_sidebar_hidden': True,
+            'left_sidebar_hidden': is_public_view,
+            'is_public_view': is_public_view,
         })

@@ -6,7 +6,7 @@ from drf_spectacular.types import OpenApiTypes
 
 from pipes.accounts.auth import APIKeyAuthentication
 from pipes.catalog.serializers import CatalogListSerializer
-from pipes.catalog.utils import get_visible_catalogs
+from pipes.catalog.helpers.utils import get_visible_catalogs
 
 
 class CatalogListAPI(APIView):
@@ -25,5 +25,5 @@ class CatalogListAPI(APIView):
         catalogs = get_visible_catalogs(request.user)
         family = request.query_params.get('family')
         if family:
-            catalogs = catalogs.filter(items__entity__family=family).distinct()
+            catalogs = catalogs.filter(catalog_items__entity__family=family).distinct()
         return Response(CatalogListSerializer(catalogs, many=True).data)

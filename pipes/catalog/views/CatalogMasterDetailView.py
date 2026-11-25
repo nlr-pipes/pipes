@@ -1,0 +1,111 @@
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.http import Http404
+from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.views import View
+
+from pipes.access.utils import collaborators_context, user_has_role_on_object
+from pipes.catalog.helpers.utils import build_catalog_item_record_info
+from pipes.catalog.helpers.visibility import (
+    archived_items, catalog_chips, user_can_edit_master, user_can_see_master,
+)
+from pipes.catalog.models import Catalog, CatalogItem, CatalogItemStatus
+from pipes.domain.models import Entity
+from pipes.family.helpers.metadata_display import build_metadata_sections, build_team_contact_sections
+from pipes.family.utils import get_catalog_schema_class, get_kind_label
+
+URL_NAMES = {
+    'catalog_model': ('mycatalog_model_list', 'mycatalog_model_master_edit',
+                      'mycatalog_model_master_delete', 'mycatalog_model_config_record_update',
+                      'mycatalog_model_detail'),
+    'catalog_dataset': ('mycatalog_dataset_list', 'mycatalog_dataset_master_edit',
+                        'mycatalog_dataset_master_delete', 'mycatalog_dataset_config_record_update',
+                        'mycatalog_dataset_detail'),
+}
+
+
+def master_chips(entity, user):
+    """`catalog_chips` plus each catalog's archived rows for this entity that
+    the viewer may see (ADR 0029 §9: the Versions table shows Archived),
+    newest update first."""
+    chips = catalog_chips(entity, user)
+    archived_catalog_ids = (
+        CatalogItem.objects.filter(entity=entity, archived=True)
+        .values_list('catalog_id', flat=True).distinct())
+    for catalog in Catalog.objects.filter(pk__in=archived_catalog_ids):
+        for it in archived_items(user, catalog).filter(entity=entity):
+            chips.append({
+                'item_id': it.pk,
+                'catalog_id': it.catalog_id,
+                'catalog_name': catalog.name,
+                'status': it.status,
+                'status_label': CatalogItemStatus(it.status).label,
+                'approved_public': it.approved_public,
+                'archived': True,
+                'has_pending_update': False,
+                'version_name': it.version_name,
+                'updated_at': it.updated_at,
+            })
+    chips.sort(key=lambda c: (c['catalog_name'], c['item_id']))
+    chips.sort(key=lambda c: c['updated_at'], reverse=True)
+    return chips
+
+
+class CatalogMasterDetailView(LoginRequiredMixin, View):
+    """Master page (ADR 0029 §9). Entity-bound users see the content; everyone
+    who can see at least one copy sees the name and the Versions table.
+    Login is required: a master is never reached anonymously."""
+
+    def get(self, request, entity_pk, kind, *args, **kwargs):
+        user = request.user
+        entity = get_object_or_404(Entity, pk=entity_pk, kind=kind)
+        can_see_content = user_can_see_master(user, entity)
+        chips = master_chips(entity, user)
+        if not can_see_content and not chips:
+            raise Http404
+
+        list_url_name, edit_name, delete_name, config_name, detail_name = URL_NAMES[kind]
+        for chip in chips:
+            chip['url'] = reverse(detail_name, kwargs={'pk': chip['item_id']})
+        version = entity.current_version
+        meta = (version.metadata if version is not None else {}) or {}
+        ctx = {
+            'entity': entity,
+            'kind': kind,
+            'master_version': version,
+            'chips': chips,
+            'can_see_content': can_see_content,
+            'can_edit': user_can_edit_master(user, entity),
+            'master_retired': not entity.is_active,
+            'list_url_name': list_url_name,
+            'kind_label': get_kind_label(entity.family, kind),
+            'kind_label_plural': get_kind_label(entity.family, kind, plural=True),
+            'display_name': (meta.get('display_name') or meta.get('name') or entity.name)
+            if can_see_content else entity.name,
+            'edit_url': reverse(edit_name, kwargs={'entity_pk': entity.pk}),
+            'delete_url': reverse(delete_name, kwargs={'entity_pk': entity.pk}),
+        }
+        if can_see_content:
+            schema_class = get_catalog_schema_class(entity.family, kind)
+            ctx['meta'] = meta
+            ctx['sections'] = build_metadata_sections(meta, schema_class)
+            ctx['team_contact_sections'] = build_team_contact_sections(meta, schema_class)
+            # A retired master has nothing left to delete; its copies keep it.
+            ctx['can_delete'] = entity.is_active and (
+                user.is_superuser or _is_entity_admin(user, entity))
+            # Every copy counts (archived, or in a catalog this viewer can't
+            # see): the dialog must say Delete retires rather than deletes.
+            ctx['has_copies'] = CatalogItem.objects.filter(entity=entity).exists()
+            ctx.update(collaborators_context(
+                request, entity,
+                add_url_name='entity_access_group_add',
+                revoke_url_name='entity_access_group_revoke',
+            ))
+            ctx['record_info'] = build_catalog_item_record_info(
+                entity, entity.configs.filter(context_kind=kind).order_by('-created_at'),
+                config_url_name=config_name, user=user)
+        return render(request, 'catalog-master-detail.html', ctx)
+
+
+def _is_entity_admin(user, entity):
+    return user_has_role_on_object(user, entity, min_level=5)

@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
+from pipes.access.models import AccessGroup, AccessInvitation, AccessRole, GroupMembership, InvitationStatus
 from pipes.accounts.auth import CognitoAuthBackend
 from pipes.accounts.forms import CognitoConfirmationCodeForm, CognitoPasswordChangeForm, RegistrationForm
 from pipes.accounts.views import CognitoLogoutView, CognitoPasswordChangeView
@@ -118,6 +119,7 @@ class RegistrationFormTest(TestCase):
             "organization": "NLR",
             "password1": "StrongPass1!",
             "password2": "StrongPass1!",
+            "agree_terms": True,
         }
 
     def test_valid_form_saves_inactive_user(self):
@@ -227,6 +229,7 @@ class RegisterViewTest(TestCase):
                 "organization": "NLR",
                 "password1": "StrongPass1!",
                 "password2": "StrongPass1!",
+                "agree_terms": True,
             },
         )
         self.assertRedirects(response, reverse("account_register_confirm"))
@@ -247,6 +250,7 @@ class RegisterViewTest(TestCase):
                 "organization": "NLR",
                 "password1": "StrongPass1!",
                 "password2": "StrongPass1!",
+                "agree_terms": True,
             },
         )
         self.assertEqual(response.status_code, 200)
@@ -438,11 +442,6 @@ class RegisterTemplateTest(TestCase):
             # The * span should appear somewhere before the input
             snippet = content[:label_pos]
             self.assertIn('*', snippet, f"No required indicator found for {field}")
-
-    def test_register_page_organization_placeholder_says_nlr(self):
-        response = self.client.get(reverse("account_register"))
-        self.assertContains(response, 'placeholder="e.g. NLR"')
-        self.assertNotContains(response, 'placeholder="e.g. NLR"')
 
     def test_login_page_shows_email_label_not_username(self):
         response = self.client.get(reverse("account_login"))
@@ -980,6 +979,7 @@ class CognitoRegisterViewTest(TestCase):
             "organization": "NLR",
             "password1": "StrongPass1!",
             "password2": "StrongPass1!",
+            "agree_terms": True,
         }
 
     def test_get_register_page_returns_200(self):
@@ -1082,6 +1082,37 @@ class CognitoRegisterViewTest(TestCase):
             "An account with this email address already exists.",
         )
         mock_cognito.sign_up.assert_not_called()
+
+    def test_get_register_page_prefills_from_invite_session(self):
+        AccessInvitation.objects.create(
+            email="invitee@example.com",
+            first_name="Ivy",
+            last_name="Vite",
+            organization="Invitee Org",
+            token="cognito-prefill-tok",
+        )
+        self.client.get(reverse("account_invite_landing", args=["cognito-prefill-tok"]))
+
+        response = self.client.get(reverse("account_register"))
+
+        self.assertEqual(response.context["form"].initial["email"], "invitee@example.com")
+        self.assertEqual(response.context["form"].initial["first_name"], "Ivy")
+        self.assertEqual(response.context["form"].initial["last_name"], "Vite")
+        self.assertEqual(response.context["form"].initial["organization"], "Invitee Org")
+
+    @patch("pipes.accounts.views.cognito.RegisterView.boto3.client")
+    def test_valid_registration_pops_invite_prefill_from_session(self, mock_boto_client):
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.sign_up.return_value = {}
+
+        session = self.client.session
+        session["_invite_prefill"] = {"email": "newuser@example.com"}
+        session.save()
+
+        self.client.post(reverse("account_register"), self._valid_post_data())
+
+        self.assertNotIn("_invite_prefill", self.client.session)
 
 
 @patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "COGNITO"})
@@ -1367,3 +1398,92 @@ class CognitoResetPasswordConfirmViewTest(TestCase):
         call_kwargs = mock_cognito.forgot_password.call_args[1]
         self.assertEqual(call_kwargs["Username"], "cogreset@example.com")
         self.assertRedirects(response, reverse("account_password_reset_verify"))
+
+
+class ActivateViewInvitationTest(TestCase):
+    def test_activation_applies_pending_invitation(self):
+        role = AccessRole.objects.create(name="Contributor", level=2)
+        group = AccessGroup.objects.create(name="G")
+        user = User.objects.create_user(
+            username="inv@x.com", email="inv@x.com", password="pw", is_active=False,
+        )
+        AccessInvitation.objects.create(
+            email="inv@x.com", token="tk", group=group, role=role, status=InvitationStatus.SENT,
+        )
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        token = account_activation_token.make_token(user)
+        self.client.get(reverse("account_activate", args=[uid, token]))
+        self.assertTrue(GroupMembership.objects.filter(user=user, group=group).exists())
+
+
+@patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "COGNITO"})
+@override_settings(
+    AWS_COGNITO_USER_POOL_ID="us-east-1_TESTPOOL",
+    AWS_COGNITO_APP_CLIENT_ID="test-client-id",
+    AWS_COGNITO_REGION="us-east-1",
+)
+class CognitoRegisterConfirmViewInvitationTest(TestCase):
+    def setUp(self):
+        session = self.client.session
+        session["_cognito_pending_registration"] = {
+            "email": "invited-cognito@example.com",
+            "first_name": "Alice",
+            "last_name": "Smith",
+            "organization": "NLR",
+        }
+        session.save()
+
+    @patch("pipes.accounts.views.cognito.RegisterConfirmView.boto3.client")
+    def test_valid_code_applies_pending_invitation(self, mock_boto_client):
+        role = AccessRole.objects.create(name="Contributor", level=2)
+        group = AccessGroup.objects.create(name="G")
+        AccessInvitation.objects.create(
+            email="invited-cognito@example.com",
+            token="tk",
+            group=group,
+            role=role,
+            status=InvitationStatus.SENT,
+        )
+
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.confirm_sign_up.return_value = {}
+
+        self.client.post(reverse("account_register_confirm"), {"code": "123456"})
+
+        user = User.objects.get(email="invited-cognito@example.com")
+        self.assertTrue(GroupMembership.objects.filter(user=user, group=group).exists())
+
+
+@override_settings(AWS_COGNITO_APP_CLIENT_ID="test-client-id", AWS_COGNITO_REGION_NAME="us-east-1", AWS_COGNITO_REGION="us-east-1")
+class CognitoAuthBackendInvitationTest(TestCase):
+    def setUp(self):
+        self.backend = CognitoAuthBackend()
+        self.request = MagicMock()
+        self.request.session = {}
+
+    @patch("pipes.accounts.auth.boto3.client")
+    def test_auto_provisioned_user_applies_pending_invitation(self, mock_boto_client):
+        role = AccessRole.objects.create(name="Contributor", level=2)
+        group = AccessGroup.objects.create(name="G")
+        AccessInvitation.objects.create(
+            email="invited-autoprov@example.com",
+            token="tk",
+            group=group,
+            role=role,
+            status=InvitationStatus.SENT,
+        )
+
+        mock_cognito = MagicMock()
+        mock_boto_client.return_value = mock_cognito
+        mock_cognito.initiate_auth.return_value = {
+            "AuthenticationResult": {"AccessToken": "test-access-token"}
+        }
+
+        result = self.backend.authenticate(
+            self.request, username="invited-autoprov@example.com", password="Password1!"
+        )
+
+        self.assertIsNotNone(result)
+        user = User.objects.get(email="invited-autoprov@example.com")
+        self.assertTrue(GroupMembership.objects.filter(user=user, group=group).exists())

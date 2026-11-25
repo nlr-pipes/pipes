@@ -17,7 +17,7 @@
 - Catalog visibility uses `get_visible_catalogs(user)` from `pipes.catalog.utils`
 - Role badge colors: Admin=`#0079C2`, Editor=`#7DA544`, Contributor=`#00A3E4`, Viewer=`#626D72`
 - Breadcrumb root for catalog section: `Catalogs` (links to `catalog_list`)
-- All templates extend `base.html`, include `catalog-left-sidebar.html`, load `catalog.css` and `myspace.css`
+- All templates extend `base.html`, include `catalog-left-sidebar.html`, load `catalog.css` and `myproject.css`
 
 ---
 
@@ -294,7 +294,7 @@ Create `pipes/catalog/templates/catalog-create.html`:
 
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
-  <link rel="stylesheet" href="{% static 'css/myspace.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
 {% endblock extra_styles %}
 
 {% block sub_nav %}
@@ -1154,7 +1154,7 @@ Create `pipes/catalog/templates/catalog-detail.html`:
 
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
-  <link rel="stylesheet" href="{% static 'css/myspace.css' %}">
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
 {% endblock extra_styles %}
 
 {% block sub_nav %}

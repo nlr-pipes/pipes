@@ -16,10 +16,10 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
         ctx = super().get_context_data(**kwargs)
         section = _section_from_request(self.request)
         ctx['section'] = section
-        if section == 'myspace':
-            ctx['group_detail_url_name'] = 'myspace_access_group_detail'
-        elif section == 'catalog':
-            ctx['group_detail_url_name'] = 'catalog_access_group_detail'
+        if section == 'myproject':
+            ctx['group_detail_url_name'] = 'myproject_access_group_detail'
+        elif section == 'mycatalog':
+            ctx['group_detail_url_name'] = 'mycatalog_access_group_detail'
         else:
             ctx['group_detail_url_name'] = 'access_group_detail'
         user = self.request.user
@@ -27,7 +27,7 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
         q = self.request.GET.get('q', '').strip()
         ctx['q'] = q
 
-        if section == 'catalog':
+        if section == 'mycatalog':
             groups = self._build_catalog_roles(user)
             if q:
                 q_lower = q.lower()
@@ -56,14 +56,15 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
 
     def _build_catalog_roles(self, user):
         from pipes.access.models import AccessRole
-        from pipes.catalog.models import Catalog, CatalogGroup
+        from pipes.catalog.models import Catalog, CatalogGroup, CatalogUngroupedScope
 
         ct_catalog = ContentType.objects.get_for_model(Catalog)
         ct_catgroup = ContentType.objects.get_for_model(CatalogGroup)
+        ct_ungrouped = ContentType.objects.get_for_model(CatalogUngroupedScope)
 
         # Superusers see all catalogs with implicit Admin role
         if user.is_superuser:
-            admin_role = AccessRole.objects.filter(level=4).first()
+            admin_role = AccessRole.objects.filter(level=5).first()
             catalogs = {c.pk: c for c in Catalog.objects.all().order_by('name')}
             catalog_groups_by_catalog = {}
             for cg in CatalogGroup.objects.filter(catalog_id__in=catalogs).order_by('order', 'name'):
@@ -107,13 +108,30 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
             )
             grb_catalog_ids.update(extra_catalog_ids)
 
+        # Also collect catalog PKs reachable via CatalogUngroupedScope bindings
+        ungrouped_bindings = list(
+            GroupResourceBinding.objects.filter(
+                group__memberships__user=user,
+                content_type=ct_ungrouped,
+            ).select_related('group').distinct()
+        )
+        ungrouped_scope_ids = list({b.object_id for b in ungrouped_bindings})
+        ungrouped_catalog_id_by_scope_id = {}
+        if ungrouped_scope_ids:
+            ungrouped_catalog_id_by_scope_id = dict(
+                CatalogUngroupedScope.objects.filter(pk__in=ungrouped_scope_ids)
+                .values_list('pk', 'catalog_id')
+            )
+            grb_catalog_ids.update(ungrouped_catalog_id_by_scope_id.values())
+
         all_catalog_ids = list(set(urb_catalog_ids) | grb_catalog_ids)
         catalogs = {c.pk: c for c in Catalog.objects.filter(pk__in=all_catalog_ids)}
 
         # Membership role lookup for group bindings
         all_group_ids = list(
             {b.group_id for b in catalog_bindings} |
-            {b.group_id for b in catgroup_bindings}
+            {b.group_id for b in catgroup_bindings} |
+            {b.group_id for b in ungrouped_bindings}
         )
         membership_role = {
             m.group_id: m.role
@@ -144,6 +162,19 @@ class AccessRoleListView(LoginRequiredMixin, TemplateView):
             # Direct catalog-level access groups (catalog_group=None)
             for b in catalog_bindings:
                 if b.object_id == catalog.pk:
+                    role = membership_role.get(b.group_id)
+                    if role:
+                        flat_rows.append({
+                            'catalog_group': None,
+                            'group': b.group,
+                            'role': role,
+                        })
+
+            # CatalogUngroupedScope-bound access groups (catalog_group=None — no dedicated
+            # column for "ungrouped"; distinguishable from the direct-catalog rows above
+            # only by which GroupResourceBinding produced them)
+            for b in ungrouped_bindings:
+                if ungrouped_catalog_id_by_scope_id.get(b.object_id) == catalog.pk:
                     role = membership_role.get(b.group_id)
                     if role:
                         flat_rows.append({

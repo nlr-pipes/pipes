@@ -5,6 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding, UserResourceBinding
+from pipes.catalog.models import Catalog, CatalogGroup
 from pipes.config.models import ConfigRecord
 from pipes.domain.models import Entity, EntityVersion
 
@@ -22,7 +23,7 @@ def make_group(name, owner, role):
 
 class AccessGroupListViewTest(TestCase):
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='owner', password='pass')
         self.other = User.objects.create_user(username='other', password='pass')
 
@@ -40,7 +41,7 @@ class AccessGroupListViewTest(TestCase):
 
 class AccessGroupCreateViewTest(TestCase):
     def setUp(self):
-        make_role('Admin', 4)
+        make_role('Admin', 5)
         self.user = User.objects.create_user(username='owner', password='pass')
 
     def test_get_renders_form(self):
@@ -67,7 +68,7 @@ class AccessGroupDetailViewTest(TestCase):
     def setUp(self):
         self.viewer_role = make_role('Viewer', 1)
         self.editor_role = make_role('Editor', 3)
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.owner = User.objects.create_user(username='owner', password='pass')
         self.member = User.objects.create_user(username='member', password='pass')
         self.outsider = User.objects.create_user(username='outsider', password='pass')
@@ -147,7 +148,7 @@ class AccessGroupDetailViewTest(TestCase):
 
 class AccessGroupDeleteViewTest(TestCase):
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.owner = User.objects.create_user(username='owner2', password='pass')
         self.other = User.objects.create_user(username='other2', password='pass')
         self.group = make_group('GRP2', self.owner, self.admin_role)
@@ -165,12 +166,127 @@ class AccessGroupDeleteViewTest(TestCase):
         self.client.force_login(self.owner)
         resp = self.client.post(reverse('access_group_delete', args=[self.group.pk]))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'bound to')
+        self.assertContains(resp, 'bound to the following')
         self.assertTrue(AccessGroup.objects.filter(pk=self.group.pk).exists())
 
     def test_non_owner_gets_403(self):
         self.client.force_login(self.other)
         self.assertEqual(self.client.post(reverse('access_group_delete', args=[self.group.pk])).status_code, 403)
+
+    def test_delete_blocked_lists_bound_catalog_with_link_and_roles(self):
+        catalog = Catalog.objects.create(name='Cat A', created_by=self.owner)
+        ct = ContentType.objects.get_for_model(Catalog)
+        GroupResourceBinding.objects.create(group=self.group, content_type=ct, object_id=catalog.pk)
+        self.client.force_login(self.owner)
+        resp = self.client.post(reverse('access_group_delete', args=[self.group.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, catalog.name)
+        self.assertContains(resp, reverse('catalog_detail', args=[catalog.pk]))
+        self.assertContains(resp, 'Admin')
+
+    def test_delete_blocked_lists_bound_catalog_group_linked_to_parent_catalog(self):
+        catalog = Catalog.objects.create(name='Cat B', created_by=self.owner)
+        catalog_group = CatalogGroup.objects.create(catalog=catalog, name='Group B')
+        ct = ContentType.objects.get_for_model(CatalogGroup)
+        GroupResourceBinding.objects.create(group=self.group, content_type=ct, object_id=catalog_group.pk)
+        self.client.force_login(self.owner)
+        resp = self.client.post(reverse('access_group_delete', args=[self.group.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, catalog_group.name)
+        self.assertContains(resp, reverse('catalog_detail', args=[catalog.pk]))
+        self.assertContains(resp, 'Admin')
+
+    def test_delete_blocked_mixed_catalog_and_catalog_group_bindings_both_listed(self):
+        catalog = Catalog.objects.create(name='Cat C', created_by=self.owner)
+        catalog_group = CatalogGroup.objects.create(catalog=catalog, name='Group C')
+        catalog_ct = ContentType.objects.get_for_model(Catalog)
+        catalog_group_ct = ContentType.objects.get_for_model(CatalogGroup)
+        GroupResourceBinding.objects.create(group=self.group, content_type=catalog_ct, object_id=catalog.pk)
+        GroupResourceBinding.objects.create(group=self.group, content_type=catalog_group_ct, object_id=catalog_group.pk)
+        self.client.force_login(self.owner)
+        resp = self.client.post(reverse('access_group_delete', args=[self.group.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, catalog.name)
+        self.assertContains(resp, catalog_group.name)
+        self.assertEqual(len(resp.context['bound_resources']), 2)
+
+    def test_delete_blocked_lists_bound_ungrouped_scope_linked_to_curation_page(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+
+        catalog = Catalog.objects.create(name='Cat UG', created_by=self.owner)
+        scope = CatalogUngroupedScope.objects.create(catalog=catalog)
+        ct = ContentType.objects.get_for_model(CatalogUngroupedScope)
+        GroupResourceBinding.objects.create(group=self.group, content_type=ct, object_id=scope.pk)
+        self.client.force_login(self.owner)
+        resp = self.client.post(reverse('access_group_delete', args=[self.group.pk]))
+        self.assertEqual(resp.status_code, 200)
+        bound = resp.context['bound_resources']
+        self.assertEqual(len(bound), 1)
+        self.assertEqual(bound[0]['url'], reverse('catalog_detail', args=[catalog.pk]))
+
+
+class AccessGroupUpdateViewTest(TestCase):
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        self.viewer_role = make_role('Viewer', 1)
+        self.owner = User.objects.create_user(username='owner3', password='pass')
+        self.viewer_member = User.objects.create_user(username='viewer_member', password='pass')
+        self.outsider = User.objects.create_user(username='outsider3', password='pass')
+        self.group = make_group('GRP3', self.owner, self.admin_role)
+        GroupMembership.objects.create(user=self.viewer_member, group=self.group, role=self.viewer_role)
+
+    def test_owner_can_get_edit_form(self):
+        self.client.force_login(self.owner)
+        resp = self.client.get(reverse('access_group_update', args=[self.group.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context['name'], 'GRP3')
+
+    def test_owner_can_update_name_and_description(self):
+        self.client.force_login(self.owner)
+        resp = self.client.post(
+            reverse('access_group_update', args=[self.group.pk]),
+            {'name': 'Renamed Group', 'description': 'New description'},
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.name, 'Renamed Group')
+        self.assertEqual(self.group.description, 'New description')
+
+    def test_post_missing_name_rerenders_form_without_saving(self):
+        self.client.force_login(self.owner)
+        resp = self.client.post(
+            reverse('access_group_update', args=[self.group.pk]),
+            {'name': '', 'description': 'whatever'},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'required')
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.name, 'GRP3')
+
+    def test_viewer_level_member_gets_403(self):
+        self.client.force_login(self.viewer_member)
+        resp = self.client.get(reverse('access_group_update', args=[self.group.pk]))
+        self.assertEqual(resp.status_code, 403)
+
+    def test_non_member_gets_403(self):
+        self.client.force_login(self.outsider)
+        resp = self.client.post(
+            reverse('access_group_update', args=[self.group.pk]),
+            {'name': 'Hijacked', 'description': ''},
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.name, 'GRP3')
+
+    def test_unauthenticated_redirects(self):
+        resp = self.client.get(reverse('access_group_update', args=[self.group.pk]))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn('/account/login/', resp['Location'])
+
+    def test_edit_link_shown_in_detail_page_actions_dropdown(self):
+        self.client.force_login(self.owner)
+        resp = self.client.get(reverse('access_group_detail', args=[self.group.pk]))
+        self.assertContains(resp, reverse('access_group_update', args=[self.group.pk]))
 
 
 def make_project(name, user=None):
@@ -189,7 +305,7 @@ class AccessRoleListViewTest(TestCase):
     def setUp(self):
         self.viewer_role = make_role('Viewer', 1)
         self.editor_role = make_role('Editor', 3)
-        self.admin_role = make_role('Admin', 4)
+        self.admin_role = make_role('Admin', 5)
         self.user = User.objects.create_user(username='ruser', password='pass')
         self.other = User.objects.create_user(username='rother', password='pass')
         self.client.force_login(self.user)
@@ -286,3 +402,26 @@ class AccessRoleListViewTest(TestCase):
         )
         response = self.client.get(reverse('access_role_list'))
         self.assertEqual(response.context['project_groups'], [])
+
+
+class AccessRoleListViewCatalogUngroupedTest(TestCase):
+
+    def setUp(self):
+        from pipes.catalog.models import Catalog, CatalogUngroupedScope
+
+        self.curator_role = make_role('Curator', 4)
+        self.admin_role = make_role('Admin', 5)
+        self.user = User.objects.create_user(username='cruser', password='pass')
+        self.catalog = Catalog.objects.create(name='Cat Roles UG')
+        self.scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
+        self.group = make_group('UGRolesGroup', self.user, self.curator_role)
+        ct = ContentType.objects.get_for_model(CatalogUngroupedScope)
+        GroupResourceBinding.objects.create(group=self.group, content_type=ct, object_id=self.scope.pk)
+        self.client.force_login(self.user)
+
+    def test_ungrouped_scope_grant_appears_in_catalog_roles(self):
+        response = self.client.get(reverse('mycatalog_access_role_list'))
+        groups = response.context['catalog_role_groups']
+        self.assertEqual(len(groups), 1)
+        role_names = {row['role'].name for row in groups[0]['rows']}
+        self.assertIn('Curator', role_names)

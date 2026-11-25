@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Resend Activation | PIPES{% endblock title %}
+
+{% block content %}
+<div class="container content">
+  <div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+      <div class="card mt-5 border-0">
+        <div class="card-header bg-transparent border-0 text-center">
+          <h3 class="mb-0">Account Needs Activation</h3>
+        </div>
+        <div class="card-body text-center">
+          {% if sent %}
+            <p class="mb-4">
+              Check your email for a new activation link.
+            </p>
+          {% else %}
+            <p class="mb-4">
+              An account already exists for this email address, but it hasn't been
+              activated yet. Click below to receive a new activation email.
+            </p>
+            <form method="post">
+              {% csrf_token %}
+              <button type="submit" class="btn" style="background-color: #7DA544; color: white;">
+                Resend Activation Email
+              </button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock content %}

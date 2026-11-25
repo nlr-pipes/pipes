@@ -1,0 +1,71 @@
+{% load catalog_tags %}
+{% comment %}
+  Item summary under the description (ADR 0029 §9): one borderless line of labelled
+  facts, in this order: this catalog's version name (a viewer who can curate edits it
+  inline), catalog and section, curation status, and public approval (who and when, once
+  approved).
+  Context: `item`, `catalog`, `master_retired`, `can_act`, `pending_content_fingerprint`.
+{% endcomment %}
+<dl class="catalog-item-facts mb-0" id="catalog-item-meta" aria-label="Item summary">
+  <div class="catalog-item-fact" id="catalog-item-version">
+    <dt>Version</dt>
+    <dd>
+      {% if item.version_name %}
+        <span class="catalog-item-version-name">{{ item.version_name }}</span>
+      {% else %}
+        <span class="text-muted fst-italic">Not set</span>
+      {% endif %}
+      {% if can_act %}
+      <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline catalog-item-fact-edit" data-bs-toggle="collapse"
+              data-bs-target="#version-name-form" aria-expanded="false" aria-controls="version-name-form"
+              aria-label="Edit the version name">
+        <i class="fa-solid fa-pen fa-xs"></i> {% if item.version_name %}Edit{% else %}Add{% endif %}
+      </button>
+      {% endif %}
+    </dd>
+  </div>
+  <div class="catalog-item-fact">
+    <dt>Catalog</dt>
+    <dd>
+      <a href="{% url 'catalog_browse' catalog.pk %}" class="text-decoration-none">{{ catalog.name }}</a>
+      {% if item.group %}<span class="text-muted"><i class="fa-solid fa-angle-right fa-xs mx-1"></i>{{ item.group.name }}</span>{% endif %}
+    </dd>
+  </div>
+  <div class="catalog-item-fact">
+    <dt>Status</dt>
+    <dd>
+      <span class="k-status-badge {{ item.display_status|status_badge_class }}">{{ item.display_status|status_label }}</span>
+      {% if item.pending_update_status %}<span class="k-status-badge k-marker-pending" title="A new version is under review. Viewers still see the curated version.">Pending update · {{ item.pending_update_status|status_label }}</span>{% endif %}
+      {% if item.archived %}<span class="k-status-badge bg-secondary text-white">Archived</span>{% endif %}
+      {% if master_retired %}<span class="k-status-badge bg-warning text-dark">Master retired</span>{% endif %}
+    </dd>
+  </div>
+  <div class="catalog-item-fact" id="catalog-item-public">
+    <dt>Public</dt>
+    <dd>
+      {% if item.approved_public %}
+        <span class="k-status-badge k-status-public">Approved Public</span>
+        {% if item.published_by %}<span class="text-muted">by</span> {{ item.published_by.get_full_name|default:item.published_by.email }}{% endif %}
+        {% if item.published_at %}<span class="text-muted">on</span> <time data-localize="date" datetime="{{ item.published_at|date:'c' }}">{{ item.published_at|date:"Y-m-d" }}</time>{% endif %}
+      {% else %}
+        <span class="k-status-badge k-status-placeholder">Not approved</span>
+      {% endif %}
+    </dd>
+  </div>
+</dl>
+{% if can_act %}
+<form method="post" action="{% url 'catalog_item_action' item.pk %}" id="version-name-form"
+      class="collapse mt-3" style="max-width:26rem;">
+  {% csrf_token %}
+  <input type="hidden" name="expected_status" value="{{ item.status }}">
+  <input type="hidden" name="pending_fingerprint" value="{{ item.pending_fingerprint }}">
+  <input type="hidden" name="pending_content_fingerprint" value="{{ pending_content_fingerprint }}">
+  <label for="id_version_name" class="form-label small mb-1">Version name for this catalog</label>
+  <div class="input-group input-group-sm">
+    <input type="text" name="version_name" id="id_version_name" class="form-control" maxlength="100"
+           value="{{ item.version_name }}" placeholder="For example: 2026.1 or v2 (March review)">
+    <button type="submit" name="action" value="set_version_name" class="btn btn-primary">Save</button>
+  </div>
+  <div class="form-text">Shown with this item in this catalog. Leave it empty to clear it.</div>
+</form>
+{% endif %}

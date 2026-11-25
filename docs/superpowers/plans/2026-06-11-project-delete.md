@@ -585,10 +585,10 @@ from pipes.family.views import (
 
 
 urlpatterns = [
-    path("myspace/projects/",
+    path("myproject/projects/",
          ProjectListView.as_view(), name="project_list",
          kwargs={'family': 'default', 'kind': 'project'}),
-    path("myspace/milestones/",
+    path("myproject/milestones/",
          ProjectMilestoneListView.as_view(), name="project_milestone_list"),
     path("project/<int:pk>/overview/",
          ProjectOverviewView.as_view(), name="project_overview"),
@@ -779,7 +779,7 @@ class ConfigRecordNoteDisplayTest(TestCase):
             note="Project 'myproj' and all related entities deleted on 2026-06-11",
             created_by=self.user, updated_by=self.user,
         )
-        url = reverse('myspace_config_record_create') + f'?id={config.pk}'
+        url = reverse('myproject_config_record_create') + f'?id={config.pk}'
         response = self.client.get(url)
         self.assertContains(response, 'Project deleted:')
         self.assertContains(response, 'myproj')
@@ -790,7 +790,7 @@ class ConfigRecordNoteDisplayTest(TestCase):
             status=ConfigRecord.Status.SUBMITTED,
             created_by=self.user, updated_by=self.user,
         )
-        url = reverse('myspace_config_record_create') + f'?id={config.pk}'
+        url = reverse('myproject_config_record_create') + f'?id={config.pk}'
         response = self.client.get(url)
         self.assertNotContains(response, 'Project deleted:')
 ```

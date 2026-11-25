@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Timeline — PIPES{% endblock %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/gantt/frappe-gantt.css' %}">
+  <style>
+    #gantt-here { overflow: auto; --g-arrow-color: #c0c8d0; }
+    .gantt .bar-wrapper.gantt-bar-project .bar { fill: #0079C2; }
+    .gantt .bar-wrapper.gantt-bar-project .bar-label { fill: #fff; }
+    .gantt .bar-wrapper.gantt-bar-run .bar { fill: #7DA544; }
+    .gantt .bar-wrapper.gantt-bar-run .bar-label { fill: #fff; }
+    .gantt .bar-wrapper.gantt-bar-model .bar { fill: #00A3E4; }
+    .gantt .bar-wrapper.gantt-bar-model .bar-label { fill: #fff; }
+    .gantt .bar-wrapper.gantt-bar-milestone .bar {
+      fill: #EE9521;
+      rx: 0; ry: 0;
+      transform-box: fill-box;
+      transform-origin: center;
+      transform: rotate(45deg) scaleX(0.55) scaleY(0.55);
+    }
+    .gantt .bar-wrapper.gantt-bar-milestone .bar-label {
+      fill: #333;
+      font-weight: 400;
+      font-size: 11px;
+      transform: translateX(18px);
+    }
+    .gantt .bar-wrapper.gantt-bar-milestone .bar-progress { display: none; }
+  </style>
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
+      <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.project|default:"Projects" }}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Timeline</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "project-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid px-4 my-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h4 class="mb-1 fw-semibold">Timeline</h4>
+      <p class="text-muted small mb-0">Schedule for {{ kind_labels_singular.project|default:"Project" }}({{ entity.name }})</p>
+    </div>
+    {% if has_data %}
+    <div class="d-flex gap-2">
+      <button class="btn btn-sm btn-outline-secondary" onclick="gantt.change_view_mode('Week')">Week</button>
+      <button class="btn btn-sm btn-outline-secondary" onclick="gantt.change_view_mode('Month')">Month</button>
+      <button class="btn btn-sm btn-outline-secondary" onclick="gantt.change_view_mode('Year')">Year</button>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if has_data %}
+  <div class="mb-3 d-flex gap-3 small">
+    <span><span class="badge me-1" style="background:#0079C2;">&nbsp;&nbsp;</span> Project</span>
+    <span><span class="badge me-1" style="background:#7DA544;">&nbsp;&nbsp;</span> Project Run</span>
+    <span><span class="badge me-1" style="background:#00A3E4;">&nbsp;&nbsp;</span> Model</span>
+    <span><span class="badge me-1" style="background:#EE9521;">&nbsp;&nbsp;</span> Milestone</span>
+  </div>
+  <div id="gantt-here" class="mb-5"></div>
+  {% else %}
+  <p class="text-muted small mb-5">No schedule data available. Add scheduled dates and project runs to see the timeline.</p>
+  {% endif %}
+
+  <h6 class="fw-semibold text-uppercase text-muted small mb-2">
+    <i class="fa-regular fa-calendar-days me-1" style="color:#0079C2;"></i>Schedule
+  </h6>
+  {% if schedule_rows %}
+  <div class="table-responsive">
+    <table class="table k-table" style="table-layout:fixed;width:100%;">
+      <colgroup>
+        <col style="width:12%">
+        <col style="width:20%">
+        <col style="width:11%">
+        <col style="width:11%">
+        <col style="width:46%">
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">Kind</th>
+          <th scope="col">Name</th>
+          <th scope="col">Start</th>
+          <th scope="col">End</th>
+          <th scope="col">Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in schedule_rows %}
+        <tr {% if row.is_past %}style="opacity:0.5;"{% endif %}>
+          <td class="text-muted small">{{ row.kind }}</td>
+          <td class="text-truncate">{{ row.name }}</td>
+          <td class="text-muted">{% if row.kind != 'Milestone' %}{{ row.start|default:"—" }}{% else %}—{% endif %}</td>
+          <td class="text-muted">{{ row.end|default:"—" }}</td>
+          <td class="text-muted text-truncate">{{ row.description|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted small">No schedule data.</p>
+  {% endif %}
+
+</div>
+{% endblock content %}
+
+{% block extra_scripts %}
+{% if has_data %}
+{{ tasks|json_script:"gantt-tasks" }}
+<script src="{% static 'vendor/gantt/frappe-gantt.umd.js' %}"></script>
+<script>
+  const tasks = JSON.parse(document.getElementById('gantt-tasks').textContent);
+
+  function computeColumnWidth() {
+    // Count distinct months across all tasks to compute a column_width that fills available width
+    const container = document.getElementById('gantt-here');
+    const availableWidth = container.clientWidth || window.innerWidth - 80;
+    const dates = tasks.flatMap(t => [new Date(t.start), new Date(t.end)]);
+    const minDate = new Date(Math.min(...dates));
+    const maxDate = new Date(Math.max(...dates));
+    const months = (maxDate.getFullYear() - minDate.getFullYear()) * 12 + (maxDate.getMonth() - minDate.getMonth()) + 1;
+    const computed = Math.floor((availableWidth * 0.84) / Math.max(months, 1));
+    return Math.max(computed, 45); // never narrower than Frappe's default
+  }
+
+  const gantt = new Gantt('#gantt-here', tasks, {
+    view_mode: 'Month',
+    readonly: true,
+    today_button: true,
+    popup_on: 'hover',
+    bar_height: 28,
+    padding: 18,
+    scroll_to: 'today',
+    infinite_padding: false,
+    column_width: computeColumnWidth(),
+    popup: function(p) {
+      p.set_title(p.task.name);
+      if (p.task.custom_class === 'gantt-bar-milestone') {
+        p.task.description ? p.set_subtitle(p.task.description) : p.set_subtitle('');
+        p.set_details('Date: ' + p.task.end);
+      } else {
+        const start = p.task.start;
+        const end = p.task.end;
+        p.set_details(start + ' → ' + end);
+        p.task.description ? p.set_subtitle(p.task.description) : p.set_subtitle('');
+      }
+    },
+  });
+
+  window.addEventListener('resize', function() {
+    gantt.update_options({ column_width: computeColumnWidth() });
+  });
+</script>
+{% endif %}
+{% endblock extra_scripts %}

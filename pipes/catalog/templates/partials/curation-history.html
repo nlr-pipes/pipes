@@ -1,0 +1,14 @@
+{% load catalog_tags %}
+{% comment %}Curation history (ADR 0029 §6), shown in the History tab of the Curation card.{% endcomment %}
+<div class="curation-history" id="curation-history">
+  <p class="small text-muted mb-2">Every curation action on this item in this catalog, newest first: who did it, when, and the note they left. It can't be edited.</p>
+  {% with lines=item.note|history_lines %}
+    {% if lines %}
+    <ul class="list-unstyled small mb-0 curation-history-list">
+      {% for line in lines %}<li>{{ line }}</li>{% endfor %}
+    </ul>
+    {% else %}
+    <p class="small text-muted mb-0">No history yet.</p>
+    {% endif %}
+  {% endwith %}
+</div>

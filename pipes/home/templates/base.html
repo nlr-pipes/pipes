@@ -15,7 +15,7 @@
     <link rel="icon" href="{% static 'favicon.ico' %}?v=1" type="image/x-icon" />
     <link href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet" />
     <link href="{% static 'vendor/fontawesome/css/all.min.css' %}" rel="stylesheet" />
-    <link href="{% static 'css/base.css' %}?v=12" rel="stylesheet" />
+    <link href="{% static 'css/base.css' %}?v=13" rel="stylesheet" />
     <link href="{% static 'css/docs.css' %}" rel="stylesheet" />
     <link href="{% static 'vendor/highlight/styles/atom-one-light.min.css' %}" rel="stylesheet" />
     <link rel="stylesheet" href="{% static 'assistant.css' %}">
@@ -61,8 +61,8 @@
       <nav class="navbar navbar-light bg-light">
         <div class="container-fluid">
           <div class="navbar-nav me-auto flex-row">
-            <a href="{% url 'myspace' %}" class="nav-link px-2 small"><i class="fa-solid fa-laptop-file me-1"></i>MySpace</a>
-            <a href="{% url 'catalog' %}" class="nav-link px-2 small"><i class="fa-solid fa-layer-group me-1"></i>Catalog</a>
+            <a href="{% url 'myproject' %}" class="nav-link px-2 small"><i class="fa-solid fa-laptop-file me-1"></i>Project</a>
+            <a href="{% url 'mycatalog' %}" class="nav-link px-2 small"><i class="fa-solid fa-layer-group me-1"></i>Catalog</a>
             <span class="px-2 mt-1">|</span>
             <a href="/docs/" class="nav-link px-2 small"><i class="fa-solid fa-book me-1"></i>Documentation</a>
           </div>
@@ -147,6 +147,7 @@
           <div class="collapse navbar-collapse" id="top-nav">
             <div class="navbar-nav me-auto">
               <a href="{% url 'home' %}" class="nav-link"><i class="fa-solid fa-house me-1"></i>Home</a>
+              <a href="{% url 'catalog_list' %}" class="nav-link"><i class="fa-solid fa-layer-group me-1"></i>Catalog</a>
               <a href="/docs/" class="nav-link"><i class="fa-solid fa-book me-1"></i>Documentation</a>
             </div>
             <div class="navbar-nav ms-auto">
@@ -221,8 +222,21 @@
 
     <!-- Footer -->
     <footer class="gov-site-footer">
+      <div class="footer-top-links">
+        <div class="{% if request.user.is_authenticated %}container-fluid{% else %}container{% endif %}">
+          <div class="row">
+            <div class="col">
+              <ul class="footer-top-links-list">
+                <li><a href="{% url 'platform_terms' %}">Platform Terms</a></li>
+                <li><a href="{% url 'assistant_terms' %}">AI Assistant Terms</a></li>
+                <li><a href="{% url 'publication_disclaimer' %}">Publication Disclaimer</a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
       <div class="footer-top">
-        <div class="container">
+        <div class="{% if request.user.is_authenticated %}container-fluid{% else %}container{% endif %}">
           <div class="row">
             <div id="Footer_T3D11F99E001_Col00" class="col-12 col-lg-5 sf_colsIn">
               <div>
@@ -245,7 +259,7 @@
       </div>
 
       <div class="footer-bottom">
-        <div class="container">
+        <div class="{% if request.user.is_authenticated %}container-fluid{% else %}container{% endif %}">
           <div class="row">
             <div id="Footer_T3D11F99E001_Col02" class="col-md-4 col-lg-5 sf_colsIn">
               <a href="https://www.nlr.gov/webmaster" target="_blank" rel="noopener noreferrer">Contact Us</a>

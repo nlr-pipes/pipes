@@ -63,7 +63,7 @@ Added to `pipes/family/urls.py`.
 **File:** `pipes/family/templates/project/project-run-list.html`
 
 - Extends `base.html`, includes `project-left-sidebar.html`
-- Breadcrumb: MySpace → Projects → Project(name) → Project Runs
+- Breadcrumb: MyProject → Projects → Project(name) → Project Runs
 - Table: `table k-table`, `container-fluid px-4 my-4`
 - Columns: **Name** (link to `project_run_detail`), **Description**, **Models** (count, centered), **Start**, **End**, **View** (icon button)
 - Empty state: "No project runs yet."

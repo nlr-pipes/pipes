@@ -266,8 +266,8 @@ Replace `pipes/access/templates/access-role-list.html` entirely:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      {% if section == 'myspace' %}
-        <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      {% if section == 'myproject' %}
+        <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
       {% elif section == 'catalog' %}
         <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
       {% endif %}

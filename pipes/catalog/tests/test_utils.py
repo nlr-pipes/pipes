@@ -1,72 +1,81 @@
-from django.contrib.auth.models import User
-from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 
-from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding
-from pipes.catalog.models import Catalog, CatalogItem
-from pipes.catalog.utils import get_user_role_on_catalog_item, get_visible_catalog_items
-from pipes.domain.models import Entity, EntityVersion
+from pipes.catalog.helpers.utils import get_visible_catalogs
+from pipes.catalog.helpers.visibility import (
+    status_visible_items, user_can_see_master, visible_masters,
+)
+from pipes.catalog.models import CatalogUngroupedScope
+from pipes.catalog.tests.factories import (
+    bind, make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
+)
 
 
-def make_role(name, level):
-    role, _ = AccessRole.objects.get_or_create(name=name, defaults={'level': level})
-    return role
-
-
-def make_catalog_model_entry(name, user=None):
-    e = Entity.objects.create(family='default', kind='catalog_model', name=name, created_by=user)
-    ev = EntityVersion.objects.create(
-        entity=e, version=1, is_current=True,
-        metadata={'name': name, 'type': 'Capacity Expansion', 'description': 'desc',
-                  'requirements': {}, 'other': {}},
-    )
-    item = CatalogItem.objects.create(entity=e, entity_version=ev, created_by=user,
-                                      status=CatalogItem.Status.UNCURATED)
-    return e, ev, item
-
-
-class GetUserRoleOnCatalogItemEntityGroupBindingTest(TestCase):
-    """GroupResourceBinding on the underlying Entity must grant a role on the CatalogItem."""
+class EntityGroupBindingTest(TestCase):
+    """A GroupResourceBinding on the underlying Entity reaches the master (ADR 0029 §8)."""
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
-        self.user = User.objects.create_user(username='u1', password='pass')
-        self.entity, _, self.item = make_catalog_model_entry('m1')
-        self.group = AccessGroup.objects.create(name='Team A')
-        GroupMembership.objects.create(user=self.user, group=self.group, role=self.admin_role)
+        make_roles()
+        self.user = make_user('u1')
+        self.entity = make_master('m1')
 
-    def test_group_binding_on_entity_grants_role(self):
-        ct_entity = ContentType.objects.get_for_model(Entity)
-        GroupResourceBinding.objects.create(
-            group=self.group, content_type=ct_entity, object_id=self.entity.pk,
-        )
-        role = get_user_role_on_catalog_item(self.user, self.item)
-        self.assertIsNotNone(role)
-        self.assertEqual(role.level, 4)
+    def test_group_binding_on_entity_grants_master_visibility(self):
+        bind(self.user, self.entity, 'Admin')
+        self.assertTrue(user_can_see_master(self.user, self.entity))
+        self.assertIn(self.entity, visible_masters(self.user, 'catalog_model'))
 
-    def test_no_binding_returns_none(self):
-        role = get_user_role_on_catalog_item(self.user, self.item)
-        self.assertIsNone(role)
+    def test_without_binding_master_not_visible(self):
+        self.assertFalse(user_can_see_master(self.user, self.entity))
+        self.assertNotIn(self.entity, visible_masters(self.user, 'catalog_model'))
 
 
-class GetVisibleCatalogItemsEntityGroupBindingTest(TestCase):
-    """GroupResourceBinding on the underlying Entity must make the item visible."""
+class GetVisibleCatalogsGroupScopedBindingTest(TestCase):
+    """A GroupResourceBinding on a CatalogGroup or CatalogUngroupedScope grants no
+    Catalog-level binding of its own, but the user must still be able to see the
+    parent Catalog — otherwise a group-scoped curator can reach /catalogs/<pk>/
+    (the Manage page) directly (user_can_curate_any_scope already accounts for
+    this) but has no way to discover the catalog via /catalogs/, /catalogs/<pk>/,
+    or /catalogs/<pk>/browse/."""
 
     def setUp(self):
-        self.admin_role = make_role('Admin', 4)
-        self.user = User.objects.create_user(username='u1', password='pass')
-        self.entity, _, self.item = make_catalog_model_entry('m1')
-        self.group = AccessGroup.objects.create(name='Team A')
-        GroupMembership.objects.create(user=self.user, group=self.group, role=self.admin_role)
+        make_roles()
+        self.user = make_user('scoped_curator')
+        self.catalog = make_catalog('Cat')
 
-    def test_group_binding_on_entity_makes_item_visible(self):
-        ct_entity = ContentType.objects.get_for_model(Entity)
-        GroupResourceBinding.objects.create(
-            group=self.group, content_type=ct_entity, object_id=self.entity.pk,
-        )
-        visible = get_visible_catalog_items(self.user, 'catalog_model', curated_only=False)
-        self.assertIn(self.item, visible)
+    def test_catalog_group_binding_grants_catalog_visibility(self):
+        bind(self.user, make_group(self.catalog, 'Section A'), 'Curator')
+        visible_ids = set(get_visible_catalogs(self.user).values_list('pk', flat=True))
+        self.assertIn(self.catalog.pk, visible_ids)
 
-    def test_without_binding_item_not_visible(self):
-        visible = get_visible_catalog_items(self.user, 'catalog_model', curated_only=False)
-        self.assertNotIn(self.item, visible)
+    def test_ungrouped_scope_binding_grants_catalog_visibility(self):
+        bind(self.user, CatalogUngroupedScope.objects.create(catalog=self.catalog), 'Curator')
+        visible_ids = set(get_visible_catalogs(self.user).values_list('pk', flat=True))
+        self.assertIn(self.catalog.pk, visible_ids)
+
+    def test_no_binding_at_all_catalog_not_visible(self):
+        make_group(self.catalog, 'Section A')
+        visible_ids = set(get_visible_catalogs(self.user).values_list('pk', flat=True))
+        self.assertNotIn(self.catalog.pk, visible_ids)
+
+
+class GroupScopedItemVisibilityTest(TestCase):
+    """Mirrors GetVisibleCatalogsGroupScopedBindingTest at the item level: a curator
+    whose only grant is on a CatalogGroup/CatalogUngroupedScope sees that catalog's
+    in-progress rows, so the item they curate is reachable from its own page."""
+
+    def setUp(self):
+        make_roles()
+        self.user = make_user('scoped_curator2')
+        self.catalog = make_catalog('Cat2')
+        self.section = make_group(self.catalog, 'Section A')
+        self.item = make_catalog_item(self.catalog, make_master('m2'), group=self.section)
+
+    def test_catalog_group_binding_makes_item_visible(self):
+        bind(self.user, self.section, 'Curator')
+        self.assertIn(self.item, status_visible_items(self.user, 'catalog_model'))
+
+    def test_ungrouped_scope_binding_makes_item_visible(self):
+        bind(self.user, CatalogUngroupedScope.objects.create(catalog=self.catalog), 'Curator')
+        self.assertIn(self.item, status_visible_items(self.user, 'catalog_model'))
+
+    def test_no_binding_item_not_visible(self):
+        self.assertNotIn(self.item, status_visible_items(self.user, 'catalog_model'))

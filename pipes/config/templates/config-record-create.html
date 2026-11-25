@@ -6,12 +6,15 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      {% if section == 'myspace' %}
-        <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
-        <li class="breadcrumb-item"><a href="{% url 'myspace_config_record_list' %}">Configs</a></li>
-      {% elif section == 'catalog' %}
-        <li class="breadcrumb-item"><a href="{% url 'catalog' %}">Catalog</a></li>
-        <li class="breadcrumb-item"><a href="{% url 'catalog_config_record_list' %}">Configs</a></li>
+      {% if section == 'myproject' %}
+        <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
+        <li class="breadcrumb-item"><a href="{{ list_url }}">Configs</a></li>
+      {% elif section == 'mycatalog_model' %}
+        <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">Catalog</a></li>
+        <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.catalog_model|default:"Models" }}</a></li>
+      {% elif section == 'mycatalog_dataset' %}
+        <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">Catalog</a></li>
+        <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.catalog_dataset|default:"Datasets" }}</a></li>
       {% endif %}
       <li class="breadcrumb-item active" aria-current="page">New Config</li>
     </ol>
@@ -24,10 +27,10 @@
 {% endblock extra_styles %}
 
 {% block left_sidebar %}
-  {% if section == 'catalog' %}
+  {% if section == 'mycatalog_model' or section == 'mycatalog_dataset' %}
     {% include "catalog-left-sidebar.html" %}
   {% else %}
-    {% include "myspace-left-sidebar.html" %}
+    {% include "myproject-left-sidebar.html" %}
   {% endif %}
 {% endblock left_sidebar %}
 
@@ -247,7 +250,7 @@
     });
 
     function _cancelDestination() {
-      return history.length > 1 ? null : '{% url 'myspace_config_record_list' %}';
+      return history.length > 1 ? null : '{{ list_url }}';
     }
 
     document.getElementById('cancel-btn').addEventListener('click', function(e) {

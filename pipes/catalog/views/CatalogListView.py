@@ -1,27 +1,50 @@
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Count
 from django.views.generic import TemplateView
 
-from pipes.catalog.utils import get_visible_catalogs
+from pipes.catalog.helpers.utils import get_visible_catalogs
+from pipes.catalog.helpers.visibility import live_items
+from pipes.catalog.models import CatalogItem
 
 
-class CatalogListView(LoginRequiredMixin, TemplateView):
+class CatalogListView(TemplateView):
+    """Lists catalogs visible to the viewer. Anonymous visitors see only
+    public catalogs (enforced by get_visible_catalogs), rendered in a narrow,
+    single-column layout with no sidebar — same convention as other public
+    pages (e.g. pipes/docs). Authenticated users keep the existing fluid
+    list/grid layout with search and catalog creation."""
     template_name = "catalog-list.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
-        view_mode = self.request.GET.get('view', 'list')
-        if view_mode not in ('list', 'grid'):
-            view_mode = 'list'
+        is_public_view = not user.is_authenticated
 
         q = self.request.GET.get('q', '').strip()
 
         catalogs = list(
             get_visible_catalogs(user)
-            .annotate(total_items=Count('items', distinct=True), total_groups=Count('groups', distinct=True))
+            .annotate(total_groups=Count('groups', distinct=True))
             .select_related('created_by')
         )
+
+        # One grouped query for every catalog's live-item count (live copies only, ADR 0029 §10).
+        live_pks = live_items(user).values('pk')
+        counts = dict(
+            CatalogItem.objects.filter(pk__in=live_pks)
+            .values_list('catalog_id').annotate(n=Count('pk')).order_by()
+        )
+        if is_public_view:
+            # An anonymous visitor only sees groups that hold a visible live item.
+            group_counts = {}
+            for catalog_id, group_id in (
+                CatalogItem.objects.filter(pk__in=live_pks, group__isnull=False)
+                .values_list('catalog_id', 'group_id').distinct()
+            ):
+                group_counts[catalog_id] = group_counts.get(catalog_id, 0) + 1
+        for catalog in catalogs:
+            catalog.total_items = counts.get(catalog.pk, 0)
+            if is_public_view:
+                catalog.total_groups = group_counts.get(catalog.pk, 0)
 
         if q:
             q_lower = q.lower()
@@ -33,6 +56,9 @@ class CatalogListView(LoginRequiredMixin, TemplateView):
 
         context['catalogs'] = catalogs
         context['total_count'] = len(catalogs)
-        context['view_mode'] = view_mode
         context['q'] = q
+        context['is_public_view'] = is_public_view
+        if is_public_view:
+            context['left_sidebar_hidden'] = True
+            context['right_sidebar_hidden'] = True
         return context

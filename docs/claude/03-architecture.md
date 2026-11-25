@@ -137,9 +137,7 @@ The `project-run-pipeline/` bundle exposes `window.initProjectRunPipelineViewer(
 
 Shared code lives in `src/common/`: `AttributePanel.jsx` (handles node + edge selection, three states: node selected with editable metadata + Save, edge selected with read-only handoff table, default run metadata with `id='__run__'` sentinel), `layout.js` (ELK layout constants and `applyElkLayout`), and `nodes/` (all 8 node components: `BaseNode.jsx` plus per-kind wrappers). Both viewer bundles import from `../common/` — neither cross-imports the other.
 
-Bundles are output to `reactflow/dist/`, volume-mounted to `static/bundles/` in Docker.
-
-The Webpack `watch` mode runs automatically via the `webpack` Docker service during development. Bundles are output to `reactflow/dist/`, which is volume-mounted to `static/bundles/`.
+Bundles are output to `reactflow/dist/`, volume-mounted to `static/bundles/` in Docker. The Webpack `watch` mode runs automatically via the `webpack` Docker service during development.
 
 ### Top Navigation (authenticated)
 
@@ -147,32 +145,22 @@ The authenticated top nav bar (inside `base.html`) has two groups:
 
 | Side | Links |
 |------|-------|
-| Left | MySpace · Catalog · **Settings** · \| · Documentation |
+| Left | MyProject · Catalog · **Settings** · \| · Documentation |
 | Right | User name (account detail) · Logout |
 
 **Settings** (`fa-gear`) links to `access_group_list` and is the entry point to the access management section. Each section of the app has its own left sidebar template:
 
 | Section | Sidebar template |
 |---------|-----------------|
-| MySpace (projects, sources) | `myspace-left-sidebar.html` |
+| MyProject (projects, sources) | `myproject-left-sidebar.html` |
 | Project sub-pages (overview, pipeline, timeline, etc.) | `project-left-sidebar.html` — static template; no nav_items context variable |
 | Settings (access groups, roles) | `access-left-sidebar.html` |
 
-### Container Size
+### Layout and Style Conventions
 
-Before the user login, use bootstrap v5 `.container` attribute for content.
+Pre-login pages use Bootstrap's `.container`; post-login pages (and `.main-content`) use `.container-fluid`. Right sidebar stays expanded on large screens.
 
-After the user login, the page layout uses `.container-fluid`. Within `.main-content`, also use `.container-fluid` — otherwise the white space in left and right areas within main-content is too wide.
-
-If on large screen, keep right sidebar expanded.
-
-### Theme Standards
-
-One of the design characteristics is the use of high-contrast, bright colors paired with dark colors.
-The text showing each color's hexadecimal number is in the color (black or white)
-that passes the WebAIM 508 color contrast checker (WCAG AA level).
-
-**Color Series**
+**Color Series** — the lab's web standard. Each color's hex text is rendered black/white per WebAIM 508 (WCAG AA):
 
 | Name        | Hex       |
 |-------------|-----------|
@@ -185,38 +173,15 @@ that passes the WebAIM 508 color contrast checker (WCAG AA level).
 | Light gray  | `#D1D5D8` |
 | Dark gray   | `#626D72` |
 
-**Buttons**
+**Button size rule:** default Bootstrap size (no `btn-sm`) for primary/destructive/navigation buttons on headers and forms; `btn-sm` only for compact in-table/icon-only controls.
 
-Buttons are used when you want a user to take an action (submit, cancel, delete, add to cart) that will affect the front end or back end of the website. Buttons should not be used as links to direct users to other pages.
+**Button color rule:** primary actions (create, add, submit) use blue `#0079C2`; destructive actions (delete) use `btn-outline-danger`; navigation/secondary actions (cancel, back) use `btn-outline-secondary`. Do not use green `#7DA544` for navigation or secondary buttons.
 
-Avoid using multiple buttons on a page. Less popular or less important actions should be visually styled as links. On forms, best practices for user interface design advise that secondary actions, such as CANCEL or RESET, also be styled as links.
+**Corner rule:** square corners everywhere. Containers, cards, buttons, inputs, selects, tables, dropdowns, modals, alerts, tabs and images have no rounded corners. Only indicators stay rounded: badges and pills, avatars and icon tiles, step markers and dots, radio buttons and switches, spinners and diagram connection handles. One rule at the top of `pipes/home/static/css/base.css` enforces it site-wide (Bootstrap's `--bs-border-radius*` variables set to 0, plus `border-radius: 0 !important` on every element outside an exception list), so new CSS never needs `border-radius: 0`. A new indicator that should stay rounded joins that exception list, or uses `.rounded-pill`/`.rounded-circle`, or `.icon-tile` for a small rounded square behind an icon.
 
-For an effective call-to-action, use one to three words rather than a long descriptive phrase.
+**Confirm rule:** every confirmation is a centered Bootstrap modal (`modal-dialog-centered`) with a question, a short list of consequences, Cancel and the action button. Never use the browser's `confirm()`; form errors show inline under the field, not in an `alert()`.
 
-The green button is commonly used for calls to action. It is required for form submissions.
-The blue button is used for actions that are not form submissions.
-The white button is used for optional tasks such as the Share/Email links at the bottom of each page.
-The gray button is used for actions that are not form submissions.
-
-**Button size rule:** Never use `btn-sm` for primary, destructive, or navigation action buttons on page headers or forms. Use the default Bootstrap button size (`btn` without a size modifier) for all such buttons to ensure they are comfortably clickable. Reserve `btn-sm` only for compact in-table or inline icon-only controls where space is genuinely constrained.
-
-**Button color rule:** Primary actions (create, add, submit) use blue `#0079C2`. Destructive actions (delete) use `btn-outline-danger`. Navigation/secondary actions (cancel, back) use `btn-outline-secondary`. Do not use green `#7DA544` for navigation or secondary buttons.
-
-**Tables**
-
-Table with Basic Rows
-
-```html
-<table class="table k-table"><caption>Table Caption</caption>
- <thead><tr><th scope="col">#</th><th scope="col" data-role="resizable">First Name</th><th scope="col">Last Name</th><th scope="col">Username</th></tr></thead><tbody><tr><th scope="row">1</th><td>Mark</td><td>Otto</td><td>@mdo</td></tr><tr style=""><th scope="row">2</th><td>Jacob</td><td>Thornton</td><td>@jthorn</td></tr><tr><td class="subhead" colspan="4">Table Sub-Header</td></tr><tr style=""><th scope="row">3</th><td>Larry</td><td>the Bird</td><td>@lbird</td></tr><tr><th scope="row">4</th><td>Karen</td><td>Jones</td><td>@kjones</td></tr></tbody></table>
-```
-
-Table with Striped Rows
-
-```html
-<h2 class="padtop mb-4">Striped Rows</h2><div class="table-responsive padtop"><table class="table table-striped k-table"><caption>Table Caption</caption>
- <thead><tr><th scope="col">#</th><th scope="col" data-role="resizable" style="">First Name</th><th scope="col">Last Name</th><th scope="col">Username</th></tr></thead><tbody><tr style=""><th scope="row">1</th><td style="">Mark</td><td>Otto</td><td>@mdo</td></tr><tr style=""><th scope="row">2</th><td>Jacob</td><td>Thornton</td><td>@jthorn</td></tr><tr style=""><th scope="row">3</th><td>Larry</td><td style="">the Bird</td><td>@lbird</td></tr><tr><th scope="row">4</th><td>Karen</td><td style="">Jones</td><td>@kjones</td></tr></tbody></table>
-```
+Table markup conventions (`.k-table`, striped rows, etc.) follow existing templates — check those directly rather than this doc for exact markup.
 
 
 ## Command-line Interface (CLI)

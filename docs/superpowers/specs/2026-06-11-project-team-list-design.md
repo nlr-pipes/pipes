@@ -82,7 +82,7 @@ Build a `{team_pk: [model_entity, ...]}` map in Python before passing to the tem
 
 **Breadcrumb:**
 ```
-MySpace › Projects › Project(<project name>) › Teams
+MyProject › Projects › Project(<project name>) › Teams
 ```
 
 **Page structure:**

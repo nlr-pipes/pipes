@@ -19,6 +19,15 @@ class Entity(models.Model):
         related_name='+',
         verbose_name='Created By',
     )
+    updated_at = models.DateTimeField(verbose_name='Updated At', auto_now=True)
+    updated_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name='Updated By',
+    )
 
     class Meta:
         verbose_name = 'Entity'
@@ -61,6 +70,15 @@ class EntityVersion(models.Model):
         on_delete=models.SET_NULL,
         related_name='+',
         verbose_name='Created By',
+    )
+    updated_at = models.DateTimeField(verbose_name='Updated At', auto_now=True)
+    updated_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name='Updated By',
     )
 
     class Meta:
@@ -107,6 +125,15 @@ class EntityRelationship(models.Model):
         on_delete=models.SET_NULL,
         related_name='+',
         verbose_name='Created By',
+    )
+    updated_at = models.DateTimeField(verbose_name='Updated At', auto_now=True)
+    updated_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name='Updated By',
     )
 
     class Meta:

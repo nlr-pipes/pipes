@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% load static %}
+{% load pipes_tags %}
+
+{% block title %}{{ ds_meta.name|default:ds_entity.name }} — PIPES{% endblock %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
+      <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.project|default:"Projects" }}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_dataset_list' entity.pk %}">{{ kind_labels.dataset|default:"Datasets" }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ kind_labels_singular.dataset|default:"Dataset" }}[{{ ds_entity.pk }}]</li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "project-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid px-4 my-4">
+
+  <div class="d-flex justify-content-between align-items-start mb-4">
+    <div>
+      <h4 class="mb-1 fw-semibold">{{ kind_labels_singular.dataset|default:"Dataset" }}: {{ ds_meta.name|default:ds_entity.name }}</h4>
+      {% if ds_meta.description %}
+        <p class="text-muted small mb-0">{{ ds_meta.description }}</p>
+      {% endif %}
+    </div>
+    <div class="d-flex gap-2">
+      {% if is_contributor %}
+      <div class="dropdown">
+        <button class="btn btn-sm dropdown-toggle" style="background-color:#0079C2;color:#fff;"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-plus me-1"></i>{{ kind_labels.task|default:"Tasks" }}
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:200px;font-size:0.82rem;">
+          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Add {{ kind_labels.task|default:"Tasks" }}</h6></li>
+          <li><hr class="dropdown-divider my-1"></li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'myproject_config_record_create' %}?anchor={{ ds_entity.pk }}&kind=task">
+              <i class="fa-solid fa-file-code me-2 fa-sm" style="color:#0079C2;"></i>From Config
+            </a>
+          </li>
+        </ul>
+      </div>
+      {% endif %}
+    {% if is_admin %}
+      <div class="dropdown">
+        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
+        </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
+        <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
+        <li>
+          <a class="dropdown-item text-danger py-1" href="#"
+             data-bs-toggle="modal" data-bs-target="#deleteDatasetModal">
+            <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete {{ kind_labels_singular.dataset|default:"Dataset" }}
+          </a>
+        </li>
+      </ul>
+    </div>
+    <div class="modal fade" id="deleteDatasetModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h6 class="modal-title">
+              <i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i>Delete {{ kind_labels_singular.dataset|default:"Dataset" }}
+            </h6>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body small">
+            Are you sure you want to delete <strong>{{ ds_meta.name|default:ds_entity.name }}</strong>? This action cannot be undone.
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <form method="post" action="{% url 'project_dataset_delete' entity.pk run_entity.pk model_entity.pk model_run_entity.pk ds_entity.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-danger btn-sm">
+                <i class="fa-solid fa-trash me-1"></i>Delete
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+    </div>
+  </div>
+
+  <h6 class="fw-semibold text-uppercase text-muted small mb-3">
+    <i class="fa-solid fa-circle-info me-1" style="color:#0079C2;"></i>{{ kind_labels_singular.dataset|default:"Dataset" }} Details
+  </h6>
+  <div class="table-responsive mb-4">
+    <table class="table table-striped k-table" style="table-layout:fixed;width:100%;">
+      <colgroup><col style="width:18%"><col style="width:82%"></colgroup>
+      <tbody>
+        <tr><td class="text-muted">Name</td><td>{{ ds_meta.name|default:"—" }}</td></tr>
+        <tr><td class="text-muted">Display Name</td><td>{{ ds_meta.display_name|default:"—" }}</td></tr>
+        <tr><td class="text-muted">Version</td><td>{{ ds_meta.version|default:"—" }}</td></tr>
+        <tr><td class="text-muted">Format</td><td>{{ ds_meta.data_format|default:"—" }}</td></tr>
+        <tr><td class="text-muted">Description</td><td>{{ ds_meta.description|default:"—" }}</td></tr>
+        {% if ds_meta.registration_author %}
+        <tr>
+          <td class="text-muted">Author</td>
+          <td class="small">
+            {{ ds_meta.registration_author.first_name }} {{ ds_meta.registration_author.last_name }}
+            {% if ds_meta.registration_author.email %}<span class="text-muted ms-1">&lt;{{ ds_meta.registration_author.email }}&gt;</span>{% endif %}
+          </td>
+        </tr>
+        {% endif %}
+        {% if ds_meta.source_code %}
+        <tr>
+          <td class="text-muted">Source Code</td>
+          <td class="small">
+            {% if ds_meta.source_code.location %}<div>Location: <a href="{{ ds_meta.source_code.location }}" target="_blank" rel="noopener noreferrer">{{ ds_meta.source_code.location }}</a></div>{% endif %}
+            {% if ds_meta.source_code.branch %}<div>Branch: <code>{{ ds_meta.source_code.branch }}</code></div>{% endif %}
+            {% if ds_meta.source_code.tag %}<div>Tag: <code>{{ ds_meta.source_code.tag }}</code></div>{% endif %}
+          </td>
+        </tr>
+        {% endif %}
+        {% if ds_meta.location %}
+        <tr>
+          <td class="text-muted">Location</td>
+          <td class="small">
+            {% for k, v in ds_meta.location.items %}<div><span class="text-muted">{{ k|pretty_key }}:</span> {{ v|nested_value }}</div>{% endfor %}
+          </td>
+        </tr>
+        {% endif %}
+        {% if ds_meta.temporal_info %}
+        <tr>
+          <td class="text-muted">Temporal</td>
+          <td class="small">
+            {% if ds_meta.temporal_info.extent %}<div>Extent: {{ ds_meta.temporal_info.extent }}</div>{% endif %}
+            {% if ds_meta.temporal_info.fidelity %}<div>Resolution: {{ ds_meta.temporal_info.fidelity }}</div>{% endif %}
+          </td>
+        </tr>
+        {% endif %}
+        {% if ds_meta.spatial_info %}
+        <tr>
+          <td class="text-muted">Spatial</td>
+          <td class="small">
+            {% if ds_meta.spatial_info.extent %}<div>Extent: {{ ds_meta.spatial_info.extent }}</div>{% endif %}
+            {% if ds_meta.spatial_info.fidelity %}<div>Resolution: {{ ds_meta.spatial_info.fidelity }}</div>{% endif %}
+          </td>
+        </tr>
+        {% endif %}
+        {% if ds_meta.scenarios %}
+        <tr><td class="text-muted">Scenarios</td><td class="small">{{ ds_meta.scenarios|join:", " }}</td></tr>
+        {% endif %}
+        {% if ds_meta.weather_years %}
+        <tr><td class="text-muted">Weather Years</td><td class="small">{{ ds_meta.weather_years|join:", " }}</td></tr>
+        {% endif %}
+        {% if ds_meta.model_years %}
+        <tr><td class="text-muted">Model Years</td><td class="small">{{ ds_meta.model_years|join:", " }}</td></tr>
+        {% endif %}
+        {% if ds_meta.units %}
+        <tr><td class="text-muted">Units</td><td class="small">{{ ds_meta.units|join:", " }}</td></tr>
+        {% endif %}
+        {% if ds_meta.comments %}
+        <tr><td class="text-muted">Comments</td><td class="small">{{ ds_meta.comments }}</td></tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  <h6 class="fw-semibold text-uppercase text-muted small mb-2">
+    <i class="fa-solid fa-sitemap me-1" style="color:#0079C2;"></i>Context
+  </h6>
+  <div class="table-responsive mb-4">
+    <table class="table table-sm k-table" style="table-layout:fixed;width:100%;">
+      <colgroup><col style="width:20%"><col style="width:80%"></colgroup>
+      <tbody>
+        <tr>
+          <td class="text-muted">{{ kind_labels_singular.project_run|default:"Project Run" }}</td>
+          <td><a href="{% url 'project_run_detail' entity.pk run_entity.pk %}">{{ run_entity.current_version.metadata.name|default:run_entity.name }}</a></td>
+        </tr>
+        <tr>
+          <td class="text-muted">{{ kind_labels_singular.model|default:"Model" }}</td>
+          <td><a href="{% url 'project_model_detail' entity.pk model_entity.pk %}">{{ model_entity.current_version.metadata.name|default:model_entity.name }}</a></td>
+        </tr>
+        <tr>
+          <td class="text-muted">{{ kind_labels_singular.model_run|default:"Model Run" }}</td>
+          <td><a href="{% url 'project_model_run_detail' entity.pk model_entity.pk model_run_entity.pk %}">{{ model_run_entity.current_version.metadata.name|default:model_run_entity.name }}</a></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h6 class="fw-semibold text-uppercase text-muted small mb-2 mt-5">
+    <i class="fa-solid fa-list-ul me-1" style="color:#0079C2;"></i>{{ kind_labels.task|default:"Tasks" }}
+  </h6>
+  {% if tasks %}
+  <div class="table-responsive mb-2">
+    <table class="table table-sm k-table mb-0" style="table-layout:fixed;width:100%;">
+      <colgroup>
+        <col style="width:10%">
+        <col style="width:30%">
+        <col style="width:15%">
+        <col style="width:15%">
+        <col style="width:30%">
+      </colgroup>
+      <thead class="table-light">
+        <tr>
+          <th scope="col">Kind</th>
+          <th scope="col">Name</th>
+          <th scope="col">Label</th>
+          <th scope="col">Status</th>
+          <th scope="col">Created</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in tasks %}
+        <tr>
+          <td class="text-muted small">{{ kind_labels_singular.task|default:"Task" }}</td>
+          <td class="fw-medium text-truncate">
+            <a href="{% url 'project_task_detail' entity.pk t.entity.pk %}">{{ t.name }}</a>
+          </td>
+          <td class="text-muted small">{{ t.label|default:"—" }}</td>
+          <td class="small">
+            {% if t.status == "SUCCESS" %}
+              <span class="badge" style="background-color:#7DA544;">SUCCESS</span>
+            {% elif t.status == "RUNNING" %}
+              <span class="badge" style="background-color:#0079C2;">RUNNING</span>
+            {% elif t.status == "PENDING" %}
+              <span class="badge" style="background-color:#FFC423;color:#333;">PENDING</span>
+            {% elif t.status == "FAILURE" %}
+              <span class="badge" style="background-color:#dc3545;">FAILURE</span>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td class="text-muted small"><time data-localize="date" datetime="{{ t.entity.created_at|date:'c' }}">{{ t.entity.created_at|date:"Y-m-d" }}</time></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted small mb-4">No {{ kind_labels.task|default:"tasks" }} yet.</p>
+  {% endif %}
+
+</div>
+{% endblock %}

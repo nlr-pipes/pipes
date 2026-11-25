@@ -74,7 +74,7 @@ INSTALLED_APPS = [
     "pipes.domain",
     "pipes.family",
     "pipes.home",
-    "pipes.myspace",
+    "pipes.project",
 ]
 
 
@@ -296,7 +296,7 @@ LOGGING = {
 
 # Authentication settings
 LOGIN_URL = "/account/login/"
-LOGIN_REDIRECT_URL = "/myspace/"
+LOGIN_REDIRECT_URL = "/myproject/"
 LOGOUT_REDIRECT_URL = "/"
 
 
@@ -325,6 +325,7 @@ EMAIL_BACKEND = "django_ses.SESBackend"
 AWS_SES_REGION_NAME = os.environ.get("AWS_SES_REGION_NAME", "us-west-2")
 AWS_SES_REGION_ENDPOINT = f"email.{AWS_SES_REGION_NAME}.amazonaws.com"
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL")
+PIPES_TEAM_EMAIL = os.environ.get("PIPES_TEAM_EMAIL", "pipes@nlr.gov")
 
 # Django Channels — in-memory layer for dev; swap for Redis in production
 CHANNEL_LAYERS = {

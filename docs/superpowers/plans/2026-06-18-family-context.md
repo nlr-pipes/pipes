@@ -187,13 +187,13 @@ class SetFamilyViewTest(TestCase):
 
     def test_sets_valid_family_in_session(self):
         self.client.login(username='u1', password='pass')
-        self.client.post(self.url, {'family': 'ifac'}, HTTP_REFERER='/myspace/')
+        self.client.post(self.url, {'family': 'ifac'}, HTTP_REFERER='/myproject/')
         self.assertEqual(self.client.session['active_family'], 'ifac')
 
     def test_redirects_to_referer(self):
         self.client.login(username='u1', password='pass')
-        response = self.client.post(self.url, {'family': 'ifac'}, HTTP_REFERER='/myspace/projects/')
-        self.assertRedirects(response, '/myspace/projects/', fetch_redirect_response=False)
+        response = self.client.post(self.url, {'family': 'ifac'}, HTTP_REFERER='/myproject/projects/')
+        self.assertRedirects(response, '/myproject/projects/', fetch_redirect_response=False)
 
     def test_redirects_to_root_when_no_referer(self):
         self.client.login(username='u1', password='pass')
@@ -202,7 +202,7 @@ class SetFamilyViewTest(TestCase):
 
     def test_ignores_invalid_family_name(self):
         self.client.login(username='u1', password='pass')
-        self.client.post(self.url, {'family': 'nonexistent'}, HTTP_REFERER='/myspace/')
+        self.client.post(self.url, {'family': 'nonexistent'}, HTTP_REFERER='/myproject/')
         self.assertNotIn('active_family', self.client.session)
 
     def test_get_not_allowed(self):
@@ -290,7 +290,7 @@ urlpatterns = [
     path("documents/", include(wagtaildocs_urls)),
     # Custom paths
     path("", include("pipes.home.urls")),
-    path("", include("pipes.myspace.urls")),
+    path("", include("pipes.project.urls")),
     path("", include("pipes.access.urls")),
     path("", include("pipes.accounts.urls")),
     path("", include("pipes.catalog.urls")),
@@ -434,7 +434,7 @@ class ProjectListView(LoginRequiredMixin, ListView):
 Remove `kwargs={'family': 'default', 'kind': 'project'}` from the project_list path:
 
 ```python
-path("myspace/projects/",
+path("myproject/projects/",
      ProjectListView.as_view(), name="project_list"),
 ```
 

@@ -394,7 +394,7 @@ Replace the entire contents of `pipes/family/templates/project/project-timeline.
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
       <li class="breadcrumb-item"><a href="{{ list_url }}">{{ entity.kind|capfirst }}s</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project({{ entity.name }})</a></li>
       <li class="breadcrumb-item active" aria-current="page">Timeline</li>
@@ -530,7 +530,7 @@ git commit -m "feat: rewrite project-timeline.html with Frappe Gantt chart and m
 - ✅ Bar color CSS selectors `.gantt .bar-wrapper.gantt-bar-* .bar` (Task 2)
 - ✅ Milestones table: Date, Name, Description; past rows at opacity 0.5 (Task 2)
 - ✅ Empty state for chart and milestones (Task 2)
-- ✅ Breadcrumb: MySpace › Projects › Project(<name>) › Timeline (Task 2)
+- ✅ Breadcrumb: MyProject › Projects › Project(<name>) › Timeline (Task 2)
 - ✅ `{% block title %}Timeline — PIPES{% endblock %}` (Task 2)
 
 **Placeholder scan:** None found.

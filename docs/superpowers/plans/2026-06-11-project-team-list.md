@@ -326,10 +326,10 @@ from pipes.family.views import (
 )
 
 urlpatterns = [
-    path("myspace/projects/",
+    path("myproject/projects/",
          ProjectListView.as_view(), name="project_list",
          kwargs={'family': 'default', 'kind': 'project'}),
-    path("myspace/milestones/",
+    path("myproject/milestones/",
          ProjectMilestoneListView.as_view(), name="project_milestone_list"),
     path("project/<int:pk>/overview/",
          ProjectOverviewView.as_view(), name="project_overview"),
@@ -385,7 +385,7 @@ Create `pipes/family/templates/project/project-team-list.html`:
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'myspace' %}">MySpace</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_list' %}">Projects</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">Project({{ entity.current_version.metadata.name|default:entity.name }})</a></li>
       <li class="breadcrumb-item active" aria-current="page">Teams</li>
@@ -493,7 +493,7 @@ git commit -m "feat: add project team list template and fix sidebar Teams link"
 - ✅ `ProjectTeamListView` with RBAC min_level=1 (Task 2)
 - ✅ URL `project/<pk>/teams/` named `project_team_list` (Task 2)
 - ✅ Table columns: Name, Description, Affiliated Models (linked), # Members (Task 3)
-- ✅ Breadcrumb: `MySpace › Projects › Project(<name>) › Teams` (Task 3)
+- ✅ Breadcrumb: `MyProject › Projects › Project(<name>) › Teams` (Task 3)
 - ✅ Project name as context subtitle above table (Task 3)
 - ✅ Affiliated model links are `href="#"` placeholders (Task 3)
 - ✅ Empty state: "No teams yet." (Task 3)

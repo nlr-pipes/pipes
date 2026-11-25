@@ -10,10 +10,12 @@ from pipes.family.models import FamilyKind
 
 def _section_from_request(request):
     url_name = request.resolver_match.url_name if request.resolver_match else ''
-    if url_name.startswith('myspace_'):
-        return 'myspace'
-    if url_name.startswith('catalog_'):
-        return 'catalog'
+    if url_name.startswith('myproject_'):
+        return 'myproject'
+    if url_name.startswith('mycatalog_model_'):
+        return 'mycatalog_model'
+    if url_name.startswith('mycatalog_dataset_'):
+        return 'mycatalog_dataset'
     return ''
 
 
@@ -80,13 +82,12 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
     def get_queryset(self):
         user = self.request.user
         section = _section_from_request(self.request)
-        is_catalog = (section == 'catalog')
         ct_config = ContentType.objects.get_for_model(ConfigRecord)
 
         family = self.request.session.get('active_family', 'default')
 
         if user.is_superuser:
-            qs = ConfigRecord.objects.filter(is_catalog=is_catalog).distinct().order_by('-created_at')
+            qs = ConfigRecord.objects.filter(is_catalog=False).distinct().order_by('-created_at')
         else:
             urb_ids = UserResourceBinding.objects.filter(
                 user=user,
@@ -102,10 +103,10 @@ class ConfigRecordListView(LoginRequiredMixin, ListView):
             from django.db.models import Q as _Q
             qs = ConfigRecord.objects.filter(
                 _Q(pk__in=urb_ids) | _Q(pk__in=grb_ids),
-                is_catalog=is_catalog,
+                is_catalog=False,
             ).distinct().order_by('-created_at')
 
-        if section == 'myspace':
+        if section == 'myproject':
             qs = qs.filter(family=family)
 
         q = self.request.GET.get('q', '').strip()

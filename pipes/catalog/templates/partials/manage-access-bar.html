@@ -1,0 +1,40 @@
+{% comment %}
+  Collapsible access bar on the catalog Manage page: one line naming the
+  access groups bound to a section (or the catalog itself), opening in place
+  to the full roster from partials/curation-section-access.html (ADR 0022 §1).
+  Context: key (unique per bar), title, empty_text, optional intro and
+  readonly_note (shown only when the viewer is not an Admin),
+  plus everything curation-section-access.html takes, forwarded as-is.
+  The summary re-reads the group names after every HTMX swap inside the bar,
+  so attaching or detaching a group updates it without a reload.
+{% endcomment %}
+<div class="manage-access"
+     x-data="{
+       open: false,
+       names: null,
+       refresh() {
+         this.names = Array.from(this.$refs.body.querySelectorAll('.access-group-block h6'))
+           .map(function (h) { return h.textContent.trim(); });
+       }
+     }"
+     x-init="refresh()"
+     @htmx:after-settle="refresh()">
+  <button type="button" class="manage-access-toggle"
+          @click="open = !open" :aria-expanded="open ? 'true' : 'false'" aria-expanded="false"
+          aria-controls="manage-access-{{ key }}">
+    <i class="fa-solid fa-users fa-sm" style="color:#0079C2;" aria-hidden="true"></i>
+    <span class="manage-access-title">{{ title }}</span>
+    <span class="manage-access-summary{% if not group_bindings %} is-empty{% endif %}"
+          data-empty="{{ empty_text }}"
+          :class="names && !names.length && 'is-empty'"
+          x-text="names && names.length ? names.join(', ') : $el.dataset.empty">{% for binding in group_bindings %}{{ binding.group.name }}{% if not forloop.last %}, {% endif %}{% empty %}{{ empty_text }}{% endfor %}</span>
+    {% if is_admin %}<span class="manage-access-hint">Manage</span>{% endif %}
+    <i class="fa-solid fa-chevron-down fa-sm manage-access-chevron" aria-hidden="true"></i>
+  </button>
+  <div class="curation-section-access-wrap manage-access-body" id="manage-access-{{ key }}"
+       x-ref="body" x-show="open" style="display:none;">
+    {% if intro %}<p class="text-muted small mb-3">{{ intro }}</p>{% endif %}
+    {% include "partials/curation-section-access.html" with group_bindings=group_bindings user_groups=user_groups is_admin=is_admin collab_add_url=collab_add_url collab_create_url=collab_create_url roles=roles modal_key=modal_key notify_preview_url=notify_preview_url notify_send_url=notify_send_url notify_group_name=notify_group_name only %}
+    {% if readonly_note and not is_admin %}<p class="text-muted small mt-3 mb-0">{{ readonly_note }}</p>{% endif %}
+  </div>
+</div>

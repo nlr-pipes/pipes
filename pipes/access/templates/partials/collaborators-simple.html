@@ -1,0 +1,103 @@
+{# Original attach/detach-only Collaborators panel — callers that do not pass create_url_name (Entity/ConfigRecord, unchanged per ADR 0021). #}
+<div class="collaborators-panel">
+
+  {% if error %}
+  <div class="alert alert-danger py-2 px-3 small mb-3">{{ error }}</div>
+  {% endif %}
+
+  <h6 class="small fw-semibold text-uppercase text-muted mb-2">Collaborators</h6>
+  {% if collaborator_rows %}
+  {% regroup collaborator_rows by group as modal_collab_grouped %}
+  <div class="table-responsive mb-3">
+    <table class="table table-sm k-table mb-0" style="font-size:0.8rem;">
+      <thead>
+        <tr>
+          <th scope="col">Group</th>
+          <th scope="col">Name</th>
+          <th scope="col">Role</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for group_entry in modal_collab_grouped %}
+          {% for row in group_entry.list %}
+          <tr>
+            {% if forloop.first %}
+            <td rowspan="{{ group_entry.list|length }}" class="align-middle fw-medium" style="border-right:2px solid #dee2e6;">
+              {{ group_entry.grouper.name|default:"—" }}
+            </td>
+            {% endif %}
+            <td>
+              <div>{{ row.user.get_full_name|default:row.user.email }}</div>
+              <div class="text-muted" style="font-size:0.7rem;">{{ row.user.email }}</div>
+              <div class="text-muted" style="font-size:0.7rem;">Org: {{ row.user.profile.organization.name|default:"—" }}</div>
+            </td>
+            <td>
+              {% with rn=row.role.name %}
+              <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Owner' or rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">
+                {{ rn }}
+              </span>
+              {% endwith %}
+            </td>
+          </tr>
+          {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted small mb-3">No collaborators yet.</p>
+  {% endif %}
+
+  {% if is_admin %}
+  <hr class="my-5">
+
+  <h6 class="small fw-semibold text-uppercase text-muted mb-2">Add a Group</h6>
+  <form hx-post="{{ collab_add_url }}"
+        hx-target="closest .collaborators-panel"
+        hx-swap="outerHTML"
+        class="mb-3">
+    {% csrf_token %}
+    <select name="group_id" class="form-select form-select-sm mb-2" required>
+      <option value="" disabled selected>— Select group —</option>
+      {% for group in user_groups %}
+      <option value="{{ group.pk }}">{{ group.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn w-100" style="background-color:#0079C2;color:#fff;">
+      Grant Group Access
+    </button>
+  </form>
+
+  <h6 class="small fw-semibold text-uppercase text-muted mb-2">Groups with Access</h6>
+  {% if group_bindings %}
+  <ul class="list-unstyled mb-3">
+    {% for binding in group_bindings %}
+    <li class="d-flex justify-content-between align-items-center mb-1 small">
+      <span>{{ binding.group.name }}</span>
+      <span class="d-flex align-items-center gap-2">
+        <span class="badge rounded-pill text-bg-secondary" style="font-size:0.65rem;">
+          {{ binding.group.memberships.count }} member{{ binding.group.memberships.count|pluralize }}
+        </span>
+        <form hx-post="{{ binding.revoke_url }}"
+              hx-target="closest .collaborators-panel"
+              hx-swap="outerHTML">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-link btn-sm text-danger p-0" title="Revoke access">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </form>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-muted small mb-3">No groups.</p>
+  {% endif %}
+  {% endif %}
+
+  <hr class="my-5">
+  <a href="{% url 'access_group_list' %}" class="small text-muted">
+    <i class="fa-solid fa-arrow-right me-1"></i>Manage your groups
+  </a>
+
+</div>

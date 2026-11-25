@@ -18,7 +18,7 @@ class ConfigRecordAccessGroupRevokeView(LoginRequiredMixin, View):
 
     def post(self, request, pk, gid):
         record = get_object_or_404(ConfigRecord, pk=pk)
-        if not request.user.is_superuser and not user_has_role_on_object(request.user, record, min_level=4):
+        if not request.user.is_superuser and not user_has_role_on_object(request.user, record, min_level=5):
             return HttpResponseForbidden()
 
         ct = ContentType.objects.get_for_model(ConfigRecord)

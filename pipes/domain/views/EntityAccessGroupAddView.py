@@ -18,7 +18,7 @@ class EntityAccessGroupAddView(LoginRequiredMixin, View):
 
     def post(self, request, pk):
         entity = get_object_or_404(Entity, pk=pk)
-        if not user_has_role_on_object(request.user, entity, min_level=4):
+        if not user_has_role_on_object(request.user, entity, min_level=5):
             return HttpResponseForbidden()
 
         group_id = request.POST.get('group_id')

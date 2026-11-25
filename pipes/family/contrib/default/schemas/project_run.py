@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from pydantic import BaseModel, Field, field_validator
-from pipes.family.common.utils import parse_datetime
+from pipes.family.helpers.utils import parse_datetime
 from pipes.family.contrib.default.schemas.model import ModelTopology
 
 __all__ = ["ProjectRunSchema"]

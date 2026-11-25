@@ -4,6 +4,24 @@
   max-width: 1400px;
 }
 
+/* ─── Left sidebar overrides ───────────────────────────────── */
+/* Schema Reference entries can carry long names (e.g. full Pydantic model
+   paths/titles) that overflow the shared #left-sidebar's 160px label width
+   at the base 0.875rem font-size. Scoped to .docs-left-sidebar only, so
+   other pages sharing #left-sidebar (catalog, myproject) are unaffected. */
+#left-sidebar .docs-left-sidebar .nav-link,
+#left-sidebar .docs-left-sidebar .left-sidebar-section-title,
+.docs-inline-sidebar .docs-left-sidebar .nav-link,
+.docs-inline-sidebar .docs-left-sidebar .left-sidebar-section-title {
+  font-size: 0.8rem;
+}
+
+#left-sidebar .docs-left-sidebar .nav-label,
+.docs-inline-sidebar .docs-left-sidebar .nav-label {
+  max-width: 130px;
+  text-overflow: ellipsis;
+}
+
 /* ─── Page header ───────────────────────────────────────────── */
 
 .docs-page-header {
@@ -83,7 +101,6 @@
   background: #f3f4f6;
   color: #111827;
   border: 1px solid #e5e7eb;
-  border-radius: 3px;
   padding: 0.1em 0.35em;
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
@@ -114,7 +131,6 @@
   padding: 0.5rem 1rem;
   margin: 1rem 0;
   background: #f0f7ff;
-  border-radius: 0 4px 4px 0;
   color: #374151;
 }
 
@@ -173,7 +189,6 @@
 
 .docs-admin-panel {
   border: 1px dashed #cbd5e1;
-  border-radius: 6px;
   padding: 0.5rem 0.6rem 0.6rem;
   background: #f8fafc;
 }
@@ -199,7 +214,6 @@
   font-size: 0.8rem;
   color: #475569 !important;
   padding: 0.3rem 0.5rem !important;
-  border-radius: 4px !important;
 }
 
 .docs-admin-action:hover {
@@ -356,7 +370,6 @@
   font-size: 0.8em;
   background: #f3f4f6;
   border: 1px solid #e5e7eb;
-  border-radius: 3px;
   padding: 0.1em 0.3em;
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   color: #111827;
@@ -385,6 +398,5 @@
   padding: 0.35rem 0.75rem;
   margin: 0.75rem 0;
   background: #f0f7ff;
-  border-radius: 0 3px 3px 0;
   color: #374151;
 }

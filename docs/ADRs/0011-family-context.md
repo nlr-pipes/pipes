@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-06-18
-**Updated:** 2026-06-18, 2026-06-24
+**Updated:** 2026-06-18, 2026-06-24, 2026-11-06, 2026-11-24
 
 ---
 
@@ -21,6 +21,17 @@ Before this ADR, the active family was hardcoded as a URL kwarg (`kwargs={'famil
 The active family is stored in `request.session['active_family']` as the family `name` string (e.g. `'default'`). It defaults to `'default'` when unset.
 
 A dedicated endpoint `POST /set-family/` (view: `SetFamilyView`) accepts a `family` POST parameter, validates that the named `Family` exists in the database, saves it to the session, then redirects back to the referring page via `HTTP_REFERER` (falling back to `/`). This triggers a full page reload so the new family context takes effect immediately on the current page.
+
+### 1a. Section default family
+
+Each section landing page sets the active family when it is opened (`pipes/family/helpers/section_family.py:apply_section_family`):
+
+| Page | View | Family set on open |
+|---|---|---|
+| `/mycatalog/` | `MyCatalogView` | `ifac` (`CATALOG_DEFAULT_FAMILY`) |
+| `/myproject/` | `MyProjectView` | `default` (`PROJECT_DEFAULT_FAMILY`) |
+
+The default is applied on every GET of the landing page, before the view reads the session, so the page and its labels render in that family. Other pages in a section keep whatever family is active. The family selector still works on a landing page: `SetFamilyView` stores the path it redirects to in `session['family_switched_to']` (`mark_family_switched`), and the landing page skips its default when that stored path is its own, consuming the value. Opening the landing page again applies the default. Anonymous visitors are skipped, and a family that isn't registered leaves the session unchanged.
 
 ### 2. Context processor
 
@@ -41,10 +52,10 @@ The following views all read `self.request.session.get('active_family', 'default
 
 | View | Location | Filter applied to |
 |---|---|---|
-| `ProjectListView` | `pipes/myspace/views/` | `Entity` (family + kind='project') |
-| `ProjectMilestoneListView` | `pipes/myspace/views/` | `Entity` (family + kind='project') |
-| `MyspaceView` | `pipes/myspace/views/` | `Entity` (family + kind='project') |
-| `ConfigRecordListView` | `pipes/config/views/` | `ConfigRecord.family` (MySpace section only) |
+| `ProjectListView` | `pipes/project/views/` | `Entity` (family + kind='project') |
+| `ProjectMilestoneListView` | `pipes/project/views/` | `Entity` (family + kind='project') |
+| `MyProjectView` | `pipes/project/views/` | `Entity` (family + kind='project') |
+| `ConfigRecordListView` | `pipes/config/views/` | `ConfigRecord.family` (MyProject section only) |
 | `DiagramRecordListView` | `pipes/diagram/views/` | `DiagramRecord.family` |
 | `AccessRoleListView` | `pipes/access/views/` | `Entity` (family + kind='project') |
 
@@ -54,7 +65,7 @@ The `project_list` URL pattern carries no `family` kwarg; family is read from th
 
 The family selector is rendered in `base.html` inside the subnav `<nav>` bar, on the right side (`ms-auto`), visible on all authenticated pages.
 
-**Visual design:** Borderless, transparent button. Shows `fa-people-roof` icon, the active family's `display_name`, its `version` in muted text, and a `fa-chevron-down` caret. Expands to a Bootstrap dropdown on click.
+**Visual design:** Borderless, transparent button showing the active family's `display_name`, its `version` in muted text, and a caret. Expands to a Bootstrap dropdown on click.
 
 **Dropdown contents:**
 - Header: "FAMILY OPTIONS" (uppercase muted label, not clickable)
@@ -91,8 +102,9 @@ Registered in `pipes/family/urls.py`.
 ## Consequences
 
 - All authenticated pages automatically show the family selector without per-template changes.
-- Six views scope their queries to the active family: `ProjectListView`, `ProjectMilestoneListView`, `MyspaceView`, `ConfigRecordListView` (MySpace only), `DiagramRecordListView`, and `AccessRoleListView`.
-- UI labels (breadcrumbs, page headings, sidebar nav items, empty-state messages) use `kind_labels` and `kind_labels_singular` throughout: project listing, all project sub-pages (overview, runs, run detail, pipeline, timeline, teams, team detail, models, model detail, access groups, access roles), MySpace dashboard, catalog sidebar, and the global access roles page — switching family updates all labels without individual template changes.
+- Six views scope their queries to the active family: `ProjectListView`, `ProjectMilestoneListView`, `MyProjectView`, `ConfigRecordListView` (MyProject only), `DiagramRecordListView`, and `AccessRoleListView`.
+- UI labels (breadcrumbs, page headings, sidebar nav items, empty-state messages) use `kind_labels` and `kind_labels_singular` throughout: project listing, all project sub-pages (overview, runs, run detail, pipeline, timeline, teams, team detail, models, model detail, access groups, access roles), MyProject dashboard, catalog sidebar, and the global access roles page — switching family updates all labels without individual template changes.
 - The active family persists for the duration of the browser session (Django's default session backend).
 - Adding a new contrib family (via `sync_families`) makes it immediately available in the selector without code changes.
 - Family is not per-device persistent — it resets to `default` on new sessions. Per-user DB persistence is deferred.
+- Opening My Catalog always switches to IFAC and opening My Project always switches to Default, so a family chosen in one section does not carry over when the user enters the other section through its landing page.

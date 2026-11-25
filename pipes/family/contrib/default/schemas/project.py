@@ -4,7 +4,7 @@ from typing import List, Any
 from pydantic import BaseModel, Field, field_validator
 
 from pipes.family.common.schemas import Person
-from pipes.family.common.utils import parse_datetime
+from pipes.family.helpers.utils import parse_datetime
 
 __all__ = ["ProjectSchema"]
 

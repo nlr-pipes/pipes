@@ -1,7 +1,7 @@
 # ADR 0010 — Project Run Viewer
 
 **Date:** 2026-06-15
-**Updated:** 2026-06-16, 2026-06-17, 2026-06-24, 2026-10-07
+**Updated:** 2026-06-16, 2026-06-17, 2026-06-24, 2026-10-07, 2026-11-06
 **Status:** Accepted
 
 ---
@@ -157,7 +157,7 @@ created or edited via the diagram UI (read-only in Phase 1).
 
 **URL:** `GET /project/<project_pk>/runs/<run_pk>/`
 **URL name:** `project_run_detail`
-**View:** `pipes.myspace.views.ProjectRunDetailView`
+**View:** `pipes.project.views.ProjectRunDetailView`
 **Template:** `project/project-run-detail.html`
 
 The view extends `LoginRequiredMixin, TemplateView`:
@@ -189,7 +189,7 @@ The template mirrors `project-pipeline.html` exactly in layout:
 
 Left sidebar: `project-left-sidebar.html`. Project Run link wired to `project_run_list`;
 active on both `project_run_list` and `project_run_detail`.
-Breadcrumb: MySpace → Projects → Project(name) → Project Run(run_name).
+Breadcrumb: MyProject → Projects → Project(name) → Project Run(run_name).
 
 On page load the attribute panel shows the project run's own metadata fields (passed from
 the Django view via `json_script` and `data-run-name`). Clicking a model node replaces the
@@ -200,7 +200,7 @@ panel with that model's metadata. Clicking the canvas background restores the ru
 
 ### 5. Project Run APIs
 
-Both APIs live in `pipes/myspace/apis/`, consistent with the pipeline API placement.
+Both APIs live in `pipes/project/apis/`, consistent with the pipeline API placement.
 
 #### `ProjectRunLoadAPI` — `GET /api/projectrun/<run_pk>/`
 

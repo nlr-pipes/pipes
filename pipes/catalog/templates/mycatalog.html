@@ -1,0 +1,329 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Catalog | PIPES{% endblock title %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "catalog-left-sidebar.html" %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid">
+
+    {# Hero #}
+    <div class="catalog-hero m-3">
+      <div class="hero-content">
+        <h1 class="hero-title">Catalog</h1>
+        <div class="catalog-feature-tags">
+          <span class="catalog-feature-tag catalog-feature-tag-private"><i class="fa-solid fa-lock"></i>Private</span>
+          <span class="catalog-feature-tag catalog-feature-tag-public"><i class="fa-solid fa-globe"></i>Public</span>
+        </div>
+        <p class="hero-subtitle">A shared registry of published models and datasets available across projects and teams.</p>
+      </div>
+      <div class="hero-right">
+        <div class="hero-stats">
+          <div class="catalog-stat-card">
+            <div class="catalog-stat-icon icon-models">
+              <i class="fa-solid fa-cube"></i>
+            </div>
+            <div>
+              <div class="catalog-stat-value">{{ total_models }}</div>
+              <div class="catalog-stat-label">{{ kind_labels.catalog_model|default:"Models" }}</div>
+            </div>
+          </div>
+          <div class="catalog-stat-card">
+            <div class="catalog-stat-icon icon-datasets">
+              <i class="fa-solid fa-database"></i>
+            </div>
+            <div>
+              <div class="catalog-stat-value">{{ total_datasets }}</div>
+              <div class="catalog-stat-label">{{ kind_labels.catalog_dataset|default:"Datasets" }}</div>
+            </div>
+          </div>
+          <div class="catalog-stat-card">
+            <div class="catalog-stat-icon icon-total">
+              <i class="fa-solid fa-layer-group"></i>
+            </div>
+            <div>
+              <div class="catalog-stat-value">{{ total_entries }}</div>
+              <div class="catalog-stat-label">Total Entries</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# Workflow overview #}
+    <section class="my-5 m-3">
+      <div class="mb-4">
+        <h2 class="catalog-section-title">
+          <i class="fa-solid fa-diagram-project"></i>
+          <span>Workflow</span>
+        </h2>
+        <p class="text-muted">How a submission moves from draft config to a published, curated catalog entry.</p>
+      </div>
+
+      <div class="catalog-workflow-row">
+
+        <div class="catalog-workflow-phase-card">
+          <div class="catalog-workflow-phase-label">
+            <i class="fa-solid fa-file-pen"></i>
+            Config
+          </div>
+          <ul class="catalog-workflow-phase-steps">
+            <li><span class="catalog-workflow-step-dot"></span>Draft</li>
+            <li><span class="catalog-workflow-step-dot"></span>Validate</li>
+            <li><span class="catalog-workflow-step-dot"></span>Submit</li>
+          </ul>
+        </div>
+
+        <i class="fa-solid fa-angles-right catalog-workflow-connector"></i>
+
+        <div class="catalog-workflow-phase-card">
+          <div class="catalog-workflow-phase-label">
+            <i class="fa-solid fa-boxes-stacked"></i>
+            Inventory
+          </div>
+          <ul class="catalog-workflow-phase-steps">
+            <li><span class="catalog-workflow-step-dot"></span>View</li>
+            <li><span class="catalog-workflow-step-dot"></span>Edit</li>
+            <li><span class="catalog-workflow-step-dot catalog-workflow-step-dot-public"></span>Publish</li>
+          </ul>
+        </div>
+
+        <i class="fa-solid fa-angles-right catalog-workflow-connector"></i>
+
+        <div class="catalog-workflow-phase-card catalog-workflow-phase-card-wide">
+          <div class="catalog-workflow-phase-label">
+            <i class="fa-solid fa-layer-group"></i>
+            Catalog
+          </div>
+          <div class="catalog-workflow-phase-columns">
+            <ul class="catalog-workflow-phase-steps">
+              <li><span class="catalog-workflow-step-dot"></span>Uncurated</li>
+              <li><span class="catalog-workflow-step-dot catalog-workflow-step-dot-public"></span>In Curation</li>
+              <li><span class="catalog-workflow-step-dot catalog-workflow-step-dot-public"></span>Curated</li>
+            </ul>
+            <div class="catalog-workflow-phase-divider"></div>
+            <ul class="catalog-workflow-phase-steps">
+              <li class="catalog-workflow-phase-column-caption">Public Catalog</li>
+              <li><span class="catalog-workflow-step-dot catalog-workflow-step-dot-public"></span>Approved Public</li>
+            </ul>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    {# Recent entries #}
+    <section class="my-5 m-3">
+      <div class="mb-4">
+        <h2 class="catalog-section-title">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span>Recent Activities</span>
+        </h2>
+        <p class="text-muted">The latest catalog models and datasets published by your team.</p>
+      </div>
+
+      <div class="row g-4">
+
+        {# Catalog Models panel #}
+        <div class="col-lg-6">
+          <div class="card h-100 shadow-sm border-0">
+            <div class="card-header bg-white border-bottom border-2">
+              <div class="d-flex justify-content-between align-items-center">
+                <h3 class="h5 mb-0">
+                  <i class="fa-solid fa-cube text-primary"></i>
+                  Recent {{ kind_labels.catalog_model|default:"Models" }}
+                </h3>
+                <a href="{% url 'mycatalog_model_list' %}" class="btn btn-sm btn-outline-primary">
+                  View all <i class="fa-solid fa-arrow-right"></i>
+                </a>
+              </div>
+            </div>
+            <div class="card-body">
+              {% if recent_catalog_models %}
+                <div class="catalog-entry-list">
+                  {% for entry in recent_catalog_models %}
+                    <div class="catalog-entry-item">
+                      <div class="catalog-entry-avatar avatar-model">
+                        <i class="fa-solid fa-cube"></i>
+                      </div>
+                      <div class="flex-grow-1">
+                        <div class="d-flex align-items-center gap-2">
+                          <a href="{% url 'mycatalog_model_detail' entry.pk %}" class="catalog-entry-name text-decoration-none">
+                            {{ entry.display_name }}
+                          </a>
+                        </div>
+                        <div class="catalog-entry-meta d-flex gap-3 mt-1">
+                          {% if entry.live_metadata.type %}
+                            <span>
+                              <i class="fa-solid fa-tag"></i>
+                              {{ entry.live_metadata.type }}
+                            </span>
+                          {% endif %}
+                          <span>
+                            <i class="fa-regular fa-clock"></i>
+                            {{ entry.created_at|timesince }} ago
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <div class="text-center py-5">
+                  <i class="fa-solid fa-cube text-muted" style="font-size:4rem;"></i>
+                  <p class="fw-semibold mt-3 mb-1">No catalog {{ kind_labels.catalog_model|default:"models" }} published yet</p>
+                  <p class="text-muted mb-0">Publish a {{ kind_labels_singular.catalog_model|default:"model" }} to see it here</p>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        {# Catalog Datasets panel #}
+        <div class="col-lg-6">
+          <div class="card h-100 shadow-sm border-0">
+            <div class="card-header bg-white border-bottom border-2">
+              <div class="d-flex justify-content-between align-items-center">
+                <h3 class="h5 mb-0">
+                  <i class="fa-solid fa-database" style="color:#7DA544;"></i>
+                  Recent {{ kind_labels.catalog_dataset|default:"Datasets" }}
+                </h3>
+                <a href="{% url 'mycatalog_dataset_list' %}" class="btn btn-sm btn-outline-primary">
+                  View all <i class="fa-solid fa-arrow-right"></i>
+                </a>
+              </div>
+            </div>
+            <div class="card-body">
+              {% if recent_catalog_datasets %}
+                <div class="catalog-entry-list">
+                  {% for entry in recent_catalog_datasets %}
+                    <div class="catalog-entry-item">
+                      <div class="catalog-entry-avatar avatar-dataset">
+                        <i class="fa-solid fa-database"></i>
+                      </div>
+                      <div class="flex-grow-1">
+                        <div class="d-flex align-items-center gap-2">
+                          <a href="{% url 'mycatalog_dataset_detail' entry.pk %}" class="catalog-entry-name text-decoration-none">
+                            {{ entry.display_name }}
+                          </a>
+                        </div>
+                        <div class="catalog-entry-meta d-flex gap-3 mt-1">
+                          {% if entry.live_metadata.version %}
+                            <span>
+                              <i class="fa-solid fa-code-branch"></i>
+                              v{{ entry.live_metadata.version }}
+                            </span>
+                          {% endif %}
+                          {% if entry.live_metadata.data_format %}
+                            <span>
+                              <i class="fa-solid fa-file"></i>
+                              {{ entry.live_metadata.data_format }}
+                            </span>
+                          {% endif %}
+                          <span>
+                            <i class="fa-regular fa-clock"></i>
+                            {{ entry.created_at|timesince }} ago
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <div class="text-center py-5">
+                  <i class="fa-solid fa-database text-muted" style="font-size:4rem;"></i>
+                  <p class="fw-semibold mt-3 mb-1">No catalog {{ kind_labels.catalog_dataset|default:"datasets" }} published yet</p>
+                  <p class="text-muted mb-0">Publish a {{ kind_labels_singular.catalog_dataset|default:"dataset" }} to see it here</p>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    {# Add Catalog Entry #}
+    <section class="my-5 m-3">
+      <div class="mb-4">
+        <h2 class="catalog-section-title">
+          <i class="fa-solid fa-circle-plus"></i>
+          <span>Add Catalog Entry</span>
+        </h2>
+        <p class="text-muted">Submit a catalog {{ kind_labels_singular.catalog_model|default:"model" }} or {{ kind_labels_singular.catalog_dataset|default:"dataset" }} directly from a config file.</p>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="card h-100 shadow-sm border-0">
+            <div class="card-body p-4">
+              <a href="{% url 'mycatalog_model_config_record_create' %}?kind=catalog_model" class="text-decoration-none">
+                <div class="catalog-option-icon mb-4">
+                  <i class="fa-solid fa-cube"></i>
+                </div>
+              </a>
+              <h3 class="h4 mb-3">
+                <a href="{% url 'mycatalog_model_config_record_create' %}?kind=catalog_model" class="text-decoration-none text-dark">
+                  {{ kind_labels.catalog_model|default:"Models" }} from Config
+                </a>
+              </h3>
+              <p class="text-muted mb-4">
+                Define one or more catalog {{ kind_labels.catalog_model|default:"models" }} in a TOML, JSON, or YAML config file and submit them directly to the catalog.
+              </p>
+              <div class="pt-3 border-top">
+                <a href="{% url 'mycatalog_model_config_record_create' %}?kind=catalog_model" class="catalog-action-link text-primary fw-semibold text-decoration-none">
+                  <i class="fa-solid fa-upload"></i>
+                  Add Catalog {{ kind_labels_singular.catalog_model|default:"Model" }}
+                  <i class="fa-solid fa-arrow-right"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card h-100 shadow-sm border-0">
+            <div class="card-body p-4">
+              <a href="{% url 'mycatalog_dataset_config_record_create' %}?kind=catalog_dataset" class="text-decoration-none">
+                <div class="catalog-option-icon catalog-option-icon-dataset mb-4">
+                  <i class="fa-solid fa-database"></i>
+                </div>
+              </a>
+              <h3 class="h4 mb-3">
+                <a href="{% url 'mycatalog_dataset_config_record_create' %}?kind=catalog_dataset" class="text-decoration-none text-dark">
+                  {{ kind_labels.catalog_dataset|default:"Datasets" }} from Config
+                </a>
+              </h3>
+              <p class="text-muted mb-4">
+                Define one or more catalog {{ kind_labels.catalog_dataset|default:"datasets" }} in a TOML, JSON, or YAML config file and submit them directly to the catalog.
+              </p>
+              <div class="pt-3 border-top">
+                <a href="{% url 'mycatalog_dataset_config_record_create' %}?kind=catalog_dataset" class="catalog-action-link text-primary fw-semibold text-decoration-none">
+                  <i class="fa-solid fa-upload"></i>
+                  Add Catalog {{ kind_labels_singular.catalog_dataset|default:"Dataset" }}
+                  <i class="fa-solid fa-arrow-right"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+</div>
+{% endblock content %}
