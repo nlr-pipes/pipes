@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
@@ -10,7 +11,7 @@ from pipes.catalog.helpers.notify import resolve_curator_notifications, section_
 
 
 class CatalogGroupNotifyCuratorsPreviewView(LoginRequiredMixin, View):
-    """Admin-only preview of the per-CatalogGroup "Send curators
+    """Admin-only preview of the per-CatalogGroup "Send curation
     reminder email" action on the catalog Manage page (ADR 0024 §6) — returns
     this group's recipient emails and distinct pending-item count, without
     sending anything, so the confirmation modal can show a summary first."""
@@ -34,6 +35,8 @@ class CatalogGroupNotifyCuratorsPreviewView(LoginRequiredMixin, View):
 
         return JsonResponse({
             'recipients': len(notifications),
+            # Blind-copied on every reminder (helpers/notify.py:send_notification_email).
+            'bcc_email': settings.PIPES_TEAM_EMAIL or '',
             'recipient_emails': [n.user.email for n in notifications],
             'items': len(distinct_item_ids),
             'section_items': section_qualifying_count(catalog_group.catalog, catalog_group),

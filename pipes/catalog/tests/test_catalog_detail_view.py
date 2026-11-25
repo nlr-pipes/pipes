@@ -183,7 +183,7 @@ class AccessAndTierTests(ManageBase):
         self.assertNotIn('Detach group', member_html)
         self.assertNotIn('Create &amp; Attach', member_html)
         self.assertNotIn('catalogAccessModal', admin_html)
-        self.assertIn('Send curators reminder email', admin_html)
+        self.assertIn('Send curation reminder email', admin_html)
 
     def test_viewing_page_provisions_nothing(self):
         make_group(self.catalog, 'Group X')

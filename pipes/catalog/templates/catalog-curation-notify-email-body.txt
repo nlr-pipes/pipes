@@ -1,14 +1,15 @@
 {% autoescape off %}Hello,
 
 The following items in the "{{ catalog.name }}" catalog need your attention as a curator.
-
 {% for section in sections %}
 {{ section.label }}
 {% for item in section.items %}
-- {{ item.name }} [{{ item.kind_label }}] — status: {{ item.status_label }}
-{% if item.update_available %}  Update available to pull in.
-{% endif %}  Open: {{ item.url }}
-{% endfor %}
-{% endfor %}
+- {{ item.name }} [{{ item.kind_label }}]
+  Status: {{ item.status_label }}{% if item.update_available %}
+  Update available to pull in.{% endif %}
+  Open: {{ item.url }}
+{% endfor %}{% endfor %}
+This reminder was sent by {{ sender_name }}. You receive it because you hold the Curator role on these sections of the catalog.
 
-— PIPES{% endautoescape %}
+— PIPES
+{% endautoescape %}

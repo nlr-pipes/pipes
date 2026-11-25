@@ -1,7 +1,6 @@
 /* Hero Section */
 .myproject-hero {
     background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-    border-radius: 6px;
     padding: 2.5rem 3rem;
     margin-bottom: 2.5rem;
     border: 1px solid #dee2e6;
@@ -39,7 +38,6 @@
 .stat-card {
     background: white;
     border: 1px solid #dee2e6;
-    border-radius: 12px;
     padding: 1.25rem 1.5rem;
     display: flex;
     align-items: center;
@@ -111,7 +109,6 @@
     align-items: center;
     gap: 1rem;
     padding: 1rem;
-    border-radius: 8px;
     background: #f9fafb;
     cursor: pointer;
 }
@@ -153,7 +150,6 @@
     align-items: center;
     gap: 1rem;
     padding: 1rem;
-    border-radius: 8px;
     border-left: 3px solid #7DA544;
     background: #f9fafb;
     cursor: pointer;

@@ -170,7 +170,20 @@ class SendNotificationEmailTest(TestCase):
             self._request(), self.catalog, self._notification(reason='master_changed'))
         self.assertIn('Update available to pull in.', mail.outbox[0].body)
 
-    @patch('pipes.catalog.helpers.notify.send_mail', side_effect=Exception('smtp down'))
+    def test_subject_and_team_bcc(self):
+        send_notification_email(self._request(), self.catalog, self._notification())
+        sent = mail.outbox[0]
+        self.assertEqual(sent.subject, '[PIPES] Curation reminder: Test Catalog')
+        self.assertEqual(sent.bcc, ['pipes@nlr.gov'])
+        self.assertIn('Status: Curation Required', sent.body)
+
+    def test_curated_item_with_pending_update_shows_both_statuses(self):
+        item = make_catalog_item(self.catalog, make_master('Updating'), status='in_curation',
+                                 live={'name': 'Updating'}, pending={'name': 'Updating'})
+        send_notification_email(self._request(), self.catalog, self._notification(item=item))
+        self.assertIn('Status: Version Curated, pending update: In Curation', mail.outbox[0].body)
+
+    @patch('pipes.catalog.helpers.notify.EmailMessage.send', side_effect=Exception('smtp down'))
     def test_send_failure_returns_false_not_raises(self, _mock):
         self.assertFalse(send_notification_email(self._request(), self.catalog, self._notification()))
 
@@ -281,3 +294,17 @@ class CatalogUngroupedNotifyCuratorsViewTest(NotifyViewsBase):
         self.client.force_login(self.other)
         resp = self.client.post(reverse('catalog_ungrouped_notify_curators_send', args=[self.catalog.pk]))
         self.assertEqual(resp.status_code, 403)
+
+
+class InactiveCuratorTest(TestCase):
+    def test_deactivated_curator_is_not_emailed(self):
+        make_roles()
+        catalog = make_catalog('Cat')
+        pending(catalog, 'waiting')
+        active, inactive = make_user('active'), make_user('inactive')
+        bind(active, catalog, 'Curator')
+        bind(inactive, catalog, 'Curator')
+        inactive.is_active = False
+        inactive.save()
+        emails = [n.user.email for n in resolve_curator_notifications(catalog)]
+        self.assertEqual(emails, ['active@example.com'])

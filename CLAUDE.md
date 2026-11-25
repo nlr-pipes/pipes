@@ -96,14 +96,14 @@ pipes/
 │   │   └── static/css/         # domain.css
 │   ├── family/                 # Family + FamilyKind DB models; family contrib packages; SetFamilyView
 │   │   ├── common/             # Shared base schemas and validators (schemas.py, validators.py, policies.py)
-│   │   ├── helpers/            # utils.py, metadata_display.py, metadata_form.py, schema_introspection.py, schema_collections.py — see §8
+│   │   ├── helpers/            # utils.py, metadata_display.py, metadata_form.py, schema_introspection.py, schema_collections.py, section_family.py — see §8
 │   │   ├── contrib/
 │   ├── registry.json       # single registry listing ALL families as a JSON array
 │   │   │   ├── default/        # PIPES built-in family: schemas/, validators/
 │   │   │   └── ifac/           # IFAC contrib family: schemas/, validators/, collection_views.py
 │   │   ├── management/commands/  # sync_families
 │   │   ├── templates/partials/ # partial templates
-│   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_default_validator.py, test_ifac_collection_views.py, test_ifac_example_dataset_schema.py, test_schema_collections.py, test_set_family_view.py, test_sync_families.py
+│   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_default_validator.py, test_ifac_collection_views.py, test_ifac_example_dataset_schema.py, test_schema_collections.py, test_section_family.py, test_set_family_view.py, test_sync_families.py
 │   │   ├── views/              # SetFamilyView only
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind), get_collection_view_extractor(family, view_name)
 │   ├── home/                   # Landing/home page; HomeView, PlatformTermsView, AssistantTermsView, PublicationDisclaimerView
@@ -150,7 +150,7 @@ Django + PostgreSQL backend with three client interfaces: REST API (DRF + drf-sp
 
 - **Auth:** `pipes/accounts` — Django or AWS Cognito backend, selected via `PIPES_AUTH_BACKEND` env var.
 - **AuthZ:** RBAC — four roles (Viewer/Contributor/Editor/Admin) assigned via `GroupMembership`; access scoped through `GroupResourceBinding`. Most deletes require Admin (level 4); task deletes require Editor (level 3).
-- **Frontend:** Django templates extend `base.html` (three-column layout). Alpine.js for inline reactivity; HTMX for partial updates. Three Webpack bundles: diagram editor, project pipeline viewer, project-run pipeline viewer.
+- **Frontend:** Django templates extend `base.html` (three-column layout). Alpine.js for inline reactivity; HTMX for partial updates. Three Webpack bundles: diagram editor, project pipeline viewer, project-run pipeline viewer. Square corners site-wide (only badges, avatars, icon tiles and small indicators stay rounded) and every confirmation is a centered modal; see the style conventions in the architecture doc.
 - **REST API:** all endpoints under `/api/`; API views in `pipes/<app>/apis/`; web views in `pipes/<app>/views/`.
 - **CMS Docs:** Wagtail served at `/docs/` — four page types (`HomeDoc`, `FullDoc`, `SideDoc`, `SchemaDoc`).
 - **CLI:** `nlr-pipes` package, entry point `pipes`, authenticates via API token.

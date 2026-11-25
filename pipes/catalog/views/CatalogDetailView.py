@@ -13,6 +13,7 @@ from pipes.catalog.helpers.utils import (
     build_catalog_record_info,
     get_visible_catalogs,
     item_sort_key,
+    section_notify_context,
     user_can_curate,
     user_can_curate_any_scope,
     user_can_curate_group,
@@ -236,12 +237,7 @@ class CatalogDetailView(LoginRequiredMixin, View):
                     invite_update_url_name='catalog_group_access_group_invite_update',
                 )
                 gw['access']['is_admin'] = is_admin
-                gw['access']['notify_preview_url'] = reverse(
-                    'catalog_group_notify_curators_preview', args=[catalog.pk, group.pk]
-                )
-                gw['access']['notify_send_url'] = reverse(
-                    'catalog_group_notify_curators_send', args=[catalog.pk, group.pk]
-                )
+                gw['access'].update(section_notify_context(catalog, group))
             groups_with_items.append(gw)
 
         ungrouped_can_curate = is_catalog_wide_curator or user_can_curate_ungrouped(user, catalog)
@@ -356,12 +352,7 @@ class CatalogDetailView(LoginRequiredMixin, View):
                 url_pk_override=catalog.pk,
             )
             ctx['ungrouped_access']['is_admin'] = is_admin
-            ctx['ungrouped_access']['notify_preview_url'] = reverse(
-                'catalog_ungrouped_notify_curators_preview', args=[catalog.pk]
-            )
-            ctx['ungrouped_access']['notify_send_url'] = reverse(
-                'catalog_ungrouped_notify_curators_send', args=[catalog.pk]
-            )
+            ctx['ungrouped_access'].update(section_notify_context(catalog))
 
         ctx.update(collaborators_context(
             request, catalog,

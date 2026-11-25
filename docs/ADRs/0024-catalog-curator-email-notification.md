@@ -1,7 +1,7 @@
 # ADR 0024 — Catalog Curator Email Notification
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-09, 2026-11-09, 2026-11-22, 2026-11-23
+**Updated:** 2026-11-02, 2026-11-09, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24
 **Status:** Accepted
 
 ---
@@ -16,7 +16,7 @@ curators spread across several `CatalogGroup` sections and the Ungrouped section
 Admin has no way to nudge a specific section's curators without emailing every curator in
 the catalog.
 
-This ADR adds a "Send curators reminder email" action **per section** (each
+This ADR adds a "Send curation reminder email" action **per section** (each
 `CatalogGroup` and the Ungrouped Items section) on the Manage page that resolves that
 section's own curators and their outstanding items and sends each one a personalized
 email — scoped strictly to that one section, never catalog-wide (§6).
@@ -48,13 +48,14 @@ A user who qualifies through more than one scope (e.g. a catalog-wide Curator wh
 a `CatalogGroup`-scoped Curator) receives exactly **one** consolidated, deduplicated
 email — `resolve_curator_notifications` merges all three scopes per user (`_add()`'s
 per-user `seen` set keyed by item id) rather than sending multiple emails or letting a
-duplicate item appear twice within one email. A recipient with zero qualifying items, or a
-blank email address, is excluded entirely — nothing is sent and they are not counted.
+duplicate item appear twice within one email. A recipient with zero qualifying items, a
+blank email address, or a deactivated account (`User.is_active=False`) is excluded
+entirely — nothing is sent and they are not counted.
 
 Passing `scope` (a specific `CatalogGroup` or `CatalogUngroupedScope` instance) restricts
 resolution to that one section only: only curators bound **directly** to that resource
 (never catalog-wide curators) and only that section's own qualifying items are resolved —
-the per-section "Send curators reminder email" button (§6) always uses this form, so
+the per-section "Send curation reminder email" button (§6) always uses this form, so
 a group's notify action can never reach curators or items outside that group, and never
 implicitly notifies a catalog-wide curator either.
 
@@ -68,13 +69,14 @@ is no automatic email.
 
 ### 3. Preview before send; recipient emails listed, distinct-item count shown
 
-Each section's "Send curators reminder email" button first calls that section's own
+Each section's "Send curation reminder email" button first calls that section's own
 preview view (`CatalogGroupNotifyCuratorsPreviewView`/`CatalogUngroupedNotifyCuratorsPreviewView`,
 `POST /catalogs/<pk>/groups/<cgid>/notify-curators/preview/` /
 `POST /catalogs/<pk>/ungrouped/notify-curators/preview/`,
 `catalog_group_notify_curators_preview` / `catalog_ungrouped_notify_curators_preview`) to
 return that section's resolved recipient emails and distinct pending-item count
-(`{'recipients': int, 'recipient_emails': [str, ...], 'items': int, 'section_items': int}`)
+(`{'recipients': int, 'bcc_email': str, 'recipient_emails': [str, ...], 'items': int, 'section_items': int}`,
+where `bcc_email` is `settings.PIPES_TEAM_EMAIL`, blind-copied on every reminder, §4)
 without sending anything. The `items` count is the number of **distinct** items across all of that
 section's recipients (`{ni.item.pk for n in notifications for ni in n.items}`), not recipients × items.
 `section_items` (`helpers/notify.py:section_qualifying_count`) is the number of qualifying items
@@ -104,7 +106,12 @@ outside the section they intended to nudge.
 
 `send_notification_email(request, catalog, notification)` renders
 `catalog-curation-notify-email-subject.txt` and `catalog-curation-notify-email-body.txt`
-(plain text, not HTML) and sends via `django.core.mail.send_mail`. Both templates wrap
+(plain text, not HTML) and sends one `EmailMessage` per recipient: `to` is the curator's
+email, `bcc` is `settings.PIPES_TEAM_EMAIL` (env `PIPES_TEAM_EMAIL`, default
+`pipes@nlr.gov`, the same address the public-approval email blind-copies; left out when
+empty), and the sender is `DEFAULT_FROM_EMAIL`. The team therefore gets one copy per curator
+emailed. The subject is `[PIPES] Curation reminder: <catalog name>`, collapsed to one line
+so a newline in a catalog name can never break the header. Both templates wrap
 their content in `{% autoescape off %}...{% endautoescape %}` — Django's `render_to_string`
 autoescapes by default, which is correct for HTML output but wrong for a plain-text email
 body (an item or catalog name containing `&`, `<`, `>`, `"`, or `'` must render literally,
@@ -115,27 +122,33 @@ Items") and ordered deterministically: `CatalogGroup`s first, in the catalog's o
 order (`order`, `name` — the same ordering `CatalogDetailView` uses for the page itself),
 then "Ungrouped Items" always last. Items within a section are sorted alphabetically by
 display name, resolved from the copy a curator sees (pending, else live): `metadata.display_name` → `metadata.name` → `entity.name`. Each item line includes its
-kind label (`get_kind_label`), current status label, an "Update available to pull in" line when the master changed, and an absolute URL
-(`request.build_absolute_uri`) to its item page (`mycatalog_model_detail` / `mycatalog_dataset_detail`).
+kind label (`get_kind_label`), a `Status:` line as the Manage page shows it (`display_status`,
+plus ", pending update: <status>" when a curated version has an update under review, ADR 0029
+§2), an "Update available to pull in" line when the master changed, and an absolute URL
+(`request.build_absolute_uri`, `https` in production through `SECURE_PROXY_SSL_HEADER`) to its
+item page (`mycatalog_model_detail` / `mycatalog_dataset_detail`). The body closes with who
+sent the reminder (the Admin's full name, else email) and why the recipient got it (they
+hold the Curator role on these sections), then "— PIPES".
 
 `send_notification_email`'s try/except wraps the entire function body — context building
 (`get_kind_label`, `reverse`, `build_absolute_uri`), both template renders, and
-`send_mail` itself — not just the `send_mail` call. Any unexpected failure anywhere in this
+the send itself — not just the send call. Any unexpected failure anywhere in this
 function is caught, logged, and returns `False` rather than propagating and corrupting the
 send view's success count; a single recipient's failure must never abort notifying the
 rest of the catalog's curators.
 
 ### 5. Frontend: preview-then-confirm, CSRF via the DOM not the cookie
 
-`pipes/catalog/static/js/notify-curators.js` drives every "Send curators reminder
+`pipes/catalog/static/js/notify-curators.js` drives every "Send curation reminder
 email" button on `catalog-detail.html` (one per `CatalogGroup` plus Ungrouped
 Items) through a single shared modal (`#notifyGroupCuratorsModal`), using event
 delegation on `.notify-group-curators-btn` rather than one listener per button: click a
 section's button → fetch that button's own `data-preview-url` → show the confirmation
-modal (titled "Send curators reminder email — <name>"), body built from `recipient_emails`,
+modal (titled "Send curation reminder email — <name>"), body built from `recipient_emails`,
 `items` and `section_items`: with recipients, "This emails a reminder to the curators of
 '<name>' about N item(s) waiting for curation:" followed by a bullet list of addresses, then
-"Each email lists the items and links straight to them."; with no recipients but
+"Each email lists the items and links straight to them.", plus "The PIPES team (<bcc_email>)
+gets a blind copy of each." when `bcc_email` is set; with no recipients but
 `section_items > 0`, a statement that N item(s) need curation but no member of the section's
 access groups has the Curator role (Send Reminder disabled); with neither, "Nothing in '<name>'
 needs curation right now" (Send Reminder disabled). Each value is HTML-escaped via a throwaway
@@ -155,18 +168,27 @@ visible to JavaScript there; the token must come from a form field instead. The 
 value is used both for the preview fetch's `X-CSRFToken` header and for the
 dynamically-built send `<form>`'s hidden `csrfmiddlewaretoken` input.
 
-The preview fetch checks `response.ok` and falls back to a user-facing `alert()` on
-failure rather than failing silently, and the Confirm button disables itself as the first
+The preview fetch checks `response.ok` and, on failure, opens the modal with an inline
+error ("Could not load the reminder preview.") and Send Reminder disabled, rather than
+failing silently or using a browser `alert()`, and the Confirm button disables itself as the first
 action in its click handler to prevent a double-click from submitting the send form twice
 (and sending duplicate emails).
 
 ### 6. Button placement: inside each section, never catalog-wide
 
 Each `CatalogGroup`'s card in the "Grouped Items" section, and the "Ungrouped Items" card,
-render their own "Send curators reminder email" button (admin-only,
+render their own "Send curation reminder email" button (admin-only,
 `.notify-group-curators-btn`, `data-preview-url`/`data-send-url`/`data-group-name`
 pointing at that section's own URLs) directly below that section's collaborator/access
 panel. There is no catalog-wide notify button anywhere on the page.
+
+The button's context comes from one helper, `pipes/catalog/helpers/utils.py:section_notify_context(catalog, catalog_group=None)`
+(preview URL, send URL, section name). `CatalogDetailView` uses it for the full page, and the
+HTMX re-renders of a section's access panel use it too
+(`render_catalog_group_collaborators` with the inline template, and
+`render_catalog_ungrouped_collaborators`, both passing it as `render_collaborators_partial`'s
+`extra_context`). So creating, attaching or detaching an access group, editing its members or
+sending invitations keeps the button in the panel without a page reload.
 
 ---
 

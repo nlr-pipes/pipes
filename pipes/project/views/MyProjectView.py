@@ -10,11 +10,17 @@ from django.views.generic import TemplateView
 from pipes.access.models import GroupResourceBinding, UserResourceBinding
 from pipes.docs.models import SideDoc
 from pipes.domain.models import Entity
+from pipes.family.helpers.section_family import PROJECT_DEFAULT_FAMILY, apply_section_family
 
 
 class MyProjectView(LoginRequiredMixin, TemplateView):
     template_name = "myproject.html"
     doc_page_slug = "myproject"
+
+    def get(self, request, *args, **kwargs):
+        # Opening My Project makes Default the active family (ADR 0011).
+        apply_section_family(request, PROJECT_DEFAULT_FAMILY)
+        return super().get(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

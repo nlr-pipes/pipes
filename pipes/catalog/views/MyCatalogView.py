@@ -1,6 +1,7 @@
 from django.views.generic import TemplateView
 
 from pipes.catalog.helpers.visibility import live_items
+from pipes.family.helpers.section_family import CATALOG_DEFAULT_FAMILY, apply_section_family
 
 
 def _with_display_names(items):
@@ -15,8 +16,13 @@ def _with_display_names(items):
 
 
 class MyCatalogView(TemplateView):
-    """Landing page. Counts and recents come from live copies only (ADR 0029 §10)."""
+    """Landing page. Counts and recents come from live copies only (ADR 0029 §10).
+    Opening it makes IFAC the active family (ADR 0011)."""
     template_name = "mycatalog.html"
+
+    def get(self, request, *args, **kwargs):
+        apply_section_family(request, CATALOG_DEFAULT_FAMILY)
+        return super().get(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

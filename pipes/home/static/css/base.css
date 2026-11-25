@@ -1,3 +1,36 @@
+/* Square corners site-wide. Containers, cards, buttons, inputs, tables, dropdowns,
+   modals, alerts and images have no rounded corners. Rounded shapes are kept
+   only for indicators: badges and pills, avatars and icon tiles, step markers
+   and dots, radio buttons and switches, spinners, diagram connection handles.
+   An element that should stay rounded joins the exception list below (or uses
+   .rounded-pill / .rounded-circle); nothing else needs its own border-radius. */
+:root {
+  --bs-border-radius: 0;
+  --bs-border-radius-sm: 0;
+  --bs-border-radius-lg: 0;
+  --bs-border-radius-xl: 0;
+  --bs-border-radius-xxl: 0;
+}
+.badge { --bs-badge-border-radius: 0.375rem; }
+/* A small rounded square behind an icon; beats .rounded, which is 0 here. */
+.icon-tile { border-radius: 0.5rem !important; }
+*:not(:is(
+  .badge, .badge-pill, .rounded-pill, .rounded-circle,
+  .k-status-badge, .curation-step-state, .curation-step-marker,
+  .catalog-feature-tag, .catalog-filter-chip, .catalog-visibility-pill,
+  .catalog-visibility-status, .catalog-public-badge, .catalog-type-badge,
+  .catalog-item-version-name, .schema-badge-required, .schema-badge-optional,
+  .schema-default-value,
+  .icon-tile, .catalog-stat-icon, .catalog-entry-avatar, .catalog-option-icon,
+  .catalog-card-avatar, .catalog-list-panel-icon, .stat-icon, .project-avatar,
+  .option-icon, .docs-page-icon, .comment-avatar, .assistant-msg-icon,
+  .assistant-dot, .catalog-workflow-step-dot, .milestone-marker,
+  .react-flow__handle, .spinner-border, .spinner-grow,
+  [type="radio"], .form-switch .form-check-input
+)) {
+  border-radius: 0 !important;
+}
+
 html {
   overflow-y: scroll;
   overflow-x: hidden;
@@ -186,7 +219,6 @@ header .rounded.logo-img {
 /* Sub-navigation link hover effects */
 .sub-nav-link {
   transition: all 0.2s ease;
-  border-radius: 4px;
 }
 
 .sub-nav-link:hover {
@@ -467,7 +499,6 @@ footer.gov-site-footer hr {
   justify-content: center;
   width: 2.5rem;
   height: 100%;
-  border-radius: 0;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
@@ -558,7 +589,6 @@ footer.gov-site-footer hr {
   align-items: center;
   padding: 0.5rem 0.75rem;
   color: #333;
-  border-radius: 0;
   white-space: nowrap;
   overflow: hidden;
   transition: background-color 0.2s ease;
@@ -668,7 +698,6 @@ footer.gov-site-footer hr {
   justify-content: center;
   width: 2.5rem;
   height: 100%;
-  border-radius: 0;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
@@ -726,7 +755,6 @@ footer.gov-site-footer hr {
   color: #6c757d;
   cursor: pointer;
   padding: 5px 10px;
-  border-radius: 4px;
   transition: right 0.3s ease-in-out, transform 0.3s ease-in-out, background-color 0.2s ease, color 0.2s ease;
   z-index: 10;
 }

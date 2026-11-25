@@ -1,7 +1,7 @@
 # ADR 0029 — Per-Catalog Item Versioning and a Visible Curation Workflow
 
 **Date:** 2026-11-20
-**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×6)
+**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7)
 **Status:** Accepted. This ADR supersedes the parts of ADRs 0012, 0016, 0019, 0020, 0023, 0024,
 0025, 0026 and 0028 listed in §14. Those ADRs describe the current system or point here.
 
@@ -333,9 +333,9 @@ the right column's card headers, so it lines up with "Your access" on the same r
 gap separates it from the header above. When only the pending copy exists, its label joins
 that bar as "Metadata – Pending version (under review, not visible to viewers)" with no second
 heading above the form.
-The whole page is flat and square: every card has a light 1px border and no shadow, and no
-container, card, input or button has rounded corners (status pills, radio buttons and the round
-step markers stay round). The name and description are in the page header and aren't repeated above the curated
+The whole page is flat: every card has a light 1px border and no shadow. Corners are square,
+as on every page (the site-wide rule in `pipes/home/static/css/base.css`; status pills, radio
+buttons and the round step markers stay round). The name and description are in the page header and aren't repeated above the curated
 metadata; the pending version shows its own name and description only when a curated version
 also exists. The
 right column holds, top to bottom, Your access, the Curation card (Progress and History tabs)

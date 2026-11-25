@@ -380,6 +380,7 @@ def render_collaborators_partial(
     create_url_name=None, member_add_url_name=None, member_remove_url_name=None, member_role_update_url_name=None,
     invite_create_url_name=None, invite_send_url_name=None, invite_revoke_url_name=None, invite_update_url_name=None,
     is_admin_override=None, url_pk_override=None, template_name='partials/collaborators.html',
+    extra_context=None,
 ):
     """Render the collaborators panel partial (HTMX POST response).
 
@@ -390,7 +391,9 @@ def render_collaborators_partial(
     `collaborators_context` unchanged — see its docstring. `template_name` defaults to
     the modal-shaped `partials/collaborators.html` — every existing caller keeps its
     current behavior unchanged; pass `'partials/curation-section-access.html'` to render
-    the catalog Manage page's inline (no-modal) shape instead.
+    the catalog Manage page's inline (no-modal) shape instead. `extra_context` is merged
+    into the template context last, for controls only some callers render (the catalog
+    Manage page's per-section reminder-email button).
     """
     import json as _json
     ctx = collaborators_context(
@@ -414,6 +417,8 @@ def render_collaborators_partial(
     # template echo an error back into the still-open modal via an out-of-band swap,
     # rather than only updating the hidden panel behind it.
     ctx['modal_source'] = request.POST.get('_modal_source')
+    if extra_context:
+        ctx.update(extra_context)
     response = render(request, template_name, ctx)
     if not error:
         response['HX-Trigger'] = _json.dumps({'collaboratorGranted': True})

@@ -547,6 +547,10 @@ class CatalogGroupCollaboratorCreateViewInlineRenderingTest(TestCase):
         # use the same "Attach Existing Group" copy.
         self.assertIn('createGroupModal-', content)
         self.assertIn('attachGroupModal-', content)
+        # The re-rendered panel keeps the section's reminder-email button.
+        self.assertIn('Send curation reminder email', content)
+        self.assertIn(reverse('catalog_group_notify_curators_preview',
+                              args=[self.catalog.pk, self.catalog_group.pk]), content)
 
     def test_no_render_marker_renders_modal_shape_not_inline_shape(self):
         self.client.force_login(self.user)

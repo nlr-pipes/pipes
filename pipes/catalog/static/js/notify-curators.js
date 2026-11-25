@@ -1,4 +1,4 @@
-// Per-section "Send curators reminder email" buttons on the catalog
+// Per-section "Send curation reminder email" buttons on the catalog
 // Manage page (pipes/catalog/templates/catalog-detail.html, one per
 // CatalogGroup plus Ungrouped Items, ADR 0024 §6). Clicking a button
 // previews the send (recipient emails for that section only) via a fetch
@@ -40,7 +40,7 @@
 
       pendingBtn = btn;
       const groupName = btn.dataset.groupName;
-      titleEl.textContent = `Send curators reminder email — ${groupName}`;
+      titleEl.textContent = `Send curation reminder email — ${groupName}`;
 
       fetch(btn.dataset.previewUrl, {
         method: 'POST',
@@ -79,7 +79,7 @@
             summaryEl.innerHTML = `
               <p>This emails a reminder to the curators of "${name}" about ${plural(items, 'item')} waiting for curation:</p>
               <ul class="mb-3">${emailItems}</ul>
-              <p class="mb-0">Each email lists the items and links straight to them.</p>
+              <p class="mb-0">Each email lists the items and links straight to them.${data.bcc_email ? ` The PIPES team (${escapeHtml(data.bcc_email)}) gets a blind copy of each.` : ''}</p>
             `;
             confirmBtn.disabled = false;
           }
@@ -87,7 +87,10 @@
           modal.show();
         })
         .catch(function () {
-          alert('Could not load notification preview. Please try again.');
+          // Shown in the modal itself, never in a browser alert().
+          summaryEl.innerHTML = '<div class="alert alert-danger small mb-0" role="alert">Could not load the reminder preview. Close this and try again.</div>';
+          confirmBtn.disabled = true;
+          modal.show();
         });
     });
 

@@ -10,7 +10,7 @@ from pipes.catalog.helpers.notify import resolve_curator_notifications, send_not
 
 
 class CatalogGroupNotifyCuratorsSendView(LoginRequiredMixin, View):
-    """Admin-only per-CatalogGroup "Send curators reminder email" action
+    """Admin-only per-CatalogGroup "Send curation reminder email" action
     on the catalog Manage page (ADR 0024 §6) — emails only this group's own
     curators about this group's own outstanding items, then redirects back
     to the Manage page with a success/warning banner."""

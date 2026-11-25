@@ -14,7 +14,8 @@ from dataclasses import dataclass, field
 
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
-from django.core.mail import send_mail
+from django.conf import settings
+from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
 from django.urls import reverse
 
@@ -57,8 +58,9 @@ def _curators_for_resource(resource):
     group_ids = GroupResourceBinding.objects.filter(
         content_type=ct, object_id=resource.pk
     ).values_list('group_id', flat=True)
+    # A deactivated account is never emailed.
     memberships = GroupMembership.objects.filter(
-        group_id__in=group_ids, role__name='Curator'
+        group_id__in=group_ids, role__name='Curator', user__is_active=True,
     ).select_related('user')
     seen = {}
     for m in memberships:
@@ -161,6 +163,22 @@ def _item_display_name(item: CatalogItem) -> str:
     return metadata.get('display_name') or metadata.get('name') or item.entity.name
 
 
+def _status_text(item: CatalogItem) -> str:
+    """Status as the Manage page shows it (ADR 0029 §2): the status viewers
+    see, plus the status of an update under review on a curated version."""
+    text = CatalogItemStatus(item.display_status).label
+    if item.pending_update_status:
+        text += f', pending update: {CatalogItemStatus(item.pending_update_status).label}'
+    return text
+
+
+def _sender_name(request) -> str:
+    user = getattr(request, 'user', None)
+    if user is None or not user.is_authenticated:
+        return 'a catalog Admin'
+    return ' '.join((user.get_full_name() or user.email).split())
+
+
 def _build_sections_context(request, catalog: Catalog, notification: CuratorNotification) -> list[dict]:
     """Group `notification.items` by section label, ordering sections by the
     catalog's own `CatalogGroup` order (`order`, `name`) with "Ungrouped
@@ -177,7 +195,7 @@ def _build_sections_context(request, catalog: Catalog, notification: CuratorNoti
         section['items'].append({
             'name': _item_display_name(item),
             'kind_label': get_kind_label(entity.family, entity.kind),
-            'status_label': CatalogItemStatus(item.status).label,
+            'status_label': _status_text(item),
             'update_available': notify_item.reason == 'master_changed',
             'url': request.build_absolute_uri(reverse(url_name, kwargs={'pk': item.pk})),
         })
@@ -205,17 +223,21 @@ def _build_sections_context(request, catalog: Catalog, notification: CuratorNoti
 def send_notification_email(request, catalog: Catalog, notification: CuratorNotification) -> bool:
     """Render and send one curator notification email. Returns True on
     success, False on any exception anywhere in this function — context
-    building, template rendering, or send_mail itself (caught and logged,
+    building, template rendering, or the send itself (caught and logged,
     never raised) — a single recipient's delivery failure must not abort
     notifying the rest of the catalog's curators."""
     try:
         context = {
             'catalog': catalog,
             'sections': _build_sections_context(request, catalog, notification),
+            'sender_name': _sender_name(request),
         }
-        subject = render_to_string('catalog-curation-notify-email-subject.txt', context).strip()
+        # One line: a newline in a header would make the send fail.
+        subject = ' '.join(render_to_string('catalog-curation-notify-email-subject.txt', context).split())
         body = render_to_string('catalog-curation-notify-email-body.txt', context)
-        send_mail(subject, body, None, [notification.user.email])
+        # The PIPES team is BCC'd on every reminder, as on the public-approval email.
+        bcc = [settings.PIPES_TEAM_EMAIL] if settings.PIPES_TEAM_EMAIL else []
+        EmailMessage(subject, body, None, [notification.user.email], bcc=bcc).send()
         return True
     except Exception:
         logger.exception(

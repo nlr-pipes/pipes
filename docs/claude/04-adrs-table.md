@@ -14,7 +14,7 @@ This table is an index, not a summary — read the linked ADR for details before
 | 0008 | `docs/ADRs/0008-validator-design.md` | Validator design — `DefaultValidator` orchestrator + per-kind sub-validators, two-layer (Pydantic + domain rule) validation |
 | 0009 | `docs/ADRs/0009-pipeline-viewer.md` | Pipeline viewer — canonical `DiagramRecord` per project/project_run, elkjs layout, per-kind ReactFlow nodes |
 | 0010 | `docs/ADRs/0010-project-run-viewer.md` | Project run viewer — `ModelHandoff`/`ModelTopology` schemas, handoff edges, shared `src/common/` viewer components |
-| 0011 | `docs/ADRs/0011-family-context.md` | Session-backed active family + `active_family_context` processor driving family-aware UI labels app-wide |
+| 0011 | `docs/ADRs/0011-family-context.md` | Session-backed active family + `active_family_context` processor driving family-aware UI labels app-wide; My Catalog opens on IFAC, My Project on Default |
 | 0012 | `docs/ADRs/0012-catalog-design.md` | Catalog design — `Catalog`/`CatalogGroup`/`CatalogItem`, visibility (public/private), RBAC targets |
 | 0013 | `docs/ADRs/0013-docs-design.md` | Docs system — Wagtail page types, schema auto-discovery, `ViewSideDocBinding` |
 | 0014 | `docs/ADRs/0014-s3-media-storage.md` | S3 media storage in production; local dev keeps `FileSystemStorage` |
@@ -27,7 +27,7 @@ This table is an index, not a summary — read the linked ADR for details before
 | 0021 | `docs/ADRs/0021-unified-collaborator-management.md` | Curator becomes a plain role+binding check (no dedicated groups); unified Collaborators panel for Catalog/CatalogGroup |
 | 0022 | `docs/ADRs/0022-catalog-curation-page-inline-access.md` | Catalog Manage page's per-section curation roster moves inline; reinstates an "ungrouped items" curator scope as `CatalogUngroupedScope` |
 | 0023 | `docs/ADRs/0023-public-approval-status.md` | `CatalogItem.approved_public` (per catalog item, applies to the live copy) — requires Version Curated + Publication Disclaimer agreement; confirmation email on approval |
-| 0024 | `docs/ADRs/0024-catalog-curator-email-notification.md` | Per-section "Send curators reminder email" action (one per CatalogGroup/Ungrouped), never catalog-wide |
+| 0024 | `docs/ADRs/0024-catalog-curator-email-notification.md` | Per-section "Send curation reminder email" action (one per CatalogGroup/Ungrouped), never catalog-wide |
 | 0025 | `docs/ADRs/0025-anonymous-public-catalog-access.md` | Anonymous visitors can browse public catalogs and view live, approved-for-public items |
 | 0026 | `docs/ADRs/0026-catalog-config-inventory-merge.md` | Catalog model/dataset list pages combine Configs-in-Flight + Inventory sections; `catalog_config_record_*` list route replaced by per-kind config create/update/delete routes; idempotent resubmit |
 | 0027 | `docs/ADRs/0027-access-invitation.md` | `AccessInvitation` model — invite a user by email to an `AccessGroup` (or, superuser-only, with no group) before they have a PIPES account; resolves into `GroupMembership`(s) on registration across both auth backends |

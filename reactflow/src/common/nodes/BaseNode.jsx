@@ -32,7 +32,7 @@ export default function BaseNode({ data, selected, color, icon, label }) {
       height: NODE_SIZE,
       background: '#fff',
       border: highlight.border || `1.5px solid ${selected ? '#0079C2' : '#dee2e6'}`,
-      borderRadius: 6,
+      borderRadius: 0,
       boxShadow: highlight.boxShadow || (selected ? '0 0 0 2px rgba(0,121,194,0.25)' : '0 1px 3px rgba(0,0,0,0.10)'),
       display: 'flex',
       flexDirection: 'column',

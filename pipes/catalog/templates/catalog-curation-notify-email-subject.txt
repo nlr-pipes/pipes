@@ -1,1 +1,1 @@
-{% autoescape off %}[PIPES] Curation needed: {{ catalog.name }}{% endautoescape %}
+{% autoescape off %}[PIPES] Curation reminder: {{ catalog.name }}{% endautoescape %}

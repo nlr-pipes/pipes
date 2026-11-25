@@ -177,6 +177,10 @@ Pre-login pages use Bootstrap's `.container`; post-login pages (and `.main-conte
 
 **Button color rule:** primary actions (create, add, submit) use blue `#0079C2`; destructive actions (delete) use `btn-outline-danger`; navigation/secondary actions (cancel, back) use `btn-outline-secondary`. Do not use green `#7DA544` for navigation or secondary buttons.
 
+**Corner rule:** square corners everywhere. Containers, cards, buttons, inputs, selects, tables, dropdowns, modals, alerts, tabs and images have no rounded corners. Only indicators stay rounded: badges and pills, avatars and icon tiles, step markers and dots, radio buttons and switches, spinners and diagram connection handles. One rule at the top of `pipes/home/static/css/base.css` enforces it site-wide (Bootstrap's `--bs-border-radius*` variables set to 0, plus `border-radius: 0 !important` on every element outside an exception list), so new CSS never needs `border-radius: 0`. A new indicator that should stay rounded joins that exception list, or uses `.rounded-pill`/`.rounded-circle`, or `.icon-tile` for a small rounded square behind an icon.
+
+**Confirm rule:** every confirmation is a centered Bootstrap modal (`modal-dialog-centered`) with a question, a short list of consequences, Cancel and the action button. Never use the browser's `confirm()`; form errors show inline under the field, not in an `alert()`.
+
 Table markup conventions (`.k-table`, striped rows, etc.) follow existing templates — check those directly rather than this doc for exact markup.
 
 

@@ -1,5 +1,6 @@
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
+from django.urls import reverse
 
 from pipes.catalog.models import Catalog, CatalogGroup
 
@@ -163,6 +164,29 @@ def render_catalog_collaborators(request, catalog, error=None, template_name=Non
     )
 
 
+INLINE_ACCESS_TEMPLATE = 'partials/curation-section-access.html'
+
+
+def section_notify_context(catalog, catalog_group=None):
+    """The per-section "Send curation reminder email" button's context (ADR 0024):
+    preview/send URLs and the section name, for one CatalogGroup or, with
+    `catalog_group=None`, the Ungrouped Items section. CatalogDetailView and the
+    HTMX re-renders of a section's access panel both use it, so the button stays
+    after every change to the panel."""
+    if catalog_group is None:
+        return {
+            'notify_preview_url': reverse('catalog_ungrouped_notify_curators_preview', args=[catalog.pk]),
+            'notify_send_url': reverse('catalog_ungrouped_notify_curators_send', args=[catalog.pk]),
+            'notify_group_name': 'Ungrouped Items',
+        }
+    args = [catalog.pk, catalog_group.pk]
+    return {
+        'notify_preview_url': reverse('catalog_group_notify_curators_preview', args=args),
+        'notify_send_url': reverse('catalog_group_notify_curators_send', args=args),
+        'notify_group_name': catalog_group.name,
+    }
+
+
 def render_catalog_ungrouped_collaborators(request, catalog, error=None):
     """Re-render a Catalog's Ungrouped-scope Collaborators panel. Lazily
     get-or-creates the CatalogUngroupedScope row — called only from mutating
@@ -193,7 +217,8 @@ def render_catalog_ungrouped_collaborators(request, catalog, error=None):
         invite_update_url_name='catalog_ungrouped_access_group_invite_update',
         is_admin_override=is_admin,
         url_pk_override=catalog.pk,
-        template_name='partials/curation-section-access.html',
+        template_name=INLINE_ACCESS_TEMPLATE,
+        extra_context=section_notify_context(catalog),
     )
 
 
@@ -226,6 +251,8 @@ def render_catalog_group_collaborators(request, catalog_group, error=None, templ
     }
     if template_name:
         kwargs['template_name'] = template_name
+    if template_name == INLINE_ACCESS_TEMPLATE:
+        kwargs['extra_context'] = section_notify_context(catalog, catalog_group)
     return render_collaborators_partial(
         request, catalog_group, 'catalog_group_access_group_add', 'catalog_group_access_group_revoke',
         **kwargs,
