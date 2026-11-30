@@ -1,4 +1,6 @@
 # Multi-stage build for smaller final image
+ARG DOCKERHUB_REGISTRY=docker.io
+ARG BASE_IMAGE_TAG=3.14-slim
 FROM ghcr.io/astral-sh/uv:python3.14-trixie-slim AS builder
 
 # Set environment variables for build stage
@@ -15,7 +17,7 @@ RUN uv venv .venv \
     && uv cache clean
 
 # Runtime stage - minimal runtime image
-FROM python:3.14-slim AS runtime
+FROM ${DOCKERHUB_REGISTRY}/library/python:${BASE_IMAGE_TAG} AS runtime
 
 # Set runtime environment variables
 ENV LC_ALL=C.UTF-8 \
