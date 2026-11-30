@@ -120,7 +120,7 @@ The following libraries are vendored and loaded globally in `base.html`:
 
 **Alpine.js** is the preferred approach for adding reactive behavior (toggling, form state, conditional rendering) directly inside Django templates without writing a separate JS bundle. Use `x-data`, `x-show`, `x-on`, etc. inline on HTML elements.
 
-**htmx** can be used to swap HTML fragments returned by Django views, enabling dynamic updates without a full page reload.
+**htmx** can be used to swap HTML fragments returned by Django views, enabling dynamic updates without a full page reload. When a request uses `hx-select`, only the selected element is inserted and the rest of the response is discarded, so every control inside a swapped element must target something that is inside that element or already on the page (for example a Bootstrap modal rendered once, outside the swap, and filled in from the clicked button). A `data-bs-target` pointing at a modal that exists only in the discarded part of the response makes Bootstrap throw `Cannot read properties of undefined (reading 'backdrop')`; see the access bars in ADR 0022.
 
 **CSRF tokens.** Production sets `CSRF_COOKIE_HTTPONLY = True`, so JavaScript cannot read the `csrftoken` cookie; `base.js` only adds an `X-CSRFToken` header to htmx requests when the cookie happens to be readable (local development), so it must never be what a request relies on. Every state-changing request carries its token from the page itself:
 - A `<form>` (including `hx-post` forms) contains `{% csrf_token %}`.

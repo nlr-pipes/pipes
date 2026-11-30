@@ -12,10 +12,21 @@
       <div class="d-flex justify-content-between align-items-center mb-2">
         <h6 class="fw-semibold mb-0">{{ binding.group.name }}</h6>
         {% if is_admin %}
+        {# The shared detach modal sits outside this panel; this group's own hidden form travels with the panel on every swap. #}
         <button type="button" class="btn btn-link btn-sm text-danger p-0"
-                data-bs-toggle="modal" data-bs-target="#detachGroupModal-{{ modal_key }}-{{ binding.group.pk }}">
+                data-bs-toggle="modal" data-bs-target="#detachGroupModal-{{ modal_key }}"
+                data-detach-form="detach-form-{{ modal_key }}-{{ binding.group.pk }}"
+                data-group-name="{{ binding.group.name }}">
           <i class="fa-solid fa-link-slash me-1"></i>Detach group
         </button>
+        <form id="detach-form-{{ modal_key }}-{{ binding.group.pk }}" class="d-none"
+              hx-post="{{ binding.revoke_url }}"
+              hx-target="#section-access-{{ modal_key }}"
+              hx-select="#section-access-{{ modal_key }}"
+              hx-swap="outerHTML">
+          {% csrf_token %}
+          <input type="hidden" name="_render" value="inline">
+        </form>
         {% endif %}
       </div>
       {% include "partials/group-membership-panel.html" with group=binding.group members=binding.members roles=roles member_add_url=binding.member_add_url is_admin=is_admin render_mode="inline" invitations=binding.invitations invite_create_url=binding.invite_create_url invite_error=invite_error %}
@@ -53,8 +64,8 @@
 </div>
 
 {% if is_admin %}
-{% for binding in group_bindings %}
-<div class="modal fade" id="detachGroupModal-{{ modal_key }}-{{ binding.group.pk }}" tabindex="-1" aria-hidden="true">
+{# One detach confirmation per section, filled in from the clicked button (see the script below). It is rendered whatever the bindings, so a group attached after page load can be detached without a reload. #}
+<div class="modal fade" id="detachGroupModal-{{ modal_key }}" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
@@ -62,22 +73,15 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body small">
-        Detach <strong>{{ binding.group.name }}</strong> from this section? Members of this group will lose access.
+        Detach <strong data-detach-group-name></strong> from this section? Members of this group will lose access.
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-        <form hx-post="{{ binding.revoke_url }}"
-              hx-target="#section-access-{{ modal_key }}"
-              hx-swap="outerHTML">
-          {% csrf_token %}
-          <input type="hidden" name="_render" value="inline">
-          <button type="submit" class="btn btn-danger btn-sm">Detach</button>
-        </form>
+        <button type="button" class="btn btn-danger btn-sm" data-detach-confirm>Detach</button>
       </div>
     </div>
   </div>
 </div>
-{% endfor %}
 {% endif %}
 
 {% if is_admin %}
@@ -165,6 +169,22 @@ if (!window._curationAccessCloseBound) {
         document.activeElement?.blur();
         bootstrap.Modal.getInstance(modal)?.hide();
       });
+  });
+
+  // The Detach button opens its section's shared modal; fill in the clicked group's name and
+  // remember which hidden detach form (inside the swapped panel) the confirm button submits.
+  document.addEventListener('show.bs.modal', function (evt) {
+    const modal = evt.target;
+    const trigger = evt.relatedTarget;
+    if (!modal.id || !modal.id.startsWith('detachGroupModal-') || !trigger) return;
+    modal.querySelector('[data-detach-group-name]').textContent = trigger.dataset.groupName || '';
+    modal.querySelector('[data-detach-confirm]').dataset.detachForm = trigger.dataset.detachForm || '';
+  });
+  document.addEventListener('click', function (evt) {
+    const confirmBtn = evt.target.closest('[data-detach-confirm]');
+    if (!confirmBtn) return;
+    const form = document.getElementById(confirmBtn.dataset.detachForm);
+    if (form) form.requestSubmit();
   });
 }
 </script>

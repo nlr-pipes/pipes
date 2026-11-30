@@ -45,9 +45,14 @@ Collaborators" button and modal. `partials/curation-section-access.html` is the 
 partial that renders this shape: an "Access Groups" heading, then either an empty-state
 callout or one card per bound group, each card showing the group's name, an Admin-only
 "Detach group" action (unbinds the `GroupResourceBinding`, does not delete the
-`AccessGroup` itself), gated behind a centered Bootstrap confirm modal (per-binding,
-`#detachGroupModal-<modal_key>-<group_pk>`, styled like the page's Delete Catalog modal)
-naming the group, whose "Detach" button is the actual HTMX-POSTing form, and that group's
+`AccessGroup` itself), gated behind a centered Bootstrap confirm modal (one per section,
+`#detachGroupModal-<modal_key>`, styled like the page's Delete Catalog modal) that names
+the clicked group. The group's own hidden HTMX form (`#detach-form-<modal_key>-<group_pk>`)
+lives inside the swapped panel; the button carries `data-detach-form` and `data-group-name`,
+a `show.bs.modal` listener fills the modal from them, and the modal's "Detach" button submits
+that form. The modal is rendered for every Admin whatever the bindings, so a group attached
+or created after page load, whose panel arrives through an `hx-select` swap that discards
+everything outside `#section-access-<modal_key>`, can be detached without a reload. Each card also shows that group's
 full membership roster inline via `partials/group-membership-panel.html` (the same
 sub-partial already used inside the modal-based panel — email / name / role picker /
 remove, plus the search-by-email "Add member" control, rendered with no surrounding
