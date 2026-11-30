@@ -1,7 +1,7 @@
 # ADR 0022 — Inline Per-Section Access Area on the Catalog Manage Page, and the Ungrouped Binding Scope
 
 **Date:** 2026-11-01
-**Updated:** 2026-11-01, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-11-23 (×2), 2026-11-24
+**Updated:** 2026-11-01, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-11-23 (×2), 2026-11-24, 2026-11-30
 **Status:** Accepted
 
 ---
@@ -62,6 +62,15 @@ to the full roster on click. Every bar starts collapsed on page load. The roster
 page's DOM inside the bar (no modal, no extra request), and the bar re-reads the group names
 after each HTMX swap inside it, so attaching or detaching a group updates the summary
 without a reload.
+
+The bar and the partials under it are included with `only`, so each include hop passes
+`csrf_token=csrf_token` explicitly (the three `manage-access-bar.html` includes in
+`catalog-detail.html`, and the `curation-section-access.html` include inside the bar).
+Every `hx-post` form in the access area (attach, create & attach, member add / remove / role,
+invitations, detach) therefore renders its `{% csrf_token %}`. Without it production, where
+`CSRF_COOKIE_HTTPONLY` hides the cookie from `base.js`, answers each of these POSTs with 403
+before the view runs. `pipes/catalog/tests/test_catalog_manage_csrf.py` posts the token
+scraped from the rendered Manage page with CSRF checks enforced.
 
 **Creating a new group or attaching an existing one still opens a small modal**, scoped to
 just that one action, keyed per section (`modal_key`: `catalog-wide`, or a

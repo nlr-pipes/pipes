@@ -1,7 +1,7 @@
 # ADR 0017 — AI Assistant
 
 **Status:** Accepted
-**Updated:** 2026-07-29, 2026-07-31, 2026-11-06, 2026-11-22
+**Updated:** 2026-07-29, 2026-07-31, 2026-11-06, 2026-11-22, 2026-11-30
 
 ---
 
@@ -120,7 +120,7 @@ Redis channel layer via `CHANNEL_LAYERS` Django setting — no code change requi
 - The `pipes/assistant` app owns the WebSocket consumer, backend factory, tools, views, templates, and CSS.
 - `PIPES_ASSISTANT_BACKEND`, `LITELLM_OPENAI_*`, and `AZURE_OPENAI_*` env vars must be added to `.env.example` and production config.
 - Adding a new LLM provider requires only a new `llm/<name>.py` module exposing `get_llm()` — no consumer or tool changes.
-- JavaScript is split into feature files loaded from `base.html`: `base.js` (HTMX CSRF, marked init), `left-sidebar.js` (left sidebar toggle + sortable docs menu), `right-sidebar.js` (right sidebar toggle/resize/responsive collapse), `assistant.js` (FAB positioning + panel resize/geometry persistence). Alpine.js assistant logic remains inline in `base.html`.
+- JavaScript is split into feature files loaded from `base.html`: `base.js` (HTMX `X-CSRFToken` header when the cookie is readable, marked init), `left-sidebar.js` (left sidebar toggle + sortable docs menu), `right-sidebar.js` (right sidebar toggle/resize/responsive collapse), `assistant.js` (FAB positioning + panel resize/geometry persistence). Alpine.js assistant logic remains inline in `base.html`.
 - Write actions (entity creation, config submission) are deferred to a future iteration.
 - Conversation history (server-side) is deferred; client-side `sessionStorage` persistence covers single-browser-session continuity.
 - Redis channel layer configuration is an infrastructure concern; no application code change

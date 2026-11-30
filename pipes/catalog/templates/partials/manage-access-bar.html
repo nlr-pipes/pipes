@@ -34,7 +34,7 @@
   <div class="curation-section-access-wrap manage-access-body" id="manage-access-{{ key }}"
        x-ref="body" x-show="open" style="display:none;">
     {% if intro %}<p class="text-muted small mb-3">{{ intro }}</p>{% endif %}
-    {% include "partials/curation-section-access.html" with group_bindings=group_bindings user_groups=user_groups is_admin=is_admin collab_add_url=collab_add_url collab_create_url=collab_create_url roles=roles modal_key=modal_key notify_preview_url=notify_preview_url notify_send_url=notify_send_url notify_group_name=notify_group_name only %}
+    {% include "partials/curation-section-access.html" with group_bindings=group_bindings user_groups=user_groups is_admin=is_admin collab_add_url=collab_add_url collab_create_url=collab_create_url roles=roles modal_key=modal_key notify_preview_url=notify_preview_url notify_send_url=notify_send_url notify_group_name=notify_group_name csrf_token=csrf_token only %}
     {% if readonly_note and not is_admin %}<p class="text-muted small mt-3 mb-0">{{ readonly_note }}</p>{% endif %}
   </div>
 </div>

@@ -11,7 +11,8 @@ document.addEventListener('DOMContentLoaded', function () {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
-            'X-CSRFToken': document.cookie.match(/csrftoken=([^;]+)/)[1],
+            // Not read from document.cookie: production sets CSRF_COOKIE_HTTPONLY.
+            'X-CSRFToken': leftSidebarItemsList.dataset.csrfToken,
           },
           body: JSON.stringify({ order }),
         }).then(r => r.text()).then(html => {

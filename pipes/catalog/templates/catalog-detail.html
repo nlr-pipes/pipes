@@ -150,7 +150,7 @@
 
       {# Catalog-wide collaborators: Admins and plain viewers only #}
       {% if is_admin or is_viewer_only %}
-      {% include "partials/manage-access-bar.html" with key="catalog-wide" title="Catalog-level Collaborators" empty_text="No access group attached" intro="People granted access to view or edit this catalog." readonly_note="Only Admins can manage collaborators." group_bindings=group_bindings user_groups=user_groups is_admin=is_admin collab_add_url=collab_add_url collab_create_url=collab_create_url roles=roles modal_key=modal_key only %}
+      {% include "partials/manage-access-bar.html" with key="catalog-wide" title="Catalog-level Collaborators" empty_text="No access group attached" intro="People granted access to view or edit this catalog." readonly_note="Only Admins can manage collaborators." group_bindings=group_bindings user_groups=user_groups is_admin=is_admin collab_add_url=collab_add_url collab_create_url=collab_create_url roles=roles modal_key=modal_key csrf_token=csrf_token only %}
       {% endif %}
     </div>
   </section>
@@ -235,7 +235,7 @@
         {% if is_admin or gd.can_curate %}
         {% if gd.access %}
         {% with bar_key="group-"|add:gd.access.modal_key %}
-        {% include "partials/manage-access-bar.html" with key=bar_key title="Group-level Access" empty_text="No access group attached, so only catalog-wide curators can curate this group" group_bindings=gd.access.group_bindings user_groups=gd.access.user_groups is_admin=gd.access.is_admin collab_add_url=gd.access.collab_add_url collab_create_url=gd.access.collab_create_url roles=gd.access.roles modal_key=gd.access.modal_key notify_preview_url=gd.access.notify_preview_url notify_send_url=gd.access.notify_send_url notify_group_name=gd.access.notify_group_name only %}
+        {% include "partials/manage-access-bar.html" with key=bar_key title="Group-level Access" empty_text="No access group attached, so only catalog-wide curators can curate this group" group_bindings=gd.access.group_bindings user_groups=gd.access.user_groups is_admin=gd.access.is_admin collab_add_url=gd.access.collab_add_url collab_create_url=gd.access.collab_create_url roles=gd.access.roles modal_key=gd.access.modal_key notify_preview_url=gd.access.notify_preview_url notify_send_url=gd.access.notify_send_url notify_group_name=gd.access.notify_group_name csrf_token=csrf_token only %}
         {% endwith %}
         {% endif %}
         {% endif %}
@@ -306,7 +306,7 @@
       </div>
       {% if is_admin or ungrouped_can_curate %}
       {% if ungrouped_access %}
-      {% include "partials/manage-access-bar.html" with key="ungrouped" title="Ungrouped-level Access" empty_text="No access group attached, so only catalog-wide curators can curate ungrouped items" group_bindings=ungrouped_access.group_bindings user_groups=ungrouped_access.user_groups is_admin=ungrouped_access.is_admin collab_add_url=ungrouped_access.collab_add_url collab_create_url=ungrouped_access.collab_create_url roles=ungrouped_access.roles modal_key=ungrouped_access.modal_key notify_preview_url=ungrouped_access.notify_preview_url notify_send_url=ungrouped_access.notify_send_url notify_group_name=ungrouped_access.notify_group_name only %}
+      {% include "partials/manage-access-bar.html" with key="ungrouped" title="Ungrouped-level Access" empty_text="No access group attached, so only catalog-wide curators can curate ungrouped items" group_bindings=ungrouped_access.group_bindings user_groups=ungrouped_access.user_groups is_admin=ungrouped_access.is_admin collab_add_url=ungrouped_access.collab_add_url collab_create_url=ungrouped_access.collab_create_url roles=ungrouped_access.roles modal_key=ungrouped_access.modal_key notify_preview_url=ungrouped_access.notify_preview_url notify_send_url=ungrouped_access.notify_send_url notify_group_name=ungrouped_access.notify_group_name csrf_token=csrf_token only %}
       {% endif %}
       {% endif %}
     </div>
