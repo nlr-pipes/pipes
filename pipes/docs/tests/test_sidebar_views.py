@@ -129,3 +129,25 @@ class LeftSidebarViewTest(TestCase):
         resp = self.client.delete(reverse('docs:left_item_delete', args=[item.pk]))
         self.assertEqual(resp.status_code, 200)
         self.assertFalse(DocsMenuItem.objects.filter(pk=item.pk).exists())
+
+
+class LeftSidebarCsrfTokenTest(TestCase):
+    """left-sidebar.js sends the reorder PATCH with the token from `data-csrf-token`.
+
+    Production sets CSRF_COOKIE_HTTPONLY, so the script cannot read the token from
+    document.cookie; the sidebar list must carry it itself.
+    """
+
+    def test_sidebar_list_carries_csrf_token(self):
+        import re
+
+        from django.template.loader import render_to_string
+        from django.test import RequestFactory
+
+        request = RequestFactory().get('/docs/')
+        request.session = {}
+        request.user = User.objects.create_superuser('admin', 'a@b.com', 'pass')
+        html = render_to_string('docs-left-sidebar.html', {'menuitems': []}, request=request)
+        match = re.search(r'id="left-sidebar-items"[^>]*data-csrf-token="([^"]+)"', html)
+        self.assertIsNotNone(match)
+        self.assertNotEqual(match.group(1), 'NOTPROVIDED')

@@ -122,6 +122,12 @@ The following libraries are vendored and loaded globally in `base.html`:
 
 **htmx** can be used to swap HTML fragments returned by Django views, enabling dynamic updates without a full page reload.
 
+**CSRF tokens.** Production sets `CSRF_COOKIE_HTTPONLY = True`, so JavaScript cannot read the `csrftoken` cookie; `base.js` only adds an `X-CSRFToken` header to htmx requests when the cookie happens to be readable (local development), so it must never be what a request relies on. Every state-changing request carries its token from the page itself:
+- A `<form>` (including `hx-post` forms) contains `{% csrf_token %}`.
+- A `fetch` or `hx-headers` call takes the token from the DOM: a `data-csrf-token="{{ csrf_token }}"` attribute on the element the script drives, or `document.querySelector('[name=csrfmiddlewaretoken]')`. Never `document.cookie`.
+- `{% include "…" with … only %}` isolates the template context, and `csrf_token` is part of it. An isolated include that renders `{% csrf_token %}` or `{{ csrf_token }}`, directly or through a nested include, must be passed `csrf_token=csrf_token` at every `only` hop; otherwise the form renders without a token and the POST is answered with 403 by `CsrfViewMiddleware` before the view runs.
+- Tests that post to a view directly do not exercise this, because Django's test client skips CSRF checks. Cover a form with `Client(enforce_csrf_checks=True)` and the token scraped from the rendered page (`pipes/catalog/tests/test_catalog_manage_csrf.py`).
+
 ### ReactFlow (diagram editor + pipeline viewers)
 
 Three Webpack entry points produce three bundles:
