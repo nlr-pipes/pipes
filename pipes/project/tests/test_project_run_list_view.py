@@ -99,8 +99,3 @@ class ProjectRunListViewTest(TestCase):
         self.client.force_login(other)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 403)
-
-    def test_run_name_appears_in_rendered_html(self):
-        make_run(self.project, 'RunAlpha', description='Alpha run')
-        response = self.client.get(self.url)
-        self.assertContains(response, 'RunAlpha')

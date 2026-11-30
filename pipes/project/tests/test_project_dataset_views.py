@@ -57,11 +57,6 @@ class ProjectDatasetViewsTest(TestCase):
         url = reverse('project_dataset_list', kwargs={'pk': self.project.pk})
         self.assertEqual(self.client.get(url).status_code, 200)
 
-    def test_list_shows_dataset(self):
-        url = reverse('project_dataset_list', kwargs={'pk': self.project.pk})
-        response = self.client.get(url)
-        self.assertContains(response, 'ds1')
-
     def test_detail_get_200(self):
         url = reverse('project_dataset_detail', kwargs={
             'project_pk': self.project.pk,

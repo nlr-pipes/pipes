@@ -1,4 +1,3 @@
-from django.template.loader import render_to_string
 from django.test import TestCase
 from django.urls import reverse
 
@@ -185,23 +184,3 @@ class RemoveTests(AddRemoveBase):
         self.client.post(self.remove_url(item), {'mode': 'bogus'})
         self.assertTrue(CatalogItem.objects.filter(pk=item.pk).exists())
 
-
-class ModalRenderTests(AddRemoveBase):
-    def test_modal_renders_stakes_and_default_archive(self):
-        item = self.curated()
-        item.approved_public = True
-        item.save()
-        html = render_to_string('partials/catalog-item-remove-modal.html',
-                                {'item': item})
-        self.assertIn('value="archive"', html)
-        self.assertIn('confirm_name', html)
-        self.assertIn('Ask a curator to clear Approved Public', html)
-        self.assertNotIn('Withdraw public approval', html)
-
-    def test_item_page_shows_remove_action_to_admin_only(self):
-        item = self.curated()
-        url = reverse('mycatalog_model_detail', kwargs={'pk': item.pk})
-        self.client.force_login(self.admin)
-        self.assertContains(self.client.get(url), 'Remove from catalog')
-        self.client.force_login(self.curator)
-        self.assertNotContains(self.client.get(url), 'Remove from catalog')

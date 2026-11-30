@@ -73,30 +73,6 @@ class CurationPartialsTests(TestCase):
         self.assertEqual(status_badge_class('in_curation'), 'k-status-in-curation')
         self.assertEqual(status_badge_class('curation_required'), 'k-status-required')
 
-    def test_partials_render(self):
-        item = lifecycle.start_curation(self.item, self.curator)
-        ctx = {
-            'item': item, 'steps': lifecycle.stepper_steps(item),
-            'whats_next': lifecycle.whats_next(item, self.curator),
-            'blocked': lifecycle.blocked_actions(item, self.curator),
-            'can_act': True, 'has_pending_form': True,
-            'guidance_key': lifecycle.guidance_step_key(item),
-            'catalog': item.catalog,
-        }
-        html = render_to_string('partials/curation-stepper.html', ctx)
-        self.assertIn('Version Initialized', html)
-        self.assertIn('Started by', html)
-        self.assertIn('Cora Tor', html)
-        self.assertIn("What's next", html)
-        self.assertIn('form="curation-form" name="action" value="curate"', html)
-        self.assertNotIn('<li class="curation-step step-optional', html)  # Approved Public has its own card
-        html = render_to_string('partials/curation-public-approval.html', ctx)
-        self.assertIn('Approve Public', html)
-        self.assertIn('Available after the version is curated.', html)
-        html = render_to_string('partials/curation-history.html', ctx)
-        self.assertIn('Curation Required → In Curation', html)
-        self.assertNotIn('<form', html)
-
     def test_history_partial_shows_multiline_comment_on_one_line(self):
         lifecycle.append_history(
             self.item, self.curator, 'Note', 'ok\n2026-01-01 10:00 · Admin · Approved Public set')

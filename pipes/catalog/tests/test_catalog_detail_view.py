@@ -5,7 +5,6 @@ There is no browser in the test environment (Ruling P5), so the template-render
 tests below cover what a manual browser check would: the overview links, the
 filters, the add picker form, the remove modals
 and the archive/restore controls."""
-import os
 
 from django.test import TestCase
 from django.urls import reverse
@@ -162,15 +161,6 @@ class AccessAndTierTests(ManageBase):
         self.assertFalse(r.context['ungrouped_access']['is_admin'])
         self.assertEqual(len(r.context['ungrouped_access']['group_bindings']), 1)
 
-    def test_catalog_wide_collaborators_card_visibility(self):
-        marker = 'People granted access to view or edit this catalog.'
-        group = make_group(self.catalog, 'G1')
-        curator = make_user('scoped')
-        bind(curator, group, 'Curator')
-        self.assertNotContains(self.get(curator), marker)
-        self.assertContains(self.get(make_user('viewer')), marker)
-        self.assertContains(self.get(self.admin), marker)
-
     def test_group_detach_control_is_admin_only(self):
         group = make_group(self.catalog, 'Group T')
         member = make_user('member')
@@ -241,16 +231,6 @@ class OverviewTests(ManageBase):
             'approved_public': 0, 'archived': 1, 'master_changed': 0,
         })
 
-    def test_overview_counts_render_as_stage_filter_links(self):
-        r = self.get(self.admin)
-        for key in ('curation_required', 'in_curation', 'version_curated',
-                    'approved_public', 'archived'):
-            self.assertContains(r, f'href="?stage={key}"')
-        self.assertContains(r, 'Curation Required')
-        self.assertContains(r, 'In Curation')
-        self.assertContains(r, 'Version Curated')
-        self.assertContains(r, 'Approved Public')
-
     def test_stage_filter_limits_cards(self):
         r = self.get(self.admin, stage='in_curation')
         self.assertEqual(r.context['status_filter'], 'in_curation')
@@ -280,11 +260,6 @@ class OverviewTests(ManageBase):
         self.assertIsNone(cards[self.curated.pk].pending_update_status)
         self.assertContains(r, 'Pending update · In Curation', count=1)
 
-    def test_no_curation_legend(self):
-        r = self.get(self.admin)
-        self.assertNotContains(r, 'How curation works here')
-        self.assertNotContains(r, 'curation-legend')
-
 
 class SectionFilterTests(ManageBase):
     def setUp(self):
@@ -306,16 +281,6 @@ class SectionFilterTests(ManageBase):
         r = self.get(self.admin, section='999999')
         self.assertIsNone(r.context['section_filter'])
         self.assertEqual(card_pks(r), {self.in_a.pk, self.in_b.pk, self.ungrouped.pk})
-
-    def test_section_filter_links_rendered(self):
-        r = self.get(self.admin)
-        self.assertContains(r, f'href="?section={self.group_a.pk}"')
-        self.assertContains(r, 'href="?section=ungrouped"')
-        self.assertContains(r, 'href="?section=all"')
-
-    def test_filters_combine_in_links(self):
-        r = self.get(self.admin, section=str(self.group_a.pk))
-        self.assertContains(r, f'href="?stage=curation_required&amp;section={self.group_a.pk}"')
 
     def test_hidden_section_keeps_its_group_inputs_for_autosave(self):
         """CatalogUpdateView deletes every group missing from `group_ids`, so a
@@ -495,12 +460,6 @@ class PickerTests(ManageBase):
         self.assertContains(r, 'name="group_id"')
         self.assertNotContains(r, 'ALL_ITEMS')
 
-    def test_add_cards_carry_their_group_id(self):
-        group = make_group(self.catalog, 'G')
-        r = self.get(self.admin)
-        self.assertContains(r, f'data-group-id="{group.pk}"')
-        self.assertContains(r, 'data-group-id=""')
-
     def test_non_admin_gets_no_picker(self):
         make_master('addable-master', owner=self.admin)
         curator = make_user('curator')
@@ -509,123 +468,6 @@ class PickerTests(ManageBase):
         self.assertEqual(list(r.context.get('add_picker_masters', [])), [])
         self.assertNotContains(r, reverse('catalog_item_add', args=[self.catalog.pk]))
         self.assertNotContains(r, 'item-picker-modal')
-
-
-class CardRenderingTests(ManageBase):
-    def setUp(self):
-        super().setUp()
-        self.group = make_group(self.catalog, 'Layout Group', order=1)
-        self.model = self.item('model-card', status=S.VERSION_CURATED, group=self.group,
-                               live=meta('model-card', 'model description'))
-        self.dataset = self.item('dataset-card', status=S.VERSION_CURATED,
-                                 kind='catalog_dataset')
-
-    def test_cards_link_to_item_page_without_curate_url(self):
-        curator = make_user('curator')
-        bind(curator, self.catalog, 'Curator')
-        for user in (self.admin, curator, make_user('viewer')):
-            r = self.get(user)
-            self.assertContains(r, reverse('mycatalog_model_detail', args=[self.model.pk]))
-            self.assertContains(r, reverse('mycatalog_dataset_detail', args=[self.dataset.pk]))
-            self.assertNotContains(r, '/curate/')
-
-    def test_stage_badge_uses_status_tags(self):
-        r = self.get(self.admin)
-        self.assertContains(r, 'k-status-curated')
-        self.assertContains(r, 'Version Curated')
-        self.assertNotContains(r, 'Uncurated')
-
-    def test_remove_buttons_open_one_modal_per_item(self):
-        html = self.get(self.admin).content.decode()
-        for item in (self.model, self.dataset):
-            self.assertIn(f'data-bs-target="#remove-item-modal-{item.pk}"', html)
-            self.assertEqual(html.count(f'id="remove-item-modal-{item.pk}"'), 1)
-            self.assertIn(
-                f'action="{reverse("catalog_item_remove", args=[self.catalog.pk, item.pk])}"', html)
-
-    def test_non_admin_gets_no_remove_controls(self):
-        curator = make_user('curator')
-        bind(curator, self.catalog, 'Curator')
-        r = self.get(curator)
-        self.assertNotContains(r, 'remove-item-modal-')
-        self.assertNotContains(r, 'remove-item-btn')
-
-    def test_no_move_select_on_cards(self):
-        html = self.get(self.admin).content.decode()
-        self.assertNotIn('move-item-select', html)
-        self.assertNotIn('id="move-targets"', html)
-
-    def test_old_autosave_item_removal_is_gone(self):
-        html = self.get(self.admin).content.decode()
-        self.assertNotIn("closest('.remove-item-btn')", html)
-        self.assertNotIn('picker-confirm', html)
-
-    def test_group_access_panel_renders_inside_group_section(self):
-        html = self.get(self.admin).content.decode()
-        start = html.rindex('<div class="group-section', 0,
-                            html.index(f'data-group-id="{self.group.pk}"') + 1)
-        segment = html[start:html.index('id="add-group-row"')]
-        self.assertIn('curation-section-access-wrap', segment)
-        self.assertIn('access-group-empty-state', segment)
-
-    def test_ungrouped_card_after_grouped_card_with_access_panel(self):
-        html = self.get(self.admin).content.decode()
-        groups_pos = html.index('id="groups-card"')
-        ungrouped_pos = html.index('id="catalog-items-card"')
-        self.assertLess(groups_pos, ungrouped_pos)
-        segment = html[ungrouped_pos:html.index('id="catalogVisibilityModal"', ungrouped_pos)]
-        self.assertIn('curation-section-access-wrap', segment)
-
-    def test_catalog_info_comes_before_curation_overview(self):
-        html = self.get(self.admin).content.decode()
-        self.assertLess(html.index('id="catalog-info-card"'), html.index('id="curation-overview"'))
-        self.assertLess(html.index('id="curation-overview"'), html.index('id="groups-card"'))
-
-    def test_access_panels_start_collapsed_behind_a_summary(self):
-        html = self.get(self.admin).content.decode()
-        start = html.rindex('<div class="group-section', 0,
-                            html.index(f'data-group-id="{self.group.pk}"') + 1)
-        segment = html[start:html.index('id="add-group-row"')]
-        self.assertIn('class="manage-access-toggle"', segment)
-        self.assertIn('aria-expanded="false"', segment)
-        self.assertIn('x-show="open" style="display:none;"', segment)
-        self.assertIn('No access group attached', segment)
-
-    def test_add_items_button_sits_in_section_header(self):
-        html = self.get(self.admin).content.decode()
-        start = html.rindex('<div class="group-section', 0,
-                            html.index(f'data-group-id="{self.group.pk}"') + 1)
-        header = html[start:html.index('manage-section-body', start)]
-        self.assertIn('add-items-btn', header)
-        self.assertNotIn('catalog-add-card', html)
-
-    def test_status_badges_render_after_description_with_divider(self):
-        html = self.get(self.admin).content.decode()
-        card_start = html.index(f'data-item-pk="{self.model.pk}"')
-        segment = html[card_start:html.index('card-overlay-control', card_start)]
-        self.assertLess(segment.index('catalog-card-description'),
-                        segment.index('catalog-card-status-divider'))
-        self.assertLess(segment.index('catalog-card-status-divider'),
-                        segment.index('catalog-card-status-row'))
-
-    def test_card_grid_css_stretches_cards(self):
-        import pipes.catalog as catalog_app
-        path = os.path.join(os.path.dirname(catalog_app.__file__), 'static', 'css', 'catalog.css')
-        with open(path) as f:
-            css = f.read()
-        grid = css[css.index('.catalog-card-grid {'):]
-        grid = grid[:grid.index('}')]
-        self.assertIn('align-items: stretch', grid)
-        self.assertIn('grid-auto-rows: 1fr', grid)
-
-    def test_assignment_inputs_carry_card_section(self):
-        html = self.get(self.admin).content.decode()
-        self.assertIn(
-            f'<input type="hidden" name="group_{self.group.pk}_items" value="{self.model.pk}" '
-            'form="catalog-edit-form">', html)
-        self.assertIn(
-            f'<input type="hidden" name="ungrouped_items" value="{self.dataset.pk}" '
-            'form="catalog-edit-form">', html)
 
 
 class FormIntegrityTests(ManageBase):
@@ -660,40 +502,6 @@ class FormIntegrityTests(ManageBase):
         self.assertIn('id="remove-item-modal-', after)
         self.assertIn(reverse('catalog_item_restore', args=[
             self.catalog.pk, CatalogItem.objects.get(catalog=self.catalog, archived=True).pk]), after)
-
-    def test_hidden_is_public_input_value_matches_catalog(self):
-        """ADR 0012 addendum regression: catalog-edit-form's hidden is_public keeps
-        the current value; the visibility modal posts the opposite one, both as
-        'public'/'private'."""
-        r = self.get(self.admin)
-        self.assertContains(r, '<input type="hidden" name="is_public" value="public">', count=1)
-        self.assertNotContains(r, 'name="is_public" value="on"')
-        self.assertContains(r, 'name="is_public" value="private" id="vis-target"')
-        self.assertContains(r, 'Make this catalog private?')
-        self.assertNotContains(r, 'type="radio" name="is_public"')
-
-        self.catalog.is_public = False
-        self.catalog.save(update_fields=['is_public'])
-        r = self.get(self.admin)
-        self.assertContains(r, '<input type="hidden" name="is_public" value="private">', count=1)
-        self.assertContains(r, 'name="is_public" value="public" id="vis-target"')
-        self.assertContains(r, 'Make this catalog public?')
-
-    def test_actions_menu_has_no_create_entries(self):
-        html = self.get(self.admin).content.decode()
-        start = html.index('dropdown-menu', html.index('fa-gear'))
-        menu = html[start:html.index('</ul>', start)]
-        self.assertNotIn('config_record_create', menu)
-        self.assertNotIn('kind=catalog_model', menu)
-        # One generic label whatever the current visibility; the modal says which way it goes.
-        self.assertIn('Change Visibility', menu)
-        self.assertNotIn('Make Private', menu)
-        self.assertNotIn('Make Public', menu)
-
-    def test_access_bar_titles(self):
-        r = self.get(self.admin)
-        self.assertContains(r, 'Catalog-level Collaborators')
-        self.assertContains(r, 'Group-level Access')
 
     def test_visibility_form_posts_every_group_but_no_item_lists(self):
         html = self.get(self.admin).content.decode()

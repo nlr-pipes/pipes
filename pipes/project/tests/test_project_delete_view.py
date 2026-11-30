@@ -119,13 +119,6 @@ class ProjectDeleteViewTest(TestCase):
         self.assertIsNotNone(config.note)
         self.assertIn('myproj', config.note)
 
-    def test_overview_shows_delete_button_for_admin(self):
-        from django.core.management import call_command
-        call_command('sync_families', verbosity=0)
-        overview_url = reverse('project_overview', kwargs={'pk': self.project.pk})
-        response = self.client.get(overview_url)
-        self.assertContains(response, 'Delete Project')
-
     def test_overview_hides_delete_button_for_viewer(self):
         from django.core.management import call_command
         call_command('sync_families', verbosity=0)

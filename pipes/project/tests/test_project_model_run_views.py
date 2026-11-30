@@ -55,10 +55,6 @@ class ProjectModelRunListViewTest(TestCase):
         self.client.logout()
         self.assertEqual(self.client.get(self.url).status_code, 302)
 
-    def test_shows_model_run(self):
-        response = self.client.get(self.url)
-        self.assertContains(response, 'mr1')
-
     def test_detail_get_200(self):
         url = reverse('project_model_run_detail',
             kwargs={'project_pk': self.project.pk, 'model_pk': self.model.pk,

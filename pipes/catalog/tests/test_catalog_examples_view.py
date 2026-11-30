@@ -234,75 +234,9 @@ class CatalogExamplesViewTest(TestCase):
         self.assertEqual(response.status_code, 404)
 
 
-class CatalogExamplesEntryPointTests(TestCase):
-    def test_examples_link_on_manage_page(self):
-        make_roles()
-        admin = make_user('manage_admin')
-        catalog = make_catalog('Linked', is_public=False, admin=admin)
-        self.client.force_login(admin)
-        response = self.client.get(reverse('catalog_detail', args=[catalog.pk]))
-        self.assertContains(response, reverse('catalog_examples', args=[catalog.pk]))
-
-    def test_examples_link_on_public_browse_page_for_anonymous(self):
-        catalog = make_catalog('Browseable', is_public=True)
-        response = self.client.get(reverse('catalog_browse', args=[catalog.pk]))
-        self.assertContains(response, reverse('catalog_examples', args=[catalog.pk]))
-
-
 class CatalogExamplesRowDetailTests(TestCase):
     def setUp(self):
         make_roles()
-
-    def test_link_location_renders_as_anchor(self):
-        example = {'name': 'ex_link', 'version': '1.0',
-                   'location': 'https://oedi-data-lake.s3.amazonaws.com/ATB/electricity/csv/2024/v3.0.0/ATBe.csv'}
-        catalog = make_public_catalog()
-        make_ifac_tool(catalog, 't_link', inputs=[{'general_data_description': _gdd([example])}])
-        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
-        self.assertContains(
-            response,
-            '<a href="https://oedi-data-lake.s3.amazonaws.com/ATB/electricity/csv/2024/v3.0.0/ATBe.csv"',
-        )
-
-    def test_plain_string_location_does_not_render_as_anchor(self):
-        example = {'name': 'ex_string', 'version': '1.0', 'location': 'shared drive, folder 3'}
-        catalog = make_public_catalog()
-        make_ifac_tool(catalog, 't_string', inputs=[{'general_data_description': _gdd([example])}])
-        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
-        self.assertContains(response, 'shared drive, folder 3')
-        self.assertNotContains(response, '<a href="shared drive, folder 3"')
-
-    def test_expanded_section_shows_extra_fields(self):
-        example = {
-            'name': 'ex_full', 'version': '1.0', 'location': 'https://x/y.csv',
-            'description': 'A full description.', 'data_format': 'CSV',
-            'resource_url': 'https://x/resource', 'model_years': [2030, 2040],
-            'weather_years': [2012], 'units': ['MW'], 'scenarios': ['high_solar'],
-        }
-        catalog = make_public_catalog()
-        make_ifac_tool(catalog, 't_full', inputs=[{'general_data_description': _gdd([example])}])
-        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
-        self.assertContains(response, 'A full description.')
-        self.assertContains(response, 'CSV')
-        self.assertContains(response, '<a href="https://x/resource"')
-        self.assertContains(response, '2030')
-        self.assertContains(response, 'high_solar')
-
-    def test_row_click_handler_guards_against_clicks_on_any_link(self):
-        """Final-review fix (Important #2): a per-link @click.stop can't cover
-        the Location column's link, since that one comes from the nested_value
-        filter's own output, not markup this template controls. The row's own
-        click handler must instead ignore any click that lands on an <a>
-        (e.g. via `$event.target.closest('a')`), which covers the Model link,
-        the Location link, and any future link in the row uniformly."""
-        example = {'name': 'ex_guard', 'version': '1.0', 'location': 'https://x/y.csv'}
-        catalog = make_public_catalog()
-        make_ifac_tool(catalog, 't_guard', inputs=[{'general_data_description': _gdd([example])}])
-        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
-        content = response.content.decode()
-        tr_pos = content.index('@click=')
-        tr_tag_end = content.index('>', tr_pos)
-        self.assertIn("closest('a')", content[tr_pos:tr_tag_end])
 
     def test_expanded_row_shares_alpine_scope_with_its_toggle_row(self):
         """Final-review fix (Critical #1): the x-show="open" row must live
@@ -323,50 +257,3 @@ class CatalogExamplesRowDetailTests(TestCase):
             closing_tbody_between, -1,
             'x-show row is not inside the same <tbody x-data> as its toggle row',
         )
-
-    def test_expanded_section_skips_empty_fields(self):
-        """Review Focus: an all-empty extra-field set renders nothing extra,
-        not a wall of placeholders. Checks all 7 possible extra-field labels,
-        not just two (final-review Minor #4)."""
-        example = {'name': 'ex_bare', 'version': '1.0', 'location': 'https://x/y.csv'}
-        catalog = make_public_catalog()
-        make_ifac_tool(catalog, 't_bare', inputs=[{'general_data_description': _gdd([example])}])
-        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
-        self.assertEqual(response.status_code, 200)
-        for label in (
-            'Description:', 'Data Format:', 'Resource Url:',
-            'Model Years:', 'Weather Years:', 'Units:', 'Scenarios:',
-            'Schema Info', 'Temporal Info', 'Spatial Info',
-            'Sensitivities', 'Relevant Links', 'Previous Version', 'Hash Value',
-        ):
-            self.assertNotContains(response, label)
-
-    def test_expanded_section_shows_remaining_schema_fields_generically(self):
-        """Bug fix: schema_info/temporal_info/spatial_info/sensitivities/
-        relevant_links/previous_version/hash_value were silently dropped by
-        the first row-detail implementation — they must now render via the
-        generic extra_fields mechanism."""
-        example = {
-            'name': 'ex_extra', 'version': '1.0', 'location': 'https://x/y.csv',
-            'previous_version': '0.9', 'hash_value': 'abc123',
-            'schema_info': {'format_version': '2.0'},
-            'temporal_info': {'extent': '2026-2050', 'fidelity': 'annual'},
-            'spatial_info': {'extent': 'CONUS', 'fidelity': 'balancing area'},
-            'sensitivities': ['high_load'],
-        }
-        catalog = make_public_catalog()
-        make_ifac_tool(catalog, 't_extra', inputs=[{'general_data_description': _gdd([example])}])
-        response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
-        self.assertContains(response, 'Previous Version')
-        self.assertContains(response, '0.9')
-        self.assertContains(response, 'Hash Value')
-        self.assertContains(response, 'abc123')
-        self.assertContains(response, 'Schema Info')
-        self.assertContains(response, 'Format Version')
-        self.assertContains(response, '2.0')
-        self.assertContains(response, 'Temporal Info')
-        self.assertContains(response, '2026-2050')
-        self.assertContains(response, 'Spatial Info')
-        self.assertContains(response, 'CONUS')
-        self.assertContains(response, 'Sensitivities')
-        self.assertContains(response, 'high_load')

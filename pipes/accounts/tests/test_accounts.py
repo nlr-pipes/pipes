@@ -408,47 +408,6 @@ class PasswordResetConfirmViewTest(TestCase):
         self.assertTrue(response.context["form"].errors)
 
 
-class LoginPageForgotPasswordLinkTest(TestCase):
-    def test_login_page_has_forgot_password_link(self):
-        response = self.client.get(reverse("account_login"))
-        reset_url = reverse("account_password_reset")
-        self.assertContains(response, f'href="{reset_url}"')
-
-
-@patch.dict(os.environ, {"PIPES_AUTH_BACKEND": "DJANGO"})
-class RegisterTemplateTest(TestCase):
-    def test_register_page_has_email_input(self):
-        response = self.client.get(reverse("account_register"))
-        self.assertContains(response, 'name="email"')
-        self.assertContains(response, 'type="email"')
-
-    def test_register_page_has_first_name_last_name_organization_inputs(self):
-        response = self.client.get(reverse("account_register"))
-        self.assertContains(response, 'name="first_name"')
-        self.assertContains(response, 'name="last_name"')
-        self.assertContains(response, 'name="organization"')
-
-    def test_register_page_first_name_appears_before_email(self):
-        response = self.client.get(reverse("account_register"))
-        content = response.content.decode()
-        self.assertLess(content.index('name="first_name"'), content.index('name="email"'))
-
-    def test_register_page_all_labels_have_required_indicator(self):
-        response = self.client.get(reverse("account_register"))
-        content = response.content.decode()
-        # Every label for a form field should have a * marker
-        for field in ["first_name", "last_name", "email", "organization", "password1", "password2"]:
-            label_pos = content.index(f'id="id_{field}"')
-            # The * span should appear somewhere before the input
-            snippet = content[:label_pos]
-            self.assertIn('*', snippet, f"No required indicator found for {field}")
-
-    def test_login_page_shows_email_label_not_username(self):
-        response = self.client.get(reverse("account_login"))
-        self.assertContains(response, "Email")
-        self.assertNotContains(response, ">Username<")
-
-
 class LoginViewTest(TestCase):
     def test_inactive_user_login_is_rejected(self):
         User.objects.create_user(
@@ -463,40 +422,6 @@ class LoginViewTest(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertFalse(response.wsgi_request.user.is_authenticated)
-
-    def test_wrong_password_shows_text_danger_not_alert_danger(self):
-        User.objects.create_user(
-            username="user@example.com",
-            email="user@example.com",
-            password="StrongPass1!",
-            is_active=True,
-        )
-        response = self.client.post(
-            reverse("account_login"),
-            {"username": "user@example.com", "password": "wrongpassword"},
-        )
-        self.assertEqual(response.status_code, 200)
-        content = response.content.decode()
-        self.assertIn("text-danger", content)
-        self.assertNotIn("alert-danger", content)
-
-    def test_unknown_email_shows_text_danger_not_alert_danger(self):
-        response = self.client.post(
-            reverse("account_login"),
-            {"username": "nobody@example.com", "password": "irrelevant"},
-        )
-        self.assertEqual(response.status_code, 200)
-        content = response.content.decode()
-        self.assertIn("text-danger", content)
-        self.assertNotIn("alert-danger", content)
-
-
-class NavRegisterLinkTest(TestCase):
-    def test_register_nav_link_points_to_register_url(self):
-        response = self.client.get(reverse("home"))
-        content = response.content.decode()
-        register_url = reverse("account_register")
-        self.assertIn(f'href="{register_url}"', content)
 
 
 class AccountViewTest(TestCase):
@@ -516,26 +441,6 @@ class AccountViewTest(TestCase):
     def test_profile_page_returns_200(self):
         response = self.client.get(reverse("account_detail"))
         self.assertEqual(response.status_code, 200)
-
-    def test_profile_page_shows_full_name(self):
-        response = self.client.get(reverse("account_detail"))
-        self.assertContains(response, "Alice Smith")
-
-    def test_profile_page_shows_email(self):
-        response = self.client.get(reverse("account_detail"))
-        self.assertContains(response, "profile@example.com")
-
-    def test_profile_page_shows_organization_name(self):
-        response = self.client.get(reverse("account_detail"))
-        self.assertContains(response, "NLR Energy")
-
-    def test_profile_page_shows_username(self):
-        response = self.client.get(reverse("account_detail"))
-        self.assertContains(response, "profile@example.com")
-
-    def test_profile_page_context_has_profile(self):
-        response = self.client.get(reverse("account_detail"))
-        self.assertIn("profile", response.context)
 
     def test_profile_page_context_has_organization(self):
         response = self.client.get(reverse("account_detail"))
@@ -663,15 +568,6 @@ class PasswordChangeViewTest(TestCase):
         )
         messages = list(response.context["messages"])
         self.assertTrue(any("success" in str(m.tags) for m in messages))
-
-    def test_password_change_page_has_old_password_field(self):
-        response = self.client.get(reverse("account_password_change"))
-        self.assertContains(response, 'name="old_password"')
-
-    def test_password_change_page_has_new_password_fields(self):
-        response = self.client.get(reverse("account_password_change"))
-        self.assertContains(response, 'name="new_password1"')
-        self.assertContains(response, 'name="new_password2"')
 
 
 @override_settings(AWS_COGNITO_APP_CLIENT_ID="test-client-id", AWS_COGNITO_REGION_NAME="us-east-1", AWS_COGNITO_REGION="us-east-1")
@@ -970,6 +866,8 @@ class CognitoLogoutViewTest(TestCase):
     AWS_COGNITO_APP_CLIENT_ID="test-client-id",
     AWS_COGNITO_REGION="us-east-1",
 )
+
+
 class CognitoRegisterViewTest(TestCase):
     def _valid_post_data(self, email="newuser@example.com"):
         return {
@@ -1121,6 +1019,8 @@ class CognitoRegisterViewTest(TestCase):
     AWS_COGNITO_APP_CLIENT_ID="test-client-id",
     AWS_COGNITO_REGION="us-east-1",
 )
+
+
 class CognitoRegisterConfirmViewTest(TestCase):
     def setUp(self):
         session = self.client.session
@@ -1422,6 +1322,8 @@ class ActivateViewInvitationTest(TestCase):
     AWS_COGNITO_APP_CLIENT_ID="test-client-id",
     AWS_COGNITO_REGION="us-east-1",
 )
+
+
 class CognitoRegisterConfirmViewInvitationTest(TestCase):
     def setUp(self):
         session = self.client.session

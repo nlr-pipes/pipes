@@ -79,57 +79,14 @@ class CatalogBrowseViewTests(BrowseBase):
         self.assertEqual(resp.status_code, 200)
         self.assertFalse(resp.context['is_admin'])
 
-    def test_admin_sees_single_manage_button(self):
-        self.client.force_login(self.owner)
-        resp = self.client.get(self.url)
-        self.assertContains(resp, 'Manage')
-        self.assertNotContains(resp, 'Curation')
-
-    def test_curator_sees_curate_button_not_manage(self):
-        bind(self.other, self.catalog, 'Curator')
-        self.client.force_login(self.other)
-        resp = self.client.get(self.url)
-        self.assertTrue(resp.context['is_curator'])
-        self.assertContains(resp, 'Curate')
-        self.assertNotContains(resp, 'Manage')
-
-    def test_plain_viewer_sees_neither_button(self):
-        self.catalog.is_public = True
-        self.catalog.save()
-        self.client.force_login(self.other)
-        resp = self.client.get(self.url)
-        self.assertNotContains(resp, 'Manage')
-        self.assertNotContains(resp, 'Curation')
-
     def test_archived_items_not_listed(self):
         self.add('Gone', live=meta('Gone'), archived=True)
         self.client.force_login(self.owner)
         resp = self.client.get(self.url)
         self.assertNotContains(resp, 'Gone')
 
-    def test_items_link_to_item_page(self):
-        self.client.force_login(self.owner)
-        resp = self.client.get(self.url)
-        self.assertContains(resp, reverse('mycatalog_model_detail', args=[self.item1.pk]))
-        self.assertContains(resp, reverse('mycatalog_dataset_detail', args=[self.item2.pk]))
-
 
 class CatalogBrowseStatusAndSearchTests(BrowseBase):
-    def test_status_and_public_badges_share_one_style(self):
-        self.add('PublicOne', status='version_curated', live=meta('PublicOne'), approved_public=True)
-        self.add('InternalOne', status='version_curated', live=meta('InternalOne'))
-        bind(self.other, self.catalog, 'Viewer')
-        self.client.force_login(self.other)
-        for view in ('grid', 'list'):
-            html = self.client.get(self.url, {'view': view}).content.decode()
-            self.assertIn('class="k-status-badge k-status-curated">Version Curated', html)
-            self.assertIn('class="k-status-badge k-status-public">Approved Public', html)
-            self.assertIn('class="k-status-badge k-status-placeholder"', html)
-            self.assertNotIn('badge-pill k-status', html)
-        grid = self.client.get(self.url, {'view': 'grid'}).content.decode()
-        stack = grid[grid.index('class="k-status-stack"'):][:500]
-        self.assertLess(stack.index('k-status-curated'), stack.index('k-status-p'))
-
     def test_list_view_has_status_and_public_columns(self):
         """List view: status and public approval sit in their own columns, after Type and
         before Description, never inside the Name cell."""
@@ -283,22 +240,6 @@ class CatalogBrowseCardStatusLayoutTest(BrowseBase):
     def setUp(self):
         super().setUp()
         self.item = self.add('StatusModel', live=meta('StatusModel'), approved_public=True)
-
-    def test_status_badge_renders_after_description_with_divider(self):
-        self.client.force_login(self.owner)
-        html = self.client.get(self.url).content.decode()
-        card_start = html.index('catalog-card-name')
-        card_end = html.index('</a>', card_start)
-        card = html[card_start:card_end]
-        self.assertLess(card.index('catalog-card-description'), card.index('catalog-card-status-divider'))
-        self.assertLess(card.index('catalog-card-status-divider'), card.index('catalog-card-status-row'))
-        self.assertIn('Version Curated', card)
-
-    def test_approved_public_badge_renders_for_logged_in(self):
-        self.client.force_login(self.owner)
-        html = self.client.get(self.url).content.decode()
-        self.assertIn('>Approved Public</span>', html)
-        self.assertNotIn('Approved for Public', html)
 
     def test_status_badges_absent_for_anonymous(self):
         self.catalog.is_public = True

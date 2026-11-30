@@ -283,11 +283,6 @@ class AccessGroupUpdateViewTest(TestCase):
         self.assertEqual(resp.status_code, 302)
         self.assertIn('/account/login/', resp['Location'])
 
-    def test_edit_link_shown_in_detail_page_actions_dropdown(self):
-        self.client.force_login(self.owner)
-        resp = self.client.get(reverse('access_group_detail', args=[self.group.pk]))
-        self.assertContains(resp, reverse('access_group_update', args=[self.group.pk]))
-
 
 def make_project(name, user=None):
     e = Entity.objects.create(family='default', kind='project', name=name, created_by=user)

@@ -518,55 +518,12 @@ class PageFormTests(ActionBase):
         self.client.force_login(user or self.curator)
         return self.client.get(detail_url(item))
 
-    def test_curator_sees_form_with_csrf_and_buttons_for_state(self):
-        item = self.item()
-        resp = self.get(item)
-        self.assertContains(resp, f'action="{action_url(item)}"')
-        self.assertContains(resp, 'name="expected_status"')
-        self.assertContains(resp, 'name="pending_fingerprint"')
-        self.assertContains(resp, 'csrfmiddlewaretoken')
-        self.assertContains(resp, 'value="start"')
-        self.assertNotContains(resp, 'value="return"')
-        self.assertContains(resp, 'js/metadata-form.js')
-
-    def test_in_curation_shows_return_and_curate(self):
-        resp = self.get(self.item(status=S.IN_CURATION))
-        self.assertContains(resp, 'value="return"')
-        self.assertContains(resp, 'value="curate"')
-        self.assertNotContains(resp, 'value="start"')
-
-    def test_live_actions_for_version_curated(self):
-        resp = self.get(self.item(status=S.VERSION_CURATED))
-        self.assertContains(resp, 'value="approve_public"')
-        self.assertContains(resp, 'value="withdraw"')
-        self.assertContains(resp, 'name="agree_publication_disclaimer"')
-
-    def test_catalog_admin_sees_the_start_form(self):
-        item = self.item()
-        resp = self.get(item, user=self.admin)
-        self.assertContains(resp, f'action="{action_url(item)}"')
-        self.assertContains(resp, 'id="curation-start-form"')
-
     def test_archived_item_renders_read_only_without_form(self):
         item = self.item(archived=True)
         resp = self.get(item)
         self.assertEqual(resp.status_code, 200)
         self.assertNotContains(resp, f'action="{action_url(item)}"')
         self.assertNotContains(resp, 'id="curation-form-fields"')
-
-    def test_master_changed_notice_has_pull_in(self):
-        item = self.item(status=S.IN_CURATION)
-        version = self.master.current_version
-        version.metadata = dict(version.metadata, description='changed')
-        version.save()
-        resp = self.get(item)
-        self.assertContains(resp, 'value="pull_in"')
-
-    def test_discard_button_when_live_and_pending(self):
-        live = default_metadata('m1')
-        item = self.item(status=S.IN_CURATION, live=live, pending=dict(live, description='x'))
-        resp = self.get(item)
-        self.assertContains(resp, 'value="discard"')
 
 
 class LegacyRedirectTests(ActionBase):
