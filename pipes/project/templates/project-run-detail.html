@@ -59,10 +59,8 @@
 {% block content %}
   <div class="d-flex justify-content-between align-items-start px-3 pt-3 pb-2 border-bottom bg-white">
     <div>
-      <h4 class="mb-1 fw-semibold">{{ kind_labels_singular.project_run|default:"Run" }}: {{ run_entity.current_version.metadata.name|default:run_entity.name }}</h4>
-      {% if run_entity.current_version.metadata.description %}
-        <p class="text-muted small mb-0">{{ run_entity.current_version.metadata.description }}</p>
-      {% endif %}
+      <h4 class="mb-1 fw-semibold">{{ kind_labels_singular.project_run|default:"Run" }}: <span id="run-title-name">{{ run_entity.current_version.metadata.name|default:run_entity.name }}</span></h4>
+      <p class="text-muted small mb-0" id="run-title-description"{% if not run_entity.current_version.metadata.description %} hidden{% endif %}>{{ run_entity.current_version.metadata.description }}</p>
     </div>
     <div class="d-flex gap-2">
       {% if is_contributor %}
@@ -125,7 +123,7 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body small">
-          <p class="mb-2">Are you sure you want to delete <strong>{{ run_entity.current_version.metadata.name|default:run_entity.name }}</strong>? This action cannot be undone.</p>
+          <p class="mb-2">Are you sure you want to delete <strong id="run-delete-name">{{ run_entity.current_version.metadata.name|default:run_entity.name }}</strong>? This action cannot be undone.</p>
           {% if downstream_by_kind %}
           <p class="mb-1 text-muted">The following downstream entities will also be deleted:</p>
           {% for kind, names in downstream_by_kind.items %}
@@ -177,6 +175,25 @@
     const updateUrls = {
       project_run: "{{ run_update_url|escapejs }}"
     };
+    // Keep the server-rendered header and the delete confirmation in step with an applied update.
+    window.addEventListener('pipes:entity-updated', function (event) {
+      var detail = event.detail || {};
+      if (String(detail.entityPk) !== '{{ run_entity.pk }}' || !detail.metadata) { return; }
+      var name = detail.metadata.name;
+      var description = detail.metadata.description;
+      var nameEl = document.getElementById('run-title-name');
+      var deleteEl = document.getElementById('run-delete-name');
+      var descEl = document.getElementById('run-title-description');
+      if (typeof name === 'string' && name) {
+        if (nameEl) { nameEl.textContent = name; }
+        if (deleteEl) { deleteEl.textContent = name; }
+      }
+      if (descEl) {
+        var text = typeof description === 'string' ? description : '';
+        descEl.textContent = text;
+        descEl.hidden = !text;
+      }
+    });
     window.initProjectRunPipelineViewer(
       document.getElementById('projectrun-canvas'),
       document.getElementById('projectrun-attr-panel'),

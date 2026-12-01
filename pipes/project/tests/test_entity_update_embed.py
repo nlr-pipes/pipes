@@ -150,6 +150,14 @@ class EmbedFlowTest(EmbedTestBase):
             self.assertEqual(body.count(EMBED_INPUT), 2)  # Back to edit + Apply
             self.assertIn('position: sticky', body)
             self.assertIn('applyUpdateModal', body)
+            self.assertIn('data-embed-cancel', body)
+
+    def test_non_embed_review_has_no_embed_cancel(self):
+        for kind, url, entity, meta, schema in self.each_kind():
+            data = self.review_data(meta, schema, description='Edited', embed='0')
+            response = self.client.post(url, data)
+            self.assertEqual(response.context['mode'], 'review')
+            self.assertNotContains(response, 'data-embed-cancel')
 
     def test_validation_error_rerender_stays_embed(self):
         for kind, url, entity, meta, schema in self.each_kind():

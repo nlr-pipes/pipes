@@ -97,6 +97,7 @@
   {% endif %}
 
   <div class="d-flex gap-2{% if embed %} py-2 border-top{% endif %}"{% if embed %} style="position: sticky; bottom: 0; background: #fff;"{% endif %}>
+    {% if embed %}<button type="button" class="btn btn-outline-secondary btn-sm" data-embed-cancel>Cancel</button>{% endif %}
     <form method="post" action="">
       {% csrf_token %}{% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
       <input type="hidden" name="fingerprint" value="{{ fingerprint }}">

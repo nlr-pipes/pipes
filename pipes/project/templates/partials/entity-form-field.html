@@ -51,7 +51,7 @@
   </div>
 {% else %}
   <div class="mb-3">
-    {% if not hide_label %}<label class="form-label small fw-semibold" for="id_{{ f.post_name }}">{{ f.label }}{% if f.required %} <span class="text-danger">*</span>{% endif %}</label>{% endif %}
+    {% if hide_label %}<label class="visually-hidden" for="id_{{ f.post_name }}">{{ f.label }}</label>{% else %}<label class="form-label small fw-semibold" for="id_{{ f.post_name }}">{{ f.label }}{% if f.required %} <span class="text-danger">*</span>{% endif %}</label>{% endif %}
     {% if f.widget == 'textarea' %}
       <textarea class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" rows="3">
 {{ f.display }}</textarea>

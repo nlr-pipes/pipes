@@ -165,6 +165,8 @@ test('entityPkForNode prefers _entity_pk, then a numeric id, else null', () => {
   assert.equal(entityPkForNode({ id: '__project__', data: { _entity_pk: 133 } }), '133');
   assert.equal(entityPkForNode({ id: '42', data: {} }), '42');
   assert.equal(entityPkForNode({ id: '42' }), '42');
+  assert.equal(entityPkForNode({ id: '__run__', data: { _entity_pk: 8 } }), '8');
+  assert.equal(entityPkForNode({ id: '42', data: { _entity_pk: 7 } }), '42', 'numeric id beats a stale _entity_pk');
   assert.equal(entityPkForNode({ id: '__run__', data: {} }), null);
   assert.equal(entityPkForNode({ id: 'abc1', data: {} }), null);
   assert.equal(entityPkForNode(null), null);

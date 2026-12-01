@@ -65,3 +65,22 @@ class BrowserRoundTripTests(SimpleTestCase):
         for value in ('\nfoo', 'foo\n', 'a\n\nb', 'plain'):
             self.assertRoundTrips(Local, {'description': value}, 'description')
             self.assertRoundTrips(ProjectSchema, {'name': 'P', 'description': value}, 'description')
+
+
+class HiddenLabelTests(SimpleTestCase):
+    """Embedded fields keep an accessible name even though the visible label is the section summary."""
+
+    def render(self, **extra):
+        fields = {f.name: f for f in build_entity_form_fields(run_meta(assumptions=['a']), ProjectRunSchema)}
+        field = fields['assumptions']
+        return field, render_to_string('partials/entity-form-field.html', {'f': field, **extra})
+
+    def test_hide_label_keeps_a_visually_hidden_label_for_the_control(self):
+        field, html = self.render(hide_label=True)
+        self.assertIn(f'<label class="visually-hidden" for="id_{field.post_name}">{field.label}</label>', html)
+        self.assertIn(f'<textarea class="form-control form-control-sm" id="id_{field.post_name}"', html)
+
+    def test_normal_render_has_the_visible_label_and_nothing_hidden(self):
+        field, html = self.render()
+        self.assertNotIn('visually-hidden', html)
+        self.assertIn(f'<label class="form-label small fw-semibold" for="id_{field.post_name}">', html)

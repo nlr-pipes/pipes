@@ -84,3 +84,38 @@ class ProjectRunDetailTemplateTest(PipelineTemplateTestBase):
 
     def test_viewer_still_gets_the_page(self):
         self.assertEqual(self.get_as(self.viewer, self.url).status_code, 200)
+
+
+class RunHeaderRefreshTest(PipelineTemplateTestBase):
+    """The server-rendered run header and delete confirmation are refreshed after an applied update."""
+
+    def setUp(self):
+        super().setUp()
+        self.url = reverse('project_run_detail', args=[self.project.pk, self.run.pk])
+        self.admin = User.objects.create_user(username='ad', password='pass', email='ad@x.com')
+        bind(self.admin, self.project, 'Admin', 5)
+
+    def test_title_name_description_and_delete_name_have_ids(self):
+        html = self.get_as(self.admin, self.url).content.decode()
+        self.assertIn('id="run-title-name"', html)
+        self.assertIn('id="run-title-description"', html)
+        self.assertIn('id="run-delete-name"', html)
+
+    def test_listener_for_the_update_event_is_present_for_this_run(self):
+        html = self.get_as(self.editor, self.url).content.decode()
+        self.assertIn("window.addEventListener('pipes:entity-updated'", html)
+        self.assertIn(f"'{self.run.pk}'", html)
+        self.assertIn('.textContent', html)
+        self.assertNotIn('innerHTML', html.split("'pipes:entity-updated'")[1].split('initProjectRunPipelineViewer')[0])
+
+    def test_empty_description_paragraph_is_rendered_hidden(self):
+        meta = valid_run_meta(description='')
+        version = self.run.versions.get(is_current=True)
+        version.metadata = meta
+        version.save()
+        html = self.get_as(self.editor, self.url).content.decode()
+        self.assertRegex(html, r'<p [^>]*id="run-title-description"[^>]* hidden>')
+
+    def test_description_paragraph_is_visible_when_set(self):
+        html = self.get_as(self.editor, self.url).content.decode()
+        self.assertNotRegex(html, r'<p [^>]*id="run-title-description"[^>]* hidden>')

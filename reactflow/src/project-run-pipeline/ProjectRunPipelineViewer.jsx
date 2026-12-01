@@ -99,6 +99,8 @@ function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelE
   const handleEntityUpdated = useCallback((entityPk, metadata) => {
     setRootMeta(prev => applyRootUpdate(prev, entityPk, metadata));
     handleNodeDataUpdated(entityPk, metadata);
+    // Lets server-rendered page parts (e.g. the run page header) refresh themselves.
+    window.dispatchEvent(new CustomEvent('pipes:entity-updated', { detail: { entityPk, metadata } }));
   }, [handleNodeDataUpdated]);
 
   const highlightedNodes = nodes.map(n => {

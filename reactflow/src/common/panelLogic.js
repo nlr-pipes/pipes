@@ -43,10 +43,12 @@ const DIGITS = /^\d+$/;
 
 export function entityPkForNode(node) {
   if (!node) return null;
-  const pk = node.data?._entity_pk;
-  if (pk !== undefined && pk !== null && DIGITS.test(String(pk))) return String(pk);
+  // A numeric node id is authoritative for canvas nodes; the default root nodes ('__project__',
+  // '__run__') have no numeric id and carry the pk in `_entity_pk`.
   const id = node.id === undefined || node.id === null ? '' : String(node.id);
-  return DIGITS.test(id) ? id : null;
+  if (DIGITS.test(id)) return id;
+  const pk = node.data?._entity_pk;
+  return pk !== undefined && pk !== null && DIGITS.test(String(pk)) ? String(pk) : null;
 }
 
 export function updateUrlForNode(node, updateUrls) {

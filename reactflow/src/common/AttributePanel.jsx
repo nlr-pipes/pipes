@@ -561,6 +561,13 @@ export default function AttributePanel({
     if (onEntityUpdated) onEntityUpdated(entityPk, metadata);
   };
 
+  // Any close that is not an applied message may still follow an in-flight Apply (e.g. the user
+  // dismissed the drawer while the request ran), so refetch the descriptors; old data stays visible.
+  const handleDrawerClosed = () => {
+    setDrawerUrl(null);
+    setRefreshTick(t => t + 1);
+  };
+
   // Impact mode
   if (mode === 'impact' && impactPlan) {
     return <ImpactPlanPanel plan={impactPlan} onBack={handleBack} onApply={handleApply} applying={applying} applyError={applyError} />;
@@ -641,7 +648,7 @@ export default function AttributePanel({
           url={drawerUrl}
           title={`Edit ${headerLabel}: ${headerName}`}
           onApplied={handleApplied}
-          onClose={() => setDrawerUrl(null)}
+          onClose={handleDrawerClosed}
         />
       )}
     </div>
