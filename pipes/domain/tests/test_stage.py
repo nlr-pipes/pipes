@@ -361,7 +361,7 @@ def lock_rows(entity, changes, stage=None):
 class CompleteEditableTest(TestCase):
     def test_editable_fields_per_kind_follow_the_field_types(self):
         self.assertEqual(complete_editable('project'), ['description', 'name', 'owner', 'title'])
-        self.assertEqual(complete_editable('project_run'), ['description'])
+        self.assertEqual(complete_editable('project_run'), ['description', 'name'])
         self.assertEqual(
             complete_editable('model'), ['description', 'display_name', 'other', 'type'],
         )

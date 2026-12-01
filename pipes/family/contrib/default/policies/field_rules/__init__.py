@@ -18,7 +18,7 @@ from importlib import import_module
 from typing import Any, Callable, Optional
 
 from pipes.domain.helpers.stage import (
-    COMPLETE, IN_PROGRESS, STAGE_LABELS, hierarchy_ancestors, hierarchy_descendants, stages_for,
+    COMPLETE, IN_PROGRESS, PLANNING, STAGE_LABELS, hierarchy_ancestors, hierarchy_descendants, stages_for,
 )
 from pipes.domain.impact import ImpactRow
 from pipes.domain.models import Entity, EntityVersion
@@ -32,6 +32,10 @@ __all__ = [
     'field_type',
     'changed_fields',
     'type_rows',
+    'impact_row',
+    'listed',
+    'BY_STAGE',
+    'MAX_LISTED',
     'complete_allowed',
     'complete_partly_allowed',
     'complete_editable',
@@ -45,6 +49,12 @@ RULE_KINDS = ('project', 'project_run', 'model', 'model_run', 'dataset', 'task')
 
 # Longest text shown as a row's current value.
 MAX_VALUE_TEXT = 80
+
+# Severity of a change that is graded only by the stage.
+BY_STAGE = {PLANNING: 'info', IN_PROGRESS: 'warning', COMPLETE: 'conflict'}
+
+# Most names listed in one message.
+MAX_LISTED = 10
 
 
 class FieldType(str, Enum):
@@ -215,6 +225,20 @@ def display_value(value: Any) -> Any:
     except (TypeError, ValueError):
         text = str(value)
     return text if len(text) <= MAX_VALUE_TEXT else text[:MAX_VALUE_TEXT] + '...'
+
+
+def impact_row(entity: Entity, field: str, current_value: Any, impact: str, message: str) -> ImpactRow:
+    """An `ImpactRow` on `entity` itself for one field of its own change."""
+    return ImpactRow(
+        entity_id=entity.pk, entity_name=entity.name, kind=entity.kind, direction='upstream',
+        field=field, current_value=display_value(current_value), impact=impact, message=message,
+    )
+
+
+def listed(items: list) -> str:
+    """`items` joined for a message, cut after MAX_LISTED."""
+    shown = ', '.join(items[:MAX_LISTED])
+    return shown + (f' and {len(items) - MAX_LISTED} more' if len(items) > MAX_LISTED else '')
 
 
 def type_rows(entity: Entity, stage: str, name: str, current: dict, ctx: Context) -> list:

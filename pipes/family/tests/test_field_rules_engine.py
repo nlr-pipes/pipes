@@ -143,7 +143,7 @@ class TypeByStageTest(TestCase):
 
     def test_complete_message_uses_the_kind_label_of_a_multiword_kind(self):
         entity = make('project_run', 'R')
-        rows = evaluate(entity, COMPLETE, {'scenarios': ['a']}, {'scenarios': ['b']}, ctx(entity))
+        rows = evaluate(entity, COMPLETE, {'assumptions': ['a']}, {'assumptions': ['b']}, ctx(entity))
         self.assertIn('while the Project Run is Complete', rows[0].message)
 
     def test_a_list_value_is_shown_as_compact_text(self):

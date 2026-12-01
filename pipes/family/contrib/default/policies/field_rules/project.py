@@ -6,10 +6,10 @@ Named exceptions: `name` and `owner` (allowed at every stage), `milestones` (com
 belong to the shared date rule (`pipes/family/common/date_range.py`).
 """
 from pipes.domain.helpers.stage import COMPLETE, IN_PROGRESS, PLANNING, STAGE_LABELS
-from pipes.domain.impact import ImpactRow
 from pipes.family.common.date_range import date_text
 from pipes.family.contrib.default.policies.field_rules import (
-    FieldType, complete_allowed, complete_partly_allowed, display_value, type_rows,
+    BY_STAGE, FieldType, complete_allowed, complete_partly_allowed, impact_row as _row,
+    listed as _listed, type_rows,
 )
 
 S = FieldType.STRUCTURAL
@@ -29,26 +29,6 @@ TYPES = {
     'scheduled_start': S,
     'scheduled_end': S,
 }
-
-# Severity of a change that is graded only by the stage.
-BY_STAGE = {PLANNING: 'info', IN_PROGRESS: 'warning', COMPLETE: 'conflict'}
-
-# Most names listed in one message.
-MAX_LISTED = 10
-
-
-def _row(entity, field, current_value, impact, message) -> ImpactRow:
-    return ImpactRow(
-        entity_id=entity.pk, entity_name=entity.name, kind=entity.kind, direction='upstream',
-        field=field, current_value=display_value(current_value), impact=impact, message=message,
-    )
-
-
-def _listed(items: list) -> str:
-    """`items` joined for a message, cut after MAX_LISTED."""
-    shown = ', '.join(items[:MAX_LISTED])
-    return shown + (f' and {len(items) - MAX_LISTED} more' if len(items) > MAX_LISTED else '')
-
 
 # --- name, owner ---------------------------------------------------------------------------------
 

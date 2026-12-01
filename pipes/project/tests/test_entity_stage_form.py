@@ -117,6 +117,20 @@ class StageCheckboxTest(StageFormBase):
             'milestone), name, owner, title can change',
         )
 
+    def test_project_run_help_text_says_topology_is_only_partly_editable(self):
+        response = self.client.get(
+            reverse('project_run_update', args=[self.project.pk, self.run.pk])
+        )
+        self.assertEqual(
+            response.context['complete_editable'],
+            ['description', 'name', 'topology (only the description and notes of a handoff)'],
+        )
+        self.assertContains(
+            response,
+            'While Complete, only description, name, topology (only the description and notes '
+            'of a handoff) can change',
+        )
+
     def test_current_stage_is_shown(self):
         response = self.client.get(self.url)
         self.assertEqual(response.context['stage_label'], 'Planning')
