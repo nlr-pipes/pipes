@@ -1,7 +1,7 @@
 # ADR 0007 — Default Family
 
 **Date:** 2026-06-04
-**Updated:** 2026-06-09, 2026-06-11, 2026-06-16, 2026-06-17, 2026-06-24, 2026-07-02, 2026-07-29, 2026-10-07, 2026-11-06
+**Updated:** 2026-06-09, 2026-06-11, 2026-06-16, 2026-06-17, 2026-06-24, 2026-07-02, 2026-07-29, 2026-10-07, 2026-11-06, 2026-11-30
 **Status:** Accepted
 
 ---
@@ -154,9 +154,8 @@ Scenarios, Sensitivities.
 
 | Card | Content |
 |------|---------|
-| Sources | Config records that created this entity. Long config names truncate with `text-truncate` to prevent overflow. |
 | Collaborators | User / Role / Group table — shows only group-membership rows (not `UserResourceBinding` auto-bindings). Card header has an **"Access" button** (Admin only) that opens the access groups modal directly. |
-| Record Info | Creator, created date, last updated date. |
+| Record Log | One block per source config record (name linked only for a user with a role on it, format, status badge, ingesting user and time), then Created by/at from the entity and Updated by/at from the current version (`EntityVersion.updated_by`/`updated_at`). Built by `pipes/project/helpers/record_log.py:build_project_record_log` and rendered by `partials/project-record-log.html`. |
 
 Project runs are listed on the dedicated `ProjectRunListView` (see §5).
 

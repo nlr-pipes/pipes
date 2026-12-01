@@ -114,10 +114,10 @@ pipes/
 │   ├── home/                   # Landing/home page; HomeView, PlatformTermsView, AssistantTermsView, PublicationDisclaimerView
 │   └── project/                # User personal dashboard (MyProject); all project views, APIs, and templates
 │       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, PipelineMetadataAPI, ProjectRunLoadAPI, ProjectRunSaveAPI, ImpactAnalyzeAPI, ImpactApplyAPI
-│       ├── helpers/            # entity_update.py (shared validate/plan/apply, VALIDATOR_MAP), entity_form.py (schema-driven update form builder/reader)
+│       ├── helpers/            # entity_update.py (shared validate/plan/apply, VALIDATOR_MAP), entity_form.py (schema-driven update form builder/reader), record_log.py (overview Record Log card data)
 │       ├── static/css/         # myproject.css
 │       ├── static/js/          # entity-update.js (add/remove rows on the update form)
-│       ├── templates/          # myproject.html + all project-*.html page templates; entity-update.html + partials/entity-form-field.html (update form)
+│       ├── templates/          # myproject.html + all project-*.html page templates; entity-update.html + partials/entity-form-field.html (update form); partials/project-record-log.html (overview Record Log card)
 │       ├── tests/              # per-view test modules, see pipes/project/tests/
 │       └── views/              # MyProjectView + all Project* views (list/overview/run/model/dataset/task/team CRUD); EntityUpdateBaseView + ProjectUpdateView (update form)
 │

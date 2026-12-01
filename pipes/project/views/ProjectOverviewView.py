@@ -7,10 +7,10 @@ from django.views import View
 
 from pipes.access.utils import collaborators_context, user_has_role_on_object
 from pipes.config.models import ConfigRecord
-from pipes.diagram.models import DiagramRecord
 from pipes.domain.models import Entity, EntityVersion
 from pipes.domain.utils import downstream
 from pipes.family.models import FamilyKind
+from pipes.project.helpers.record_log import build_project_record_log
 
 
 class ProjectOverviewView(LoginRequiredMixin, View):
@@ -30,12 +30,10 @@ class ProjectOverviewView(LoginRequiredMixin, View):
         # Collect all entity PKs in the subgraph (project + all descendants)
         subgraph_pks = {entity.pk} | {d.pk for d in downstream(entity)}
 
-        ctx['source_configs'] = ConfigRecord.objects.filter(
+        source_configs = ConfigRecord.objects.filter(
             anchor__pk__in=subgraph_pks
-        ).order_by('-created_at')
-        ctx['source_diagrams'] = DiagramRecord.objects.filter(
-            anchor__pk__in=subgraph_pks
-        ).order_by('-created_at')
+        ).select_related('created_by').order_by('-created_at')
+        ctx['record_log'] = build_project_record_log(entity, source_configs, request.user)
 
         ctx['is_editor'] = request.user.is_superuser or user_has_role_on_object(request.user, entity, min_level=3)
 
