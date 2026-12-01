@@ -1,0 +1,203 @@
+# ADR 0030 — Entity Update for Project, Project Run, Model, Model Run, Dataset and Task
+
+**Date:** 2026-11-30
+**Updated:** 2026-11-30
+**Status:** Proposed
+
+---
+
+## Context
+
+An entity's metadata (`EntityVersion.metadata`) can be changed after intake, and a change can invalidate related
+entities: shrinking a project's `scheduled_end` can leave project runs and model runs outside the project's dates.
+ADR 0015 introduced an impact analysis for this: before a change is written, the full upstream and downstream graph
+is walked, and only entities with a `warning` or `conflict` are reported. Update policies exist for six kinds:
+`project`, `project_run`, `model`, `model_run`, `dataset` and `task`
+(`pipes/family/contrib/<family>/policies/`, `KIND_POLICY_MAP`).
+
+That analysis has one editor today: the React `AttributePanel` in the pipeline viewers, which calls
+`ImpactAnalyzeAPI` (`POST /api/pipeline/impact/<entity_pk>/`, `api_pipeline_impact`) and `ImpactApplyAPI`
+(`POST /api/pipeline/apply/<entity_pk>/`, `api_pipeline_apply`). The project overview page
+(`/project/<pk>/overview/`) has an Actions → "Update Project" item that is a disabled placeholder. The detail pages of
+the other kinds have no update entry at all, so a user on any of those pages cannot edit the entity without going to
+the pipeline viewer and selecting its node.
+
+Two properties of the current apply path matter for adding a second editor:
+
+- **Validation is inconsistent.** `ImpactApplyAPI` locates the schema by importing
+  `pipes.family.contrib.<family>.schemas.<kind>` and name-matching a class. Under the IFAC family the `project`
+  schema lives in `usecase.py`, so the import fails and the apply path skips validation silently.
+- **The rules live inside the API views.** Schema lookup, validation, impact planning, the version save and the
+  `Entity.name` sync are written inline in two views. A second surface would copy them, and the two surfaces would
+  drift.
+
+Catalog already has a server-rendered, schema-driven edit page that derives its fields from a Pydantic schema and
+re-validates on save (ADR 0016, ADR 0029). Entity edits need the same shape of page, but the project and catalog
+apps are kept separable: project code does not import catalog code.
+
+---
+
+## Decision
+
+### 1. Scope and rollout: six kinds, one at a time
+
+The update capability covers `project`, `project_run`, `model`, `model_run`, `dataset` and `task`. It is built once
+as kind-agnostic infrastructure and switched on per kind, one kind per step, in this order:
+
+1. `project`
+2. `project_run`
+3. `model`
+4. `model_run`
+5. `dataset`
+6. `task`
+
+Each step is complete on its own (code, tests, docs) before the next starts. A step adds, for its kind: one entry in
+the validator map (§2), one concrete view and URL (§4), an Update item in the Actions menu of that kind's detail page
+(§5), and tests.
+
+`team` and the catalog kinds (`catalog_model`, `catalog_dataset`) are not part of this ADR. Catalog kinds have their
+own edit surfaces (ADR 0029).
+
+### 2. One shared module owns the update rules
+
+`pipes/project/helpers/entity_update.py` is the only place that validates, plans and applies an entity metadata
+change. Every function takes an `Entity` and the full proposed `metadata` dict:
+
+| Function | Responsibility |
+|---|---|
+| `resolve_validator(entity)` | Returns the per-kind validator from a `{kind: validator}` map inside the module (`ProjectValidator`, `ProjectRunValidator`, `ModelValidator`, `ModelRunValidator`, `DatasetValidator`, `TaskValidator`; one entry is added per rollout step). A kind with no entry yet falls back to the schema-only check the apply API uses today: import the family's schema module for the kind, name-match the class, skip when absent. |
+| `validate_metadata(entity, proposed)` | Returns a list of error strings; empty when valid. |
+| `plan_update(entity, proposed)` | Computes the changed keys against the current version, runs `ImpactAnalyzer` (ADR 0015) and returns the `ImpactPlan`. |
+| `apply_update(entity, proposed)` | Re-runs `plan_update` as a server-side guard, refuses when `can_apply` is false, validates, then in one transaction saves `EntityVersion.metadata` and sets `Entity.name` when `metadata['name']` changed. Returns an object with `ok`, `plan` and `errors`. |
+
+The per-kind validators validate one entity's own metadata (schema plus its intrinsic rules, for example
+`scheduled_start < scheduled_end` for a project). Cross-entity checks such as "a run's dates fall inside its
+project's dates" belong to the impact policies and are reported as impact rows (§7), so the shared module needs no
+parent context to validate.
+
+`apply_update` stores the proposed dict as given, not the validator's normalised dump. Every surface therefore writes
+the same bytes, and a field the user did not touch is never rewritten.
+
+`ImpactAnalyzeAPI` and `ImpactApplyAPI` keep their URLs, authentication, request and response JSON and status codes
+(`400`, `403`, `404`, `409`, `422`), and delegate to this module. Adding a kind to the validator map applies that
+kind's validator on the panel as well as the overview form, so the two surfaces always accept the same input. A kind
+without a map entry keeps its current panel behaviour.
+
+### 3. Two edit surfaces, one rule set
+
+| Surface | Where | Editor | Calls |
+|---|---|---|---|
+| Pipeline panel | Pipeline viewers, node attribute panel | React `AttributePanel` / `RecursiveFieldEditor` (raw metadata) | `ImpactAnalyzeAPI`, `ImpactApplyAPI` → shared module |
+| Entity form | Per-kind page, `.../update/` | Django form built from the kind's schema | shared module directly |
+
+The surfaces share rules, not rendering code. Both require Editor (level 3) or superuser on the entity, the same
+gate the API applies.
+
+### 4. The entity form
+
+**Views.** `EntityUpdateBaseView` (`pipes/project/views/EntityUpdateBaseView.py`) implements the form flow once.
+Each kind has a one-class-per-file subclass (`ProjectUpdateView`, `ProjectRunUpdateView`, `ProjectModelUpdateView`,
+`ProjectModelRunUpdateView`, `ProjectDatasetUpdateView`, `ProjectTaskUpdateView`) that supplies the kind, how the
+entity is resolved from the URL, the page title and the redirect target after Apply. Login is required; Viewer and
+Contributor receive `PermissionDenied`. The project view is `ProjectUpdateView`, URL name `project_update`, route
+`project/<int:pk>/update/`. Routes for the other kinds follow the nested routes of their detail pages and are fixed in
+the step that adds them.
+
+**Schema-driven fields.** `pipes/project/helpers/entity_form.py` is written for the project hierarchy and imports
+nothing from `pipes/catalog/`:
+
+- `build_entity_form_fields(meta, schema_class)` derives field descriptors (label, widget, current value, a dotted
+  `post_name`, nested groups, repeatable rows for lists of nested models) from the kind's Pydantic schema, taken from
+  `resolve_validator(entity).SCHEMA_CLASS`. A field added to a schema appears on its form with no template change.
+- `read_entity_form_submission(meta, schema_class, post)` rebuilds the metadata dict from POST using the same
+  `post_name`s, so rendering and reading back cannot drift. A submit that changes nothing yields metadata equal to
+  the stored metadata, and therefore an empty change list. Date inputs display the first ten characters and write
+  back the original stored string when unchanged.
+- The field partial is `partials/entity-form-field.html` and the page is `entity-update.html`, both under
+  `pipes/project/templates/`.
+
+**Flow.** The view keeps no server-side draft:
+
+1. `GET` renders the form from the current metadata.
+2. `POST action=review` rebuilds the metadata, calls `validate_metadata` and `plan_update`. Validation errors
+   re-render the form with the attempted values. Otherwise the page renders in review mode: the change summary
+   (from → to), the affected entities (warnings and conflicts, as in ADR 0015), **Back to edit** and **Apply**.
+   **Apply** is disabled when `can_apply` is false.
+3. `POST action=apply` calls `apply_update` and redirects to the entity's detail page with a success message. A
+   refusal re-renders the review with the message.
+
+**Stale-form protection.** The form carries a hidden fingerprint of the current `EntityVersion.metadata`. A review or
+apply whose fingerprint no longer matches is refused with "This <kind label> changed since you opened it. Reload and
+try again."
+
+**UI conventions.** Apply goes through a centered Bootstrap modal, never `confirm()`. Corners are square. The page
+extends `base.html` with the project left sidebar. Labels use `kind_labels_singular`, so IFAC shows "Use Case",
+"Scenario" and "Tool".
+
+### 5. Entry points on the detail pages
+
+Each kind's detail page has an Actions dropdown. It is shown to Editors and above and contains
+`Update <kind label>`, linking to that kind's update route. Delete entries stay in the Danger Zone block gated by
+`is_admin` (task delete stays Editor, as today). On `project-overview.html` the disabled placeholder is replaced by
+the link.
+
+### 6. Family handling
+
+The per-kind validators are the ones `DefaultValidator` delegates to; `IfacValidator` inherits them, so both families
+validate a kind with the same validator and schema. IFAC's `UseCaseSchema` is not used by any validator, so IFAC's
+project form and apply path use `ProjectSchema`. Wiring a family-specific schema for a kind is a separate decision.
+
+### 7. Impact rules are unchanged
+
+Update policies decide what is a `warning` or `conflict`; this ADR changes none of them. `ProjectUpdatePolicy` emits
+warnings only: a change that leaves existing runs outside the new project dates is reported as a warning and can be
+applied. Config intake, which validates a whole document, rejects the same data; the update path follows ADR 0015.
+
+### 8. Persistence
+
+No migration. Metadata stays JSON in place on the current `EntityVersion`.
+
+---
+
+## Alternatives Considered
+
+- **Embed the React `AttributePanel` on each detail page.** Shares the most UI code, but adds a React island to
+  server-rendered pages and has no schema-driven form. Rejected.
+- **A form that calls the existing JSON endpoints from Alpine.js.** Least backend work, but schema lookup and
+  validation stay inside the API views, and server-side form errors are awkward. Rejected.
+- **Reuse the catalog form builder and field partial.** Rejected: project and catalog code stay separable, and the
+  catalog builder is tied to catalog schemas, curation and its own submission wrapper.
+- **Validate through the family orchestrator (`DefaultValidator` / `IfacValidator`).** Rejected: it validates a whole
+  config document, needs parent context for non-project kinds and has no per-kind lookup, so it does not fit one
+  entity's metadata.
+- **Build all six kinds in one change.** Rejected: each kind has its own schema, nested shapes, URL and detail page.
+  The kind-agnostic infrastructure is built and proven on `project` first.
+- **Store the validator's normalised dump on apply.** Rejected: it would rewrite untouched fields and differ from what
+  the pipeline panel writes.
+
+---
+
+## Consequences
+
+- Every enabled kind is validated and impact-planned by the same code on the detail-page form and on the pipeline
+  panel.
+- Under IFAC, an enabled kind is validated on apply instead of being skipped.
+- Enabling a kind makes the pipeline panel apply that kind's validator, so a panel edit the old schema-only check
+  accepted can be rejected if the validator's rules are stricter.
+- The project and catalog apps each own their schema-driven form code, with a similar shape and no shared import. A
+  change to how nested schema fields are described must be considered in both places.
+- Adding a kind is a bounded task: a validator-map entry, a view subclass, a route, an Actions entry, and tests.
+- No project change produces a `conflict` today, so the "conflict blocks Apply" path is exercised only through a
+  stubbed plan in tests.
+
+---
+
+## Related
+
+- ADR 0004 — Domain entity graph
+- ADR 0007 — Default family kinds and hierarchy
+- ADR 0008 — Validator design
+- ADR 0009, ADR 0010 — Pipeline viewers
+- ADR 0011 — Family context
+- ADR 0015 — Entity attribute update with impact plan
+- ADR 0016, ADR 0029 — Catalog schema-driven metadata form (the pattern this ADR follows)
