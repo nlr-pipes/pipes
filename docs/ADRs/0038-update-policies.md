@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-01
 **Updated:** 2026-12-01
-**Status:** Proposed
+**Status:** Accepted
 
 ---
 
@@ -40,9 +40,9 @@ changes, which live outside the metadata update flow.
 
 ### 2. Field types
 
-Each field of a kind's schema has one type. The classification is the Python module
-`pipes/family/contrib/default/policies/field_rules.py` (one mapping per kind from schema field name to type, plus the
-named exceptions of §4). `docs/policies/update/UpdateFields.json` stays as the team's reference; a test compares it
+Each field of a kind's schema has one type. The classification is the package
+`pipes/family/contrib/default/policies/field_rules/`: one module per kind maps each schema field name to its type and
+holds that kind's named exceptions (§4), and `field_rules/__init__.py` holds the engine. `docs/policies/update/UpdateFields.json` stays as the team's reference; a test compares it
 with the module for every field both list and fails on a disagreement. A test also fails when a schema field has no
 type. A field added to a schema without a type counts as Structural.
 
@@ -76,7 +76,7 @@ descendant counts as touched. Kinds with no stage (team, catalog kinds) carry no
 
 ### 4. Named exceptions and per-field rules
 
-An exception replaces the generic row of §3 for one field. Each is a function in `field_rules.py`, and each is listed
+An exception replaces the generic row of §3 for one field. Each is a function in the kind's `field_rules` module, and each is listed
 here.
 
 | Kind.field | Rule |
@@ -133,7 +133,7 @@ For a Structural rule that depends on progress: *work started* means a descendan
 
 ### 8. Policy structure
 
-- `field_rules.py` holds the types, the §4 exceptions and `evaluate(kind, stage, changed_fields, current, proposed,
+- The `field_rules` package holds the types, the §4 exceptions and `evaluate(kind, stage, changed_fields, current, proposed,
   context)`; `context` carries the clock and loaders for descendant stages and metadata (set-based, bounded queries).
 - A shared policy base applies `evaluate` for the kind; each kind policy adds the graph rules it already has (model
   rename, dataset rename, task dataset lists, team rename) and the §5 date rule.
