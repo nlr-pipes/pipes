@@ -30,9 +30,6 @@
   <div class="d-flex justify-content-between align-items-start mb-4">
     <div>
       <h4 class="mb-1 fw-semibold">{{ kind_labels_singular.model|default:"Model" }}: {{ model_meta.name }}</h4>
-      {% if model_meta.description %}
-        <p class="text-muted small mb-0">{{ model_meta.description }}</p>
-      {% endif %}
     </div>
     <div class="d-flex gap-2">
       {% if is_contributor %}
@@ -50,13 +47,23 @@
         </ul>
       </div>
       {% endif %}
-      {% if is_admin %}
+      {% if is_editor %}
       <div class="dropdown">
         <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
                 data-bs-toggle="dropdown" aria-expanded="false">
           <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
         </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:220px;font-size:0.82rem;">
+
+          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">{{ kind_labels_singular.model|default:"Model" }}</h6></li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'project_model_update' entity.pk model_entity.pk %}">
+              <i class="fa-solid fa-pen-to-square me-2 fa-sm" style="color:#0079C2;"></i>Edit {{ kind_labels_singular.model|default:"Model" }}
+            </a>
+          </li>
+
+          {% if is_admin %}
+          <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
           <li>
             <a class="dropdown-item text-danger py-1" href="#"
@@ -64,6 +71,8 @@
               <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete {{ kind_labels_singular.model|default:"Model" }}
             </a>
           </li>
+          {% endif %}
+
         </ul>
       </div>
       {% endif %}
@@ -98,125 +107,11 @@
   </div>
   {% endif %}
 
-  <h6 class="fw-semibold text-uppercase text-muted small mb-3">
-    <i class="fa-solid fa-circle-info me-1" style="color:#0079C2;"></i>Model Details
-  </h6>
-  <div class="table-responsive mb-5">
-    <table class="table table-striped k-table" style="table-layout:fixed;width:100%;">
-      <colgroup>
-        <col style="width:15%">
-        <col style="width:85%">
-      </colgroup>
-      <tbody>
-        <tr>
-          <td class="text-muted">Name</td>
-          <td>{{ model_meta.name|default:"—" }}</td>
-        </tr>
-        <tr>
-          <td class="text-muted">Display Name</td>
-          <td>{{ model_meta.display_name|default:"—" }}</td>
-        </tr>
-        <tr>
-          <td class="text-muted">Type</td>
-          <td>{{ model_meta.type|default:"—" }}</td>
-        </tr>
-        <tr>
-          <td class="text-muted">Modeling Team</td>
-          <td>
-            {% if affiliated_team %}
-              <a href="{% url 'project_team_detail' entity.pk affiliated_team.pk %}">{{ model_meta.modeling_team|default:affiliated_team.name }}</a>
-            {% else %}
-              {{ model_meta.modeling_team|default:"—" }}
-            {% endif %}
-          </td>
-        </tr>
-        <tr>
-          <td class="text-muted">Scheduled Start</td>
-          <td>{{ model_meta.scheduled_start|slice:":10"|default:"—" }}</td>
-        </tr>
-        <tr>
-          <td class="text-muted">Scheduled End</td>
-          <td>{{ model_meta.scheduled_end|slice:":10"|default:"—" }}</td>
-        </tr>
-        <tr>
-          <td class="text-muted">Assumptions</td>
-          <td>
-            {% if model_meta.assumptions %}
-              <ul class="mb-0 ps-3">
-                {% for a in model_meta.assumptions %}
-                  <li>{{ a }}</li>
-                {% endfor %}
-              </ul>
-            {% else %}
-              —
-            {% endif %}
-          </td>
-        </tr>
-        <tr>
-          <td class="text-muted">Expected Scenarios</td>
-          <td>
-            {% if model_meta.expected_scenarios %}
-              {{ model_meta.expected_scenarios|join:", " }}
-            {% else %}
-              —
-            {% endif %}
-          </td>
-        </tr>
-        <tr>
-          <td class="text-muted">Scenario Mappings</td>
-          <td>
-            {% if model_meta.scenario_mappings %}
-              <ul class="mb-0 ps-3">
-                {% for sm in model_meta.scenario_mappings %}
-                  <li>{{ sm.model_scenario }} → {{ sm.project_scenarios|join:", " }}</li>
-                {% endfor %}
-              </ul>
-            {% else %}
-              —
-            {% endif %}
-          </td>
-        </tr>
-        <tr>
-          <td class="text-muted">Requirements</td>
-          <td>
-            {% if model_meta.requirements %}
-              <table class="table table-sm mb-0">
-                <tbody>
-                  {% for k, v in model_meta.requirements.items %}
-                    <tr>
-                      <td class="text-muted" style="width:30%;white-space:nowrap;">{{ k|pretty_key }}</td>
-                      <td>{{ v|nested_value }}</td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            {% else %}
-              —
-            {% endif %}
-          </td>
-        </tr>
-        <tr>
-          <td class="text-muted">Other</td>
-          <td>
-            {% if model_meta.other %}
-              <table class="table table-sm mb-0">
-                <tbody>
-                  {% for k, v in model_meta.other.items %}
-                    <tr>
-                      <td class="text-muted" style="width:30%;white-space:nowrap;">{{ k|pretty_key }}</td>
-                      <td>{{ v|nested_value }}</td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            {% else %}
-              —
-            {% endif %}
-          </td>
-        </tr>
-      </tbody>
-    </table>
+  {% if entity_view %}
+  <div class="mb-5">
+    {% include "partials/entity-view-sections.html" with view=entity_view %}
   </div>
+  {% endif %}
 
   <h6 class="fw-semibold text-uppercase text-muted small mb-2">
     <i class="fa-solid fa-user-group me-1" style="color:#0079C2;"></i>Affiliated Team
