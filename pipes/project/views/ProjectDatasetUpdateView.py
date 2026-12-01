@@ -20,44 +20,35 @@ class ProjectDatasetUpdateView(EntityUpdateBaseView):
             pk=kwargs['dataset_pk'],
         )
         # The detail route carries the producing model run, its model and a project run that
-        # requires the model; each is resolved from the dataset's edges (lowest pk if several
-        # qualify) and a missing link means the detail page could not resolve the dataset.
-        self.model_run = (
-            Entity.objects.filter(
-                kind='model_run',
-                outgoing_relationships__label='produced',
-                outgoing_relationships__target=dataset,
-            )
-            .order_by('pk')
-            .first()
-        )
-        if self.model_run is None:
-            raise Http404('Dataset has no producing model run.')
-        self.model = (
-            downstream(self.project)
-            .filter(
+        # requires the model. Every link is resolved inside the URL project: the lowest-pk
+        # producer whose chain (performs -> model, requires -> project run) resolves wins, and a
+        # dataset with no such chain has no detail page to return to.
+        in_project = downstream(self.project)
+        producers = in_project.filter(
+            kind='model_run',
+            outgoing_relationships__label='produced',
+            outgoing_relationships__target=dataset,
+        ).order_by('pk').distinct()
+        for model_run in producers:
+            models = in_project.filter(
                 kind='model',
                 outgoing_relationships__label='performs',
-                outgoing_relationships__target=self.model_run,
-            )
-            .order_by('pk')
-            .first()
-        )
-        if self.model is None:
-            raise Http404('Dataset has no model in this project.')
-        self.project_run = (
-            downstream(self.project)
-            .filter(
-                kind='project_run',
-                outgoing_relationships__label='requires',
-                outgoing_relationships__target=self.model,
-            )
-            .order_by('pk')
-            .first()
-        )
-        if self.project_run is None:
-            raise Http404('Dataset has no project run in this project.')
-        return dataset
+                outgoing_relationships__target=model_run,
+            ).order_by('pk').distinct()
+            for model in models:
+                project_run = (
+                    in_project.filter(
+                        kind='project_run',
+                        outgoing_relationships__label='requires',
+                        outgoing_relationships__target=model,
+                    )
+                    .order_by('pk')
+                    .first()
+                )
+                if project_run is not None:
+                    self.model_run, self.model, self.project_run = model_run, model, project_run
+                    return dataset
+        raise Http404('Dataset has no producing model run chain in this project.')
 
     def get_sidebar_entity(self, entity):
         return self.project

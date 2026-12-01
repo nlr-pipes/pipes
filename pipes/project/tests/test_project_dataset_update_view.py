@@ -336,26 +336,6 @@ class ProjectDatasetUpdateAncestryTest(DatasetUpdateTestBase):
         EntityRelationship.objects.create(source=self.run, target=self.model, label='requires')
         self.assertEqual(self.client.get(self.url).context['cancel_url'], self.detail_url)
 
-    def test_a_run_requiring_a_different_model_is_not_used(self):
-        # run_two (lower pk is impossible, so make it the only requirer of the other model)
-        run_two = make_run(self.project, meta=SECOND_RUN_META)
-        other_model = make_model(run_two)
-        self.assertNotEqual(other_model.pk, self.model.pk)
-        self.assertEqual(self.client.get(self.url).context['cancel_url'], self.detail_url)
-
-    def test_lowest_pk_performing_model_in_the_project_is_used(self):
-        second_model = make_model(self.run)
-        EntityRelationship.objects.create(
-            source=second_model, target=self.model_run, label='performs'
-        )
-        self.assertEqual(self.client.get(self.url).context['cancel_url'], self.detail_url)
-
-    def test_a_model_run_of_another_dataset_is_not_used(self):
-        # A second model run, created earlier-pk-wise irrelevant: only the producer counts.
-        other_run_model = make_model_run(self.model, valid_model_run_meta(name='Other MR'))
-        self.assertNotEqual(other_run_model.pk, self.model_run.pk)
-        self.assertEqual(self.client.get(self.url).context['cancel_url'], self.detail_url)
-
     def test_each_dataset_redirects_to_its_own_chain_within_one_project(self):
         run_two = make_run(self.project, meta=SECOND_RUN_META)
         model_two = make_model(run_two)
@@ -396,6 +376,68 @@ class ProjectDatasetUpdateAncestryTest(DatasetUpdateTestBase):
         self.assertEqual(response.status_code, 200)
 
 
+class ProjectDatasetUpdateDistractorTest(DatasetUpdateTestBase):
+    """Look-alike entities in the project with LOWER pks than the tested chain.
+
+    Each distractor is created before the chain under test, so an ``order_by('pk').first()`` would
+    pick it the moment the relationship filter that excludes it is removed.
+    """
+
+    def setUp(self):
+        super().setUp()
+        # Distractor chain X: its own run, model, model run and dataset, in the same project.
+        self.run_x = make_run(self.project, meta=dict(SECOND_RUN_META, name='Run X'))
+        self.model_x = make_model(self.run_x, valid_model_meta(name='Model X'))
+        self.model_run_x = make_model_run(self.model_x, valid_model_run_meta(name='MR X'))
+        self.dataset_x = make_dataset(self.model_run_x, valid_dataset_meta(name='Dataset X'))
+        # A model that will perform the tested model run but that no project run requires.
+        self.model_lo = make_model(self.run_x, valid_model_meta(name='Model Lo'))
+        EntityRelationship.objects.filter(target=self.model_lo, label='requires').delete()
+        EntityRelationship.objects.create(source=self.model_x, target=self.model_lo, label='_contains')
+        # The chain under test.
+        self.run_b = make_run(self.project, meta=dict(SECOND_RUN_META, name='Run B'))
+        self.model_b = make_model(self.run_b, valid_model_meta(name='Model B'))
+        self.model_run_b = make_model_run(self.model_b, valid_model_run_meta(name='MR B'))
+        self.dataset_b = make_dataset(self.model_run_b, valid_dataset_meta(name='Dataset B'))
+        self.url_b = reverse('project_dataset_update', args=[self.project.pk, self.dataset_b.pk])
+        self.detail_b = self.detail_for(self.run_b, self.model_b, self.model_run_b, self.dataset_b)
+
+    def test_the_distractors_really_have_lower_pks(self):
+        for distractor in (self.run, self.run_x, self.model_x, self.model_lo, self.model_run_x):
+            self.assertLess(distractor.pk, self.model_run_b.pk)
+        self.assertLess(self.run_x.pk, self.run_b.pk)
+        self.assertLess(self.model_x.pk, self.model_b.pk)
+        self.assertLess(self.model_lo.pk, self.model_b.pk)
+        self.assertLess(self.model_run_x.pk, self.model_run_b.pk)
+
+    def test_a_run_requiring_a_different_model_is_not_used(self):
+        # run_x and the base run have lower pks but require other models.
+        self.assertEqual(self.client.get(self.url_b).context['cancel_url'], self.detail_b)
+
+    def test_a_model_run_producing_another_dataset_is_not_used(self):
+        # model_run_x and the base model run have lower pks but produce other datasets.
+        self.assertEqual(self.client.get(self.url_b).context['cancel_url'], self.detail_b)
+
+    def test_a_model_performing_another_model_run_is_not_used(self):
+        # model_x and the base model have lower pks but perform other model runs.
+        self.assertEqual(self.client.get(self.url_b).context['cancel_url'], self.detail_b)
+
+    def test_a_performing_model_without_a_project_run_is_skipped(self):
+        # model_lo performs the tested model run and has the lowest pk of its performers, but no
+        # project run requires it, so the chain continues with the next performer.
+        EntityRelationship.objects.create(source=self.model_lo, target=self.model_run_b, label='performs')
+        self.assertEqual(self.client.get(self.url_b).context['cancel_url'], self.detail_b)
+
+    def test_lowest_pk_performing_model_with_a_project_run_is_used(self):
+        model_hi = make_model(self.run_b, valid_model_meta(name='Model Hi'))
+        self.assertGreater(model_hi.pk, self.model_b.pk)
+        # The higher-pk performer is linked to the model run first.
+        EntityRelationship.objects.filter(target=self.model_run_b, label='performs').delete()
+        EntityRelationship.objects.create(source=model_hi, target=self.model_run_b, label='performs')
+        EntityRelationship.objects.create(source=self.model_b, target=self.model_run_b, label='performs')
+        self.assertEqual(self.client.get(self.url_b).context['cancel_url'], self.detail_b)
+
+
 class ProjectDatasetUpdateScopingTest(DatasetUpdateTestBase):
     """Foreign entities with LOWER pks than the in-project chain: only the project scoping keeps them out."""
 
@@ -405,6 +447,10 @@ class ProjectDatasetUpdateScopingTest(DatasetUpdateTestBase):
         self.other_project = make_entity(meta=valid_project_meta(name='Other'))
         self.foreign_run = make_run(self.other_project, meta=SECOND_RUN_META)
         self.foreign_model = make_model(self.foreign_run)
+        self.foreign_model_run = make_model_run(self.foreign_model, valid_model_run_meta(name='Foreign MR'))
+        # In the project (reachable from a model) but performed by no model: it has no chain.
+        self.orphan_model_run = make_entity(kind='model_run', meta=valid_model_run_meta(name='Orphan MR'))
+        EntityRelationship.objects.create(source=self.model, target=self.orphan_model_run, label='_contains')
         self.run_b = make_run(self.project, meta=dict(SECOND_RUN_META, name='Run B'))
         self.model_b = make_model(self.run_b, valid_model_meta(name='Model B'))
         self.model_run_b = make_model_run(self.model_b, valid_model_run_meta(name='Run B MR'))
@@ -414,6 +460,8 @@ class ProjectDatasetUpdateScopingTest(DatasetUpdateTestBase):
         self.detail_b = self.detail_for(self.run_b, self.model_b, self.model_run_b, self.dataset_b)
 
     def test_the_foreign_entities_really_have_lower_pks(self):
+        for foreign in (self.foreign_model_run, self.orphan_model_run):
+            self.assertLess(foreign.pk, self.model_run_b.pk)
         for foreign in (self.foreign_run, self.foreign_model):
             self.assertLess(foreign.pk, self.run_b.pk)
             self.assertLess(foreign.pk, self.model_b.pk)
@@ -441,6 +489,39 @@ class ProjectDatasetUpdateScopingTest(DatasetUpdateTestBase):
         EntityRelationship.objects.filter(target=self.model_b, label='requires').delete()
         EntityRelationship.objects.create(source=self.run_b, target=self.model_b, label='_contains')
         EntityRelationship.objects.create(source=self.foreign_run, target=self.model_b, label='requires')
+        self.assertEqual(self.client.get(self.url_b).status_code, 404)
+
+    def test_a_lower_pk_producer_in_another_project_does_not_cause_a_404(self):
+        EntityRelationship.objects.create(
+            source=self.foreign_model_run, target=self.dataset_b, label='produced'
+        )
+        self.assertLess(self.foreign_model_run.pk, self.model_run_b.pk)
+        self.assertEqual(self.client.get(self.url_b).context['cancel_url'], self.detail_b)
+        review = self.client.post(self.url_b, {
+            **post_from_fields(build_entity_form_fields(self.meta_b, DatasetSchema)),
+            'fingerprint': metadata_fingerprint(self.meta_b),
+            'action': 'review',
+            'comments': 'Edited B',
+        })
+        response = self.client.post(self.url_b, {
+            'action': 'apply',
+            'fingerprint': metadata_fingerprint(self.meta_b),
+            'proposed_json': review.context['proposed_json'],
+        })
+        self.assertRedirects(response, self.detail_b, fetch_redirect_response=False)
+
+    def test_a_lower_pk_producer_in_the_project_without_a_chain_does_not_cause_a_404(self):
+        EntityRelationship.objects.create(
+            source=self.orphan_model_run, target=self.dataset_b, label='produced'
+        )
+        self.assertLess(self.orphan_model_run.pk, self.model_run_b.pk)
+        self.assertEqual(self.client.get(self.url_b).context['cancel_url'], self.detail_b)
+
+    def test_a_dataset_whose_only_producer_has_no_chain_is_404(self):
+        EntityRelationship.objects.filter(target=self.dataset_b, label='produced').delete()
+        EntityRelationship.objects.create(
+            source=self.orphan_model_run, target=self.dataset_b, label='produced'
+        )
         self.assertEqual(self.client.get(self.url_b).status_code, 404)
 
     def test_several_producers_resolve_through_the_lowest_pk_model_run(self):
