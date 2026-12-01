@@ -249,7 +249,7 @@ template `project/project-run-list.html`, URL name `project_run_list`. Lists all
 linked via `EntityRelationship(source=project, label='runs')`. Table columns: Name (links to
 `project_run_detail`), Description, Models (count), Start, End, View button. Model counts computed
 in a single bulk `annotate` query — no N+1. Header "+ [Run]" dropdown (blue, `kind_labels_singular.project_run`; contains "From Config", which links to config
-create anchored to the project with `kind=project_run`) and "+ From Diagram" button
+create anchored to the project with `kind=project_run`, and "From Diagram", a disabled item marked "(coming soon)")
 visible only to Editor+ (`is_editor`, min_level=3). RBAC: Viewer (min_level=1).
 
 **Project Run Detail:** `GET /project/<project_pk>/runs/<run_pk>/` — `pipes.project.views.ProjectRunDetailView`,

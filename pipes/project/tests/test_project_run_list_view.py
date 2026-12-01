@@ -136,11 +136,28 @@ class ProjectRunListCreateMenuTest(TestCase):
         self.assertIn('dropdown-item', tag)
         self.assertNotIn('class="btn', tag)
 
-    def test_from_diagram_button_is_kept(self):
+    def test_from_diagram_is_a_disabled_menu_item_marked_coming_soon(self):
         self._login_with_role('Editor', 3)
-        response = self.client.get(self.url)
-        self.assertContains(response, reverse('entity_pipeline', args=[self.project.pk]))
-        self.assertContains(response, 'From Diagram')
+        html = self.client.get(self.url).content.decode()
+        label = html.index('From Diagram')
+        item_start = html.rindex('<a ', 0, label)
+        item = html[item_start:html.index('</a>', label)]
+        self.assertIn('dropdown-item', item)
+        self.assertIn('disabled', item)
+        self.assertIn('aria-disabled="true"', item)
+        self.assertIn('href="#"', item)
+        self.assertIn('coming soon', item)
+        # It sits in the same dropdown menu as From Config, after it.
+        menu_start = html.rindex('<ul class="dropdown-menu', 0, label)
+        menu = html[menu_start:html.index('</ul>', label)]
+        self.assertLess(menu.index('From Config'), menu.index('From Diagram'))
+
+    def test_no_standalone_from_diagram_button(self):
+        self._login_with_role('Editor', 3)
+        html = self.client.get(self.url).content.decode()
+        self.assertEqual(html.count('From Diagram'), 1)
+        label = html.index('From Diagram')
+        self.assertNotIn('btn-outline-secondary', html[html.rindex('<a ', 0, label):label])
 
     def test_viewer_and_contributor_see_no_create_menu(self):
         for name, level in (('Viewer', 1), ('Contributor', 2)):
@@ -149,3 +166,4 @@ class ProjectRunListCreateMenuTest(TestCase):
                 response = self.client.get(self.url)
                 self.assertNotContains(response, self.create_href)
                 self.assertNotContains(response, 'From Config')
+                self.assertNotContains(response, 'From Diagram')

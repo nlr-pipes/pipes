@@ -45,11 +45,14 @@
               <i class="fa-solid fa-file-code me-2 fa-sm" style="color:#0079C2;"></i>From Config
             </a>
           </li>
+          <li>
+            <a class="dropdown-item disabled text-muted py-1" href="#" tabindex="-1" aria-disabled="true">
+              <i class="fa-solid fa-diagram-project me-2 fa-sm" style="color:#626D72;"></i>From Diagram
+              <span class="ms-1 text-muted" style="font-size:0.7rem;">(coming soon)</span>
+            </a>
+          </li>
         </ul>
       </div>
-      <a href="{% url 'entity_pipeline' entity.pk %}" class="btn btn-sm btn-outline-secondary">
-        <i class="fa-solid fa-plus me-1"></i>From Diagram
-      </a>
       {% endif %}
     </div>
   </div>
