@@ -8,6 +8,7 @@ submit round-trips to an equal dict (unknown keys survive, absent optional keys
 stay absent, stored nulls stay null).
 """
 
+import json
 import math
 import re
 import types
@@ -32,7 +33,9 @@ class FormField:
     name: str
     label: str
     post_name: str
-    widget: str  # text | textarea | number | checkbox | date | group | rows | readonly
+    # text | textarea | number | checkbox | date | json | group | rows | readonly
+    # ``json`` is an ``Any`` field whose stored value is a list, dict, number or bool.
+    widget: str
     value: Any = None
     display: str = ''
     required: bool = False
@@ -67,7 +70,7 @@ def _classify(annotation, stored, visiting):
     if inner is Any:
         if stored is _MISSING or stored is None or isinstance(stored, str):
             return 'text', optional, None
-        return 'readonly', optional, None
+        return 'json', optional, None
     if inner is bool:
         return 'checkbox', optional, None
     if inner is int or inner is float:
@@ -110,6 +113,8 @@ def _display(widget, stored):
         return _date_text(stored) if isinstance(stored, str) else ''
     if widget in ('text', 'textarea', 'number'):
         return str(stored)
+    if widget == 'json':
+        return json.dumps(stored, ensure_ascii=False)
     return ''
 
 
@@ -173,6 +178,25 @@ def _coerce_number(posted, annotation_inner):
     return value
 
 
+def _reject_constant(name):
+    raise ValueError(f'non-finite JSON constant: {name}')
+
+
+def _finite_float(text):
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(f'non-finite JSON number: {text}')
+    return value
+
+
+def _parse_json(text):
+    """Parse ``text`` as JSON, or return ``_MISSING`` when it is not safe, finite JSON."""
+    try:
+        return json.loads(text, parse_constant=_reject_constant, parse_float=_finite_float)
+    except (ValueError, RecursionError):
+        return _MISSING
+
+
 def _posted_row_has_content(post, row_prefix):
     marker = f'{row_prefix}.'
     return any(key.startswith(marker) and not _is_blank(post.get(key)) for key in post.keys())
@@ -234,7 +258,7 @@ def _read_model(stored_dict, schema_class, post, prefix, visiting):
             if _is_blank(posted):
                 if stored is _MISSING or stored is None:
                     continue
-                result[name] = None if optional and widget != 'text' else ''
+                result[name] = None if optional and widget not in ('text', 'json') else ''
                 continue
             if widget == 'number':
                 inner, _ = _unwrap_optional(info.annotation)
@@ -243,8 +267,21 @@ def _read_model(stored_dict, schema_class, post, prefix, visiting):
                 shown = _date_text(stored) if isinstance(stored, str) else None
                 posted = posted.strip()
                 result[name] = stored if posted == shown else posted
+            elif widget == 'json':
+                if posted.strip() == _display('json', stored):
+                    result[name] = stored
+                else:
+                    parsed = _parse_json(posted)
+                    result[name] = posted if parsed is _MISSING else parsed
             else:
-                result[name] = posted.replace('\r\n', '\n')
+                text = posted.replace('\r\n', '\n')
+                result[name] = text
+                inner, _ = _unwrap_optional(info.annotation)
+                # An ``Any`` field takes a typed list or object; a string left as it was stays a string.
+                if inner is Any and text.strip()[:1] in ('[', '{') and text != stored:
+                    parsed = _parse_json(text)
+                    if isinstance(parsed, (list, dict)):
+                        result[name] = parsed
     return result
 
 

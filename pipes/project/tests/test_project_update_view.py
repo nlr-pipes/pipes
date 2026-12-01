@@ -14,7 +14,7 @@ from pipes.domain.impact import ImpactPlan
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
 from pipes.family.contrib.default.schemas.project import ProjectSchema
 from pipes.family.models import Family
-from pipes.project.helpers.entity_form import build_entity_form_fields
+from pipes.project.helpers.entity_form import build_entity_form_fields, read_entity_form_submission
 from pipes.project.helpers.entity_update import metadata_fingerprint
 from pipes.project.tests.form_helpers import post_from_fields
 
@@ -523,3 +523,59 @@ class ProjectUpdateRowsAndHardeningTest(TestCase):
         })
         self.assertEqual(response.status_code, 302)
         self.assertEqual(stored_metadata(self.project), proposed)
+
+
+class ProjectUpdateJsonValueTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+        self.meta = valid_project_meta(
+            requirements=[{'name': 'model_years', 'value': [2025, 2030, 2035, 2040]}]
+        )
+        self.project = make_entity(meta=self.meta)
+        self.editor = User.objects.create_user(username='ed2', password='pass', email='ed2@x.com')
+        bind(self.editor, self.project, 'Editor', 3)
+        self.url = reverse('project_update', args=[self.project.pk])
+        self.client.force_login(self.editor)
+
+    def review(self, value, meta=None):
+        meta = self.meta if meta is None else meta
+        data = post_from_fields(build_entity_form_fields(meta, ProjectSchema))
+        data['fingerprint'] = metadata_fingerprint(meta)
+        data['action'] = 'review'
+        if value is not None:
+            data['requirements.0.value'] = value
+        return self.client.post(self.url, data)
+
+    def test_get_renders_the_list_value_as_an_editable_input(self):
+        body = self.client.get(self.url).content.decode()
+        self.assertRegex(
+            body,
+            r'<input[^>]*name="requirements\.0\.value"[^>]*value="\[2025, 2030, 2035, 2040\]"',
+        )
+
+    def test_string_elements_are_escaped_and_round_trip(self):
+        meta = valid_project_meta(requirements=[{'name': 'tags', 'value': ['a', 'b']}])
+        EntityVersion.objects.filter(entity=self.project).update(metadata=meta)
+        body = self.client.get(self.url).content.decode()
+        self.assertIn('value="[&quot;a&quot;, &quot;b&quot;]"', body)
+        fields = build_entity_form_fields(meta, ProjectSchema)
+        result = read_entity_form_submission(meta, ProjectSchema, post_from_fields(fields))
+        self.assertEqual(result, meta)
+
+    def test_untouched_review_reports_no_changes(self):
+        response = self.review(None)
+        self.assertEqual(response.context['mode'], 'edit')
+        self.assertIn('No changes to apply.', message_texts(response))
+
+    def test_edited_list_is_summarised_and_applied(self):
+        response = self.review('[2025, 2030]')
+        self.assertEqual(response.context['mode'], 'review')
+        summary = response.context['plan']['change_summary']
+        self.assertTrue(summary)
+        self.assertIn('2030', json.dumps(summary))
+        self.client.post(self.url, {
+            'action': 'apply',
+            'fingerprint': metadata_fingerprint(self.meta),
+            'proposed_json': response.context['proposed_json'],
+        })
+        self.assertEqual(stored_metadata(self.project)['requirements'][0]['value'], [2025, 2030])

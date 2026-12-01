@@ -67,16 +67,40 @@ class EntityFormBuildTests(SimpleTestCase):
         self.assertTrue(fields['name'].required)
         self.assertFalse(fields['title'].required)
 
-    def test_non_string_any_value_is_readonly_and_preserved(self):
+    def test_non_string_any_value_uses_json_widget_and_is_preserved(self):
         meta = sample_meta()
         meta['requirements'] = [{'name': 'r1', 'value': 5}]
         requirements = by_name(build_entity_form_fields(meta, ProjectSchema))['requirements']
-        self.assertEqual(by_name(requirements.rows[0])['value'].widget, 'readonly')
+        self.assertEqual(by_name(requirements.rows[0])['value'].widget, 'json')
         result = read_entity_form_submission(
             meta, ProjectSchema, post_from_fields(build_entity_form_fields(meta, ProjectSchema))
         )
         self.assertEqual(result['requirements'], [{'name': 'r1', 'value': 5}])
         self.assertIsInstance(result['requirements'][0]['value'], int)
+
+    def test_any_value_that_is_not_text_uses_the_json_widget(self):
+        cases = [
+            ([2025, 2030, 2035, 2040], '[2025, 2030, 2035, 2040]'),
+            (7, '7'),
+            ({'a': 1}, '{"a": 1}'),
+            (True, 'true'),
+            (1.5, '1.5'),
+            (['é'], '["é"]'),
+        ]
+        for value, display in cases:
+            meta = sample_meta()
+            meta['requirements'] = [{'name': 'model_years', 'value': value}]
+            requirements = by_name(build_entity_form_fields(meta, ProjectSchema))['requirements']
+            field = by_name(requirements.rows[0])['value']
+            self.assertEqual(field.widget, 'json', value)
+            self.assertEqual(field.display, display)
+
+    def test_any_string_missing_or_null_value_keeps_the_text_widget(self):
+        for row in ({'name': 'r', 'value': 'x'}, {'name': 'r'}, {'name': 'r', 'value': None}):
+            meta = sample_meta()
+            meta['requirements'] = [row]
+            requirements = by_name(build_entity_form_fields(meta, ProjectSchema))['requirements']
+            self.assertEqual(by_name(requirements.rows[0])['value'].widget, 'text')
 
     def test_number_checkbox_and_unsupported_with_local_schema(self):
         class Local(BaseModel):
@@ -235,3 +259,83 @@ class EntityFormHardeningTests(SimpleTestCase):
         meta['scheduled_end'] = '2026-06-01T10:00'
         post = post_from_fields(build_entity_form_fields(meta, ProjectSchema))
         self.assertEqual(read_entity_form_submission(meta, ProjectSchema, post), meta)
+
+
+class EntityFormJsonValueTests(SimpleTestCase):
+    def meta_with(self, *rows):
+        meta = sample_meta()
+        meta['requirements'] = list(rows)
+        return meta
+
+    def read(self, meta, **posted):
+        post = post_from_fields(build_entity_form_fields(meta, ProjectSchema))
+        post.update({f'requirements.0.{key}': value for key, value in posted.items()})
+        return read_entity_form_submission(meta, ProjectSchema, post)
+
+    def test_untouched_round_trip_is_identity_for_non_string_values(self):
+        for value in ([2025, 2030, 2035, 2040], {'a': [1, {'b': None}]}, 7, True, 1.5, ['a', 'é'], []):
+            meta = self.meta_with({'name': 'r', 'value': value})
+            original = copy.deepcopy(meta)
+            result = self.read(meta)
+            self.assertEqual(result, original, value)
+            self.assertIs(type(result['requirements'][0]['value']), type(value))
+
+    def test_surrounding_whitespace_counts_as_untouched(self):
+        meta = self.meta_with({'name': 'r', 'value': [1, 2]})
+        self.assertEqual(self.read(meta, value='  [1, 2]  '), meta)
+
+    def test_edited_list_text_is_stored_as_a_list(self):
+        meta = self.meta_with({'name': 'r', 'value': [2025, 2030, 2035, 2040]})
+        result = self.read(meta, value='[2025, 2030]')
+        self.assertEqual(result['requirements'][0]['value'], [2025, 2030])
+
+    def test_invalid_json_is_kept_as_the_raw_string(self):
+        meta = self.meta_with({'name': 'r', 'value': [2025, 2030, 2035, 2040]})
+        result = self.read(meta, value='[2025, 2030')
+        self.assertEqual(result['requirements'][0]['value'], '[2025, 2030')
+
+    def test_unsafe_or_non_finite_json_is_kept_as_the_raw_string(self):
+        meta = self.meta_with({'name': 'r', 'value': [1]})
+        for text in ('NaN', '[NaN]', '[1e999]', 'Infinity', '-Infinity', '[-Infinity]', '[' * 100000):
+            result = self.read(meta, value=text)
+            self.assertEqual(result['requirements'][0]['value'], text, text[:20])
+
+    def test_scalar_edits_are_parsed(self):
+        meta = self.meta_with({'name': 'r', 'value': 7})
+        self.assertEqual(self.read(meta, value='8')['requirements'][0]['value'], 8)
+        self.assertEqual(self.read(meta, value='abc')['requirements'][0]['value'], 'abc')
+        self.assertIs(self.read(meta, value='true')['requirements'][0]['value'], True)
+
+    def test_blank_json_value_is_written_as_empty_string(self):
+        meta = self.meta_with({'name': 'r', 'value': [1]})
+        self.assertEqual(self.read(meta, value='')['requirements'][0]['value'], '')
+
+    def test_new_row_with_list_text_stores_a_list(self):
+        meta = self.meta_with()
+        post = {'requirements.0.name': 'y', 'requirements.0.value': '[1, 2]'}
+        result = read_entity_form_submission(meta, ProjectSchema, post)
+        self.assertEqual(result['requirements'], [{'name': 'y', 'value': [1, 2]}])
+
+    def test_new_row_with_other_text_stores_a_string(self):
+        meta = self.meta_with()
+        for text, expected in (('5', '5'), ('abc', 'abc'), ('[1, 2', '[1, 2'), ('{bad}', '{bad}')):
+            post = {'requirements.0.name': 'y', 'requirements.0.value': text}
+            result = read_entity_form_submission(meta, ProjectSchema, post)
+            self.assertEqual(result['requirements'][0]['value'], expected)
+
+    def test_new_row_with_json_bomb_text_stays_a_string(self):
+        post = {'requirements.0.name': 'y', 'requirements.0.value': '[' * 100000}
+        result = read_entity_form_submission(self.meta_with(), ProjectSchema, post)
+        self.assertEqual(result['requirements'][0]['value'], '[' * 100000)
+
+    def test_stored_string_that_looks_like_json_stays_a_string_until_changed(self):
+        meta = self.meta_with({'name': 'r', 'value': '[1,2]'})
+        self.assertEqual(self.read(meta)['requirements'][0]['value'], '[1,2]')
+        self.assertEqual(self.read(meta, value='[3]')['requirements'][0]['value'], [3])
+        self.assertEqual(self.read(meta, value='{"a": 1}')['requirements'][0]['value'], {'a': 1})
+
+    def test_row_with_only_a_json_value_counts_as_content(self):
+        meta = self.meta_with()
+        post = {'requirements.0.name': '', 'requirements.0.value': '[1]'}
+        result = read_entity_form_submission(meta, ProjectSchema, post)
+        self.assertEqual(len(result['requirements']), 1)

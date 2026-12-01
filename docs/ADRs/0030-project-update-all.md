@@ -115,8 +115,16 @@ hierarchy and imports nothing from `pipes/catalog/`:
   `post_name`s, so rendering and reading back cannot drift. A submit that changes nothing yields metadata equal to
   the stored metadata, and therefore an empty change list. Date inputs display the first ten characters and write
   back the original stored string when unchanged.
-- A field the builder cannot edit (a `dict`, a list of plain values, a union, a non-string `Any`) renders read-only
+- A field the builder cannot edit (a `dict` without a model, a list of plain values, a union) renders read-only
   and its stored value is preserved on submit.
+- An `Any` field (`Requirement.value`) is a text input when its stored value is missing, null or a string, and a
+  `json` widget when it is a list, dict, number or bool. The `json` widget shows `json.dumps(value,
+  ensure_ascii=False)` and, when the posted text is unchanged, keeps the stored value exactly. Edited text is parsed
+  as JSON (no `NaN`/`Infinity` constants, no non-finite numbers, a too-deeply nested value counts as unparsable): the
+  parsed value is stored, and text that does not parse is stored as the raw string, which the review step shows as a
+  type change. In the text input, edited text that starts with `[` or `{` and parses to a list or dict stores that
+  list or dict, so `[2025, 2030]` can be typed into a new row; any other text, and a string left unchanged, stays a
+  string.
 - Repeatable rows (lists of nested models) are added and removed in the browser by
   `pipes/project/static/js/entity-update.js`.
 - The field partial is `partials/entity-form-field.html` and the page is `entity-update.html`, both under

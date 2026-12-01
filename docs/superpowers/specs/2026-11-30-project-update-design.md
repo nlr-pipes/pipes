@@ -196,9 +196,10 @@ Danger Zone block inside `{% if is_admin %}`.
 
 ## Left to the builder
 
-- Exact widget for `Requirement.value` (`Any`): suggested plain text, stored as a string unless the existing value is
-  a non-string, in which case it's shown read-only and round-tripped (analogous to what catalog does for non-string dict
-  values, written independently).
+- Exact widget for `Requirement.value` (`Any`): a text input stored as a string when the existing value is missing,
+  null or a string; a `json` text input (list, dict, number, bool shown as JSON, parsed back on edit, raw text kept
+  when it does not parse) when the existing value is any other type. Typed `[...]`/`{...}` text in the text input
+  stores the parsed list or dict. See ADR 0030.
 - Exact module/function names beyond those listed, and template/CSS details, following the existing project pages.
 - How the date fields post (`<input type="date">` vs text) so untouched values round-trip exactly.
 - Whether `plan_update` returns the dataclass directly or a thin wrapper, as long as the API JSON is unchanged.
