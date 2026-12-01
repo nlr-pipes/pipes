@@ -177,7 +177,7 @@ def set_approved_public(item, user, agree_publication_disclaimer):
     if item.status != S.VERSION_CURATED:
         raise TransitionError('Only a Version Curated item can be approved for public.')
     if not agree_publication_disclaimer:
-        raise TransitionError('Agree to the Publication Disclaimer to approve this item for public.')
+        raise TransitionError('Agree to the Publication Disclaimers to approve this item for public.')
     item.approved_public = True
     item.published_by = user
     item.published_at = timezone.now()
@@ -353,7 +353,7 @@ def whats_next(item, user):
             ]
             if item.approved_public:
                 requirements.append(
-                    'This item is Approved Public. To keep it public, tick the Publication Disclaimer '
+                    'This item is Approved Public. To keep it public, tick the Publication Disclaimers '
                     'box in the form before you mark it curated. Otherwise it goes back to logged-in viewers only.')
         elif item.approved_public:
             message = 'Nothing to do. This version is curated and public.'
@@ -361,7 +361,7 @@ def whats_next(item, user):
         else:
             message = 'Optional: make this version public.'
             requirements = [
-                'Read the Publication Disclaimer and tick the box below to agree to it.',
+                'Read the Publication Disclaimers and tick the box below to agree to them.',
                 'Click Approve Public. When the catalog is public, anyone on the internet can then see this version.',
             ]
         return {'role': 'curator', 'message': message,

@@ -1,7 +1,7 @@
 # ADR 0029 — Per-Catalog Item Versioning and a Visible Curation Workflow
 
 **Date:** 2026-11-20
-**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7)
+**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7), 2026-12-01
 **Status:** Accepted. This ADR supersedes the parts of ADRs 0012, 0016, 0019, 0020, 0023, 0024,
 0025, 0026 and 0028 listed in §14. Those ADRs describe the current system or point here.
 
@@ -129,13 +129,13 @@ Allowed moves, all by a Curator at the item's scope (§7):
 |---|---|
 | Curation Required → In Curation | Stamps `curation_started_by/at`. |
 | In Curation → Curation Required | Step back, for example on handoff. |
-| In Curation → Version Curated | `pending_metadata` replaces `live_metadata`. `pending_fingerprint` replaces `live_fingerprint`. Pending is cleared and `curated_by/at` is stamped. If the item is `approved_public`, the same POST must re-agree to the Publication Disclaimer to keep it public. Otherwise `approved_public` is cleared, and the new version is released to logged-in viewers only. |
+| In Curation → Version Curated | `pending_metadata` replaces `live_metadata`. `pending_fingerprint` replaces `live_fingerprint`. Pending is cleared and `curated_by/at` is stamped. If the item is `approved_public`, the same POST must re-agree to the Publication Disclaimers to keep it public. Otherwise `approved_public` is cleared, and the new version is released to logged-in viewers only. |
 | Version Curated → Curation Required ("Withdraw curation") | The live copy is withdrawn and `approved_public` is cleared. With no pending copy, the live copy moves into pending at Curation Required, and `curation_started_by/at` are cleared, so a Curator starts curation again before anyone edits it. With a pending copy, the live copy is dropped and the pending copy keeps its own status. Either way the item has no live version until it's curated again. |
 
 Curation Required → Version Curated is not allowed. Review always passes through In Curation.
 
 **Approved Public** is a flag, not a status. A Curator can set it only when
-`status = 'version_curated'`, in the same POST that agrees to the Publication Disclaimer, as
+`status = 'version_curated'`, in the same POST that agrees to the Publication Disclaimers, as
 today (ADR 0023). A successful approval sends the existing confirmation email.
 
 There is no Rejected or Changes Requested state. A version that won't be approved stays where
@@ -364,7 +364,7 @@ and the Approved Public card.
   with its required note.
 - **Approved Public** (`partials/curation-public-approval.html`) is its own card after the
   Curation card, with a purple header. It shows Approved or Not approved and, once approved,
-  Approved by and Approved at. A Curator gets the Publication Disclaimer checkbox and a
+  Approved by and Approved at. A Curator gets the Publication Disclaimers checkbox and a
   full-width purple Approve Public button with a globe icon, which opens a "Publish to the
   public" confirm modal, once the version is curated. Before that the button is disabled with
   "Available after the version is curated". Once approved, the card offers Clear Approved
