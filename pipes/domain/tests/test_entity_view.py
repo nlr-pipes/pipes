@@ -72,6 +72,20 @@ class FormatScalarTests(SimpleTestCase):
         self.assertEqual(format_scalar({'widget': 'text', 'value': 12}), '12')
         self.assertEqual(format_scalar({'widget': 'text', 'value': 'raw', 'display': 'shown'}), 'shown')
 
+    def test_select_is_a_scalar_overview_row_in_schema_order(self):
+        self.assertEqual(format_scalar(f('s', 'S', 'select', 'RUNNING')), 'RUNNING')
+        self.assertEqual(format_scalar(f('s', 'S', 'select', None)), '—')
+        vm = build_view_sections([
+            f('name', 'Name', 'text', 'T'),
+            f('status', 'Status', 'select', 'RUNNING'),
+            f('notes', 'Notes', 'text', 'n'),
+        ])
+        self.assertEqual(
+            vm['overview'],
+            [{'label': 'Name', 'text': 'T'}, {'label': 'Status', 'text': 'RUNNING'}, {'label': 'Notes', 'text': 'n'}],
+        )
+        self.assertEqual(vm['sections'], [])
+
     def test_checkbox(self):
         self.assertEqual(format_scalar(f('a', 'A', 'checkbox', True, display='')), 'Yes')
         self.assertEqual(format_scalar(f('a', 'A', 'checkbox', False, display='')), 'No')

@@ -43,7 +43,9 @@ def run_metadata(**over):
 
 
 class EntityFieldsAPITest(TestCase):
-    FIELD_KEYS = {'name', 'label', 'widget', 'value', 'display', 'required', 'help', 'children', 'rows'}
+    FIELD_KEYS = {
+        'name', 'label', 'widget', 'value', 'display', 'required', 'help', 'children', 'rows', 'choices',
+    }
 
     def setUp(self):
         Family.objects.get_or_create(

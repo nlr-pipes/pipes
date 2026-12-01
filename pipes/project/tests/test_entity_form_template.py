@@ -1,6 +1,7 @@
 """The rendered update-form field, read back as a browser would submit it."""
 
 import re
+from enum import Enum
 from html import unescape
 
 from django.template.loader import render_to_string
@@ -84,3 +85,81 @@ class HiddenLabelTests(SimpleTestCase):
         field, html = self.render()
         self.assertNotIn('visually-hidden', html)
         self.assertIn(f'<label class="form-label small fw-semibold" for="id_{field.post_name}">', html)
+
+
+class StatusChoice(str, Enum):
+    PENDING = 'PENDING'
+    RUNNING = 'RUNNING'
+
+
+class SelectHolder(BaseModel):
+    status: StatusChoice = StatusChoice.PENDING
+    mode: StatusChoice | None = None
+
+
+class SelectRenderTests(SimpleTestCase):
+    """The `select` branch of the field partial."""
+
+    def render(self, meta, name='status', **extra):
+        fields = {f.name: f for f in build_entity_form_fields(meta, SelectHolder)}
+        return render_to_string('partials/entity-form-field.html', {'f': fields[name], **extra})
+
+    def options(self, html):
+        return re.findall(r'<option value="([^"]*)"([^>]*)>', html)
+
+    def test_select_markup_label_and_options(self):
+        html = self.render({'status': 'RUNNING'})
+        self.assertIn('<label class="form-label small fw-semibold" for="id_status">status</label>', html)
+        self.assertIn('<select class="form-select form-select-sm" id="id_status" name="status">', html)
+        self.assertEqual(
+            [(value, 'selected' in attrs) for value, attrs in self.options(html)],
+            [('PENDING', False), ('RUNNING', True)],
+        )
+
+    def test_required_field_with_a_stored_value_has_no_empty_option(self):
+        html = self.render({'status': 'PENDING'})
+        self.assertNotIn('value=""', html)
+
+    def test_no_stored_value_gets_a_selected_empty_option_first(self):
+        for meta in ({}, {'status': None}):
+            html = self.render(meta)
+            options = self.options(html)
+            self.assertEqual(options[0][0], '', meta)
+            self.assertIn('selected', options[0][1])
+            self.assertEqual([v for v, _ in options], ['', 'PENDING', 'RUNNING'])
+            self.assertFalse(any('selected' in attrs for _, attrs in options[1:]))
+
+    def test_optional_field_always_has_an_empty_option(self):
+        html = self.render({'mode': 'RUNNING'}, name='mode')
+        options = self.options(html)
+        self.assertEqual([v for v, _ in options], ['', 'PENDING', 'RUNNING'])
+        self.assertNotIn('selected', options[0][1])
+        self.assertIn('selected', options[2][1])
+
+    def test_out_of_enum_value_is_an_extra_selected_option(self):
+        html = self.render({'status': 'BLUE<b>'})
+        options = self.options(html)
+        self.assertEqual([v for v, _ in options], ['PENDING', 'RUNNING', 'BLUE&lt;b&gt;'])
+        self.assertIn('selected', options[2][1])
+        self.assertNotIn('<b>', html)
+        self.assertEqual(html.count('selected'), 1)
+
+    def test_help_text_and_hidden_label(self):
+        html = self.render({'status': 'PENDING'}, hide_label=True)
+        self.assertIn('<label class="visually-hidden" for="id_status">status</label>', html)
+        self.assertNotIn('form-label', html)
+
+    def test_untouched_browser_submit_is_identity(self):
+        for meta in ({}, {'status': 'RUNNING'}, {'status': 'RUNNING', 'mode': None}, {'status': 'X'}):
+            fields = build_entity_form_fields(meta, SelectHolder)
+            html = self.render(meta)
+            selected = re.search(r'<option value="([^"]*)" selected', html)
+            post = post_from_fields(fields)
+            post['status'] = unescape(selected.group(1)) if selected else ''
+            self.assertEqual(read_entity_form_submission(meta, SelectHolder, post), meta, meta)
+
+    def test_other_widgets_are_unchanged(self):
+        fields = {f.name: f for f in build_entity_form_fields(run_meta(), ProjectRunSchema)}
+        html = render_to_string('partials/entity-form-field.html', {'f': fields['name']})
+        self.assertNotIn('<select', html)
+        self.assertIn('<input type="text" class="form-control form-control-sm" id="id_name" name="name"', html)

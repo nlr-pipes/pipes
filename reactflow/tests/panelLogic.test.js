@@ -27,6 +27,7 @@ const f = (name, label, widget, value, extra = {}) => ({
   help: '',
   children: extra.children ?? [],
   rows: extra.rows ?? [],
+  choices: extra.choices ?? [],
 });
 
 const LONG_DESCRIPTION =
@@ -257,6 +258,24 @@ test('formatScalar', () => {
 });
 
 // ---- buildViewModel ----
+
+test('a select field is an Overview row in schema order, not a section', () => {
+  const STATUS = ['PENDING', 'RUNNING', 'SUCCESS', 'FAILURE'];
+  const vm = buildViewModel([
+    f('name', 'Name', 'text', 'QAQC'),
+    f('status', 'Status', 'select', 'RUNNING', { choices: STATUS }),
+    f('notes', 'Notes', 'text', 'n'),
+    f('done', 'Done', 'select', null, { choices: STATUS }),
+  ]);
+  assert.deepEqual(vm.overview, [
+    { label: 'Name', text: 'QAQC' },
+    { label: 'Status', text: 'RUNNING' },
+    { label: 'Notes', text: 'n' },
+    { label: 'Done', text: '—' },
+  ]);
+  assert.deepEqual(vm.sections, []);
+  assert.equal(formatScalar(f('s', 'S', 'select', 'FAILURE', { choices: STATUS })), 'FAILURE');
+});
 
 test('overview holds scalar fields in schema order', () => {
   const vm = buildViewModel(projectFields);

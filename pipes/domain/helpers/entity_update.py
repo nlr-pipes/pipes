@@ -25,6 +25,7 @@ from pipes.family.contrib.default.validators.ModelRunValidator import ModelRunVa
 from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
 from pipes.family.contrib.default.validators.ProjectRunValidator import ProjectRunValidator
 from pipes.family.contrib.default.validators.ProjectValidator import ProjectValidator
+from pipes.family.contrib.default.validators.TaskValidator import TaskValidator
 from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
 
 __all__ = [
@@ -58,6 +59,7 @@ VALIDATOR_MAP: dict[str, type[BaseValidator]] = {
     'model': ModelValidator,
     'model_run': ModelRunValidator,
     'dataset': DatasetValidator,
+    'task': TaskValidator,
 }
 
 # Kind-specific rules beyond the schema, called as ``(owning projects, entity or None, proposed)``.

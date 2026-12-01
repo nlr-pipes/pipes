@@ -33,6 +33,7 @@ from pipes.domain.helpers.entity_update import (
 from pipes.family.contrib.default.validators.DatasetValidator import DatasetValidator
 from pipes.family.contrib.default.validators.ModelRunValidator import ModelRunValidator
 from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
+from pipes.family.contrib.default.validators.TaskValidator import TaskValidator
 from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
 
 VALIDATORS = {
@@ -119,6 +120,9 @@ class ResolveValidatorTest(TestCase):
         dataset = make_entity(kind='dataset', meta={'name': 'D'})
         self.assertIs(resolve_validator(dataset), DatasetValidator)
         self.assertIs(VALIDATOR_MAP['dataset'], DatasetValidator)
+        task = make_entity(kind='task', meta={'name': 'T', 'label': 'L'})
+        self.assertIs(resolve_validator(task), TaskValidator)
+        self.assertIs(VALIDATOR_MAP['task'], TaskValidator)
         unsupported = make_entity(kind='catalog_model', meta={'name': 'C'})
         self.assertIsNone(resolve_validator(unsupported))
 
@@ -173,6 +177,18 @@ class ValidateMetadataTest(TestCase):
             self.assertTrue(validate_metadata(dataset, dict(valid, location='not a dict')), family)
             self.assertTrue(validate_metadata(dataset, dict(valid, model_years=['abc'])), family)
             self.assertEqual(validate_metadata(dataset, valid), [], family)
+
+    def test_validate_metadata_task_is_validated_in_every_family(self):
+        valid = {'name': 'T', 'label': 'QAQC', 'status': 'RUNNING'}
+        for family in ('default', 'ifac'):
+            task = make_entity(family=family, kind='task', meta=valid)
+            self.assertTrue(validate_metadata(task, {'name': 'T'}), family)
+            self.assertTrue(validate_metadata(task, dict(valid, status='DONE')), family)
+            self.assertTrue(validate_metadata(task, dict(valid, status=None)), family)
+            self.assertTrue(validate_metadata(task, dict(valid, input_parameters='x')), family)
+            for status in ('PENDING', 'RUNNING', 'SUCCESS', 'FAILURE'):
+                self.assertEqual(validate_metadata(task, dict(valid, status=status)), [], family)
+            self.assertEqual(validate_metadata(task, {'name': 'T', 'label': 'L'}), [], family)
 
     def test_validate_metadata_model_is_validated_in_every_family(self):
         for family in ('default', 'ifac'):
@@ -556,6 +572,7 @@ class UiKeysTest(TestCase):
         self.assertTrue(supports_update(make_entity(kind='model', meta={'name': 'M'})))
         self.assertTrue(supports_update(make_entity(kind='model_run', meta={'name': 'MR'})))
         self.assertTrue(supports_update(make_entity(kind='dataset', meta={'name': 'D'})))
+        self.assertTrue(supports_update(make_entity(kind='task', meta={'name': 'T', 'label': 'L'})))
         self.assertFalse(supports_update(make_entity(kind='catalog_model', meta={'name': 'C'})))
 
 

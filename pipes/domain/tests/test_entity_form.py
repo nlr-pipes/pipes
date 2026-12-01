@@ -1,5 +1,7 @@
 import copy
 import json
+from enum import Enum
+from typing import Optional
 
 from django.http import QueryDict
 from django.test import SimpleTestCase
@@ -620,7 +622,7 @@ class EntityFormProjectRunTests(SimpleTestCase):
 
 
 class FieldToDictTests(SimpleTestCase):
-    KEYS = {'name', 'label', 'widget', 'value', 'display', 'required', 'help', 'children', 'rows'}
+    KEYS = {'name', 'label', 'widget', 'value', 'display', 'required', 'help', 'children', 'rows', 'choices'}
 
     def run_meta(self):
         return {
@@ -741,3 +743,130 @@ class TeamFormTests(SimpleTestCase):
             post[key] = ''
         result = read_entity_form_submission(meta, TeamSchema, post)
         self.assertEqual(result['members'], [])
+
+
+class Color(str, Enum):
+    RED = 'RED'
+    GREEN = 'GREEN'
+
+
+class Plain(Enum):
+    ONE = 1
+    TWO = 2
+
+
+class MixedEnum(Enum):
+    A = 'a'
+    B = 2
+
+
+class EnumHolder(BaseModel):
+    required_color: Color
+    defaulted_color: Color = Color.RED
+    optional_color: Color | None = None
+    union_color: Optional[Color] = None
+    plain: Plain | None = None
+    mixed: MixedEnum | None = None
+    note: str = ''
+
+
+class SelectWidgetTests(SimpleTestCase):
+    def build(self, meta):
+        return by_name(build_entity_form_fields(meta, EnumHolder))
+
+    def test_string_enum_is_a_select_with_its_values_in_order(self):
+        fields = self.build({'required_color': 'RED'})
+        for name in ('required_color', 'defaulted_color', 'optional_color', 'union_color'):
+            self.assertEqual(fields[name].widget, 'select', name)
+            self.assertEqual(fields[name].choices, ['RED', 'GREEN'], name)
+
+    def test_non_string_and_mixed_enums_keep_the_existing_classification(self):
+        fields = self.build({})
+        self.assertNotEqual(fields['plain'].widget, 'select')
+        self.assertNotEqual(fields['mixed'].widget, 'select')
+        self.assertEqual(fields['plain'].choices, [])
+        self.assertEqual(fields['mixed'].choices, [])
+
+    def test_choices_is_a_list_on_every_field(self):
+        for item in build_entity_form_fields({'required_color': 'RED'}, EnumHolder):
+            self.assertIsInstance(item.choices, list, item.name)
+        self.assertEqual(self.build({})['note'].choices, [])
+
+    def test_display_and_value_are_the_stored_string(self):
+        fields = self.build({'required_color': 'GREEN'})
+        self.assertEqual(fields['required_color'].display, 'GREEN')
+        self.assertEqual(fields['required_color'].value, 'GREEN')
+
+    def test_display_is_empty_when_absent_or_null(self):
+        fields = self.build({'optional_color': None})
+        self.assertEqual(fields['required_color'].display, '')
+        self.assertEqual(fields['optional_color'].display, '')
+        self.assertIsNone(fields['optional_color'].value)
+
+    def test_optional_flag_follows_the_annotation_not_the_default(self):
+        fields = self.build({})
+        self.assertFalse(fields['required_color'].optional)
+        self.assertFalse(fields['defaulted_color'].optional)
+        self.assertTrue(fields['optional_color'].optional)
+        self.assertTrue(fields['union_color'].optional)
+
+    def test_descriptor_carries_choices(self):
+        descriptor = field_to_dict(self.build({'required_color': 'RED'})['required_color'])
+        self.assertEqual(descriptor['widget'], 'select')
+        self.assertEqual(descriptor['choices'], ['RED', 'GREEN'])
+        self.assertEqual(descriptor['value'], 'RED')
+        text = field_to_dict(self.build({})['note'])
+        self.assertEqual(text['choices'], [])
+
+    def read(self, meta, **post_over):
+        post = post_from_fields(build_entity_form_fields(meta, EnumHolder))
+        post.update(post_over)
+        return read_entity_form_submission(meta, EnumHolder, post)
+
+    def test_untouched_submit_is_identity_for_every_stored_shape(self):
+        for meta in (
+            {},
+            {'required_color': 'RED'},
+            {'required_color': 'GREEN', 'optional_color': 'RED', 'union_color': None},
+            {'required_color': 'RED', 'optional_color': None},
+            {'required_color': 'NOT-A-COLOR'},
+            {'required_color': ''},
+        ):
+            self.assertEqual(self.read(meta), meta, meta)
+
+    def test_changed_value_is_kept_as_the_posted_string(self):
+        result = self.read({'required_color': 'RED'}, required_color='GREEN')
+        self.assertEqual(result['required_color'], 'GREEN')
+        self.assertIsInstance(result['required_color'], str)
+        self.assertNotIsInstance(result['required_color'], Color)
+
+    def test_value_outside_the_enum_is_kept_for_the_validator(self):
+        result = self.read({'required_color': 'RED'}, required_color='BLUE')
+        self.assertEqual(result['required_color'], 'BLUE')
+
+    def test_blank_over_stored_is_empty_when_required_and_null_when_optional(self):
+        result = self.read(
+            {'required_color': 'RED', 'optional_color': 'GREEN'},
+            required_color='', optional_color='',
+        )
+        self.assertEqual(result['required_color'], '')
+        self.assertIsNone(result['optional_color'])
+
+    def test_blank_over_absent_or_null_stays_as_it_was(self):
+        result = self.read({}, optional_color='', required_color='')
+        self.assertNotIn('optional_color', result)
+        self.assertNotIn('required_color', result)
+        result = self.read({'optional_color': None}, optional_color='')
+        self.assertIsNone(result['optional_color'])
+
+    def test_setting_a_value_over_absent(self):
+        result = self.read({}, optional_color='GREEN')
+        self.assertEqual(result['optional_color'], 'GREEN')
+
+    def test_task_schema_status_is_the_only_select(self):
+        from pipes.family.contrib.default.schemas.task import TaskSchema
+
+        fields = by_name(build_entity_form_fields({'name': 'T', 'label': 'L'}, TaskSchema))
+        selects = [name for name, f in fields.items() if f.widget == 'select']
+        self.assertEqual(selects, ['status'])
+        self.assertEqual(fields['status'].choices, ['PENDING', 'RUNNING', 'SUCCESS', 'FAILURE'])

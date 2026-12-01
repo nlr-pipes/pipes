@@ -4,7 +4,7 @@
 export const UPDATE_MESSAGE_SOURCE = 'pipes-entity-update';
 
 const EMPTY = '—';
-const SCALAR_WIDGETS = new Set(['text', 'textarea', 'number', 'date', 'checkbox']);
+const SCALAR_WIDGETS = new Set(['text', 'textarea', 'number', 'date', 'checkbox', 'select']);
 const COLLAPSE_ABOVE = 5;
 
 // ---- URLs and messages ----

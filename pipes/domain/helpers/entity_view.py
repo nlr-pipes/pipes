@@ -20,7 +20,7 @@ from pipes.domain.helpers.entity_form import (
 from pipes.domain.helpers.entity_update import schema_class_for, strip_ui_keys
 
 EMPTY = '—'
-SCALAR_WIDGETS = frozenset({'text', 'textarea', 'number', 'date', 'checkbox'})
+SCALAR_WIDGETS = frozenset({'text', 'textarea', 'number', 'date', 'checkbox', 'select'})
 COLLAPSE_ABOVE = 5
 
 

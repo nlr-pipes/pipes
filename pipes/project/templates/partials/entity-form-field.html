@@ -67,6 +67,12 @@
       <input type="text" inputmode="decimal" class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" value="{{ f.display }}">
     {% elif f.widget == 'date' %}
       <input type="text" class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" value="{{ f.display }}" placeholder="YYYY-MM-DD">
+    {% elif f.widget == 'select' %}
+      <select class="form-select form-select-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}">
+        {% if f.optional or not f.display %}<option value=""{% if not f.display %} selected{% endif %}></option>{% endif %}
+        {% for choice in f.choices %}<option value="{{ choice }}"{% if choice == f.display %} selected{% endif %}>{{ choice }}</option>{% endfor %}
+        {% if f.display and f.display not in f.choices %}<option value="{{ f.display }}" selected>{{ f.display }}</option>{% endif %}
+      </select>
     {% elif f.widget == 'json' %}
       <input type="text" class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" value="{{ f.display }}" title="JSON: list [1, 2], object {...}, number, true/false; anything else is stored as text">
       <div class="form-text">JSON: list [1, 2], object {...}, number, true/false; anything else is stored as text.</div>

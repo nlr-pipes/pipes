@@ -15,6 +15,7 @@ import types
 import typing
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import Enum
 from typing import Any
 
 from pydantic import BaseModel, EmailStr
@@ -33,10 +34,11 @@ class FormField:
     name: str
     label: str
     post_name: str
-    # text | textarea | number | checkbox | date | json | list | dict | group | rows | readonly
+    # text | textarea | number | checkbox | date | select | json | list | dict | group | rows | readonly
     # ``json`` is an ``Any`` field whose stored value is a list, dict, number or bool.
     # ``list`` is a list of str/int/float, one item per line in a textarea.
     # ``dict`` is a plain dict field, JSON in a textarea.
+    # ``select`` is a string-valued ``Enum`` field; ``choices`` holds its values.
     widget: str
     value: Any = None
     display: str = ''
@@ -46,6 +48,10 @@ class FormField:
     children: list['FormField'] = field(default_factory=list)
     # Existing rows of a ``rows`` field; each row is a list of FormField.
     rows: list[list['FormField']] = field(default_factory=list)
+    # The allowed values of a ``select`` in declaration order; empty for every other widget.
+    choices: list[str] = field(default_factory=list)
+    # True when the schema annotation is ``Optional``: a blank is then a legitimate value.
+    optional: bool = False
 
 
 def field_to_dict(f: FormField) -> dict:
@@ -60,6 +66,7 @@ def field_to_dict(f: FormField) -> dict:
         'help': f.help,
         'children': [field_to_dict(child) for child in f.children],
         'rows': [[field_to_dict(cell) for cell in row] for row in f.rows],
+        'choices': list(f.choices),
     }
 
 
@@ -78,6 +85,15 @@ def _unwrap_optional(annotation):
             return non_none[0], optional
         return annotation, optional
     return annotation, False
+
+
+def _is_string_enum(annotation):
+    return (
+        isinstance(annotation, type)
+        and issubclass(annotation, Enum)
+        and len(annotation) > 0
+        and all(isinstance(member.value, str) for member in annotation)
+    )
 
 
 def _is_model(annotation):
@@ -122,6 +138,11 @@ def _classify(annotation, stored, visiting):
         return 'number', optional, None
     if inner is datetime:
         return 'date', optional, None
+    # Before the generic ``str`` check: a string enum is a ``str`` subclass.
+    if _is_string_enum(inner):
+        if not (stored is _MISSING or stored is None or isinstance(stored, str)):
+            return 'readonly', optional, None
+        return 'select', optional, inner
     if inner is EmailStr or (isinstance(inner, type) and issubclass(inner, str)):
         return 'text', optional, None
     if _is_model(inner):
@@ -164,6 +185,8 @@ def _display(widget, stored):
         return _date_text(stored) if isinstance(stored, str) else ''
     if widget in ('text', 'textarea', 'number'):
         return str(stored)
+    if widget == 'select':
+        return stored if isinstance(stored, str) else ''
     if widget == 'json':
         return json.dumps(stored, ensure_ascii=False)
     if widget == 'list':
@@ -179,7 +202,7 @@ def _build_model_fields(stored_dict, schema_class, prefix, visiting):
     fields = []
     for name, info in schema_class.model_fields.items():
         stored = stored_dict.get(name, _MISSING)
-        widget, _optional, model = _classify(info.annotation, stored, visiting)
+        widget, optional, model = _classify(info.annotation, stored, visiting)
         widget = _text_widget(name, widget)
         post_name = _join(prefix, name)
         form_field = FormField(
@@ -191,8 +214,11 @@ def _build_model_fields(stored_dict, schema_class, prefix, visiting):
             display=_display(widget, stored),
             required=info.is_required(),
             help=info.description or '',
+            optional=optional,
         )
-        if widget == 'checkbox':
+        if widget == 'select':
+            form_field.choices = [member.value for member in model]
+        elif widget == 'checkbox':
             form_field.value = bool(stored) if stored is not _MISSING else False
         elif widget == 'group':
             sub = stored if isinstance(stored, dict) else {}
@@ -350,6 +376,8 @@ def _read_model(stored_dict, schema_class, post, prefix, visiting):
             if _is_blank(posted):
                 if stored is _MISSING or stored is None:
                     continue
+                if widget == 'select' and stored == '':
+                    continue  # an empty stored value shows as the empty option: untouched
                 result[name] = None if optional and widget not in ('text', 'json') else ''
                 continue
             if widget == 'number':
