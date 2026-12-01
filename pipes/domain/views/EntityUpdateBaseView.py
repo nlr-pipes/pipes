@@ -7,7 +7,6 @@ from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
-from pipes.access.utils import user_has_role_on_object
 from pipes.domain.helpers.entity_form import (
     build_entity_form_fields,
     read_entity_form_submission,
@@ -17,6 +16,7 @@ from pipes.domain.helpers.entity_update import (
     metadata_fingerprint,
     plan_update,
     schema_class_for,
+    user_can_update,
     validate_metadata,
 )
 from pipes.domain.models import Entity
@@ -78,9 +78,7 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
         self.schema_class = schema_class_for(self.entity)
         if self.schema_class is None:
             raise Http404
-        if not request.user.is_superuser and not user_has_role_on_object(
-            request.user, self.entity, min_level=EDITOR_LEVEL
-        ):
+        if not user_can_update(request.user, self.entity, min_level=EDITOR_LEVEL):
             raise PermissionDenied
         self.label = get_kind_label(self.entity.family, self.entity.kind)
         return super().dispatch(request, *args, **kwargs)

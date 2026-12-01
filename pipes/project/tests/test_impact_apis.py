@@ -263,3 +263,86 @@ class ImpactApplyAPITest(TestCase):
         )
         self.assertEqual(resp.status_code, 422)
         self.assertTrue(resp.json()['errors'])
+
+
+def bind_role(user, entity, name, level):
+    role, _ = AccessRole.objects.get_or_create(name=name, defaults={'level': level})
+    ct = ContentType.objects.get_for_model(Entity)
+    UserResourceBinding.objects.create(
+        user=user, content_type=ct, object_id=entity.pk, role=role
+    )
+
+
+def valid_run_metadata(**over):
+    meta = {
+        'name': 'Run', 'description': 'd', 'assumptions': [], 'requirements': {},
+        'scenarios': [], 'scheduled_start': '2026-03-01', 'scheduled_end': '2026-12-01',
+        'topology': [],
+    }
+    meta.update(over)
+    return meta
+
+
+class RunImpactAccessTest(TestCase):
+    """A run carries no collaborator bindings; its owning project does."""
+
+    def setUp(self):
+        ensure_default_family()
+        self.project = make_entity(
+            kind='project', name='P',
+            metadata={'name': 'P', 'scheduled_start': '2026-01-01', 'scheduled_end': '2027-01-01'},
+        )
+        self.run = make_entity(kind='project_run', name='Run', metadata=valid_run_metadata())
+        EntityRelationship.objects.create(source=self.project, target=self.run, label='runs')
+        self.editor = User.objects.create_user(username='pe', password='pass', email='pe@x.com')
+        self.contributor = User.objects.create_user(username='pc', password='pass', email='pc@x.com')
+        bind_role(self.editor, self.project, 'Editor', 3)
+        bind_role(self.contributor, self.project, 'Contributor', 2)
+
+    def analyze(self):
+        return self.client.post(
+            reverse('api_pipeline_impact', args=[self.run.pk]),
+            data=json.dumps({'proposed_changes': {'description': 'new'}}),
+            content_type='application/json',
+        )
+
+    def apply(self, metadata):
+        return self.client.post(
+            reverse('api_pipeline_apply', args=[self.run.pk]),
+            data=json.dumps({'metadata': metadata}),
+            content_type='application/json',
+        )
+
+    def test_project_editor_can_analyze_a_run(self):
+        self.client.login(username='pe', password='pass')
+        self.assertEqual(self.analyze().status_code, 200)
+
+    def test_project_contributor_cannot_analyze_a_run(self):
+        self.client.login(username='pc', password='pass')
+        self.assertEqual(self.analyze().status_code, 403)
+
+    def test_project_editor_can_apply_a_run_and_updated_by_is_recorded(self):
+        self.client.login(username='pe', password='pass')
+        resp = self.apply(valid_run_metadata(description='new'))
+        self.assertEqual(resp.status_code, 200)
+        version = EntityVersion.objects.get(entity=self.run, is_current=True)
+        self.assertEqual(version.metadata['description'], 'new')
+        self.assertEqual(version.updated_by, self.editor)
+
+    def test_project_contributor_cannot_apply_a_run(self):
+        self.client.login(username='pc', password='pass')
+        self.assertEqual(self.apply(valid_run_metadata(description='new')).status_code, 403)
+        self.assertEqual(
+            EntityVersion.objects.get(entity=self.run).metadata, valid_run_metadata()
+        )
+
+    def test_applying_an_invalid_run_gives_422(self):
+        self.client.login(username='pe', password='pass')
+        resp = self.apply(
+            valid_run_metadata(scheduled_start='2026-12-01', scheduled_end='2026-03-01')
+        )
+        self.assertEqual(resp.status_code, 422)
+        self.assertTrue(resp.json()['errors'])
+        self.assertEqual(
+            EntityVersion.objects.get(entity=self.run).metadata, valid_run_metadata()
+        )

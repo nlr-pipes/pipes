@@ -6,6 +6,10 @@ from django.test import TestCase
 
 from pipes.domain.impact import ImpactPlan
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
+from django.contrib.contenttypes.models import ContentType
+
+from pipes.access.models import AccessRole, GroupMembership, GroupResourceBinding, AccessGroup, UserResourceBinding
+from pipes.family.contrib.default.validators.ProjectRunValidator import ProjectRunValidator
 from pipes.family.contrib.default.validators.ProjectValidator import ProjectValidator
 from pipes.family.models import Family
 from pipes.domain.helpers import entity_update
@@ -13,9 +17,12 @@ from pipes.domain.helpers.entity_update import (
     apply_update,
     changed_keys,
     metadata_fingerprint,
+    owning_project,
     plan_update,
     resolve_validator,
+    user_can_update,
     validate_metadata,
+    VALIDATOR_MAP,
 )
 
 VALIDATORS = {
@@ -60,6 +67,27 @@ def make_project(family='default', meta=None):
     return make_entity(family=family, kind='project', meta=meta)
 
 
+def valid_run_meta(**over):
+    meta = {
+        'name': 'R',
+        'description': 'A run',
+        'assumptions': [],
+        'requirements': {},
+        'scenarios': [],
+        'scheduled_start': '2026-02-01',
+        'scheduled_end': '2026-12-01',
+        'topology': [],
+    }
+    meta.update(over)
+    return meta
+
+
+def make_run(family='default', meta=None):
+    return make_entity(
+        family=family, kind='project_run', meta=valid_run_meta() if meta is None else meta
+    )
+
+
 def stored_metadata(entity):
     return EntityVersion.objects.get(entity=entity).metadata
 
@@ -68,8 +96,10 @@ class ResolveValidatorTest(TestCase):
     def setUp(self):
         ensure_family('default')
 
-    def test_resolve_validator_maps_project_only(self):
+    def test_resolve_validator_maps_project_and_project_run(self):
         self.assertIs(resolve_validator(make_project()), ProjectValidator)
+        self.assertIs(resolve_validator(make_run()), ProjectRunValidator)
+        self.assertIs(VALIDATOR_MAP['project_run'], ProjectRunValidator)
         model = make_entity(kind='model', meta={'name': 'M'})
         self.assertIsNone(resolve_validator(model))
 
@@ -101,6 +131,36 @@ class ValidateMetadataTest(TestCase):
         # No schema module for ifac/model: nothing to validate against.
         ifac_model = make_entity(family='ifac', kind='model', meta={'name': 'M'})
         self.assertEqual(validate_metadata(ifac_model, {'name': ''}), [])
+
+
+class ValidateRunMetadataTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+        ensure_family('ifac')
+        self.run = make_run()
+
+    def test_valid_run_has_no_errors(self):
+        self.assertEqual(validate_metadata(self.run, valid_run_meta(name='Q')), [])
+
+    def test_end_before_start_is_an_error(self):
+        errors = validate_metadata(
+            self.run, valid_run_meta(scheduled_start='2026-12-01', scheduled_end='2026-02-01')
+        )
+        self.assertEqual(len(errors), 1)
+        self.assertIn('Scheduled start date must be before scheduled end date', errors[0])
+
+    def test_empty_name_is_an_error(self):
+        self.assertTrue(validate_metadata(self.run, {'name': ''}))
+
+    def test_ifac_run_is_validated(self):
+        run = make_run(family='ifac')
+        self.assertTrue(validate_metadata(run, {'name': ''}))
+
+    def test_apply_update_validates_a_run(self):
+        bad = valid_run_meta(scheduled_start='2026-12-01', scheduled_end='2026-02-01')
+        result = apply_update(self.run, bad)
+        self.assertEqual(result.reason, 'invalid')
+        self.assertEqual(stored_metadata(self.run), valid_run_meta())
 
 
 class NameLengthTest(TestCase):
@@ -251,3 +311,93 @@ class FingerprintTest(TestCase):
             metadata_fingerprint({'b': {'y': 2, 'x': 1}, 'a': 1}),
         )
         self.assertNotEqual(metadata_fingerprint({'a': 1}), metadata_fingerprint({'a': 2}))
+
+
+def bind(user, entity, level, name=None):
+    role, _ = AccessRole.objects.get_or_create(
+        name=name or {1: 'Viewer', 2: 'Contributor', 3: 'Editor'}[level], defaults={'level': level}
+    )
+    UserResourceBinding.objects.create(
+        user=user,
+        content_type=ContentType.objects.get_for_model(Entity),
+        object_id=entity.pk,
+        role=role,
+    )
+
+
+class OwningProjectTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+
+    def test_project_is_its_own_owner(self):
+        project = make_project()
+        self.assertEqual(owning_project(project), project)
+
+    def test_run_resolves_to_its_project(self):
+        project = make_project()
+        run = make_run()
+        EntityRelationship.objects.create(source=project, target=run, label='runs')
+        self.assertEqual(owning_project(run), project)
+
+    def test_run_resolves_through_deeper_ancestors(self):
+        project = make_project()
+        run = make_run()
+        model = make_entity(kind='model', meta={'name': 'M'})
+        EntityRelationship.objects.create(source=project, target=run, label='runs')
+        EntityRelationship.objects.create(source=run, target=model, label='requires')
+        self.assertEqual(owning_project(model), project)
+
+    def test_orphan_run_has_no_project(self):
+        self.assertIsNone(owning_project(make_run()))
+
+
+class UserCanUpdateTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+        User = get_user_model()
+        self.user = User.objects.create_user(username='u', password='pass', email='u@x.com')
+        self.project = make_project()
+        self.run = make_run()
+        EntityRelationship.objects.create(source=self.project, target=self.run, label='runs')
+
+    def test_superuser(self):
+        su = get_user_model().objects.create_superuser(username='su', password='pass', email='su@x.com')
+        self.assertTrue(user_can_update(su, self.run))
+
+    def test_no_role(self):
+        self.assertFalse(user_can_update(self.user, self.run))
+        self.assertFalse(user_can_update(self.user, self.project))
+
+    def test_project_level_editor_can_update_a_run(self):
+        bind(self.user, self.project, 3)
+        self.assertTrue(user_can_update(self.user, self.run))
+        self.assertTrue(user_can_update(self.user, self.project))
+
+    def test_project_level_contributor_cannot(self):
+        bind(self.user, self.project, 2)
+        self.assertFalse(user_can_update(self.user, self.run))
+
+    def test_direct_editor_binding_on_the_run_only(self):
+        bind(self.user, self.run, 3)
+        self.assertTrue(user_can_update(self.user, self.run))
+        self.assertFalse(user_can_update(self.user, self.project))
+
+    def test_group_editor_on_the_project_can_update_a_run(self):
+        group = AccessGroup.objects.create(name='g')
+        role, _ = AccessRole.objects.get_or_create(name='Editor', defaults={'level': 3})
+        GroupMembership.objects.create(user=self.user, group=group, role=role)
+        GroupResourceBinding.objects.create(
+            group=group,
+            content_type=ContentType.objects.get_for_model(Entity),
+            object_id=self.project.pk,
+        )
+        self.assertTrue(user_can_update(self.user, self.run))
+
+    def test_orphan_run_without_binding(self):
+        orphan = make_run()
+        bind(self.user, self.project, 3)
+        self.assertFalse(user_can_update(self.user, orphan))
+
+    def test_min_level_is_respected(self):
+        bind(self.user, self.project, 3)
+        self.assertFalse(user_can_update(self.user, self.run, min_level=4))

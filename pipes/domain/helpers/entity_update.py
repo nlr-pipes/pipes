@@ -11,15 +11,20 @@ from dataclasses import dataclass, field
 from django.db import transaction
 from pydantic import BaseModel
 
+from pipes.access.utils import user_has_role_on_object
 from pipes.domain.impact import ImpactAnalyzer, ImpactPlan
 from pipes.domain.models import Entity
+from pipes.domain.utils import upstream
 from pipes.family.common.validators import BaseValidator
+from pipes.family.contrib.default.validators.ProjectRunValidator import ProjectRunValidator
 from pipes.family.contrib.default.validators.ProjectValidator import ProjectValidator
 
 __all__ = [
     'VALIDATOR_MAP',
     'ApplyResult',
     'metadata_fingerprint',
+    'owning_project',
+    'user_can_update',
     'resolve_validator',
     'schema_class_for',
     'validate_metadata',
@@ -30,7 +35,10 @@ __all__ = [
 ]
 
 # Kinds validated by a full per-kind validator (schema plus domain rules), in any family.
-VALIDATOR_MAP: dict[str, type[BaseValidator]] = {'project': ProjectValidator}
+VALIDATOR_MAP: dict[str, type[BaseValidator]] = {
+    'project': ProjectValidator,
+    'project_run': ProjectRunValidator,
+}
 
 
 @dataclass
@@ -40,6 +48,30 @@ class ApplyResult:
     errors: list[str] = field(default_factory=list)
     # None, 'no_version', 'conflict' or 'invalid'
     reason: str | None = None
+
+
+def owning_project(entity) -> Entity | None:
+    """The project an entity belongs to: itself for a project, else its first project ancestor."""
+    if entity.kind == 'project':
+        return entity
+    return upstream(entity).filter(kind='project').first()
+
+
+def user_can_update(user, entity, min_level: int = 3) -> bool:
+    """True for a superuser, or a user holding ``min_level`` on the entity or on its owning project.
+
+    Collaborators are bound to the project, not to each run, so the project's role counts.
+    """
+    if user.is_superuser:
+        return True
+    if user_has_role_on_object(user, entity, min_level):
+        return True
+    project = owning_project(entity)
+    return (
+        project is not None
+        and project.pk != entity.pk
+        and user_has_role_on_object(user, project, min_level)
+    )
 
 
 def metadata_fingerprint(metadata: dict) -> str:
