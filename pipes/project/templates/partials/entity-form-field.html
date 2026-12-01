@@ -1,0 +1,57 @@
+{# One schema-driven form field. Renders the FormField descriptor `f`; recurses for groups and rows. #}
+{% if f.widget == 'group' %}
+  <fieldset class="border p-3 mb-3">
+    <legend class="float-none w-auto px-2 fs-6 fw-semibold mb-0">{{ f.label }}</legend>
+    {% if f.help %}<p class="text-muted small mb-2">{{ f.help }}</p>{% endif %}
+    {% for child in f.children %}
+      {% include "partials/entity-form-field.html" with f=child %}
+    {% endfor %}
+  </fieldset>
+{% elif f.widget == 'rows' %}
+  <fieldset class="border p-3 mb-3" data-rows="{{ f.post_name }}">
+    <legend class="float-none w-auto px-2 fs-6 fw-semibold mb-0">{{ f.label }}</legend>
+    {% if f.help %}<p class="text-muted small mb-2">{{ f.help }}</p>{% endif %}
+    <div data-rows-container="{{ f.post_name }}">
+      {% for row in f.rows %}
+        <div class="border p-3 mb-2" data-row>
+          {% for child in row %}
+            {% include "partials/entity-form-field.html" with f=child %}
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+    <template data-row-template="{{ f.post_name }}">
+      <div class="border p-3 mb-2" data-row>
+        {% for child in f.children %}
+          {% include "partials/entity-form-field.html" with f=child %}
+        {% endfor %}
+      </div>
+    </template>
+  </fieldset>
+{% elif f.widget == 'checkbox' %}
+  <div class="form-check mb-3">
+    <input type="checkbox" class="form-check-input" id="id_{{ f.post_name }}" name="{{ f.post_name }}"{% if f.value %} checked{% endif %}>
+    <label class="form-check-label small fw-semibold" for="id_{{ f.post_name }}">{{ f.label }}</label>
+    {% if f.help %}<div class="form-text">{{ f.help }}</div>{% endif %}
+  </div>
+{% elif f.widget == 'readonly' %}
+  <div class="mb-3">
+    <span class="form-label small fw-semibold d-block">{{ f.label }}</span>
+    <code class="small text-muted">{{ f.value }}</code>
+    <div class="form-text">Not editable here; the stored value is kept as is.</div>
+  </div>
+{% else %}
+  <div class="mb-3">
+    <label class="form-label small fw-semibold" for="id_{{ f.post_name }}">{{ f.label }}{% if f.required %} <span class="text-danger">*</span>{% endif %}</label>
+    {% if f.widget == 'textarea' %}
+      <textarea class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" rows="3">{{ f.display }}</textarea>
+    {% elif f.widget == 'number' %}
+      <input type="text" inputmode="decimal" class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" value="{{ f.display }}">
+    {% elif f.widget == 'date' %}
+      <input type="text" class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" value="{{ f.display }}" placeholder="YYYY-MM-DD">
+    {% else %}
+      <input type="text" class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" value="{{ f.display }}">
+    {% endif %}
+    {% if f.help %}<div class="form-text">{{ f.help }}</div>{% endif %}
+  </div>
+{% endif %}

@@ -1,0 +1,167 @@
+import json
+
+from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
+from django.http import Http404, HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views import View
+
+from pipes.access.utils import user_has_role_on_object
+from pipes.domain.models import Entity
+from pipes.family.utils import get_kind_label
+from pipes.project.helpers.entity_form import (
+    build_entity_form_fields,
+    read_entity_form_submission,
+)
+from pipes.project.helpers.entity_update import (
+    apply_update,
+    metadata_fingerprint,
+    plan_update,
+    schema_class_for,
+    validate_metadata,
+)
+
+EDITOR_LEVEL = 3
+NO_CHANGES_MESSAGE = 'No changes to apply.'
+BAD_PROPOSAL_MESSAGE = 'The proposed changes could not be read. Review your edits and try again.'
+
+
+class EntityUpdateBaseView(LoginRequiredMixin, View):
+    """Edit -> review -> apply flow for one entity's metadata.
+
+    Subclasses set ``kind`` and override ``get_entity``, ``get_success_url``,
+    ``get_cancel_url`` and ``get_breadcrumbs`` to fit their URL scheme.
+    """
+
+    kind: str = ''
+    template_name = 'entity-update.html'
+
+    def get_entity(self, request, **kwargs) -> Entity:
+        return get_object_or_404(Entity, pk=kwargs['pk'])
+
+    def get_success_url(self, entity) -> str:
+        raise NotImplementedError
+
+    def get_cancel_url(self, entity) -> str:
+        raise NotImplementedError
+
+    def get_breadcrumbs(self, entity) -> list[tuple[str, str | None]]:
+        return []
+
+    # -- request handling --------------------------------------------------
+
+    def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return self.handle_no_permission()
+        self.entity = self.get_entity(request, **kwargs)
+        if self.entity.kind != self.kind or self.entity.current_version is None:
+            raise Http404
+        self.schema_class = schema_class_for(self.entity)
+        if self.schema_class is None:
+            raise Http404
+        if not request.user.is_superuser and not user_has_role_on_object(
+            request.user, self.entity, min_level=EDITOR_LEVEL
+        ):
+            raise PermissionDenied
+        self.label = get_kind_label(self.entity.family, self.entity.kind)
+        return super().dispatch(request, *args, **kwargs)
+
+    def get(self, request, *args, **kwargs):
+        return self.render_edit(request, self.current_metadata())
+
+    def post(self, request, *args, **kwargs):
+        if request.POST.get('fingerprint') != metadata_fingerprint(self.current_metadata()):
+            messages.error(
+                request,
+                f'This {self.label.lower()} changed since you opened it. Reload and try again.',
+            )
+            return redirect(request.path)
+
+        action = request.POST.get('action')
+        if action == 'review':
+            return self.handle_review(request)
+        if action == 'edit':
+            return self.handle_edit(request)
+        if action == 'apply':
+            return self.handle_apply(request)
+        return HttpResponseBadRequest('Unknown action.')
+
+    # -- actions -----------------------------------------------------------
+
+    def handle_review(self, request):
+        proposed = read_entity_form_submission(
+            self.current_metadata(), self.schema_class, request.POST
+        )
+        errors = validate_metadata(self.entity, proposed)
+        if errors:
+            return self.render_edit(request, proposed, errors=errors)
+        plan = plan_update(self.entity, proposed)
+        if not plan.change_summary:
+            messages.info(request, NO_CHANGES_MESSAGE)
+            return self.render_edit(request, proposed)
+        return self.render_review(request, proposed, plan)
+
+    def handle_edit(self, request):
+        proposed = self.parse_proposed(request)
+        if proposed is None:
+            return self.render_edit(
+                request, self.current_metadata(), errors=[BAD_PROPOSAL_MESSAGE]
+            )
+        return self.render_edit(request, proposed)
+
+    def handle_apply(self, request):
+        proposed = self.parse_proposed(request)
+        if proposed is None:
+            return self.render_edit(
+                request, self.current_metadata(), errors=[BAD_PROPOSAL_MESSAGE]
+            )
+        result = apply_update(self.entity, proposed)
+        if result.ok:
+            name = proposed.get('name') or self.entity.name
+            messages.success(request, f'{self.label} "{name}" updated.')
+            return redirect(self.get_success_url(self.entity))
+        if result.reason == 'conflict':
+            return self.render_review(request, proposed, result.plan)
+        if result.reason == 'invalid':
+            return self.render_edit(request, proposed, errors=result.errors)
+        raise Http404
+
+    # -- helpers -----------------------------------------------------------
+
+    def current_metadata(self) -> dict:
+        return self.entity.current_version.metadata
+
+    @staticmethod
+    def parse_proposed(request) -> dict | None:
+        try:
+            proposed = json.loads(request.POST.get('proposed_json', ''))
+        except ValueError:
+            return None
+        return proposed if isinstance(proposed, dict) else None
+
+    def base_context(self, mode, errors=None):
+        return {
+            'entity': self.entity,
+            'kind': self.kind,
+            'label': self.label,
+            'mode': mode,
+            'errors': errors or [],
+            'cancel_url': self.get_cancel_url(self.entity),
+            'breadcrumbs': self.get_breadcrumbs(self.entity),
+            'fingerprint': metadata_fingerprint(self.current_metadata()),
+        }
+
+    def render_edit(self, request, metadata, errors=None):
+        context = self.base_context('edit', errors)
+        context['fields'] = build_entity_form_fields(metadata, self.schema_class)
+        return render(request, self.template_name, context)
+
+    def render_review(self, request, proposed, plan):
+        context = self.base_context('review')
+        context.update(
+            plan=plan.to_dict(),
+            can_apply=plan.can_apply,
+            proposed_json=json.dumps(proposed),
+        )
+        return render(request, self.template_name, context)

@@ -33,6 +33,7 @@ from pipes.project.views import (
     ProjectTeamDetailView,
     ProjectTeamListView,
     ProjectTimelineView,
+    ProjectUpdateView,
 )
 
 urlpatterns = [
@@ -60,6 +61,8 @@ urlpatterns = [
          ProjectMilestoneListView.as_view(), name="project_milestone_list"),
     path("project/<int:pk>/overview/",
          ProjectOverviewView.as_view(), name="project_overview"),
+    path("project/<int:pk>/update/",
+         ProjectUpdateView.as_view(), name="project_update"),
     path("project/<int:pk>/pipeline/",
          ProjectPipelineView.as_view(), name="entity_pipeline"),
     path("project/<int:pk>/timeline/",
