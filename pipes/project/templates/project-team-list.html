@@ -25,9 +25,16 @@
 {% block content %}
 <div class="container-fluid px-4 my-4">
 
-  <div class="mb-4">
-    <h4 class="mb-1 fw-semibold">{{ kind_labels.team|default:"Teams" }}</h4>
-    <p class="text-muted small mb-0">{{ kind_labels.team|default:"Teams" }} for {{ kind_labels_singular.project|default:"Project" }}({{ entity.name }})</p>
+  <div class="d-flex justify-content-between align-items-start mb-4">
+    <div>
+      <h4 class="mb-1 fw-semibold">{{ kind_labels.team|default:"Teams" }}</h4>
+      <p class="text-muted small mb-0">{{ kind_labels.team|default:"Teams" }} for {{ kind_labels_singular.project|default:"Project" }}({{ entity.name }})</p>
+    </div>
+    {% if is_editor %}
+    <a href="{% url 'project_team_create' entity.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
+      <i class="fa-solid fa-plus me-1"></i>New {{ kind_labels_singular.team|default:"Team" }}
+    </a>
+    {% endif %}
   </div>
 
   {% if teams %}

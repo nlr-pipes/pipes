@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}New {{ label }} — PIPES{% endblock %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      {% for text, url in breadcrumbs %}
+        {% if url %}
+          <li class="breadcrumb-item"><a href="{{ url }}">{{ text }}</a></li>
+        {% else %}
+          <li class="breadcrumb-item active" aria-current="page">{{ text }}</li>
+        {% endif %}
+      {% endfor %}
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "project-left-sidebar.html" with entity=entity %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="container-fluid px-4 my-4">
+
+  <div class="mb-4">
+    <h4 class="mb-1 fw-semibold">New {{ label }}</h4>
+    <p class="text-muted small mb-0">Fill in the {{ label|lower }} details, then create it.</p>
+  </div>
+
+  {% if errors %}
+  <div class="alert alert-danger small" role="alert">
+    <p class="fw-semibold mb-1"><i class="fa-solid fa-triangle-exclamation me-2"></i>The {{ label|lower }} could not be created:</p>
+    <ul class="mb-0">
+      {% for error in errors %}
+      <li>{{ error }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <form method="post" action="">
+    {% csrf_token %}
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body">
+        {% for f in fields %}
+          {% include "partials/entity-form-field.html" %}
+        {% endfor %}
+      </div>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ cancel_url }}" class="btn btn-outline-secondary btn-sm">Cancel</a>
+      <button type="submit" name="action" value="create" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
+        <i class="fa-solid fa-plus me-1"></i>Create
+      </button>
+    </div>
+  </form>
+
+</div>
+{% endblock content %}
+
+{% block extra_scripts %}
+  {{ block.super }}
+  <script src="{% static 'js/entity-update.js' %}"></script>
+{% endblock extra_scripts %}
