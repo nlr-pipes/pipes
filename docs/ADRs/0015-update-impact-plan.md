@@ -195,13 +195,14 @@ class ImpactAnalyzer:
         changed_policy.stage = self.stage   # Planning when the kind has no stage
 
         # Downstream (only for a policy that overrides check_as_upstream): the changed entity's
-        # policy checks each child; the children's current metadata is loaded in one query
-        child_current_metadata = current_metadata_by_pk(downstream(self.entity))   # one query
-        for child in downstream(self.entity):
+        # policy checks each child; the children's current versions are prefetched in one query
+        current_versions = Prefetch(
+            'versions', queryset=EntityVersion.objects.filter(is_current=True), to_attr='current_versions',
+        )
+        for child in downstream(self.entity).prefetch_related(current_versions):
+            child_meta = child.current_versions[0].metadata if child.current_versions else {}
             rows.extend(
-                changed_policy.check_as_upstream(
-                    self.entity, self.merged, child, child_current_metadata[child.pk]
-                )
+                changed_policy.check_as_upstream(self.entity, self.merged, child, child_meta)
             )
 
         # Upstream (only for a policy that overrides check_as_downstream): the changed entity's
