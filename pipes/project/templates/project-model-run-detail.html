@@ -31,9 +31,6 @@
   <div class="d-flex justify-content-between align-items-start mb-4">
     <div>
       <h4 class="mb-1 fw-semibold">{{ kind_labels_singular.model_run|default:"Model Run" }}: {{ run_meta.name|default:run_entity.name }}</h4>
-      {% if run_meta.description %}
-        <p class="text-muted small mb-0">{{ run_meta.description }}</p>
-      {% endif %}
     </div>
     <div class="d-flex gap-2">
       {% if is_contributor %}
@@ -53,13 +50,23 @@
         </ul>
       </div>
       {% endif %}
-      {% if is_admin %}
+      {% if is_editor %}
       <div class="dropdown">
         <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
                 data-bs-toggle="dropdown" aria-expanded="false">
           <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
         </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:220px;font-size:0.82rem;">
+
+          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">{{ kind_labels_singular.model_run|default:"Model Run" }}</h6></li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'project_model_run_update' entity.pk run_entity.pk %}">
+              <i class="fa-solid fa-pen-to-square me-2 fa-sm" style="color:#0079C2;"></i>Edit {{ kind_labels_singular.model_run|default:"Model Run" }}
+            </a>
+          </li>
+
+          {% if is_admin %}
+          <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
           <li>
             <a class="dropdown-item text-danger py-1" href="#"
@@ -67,6 +74,8 @@
               <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete {{ kind_labels_singular.model_run|default:"Model Run" }}
             </a>
           </li>
+          {% endif %}
+
         </ul>
       </div>
       {% endif %}
@@ -100,59 +109,11 @@
   </div>
   {% endif %}
 
-  <h6 class="fw-semibold text-uppercase text-muted small mb-3">
-    <i class="fa-solid fa-circle-info me-1" style="color:#0079C2;"></i>{{ kind_labels_singular.model_run|default:"Model Run" }} Details
-  </h6>
-  <div class="table-responsive mb-4">
-    <table class="table table-striped k-table" style="table-layout:fixed;width:100%;">
-      <colgroup>
-        <col style="width:18%">
-        <col style="width:82%">
-      </colgroup>
-      <tbody>
-        <tr><td class="text-muted">Name</td><td>{{ run_meta.name|default:"—" }}</td></tr>
-        <tr><td class="text-muted">Version</td><td>{{ run_meta.version|default:"—" }}</td></tr>
-        <tr><td class="text-muted">Description</td><td>{{ run_meta.description|default:"—" }}</td></tr>
-        <tr><td class="text-muted">Notes</td><td>{{ run_meta.notes|default:"—" }}</td></tr>
-        {% if run_meta.assumptions %}
-        <tr>
-          <td class="text-muted">Assumptions</td>
-          <td>
-            <ul class="mb-0 ps-3 small">
-              {% for a in run_meta.assumptions %}<li>{{ a }}</li>{% endfor %}
-            </ul>
-          </td>
-        </tr>
-        {% endif %}
-        {% if run_meta.source_code %}
-        <tr>
-          <td class="text-muted">Source Code</td>
-          <td class="small">
-            {% if run_meta.source_code.repo %}<div>Repo: <a href="{{ run_meta.source_code.repo }}" target="_blank" rel="noopener noreferrer">{{ run_meta.source_code.repo }}</a></div>{% endif %}
-            {% if run_meta.source_code.branch %}<div>Branch: <code>{{ run_meta.source_code.branch }}</code></div>{% endif %}
-            {% if run_meta.source_code.commit %}<div>Commit: <code>{{ run_meta.source_code.commit }}</code></div>{% endif %}
-          </td>
-        </tr>
-        {% endif %}
-        {% if run_meta.config %}
-        <tr>
-          <td class="text-muted">Config</td>
-          <td class="small">
-            {% for k, v in run_meta.config.items %}<div><span class="text-muted">{{ k|pretty_key }}:</span> {{ v|nested_value }}</div>{% endfor %}
-          </td>
-        </tr>
-        {% endif %}
-        {% if run_meta.env_deps %}
-        <tr>
-          <td class="text-muted">Env Deps</td>
-          <td class="small">
-            {% for k, v in run_meta.env_deps.items %}<div><span class="text-muted">{{ k|pretty_key }}:</span> {{ v|nested_value }}</div>{% endfor %}
-          </td>
-        </tr>
-        {% endif %}
-      </tbody>
-    </table>
+  {% if entity_view %}
+  <div class="mb-4">
+    {% include "partials/entity-view-sections.html" with view=entity_view %}
   </div>
+  {% endif %}
 
   <h6 class="fw-semibold text-uppercase text-muted small mb-2 mt-5">
     <i class="fa-solid fa-database me-1" style="color:#0079C2;"></i>{{ kind_labels.dataset|default:"Datasets" }}
