@@ -425,7 +425,7 @@ class PublicApprovalTests(ActionBase):
         item = self.curated()
         resp = self.post(item, 'approve_public')
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'Agree to the Publication Disclaimer')
+        self.assertContains(resp, 'Agree to the Publication Disclaimers')
         self.assertFalse(self.reload(item).approved_public)
         self.assertEqual(len(mail.outbox), 0)
 
