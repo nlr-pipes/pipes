@@ -57,7 +57,9 @@ view ──(any field edit)──► edit ──(Submit)──► impact
 | `edit` | All fields editable via `RecursiveFieldEditor`. Submit enabled when dirty. | Normal |
 | `impact` | `ImpactPlanPanel` (change summary + affected entity rows + Apply/Back). | Affected nodes highlighted by impact status |
 
-Root-entity default nodes (`id === '__project__'` or `id === '__run__'`) are editable.
+Root-entity default nodes (`id === '__project__'` or `id === '__run__'`) are editable. For `project` and
+`project_run` nodes the panel's Edit button opens the update page of ADR 0030 in a drawer (ADR 0031); the `edit` and
+`impact` modes below belong to the inline editor of the other kinds (model, model run, dataset, task).
 The real entity PK is injected into `projectMeta._entity_pk` by the Django template so
 `AttributePanel` can build correct API URLs (`impactUrl`/`applyUrl` replace
 `__entity_pk__` with `selectedNode.data._entity_pk || selectedNode.id`). The
@@ -87,6 +89,11 @@ It dispatches on value type:
 
 Tracks `draftMetadata` (deep clone on node select) and `originalMetadata` (immutable
 reference for diffing on Submit). Any change → `isDirty=true` → Submit enabled.
+
+The editor sends no top-level `_`-prefixed key (`_entity_pk`, `_kind_label`) in its request bodies and hides those keys
+from its tables. A top-level key that starts with `_` is UI-only for every kind: `strip_ui_keys` in
+`pipes/domain/helpers/entity_update.py` removes such keys from the proposed metadata in `apply_update`, `plan_update` and
+`plan_changes`, so `ImpactAnalyzeAPI`, `ImpactApplyAPI` and the update form never compare, plan, validate or store them.
 
 ---
 

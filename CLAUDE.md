@@ -98,8 +98,9 @@ pipes/
 │   │   └── views/              # DiagramRecordCreateView
 │   ├── docs/                   # Wagtail CMS docs (served at /docs/); HomeDoc/FullDoc/SideDoc/SchemaDoc page types; registry.py auto-discovers Pydantic schemas
 │   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + domain DB layer
-│   │   ├── helpers/            # entity_update.py (shared validate/plan/apply, VALIDATOR_MAP, user_can_update), entity_form.py (schema-driven update form builder/reader)
-│   │   ├── views/              # EntityAccessGroupAddView, EntityAccessGroupRevokeView, EntityUpdateBaseView (edit → review → apply flow; subclasses supply the template, redirects and sidebar entity)
+│   │   ├── apis/               # EntityFieldsAPI.py (GET /api/entity/<pk>/fields/, field descriptors for the pipeline panel)
+│   │   ├── helpers/            # entity_update.py (shared validate/plan/apply, VALIDATOR_MAP, user_can_update, supports_update, strip_ui_keys), entity_form.py (schema-driven update form builder/reader, field_to_dict/fields_to_dicts)
+│   │   ├── views/              # EntityAccessGroupAddView, EntityAccessGroupRevokeView, EntityUpdateBaseView (edit → review → apply flow, `?embed=1` iframe mode; subclasses supply the templates, redirects and sidebar entity)
 │   │   └── static/css/         # domain.css
 │   ├── family/                 # Family + FamilyKind DB models; family contrib packages; SetFamilyView
 │   │   ├── common/             # Shared base schemas and validators (schemas.py, validators.py, policies.py)
@@ -118,8 +119,8 @@ pipes/
 │       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, PipelineMetadataAPI, ProjectRunLoadAPI, ProjectRunSaveAPI, ImpactAnalyzeAPI, ImpactApplyAPI
 │       ├── helpers/            # record_log.py (overview Record Log card data)
 │       ├── static/css/         # myproject.css
-│       ├── static/js/          # entity-update.js (add/remove rows on the update form)
-│       ├── templates/          # myproject.html + all project-*.html page templates; entity-update.html + partials/entity-form-field.html (update form); partials/project-record-log.html (overview Record Log card)
+│       ├── static/js/          # entity-update.js (add/remove rows on the update form), entity-update-embed.js (Cancel message to the pipeline drawer)
+│       ├── templates/          # myproject.html + all project-*.html page templates; entity-update.html + partials/entity-update-body.html + partials/entity-form-field.html (update form); embed-base.html + entity-update-embed.html + entity-update-done.html (update form inside the pipeline edit drawer); partials/project-record-log.html (overview Record Log card)
 │       ├── tests/              # per-view test modules, see pipes/project/tests/
 │       └── views/              # MyProjectView + all Project* views (list/overview/run/model/dataset/task/team CRUD); ProjectUpdateView, ProjectRunUpdateView (update forms; supply template, breadcrumbs, redirects and sidebar entity to the domain's EntityUpdateBaseView)
 │
@@ -129,6 +130,9 @@ pipes/
 │   │   ├── index.jsx                     # Secondary entry point
 │   │   ├── common/                       # Shared components imported by both viewer bundles
 │   │   │   ├── AttributePanel.jsx        # Handles node + edge selection; defaults to root entity metadata when nothing selected
+│   │   │   ├── FieldsView.jsx            # Structured read-only view of the field descriptors (project / project run)
+│   │   │   ├── EditDrawer.jsx            # Right-hand drawer hosting the update page in an iframe (?embed=1)
+│   │   │   ├── panelLogic.js             # Pure panel logic (URLs, message acceptance, view model, root metadata update)
 │   │   │   ├── layout.js                 # ELK_OPTIONS, ARROW_MARKER, EDGE_DEFAULTS, applyElkLayout
 │   │   │   └── nodes/                    # BaseNode.jsx + per-kind node components (all 8)
 │   │   ├── project-pipeline/             # Project pipeline viewer bundle
@@ -137,6 +141,7 @@ pipes/
 │   │   └── project-run-pipeline/         # Project run pipeline viewer bundle
 │   │       ├── index.jsx                 # Exports window.initProjectRunPipelineViewer
 │   │       └── ProjectRunPipelineViewer.jsx
+│   ├── tests/                  # node --test suites for panelLogic, FieldsView, EditDrawer (npm test)
 │   ├── package.json            # @xyflow/react, React 19, Webpack 5, elkjs
 │   └── webpack.config.js       # Entry: reactflow, projectPipeline, projectRunPipeline
 │
@@ -144,7 +149,7 @@ pipes/
 ├── scripts/                    # Utility scripts (e.g. cleanup_migrations.py)
 │
 └── static/                     # Project-level static files
-    ├── bundles/                # Webpack output (gitignored)
+    ├── bundles/                # Prebuilt Webpack production bundles, committed (rebuild with `npm run build` after changing reactflow/src)
     ├── images/                 # Logos and branding
     └── vendor/                 # Vendored libraries (e.g. Font Awesome, Frappe Gantt)
 ```
@@ -209,6 +214,8 @@ authorization, read the relevant ADRs in `docs/ADRs/` (listed in § 4 above).
 This project using `docker-compose` with `postgres`, `app`, and `webapp` containers for local development.
 
 If you need to run Django test cases, please use `docker compose exec app python manage.py test <test-paths> --settings pipes.settings.local` command to run tests.
+
+To run the React/JavaScript tests (`reactflow/tests/`, `node --test`), use `docker compose exec webpack npm test`. After changing `reactflow/src/`, rebuild the committed bundles with `docker compose exec webpack npm run build` and commit only the bundles whose source changed.
 
 DO NOT use any other virtual environment like `.venv`, or ones created from `pyenv`.
 

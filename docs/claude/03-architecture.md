@@ -141,9 +141,9 @@ Three Webpack entry points produce three bundles:
 The `project-pipeline/` bundle exposes `window.initProjectPipelineViewer(canvas, panel)`.
 The `project-run-pipeline/` bundle exposes `window.initProjectRunPipelineViewer(canvas, panel, runMeta)`.
 
-Shared code lives in `src/common/`: `AttributePanel.jsx` (handles node + edge selection, three states: node selected with editable metadata + Save, edge selected with read-only handoff table, default run metadata with `id='__run__'` sentinel), `layout.js` (ELK layout constants and `applyElkLayout`), and `nodes/` (all 8 node components: `BaseNode.jsx` plus per-kind wrappers). Both viewer bundles import from `../common/` — neither cross-imports the other.
+Shared code lives in `src/common/`: `AttributePanel.jsx` (handles node + edge selection, three states: node selected, edge selected with read-only handoff table, default run metadata with `id='__run__'` sentinel; a `project`/`project_run` node shows the structured `FieldsView.jsx` and edits in `EditDrawer.jsx`, any other node edits inline, ADR 0031), `panelLogic.js` (pure panel logic, tested in `reactflow/tests/`), `layout.js` (ELK layout constants and `applyElkLayout`), and `nodes/` (all 8 node components: `BaseNode.jsx` plus per-kind wrappers). Both viewer bundles import from `../common/` — neither cross-imports the other.
 
-Bundles are output to `reactflow/dist/`, volume-mounted to `static/bundles/` in Docker. The Webpack `watch` mode runs automatically via the `webpack` Docker service during development.
+Bundles are output to `reactflow/dist/`, volume-mounted to `static/bundles/` in Docker. The Webpack `watch` mode (development build) runs automatically via the `webpack` Docker service. `static/bundles/` is committed: after a change under `reactflow/src/`, run `docker compose exec webpack npm run build` (production build) and commit the changed bundles, not the development rewrite (see `deployment/host/container.md`).
 
 ### Top Navigation (authenticated)
 

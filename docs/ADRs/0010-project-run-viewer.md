@@ -1,7 +1,7 @@
 # ADR 0010 — Project Run Viewer
 
 **Date:** 2026-06-15
-**Updated:** 2026-06-16, 2026-06-17, 2026-06-24, 2026-10-07, 2026-11-06
+**Updated:** 2026-06-16, 2026-06-17, 2026-06-24, 2026-10-07, 2026-11-06, 2026-11-30
 **Status:** Accepted
 
 ---
@@ -270,20 +270,28 @@ entry: {
 **Files:**
 
 `reactflow/src/project-run-pipeline/index.jsx` — entry point, exports
-`window.initProjectRunPipelineViewer(canvasEl, attrPanelEl, runMeta)`.
+`window.initProjectRunPipelineViewer(canvasEl, attrPanelEl, runMeta, toolbarEl, updateUrls)`.
 
 `reactflow/src/project-run-pipeline/ProjectRunPipelineViewer.jsx` — root component:
 - Registers only `{ model: ModelNode }` in `nodeTypes`
 - `onNodeClick` → sets `selectedNode`, clears `selectedEdge`
 - `onEdgeClick` → sets `selectedEdge`, clears `selectedNode`
 - `onPaneClick` → clears both; panel reverts to run metadata default
-- `runMeta` prop: project run metadata passed from Django template; rendered as read-only
-  default panel content via a synthetic node `{ id: '__run__', type: 'project_run', ... }`
+- `runMeta` prop: project run metadata passed from Django template; rendered as the default panel content
+  via a synthetic node `{ id: '__run__', type: 'project_run', ... }`
 - ElkJS layout on `has_data=false`; Save button with unsaved-changes indicator
+- Receives `updateUrls` (`{project_run: '/project/<pk>/runs/<run_pk>/update/'}`, built with `{% url %}` in
+  `project-run-detail.html`) as the last argument of `initProjectRunPipelineViewer` and forwards it to
+  `AttributePanel`. The run metadata (`runMeta`, with `_entity_pk`) is held in viewer state; an applied update from the
+  edit drawer replaces it, so the default run node and its header refresh in place
 
 `reactflow/src/common/AttributePanel.jsx` — handles edge selection (shared by both viewer bundles):
-- `selectedNode` set and `id !== '__run__'`: metadata display with inline edit + Save
-- `selectedNode` set and `id === '__run__'`: read-only metadata display, Save button hidden
+- `selectedNode` set and `id !== '__run__'`: metadata display with inline edit (the node's kind decides, below)
+- `selectedNode` set and `id === '__run__'`: the structured field view of the project run from
+  `GET /api/entity/<run_pk>/fields/` (ADR 0031), with an Edit button that opens the update page in a drawer
+  (`EditDrawer.jsx`, `?embed=1`) when the response has `can_edit`
+- `selectedNode` of kind `model` (the only node kind registered here): read-only metadata view with the inline
+  `RecursiveFieldEditor` (ADR 0015); the structured view and drawer serve only kinds that have an update page
 - `selectedEdge` set: renders `edge.data.handoffs` as a read-only table — columns: Description, Start, End, Notes
 - Neither set: "Select a node or edge to view its details."
 

@@ -75,7 +75,7 @@ change. It lives in the domain app because it is built on `Entity` and `ImpactAn
 
 The per-kind validators validate one entity's own metadata (schema plus its intrinsic rules, for example
 `scheduled_start < scheduled_end` for a project). Cross-entity checks such as "a run's dates fall inside its
-project's dates" belong to the impact policies and are reported as impact rows (§7), so the shared module needs no
+project's dates" belong to the impact policies and are reported as impact rows (§8), so the shared module needs no
 parent context to validate.
 
 `apply_update` stores the proposed dict as given, not the validator's normalised dump. Every surface therefore writes
@@ -90,7 +90,7 @@ without a map entry keeps its current panel behaviour.
 
 | Surface | Where | Editor | Calls |
 |---|---|---|---|
-| Pipeline panel | Pipeline viewers, node attribute panel | React `AttributePanel` / `RecursiveFieldEditor` (raw metadata) | `ImpactAnalyzeAPI`, `ImpactApplyAPI` → shared module |
+| Pipeline panel | Pipeline viewers, node attribute panel | React `AttributePanel` / `RecursiveFieldEditor` (raw metadata) for kinds without an update page; for kinds with one, a structured view whose Edit button opens the entity form in a drawer (ADR 0031) | `ImpactAnalyzeAPI`, `ImpactApplyAPI` → shared module |
 | Entity form | Per-kind page, `.../update/` | Django form built from the kind's schema | shared module directly |
 
 The surfaces share rules, not rendering code. Both require Editor (level 3) or superuser on the entity or on any
@@ -186,13 +186,27 @@ Impact rules come from `get_update_policy_class(family)` (`pipes/family/utils.py
 module does not exist falls back to the Default family's `DefaultUpdatePolicy`; IFAC has no policies module and
 inherits Default's kinds and validators, so IFAC edits get Default's impact rules. Any other import error raises.
 
-### 7. Impact rules are unchanged
+### 7. Embed mode and UI-only keys
+
+`EntityUpdateBaseView` serves its flow inside an iframe of the same origin (ADR 0031 §4). `embed=1` in the query string
+or the form selects the subclass's `embed_template_name` (`entity-update-embed.html` for `ProjectUpdateView` and
+`ProjectRunUpdateView`; a view without one answers 404), sends `X-Frame-Options: SAMEORIGIN` on every embed response
+through `xframe_options_sameorigin` (all other responses keep `DENY`), and carries `embed=1` through review, edit, apply
+and error re-renders as a hidden input. A successful Apply renders the subclass's `done_template_name` (default
+`entity-update-done.html`), which posts an `applied` message to `window.parent`, instead of redirecting to the success
+URL. The full page and the embed page both include `partials/entity-update-body.html`.
+
+A top-level metadata key that starts with `_` is UI-only. `strip_ui_keys` drops it from the proposed metadata in
+`apply_update`, `plan_update` and `plan_changes`, so it is never validated, compared, planned or stored, whichever
+surface sends it.
+
+### 8. Impact rules are unchanged
 
 Update policies decide what is a `warning` or `conflict`; this ADR changes none of them. `ProjectUpdatePolicy` emits
 warnings only: a change that leaves existing runs outside the new project dates is reported as a warning and can be
 applied. Config intake, which validates a whole document, rejects the same data; the update path follows ADR 0015.
 
-### 8. Persistence
+### 9. Persistence
 
 No migration. Metadata stays JSON in place on the current `EntityVersion`.
 
@@ -241,4 +255,5 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
 - ADR 0009, ADR 0010 — Pipeline viewers
 - ADR 0011 — Family context
 - ADR 0015 — Entity attribute update with impact plan
+- ADR 0031 — Pipeline node panel: structured view and embedded update drawer
 - ADR 0016, ADR 0029 — Catalog schema-driven metadata form (the pattern this ADR follows)
