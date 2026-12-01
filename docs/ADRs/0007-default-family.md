@@ -255,8 +255,10 @@ visible only to Editor+ (`is_editor`, min_level=3). RBAC: Viewer (min_level=1).
 **Project Run Detail:** `GET /project/<project_pk>/runs/<run_pk>/` — `pipes.project.views.ProjectRunDetailView`,
 URL name `project_run_detail`. ReactFlow diagram viewer showing model nodes and handoff edges for
 the run. See ADR 0010 for full specification. Page header shows the run name and action controls:
-"+ [Models]" dropdown (Contributor+, `is_contributor`, min_level=2) and "Actions" dropdown with
-Delete [Run] (Admin only, `is_admin`, min_level=4). Delete confirmation modal lists all downstream
+"+ [Models]" dropdown (Contributor+, `is_contributor`, min_level=2) and an "Actions" dropdown shown to
+Editor+ (`is_editor`, min_level=3 on the project) with a **Project** section (Update [Run], linking to
+`project_run_update`, ADR 0030) and, for Admin only (`is_admin`), a **Danger Zone** section with
+Delete [Run]. Delete confirmation modal lists all downstream
 entities grouped by kind (fetched via `downstream(run)` and passed as `downstream_by_kind`). Modal
 rendered only when `is_admin` is true.
 

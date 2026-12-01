@@ -55,7 +55,7 @@ Each step is complete on its own (code, tests, docs) before the next starts. A s
 the validator map (§2), one concrete view and URL (§4), an Update item in the Actions menu of that kind's detail page
 (§5), and tests.
 
-Enabled kinds: `project`.
+Enabled kinds: `project`, `project_run`.
 
 `team` and the catalog kinds (`catalog_model`, `catalog_dataset`) are not part of this ADR. Catalog kinds have their
 own edit surfaces (ADR 0029).
@@ -67,8 +67,9 @@ change. It lives in the domain app because it is built on `Entity` and `ImpactAn
 
 | Function | Responsibility |
 |---|---|
-| `resolve_validator(entity)` | Returns the per-kind validator from a `{kind: validator}` map inside the module (`ProjectValidator`, `ProjectRunValidator`, `ModelValidator`, `ModelRunValidator`, `DatasetValidator`, `TaskValidator`; one entry is added per rollout step). A kind with no entry keeps the schema-only check: import the family's schema module for the kind, name-match the class, skip when absent. Only `project` has an entry. |
+| `resolve_validator(entity)` | Returns the per-kind validator from a `{kind: validator}` map inside the module (`ProjectValidator`, `ProjectRunValidator`, `ModelValidator`, `ModelRunValidator`, `DatasetValidator`, `TaskValidator`; one entry is added per rollout step). A kind with no entry keeps the schema-only check: import the family's schema module for the kind, name-match the class, skip when absent. `project` and `project_run` have entries. |
 | `validate_metadata(entity, proposed)` | Returns a list of error strings; empty when valid. |
+| `user_can_update(user, entity, min_level=3)` | The access gate shared by the entity form and both impact APIs: true for a superuser, or for a user holding `min_level` on the entity or on any project that owns it (`owning_projects`, the project ancestors from `upstream`). Collaborators are bound to the project, not to each run, so a project role counts; an entity reachable from several projects is editable by a collaborator of any one of them. |
 | `plan_update(entity, proposed)` | Computes the changed keys against the current version, runs `ImpactAnalyzer` (ADR 0015) and returns the `ImpactPlan`. |
 | `apply_update(entity, proposed, user=None)` | Re-runs `plan_update` as a server-side guard, refuses when `can_apply` is false, validates, then in one transaction saves `EntityVersion.metadata` and sets `Entity.name` when `metadata['name']` changed. The save records `EntityVersion.updated_at` and, for an authenticated `user`, `EntityVersion.updated_by`; both callers pass `request.user`, and a refused apply writes neither. Returns an object with `ok`, `plan` and `errors`. |
 
@@ -92,8 +93,10 @@ without a map entry keeps its current panel behaviour.
 | Pipeline panel | Pipeline viewers, node attribute panel | React `AttributePanel` / `RecursiveFieldEditor` (raw metadata) | `ImpactAnalyzeAPI`, `ImpactApplyAPI` → shared module |
 | Entity form | Per-kind page, `.../update/` | Django form built from the kind's schema | shared module directly |
 
-The surfaces share rules, not rendering code. Both require Editor (level 3) or superuser on the entity, the same
-gate the API applies.
+The surfaces share rules, not rendering code. Both require Editor (level 3) or superuser on the entity or on any
+project that owns it (`user_can_update`, §2); the API applies the same gate. For a `project_run` the pipeline panel
+is the run viewer's root run node, which sends the run's pk (`runMeta._entity_pk`, set in `project-run-detail.html`)
+to the impact and apply endpoints.
 
 ### 4. The entity form
 
@@ -104,9 +107,15 @@ cancel URL and the redirect after Apply. `entity-update.html` and its partials s
 Each kind has a one-class-per-file subclass (`ProjectUpdateView`, `ProjectRunUpdateView`, `ProjectModelUpdateView`,
 `ProjectModelRunUpdateView`, `ProjectDatasetUpdateView`, `ProjectTaskUpdateView`) that supplies the kind, how the
 entity is resolved from the URL, the page title and the redirect target after Apply. Login is required; Viewer and
-Contributor receive `PermissionDenied`. The project view is `ProjectUpdateView`, URL name `project_update`, route
-`project/<int:pk>/update/`. Routes for the other kinds follow the nested routes of their detail pages and are fixed in
-the step that adds them.
+Contributor receive `PermissionDenied`, after the entity lookup, so an entity that does not exist (or does not belong
+to the URL's project) is a 404 first. The project view is `ProjectUpdateView`, URL name `project_update`, route
+`project/<int:pk>/update/`. The run view is `ProjectRunUpdateView`, URL name `project_run_update`, route
+`project/<int:project_pk>/runs/<int:run_pk>/update/`: it resolves the run through `downstream(project)` exactly as
+`ProjectRunDetailView` does, redirects to and cancels back to `project_run_detail`, and its breadcrumbs run MyProject,
+Projects, the project, Runs, the run, Update. The base view's `get_sidebar_entity(entity)` hook (default: the entity
+itself) names the entity the left sidebar is built around and reaches the template as `sidebar_entity`; the run view
+returns its project, because the project sidebar's links are keyed by the project pk. Routes for the other kinds
+follow the nested routes of their detail pages and are fixed in the step that adds them.
 
 **Schema-driven fields.** `pipes/domain/helpers/entity_form.py` is kind-agnostic, is written for the project
 hierarchy and imports nothing from `pipes/catalog/`:
@@ -118,8 +127,11 @@ hierarchy and imports nothing from `pipes/catalog/`:
   `post_name`s, so rendering and reading back cannot drift. A submit that changes nothing yields metadata equal to
   the stored metadata, and therefore an empty change list. Date inputs display the first ten characters and write
   back the original stored string when unchanged.
-- A field the builder cannot edit (a `dict` without a model, a list of plain values, a union) renders read-only
-  and its stored value is preserved on submit.
+- A list of plain values (`list[str]`, `list[int]`, `list[float]`) is a `list` widget: a textarea with one item per
+  line, such as a run's `assumptions` and `scenarios`. A plain `dict` field with no model is a `dict` widget: JSON in
+  a textarea, such as a run's `requirements`; text that is not a JSON object is a validation error shown on the form.
+  A field the builder cannot edit (a union, a list of mixed values) renders read-only and its stored value is
+  preserved on submit.
 - An `Any` field (`Requirement.value`) is a text input when its stored value is missing, null or a string, and a
   `json` widget when it is a list, dict, number or bool. The `json` widget shows `json.dumps(value,
   ensure_ascii=False)` and, when the posted text is unchanged, keeps the stored value exactly. Edited text is parsed
@@ -161,7 +173,8 @@ extends `base.html` with the project left sidebar. Labels use `kind_labels_singu
 
 Each kind's detail page has an Actions dropdown. It is shown to Editors and above and contains
 `Update <kind label>`, linking to that kind's update route. Delete entries stay in the Danger Zone block gated by
-`is_admin` (task delete stays Editor). On `project-overview.html` the Actions menu links to `project_update`.
+`is_admin` (task delete stays Editor). On `project-overview.html` the Actions menu links to `project_update`; on `project-run-detail.html` (`is_editor`,
+Editor on the project) its "Project" section links to `project_run_update`.
 
 ### 6. Family handling
 
@@ -213,6 +226,8 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
 - The project and catalog apps each own their schema-driven form code, with a similar shape and no shared import. A
   change to how nested schema fields are described must be considered in both places.
 - Adding a kind is a bounded task: a validator-map entry, a view subclass, a route, an Actions entry, and tests.
+- A kind whose collaborators are bound on the project (not on the entity itself) is authorised through its owning
+  projects, so the form and the pipeline panel grant the same people access.
 - No project change produces a `conflict`, so the "conflict blocks Apply" path is exercised only through a
   stubbed plan in tests.
 

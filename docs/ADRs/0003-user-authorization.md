@@ -213,7 +213,9 @@ All three include `request.user.is_superuser` as the leading OR condition so Dja
 | "+ Model Run" — model detail | Contributor (2) | `{% if is_contributor %}` |
 | "+ Dataset" — model run detail | Contributor (2) | `{% if is_contributor %}` |
 | "+ Tasks" — dataset detail | Contributor (2) | `{% if is_contributor %}` |
-| Actions / Delete dropdowns — run/model/model-run detail | Admin (5) | `{% if is_admin %}` |
+| Actions dropdown, "Update Project Run" — run detail (`project_run_update`) | Editor (3) on the owning project | `{% if is_editor %}` |
+| Delete — run detail Danger Zone | Admin (5) | `{% if is_admin %}` |
+| Actions / Delete dropdowns — model/model-run detail | Admin (5) | `{% if is_admin %}` |
 | Actions / Delete — dataset detail | Admin (5) | `{% if is_admin %}` (pre-existing) |
 | Actions / Delete — project overview | Admin (5) | `{% if is_admin %}` (pre-existing) |
 | Task Actions / Delete — task detail | Editor (3) | `{% if can_delete %}` (pre-existing) |
