@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31, 2026-11-01, 2026-11-06, 2026-11-23
+**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31, 2026-11-01, 2026-11-06, 2026-11-23, 2026-11-30
 **Status:** Accepted
 
 ---
@@ -208,7 +208,7 @@ All three include `request.user.is_superuser` as the leading OR condition so Dja
 
 | Button / control | Min role | Template check |
 |------------------|----------|----------------|
-| "+ Run" (create project_run) — overview and run list | Editor (3) | `{% if is_editor %}` |
+| "+ Run" (create project_run) — run list | Editor (3) | `{% if is_editor %}` |
 | "+ Models" (create model) — run detail | Contributor (2) | `{% if is_contributor %}` |
 | "+ Model Run" — model detail | Contributor (2) | `{% if is_contributor %}` |
 | "+ Dataset" — model run detail | Contributor (2) | `{% if is_contributor %}` |

@@ -287,3 +287,21 @@ class ProjectOverviewRecordLogTest(TestCase):
     def test_no_ingested_block_without_sources(self):
         response = self.client.get(self.url)
         self.assertNotContains(response, 'Ingested by')
+
+
+class ProjectOverviewHasNoRunCreateMenuTest(TestCase):
+    """Creating a run happens on the runs list page, not on the overview."""
+
+    def test_editor_overview_has_no_run_create_link(self):
+        editor_role = make_role('Editor', 3)
+        user = User.objects.create_user(username='ed_no_run_menu', password='pass')
+        entity = make_entity(user)
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=user, content_type=ct, object_id=entity.pk, role=editor_role
+        )
+        self.client.force_login(user)
+        response = self.client.get(reverse('project_overview', kwargs={'pk': entity.pk}))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, f'anchor={entity.pk}&kind=project_run')
+        self.assertNotContains(response, 'fa-plus')

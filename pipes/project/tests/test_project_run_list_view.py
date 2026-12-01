@@ -99,3 +99,53 @@ class ProjectRunListViewTest(TestCase):
         self.client.force_login(other)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 403)
+
+
+class ProjectRunListCreateMenuTest(TestCase):
+    """The "+ Run" create menu lives on the runs list page (editors only)."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username='creator', password='pass')
+        self.project = make_project(self.user)
+        self.url = reverse('project_run_list', kwargs={'pk': self.project.pk})
+        self.create_href = (
+            f"{reverse('myproject_config_record_create')}?anchor={self.project.pk}&kind=project_run"
+        )
+
+    def _login_with_role(self, name, level):
+        user = User.objects.create_user(username=f'u_{name}', password='pass')
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=user, content_type=ct, object_id=self.project.pk, role=make_role(name, level)
+        )
+        self.client.force_login(user)
+
+    def test_editor_sees_create_dropdown_with_from_config(self):
+        self._login_with_role('Editor', 3)
+        response = self.client.get(self.url)
+        self.assertContains(response, '<button class="btn btn-sm dropdown-toggle"')
+        self.assertContains(response, f'href="{self.create_href}"')
+        self.assertContains(response, 'From Config')
+
+    def test_from_config_is_not_a_standalone_button(self):
+        self._login_with_role('Editor', 3)
+        html = self.client.get(self.url).content.decode()
+        link_start = html.index(f'href="{self.create_href}"')
+        tag_start = html.rindex('<a ', 0, link_start)
+        tag = html[tag_start:html.index('>', link_start)]
+        self.assertIn('dropdown-item', tag)
+        self.assertNotIn('class="btn', tag)
+
+    def test_from_diagram_button_is_kept(self):
+        self._login_with_role('Editor', 3)
+        response = self.client.get(self.url)
+        self.assertContains(response, reverse('entity_pipeline', args=[self.project.pk]))
+        self.assertContains(response, 'From Diagram')
+
+    def test_viewer_and_contributor_see_no_create_menu(self):
+        for name, level in (('Viewer', 1), ('Contributor', 2)):
+            with self.subTest(role=name):
+                self._login_with_role(name, level)
+                response = self.client.get(self.url)
+                self.assertNotContains(response, self.create_href)
+                self.assertNotContains(response, 'From Config')

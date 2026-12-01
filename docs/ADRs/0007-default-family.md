@@ -135,13 +135,10 @@ Main content: two-column grid (`col-lg-8` / `col-lg-4`).
   - `is_active`: green (`#7DA544`) **Active** / dark gray (`#626D72`) **Inactive**
   - `is_public`: blue (`#0079C2`) **Public** / dark gray (`#626D72`) **Private**
 - `metadata.title` as muted subtitle if present.
-- **"+ [Run]" dropdown** (top-right, Editor+ only — `{% if is_editor %}`) — blue button using `kind_labels_singular.project_run`;
-  contains "From Config" (links to config create anchored to project with `kind=project_run`).
-  Allows submitting project run configs directly from the project overview.
-- **Actions dropdown** (top-right, Admin only) — `btn-outline-secondary` with blue gear icon,
+- **Actions dropdown** (top-right, Editor+ only — `{% if is_editor %}`) — `btn-outline-secondary` with blue gear icon,
   contains two sections:
-  - **Project** — Update [Project] (disabled, coming soon; uses `kind_labels_singular.project`)
-  - **Danger Zone** — Delete [Project] (opens delete confirmation modal; uses `kind_labels_singular.project`)
+  - **Project** — Update [Project] (links to `project_update`, ADR 0030; uses `kind_labels_singular.project`)
+  - **Danger Zone** — Delete [Project] (Admin only; opens delete confirmation modal; uses `kind_labels_singular.project`)
 
 **Left column (`col-lg-8`) — Entity Information table:**
 
@@ -194,7 +191,7 @@ runs data. `descendants_by_kind` context is built for Admin users (delete confir
 - `LoginRequiredMixin` enforces authentication.
 - Non-superusers with no binding at level ≥ 1 receive `PermissionDenied` (HTTP 403).
 - `is_admin` context flag (from `collaborators_context`): `is_superuser or user_has_role_on_object(user, entity, min_level=4)`.
-- `is_editor` context flag: `is_superuser or user_has_role_on_object(user, entity, min_level=3)` — gates "+ Run" dropdown.
+- `is_editor` context flag: `is_superuser or user_has_role_on_object(user, entity, min_level=3)` — gates the Actions dropdown.
 
 ---
 
@@ -251,7 +248,8 @@ projects the user has access to, split into upcoming and completed.
 template `project/project-run-list.html`, URL name `project_run_list`. Lists all project runs
 linked via `EntityRelationship(source=project, label='runs')`. Table columns: Name (links to
 `project_run_detail`), Description, Models (count), Start, End, View button. Model counts computed
-in a single bulk `annotate` query — no N+1. Header "+ From Config" and "+ From Diagram" buttons
+in a single bulk `annotate` query — no N+1. Header "+ [Run]" dropdown (blue, `kind_labels_singular.project_run`; contains "From Config", which links to config
+create anchored to the project with `kind=project_run`) and "+ From Diagram" button
 visible only to Editor+ (`is_editor`, min_level=3). RBAC: Viewer (min_level=1).
 
 **Project Run Detail:** `GET /project/<project_pk>/runs/<run_pk>/` — `pipes.project.views.ProjectRunDetailView`,
