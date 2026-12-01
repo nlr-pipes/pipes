@@ -156,6 +156,19 @@ class ImpactApplyAPITest(TestCase):
             self.project.current_version.metadata['scheduled_end'], '2028-01-01'
         )
 
+    def test_apply_records_updated_by_on_the_version(self):
+        new_meta = dict(self.project.current_version.metadata)
+        new_meta['scheduled_end'] = '2028-01-01'
+        resp = self.client.post(
+            reverse('api_pipeline_apply', args=[self.project.pk]),
+            data=json.dumps({'metadata': new_meta}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            EntityVersion.objects.get(entity=self.project, is_current=True).updated_by, self.user
+        )
+
     def test_apply_syncs_entity_name(self):
         new_meta = dict(self.project.current_version.metadata)
         new_meta['name'] = 'Proj Renamed'

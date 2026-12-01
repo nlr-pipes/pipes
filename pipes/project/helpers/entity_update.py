@@ -117,7 +117,12 @@ def plan_update(entity, proposed: dict) -> ImpactPlan:
     return plan_changes(entity, changed_keys(entity, proposed))
 
 
-def apply_update(entity, proposed: dict) -> ApplyResult:
+def apply_update(entity, proposed: dict, user=None) -> ApplyResult:
+    """Validate and save `proposed` as the current version's metadata.
+
+    `user`, when authenticated, is recorded as the version's `updated_by`; the
+    version's `updated_at` is refreshed on every successful write.
+    """
     version = entity.current_version
     if version is None:
         return ApplyResult(ok=False, plan=None, errors=[], reason='no_version')
@@ -132,7 +137,11 @@ def apply_update(entity, proposed: dict) -> ApplyResult:
 
     with transaction.atomic():
         version.metadata = proposed
-        version.save(update_fields=['metadata'])
+        update_fields = ['metadata', 'updated_at']
+        if user is not None and getattr(user, 'is_authenticated', False):
+            version.updated_by = user
+            update_fields.append('updated_by')
+        version.save(update_fields=update_fields)
         new_name = proposed.get('name')
         if new_name and new_name != entity.name:
             entity.name = new_name

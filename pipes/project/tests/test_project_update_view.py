@@ -214,6 +214,16 @@ class ProjectUpdateViewTest(TestCase):
         self.assertEqual(self.project.name, 'Renamed')
         self.assertIn('Project "Renamed" updated.', message_texts(response))
 
+    def test_apply_records_updated_by_on_the_version(self):
+        review = self.review_response(description='New text')
+        self.client.post(self.url, {
+            'action': 'apply',
+            'fingerprint': metadata_fingerprint(self.meta),
+            'proposed_json': review.context['proposed_json'],
+        })
+        version = EntityVersion.objects.get(entity=self.project, is_current=True)
+        self.assertEqual(version.updated_by, self.editor)
+
     def test_stale_fingerprint_is_refused_on_review_and_apply(self):
         data = self.form_post(description='Edited')
         review = self.review_response(description='Edited')

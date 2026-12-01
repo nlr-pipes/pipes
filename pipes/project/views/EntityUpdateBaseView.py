@@ -131,7 +131,7 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             return self.render_edit(
                 request, self.current_metadata(), errors=[BAD_PROPOSAL_MESSAGE]
             )
-        result = apply_update(self.entity, proposed)
+        result = apply_update(self.entity, proposed, request.user)
         if result.ok:
             name = proposed.get('name') or self.entity.name
             messages.success(request, f'{self.label} "{name}" updated.')

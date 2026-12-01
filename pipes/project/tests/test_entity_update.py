@@ -1,5 +1,7 @@
+from datetime import timedelta
 from unittest import mock
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from pipes.domain.impact import ImpactPlan
@@ -185,6 +187,61 @@ class ApplyUpdateTest(TestCase):
         result = apply_update(self.project, valid_project_meta(title='New'))
         self.assertFalse(result.ok)
         self.assertEqual(result.reason, 'no_version')
+
+
+class ApplyUpdateAuditTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+        self.project = make_project()
+        self.user = get_user_model().objects.create_user(username='auditor', password='pass')
+        self.other = get_user_model().objects.create_user(username='earlier', password='pass')
+        self.version = EntityVersion.objects.get(entity=self.project)
+        self.version.updated_by = self.other
+        self.version.save(update_fields=['updated_by'])
+        # Move updated_at into the past so an advance is observable.
+        EntityVersion.objects.filter(pk=self.version.pk).update(
+            updated_at=self.version.updated_at - timedelta(days=1)
+        )
+        self.version.refresh_from_db()
+        self.before = self.version.updated_at
+
+    def test_apply_with_user_records_updated_by_and_advances_updated_at(self):
+        result = apply_update(self.project, valid_project_meta(title='New'), self.user)
+        self.assertTrue(result.ok)
+        self.version.refresh_from_db()
+        self.assertEqual(self.version.updated_by, self.user)
+        self.assertGreater(self.version.updated_at, self.before)
+
+    def test_apply_without_user_keeps_updated_by_but_advances_updated_at(self):
+        result = apply_update(self.project, valid_project_meta(title='New'))
+        self.assertTrue(result.ok)
+        self.version.refresh_from_db()
+        self.assertEqual(self.version.updated_by, self.other)
+        self.assertGreater(self.version.updated_at, self.before)
+
+    def test_anonymous_user_leaves_updated_by_unchanged(self):
+        from django.contrib.auth.models import AnonymousUser
+        result = apply_update(self.project, valid_project_meta(title='New'), AnonymousUser())
+        self.assertTrue(result.ok)
+        self.version.refresh_from_db()
+        self.assertEqual(self.version.updated_by, self.other)
+
+    def test_invalid_apply_changes_neither(self):
+        result = apply_update(self.project, {'name': ''}, self.user)
+        self.assertEqual(result.reason, 'invalid')
+        self.version.refresh_from_db()
+        self.assertEqual(self.version.updated_by, self.other)
+        self.assertEqual(self.version.updated_at, self.before)
+
+    def test_conflict_apply_changes_neither(self):
+        plan = ImpactPlan(entity=self.project, can_apply=False)
+        with mock.patch.object(entity_update, 'ImpactAnalyzer') as analyzer:
+            analyzer.return_value.analyze.return_value = plan
+            result = apply_update(self.project, valid_project_meta(title='New'), self.user)
+        self.assertEqual(result.reason, 'conflict')
+        self.version.refresh_from_db()
+        self.assertEqual(self.version.updated_by, self.other)
+        self.assertEqual(self.version.updated_at, self.before)
 
 
 class FingerprintTest(TestCase):

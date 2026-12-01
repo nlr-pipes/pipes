@@ -70,7 +70,7 @@ change. Every function takes an `Entity` and the full proposed `metadata` dict:
 | `resolve_validator(entity)` | Returns the per-kind validator from a `{kind: validator}` map inside the module (`ProjectValidator`, `ProjectRunValidator`, `ModelValidator`, `ModelRunValidator`, `DatasetValidator`, `TaskValidator`; one entry is added per rollout step). A kind with no entry keeps the schema-only check: import the family's schema module for the kind, name-match the class, skip when absent. Only `project` has an entry. |
 | `validate_metadata(entity, proposed)` | Returns a list of error strings; empty when valid. |
 | `plan_update(entity, proposed)` | Computes the changed keys against the current version, runs `ImpactAnalyzer` (ADR 0015) and returns the `ImpactPlan`. |
-| `apply_update(entity, proposed)` | Re-runs `plan_update` as a server-side guard, refuses when `can_apply` is false, validates, then in one transaction saves `EntityVersion.metadata` and sets `Entity.name` when `metadata['name']` changed. Returns an object with `ok`, `plan` and `errors`. |
+| `apply_update(entity, proposed, user=None)` | Re-runs `plan_update` as a server-side guard, refuses when `can_apply` is false, validates, then in one transaction saves `EntityVersion.metadata` and sets `Entity.name` when `metadata['name']` changed. The save records `EntityVersion.updated_at` and, for an authenticated `user`, `EntityVersion.updated_by`; both callers pass `request.user`, and a refused apply writes neither. Returns an object with `ok`, `plan` and `errors`. |
 
 The per-kind validators validate one entity's own metadata (schema plus its intrinsic rules, for example
 `scheduled_start < scheduled_end` for a project). Cross-entity checks such as "a run's dates fall inside its

@@ -35,7 +35,7 @@ class ImpactApplyAPI(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        result = apply_update(entity, proposed_metadata)
+        result = apply_update(entity, proposed_metadata, request.user)
         if result.reason == 'no_version':
             return Response({'error': 'No current version found.'}, status=status.HTTP_404_NOT_FOUND)
         if result.reason == 'conflict':
