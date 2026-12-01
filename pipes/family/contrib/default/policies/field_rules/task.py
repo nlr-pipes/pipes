@@ -1,7 +1,20 @@
-"""Task field types (ADR 0038 §2) and exceptions."""
+"""Task field types (ADR 0038 §2) and exceptions (ADR 0038 §4, task rows).
+
+A task's stage follows its `status` (ADR 0037 §2) and the rules read the stage before a submit.
+Named exceptions: `status` (allowed at every stage), `completion_date` (`info` until the task is
+Complete, then `conflict`) and `input_datasets` / `output_datasets` (Structural by stage, except that
+a list gaining a dataset name its model run does not produce is left to `TaskUpdatePolicy`). The other
+Key fields (`assignee`, `steps`, `source_code`, `input_parameters`, `output_values`) follow their
+type by stage; `name`, `description`, `label`, `notes` and `logs` are Non-structural. The scheduled
+dates belong to the shared date rule (ADR 0038 §5).
+"""
+from pipes.domain.helpers.stage import COMPLETE, IN_PROGRESS, STAGE_LABELS
 from pipes.domain.impact import ImpactRow
 from pipes.domain.utils import upstream
-from pipes.family.contrib.default.policies.field_rules import FieldType, complete_allowed
+from pipes.family.common.policies import DATASET_LISTS, added_names
+from pipes.family.contrib.default.policies.field_rules import (
+    FieldType, complete_allowed, impact_row, type_rows,
+)
 
 S = FieldType.STRUCTURAL
 K = FieldType.KEY
@@ -60,4 +73,38 @@ def status_rule(entity, stage, field, current, proposed, ctx) -> list:
     ]
 
 
-RULES = {'status': status_rule}
+def completion_date_rule(entity, stage, field, current, proposed, ctx) -> list:
+    """`completion_date`: no range rule. `info` while the task is Planning or In Progress, `conflict`
+    when it is Complete (it records when the task finished, so it changes only after a reopen)."""
+    old = current.get(field)
+    if stage == COMPLETE:
+        return [impact_row(
+            entity, field, old, 'conflict',
+            f'{field} is a Structural field: it records when the task finished. It cannot change '
+            f'while the {ctx.kind_label(entity)} is Complete. Reopen it first.',
+        )]
+    return [impact_row(
+        entity, field, old, 'info',
+        f'{field} records when the task finished and has no date range. The {ctx.kind_label(entity)} '
+        f'is {STAGE_LABELS[stage]}, so the change is listed for your information.',
+    )]
+
+
+def dataset_list_rule(entity, stage, field, current, proposed, ctx) -> list:
+    """`input_datasets` / `output_datasets`: Structural by stage (the generic row).
+
+    In Progress, a list that gains a name no model run above the task produces gets one `warning` per
+    name from `TaskUpdatePolicy`, which replaces the generic row, so the list is never reported twice.
+    """
+    if stage == IN_PROGRESS:
+        added = set(added_names(current, proposed, field))
+        if added and any(not added <= produced for produced in ctx.run_dataset_names):
+            return []
+    return type_rows(entity, stage, field, current, ctx)
+
+
+RULES = {
+    'status': status_rule,
+    'completion_date': completion_date_rule,
+    **{name: dataset_list_rule for name in DATASET_LISTS},
+}

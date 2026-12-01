@@ -21,7 +21,7 @@ from pipes.domain.helpers.stage import (
     COMPLETE, IN_PROGRESS, PLANNING, STAGE_LABELS, hierarchy_ancestors, hierarchy_descendants, stages_for,
 )
 from pipes.domain.impact import ImpactRow
-from pipes.domain.models import Entity, EntityVersion
+from pipes.domain.models import Entity, EntityRelationship, EntityVersion
 from pipes.family.common.date_range import (
     DATE_FIELDS, DATE_RULE_KINDS, DATED_ANCESTOR_KINDS, DATED_DESCENDANT_KINDS, date_impacts,
 )
@@ -82,7 +82,8 @@ class Context:
 
     `today` is the clock (a parameter, so a rule is testable); `descendants` and
     `descendant_stages` load the hierarchy below `entity` and its stages on first use, once.
-    `dataset_metadata` holds the stored metadata of the datasets below the entity.
+    `dataset_metadata` holds the stored metadata of the datasets below the entity;
+    `run_dataset_names` the dataset names produced by each model run above it.
     The date rule reads `dated_descendants` / `descendant_metadata` (the descendants that carry
     dates and their stored metadata) and `dated_ancestors` / `ancestor_metadata` (the same above).
     """
@@ -120,6 +121,19 @@ class Context:
     @cached_property
     def ancestor_metadata(self) -> dict:
         return _current_metadata(self.dated_ancestors)
+
+    @cached_property
+    def run_dataset_names(self) -> list:
+        """One set per model run above the entity: the names of the datasets the run produces (one query)."""
+        if self.entity is None:
+            return []
+        runs = {e.pk: set() for e in hierarchy_ancestors(self.entity) if e.kind == 'model_run'}
+        if runs:
+            for source_id, name in EntityRelationship.objects.filter(
+                label='produced', source_id__in=runs,
+            ).values_list('source_id', 'target__name'):
+                runs[source_id].add(name)
+        return list(runs.values())
 
     def kind_label(self, entity: Entity) -> str:
         """Display label of `entity`'s kind, looked up once per kind for this context."""

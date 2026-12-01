@@ -10,6 +10,12 @@ def list_names(value) -> list:
     return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
 
 
+def added_names(current: dict, proposed: dict, field: str) -> list:
+    """Names in the `field` list of `proposed` that the `current` list does not have, in order."""
+    before = list_names(current.get(field))
+    return [name for name in list_names(proposed.get(field)) if name not in before]
+
+
 class BaseUpdatePolicy(FieldUpdatePolicy):
     """No-op base. Per-kind policies override only the methods they need.
 

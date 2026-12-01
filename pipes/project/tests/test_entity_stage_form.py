@@ -13,6 +13,7 @@ from pipes.domain.helpers.entity_update import form_fingerprint
 from pipes.domain.helpers.stage import entity_stage, reopen, set_complete
 from pipes.domain.models import Entity, EntityVersion
 from pipes.domain.tests.form_helpers import post_from_fields
+from pipes.family.contrib.default.policies.field_rules import complete_editable_labels
 from pipes.family.contrib.default.schemas.model import ModelSchema
 from pipes.family.contrib.default.schemas.project import ProjectSchema
 from pipes.family.contrib.default.schemas.task import TaskSchema
@@ -151,6 +152,20 @@ class StageCheckboxTest(StageFormBase):
         self.assertEqual(response.context['complete_editable'], expected)
         self.assertContains(
             response, 'While Complete, only ' + ', '.join(expected) + ' can change',
+        )
+
+    def test_task_has_no_stage_help_text_but_its_labels_are_defined(self):
+        # A task's stage follows its status, so its form has no Stage fieldset (and no help text);
+        # the labels the engine would show are the Non-structural fields plus status.
+        task = make_task(make_dataset(make_model_run(self.model)))
+        response = self.client.get(
+            reverse('project_task_update', args=[self.project.pk, task.pk])
+        )
+        self.assertNotContains(response, 'While Complete, only')
+        self.assertNotIn('complete_editable', response.context)
+        self.assertEqual(
+            complete_editable_labels('task'),
+            ['description', 'label', 'logs', 'name', 'notes', 'status'],
         )
 
     def test_current_stage_is_shown(self):
