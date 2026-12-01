@@ -63,6 +63,10 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
     def get_breadcrumbs(self, entity) -> list[tuple[str, str | None]]:
         return []
 
+    def get_sidebar_entity(self, entity) -> Entity:
+        """The entity the left sidebar is built around (the project, for a run)."""
+        return entity
+
     # -- request handling --------------------------------------------------
 
     def dispatch(self, request, *args, **kwargs):
@@ -157,6 +161,7 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
     def base_context(self, mode, errors=None):
         return {
             'entity': self.entity,
+            'sidebar_entity': self.get_sidebar_entity(self.entity),
             'kind': self.kind,
             'label': self.label,
             'mode': mode,

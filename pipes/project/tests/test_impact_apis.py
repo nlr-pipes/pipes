@@ -346,3 +346,102 @@ class RunImpactAccessTest(TestCase):
         self.assertEqual(
             EntityVersion.objects.get(entity=self.run).metadata, valid_run_metadata()
         )
+
+
+class RunNodeEditMatchesFormTest(TestCase):
+    """The run node's pipeline panel and the run update form share one edit path."""
+
+    def setUp(self):
+        from pipes.domain.helpers.entity_form import build_entity_form_fields
+        from pipes.domain.tests.form_helpers import post_from_fields
+        from pipes.family.contrib.default.schemas.project_run import ProjectRunSchema
+
+        self.build_fields = build_entity_form_fields
+        self.post_from_fields = post_from_fields
+        self.schema = ProjectRunSchema
+        ensure_default_family()
+        self.project = make_entity(
+            kind='project', name='P',
+            metadata={'name': 'P', 'scheduled_start': '2026-01-01', 'scheduled_end': '2027-01-01'},
+        )
+        self.meta = valid_run_metadata(
+            assumptions=['a1', 'a2'],
+            requirements={'load_growth': 0.02, 'years': [2025, 2030]},
+            scenarios=['base', 'high'],
+        )
+        self.run = make_entity(kind='project_run', name='Run', metadata=self.meta)
+        EntityRelationship.objects.create(source=self.project, target=self.run, label='runs')
+        self.model = make_entity(
+            kind='model', name='M',
+            metadata={'name': 'M', 'scheduled_start': '2026-03-01', 'scheduled_end': '2026-11-01'},
+        )
+        EntityRelationship.objects.create(source=self.run, target=self.model, label='requires')
+        self.editor = User.objects.create_user(username='pe2', password='pass', email='pe2@x.com')
+        bind_role(self.editor, self.project, 'Editor', 3)  # bound on the project only
+        self.client.login(username='pe2', password='pass')
+        self.form_url = reverse('project_run_update', args=[self.project.pk, self.run.pk])
+
+    def api_post(self, name, payload):
+        return self.client.post(
+            reverse(name, args=[self.run.pk]),
+            data=json.dumps(payload),
+            content_type='application/json',
+        )
+
+    def form_review(self, **overrides):
+        from pipes.domain.helpers.entity_update import metadata_fingerprint
+
+        data = self.post_from_fields(self.build_fields(self.meta, self.schema))
+        data.update(fingerprint=metadata_fingerprint(self.meta), action='review')
+        data.update(overrides)
+        return self.client.post(self.form_url, data)
+
+    def test_project_editor_can_analyze_and_apply_a_run(self):
+        self.assertEqual(
+            self.api_post('api_pipeline_impact', {'proposed_changes': {'description': 'x'}}).status_code,
+            200,
+        )
+        resp = self.api_post('api_pipeline_apply', {'metadata': dict(self.meta, description='x')})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(stored(self.run)['description'], 'x')
+
+    def test_date_shrink_gives_the_same_impact_rows_via_api_and_form(self):
+        api = self.api_post('api_pipeline_impact', {'proposed_changes': {'scheduled_end': '2026-06-01'}})
+        self.assertEqual(api.status_code, 200)
+        form = self.form_review(scheduled_end='2026-06-01')
+        self.assertEqual(form.context['mode'], 'review')
+        api_rows = api.json()['impacts']
+        self.assertEqual([r['entity_id'] for r in api_rows], [self.model.pk])
+        self.assertEqual(api_rows, form.context['plan']['impacts'])
+        self.assertEqual(api.json()['can_apply'], form.context['can_apply'])
+
+    def test_api_and_form_store_identical_metadata_and_record_updated_by(self):
+        review = self.form_review(description='Changed', assumptions='a1\na2\na3')
+        proposed = json.loads(review.context['proposed_json'])
+        self.assertEqual(proposed['description'], 'Changed')
+
+        # apply through the API on a twin run, through the form on the real one
+        twin = make_entity(kind='project_run', name='Run', metadata=dict(self.meta))
+        EntityRelationship.objects.create(source=self.project, target=twin, label='runs')
+        api = self.client.post(
+            reverse('api_pipeline_apply', args=[twin.pk]),
+            data=json.dumps({'metadata': proposed}),
+            content_type='application/json',
+        )
+        self.assertEqual(api.status_code, 200)
+        from pipes.domain.helpers.entity_update import metadata_fingerprint
+
+        self.client.post(self.form_url, {
+            'action': 'apply',
+            'fingerprint': metadata_fingerprint(self.meta),
+            'proposed_json': review.context['proposed_json'],
+        })
+        self.assertEqual(stored(self.run), stored(twin))
+        self.assertEqual(stored(self.run), proposed)
+        for entity in (self.run, twin):
+            version = EntityVersion.objects.get(entity=entity, is_current=True)
+            self.assertEqual(version.updated_by, self.editor)
+
+
+def stored(entity):
+    return EntityVersion.objects.get(entity=entity, is_current=True).metadata

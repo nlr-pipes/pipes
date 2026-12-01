@@ -17,6 +17,7 @@ from .ProjectPipelineView import ProjectPipelineView
 from .ProjectRunDeleteView import ProjectRunDeleteView
 from .ProjectRunDetailView import ProjectRunDetailView
 from .ProjectRunListView import ProjectRunListView
+from .ProjectRunUpdateView import ProjectRunUpdateView
 from .ProjectTaskDeleteView import ProjectTaskDeleteView
 from .ProjectTaskDetailView import ProjectTaskDetailView
 from .ProjectTaskListView import ProjectTaskListView

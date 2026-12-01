@@ -10,7 +10,7 @@
       </a>
     </li>
     <li class="nav-item mb-1">
-      <a href="{% url 'project_run_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_run_list' or request.resolver_match.url_name == 'project_run_detail' %}active{% endif %}" title="{{ kind_labels.project_run|default:'Project Runs' }}" data-bs-toggle="tooltip" data-bs-placement="right">
+      <a href="{% url 'project_run_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_run_list' or request.resolver_match.url_name == 'project_run_detail' or request.resolver_match.url_name == 'project_run_update' %}active{% endif %}" title="{{ kind_labels.project_run|default:'Project Runs' }}" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-bars-progress"></i><span class="nav-label">{{ kind_labels.project_run|default:"Runs" }}</span>
       </a>
     </li>
