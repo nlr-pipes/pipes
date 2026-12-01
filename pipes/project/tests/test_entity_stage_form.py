@@ -712,6 +712,61 @@ class PlanHashTest(StageFormBase):
         self.assertIsNone(self.fresh().completed_at)
 
 
+class PlanHashMixedRowsTest(StageFormBase):
+    """A plan whose rows for one entity have a field and none (date rule + stage rule) still reviews and applies."""
+
+    def setUp(self):
+        super().setUp()
+        self.project_url = reverse('project_update', args=[self.project.pk])
+        make_model_run(self.model)  # the model, its run and the project are In Progress
+        self.project_meta = stored_metadata(self.project)
+
+    def review_project(self, **overrides):
+        from pipes.project.tests.test_project_update_view import ProjectSchema
+
+        data = post_from_fields(build_entity_form_fields(self.project_meta, ProjectSchema))
+        data['fingerprint'] = form_fingerprint(Entity.objects.get(pk=self.project.pk))
+        data['action'] = 'review'
+        data['mark_complete'] = 'on'
+        data['scheduled_end'] = '2026-06-01'  # before the run and the model end
+        data.update(overrides)
+        return self.client.post(self.project_url, data)
+
+    def apply_project(self, review, **extra):
+        data = {
+            'action': 'apply',
+            'fingerprint': form_fingerprint(Entity.objects.get(pk=self.project.pk)),
+            'proposed_json': review.context['proposed_json'],
+            'proposed_stage': review.context['proposed_stage'],
+        }
+        data.update(extra)
+        return self.client.post(self.project_url, data)
+
+    def test_the_review_shows_both_kinds_of_row_for_the_same_entity(self):
+        review = self.review_project()
+        self.assertEqual(review.status_code, 200)
+        impacts = review.context['plan']['impacts']
+        by_entity = {}
+        for row in impacts:
+            by_entity.setdefault(row['entity_id'], set()).add(row['field'])
+        self.assertTrue(any({None, 'scheduled_end'} <= fields for fields in by_entity.values()), by_entity)
+        self.assertTrue(review.context['plan_hash'])
+
+    def test_the_posted_hash_applies_after_the_tick_and_a_changed_plan_is_shown_again(self):
+        review = self.review_project()
+        again = self.apply_project(review, confirm_warnings='on', plan_hash=review.context['plan_hash'])
+        self.assertEqual(again.status_code, 302)
+        self.assertIsNotNone(Entity.objects.get(pk=self.project.pk).completed_at)
+
+    def test_a_changed_plan_re_renders_instead_of_failing(self):
+        review = self.review_project()
+        make_model_run(self.model)
+        response = self.apply_project(review, confirm_warnings='on', plan_hash=review.context['plan_hash'])
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'The impacts changed since you reviewed them.')
+        self.assertIsNone(Entity.objects.get(pk=self.project.pk).completed_at)
+
+
 class StaleStageTest(StageFormBase):
     def test_another_user_marking_makes_the_page_stale(self):
         data = self.review_data(mark=True)

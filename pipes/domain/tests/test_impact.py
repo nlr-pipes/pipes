@@ -388,3 +388,31 @@ class ImpactQueryCountTest(TestCase):
         from pipes.domain.helpers.entity_update import plan_update
         plan = plan_update(team, {'name': 'Renamed'})
         self.assertEqual(len(plan.impacts), 10)
+
+
+class PlanHashTest(TestCase):
+    def rows(self):
+        def row(field, message):
+            return ImpactRow(
+                entity_id=7, entity_name='R', kind='project_run', direction='downstream',
+                field=field, current_value=None, impact='warning', message=message,
+            )
+        return [row('scheduled_end', 'ends after'), row(None, 'is still In Progress'), row('scheduled_end', 'b')]
+
+    def test_rows_mixing_no_field_and_a_field_hash_without_error_in_any_order(self):
+        from pipes.domain.helpers.entity_update import plan_hash
+        rows = self.rows()
+        hashes = {
+            plan_hash(ImpactPlan(entity=None, impacts=list(order)))
+            for order in (rows, list(reversed(rows)), [rows[1], rows[2], rows[0]])
+        }
+        self.assertEqual(len(hashes), 1)
+        self.assertEqual(len(hashes.pop()), 16)
+
+    def test_a_different_row_gives_a_different_hash(self):
+        from pipes.domain.helpers.entity_update import plan_hash
+        rows = self.rows()
+        self.assertNotEqual(
+            plan_hash(ImpactPlan(entity=None, impacts=rows)),
+            plan_hash(ImpactPlan(entity=None, impacts=rows[:2])),
+        )

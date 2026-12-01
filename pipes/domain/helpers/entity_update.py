@@ -140,8 +140,10 @@ def plan_hash(plan) -> str:
     The review page carries it so an Apply is tied to the rows the user saw: a plan that
     differs at Apply is shown again instead of being confirmed unseen (ADR 0038 §6).
     """
+    # Each row as canonical JSON, so rows sort whatever mix of None and text their fields hold.
     rows = sorted(
-        [row.impact, row.entity_id, row.field, row.message] for row in plan.impacts
+        json.dumps([row.impact, row.entity_id, row.field, row.message], sort_keys=True, default=str)
+        for row in plan.impacts
     )
     return metadata_fingerprint({'rows': rows})[:16]
 
