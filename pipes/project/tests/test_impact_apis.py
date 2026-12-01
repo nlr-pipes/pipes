@@ -166,7 +166,7 @@ class ImpactApplyAPITest(TestCase):
         mock_plan = ImpactPlan(entity=self.project, change_summary=[], impacts=[], can_apply=False)
         new_meta = dict(self.project.current_version.metadata)
         new_meta['scheduled_end'] = '2026-11-01'
-        with patch('pipes.project.apis.ImpactApplyAPI.ImpactAnalyzer') as MockAnalyzer:
+        with patch('pipes.project.helpers.entity_update.ImpactAnalyzer') as MockAnalyzer:
             MockAnalyzer.return_value.analyze.return_value = mock_plan
             resp = self.client.post(
                 reverse('api_pipeline_apply', args=[self.project.pk]),
@@ -185,3 +185,25 @@ class ImpactApplyAPITest(TestCase):
             content_type='application/json',
         )
         self.assertEqual(resp.status_code, 422)
+
+    def test_apply_returns_422_for_invalid_ifac_project(self):
+        """A project in family ifac is validated too, not silently skipped."""
+        Family.objects.get_or_create(
+            name='ifac',
+            defaults={
+                'display_name': 'IFAC',
+                'validator': 'pipes.family.contrib.ifac.validators.IfacValidator',
+            },
+        )
+        project = Entity.objects.create(family='ifac', kind='project', name='IfacProj')
+        EntityVersion.objects.create(
+            entity=project, version=1, metadata={'name': 'IfacProj'}, is_current=True,
+        )
+        bind_editor(self.user, project)
+        resp = self.client.post(
+            reverse('api_pipeline_apply', args=[project.pk]),
+            data=json.dumps({'metadata': {'name': ''}}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 422)
+        self.assertTrue(resp.json()['errors'])

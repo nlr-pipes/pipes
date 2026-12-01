@@ -9,8 +9,8 @@ from pipes.accounts.auth import APIKeyAuthentication
 from django.shortcuts import get_object_or_404
 
 from pipes.access.utils import user_has_role_on_object
-from pipes.domain.impact import ImpactAnalyzer
 from pipes.domain.models import Entity
+from pipes.project.helpers.entity_update import apply_update
 
 
 class ImpactApplyAPI(APIView):
@@ -35,50 +35,16 @@ class ImpactApplyAPI(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        current_meta = entity.current_version.metadata
-        proposed_changes = {
-            k: v for k, v in proposed_metadata.items()
-            if current_meta.get(k) != v
-        }
-
-        # Server-side guard: re-run impact analysis
-        plan = ImpactAnalyzer(entity, proposed_changes).analyze()
-        if not plan.can_apply:
-            return Response(plan.to_dict(), status=status.HTTP_409_CONFLICT)
-
-        # Pydantic schema validation
-        try:
-            import importlib
-            schema_module = importlib.import_module(
-                f'pipes.family.contrib.{entity.family}.schemas.{entity.kind}'
-            )
-            # Find the schema class: class name is e.g. ProjectSchema, ModelSchema
-            schema_cls = None
-            for attr in dir(schema_module):
-                if attr.lower() == f'{entity.kind.replace("_", "")}schema':
-                    schema_cls = getattr(schema_module, attr)
-                    break
-            if schema_cls:
-                schema_cls(**proposed_metadata)
-        except ImportError:
-            pass  # family has no schema module for this kind
-        except Exception as e:
-            return Response(
-                {'errors': [str(e)]},
-                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            )
-
-        version = entity.current_version
-        version.metadata = proposed_metadata
-        version.save(update_fields=['metadata'])
-
-        new_name = proposed_metadata.get('name')
-        if new_name and new_name != entity.name:
-            entity.name = new_name
-            entity.save(update_fields=['name'])
+        result = apply_update(entity, proposed_metadata)
+        if result.reason == 'no_version':
+            return Response({'error': 'No current version found.'}, status=status.HTTP_404_NOT_FOUND)
+        if result.reason == 'conflict':
+            return Response(result.plan.to_dict(), status=status.HTTP_409_CONFLICT)
+        if result.reason == 'invalid':
+            return Response({'errors': result.errors}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
 
         return Response({
             'entity_id':   entity.pk,
             'entity_name': entity.name,
-            'metadata':    version.metadata,
+            'metadata':    entity.current_version.metadata,
         })

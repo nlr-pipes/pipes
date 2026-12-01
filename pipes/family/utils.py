@@ -12,7 +12,8 @@ def get_validator_class(family):
 def get_update_policy_class(family):
     """Load the update policy orchestrator for a family.
     Derives path by replacing 'validators.<X>Validator' with 'policies.<X>UpdatePolicy'.
-    Returns None if no validator is configured for the family.
+    Returns None if no validator is configured for the family, or if the family
+    has no policies module (it then has no impact rules).
     """
     entry = Family.objects.get(name=family)
     if not entry.validator:
@@ -25,7 +26,13 @@ def get_update_policy_class(family):
     policy_class_name = validator_class_name.replace('Validator', 'UpdatePolicy')
     # e.g. '...validators' -> '...policies'
     policy_module_path = module_path.replace('.validators', '.policies')
-    return getattr(importlib.import_module(policy_module_path), policy_class_name)
+    try:
+        policy_module = importlib.import_module(policy_module_path)
+    except ModuleNotFoundError as exc:
+        if exc.name != policy_module_path:
+            raise
+        return None
+    return getattr(policy_module, policy_class_name)
 
 
 def get_kind_label(family, kind, plural=False):
