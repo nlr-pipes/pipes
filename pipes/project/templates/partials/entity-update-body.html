@@ -77,7 +77,7 @@
             <td>{{ impact.field|default_if_none:"—" }}</td>
             <td>{{ impact.current_value|default_if_none:"—" }}</td>
             <td>
-              <span class="badge" style="font-size:0.65rem;background-color:{% if impact.impact == 'conflict' %}#DC3545{% else %}#F5A623{% endif %};">{{ impact.impact }}</span>
+              <span class="badge" style="font-size:0.65rem;background-color:{% if impact.impact == 'conflict' %}#DC3545{% elif impact.impact == 'warning' %}#F5A623{% else %}#626D72{% endif %};">{{ impact.impact }}</span>
             </td>
             <td>{{ impact.message }}</td>
           </tr>
@@ -96,6 +96,14 @@
   </div>
   {% endif %}
 
+  {% if needs_confirm %}
+  <div class="form-check mb-3">
+    <input type="checkbox" class="form-check-input" id="id_confirm_warnings" name="confirm_warnings" form="applyUpdateForm" required>
+    <label class="form-check-label small fw-semibold" for="id_confirm_warnings">I have reviewed these impacts</label>
+    <div class="form-text">At least one impact above is a warning. The changes can be applied once you confirm you have reviewed it.</div>
+  </div>
+  {% endif %}
+
   <div class="d-flex gap-2{% if embed %} py-2 border-top{% endif %}"{% if embed %} style="position: sticky; bottom: 0; background: #fff;"{% endif %}>
     {% if embed %}<button type="button" class="btn btn-outline-secondary btn-sm" data-embed-cancel>Cancel</button>{% endif %}
     <form method="post" action="">
@@ -108,7 +116,7 @@
       </button>
     </form>
     <button type="button" class="btn btn-sm" style="background-color:#0079C2;color:#fff;"
-            data-bs-toggle="modal" data-bs-target="#applyUpdateModal"{% if not can_apply %} disabled{% endif %}>
+            data-bs-toggle="modal" data-bs-target="#applyUpdateModal"{% if needs_confirm and can_apply %} data-requires-confirm{% endif %}{% if not can_apply or needs_confirm %} disabled{% endif %}>
       <i class="fa-solid fa-check me-1"></i>Apply
     </button>
   </div>
@@ -127,12 +135,12 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-          <form method="post" action="">
+          <form method="post" action="" id="applyUpdateForm">
             {% csrf_token %}{% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
             <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
             <input type="hidden" name="proposed_json" value="{{ proposed_json }}">
             {% if stage_control %}<input type="hidden" name="proposed_stage" value="{{ proposed_stage }}">{% endif %}
-            <button type="submit" name="action" value="apply" class="btn btn-sm" style="background-color:#0079C2;color:#fff;"{% if not can_apply %} disabled{% endif %}>
+            <button type="submit" name="action" value="apply" class="btn btn-sm" style="background-color:#0079C2;color:#fff;"{% if needs_confirm and can_apply %} data-requires-confirm{% endif %}{% if not can_apply or needs_confirm %} disabled{% endif %}>
               <i class="fa-solid fa-check me-1"></i>Apply
             </button>
           </form>
@@ -140,6 +148,21 @@
       </div>
     </div>
   </div>
+
+  {% if needs_confirm %}
+  <script>
+    (function () {
+      var box = document.getElementById('id_confirm_warnings');
+      if (!box) { return; }
+      var buttons = document.querySelectorAll('[data-requires-confirm]');
+      function sync() {
+        for (var i = 0; i < buttons.length; i++) { buttons[i].disabled = !box.checked; }
+      }
+      box.addEventListener('change', sync);
+      sync();
+    })();
+  </script>
+  {% endif %}
 
   {% else %}
 

@@ -34,6 +34,7 @@ from pipes.family.utils import get_kind_label
 EDITOR_LEVEL = 3
 NO_CHANGES_MESSAGE = 'No changes to apply.'
 BAD_PROPOSAL_MESSAGE = 'The proposed changes could not be read. Review your edits and try again.'
+UNCONFIRMED_MESSAGE = 'Tick "I have reviewed these impacts" before applying these changes.'
 
 # Values of the hidden `proposed_stage` field that carries the stage choice through the review step.
 STAGE_COMPLETE = 'complete'
@@ -180,7 +181,10 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             return self.render_edit(
                 request, self.current_metadata(), errors=[BAD_PROPOSAL_MESSAGE]
             )
-        result = apply_update(self.entity, proposed, request.user, complete=complete)
+        result = apply_update(
+            self.entity, proposed, request.user, complete=complete,
+            confirm_warnings=request.POST.get('confirm_warnings') == 'on',
+        )
         if result.ok:
             if self.embed:
                 return render(request, self.done_template_name, {
@@ -192,6 +196,10 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             return redirect(self.get_success_url(self.entity))
         if result.reason == 'conflict':
             return self.render_review(request, proposed, result.plan, complete)
+        if result.reason == 'unconfirmed':
+            return self.render_review(
+                request, proposed, result.plan, complete, errors=[UNCONFIRMED_MESSAGE],
+            )
         if result.reason == 'invalid':
             return self.render_edit(request, proposed, errors=result.errors, complete=complete)
         raise Http404
@@ -274,8 +282,8 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
         context.update(self.stage_context(complete))
         return render(request, self.get_template_name(), context)
 
-    def render_review(self, request, proposed, plan, complete=None):
-        context = self.base_context('review')
+    def render_review(self, request, proposed, plan, complete=None, errors=None):
+        context = self.base_context('review', errors)
         plan_dict = plan.to_dict()
         context.update(
             plan=plan_dict,
@@ -284,6 +292,7 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
                 1 for row in plan_dict['change_summary'] if row['field'] != STAGE_ROW_FIELD
             ),
             can_apply=plan.can_apply,
+            needs_confirm=plan.needs_confirm,
             proposed_json=json.dumps(proposed),
         )
         context.update(self.stage_context(complete))

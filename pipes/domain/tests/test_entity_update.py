@@ -409,6 +409,112 @@ class ApplyUpdateTest(TestCase):
         self.assertEqual(result.reason, 'no_version')
 
 
+def _impact_row(impact):
+    return ImpactRow(
+        entity_id=1, entity_name='R', kind='project_run', direction='downstream',
+        field='scheduled_end', current_value='2026-12-01', impact=impact, message='m',
+    )
+
+
+class ConfirmWarningsTest(TestCase):
+    """A plan with a warning needs `confirm_warnings`; info rows and a stage-only change do not."""
+
+    def setUp(self):
+        ensure_family('default')
+        self.project = make_project()
+        self.original = valid_project_meta()
+
+    def _plan(self, *levels):
+        return ImpactPlan(entity=self.project, impacts=[_impact_row(level) for level in levels])
+
+    def _apply(self, plan, **kwargs):
+        with mock.patch.object(entity_update, 'ImpactAnalyzer') as analyzer:
+            analyzer.return_value.analyze.return_value = plan
+            return apply_update(self.project, valid_project_meta(title='New'), **kwargs)
+
+    def test_a_warning_without_confirmation_is_refused_and_writes_nothing(self):
+        plan = self._plan('warning')
+        result = self._apply(plan)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, 'unconfirmed')
+        self.assertIs(result.plan, plan)
+        self.assertEqual(stored_metadata(self.project), self.original)
+        version = EntityVersion.objects.get(entity=self.project)
+        self.assertIsNone(version.updated_by)
+
+    def test_confirm_warnings_false_is_the_default(self):
+        result = self._apply(self._plan('info', 'warning'), confirm_warnings=False)
+        self.assertEqual(result.reason, 'unconfirmed')
+
+    def test_a_confirmed_warning_applies(self):
+        result = self._apply(self._plan('warning'), confirm_warnings=True)
+        self.assertTrue(result.ok)
+        self.assertEqual(stored_metadata(self.project)['title'], 'New')
+
+    def test_an_info_only_plan_applies_without_confirmation(self):
+        result = self._apply(self._plan('info', 'info'))
+        self.assertTrue(result.ok)
+        self.assertEqual(stored_metadata(self.project)['title'], 'New')
+
+    def test_a_conflict_is_refused_even_when_confirmed(self):
+        plan = self._plan('warning', 'conflict')
+        plan.can_apply = False
+        result = self._apply(plan, confirm_warnings=True)
+        self.assertEqual(result.reason, 'conflict')
+        self.assertEqual(stored_metadata(self.project), self.original)
+
+    def test_a_conflict_is_reported_before_the_confirmation(self):
+        plan = self._plan('warning', 'conflict')
+        plan.can_apply = False
+        self.assertEqual(self._apply(plan).reason, 'conflict')
+
+    def test_an_unconfirmed_warning_runs_no_post_apply_hook(self):
+        hook = mock.Mock()
+        with mock.patch.dict(POST_APPLY_HOOKS, {'project': hook}):
+            self._apply(self._plan('warning'))
+        hook.assert_not_called()
+
+    def test_invalid_metadata_is_still_reported_as_invalid(self):
+        with mock.patch.object(entity_update, 'ImpactAnalyzer') as analyzer:
+            analyzer.return_value.analyze.return_value = self._plan('warning')
+            result = apply_update(self.project, {'name': ''})
+        self.assertEqual(result.reason, 'invalid')
+
+    def test_a_stage_only_change_applies_without_confirmation(self):
+        result = apply_update(self.project, valid_project_meta(), complete=True)
+        self.assertTrue(result.ok)
+        self.assertIsNotNone(Entity.objects.get(pk=self.project.pk).completed_at)
+
+    def test_marking_complete_over_in_progress_descendants_needs_confirmation(self):
+        run = make_run()
+        model = make_entity(kind='model', meta={'name': 'M'})
+        model_run = make_entity(kind='model_run', meta={'name': 'MR'})
+        EntityRelationship.objects.create(source=self.project, target=run, label='runs')
+        EntityRelationship.objects.create(source=run, target=model, label='requires')
+        EntityRelationship.objects.create(source=model, target=model_run, label='performs')
+        refused = apply_update(self.project, valid_project_meta(), complete=True)
+        self.assertEqual(refused.reason, 'unconfirmed')
+        self.assertTrue(refused.plan.needs_confirm)
+        self.assertIsNone(Entity.objects.get(pk=self.project.pk).completed_at)
+        accepted = apply_update(
+            Entity.objects.get(pk=self.project.pk), valid_project_meta(), complete=True,
+            confirm_warnings=True,
+        )
+        self.assertTrue(accepted.ok)
+        self.assertIsNotNone(Entity.objects.get(pk=self.project.pk).completed_at)
+
+    def test_a_team_rename_that_orphans_a_model_needs_confirmation(self):
+        team = make_entity(kind='team', meta={'name': 'Alpha', 'description': 'd', 'members': []})
+        model = make_entity(kind='model', meta={'name': 'M', 'modeling_team': 'Alpha'})
+        EntityRelationship.objects.create(source=team, target=model, label='affiliated')
+        proposed = {'name': 'Beta', 'description': 'd', 'members': []}
+        refused = apply_update(team, proposed)
+        self.assertEqual(refused.reason, 'unconfirmed')
+        self.assertEqual(stored_metadata(team)['name'], 'Alpha')
+        self.assertTrue(apply_update(team, proposed, confirm_warnings=True).ok)
+        self.assertEqual(stored_metadata(team)['name'], 'Beta')
+
+
 class ApplyUpdateAuditTest(TestCase):
     def setUp(self):
         ensure_family('default')

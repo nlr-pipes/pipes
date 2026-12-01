@@ -1,6 +1,7 @@
 """Mark as Complete / reopen from the update form (ADR 0037 §3)."""
 
 import json
+import re
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -30,6 +31,7 @@ from pipes.project.tests.test_project_update_view import (
 User = get_user_model()
 
 NO_CHANGES = 'No changes to apply.'
+CHANGE = [{'field': 'description', 'from': 'x', 'to': 'New words'}]
 
 
 class StageFormBase(TestCase):
@@ -341,6 +343,175 @@ class MarkCompleteApplyTest(StageFormBase):
         response = self.apply(self.meta, stage='complete')
         self.assertEqual(response.status_code, 302)
         self.assertIn('updated', ' '.join(message_texts(response)))
+
+
+class ConfirmStepTest(StageFormBase):
+    """The review page asks for "I have reviewed these impacts" only for a plan with a warning."""
+
+    CHECKBOX = 'name="confirm_warnings"'
+
+    def review_with_warning(self):
+        make_model_run(self.model)  # an In Progress descendant: marking Complete warns about it
+        return self.review(mark=True)
+
+    def test_a_plan_with_a_warning_shows_the_checkbox_and_disables_apply(self):
+        response = self.review_with_warning()
+        self.assertTrue(response.context['needs_confirm'])
+        self.assertTrue(response.context['plan']['needs_confirm'])
+        body = response.content.decode()
+        self.assertContains(response, self.CHECKBOX, count=1)
+        self.assertContains(response, 'I have reviewed these impacts')
+        # Both the review-page Apply and the modal Apply wait for the tick.
+        self.assertEqual(len(re.findall(r'<button[^>]*data-requires-confirm', body)), 2)
+        self.assertRegex(body, r'data-bs-target="#applyUpdateModal"[^>]*data-requires-confirm[^>]*disabled')
+        self.assertRegex(
+            body, r'name="action" value="apply"[^>]*data-requires-confirm[^>]*disabled',
+        )
+        self.assertNotRegex(body, r'name="confirm_warnings"[^>]*checked')
+
+    def test_the_checkbox_belongs_to_the_apply_form(self):
+        body = self.review_with_warning().content.decode()
+        self.assertRegex(body, r'name="confirm_warnings" form="applyUpdateForm"')
+        self.assertIn('id="applyUpdateForm"', body)
+
+    def test_a_stage_only_plan_has_no_checkbox_and_apply_is_enabled(self):
+        response = self.review(mark=True)
+        self.assertFalse(response.context['needs_confirm'])
+        self.assertNotContains(response, self.CHECKBOX)
+        self.assertNotRegex(response.content.decode(), r'<button[^>]*data-requires-confirm')
+        self.assertNotRegex(
+            response.content.decode(), r'name="action" value="apply"[^>]*disabled',
+        )
+
+    def test_a_field_only_plan_has_no_checkbox(self):
+        response = self.review(description='New words')
+        self.assertFalse(response.context['needs_confirm'])
+        self.assertNotContains(response, self.CHECKBOX)
+
+    def test_an_info_only_plan_has_no_checkbox_and_applies_without_confirmation(self):
+        from unittest import mock
+
+        from pipes.domain.impact import ImpactPlan, ImpactRow
+        from pipes.domain.helpers import entity_update
+
+        info = ImpactRow(
+            entity_id=self.model.pk, entity_name='M', kind='model', direction='downstream',
+            field=None, current_value=None, impact='info', message='for your information',
+        )
+        plan = ImpactPlan(entity=self.model, change_summary=CHANGE, impacts=[info])
+        with mock.patch.object(entity_update, 'ImpactAnalyzer') as analyzer:
+            analyzer.return_value.analyze.return_value = plan
+            review = self.review(description='New words')
+            self.assertFalse(review.context['needs_confirm'])
+            self.assertNotContains(review, self.CHECKBOX)
+            self.assertContains(review, 'background-color:#626D72')
+            applied = self.apply(dict(self.meta, description='New words'))
+        self.assertEqual(applied.status_code, 302)
+        self.assertEqual(stored_metadata(self.model)['description'], 'New words')
+
+    def test_severities_have_distinct_colours(self):
+        from unittest import mock
+
+        from pipes.domain.impact import ImpactPlan, ImpactRow
+        from pipes.domain.helpers import entity_update
+
+        rows = [
+            ImpactRow(
+                entity_id=1, entity_name=level, kind='model', direction='downstream',
+                field=None, current_value=None, impact=level, message=level,
+            )
+            for level in ('info', 'warning', 'conflict')
+        ]
+        plan = ImpactPlan(entity=self.model, change_summary=CHANGE, impacts=rows, can_apply=False)
+        with mock.patch.object(entity_update, 'ImpactAnalyzer') as analyzer:
+            analyzer.return_value.analyze.return_value = plan
+            response = self.review(description='New words')
+        for colour in ('#626D72', '#F5A623', '#DC3545'):
+            self.assertContains(response, f'background-color:{colour}')
+
+    def test_apply_without_the_tick_writes_nothing_and_re_renders_the_review(self):
+        make_model_run(self.model)
+        response = self.apply(dict(self.meta, description='Changed'), stage='complete')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['mode'], 'review')
+        self.assertTrue(response.context['needs_confirm'])
+        self.assertTrue(response.context['errors'])
+        self.assertContains(response, 'I have reviewed these impacts')
+        self.assertEqual(response.context['proposed_stage'], 'complete')
+        self.assertEqual(stored_metadata(self.model), self.meta)
+        self.assertIsNone(self.fresh().completed_at)
+
+    def test_apply_with_the_tick_applies(self):
+        make_model_run(self.model)
+        data = {
+            'action': 'apply',
+            'fingerprint': form_fingerprint(self.fresh()),
+            'proposed_json': json.dumps(dict(self.meta, description='Changed')),
+            'proposed_stage': 'complete',
+            'confirm_warnings': 'on',
+        }
+        response = self.client.post(self.url, data)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(stored_metadata(self.model)['description'], 'Changed')
+        self.assertIsNotNone(self.fresh().completed_at)
+
+    def test_a_wrong_checkbox_value_does_not_confirm(self):
+        make_model_run(self.model)
+        data = {
+            'action': 'apply',
+            'fingerprint': form_fingerprint(self.fresh()),
+            'proposed_json': json.dumps(self.meta),
+            'proposed_stage': 'complete',
+            'confirm_warnings': 'no',
+        }
+        response = self.client.post(self.url, data)
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(self.fresh().completed_at)
+
+    def test_a_posted_tick_on_a_plan_without_warnings_is_harmless(self):
+        data = {
+            'action': 'apply',
+            'fingerprint': form_fingerprint(self.fresh()),
+            'proposed_json': json.dumps(dict(self.meta, description='Changed')),
+            'confirm_warnings': 'on',
+        }
+        self.assertEqual(self.client.post(self.url, data).status_code, 302)
+
+    def test_a_conflict_hides_nothing_and_the_tick_does_not_override_it(self):
+        self.mark()
+        make_model_run(self.model)
+        data = {
+            'action': 'apply',
+            'fingerprint': form_fingerprint(self.fresh()),
+            'proposed_json': json.dumps(dict(self.meta, scheduled_end='2026-11-01')),
+            'proposed_stage': 'open',
+            'confirm_warnings': 'on',
+        }
+        response = self.client.post(self.url, data)
+        self.assertEqual(response.context['mode'], 'review')
+        self.assertFalse(response.context['can_apply'])
+        self.assertEqual(stored_metadata(self.model), self.meta)
+
+    def test_the_embed_review_carries_the_checkbox_and_refuses_an_unticked_apply(self):
+        make_model_run(self.model)
+        embed = self.client.post(self.url, dict(self.review_data(mark=True), embed='1'))
+        self.assertContains(embed, self.CHECKBOX, count=1)
+        self.assertEqual(embed.context['mode'], 'review')
+        data = {
+            'action': 'apply',
+            'embed': '1',
+            'fingerprint': form_fingerprint(self.fresh()),
+            'proposed_json': json.dumps(self.meta),
+            'proposed_stage': 'complete',
+        }
+        refused = self.client.post(self.url, data)
+        self.assertEqual(refused.context['mode'], 'review')
+        self.assertTrue(refused.context['embed'])
+        self.assertIsNone(self.fresh().completed_at)
+        accepted = self.client.post(self.url, dict(data, confirm_warnings='on'))
+        self.assertEqual(accepted.status_code, 200)
+        self.assertContains(accepted, 'applied')
+        self.assertIsNotNone(self.fresh().completed_at)
 
 
 class StaleStageTest(StageFormBase):

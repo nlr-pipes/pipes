@@ -6,6 +6,18 @@ if TYPE_CHECKING:
     from pipes.domain.models import Entity
 
 
+# The impact severities, in increasing order of weight (ADR 0038 §6):
+# info is shown only, warning needs the confirm tick, conflict blocks the apply.
+IMPACT_LEVELS = ('info', 'warning', 'conflict')
+
+
+def check_impact_level(level) -> str:
+    """Return `level` when it is a known severity; ValueError otherwise."""
+    if level not in IMPACT_LEVELS:
+        raise ValueError(f'Unknown impact severity {level!r}; expected one of {IMPACT_LEVELS}.')
+    return level
+
+
 @dataclass
 class ImpactRow:
     entity_id:     int
@@ -14,8 +26,11 @@ class ImpactRow:
     direction:     Literal['upstream', 'downstream']
     field:         str | None
     current_value: Any
-    impact:        Literal['warning', 'conflict']
+    impact:        Literal['info', 'warning', 'conflict']
     message:       str
+
+    def __post_init__(self):
+        check_impact_level(self.impact)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -28,6 +43,11 @@ class ImpactPlan:
     impacts:        list[ImpactRow] = field(default_factory=list)
     can_apply:      bool = True
 
+    @property
+    def needs_confirm(self) -> bool:
+        """True when any row is a warning: the plan applies only after the user confirms it."""
+        return any(row.impact == 'warning' for row in self.impacts)
+
     def to_dict(self) -> dict:
         return {
             'entity_id':      self.entity.pk,
@@ -36,6 +56,7 @@ class ImpactPlan:
             'change_summary': self.change_summary,
             'impacts':        [r.to_dict() for r in self.impacts],
             'can_apply':      self.can_apply,
+            'needs_confirm':  self.needs_confirm,
         }
 
 
@@ -106,6 +127,8 @@ class ImpactAnalyzer:
                 )
             )
 
+        for row in rows:
+            check_impact_level(row.impact)
         can_apply = not any(r.impact == 'conflict' for r in rows)
         return ImpactPlan(
             entity=self.entity,

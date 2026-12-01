@@ -97,7 +97,7 @@ class ApplyResult:
     ok: bool
     plan: ImpactPlan | None = None
     errors: list[str] = field(default_factory=list)
-    # None, 'no_version', 'conflict' or 'invalid'
+    # None, 'no_version', 'conflict', 'unconfirmed' or 'invalid'
     reason: str | None = None
 
 
@@ -333,7 +333,10 @@ def plan_update(
     return plan
 
 
-def apply_update(entity, proposed: dict, user=None, *, complete: bool | None = None) -> ApplyResult:
+def apply_update(
+    entity, proposed: dict, user=None, *, complete: bool | None = None,
+    confirm_warnings: bool = False,
+) -> ApplyResult:
     """Validate and save `proposed` as the current version's metadata.
 
     `user`, when authenticated, is recorded as the version's `updated_by`; the
@@ -341,6 +344,10 @@ def apply_update(entity, proposed: dict, user=None, *, complete: bool | None = N
     (True) or reopens (False) the entity in the same transaction once the metadata is
     saved, and None leaves the mark alone; the Complete lock is checked against the
     stage the entity has before this call. ValueError for a kind with no stored mark.
+
+    A plan with a warning row is applied only when `confirm_warnings` is True; otherwise
+    nothing is written and the result has `reason='unconfirmed'` (ADR 0038 §6). A plan with
+    only info rows, and a stage-only change, need no confirmation.
     """
     if complete is not None and not has_stored_mark(entity):
         raise ValueError(f'A {entity.kind} has no stored Complete mark.')
@@ -356,6 +363,9 @@ def apply_update(entity, proposed: dict, user=None, *, complete: bool | None = N
     errors = validate_metadata(entity, proposed)
     if errors:
         return ApplyResult(ok=False, plan=plan, errors=errors, reason='invalid')
+
+    if plan.needs_confirm and not confirm_warnings:
+        return ApplyResult(ok=False, plan=plan, errors=[], reason='unconfirmed')
 
     old_metadata = normalise_metadata(entity.kind, strip_ui_keys(copy.deepcopy(version.metadata)))
     with transaction.atomic():

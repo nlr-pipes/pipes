@@ -92,13 +92,16 @@ class ModelUpdateTestBase(TestCase):
     def review_response(self, **overrides):
         return self.client.post(self.url, self.form_post(**overrides))
 
-    def apply_post(self, proposed_json, meta=None):
+    def apply_post(self, proposed_json, meta=None, confirm=False):
         meta = self.meta if meta is None else meta
-        return self.client.post(self.url, {
+        data = {
             'action': 'apply',
             'fingerprint': metadata_fingerprint(meta),
             'proposed_json': proposed_json,
-        })
+        }
+        if confirm:
+            data['confirm_warnings'] = 'on'
+        return self.client.post(self.url, data)
 
 
 class ProjectModelUpdateAccessTest(ModelUpdateTestBase):
@@ -301,8 +304,14 @@ class ProjectModelUpdateReviewTest(ModelUpdateTestBase):
         self.assertIn(self.model.pk, [i['entity_id'] for i in impacts])
         self.assertIn('scheduled_end', [i['field'] for i in impacts])
         self.assertTrue(review.context['can_apply'])
+        self.assertTrue(review.context['needs_confirm'])
         self.assertContains(review, 'falls after parent')
-        self.apply_post(review.context['proposed_json'])
+        self.assertContains(review, 'name="confirm_warnings"')
+        # The warnings must be confirmed: an unconfirmed apply writes nothing.
+        refused = self.apply_post(review.context['proposed_json'])
+        self.assertEqual(refused.context['mode'], 'review')
+        self.assertEqual(stored_metadata(self.model), self.meta)
+        self.apply_post(review.context['proposed_json'], confirm=True)
         self.assertEqual(stored_metadata(self.model)['scheduled_end'], '2027-06-01')
 
     def test_date_change_warns_about_a_child_model_run_outside_the_window(self):

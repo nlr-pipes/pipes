@@ -97,6 +97,81 @@ class ImpactPlanTest(TestCase):
         self.assertFalse(plan.can_apply)
 
 
+def impact_row(impact, **over):
+    values = dict(
+        entity_id=1, entity_name='R', kind='project_run', direction='downstream',
+        field='scheduled_end', current_value='2026-12-01', impact=impact, message='m',
+    )
+    values.update(over)
+    return ImpactRow(**values)
+
+
+class SeverityTest(TestCase):
+    def test_the_three_severities_are_accepted(self):
+        for level in ('info', 'warning', 'conflict'):
+            self.assertEqual(impact_row(level).impact, level)
+
+    def test_an_unknown_severity_is_refused(self):
+        for level in ('error', 'Warning', '', None):
+            with self.assertRaises(ValueError):
+                impact_row(level)
+
+    def test_the_analyzer_refuses_a_policy_row_with_an_unknown_severity(self):
+        from unittest import mock
+        from pipes.family.contrib.default.policies.ProjectUpdatePolicy import ProjectUpdatePolicy
+        ensure_default_family()
+        project = make_entity_with_version(kind='project', name='P')
+        run = make_entity_with_version(kind='project_run', name='R')
+        make_rel(project, run, label='runs')
+        bad = impact_row('warning')
+        bad.impact = 'severe'  # bypasses construction; the analyzer must still refuse it
+        with mock.patch.object(ProjectUpdatePolicy, 'check_as_upstream', return_value=[bad]):
+            with self.assertRaises(ValueError):
+                ImpactAnalyzer(project, {'description': 'x'}).analyze()
+
+    def test_needs_confirm_is_false_for_an_empty_plan(self):
+        plan = ImpactPlan(entity=make_entity())
+        self.assertFalse(plan.needs_confirm)
+
+    def test_needs_confirm_is_false_for_info_rows_only(self):
+        plan = ImpactPlan(entity=make_entity(), impacts=[impact_row('info'), impact_row('info')])
+        self.assertFalse(plan.needs_confirm)
+        self.assertTrue(plan.can_apply)
+
+    def test_needs_confirm_is_true_with_a_warning(self):
+        plan = ImpactPlan(entity=make_entity(), impacts=[impact_row('info'), impact_row('warning')])
+        self.assertTrue(plan.needs_confirm)
+
+    def test_needs_confirm_is_true_with_a_warning_next_to_a_conflict(self):
+        plan = ImpactPlan(
+            entity=make_entity(), impacts=[impact_row('warning'), impact_row('conflict')],
+            can_apply=False,
+        )
+        self.assertTrue(plan.needs_confirm)
+
+    def test_needs_confirm_is_false_with_a_conflict_alone(self):
+        plan = ImpactPlan(entity=make_entity(), impacts=[impact_row('conflict')], can_apply=False)
+        self.assertFalse(plan.needs_confirm)
+
+    def test_to_dict_carries_needs_confirm(self):
+        project = make_entity()
+        self.assertFalse(ImpactPlan(entity=project, impacts=[impact_row('info')]).to_dict()['needs_confirm'])
+        self.assertTrue(ImpactPlan(entity=project, impacts=[impact_row('warning')]).to_dict()['needs_confirm'])
+
+    def test_the_analyzer_does_not_block_on_a_warning_or_info_row(self):
+        from unittest import mock
+        from pipes.family.contrib.default.policies.ProjectUpdatePolicy import ProjectUpdatePolicy
+        ensure_default_family()
+        project = make_entity_with_version(kind='project', name='P')
+        run = make_entity_with_version(kind='project_run', name='R')
+        make_rel(project, run, label='runs')
+        rows = [impact_row('info'), impact_row('warning')]
+        with mock.patch.object(ProjectUpdatePolicy, 'check_as_upstream', return_value=rows):
+            plan = ImpactAnalyzer(project, {'description': 'x'}).analyze()
+        self.assertTrue(plan.can_apply)
+        self.assertTrue(plan.needs_confirm)
+
+
 class BaseUpdatePolicyTest(TestCase):
     def test_check_as_upstream_returns_empty(self):
         policy = BaseUpdatePolicy()
