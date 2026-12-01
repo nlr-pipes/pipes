@@ -82,6 +82,7 @@ class Context:
 
     `today` is the clock (a parameter, so a rule is testable); `descendants` and
     `descendant_stages` load the hierarchy below `entity` and its stages on first use, once.
+    `dataset_metadata` holds the stored metadata of the datasets below the entity.
     The date rule reads `dated_descendants` / `descendant_metadata` (the descendants that carry
     dates and their stored metadata) and `dated_ancestors` / `ancestor_metadata` (the same above).
     """
@@ -104,6 +105,11 @@ class Context:
     @cached_property
     def descendant_metadata(self) -> dict:
         return _current_metadata(self.dated_descendants)
+
+    @cached_property
+    def dataset_metadata(self) -> dict:
+        """Stored metadata of the datasets below the entity, keyed by pk (one query, on first use)."""
+        return _current_metadata([e for e in self.descendants if e.kind == 'dataset'])
 
     @cached_property
     def dated_ancestors(self) -> list:

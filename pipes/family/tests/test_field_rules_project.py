@@ -577,7 +577,8 @@ class ProjectCompleteEditableTest(TestCase):
 
     def test_labels_for_a_kind_without_partial_fields_are_the_field_names(self):
         self.assertEqual(
-            complete_editable_labels('model'), ['description', 'display name', 'other', 'type'],
+            complete_editable_labels('model'),
+            ['description', 'display name', 'modeling team', 'name', 'other', 'type'],
         )
 
     def test_every_listed_label_is_really_editable_while_complete(self):

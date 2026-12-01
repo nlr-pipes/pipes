@@ -14,7 +14,9 @@ def _topology_names(project_run_metadata: dict) -> set:
 
 class ModelUpdatePolicy(BaseUpdatePolicy):
     """While the model is In Progress: a rename that leaves a project run's topology naming the old
-    model. Its date rows come from the shared date rule, called by the field-rules engine."""
+    model (a warning on the run). The model's own rows come from the field-rules engine: the `name`
+    rule gives the one info row on the model, so a rename lists that row plus this warning, never two
+    rows for the same thing. The date rows come from the shared date rule."""
 
     def check_as_downstream(self, entity, entity_metadata, parent, proposed) -> list:
         if not self.in_progress:

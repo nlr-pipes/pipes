@@ -363,7 +363,8 @@ class CompleteEditableTest(TestCase):
         self.assertEqual(complete_editable('project'), ['description', 'name', 'owner', 'title'])
         self.assertEqual(complete_editable('project_run'), ['description', 'name'])
         self.assertEqual(
-            complete_editable('model'), ['description', 'display_name', 'other', 'type'],
+            complete_editable('model'),
+            ['description', 'display_name', 'modeling_team', 'name', 'other', 'type'],
         )
         self.assertEqual(complete_editable('model_run'), ['description', 'notes'])
         self.assertIn('description', complete_editable('dataset'))

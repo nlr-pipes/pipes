@@ -177,7 +177,7 @@ class QueryCountTest(TestCase):
 
     def test_the_number_of_queries_does_not_grow_with_the_changed_fields(self):
         entity = make('model', 'M')
-        one = self.count(entity, ['assumptions'])
+        one = self.count(entity, ['assumptions', 'modeling_team'])
         many = self.count(entity, ['assumptions', 'modeling_team', 'requirements', 'expected_scenarios'])
         self.assertEqual(one, many)
 
@@ -333,7 +333,8 @@ class CompleteEditableTest(SimpleTestCase):
             field_rules.complete_editable('project'), ['description', 'name', 'owner', 'title'],
         )
         self.assertEqual(
-            field_rules.complete_editable('model'), ['description', 'display_name', 'other', 'type'],
+            field_rules.complete_editable('model'),
+            ['description', 'display_name', 'modeling_team', 'name', 'other', 'type'],
         )
 
     def test_a_kind_without_rules_has_none(self):

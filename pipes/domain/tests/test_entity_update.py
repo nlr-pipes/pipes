@@ -1246,9 +1246,9 @@ class CompleteLockPlanTest(TestCase):
 
     def test_preview_of_a_changed_locked_value_on_a_complete_model_conflicts(self):
         model = self._complete(self._model())
-        plan = plan_changes(model, {'name': model.current_version.metadata['name'] + 'x'})
+        plan = plan_changes(model, {'requirements': {'cpu': 'changed'}})
         self.assertFalse(plan.can_apply)
-        self.assertEqual([r.field for r in plan.impacts if r.impact == 'conflict'], ['name'])
+        self.assertEqual([r.field for r in plan.impacts if r.impact == 'conflict'], ['requirements'])
 
     def test_preview_mixing_unchanged_and_allowlisted_values_is_allowed(self):
         model = self._complete(self._model())
