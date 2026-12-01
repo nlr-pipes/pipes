@@ -1,0 +1,127 @@
+"""Shared validate / plan / apply logic for updating an entity's metadata.
+
+Used by the impact APIs and the project update view so both go through the same
+validation, impact analysis and save path.
+"""
+import hashlib
+import importlib
+import json
+from dataclasses import dataclass, field
+
+from django.db import transaction
+from pydantic import BaseModel
+
+from pipes.domain.impact import ImpactAnalyzer, ImpactPlan
+from pipes.family.common.validators import BaseValidator
+from pipes.family.contrib.default.validators.ProjectValidator import ProjectValidator
+
+__all__ = [
+    'VALIDATOR_MAP',
+    'ApplyResult',
+    'metadata_fingerprint',
+    'resolve_validator',
+    'schema_class_for',
+    'validate_metadata',
+    'changed_keys',
+    'plan_changes',
+    'plan_update',
+    'apply_update',
+]
+
+# Kinds validated by a full per-kind validator (schema plus domain rules), in any family.
+VALIDATOR_MAP: dict[str, type[BaseValidator]] = {'project': ProjectValidator}
+
+
+@dataclass
+class ApplyResult:
+    ok: bool
+    plan: ImpactPlan | None = None
+    errors: list[str] = field(default_factory=list)
+    # None, 'no_version', 'conflict' or 'invalid'
+    reason: str | None = None
+
+
+def metadata_fingerprint(metadata: dict) -> str:
+    canonical = json.dumps(metadata, sort_keys=True, default=str, separators=(',', ':'))
+    return hashlib.sha256(canonical.encode('utf-8')).hexdigest()
+
+
+def resolve_validator(entity) -> type[BaseValidator] | None:
+    return VALIDATOR_MAP.get(entity.kind)
+
+
+def _legacy_schema_class(entity) -> type[BaseModel] | None:
+    """Find the family's `<Kind>Schema` class, e.g. ModelSchema; None if the family has no module."""
+    try:
+        module = importlib.import_module(
+            f'pipes.family.contrib.{entity.family}.schemas.{entity.kind}'
+        )
+    except ImportError:
+        return None
+    wanted = f'{entity.kind.replace("_", "")}schema'
+    for attr in dir(module):
+        if attr.lower() == wanted:
+            return getattr(module, attr)
+    return None
+
+
+def schema_class_for(entity) -> type[BaseModel] | None:
+    validator_cls = resolve_validator(entity)
+    if validator_cls is not None:
+        return validator_cls.SCHEMA_CLASS
+    return _legacy_schema_class(entity)
+
+
+def validate_metadata(entity, proposed: dict) -> list[str]:
+    validator_cls = resolve_validator(entity)
+    if validator_cls is not None:
+        validator = validator_cls(proposed)
+        validator.validate()
+        return list(validator.errors)
+
+    schema_cls = _legacy_schema_class(entity)
+    if schema_cls is None:
+        return []
+    try:
+        schema_cls(**proposed)
+    except Exception as e:
+        return [str(e)]
+    return []
+
+
+def changed_keys(entity, proposed: dict) -> dict:
+    version = entity.current_version
+    current = version.metadata if version else {}
+    return {k: v for k, v in proposed.items() if current.get(k) != v}
+
+
+def plan_changes(entity, changes: dict) -> ImpactPlan:
+    return ImpactAnalyzer(entity, changes).analyze()
+
+
+def plan_update(entity, proposed: dict) -> ImpactPlan:
+    return plan_changes(entity, changed_keys(entity, proposed))
+
+
+def apply_update(entity, proposed: dict) -> ApplyResult:
+    version = entity.current_version
+    if version is None:
+        return ApplyResult(ok=False, plan=None, errors=[], reason='no_version')
+
+    plan = plan_update(entity, proposed)
+    if not plan.can_apply:
+        return ApplyResult(ok=False, plan=plan, errors=[], reason='conflict')
+
+    errors = validate_metadata(entity, proposed)
+    if errors:
+        return ApplyResult(ok=False, plan=plan, errors=errors, reason='invalid')
+
+    with transaction.atomic():
+        version.metadata = proposed
+        version.save(update_fields=['metadata'])
+        new_name = proposed.get('name')
+        if new_name and new_name != entity.name:
+            entity.name = new_name
+            entity.save(update_fields=['name'])
+
+    return ApplyResult(ok=True, plan=plan, errors=[], reason=None)

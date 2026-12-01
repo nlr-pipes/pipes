@@ -1,0 +1,177 @@
+from unittest import mock
+
+from django.test import TestCase
+
+from pipes.domain.impact import ImpactPlan
+from pipes.domain.models import Entity, EntityRelationship, EntityVersion
+from pipes.family.contrib.default.validators.ProjectValidator import ProjectValidator
+from pipes.family.models import Family
+from pipes.project.helpers import entity_update
+from pipes.project.helpers.entity_update import (
+    apply_update,
+    changed_keys,
+    metadata_fingerprint,
+    plan_update,
+    resolve_validator,
+    validate_metadata,
+)
+
+VALIDATORS = {
+    'default': 'pipes.family.contrib.default.validators.DefaultValidator',
+    'ifac': 'pipes.family.contrib.ifac.validators.IfacValidator',
+}
+
+
+def ensure_family(name):
+    Family.objects.get_or_create(
+        name=name,
+        defaults={'display_name': name.title(), 'validator': VALIDATORS[name]},
+    )
+
+
+def valid_project_meta(**over):
+    meta = {
+        'name': 'P',
+        'title': 'Project P',
+        'description': 'A project',
+        'owner': {'email': 'o@x.com', 'first_name': 'O', 'last_name': 'Wner'},
+        'scheduled_start': '2026-01-01',
+        'scheduled_end': '2027-01-01',
+        'assumptions': [],
+        'requirements': [],
+        'scenarios': [],
+        'sensitivities': [],
+        'milestones': [],
+    }
+    meta.update(over)
+    return meta
+
+
+def make_entity(family='default', kind='project', meta=None, is_current=True):
+    meta = valid_project_meta() if meta is None else meta
+    entity = Entity.objects.create(family=family, kind=kind, name=meta.get('name', 'E'))
+    EntityVersion.objects.create(entity=entity, version=1, metadata=meta, is_current=is_current)
+    return entity
+
+
+def make_project(family='default', meta=None):
+    return make_entity(family=family, kind='project', meta=meta)
+
+
+def stored_metadata(entity):
+    return EntityVersion.objects.get(entity=entity).metadata
+
+
+class ResolveValidatorTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+
+    def test_resolve_validator_maps_project_only(self):
+        self.assertIs(resolve_validator(make_project()), ProjectValidator)
+        model = make_entity(kind='model', meta={'name': 'M'})
+        self.assertIsNone(resolve_validator(model))
+
+
+class ValidateMetadataTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+        ensure_family('ifac')
+
+    def test_validate_metadata_valid_returns_empty_list(self):
+        project = make_project()
+        self.assertEqual(validate_metadata(project, valid_project_meta(name='Q')), [])
+
+    def test_validate_metadata_end_before_start(self):
+        project = make_project()
+        errors = validate_metadata(
+            project, valid_project_meta(scheduled_start='2027-01-01', scheduled_end='2026-01-01')
+        )
+        self.assertEqual(len(errors), 1)
+        self.assertIn('Scheduled start date must be before scheduled end date', errors[0])
+
+    def test_validate_metadata_ifac_project_is_validated(self):
+        project = make_project(family='ifac')
+        self.assertTrue(validate_metadata(project, {'name': ''}))
+
+    def test_validate_metadata_legacy_kind_uses_schema_only_check(self):
+        model = make_entity(kind='model', meta={'name': 'M'})
+        self.assertTrue(validate_metadata(model, {'name': ''}))
+        # No schema module for ifac/model: nothing to validate against.
+        ifac_model = make_entity(family='ifac', kind='model', meta={'name': 'M'})
+        self.assertEqual(validate_metadata(ifac_model, {'name': ''}), [])
+
+
+class PlanUpdateTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+        self.project = make_project()
+
+    def test_plan_update_identical_metadata_has_no_changes(self):
+        plan = plan_update(self.project, valid_project_meta())
+        self.assertEqual(plan.change_summary, [])
+        self.assertEqual(plan.impacts, [])
+        self.assertTrue(plan.can_apply)
+
+    def test_changed_keys_returns_only_differing_keys(self):
+        proposed = valid_project_meta(title='New')
+        self.assertEqual(changed_keys(self.project, proposed), {'title': 'New'})
+
+    def test_plan_update_shrinking_end_warns_for_downstream_run(self):
+        run = make_entity(
+            kind='project_run',
+            meta={'name': 'R', 'scheduled_start': '2026-02-01', 'scheduled_end': '2026-12-01'},
+        )
+        EntityRelationship.objects.create(source=self.project, target=run, label='runs')
+        plan = plan_update(self.project, valid_project_meta(scheduled_end='2026-06-01'))
+        self.assertEqual(len(plan.impacts), 1)
+        self.assertEqual(plan.impacts[0].kind, 'project_run')
+        self.assertEqual(plan.impacts[0].impact, 'warning')
+        self.assertTrue(plan.can_apply)
+
+
+class ApplyUpdateTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+        self.project = make_project()
+        self.original = valid_project_meta()
+
+    def test_apply_update_saves_metadata_and_syncs_name(self):
+        proposed = valid_project_meta(name='Renamed', title='New title')
+        result = apply_update(self.project, proposed)
+        self.assertTrue(result.ok)
+        self.assertIsNone(result.reason)
+        self.assertEqual(stored_metadata(self.project), proposed)
+        self.project.refresh_from_db()
+        self.assertEqual(self.project.name, 'Renamed')
+
+    def test_apply_update_conflict_refuses_and_writes_nothing(self):
+        plan = ImpactPlan(entity=self.project, can_apply=False)
+        with mock.patch.object(entity_update, 'ImpactAnalyzer') as analyzer:
+            analyzer.return_value.analyze.return_value = plan
+            result = apply_update(self.project, valid_project_meta(title='New'))
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, 'conflict')
+        self.assertIs(result.plan, plan)
+        self.assertEqual(stored_metadata(self.project), self.original)
+
+    def test_apply_update_invalid_refuses(self):
+        result = apply_update(self.project, {'name': ''})
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, 'invalid')
+        self.assertTrue(result.errors)
+        self.assertEqual(stored_metadata(self.project), self.original)
+
+    def test_apply_update_without_current_version(self):
+        EntityVersion.objects.filter(entity=self.project).update(is_current=False)
+        result = apply_update(self.project, valid_project_meta(title='New'))
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, 'no_version')
+
+
+class FingerprintTest(TestCase):
+    def test_fingerprint_ignores_key_order_and_detects_change(self):
+        self.assertEqual(
+            metadata_fingerprint({'a': 1, 'b': {'x': 1, 'y': 2}}),
+            metadata_fingerprint({'b': {'y': 2, 'x': 1}, 'a': 1}),
+        )
+        self.assertNotEqual(metadata_fingerprint({'a': 1}), metadata_fingerprint({'a': 2}))
