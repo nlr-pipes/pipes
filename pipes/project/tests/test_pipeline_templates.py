@@ -59,8 +59,13 @@ class ProjectPipelineTemplateTest(PipelineTemplateTestBase):
         urls = re.search(r'const updateUrls = \{(.*?)\};', html, re.S)
         self.assertIsNotNone(urls)
         self.assertEqual(
-            re.findall(r'^\s*(\w+):', urls.group(1), re.M), ['project', 'project_run', 'team']
+            re.findall(r'^\s*(\w+):', urls.group(1), re.M), ['project', 'project_run', 'team', 'model']
         )
+
+    def test_update_urls_map_has_a_model_entry_with_the_pk_placeholder(self):
+        html = self.get_as(self.editor, self.url).content.decode()
+        model_url = reverse('project_model_update', args=[self.project.pk, int(PK_PLACEHOLDER)])
+        self.assertIn(f'model: "{model_url}".replace("{PK_PLACEHOLDER}", "__pk__")', html)
 
     def test_entity_pk_still_defined(self):
         html = self.get_as(self.editor, self.url).content.decode()
@@ -87,6 +92,14 @@ class ProjectRunDetailTemplateTest(PipelineTemplateTestBase):
         self.assertEqual(len(args), 5)
         self.assertEqual(args[2], 'runMeta')
         self.assertEqual(args[4], 'updateUrls')
+
+    def test_update_urls_map_has_exactly_the_run_and_model_entries(self):
+        html = self.get_as(self.editor, self.url).content.decode()
+        urls = re.search(r'const updateUrls = \{(.*?)\};', html, re.S)
+        self.assertIsNotNone(urls)
+        self.assertEqual(re.findall(r'^\s*(\w+):', urls.group(1), re.M), ['project_run', 'model'])
+        model_url = reverse('project_model_update', args=[self.project.pk, int(PK_PLACEHOLDER)])
+        self.assertIn(f'model: "{model_url}".replace("{PK_PLACEHOLDER}", "__pk__")', html)
 
     def test_entity_pk_still_defined(self):
         html = self.get_as(self.editor, self.url).content.decode()

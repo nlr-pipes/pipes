@@ -1,9 +1,11 @@
+import json
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.management import call_command
 from django.test import TestCase
+from django.urls import reverse
 
 from pipes.domain.helpers import entity_update
 from pipes.domain.helpers.entity_update import POST_APPLY_HOOKS, apply_update
@@ -214,3 +216,23 @@ class ModelHookRollbackTest(ModelTeamLinkTestBase):
         self.assertEqual(Entity.objects.get(pk=self.model.pk).name, 'Reeds')
         self.assertEqual(affiliated_teams(self.model), {self.alpha.pk})
         self.assertIsNone(EntityVersion.objects.get(entity=self.model).updated_by)
+
+
+class ModelTeamLinkThroughImpactApplyAPITest(ModelTeamLinkTestBase):
+    """The pipeline drawer applies through ImpactApplyAPI, which runs the same post-apply hook."""
+
+    def test_changing_modeling_team_moves_the_affiliated_edge(self):
+        from pipes.project.tests.test_project_update_view import bind
+
+        bind(self.user, self.project, 'Editor', 3)
+        self.client.force_login(self.user)
+        resp = self.client.post(
+            reverse('api_pipeline_apply', args=[self.model.pk]),
+            data=json.dumps({'metadata': valid_model_meta(modeling_team='Beta')}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(stored_metadata(self.model)['modeling_team'], 'Beta')
+        self.assertEqual(affiliated_teams(self.model), {self.beta.pk})
+        edge = EntityRelationship.objects.get(target=self.model, label='affiliated')
+        self.assertEqual(edge.created_by, self.user)

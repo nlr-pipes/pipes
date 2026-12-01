@@ -111,8 +111,8 @@ class ResolveValidatorTest(TestCase):
         model = make_entity(kind='model', meta={'name': 'M'})
         self.assertIs(resolve_validator(model), ModelValidator)
         self.assertIs(VALIDATOR_MAP['model'], ModelValidator)
-        dataset = make_entity(kind='dataset', meta={'name': 'D'})
-        self.assertIsNone(resolve_validator(dataset))
+        unsupported = make_entity(kind='catalog_model', meta={'name': 'C'})
+        self.assertIsNone(resolve_validator(unsupported))
 
 
 class ValidateMetadataTest(TestCase):
@@ -137,11 +137,11 @@ class ValidateMetadataTest(TestCase):
         self.assertTrue(validate_metadata(project, {'name': ''}))
 
     def test_validate_metadata_legacy_kind_uses_schema_only_check(self):
-        dataset = make_entity(kind='dataset', meta={'name': 'D'})
-        self.assertTrue(validate_metadata(dataset, {'name': ''}))
-        # No schema module for ifac/dataset: nothing to validate against.
-        ifac_dataset = make_entity(family='ifac', kind='dataset', meta={'name': 'D'})
-        self.assertEqual(validate_metadata(ifac_dataset, {'name': ''}), [])
+        catalog_model = make_entity(kind='catalog_model', meta={'name': 'C'})
+        self.assertTrue(validate_metadata(catalog_model, {'name': ''}))
+        # No schema module for ifac/catalog_model: nothing to validate against.
+        ifac_catalog_model = make_entity(family='ifac', kind='catalog_model', meta={'name': 'C'})
+        self.assertEqual(validate_metadata(ifac_catalog_model, {'name': ''}), [])
 
     def test_validate_metadata_model_is_validated_in_every_family(self):
         for family in ('default', 'ifac'):
@@ -523,7 +523,7 @@ class UiKeysTest(TestCase):
         self.assertTrue(supports_update(make_project()))
         self.assertTrue(supports_update(make_run()))
         self.assertTrue(supports_update(make_entity(kind='model', meta={'name': 'M'})))
-        self.assertFalse(supports_update(make_entity(kind='dataset', meta={'name': 'D'})))
+        self.assertFalse(supports_update(make_entity(kind='catalog_model', meta={'name': 'C'})))
 
 
 def make_team_in(project, name='Alpha', meta=None):
@@ -617,7 +617,7 @@ class ValidateNewMetadataTest(TestCase):
 
     def test_unsupported_kind_raises_value_error(self):
         with self.assertRaises(ValueError):
-            validate_new_metadata('dataset', self.project, {'name': 'D'})
+            validate_new_metadata('catalog_model', self.project, {'name': 'C'})
 
 
 class PostApplyHookTest(TestCase):

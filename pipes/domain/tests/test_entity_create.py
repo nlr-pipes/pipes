@@ -69,7 +69,7 @@ class EntityCreateBaseViewConfigTest(TestCase):
 
     def test_unmapped_kind_is_improperly_configured(self):
         class Bad(EntityCreateBaseView):
-            kind = 'dataset'
+            kind = 'catalog_model'
             template_name = 'entity-create.html'
             parent_label = '_contains'
 

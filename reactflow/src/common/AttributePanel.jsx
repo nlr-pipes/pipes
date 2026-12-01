@@ -4,7 +4,7 @@ import FieldsView from './FieldsView';
 import EditDrawer from './EditDrawer';
 import { entityPkForNode, stripUiKeys, updateUrlForNode } from './panelLogic.js';
 
-const FIELDS_KINDS = ['project', 'project_run', 'team'];
+const FIELDS_KINDS = ['project', 'project_run', 'team', 'model'];
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -549,7 +549,7 @@ export default function AttributePanel({
   const headerLabel = (fieldsData && fieldsData.kind_label) || _kind_label || selectedNode.type;
   const headerName = (fieldsData && fieldsData.name) || name;
 
-  // project / project_run / team are edited only in the update-page drawer, and only when the server says
+  // project / project_run / team / model are edited only in the update-page drawer, and only when the server says
   // the user may edit; every other kind keeps the inline editor.
   const usesDrawer = FIELDS_KINDS.includes(selectedNode.type);
   const updateUrl = usesDrawer ? updateUrlForNode(selectedNode, updateUrls) : null;

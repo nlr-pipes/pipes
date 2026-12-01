@@ -2,6 +2,7 @@ import json
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
@@ -148,6 +149,56 @@ class EntityFieldsAPITest(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()['kind'], 'team')
 
+    def make_model(self, family='default', name='Reeds'):
+        model = make_entity(
+            'model', name,
+            {
+                'name': name, 'type': 'Capacity Expansion', 'description': 'd',
+                'modeling_team': 'Alpha', 'assumptions': ['a1'], 'requirements': {'cpu': '4'},
+                'scheduled_start': '2026-03-01', 'scheduled_end': '2026-10-01',
+                'expected_scenarios': ['s1'],
+                'scenario_mappings': [
+                    {'model_scenario': 'ms', 'project_scenarios': ['ps1', 'ps2'], 'description': 'x', 'other': {}},
+                ],
+                'other': {},
+            },
+        )
+        model.family = family
+        model.save()
+        EntityRelationship.objects.create(source=self.run, target=model, label='requires')
+        return model
+
+    def test_viewer_reads_a_model_through_the_project_binding(self):
+        model = self.make_model()
+        self.client.login(username='v', password='pass')
+        resp = self.client.get(self.url(model.pk))
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data['kind'], 'model')
+        self.assertFalse(data['can_edit'])
+        by_name = {f['name']: f for f in data['fields']}
+        self.assertEqual(by_name['scenario_mappings']['widget'], 'rows')
+        self.assertEqual(len(by_name['scenario_mappings']['rows']), 1)
+        self.assertEqual(by_name['assumptions']['widget'], 'list')
+        self.assertEqual(by_name['requirements']['widget'], 'dict')
+        for field in data['fields']:
+            self.assertEqual(set(field), self.FIELD_KEYS)
+
+    def test_editor_can_edit_a_model(self):
+        model = self.make_model()
+        self.client.login(username='e', password='pass')
+        self.assertTrue(self.client.get(self.url(model.pk)).json()['can_edit'])
+
+    def test_model_of_an_ifac_project_is_served_as_a_tool(self):
+        call_command('sync_families', verbosity=0)
+        model = self.make_model(family='ifac')
+        self.client.login(username='v', password='pass')
+        resp = self.client.get(self.url(model.pk))
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data['kind'], 'model')
+        self.assertEqual(data['kind_label'], 'Tool')
+
     def test_non_collaborator_gets_403(self):
         self.client.login(username='o', password='pass')
         self.assertEqual(self.client.get(self.url(self.project.pk)).status_code, 403)
@@ -164,10 +215,10 @@ class EntityFieldsAPITest(TestCase):
         self.assertIn(resp.status_code, (401, 403))
 
     def test_unsupported_kind_is_404(self):
-        dataset = make_entity('dataset', 'D', {'name': 'D'})
-        bind_role(self.viewer, dataset, 'Viewer', 1)
+        unsupported = make_entity('catalog_model', 'C', {'name': 'C'})
+        bind_role(self.viewer, unsupported, 'Viewer', 1)
         self.client.login(username='v', password='pass')
-        self.assertEqual(self.client.get(self.url(dataset.pk)).status_code, 404)
+        self.assertEqual(self.client.get(self.url(unsupported.pk)).status_code, 404)
 
     def test_entity_without_current_version_is_404(self):
         bare = make_entity('project', 'Bare', with_version=False)
