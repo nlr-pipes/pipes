@@ -93,3 +93,9 @@ test('sections are collapsible details with counts', () => {
   assert.match(html, /<details[^>]* open=""/);
   assert.match(html, /Scenarios<span[^>]*>1<\/span>/);
 });
+
+test('a single nested object (Owner) shows no count badge while collections do', () => {
+  assert.match(html, /Owner<\/summary>/);
+  assert.doesNotMatch(html, /Owner<span/);
+  assert.match(html, /Milestones<span[^>]*>1<\/span>/);
+});

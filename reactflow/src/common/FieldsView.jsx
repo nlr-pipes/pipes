@@ -83,7 +83,9 @@ export default function FieldsView({ fields }) {
             style={{ ...CAPTION_STYLE, cursor: 'pointer', userSelect: 'none' }}
           >
             {section.label}
-            <span className="badge ms-2" style={{ background: '#626D72', color: '#fff' }}>{section.count}</span>
+            {section.showCount !== false && (
+              <span className="badge ms-2" style={{ background: '#626D72', color: '#fff' }}>{section.count}</span>
+            )}
           </summary>
           <div className="mt-1">
             <SectionBody section={section} />

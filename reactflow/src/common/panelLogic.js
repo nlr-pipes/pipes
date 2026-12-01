@@ -164,7 +164,8 @@ function buildSection(field) {
   switch (field.widget) {
     case 'group': {
       const pairs = groupPairs(field.children);
-      return makeSection(field, 'pairs', pairs.length, { pairs });
+      // One nested object, not a collection: its field count is not an item count, so no badge.
+      return makeSection(field, 'pairs', pairs.length, { pairs, showCount: false });
     }
     case 'rows': {
       const rows = (field.rows || []).map((row) => row.map(fieldText));

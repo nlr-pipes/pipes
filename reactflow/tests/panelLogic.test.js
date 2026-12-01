@@ -253,6 +253,14 @@ test('group becomes a complete pairs section', () => {
   assert.equal(owner.collapsed, false);
 });
 
+test('a single nested object (group) has no item-count badge; collections do', () => {
+  const vm = buildViewModel(projectFields);
+  assert.equal(section(vm, 'owner').showCount, false);
+  ['scenarios', 'milestones', 'assumptions'].forEach((key) => {
+    assert.notEqual(section(vm, key).showCount, false, key);
+  });
+});
+
 test('nested groups are flattened as Parent: Child', () => {
   const nested = f('contact', 'Contact', 'group', null, {
     children: [
