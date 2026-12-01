@@ -131,6 +131,14 @@ class StageCheckboxTest(StageFormBase):
             'of a handoff) can change',
         )
 
+    def test_model_run_help_text_lists_description_and_notes(self):
+        model_run = make_model_run(self.model)
+        response = self.client.get(
+            reverse('project_model_run_update', args=[self.project.pk, model_run.pk])
+        )
+        self.assertEqual(response.context['complete_editable'], ['description', 'notes'])
+        self.assertContains(response, 'While Complete, only description, notes can change')
+
     def test_current_stage_is_shown(self):
         response = self.client.get(self.url)
         self.assertEqual(response.context['stage_label'], 'Planning')

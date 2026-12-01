@@ -313,19 +313,19 @@ class ProjectModelRunUpdateReviewTest(ModelRunUpdateTestBase):
     def test_edit_apply_redirects_to_the_detail_and_records_the_editor(self):
         review = self.client.post(self.url, self.form_post(
             assumptions='a1\na2\na3',
-            config='{"threads": 8, "flags": ["x"]}',
+            notes='Edited notes',
             extra={'source_code.branch': 'release'},
         ))
         self.assertEqual(review.status_code, 200)
         self.assertEqual(review.context['mode'], 'review')
         fields = {row['field'] for row in review.context['plan']['change_summary']}
-        self.assertTrue({'assumptions', 'config', 'source_code'} <= fields, fields)
+        self.assertTrue({'assumptions', 'notes', 'source_code'} <= fields, fields)
         self.assertEqual(stored_metadata(self.model_run), self.meta)
 
         proposed_json = review.context['proposed_json']
         proposed = json.loads(proposed_json)
         self.assertEqual(proposed['assumptions'], ['a1', 'a2', 'a3'])
-        self.assertEqual(proposed['config'], {'threads': 8, 'flags': ['x']})
+        self.assertEqual(proposed['config'], {'threads': 4, 'flags': ['x', 'y']})
         self.assertEqual(proposed['source_code']['branch'], 'release')
         self.assertEqual(proposed['source_code']['location'], 'https://example.org/repo.git')
         self.assertEqual(proposed['env_deps'], {'python': '3.12'})
@@ -350,13 +350,24 @@ class ProjectModelRunUpdateReviewTest(ModelRunUpdateTestBase):
         self.assertEqual(accepted.status_code, 302)
         self.assertEqual(stored_metadata(self.model_run)['name'], 'Renamed run')
 
-    def test_env_deps_dict_is_editable(self):
+    def test_env_deps_edit_is_a_conflict_and_nothing_is_written(self):
         review = self.review_response(env_deps='{"python": "3.13", "numpy": "2.0"}')
         self.assertEqual(review.context['mode'], 'review')
-        self.apply_post(review.context['proposed_json'], confirm=True)
-        self.assertEqual(
-            stored_metadata(self.model_run)['env_deps'], {'python': '3.13', 'numpy': '2.0'}
-        )
+        self.assertFalse(review.context['can_apply'])
+        impacts = review.context['plan']['impacts']
+        self.assertEqual([(r['field'], r['impact']) for r in impacts], [('env_deps', 'conflict')])
+        self.assertIn('clone the model run', impacts[0]['message'])
+        refused = self.apply_post(review.context['proposed_json'], confirm=True)
+        self.assertEqual(refused.status_code, 200)
+        self.assertEqual(stored_metadata(self.model_run), self.meta)
+
+    def test_config_edit_is_a_conflict_and_nothing_is_written(self):
+        review = self.review_response(config='{"threads": 8, "flags": ["x"]}')
+        self.assertEqual(review.context['mode'], 'review')
+        self.assertFalse(review.context['can_apply'])
+        refused = self.apply_post(review.context['proposed_json'], confirm=True)
+        self.assertEqual(refused.status_code, 200)
+        self.assertEqual(stored_metadata(self.model_run), self.meta)
 
     def test_rename_syncs_the_entity_name_and_keeps_the_produced_datasets(self):
         dataset = make_entity(kind='dataset', meta={'name': 'D'})
@@ -391,11 +402,17 @@ class ProjectModelRunUpdateReviewTest(ModelRunUpdateTestBase):
             self.assertTrue(response.context['errors'], label)
             self.assertEqual(stored_metadata(self.model_run), self.meta, label)
 
-    def test_blank_version_is_valid_because_the_schema_requires_only_the_key(self):
-        review = self.review_response(version='')
-        self.assertEqual(review.context['mode'], 'review')
-        self.apply_post(review.context['proposed_json'], confirm=True)
-        self.assertEqual(stored_metadata(self.model_run)['version'], '')
+    def test_version_edit_is_a_conflict_and_nothing_is_written(self):
+        # The schema accepts a blank version, so the review step is reached; the field rule refuses it.
+        for value in ('', 'v9'):
+            review = self.review_response(version=value)
+            self.assertEqual(review.context['mode'], 'review', value)
+            self.assertFalse(review.context['can_apply'], value)
+            impacts = review.context['plan']['impacts']
+            self.assertEqual([(r['field'], r['impact']) for r in impacts], [('version', 'conflict')])
+            refused = self.apply_post(review.context['proposed_json'], confirm=True)
+            self.assertEqual(refused.status_code, 200, value)
+            self.assertEqual(stored_metadata(self.model_run)['version'], 'v1.2', value)
 
     def test_rerender_keeps_the_attempted_values(self):
         response = self.review_response(name='', config='not json')
@@ -404,9 +421,8 @@ class ProjectModelRunUpdateReviewTest(ModelRunUpdateTestBase):
         self.assertEqual(response.context['mode'], 'edit')
 
     def test_invalid_apply_writes_nothing(self):
-        missing_version = valid_model_run_meta()
-        del missing_version['version']
-        response = self.apply_post(json.dumps(missing_version))
+        blank_name = valid_model_run_meta(name='')
+        response = self.apply_post(json.dumps(blank_name), confirm=True)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['mode'], 'edit')
         self.assertTrue(response.context['errors'])
@@ -483,7 +499,8 @@ class ProjectModelRunUpdateIfacTest(TestCase):
         bad = self.client.post(self.url, {
             'action': 'apply',
             'fingerprint': metadata_fingerprint(self.meta),
-            'proposed_json': json.dumps({'name': 'IMR'}),
+            'proposed_json': json.dumps(valid_model_run_meta(name='')),
+            'confirm_warnings': 'on',
         })
         self.assertEqual(bad.context['mode'], 'edit')
         self.assertTrue(bad.context['errors'])
@@ -544,8 +561,7 @@ class ModelRunApplyUpdateTest(ModelRunUpdateTestBase):
         self.assertEqual(stored_metadata(self.model_run)['notes'], 'From the drawer')
 
     def test_invalid_metadata_is_refused_and_writes_nothing(self):
-        invalid = valid_model_run_meta()
-        del invalid['version']
+        invalid = valid_model_run_meta(name='')
         result = apply_update(self.model_run, invalid, self.editor)
         self.assertFalse(result.ok)
         self.assertEqual(result.reason, 'invalid')
