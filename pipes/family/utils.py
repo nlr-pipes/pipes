@@ -12,8 +12,9 @@ def get_validator_class(family):
 def get_update_policy_class(family):
     """Load the update policy orchestrator for a family.
     Derives path by replacing 'validators.<X>Validator' with 'policies.<X>UpdatePolicy'.
-    Returns None if no validator is configured for the family, or if the family
-    has no policies module (it then has no impact rules).
+    Returns None if no validator is configured for the family. A family without
+    its own policies module falls back to the Default family's orchestrator,
+    since families share the Default kinds and date fields.
     """
     entry = Family.objects.get(name=family)
     if not entry.validator:
@@ -31,7 +32,8 @@ def get_update_policy_class(family):
     except ModuleNotFoundError as exc:
         if exc.name != policy_module_path:
             raise
-        return None
+        from pipes.family.contrib.default.policies import DefaultUpdatePolicy
+        return DefaultUpdatePolicy
     return getattr(policy_module, policy_class_name)
 
 

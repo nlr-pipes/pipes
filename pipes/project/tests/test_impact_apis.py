@@ -93,6 +93,37 @@ class ImpactAnalyzeAPITest(TestCase):
         self.assertEqual(data['impacts'][0]['impact'], 'warning')
         self.assertTrue(data['can_apply'])  # warnings don't block
 
+    def test_ifac_project_uses_default_date_policies(self):
+        """IFAC has no policies module; it falls back to Default's, so downstream dates are checked."""
+        Family.objects.get_or_create(
+            name='ifac',
+            defaults={
+                'display_name': 'IFAC',
+                'validator': 'pipes.family.contrib.ifac.validators.IfacValidator',
+            },
+        )
+        project = Entity.objects.create(family='ifac', kind='project', name='IP')
+        EntityVersion.objects.create(
+            entity=project, version=1, is_current=True,
+            metadata={'name': 'IP', 'scheduled_start': '2026-01-01', 'scheduled_end': '2027-01-01'},
+        )
+        run = Entity.objects.create(family='ifac', kind='project_run', name='IRun')
+        EntityVersion.objects.create(
+            entity=run, version=1, is_current=True,
+            metadata={'name': 'IRun', 'scheduled_start': '2026-03-01', 'scheduled_end': '2026-12-01'},
+        )
+        EntityRelationship.objects.create(source=project, target=run, label='runs')
+        bind_editor(self.user, project)
+        resp = self.client.post(
+            reverse('api_pipeline_impact', args=[project.pk]),
+            data=json.dumps({'proposed_changes': {'scheduled_end': '2026-11-01'}}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 200)
+        impacts = resp.json()['impacts']
+        self.assertEqual(len(impacts), 1)
+        self.assertEqual(impacts[0]['impact'], 'warning')
+
 
 class ImpactApplyAPITest(TestCase):
     def setUp(self):
