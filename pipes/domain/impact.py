@@ -6,6 +6,18 @@ if TYPE_CHECKING:
     from pipes.domain.models import Entity
 
 
+# The impact severities, in increasing order of weight (ADR 0038 §6):
+# info is shown only, warning needs the confirm tick, conflict blocks the apply.
+IMPACT_LEVELS = ('info', 'warning', 'conflict')
+
+
+def check_impact_level(level) -> str:
+    """Return `level` when it is a known severity; ValueError otherwise."""
+    if level not in IMPACT_LEVELS:
+        raise ValueError(f'Unknown impact severity {level!r}; expected one of {IMPACT_LEVELS}.')
+    return level
+
+
 @dataclass
 class ImpactRow:
     entity_id:     int
@@ -14,8 +26,11 @@ class ImpactRow:
     direction:     Literal['upstream', 'downstream']
     field:         str | None
     current_value: Any
-    impact:        Literal['warning', 'conflict']
+    impact:        Literal['info', 'warning', 'conflict']
     message:       str
+
+    def __post_init__(self):
+        check_impact_level(self.impact)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -28,6 +43,11 @@ class ImpactPlan:
     impacts:        list[ImpactRow] = field(default_factory=list)
     can_apply:      bool = True
 
+    @property
+    def needs_confirm(self) -> bool:
+        """True when any row is a warning: the plan applies only after the user confirms it."""
+        return any(row.impact == 'warning' for row in self.impacts)
+
     def to_dict(self) -> dict:
         return {
             'entity_id':      self.entity.pk,
@@ -36,6 +56,7 @@ class ImpactPlan:
             'change_summary': self.change_summary,
             'impacts':        [r.to_dict() for r in self.impacts],
             'can_apply':      self.can_apply,
+            'needs_confirm':  self.needs_confirm,
         }
 
 
@@ -88,30 +109,52 @@ class ImpactAnalyzer:
         changed_policy = orchestrator.get_policy_for_kind(self.entity.kind)
         changed_policy.stage = stage
 
-        for child in downstream(self.entity).select_related():
-            child_meta = child.current_version.metadata if child.current_version else {}
-            rows.extend(
-                changed_policy.check_as_upstream(self.entity, self.merged, child, child_meta)
+        # The two loops run only for a policy that overrides the check (the base ones do nothing),
+        # and the metadata they need is loaded for all entities at once, never per entity.
+        if self._overrides(changed_policy, 'check_as_upstream'):
+            children = list(
+                downstream(self.entity).prefetch_related(self._current_version_prefetch())
             )
-
-        for parent in upstream(self.entity).select_related():
-            entity_policy = orchestrator.get_policy_for_kind(self.entity.kind)
-            entity_policy.stage = stage
-            rows.extend(
-                entity_policy.check_as_downstream(
-                    self.entity,
-                    self.entity.current_version.metadata if self.entity.current_version else {},
-                    parent,
-                    self.merged
+            for child in children:
+                child_meta = child.current_versions[0].metadata if child.current_versions else {}
+                rows.extend(
+                    changed_policy.check_as_upstream(self.entity, self.merged, child, child_meta)
                 )
-            )
 
+        if self._overrides(changed_policy, 'check_as_downstream'):
+            current = self.entity.current_version
+            entity_meta = current.metadata if current else {}
+            for parent in upstream(self.entity).select_related():
+                rows.extend(
+                    changed_policy.check_as_downstream(self.entity, entity_meta, parent, self.merged)
+                )
+
+        for row in rows:
+            check_impact_level(row.impact)
         can_apply = not any(r.impact == 'conflict' for r in rows)
         return ImpactPlan(
             entity=self.entity,
             change_summary=self._build_change_summary(),
             impacts=rows,
             can_apply=can_apply,
+        )
+
+    @staticmethod
+    def _overrides(policy, method: str) -> bool:
+        """True when `policy` defines `method` itself (the base policies' versions return nothing)."""
+        from pipes.family.common.policies import BaseUpdatePolicy
+        cls = type(policy)
+        return getattr(cls, method) not in (
+            getattr(FieldUpdatePolicy, method), getattr(BaseUpdatePolicy, method),
+        )
+
+    @staticmethod
+    def _current_version_prefetch():
+        from django.db.models import Prefetch
+        from pipes.domain.models import EntityVersion
+        return Prefetch(
+            'versions', queryset=EntityVersion.objects.filter(is_current=True),
+            to_attr='current_versions',
         )
 
     def _build_change_summary(self) -> list[dict]:

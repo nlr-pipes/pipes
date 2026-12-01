@@ -27,23 +27,13 @@ class ModelUpdatePolicyTest(TestCase):
         self.model_run = Entity.objects.create(family='default', kind='model_run', name='MR')
         EntityVersion.objects.create(entity=self.model_run, version=1, metadata={'name': 'MR', 'scheduled_start': '2026-03-01', 'scheduled_end': '2026-12-01'}, is_current=True)
 
-    def test_check_as_upstream_warns_when_shrinking_end(self):
+    def test_the_policy_adds_no_date_rows(self):
+        # Dates are decided by the shared date rule (pipes/family/common/date_range.py).
         policy = ModelUpdatePolicy()
         policy.stage = 'in_progress'
         proposed = {'scheduled_start': '2026-01-01', 'scheduled_end': '2026-11-01'}
         child_meta = {'scheduled_start': '2026-03-01', 'scheduled_end': '2026-12-01'}
-        rows = policy.check_as_upstream(self.model, proposed, self.model_run, child_meta)
-        self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0].impact, 'warning')
-        self.assertEqual(rows[0].field, 'scheduled_end')
-
-    def test_check_as_upstream_no_warning_when_expanding(self):
-        policy = ModelUpdatePolicy()
-        policy.stage = 'in_progress'
-        proposed = {'scheduled_start': '2026-01-01', 'scheduled_end': '2028-01-01'}
-        child_meta = {'scheduled_start': '2026-03-01', 'scheduled_end': '2026-12-01'}
-        rows = policy.check_as_upstream(self.model, proposed, self.model_run, child_meta)
-        self.assertEqual(rows, [])
+        self.assertEqual(policy.check_as_upstream(self.model, proposed, self.model_run, child_meta), [])
 
 
 class TeamUpdatePolicyTest(TestCase):

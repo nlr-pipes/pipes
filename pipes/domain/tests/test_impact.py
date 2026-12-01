@@ -97,6 +97,81 @@ class ImpactPlanTest(TestCase):
         self.assertFalse(plan.can_apply)
 
 
+def impact_row(impact, **over):
+    values = dict(
+        entity_id=1, entity_name='R', kind='project_run', direction='downstream',
+        field='scheduled_end', current_value='2026-12-01', impact=impact, message='m',
+    )
+    values.update(over)
+    return ImpactRow(**values)
+
+
+class SeverityTest(TestCase):
+    def test_the_three_severities_are_accepted(self):
+        for level in ('info', 'warning', 'conflict'):
+            self.assertEqual(impact_row(level).impact, level)
+
+    def test_an_unknown_severity_is_refused(self):
+        for level in ('error', 'Warning', '', None):
+            with self.assertRaises(ValueError):
+                impact_row(level)
+
+    def test_the_analyzer_refuses_a_policy_row_with_an_unknown_severity(self):
+        from unittest import mock
+        from pipes.family.contrib.default.policies.ProjectUpdatePolicy import ProjectUpdatePolicy
+        ensure_default_family()
+        project = make_entity_with_version(kind='project', name='P')
+        run = make_entity_with_version(kind='project_run', name='R')
+        make_rel(project, run, label='runs')
+        bad = impact_row('warning')
+        bad.impact = 'severe'  # bypasses construction; the analyzer must still refuse it
+        with mock.patch.object(ProjectUpdatePolicy, 'check_as_upstream', return_value=[bad]):
+            with self.assertRaises(ValueError):
+                ImpactAnalyzer(project, {'description': 'x'}).analyze()
+
+    def test_needs_confirm_is_false_for_an_empty_plan(self):
+        plan = ImpactPlan(entity=make_entity())
+        self.assertFalse(plan.needs_confirm)
+
+    def test_needs_confirm_is_false_for_info_rows_only(self):
+        plan = ImpactPlan(entity=make_entity(), impacts=[impact_row('info'), impact_row('info')])
+        self.assertFalse(plan.needs_confirm)
+        self.assertTrue(plan.can_apply)
+
+    def test_needs_confirm_is_true_with_a_warning(self):
+        plan = ImpactPlan(entity=make_entity(), impacts=[impact_row('info'), impact_row('warning')])
+        self.assertTrue(plan.needs_confirm)
+
+    def test_needs_confirm_is_true_with_a_warning_next_to_a_conflict(self):
+        plan = ImpactPlan(
+            entity=make_entity(), impacts=[impact_row('warning'), impact_row('conflict')],
+            can_apply=False,
+        )
+        self.assertTrue(plan.needs_confirm)
+
+    def test_needs_confirm_is_false_with_a_conflict_alone(self):
+        plan = ImpactPlan(entity=make_entity(), impacts=[impact_row('conflict')], can_apply=False)
+        self.assertFalse(plan.needs_confirm)
+
+    def test_to_dict_carries_needs_confirm(self):
+        project = make_entity()
+        self.assertFalse(ImpactPlan(entity=project, impacts=[impact_row('info')]).to_dict()['needs_confirm'])
+        self.assertTrue(ImpactPlan(entity=project, impacts=[impact_row('warning')]).to_dict()['needs_confirm'])
+
+    def test_the_analyzer_does_not_block_on_a_warning_or_info_row(self):
+        from unittest import mock
+        from pipes.family.contrib.default.policies.ProjectUpdatePolicy import ProjectUpdatePolicy
+        ensure_default_family()
+        project = make_entity_with_version(kind='project', name='P')
+        run = make_entity_with_version(kind='project_run', name='R')
+        make_rel(project, run, label='runs')
+        rows = [impact_row('info'), impact_row('warning')]
+        with mock.patch.object(ProjectUpdatePolicy, 'check_as_upstream', return_value=rows):
+            plan = ImpactAnalyzer(project, {'description': 'x'}).analyze()
+        self.assertTrue(plan.can_apply)
+        self.assertTrue(plan.needs_confirm)
+
+
 class BaseUpdatePolicyTest(TestCase):
     def test_check_as_upstream_returns_empty(self):
         policy = BaseUpdatePolicy()
@@ -153,7 +228,7 @@ class ImpactAnalyzerNoConflictTest(TestCase):
         self.assertEqual(plan.impacts, [])
 
 
-class ImpactAnalyzerWarningTest(TestCase):
+class ImpactAnalyzerDateTest(TestCase):
     def setUp(self):
         ensure_default_family()
         self.project = make_entity_with_version(
@@ -167,28 +242,15 @@ class ImpactAnalyzerWarningTest(TestCase):
         )
         make_rel(self.project, self.run, label='runs')
 
-    def test_shrinking_start_warns_child_before_new_start(self):
-        # Move project start to 2026-02-01 — run start (2026-01-15) is now before it
-        analyzer = ImpactAnalyzer(self.project, {'scheduled_start': '2026-02-01'}, stage='in_progress')
-        plan = analyzer.analyze()
-        self.assertEqual(len(plan.impacts), 1)
-        self.assertEqual(plan.impacts[0].impact, 'warning')
-        self.assertEqual(plan.impacts[0].entity_id, self.run.pk)
-        self.assertEqual(plan.impacts[0].field, 'scheduled_start')
-        self.assertTrue(plan.can_apply)   # warning does not block
-
-    def test_shrinking_end_warns_child_after_new_end(self):
-        # Move project end to 2026-11-01 — run end (2026-12-01) is now after it
-        analyzer = ImpactAnalyzer(self.project, {'scheduled_end': '2026-11-01'}, stage='in_progress')
-        plan = analyzer.analyze()
-        self.assertEqual(len(plan.impacts), 1)
-        self.assertEqual(plan.impacts[0].impact, 'warning')
-        self.assertEqual(plan.impacts[0].field, 'scheduled_end')
-        self.assertTrue(plan.can_apply)
-
-    def test_planning_project_gets_no_date_rows(self):
-        plan = ImpactAnalyzer(self.project, {'scheduled_end': '2026-11-01'}).analyze()
-        self.assertEqual(plan.impacts, [])
+    def test_the_policies_add_no_date_rows(self):
+        # Dates are decided by the shared date rule in the field-rules engine
+        # (pipes/family/tests/test_date_range.py), not by the update policies.
+        for stage in (None, 'planning', 'in_progress', 'complete'):
+            for changes in ({'scheduled_start': '2026-02-01'}, {'scheduled_end': '2026-11-01'}):
+                with self.subTest(stage=stage, changes=changes):
+                    plan = ImpactAnalyzer(self.project, changes, stage=stage).analyze()
+                    self.assertEqual(plan.impacts, [])
+                    self.assertTrue(plan.can_apply)
 
     def test_unrelated_edit_gets_no_date_rows(self):
         plan = ImpactAnalyzer(self.project, {'description': 'x'}, stage='in_progress').analyze()
@@ -256,3 +318,101 @@ class AnalyzerStageTest(TestCase):
         with mock.patch('pipes.domain.helpers.stage.entity_stage') as derive:
             ImpactAnalyzer(self.entity, {'description': 'x'}, stage='in_progress').analyze()
         derive.assert_not_called()
+
+
+class ImpactQueryCountTest(TestCase):
+    """The review's query count does not grow with the number of descendants (ADR 0038 §7)."""
+
+    def setUp(self):
+        ensure_default_family()
+
+    def _project_with_runs(self, count):
+        project = make_entity_with_version(
+            kind='project', name=f'P{count}',
+            metadata={'name': f'P{count}', 'scheduled_start': '2026-01-01', 'scheduled_end': '2027-01-01'},
+        )
+        for i in range(count):
+            run = make_entity_with_version(
+                kind='project_run', name=f'R{count}-{i}',
+                metadata={'name': f'R{count}-{i}', 'scheduled_start': '2026-02-01',
+                          'scheduled_end': '2026-12-01'},
+            )
+            make_rel(project, run, label='runs')
+            model = make_entity_with_version(kind='model', name=f'M{count}-{i}')
+            make_rel(run, model, label='requires')
+        return project
+
+    def _count(self, entity, proposed, **kwargs):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from pipes.domain.helpers.entity_update import plan_update
+        with CaptureQueriesContext(connection) as queries:
+            plan_update(entity, proposed, **kwargs)
+        return len(queries)
+
+    def test_a_project_plan_issues_the_same_queries_for_1_and_10_descendants(self):
+        small, large = self._project_with_runs(1), self._project_with_runs(10)
+        for proposed in ({'description': 'x'}, {'scheduled_end': '2026-06-01'}):
+            with self.subTest(proposed=proposed):
+                self.assertEqual(self._count(small, proposed), self._count(large, proposed))
+
+    def test_the_analyzer_skips_the_loops_of_a_policy_that_overrides_nothing(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        small, large = self._project_with_runs(1), self._project_with_runs(10)
+        counts = []
+        for project in (small, large):
+            with CaptureQueriesContext(connection) as queries:
+                ImpactAnalyzer(project, {'description': 'x'}, stage='planning').analyze()
+            counts.append(len(queries))
+        self.assertEqual(counts[0], counts[1])
+
+    def _team_with_models(self, count):
+        team = make_entity_with_version(kind='team', name=f'T{count}', metadata={'name': f'T{count}', 'members': []})
+        for i in range(count):
+            model = make_entity_with_version(
+                kind='model', name=f'TM{count}-{i}',
+                metadata={'name': f'TM{count}-{i}', 'modeling_team': f'T{count}'},
+            )
+            make_rel(team, model, label='affiliated')
+        return team
+
+    def test_a_team_rename_issues_the_same_queries_for_1_and_10_affiliated_models(self):
+        small, large = self._team_with_models(1), self._team_with_models(10)
+        self.assertEqual(
+            self._count(small, {'name': 'Renamed1'}), self._count(large, {'name': 'Renamed10'}),
+        )
+
+    def test_a_team_rename_still_warns_once_per_affiliated_model(self):
+        team = self._team_with_models(10)
+        from pipes.domain.helpers.entity_update import plan_update
+        plan = plan_update(team, {'name': 'Renamed'})
+        self.assertEqual(len(plan.impacts), 10)
+
+
+class PlanHashTest(TestCase):
+    def rows(self):
+        def row(field, message):
+            return ImpactRow(
+                entity_id=7, entity_name='R', kind='project_run', direction='downstream',
+                field=field, current_value=None, impact='warning', message=message,
+            )
+        return [row('scheduled_end', 'ends after'), row(None, 'is still In Progress'), row('scheduled_end', 'b')]
+
+    def test_rows_mixing_no_field_and_a_field_hash_without_error_in_any_order(self):
+        from pipes.domain.helpers.entity_update import plan_hash
+        rows = self.rows()
+        hashes = {
+            plan_hash(ImpactPlan(entity=None, impacts=list(order)))
+            for order in (rows, list(reversed(rows)), [rows[1], rows[2], rows[0]])
+        }
+        self.assertEqual(len(hashes), 1)
+        self.assertEqual(len(hashes.pop()), 16)
+
+    def test_a_different_row_gives_a_different_hash(self):
+        from pipes.domain.helpers.entity_update import plan_hash
+        rows = self.rows()
+        self.assertNotEqual(
+            plan_hash(ImpactPlan(entity=None, impacts=rows)),
+            plan_hash(ImpactPlan(entity=None, impacts=rows[:2])),
+        )

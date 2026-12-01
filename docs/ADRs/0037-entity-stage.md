@@ -102,8 +102,8 @@ Nothing cascades: marking a parent Complete never marks a child, and a child edi
 `apply_update(entity, proposed, user, complete=None)` takes `complete` (`True` marks, `False` reopens, `None` leaves the
 mark alone). The mark is set or cleared in the same transaction, after the metadata is saved and the post-apply hook has
 run, so a refused apply or a hook error leaves the mark unchanged. `plan_update(entity, proposed, complete=None)` adds the
-Stage row and the warning rows. `ImpactApplyAPI` calls `apply_update` without `complete`, so the pipeline API never
-changes the mark.
+Stage row and the warning rows. The pipeline panel and drawer never change the mark on their own: only the update page's "Mark as Complete" checkbox
+passes `complete`.
 
 The update form's stale-form check uses `form_fingerprint(entity)`: the plain metadata fingerprint when the entity is not
 marked Complete (and for every task), and a fingerprint that includes the mark when it is marked. A page rendered before
@@ -112,48 +112,35 @@ opened it. Reload and try again.").
 
 ### 4. The stage in the update flow
 
-`pipes/domain/helpers/entity_update.py` is the only enforcement point, so the update form, `ImpactApplyAPI` and the
-pipeline drawer behave alike. `plan_changes` reads the stage once (`entity_stage`, `Planning` for a kind with none), hands
-it to `ImpactAnalyzer(entity, changes, stage=...)`, and the analyzer sets it on the kind's policy (`policy.stage`).
+`pipes/domain/helpers/entity_update.py` is the only enforcement point, so the update form and the pipeline drawer (which hosts the same form)
+behave alike. `plan_changes` reads the stage once (`entity_stage`, `Planning` for a kind with none), hands
+it to `ImpactAnalyzer(entity, changes, stage=...)`, which sets it on the kind's policy (`policy.stage`), and passes it to
+the field-rules engine (`evaluate`, ADR 0038 §8). The stage is the one the entity has before the submit.
 
-- **Planning:** no stage-based policy rows. Edits apply freely.
-- **In Progress:** the kind policies run their rules. Each rule fires only when the field it watches changed and only
-  while the changed entity is In Progress, so a project or project run that has no model run (and is therefore Planning)
-  shows no date warnings. A row is a `warning`. The rules:
-  - project: `scheduled_start`/`scheduled_end` against the dates of the descendants that carry dates;
-  - project run: its dates against the parent project's dates and against its descendants' dates;
-  - model: its dates against the descendants that carry dates (tasks; a model run has no dates) and against its
-    ancestors' dates, and a rename warns the project run whose `topology` names the old model;
-  - model run: no rule;
-  - dataset: a rename warns each task of the same model run that lists the old name in `input_datasets` or
-    `output_datasets` (one row per task per model-run ancestor; tasks of other model runs are not covered);
-  - task: each dataset name newly listed in `input_datasets` or `output_datasets` that is not a dataset produced by the
-    task's model run warns.
+What a change means at each stage is decided by ADR 0038:
 
-  The date comparison is shared by the three date policies in `pipes/family/common/date_range.py`.
-- **Complete:** every changed field outside the kind's *editable-when-complete* list (`COMPLETE_EDITABLE` in
-  `stage.py`) returns a `conflict` row ("<field> cannot change while the <kind> is Complete. Reopen it first."), so
-  `can_apply` is false and the Apply button is disabled. The list per kind:
+- **Planning:** a Key Non-structural or Structural field gives an `info` row, unless a named exception of ADR 0038 §4
+  decides otherwise; Non-structural fields give none. Edits apply.
+- **In Progress:** a Key Non-structural or Structural field gives a `warning` row, which needs the confirm tick, unless a
+  named exception of ADR 0038 §4 decides otherwise (project `requirements`, the model run fixed fields and the dataset
+  `hash_value` give a `conflict`; `name`, `owner`, `completion_date` and future milestones give `info`). The
+  graph rules of the kind policies fire only while the changed entity is In Progress: a model rename warns the project
+  runs whose `topology` names the old model, a dataset rename warns the tasks of its model run that list the old name,
+  and a task warns for a dataset name newly listed that its model run does not produce.
+- **Complete:** every changed Key Non-structural and Structural field gives a `conflict` row ("<field> cannot change while
+  the <kind> is Complete. Reopen it first.") unless a named exception of ADR 0038 §4 allows it, so `can_apply` is false
+  and the Apply button is disabled. Non-structural fields stay editable. The fields that stay editable are those of
+  `complete_editable(kind)` in `pipes/family/contrib/default/policies/field_rules/` (ADR 0038 §3 lists them per kind), and
+  the Stage fieldset's help line names them (`complete_editable_labels`).
 
-  | Kind | Editable while Complete |
-  |---|---|
-  | project, project run | `description` |
-  | model, dataset | `description`, `display_name` |
-  | model run | `description`, `notes` |
-  | task | `description`, `notes`, `status` |
+A submit that changes only the stage is allowed. The rules read the stored stage before the submit's own stage change, so
+reopening an entity and editing its locked fields is two applies. The changed fields are the union of the keys of the
+stored and the proposed metadata, so a stored key that the proposal omits is dropped by `apply_update` and counts as a
+change.
 
-  A submit that changes only the stage is allowed. The lock reads the stored stage before the submit's own stage change,
-  so reopening an entity and editing its locked fields is two applies. The lock input is the union of the keys of the
-  stored and the proposed metadata (`lock_changes`): a stored key that the proposal omits is dropped by `apply_update`
-  and so counts as a change.
-
-The `conflict` rows come from the Complete lock in `plan_changes` (`complete_lock_rows`), not from a policy.
-
-`ImpactAnalyzeAPI` calls `plan_changes` with `proposed_changes` as a patch: an omitted key means unchanged, and a key
-whose value equals the stored one is not a change (it gives no lock row), so its preview can differ from
-`ImpactApplyAPI`, which receives the full metadata and treats an omitted key as removed. A review derives the entity's
-stage once and hands it to the impact analysis, the stage rows and the lock.
-`PipelineMetadataAPI` answers 409 for a Complete entity without saving.
+`plan_changes` takes a patch: an omitted key means unchanged, and a key whose value equals the stored one is not a
+change. `plan_update` plans the full proposed metadata, so the rules, the review and the apply agree. A review derives the
+entity's stage once and hands it to the impact analysis, the stage rows and the field rules.
 
 ### 5. Display
 
@@ -196,8 +183,8 @@ a badge (`StageBadge.jsx`, `stageBadge` in `panelLogic.js`). The project run pag
 ## Consequences
 
 - One migration on `Entity` (`completed_at`, `completed_by`), data-preserving.
-- Policies carry a `stage` input (`BaseUpdatePolicy.stage`, `in_progress`). `DatasetUpdatePolicy` and `TaskUpdatePolicy`
-  carry rules; `ModelRunUpdatePolicy` has none. The date rules fire only when a date changed.
+- Policies carry a `stage` input (`BaseUpdatePolicy.stage`, `in_progress`). The field rules of ADR 0038 read the same
+  stage, and the date rule fires only when a date changed.
 - `entity_stage` queries the graph; `stages_for` is the set-based variant for lists, so a list does not issue a query
   per row.
 
@@ -205,8 +192,8 @@ a badge (`StageBadge.jsx`, `stageBadge` in `panelLogic.js`). The project run pag
 
 1. Storage is `Entity.completed_at` and `Entity.completed_by`, not a single stage column, so the mark records who and when.
 2. A task with `status` `FAILURE` is In Progress: it has run and may be run again.
-3. The editable-when-complete list is `description` for project and project run, `description` and `display_name` for
-   model and dataset, `description` and `notes` for model run, and `description`, `notes` and `status` for task.
+3. What may change while an entity is Complete follows from the field types of ADR 0038: every Key Non-structural and
+   Structural field is locked except the named exceptions, and the Non-structural fields stay editable.
 4. The Stage control is a "Mark as Complete" checkbox on the update form (project, project run, model, model run and
    dataset). A task has no checkbox: its stage follows its `status` field. The stage change travels beside the metadata in
    the review step, never inside it.

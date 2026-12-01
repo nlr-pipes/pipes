@@ -1,4 +1,5 @@
 {# Edit / review body of the entity update flow; shared by the full page and the embed shell. #}
+{% load impact_tags %}
 <div class="container-fluid px-4 my-4">
 
   <div class="d-flex justify-content-between align-items-center mb-4">
@@ -19,12 +20,16 @@
 
   {% if errors %}
   <div class="alert alert-danger small" role="alert">
-    <p class="fw-semibold mb-1"><i class="fa-solid fa-triangle-exclamation me-2"></i>The changes could not be accepted:</p>
+    {% if not confirm_missing %}<p class="fw-semibold mb-1"><i class="fa-solid fa-triangle-exclamation me-2"></i>The changes could not be accepted:</p>{% endif %}
+    {% if confirm_missing %}
+    <p class="mb-0"><i class="fa-solid fa-triangle-exclamation me-2"></i>{{ errors.0 }}</p>
+    {% else %}
     <ul class="mb-0">
       {% for error in errors %}
       <li>{{ error }}</li>
       {% endfor %}
     </ul>
+    {% endif %}
   </div>
   {% endif %}
 
@@ -55,7 +60,10 @@
   </div>
 
   <div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white fw-semibold small">Impacts on other entities</div>
+    <div class="card-header bg-white fw-semibold small">
+      Impacts
+      <div class="fw-normal text-muted" style="font-size:0.75rem;">info: no step needed · warning: confirm to apply · conflict: cannot apply</div>
+    </div>
     <div class="card-body p-0">
       {% if plan.impacts %}
       <table class="table table-sm table-bordered k-table mb-0" style="font-size:0.8rem;">
@@ -77,7 +85,7 @@
             <td>{{ impact.field|default_if_none:"—" }}</td>
             <td>{{ impact.current_value|default_if_none:"—" }}</td>
             <td>
-              <span class="badge" style="font-size:0.65rem;background-color:{% if impact.impact == 'conflict' %}#DC3545{% else %}#F5A623{% endif %};">{{ impact.impact }}</span>
+              {% impact_badge impact.impact %}
             </td>
             <td>{{ impact.message }}</td>
           </tr>
@@ -85,14 +93,22 @@
         </tbody>
       </table>
       {% else %}
-      <p class="small text-muted p-3 mb-0">No other entities are affected.</p>
+      <p class="small text-muted p-3 mb-0">Nothing else is affected.</p>
       {% endif %}
     </div>
   </div>
 
   {% if not can_apply %}
   <div class="alert alert-danger small" role="alert">
-    These changes conflict with other entities and cannot be applied. Go back and adjust them.
+    These changes have conflicts and cannot be applied. Go back and adjust them.{% if needs_confirm %} The warnings can be confirmed once no conflict is left.{% endif %}
+  </div>
+  {% endif %}
+
+  {% if needs_confirm and can_apply %}
+  <div class="form-check mb-3">
+    <input type="checkbox" class="form-check-input" id="id_confirm_warnings" name="confirm_warnings" form="applyUpdateForm" required>
+    <label class="form-check-label small fw-semibold" for="id_confirm_warnings">I have reviewed these impacts</label>
+    <div class="form-text">At least one impact above is a warning. The changes can be applied once you confirm you have reviewed it.</div>
   </div>
   {% endif %}
 
@@ -102,13 +118,14 @@
       {% csrf_token %}{% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
       <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
       <input type="hidden" name="proposed_json" value="{{ proposed_json }}">
+      <input type="hidden" name="plan_hash" value="{{ plan_hash }}">
       {% if stage_control %}<input type="hidden" name="proposed_stage" value="{{ proposed_stage }}">{% endif %}
       <button type="submit" name="action" value="edit" class="btn btn-outline-secondary btn-sm">
         <i class="fa-solid fa-arrow-left me-1"></i>Back to edit
       </button>
     </form>
     <button type="button" class="btn btn-sm" style="background-color:#0079C2;color:#fff;"
-            data-bs-toggle="modal" data-bs-target="#applyUpdateModal"{% if not can_apply %} disabled{% endif %}>
+            data-bs-toggle="modal" data-bs-target="#applyUpdateModal"{% if needs_confirm and can_apply %} data-requires-confirm{% endif %}{% if not can_apply or needs_confirm %} disabled{% endif %}>
       <i class="fa-solid fa-check me-1"></i>Apply
     </button>
   </div>
@@ -123,16 +140,17 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body small">
-          <p class="mb-0">{% if field_change_count == 0 and stage_control and proposed_stage == 'complete' and not entity.completed_at %}Mark <strong>{{ entity.current_version.metadata.name|default:entity.name }}</strong> as Complete?{% elif field_change_count == 0 and stage_control and proposed_stage == 'open' and entity.completed_at %}Reopen <strong>{{ entity.current_version.metadata.name|default:entity.name }}</strong>?{% else %}Save {{ field_change_count }} changed field{{ field_change_count|pluralize }} to <strong>{{ entity.current_version.metadata.name|default:entity.name }}</strong>?{% if stage_control and proposed_stage == 'complete' and not entity.completed_at %} The {{ label|lower }} will be marked Complete.{% elif stage_control and proposed_stage == 'open' and entity.completed_at %} The {{ label|lower }} will be reopened.{% endif %}{% endif %}{% if plan.impacts %} {{ plan.impacts|length }} other {{ plan.impacts|length|pluralize:"entity is,entities are" }} flagged above.{% endif %}</p>
+          <p class="mb-0">{% if field_change_count == 0 and stage_control and proposed_stage == 'complete' and not entity.completed_at %}Mark <strong>{{ entity.current_version.metadata.name|default:entity.name }}</strong> as Complete?{% elif field_change_count == 0 and stage_control and proposed_stage == 'open' and entity.completed_at %}Reopen <strong>{{ entity.current_version.metadata.name|default:entity.name }}</strong>?{% else %}Save {{ field_change_count }} changed field{{ field_change_count|pluralize }} to <strong>{{ entity.current_version.metadata.name|default:entity.name }}</strong>?{% if stage_control and proposed_stage == 'complete' and not entity.completed_at %} The {{ label|lower }} will be marked Complete.{% elif stage_control and proposed_stage == 'open' and entity.completed_at %} The {{ label|lower }} will be reopened.{% endif %}{% endif %}{% if flagged_count %} {{ flagged_count }} impact{{ flagged_count|pluralize:" is,s are" }} flagged above as a warning or conflict.{% elif plan.impacts %} None of the impacts above is a warning or conflict.{% endif %}</p>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-          <form method="post" action="">
+          <form method="post" action="" id="applyUpdateForm">
             {% csrf_token %}{% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
             <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
             <input type="hidden" name="proposed_json" value="{{ proposed_json }}">
+            <input type="hidden" name="plan_hash" value="{{ plan_hash }}">
             {% if stage_control %}<input type="hidden" name="proposed_stage" value="{{ proposed_stage }}">{% endif %}
-            <button type="submit" name="action" value="apply" class="btn btn-sm" style="background-color:#0079C2;color:#fff;"{% if not can_apply %} disabled{% endif %}>
+            <button type="submit" name="action" value="apply" class="btn btn-sm" style="background-color:#0079C2;color:#fff;"{% if needs_confirm and can_apply %} data-requires-confirm{% endif %}{% if not can_apply or needs_confirm %} disabled{% endif %}>
               <i class="fa-solid fa-check me-1"></i>Apply
             </button>
           </form>
@@ -140,6 +158,23 @@
       </div>
     </div>
   </div>
+
+  {% if needs_confirm and can_apply %}
+  <script>
+    (function () {
+      var box = document.getElementById('id_confirm_warnings');
+      if (!box) { return; }
+      var buttons = document.querySelectorAll('[data-requires-confirm]');
+      function sync() {
+        for (var i = 0; i < buttons.length; i++) { buttons[i].disabled = !box.checked; }
+      }
+      box.addEventListener('change', sync);
+      // A restored page (back button) can bring the tick back without a change event.
+      window.addEventListener('pageshow', sync);
+      sync();
+    })();
+  </script>
+  {% endif %}
 
   {% else %}
 
@@ -149,6 +184,9 @@
     <input type="hidden" name="base_json" value="{{ base_json }}">
     <div class="card border-0 shadow-sm mb-4">
       <div class="card-body">
+        {% if complete_task_note %}
+        <p class="alert alert-info small" role="note">This task is Complete (status SUCCESS). Its structural and key fields are locked; change the status first to edit them.</p>
+        {% endif %}
         {% for f in fields %}
           {% if embed and f.widget == 'group' or embed and f.widget == 'rows' or embed and f.widget == 'list' or embed and f.widget == 'dict' or embed and f.widget == 'json' %}
           <details class="mb-3" open>

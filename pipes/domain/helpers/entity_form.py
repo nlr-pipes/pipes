@@ -22,6 +22,16 @@ from pydantic import BaseModel, EmailStr
 
 ROW_INDEX_PLACEHOLDER = '__INDEX__'
 
+# Top-level fields of a kind that no update can change (ADR 0038 §4): the form shows them read-only
+# and keeps their stored value. A model run's `version`, `config` and `env_deps` describe how the run
+# was made, so the update rules refuse any change at every stage.
+LOCKED_FORM_FIELDS = {
+    'model_run': frozenset({'version', 'config', 'env_deps'}),
+}
+LOCKED_NOTES = {
+    'model_run': 'Cannot be edited on a model run; create a new model run instead.',
+}
+
 _MISSING = object()
 # A date, optionally followed by a midnight time: shown (and compared) as the bare date.
 _MIDNIGHT_DATE = re.compile(
@@ -52,6 +62,8 @@ class FormField:
     choices: list[str] = field(default_factory=list)
     # True when the schema annotation is ``Optional``: a blank is then a legitimate value.
     optional: bool = False
+    # Why a ``readonly`` field is locked for this kind; empty for any other readonly field.
+    locked_note: str = ''
 
 
 def field_to_dict(f: FormField) -> dict:
@@ -242,9 +254,31 @@ def _build_model_fields(stored_dict, schema_class, prefix, visiting):
     return fields
 
 
-def build_entity_form_fields(meta: dict, schema_class) -> list[FormField]:
-    """Build the form descriptors for ``meta`` in the schema's field order."""
-    return _build_model_fields(meta or {}, schema_class, '', frozenset())
+def _lock(form_field: FormField, note: str) -> FormField:
+    """Turn ``form_field`` into a read-only display of its stored value."""
+    stored = form_field.value
+    form_field.widget = 'readonly'
+    form_field.children = []
+    form_field.rows = []
+    form_field.choices = []
+    form_field.required = False
+    form_field.display = (
+        '' if stored is None
+        else stored if isinstance(stored, str)
+        else json.dumps(stored, ensure_ascii=False)
+    )
+    form_field.locked_note = note
+    return form_field
+
+
+def build_entity_form_fields(meta: dict, schema_class, kind: str | None = None) -> list[FormField]:
+    """Build the form descriptors for ``meta`` in the schema's field order.
+
+    With ``kind``, the top-level fields in ``LOCKED_FORM_FIELDS[kind]`` are read-only.
+    """
+    fields = _build_model_fields(meta or {}, schema_class, '', frozenset())
+    locked = LOCKED_FORM_FIELDS.get(kind, ())
+    return [_lock(f, LOCKED_NOTES[kind]) if f.name in locked else f for f in fields]
 
 
 def _is_blank(value):
@@ -326,10 +360,10 @@ def _read_dict(result, name, stored, posted):
     result[name] = parsed if isinstance(parsed, dict) else posted
 
 
-def _read_model(stored_dict, schema_class, post, prefix, visiting):
+def _read_model(stored_dict, schema_class, post, prefix, visiting, only=None):
     visiting = visiting | {schema_class}
     result = dict(stored_dict)
-    for name, info in schema_class.model_fields.items():
+    for name, info in (schema_class.model_fields if only is None else only).items():
         stored = stored_dict.get(name, _MISSING)
         widget, optional, model = _classify(info.annotation, stored, visiting)
         widget = _text_widget(name, widget)
@@ -408,6 +442,16 @@ def _read_model(stored_dict, schema_class, post, prefix, visiting):
     return result
 
 
-def read_entity_form_submission(meta: dict, schema_class, post) -> dict:
-    """Read a POST mapping back into a metadata dict, starting from ``meta``."""
-    return _read_model(meta or {}, schema_class, post, '', frozenset())
+def read_entity_form_submission(meta: dict, schema_class, post, kind: str | None = None) -> dict:
+    """Read a POST mapping back into a metadata dict, starting from ``meta``.
+
+    With ``kind``, a locked field (see ``build_entity_form_fields``) keeps its stored value unless the
+    POST carries a value for it; the form never does, so only a hand-made request can, and the update
+    rules then refuse the change.
+    """
+    # A locked field without a posted value is left out of the read, so it keeps its stored value.
+    skipped = {name for name in LOCKED_FORM_FIELDS.get(kind, ()) if name not in post}
+    fields = {
+        name: info for name, info in schema_class.model_fields.items() if name not in skipped
+    }
+    return _read_model(meta or {}, schema_class, post, '', frozenset(), only=fields)

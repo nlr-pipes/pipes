@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.domain.helpers.entity_form import build_entity_form_fields
-from pipes.domain.helpers.entity_update import metadata_fingerprint
+from pipes.domain.helpers.entity_update import metadata_fingerprint, plan_hash, plan_update
 from pipes.domain.models import EntityRelationship, EntityVersion
 from pipes.domain.tests.form_helpers import post_from_fields
 from pipes.family.contrib.default.schemas.model import ModelSchema
@@ -92,13 +92,18 @@ class ModelUpdateTestBase(TestCase):
     def review_response(self, **overrides):
         return self.client.post(self.url, self.form_post(**overrides))
 
-    def apply_post(self, proposed_json, meta=None):
+    def apply_post(self, proposed_json, meta=None, confirm=False):
         meta = self.meta if meta is None else meta
-        return self.client.post(self.url, {
+        data = {
             'action': 'apply',
             'fingerprint': metadata_fingerprint(meta),
             'proposed_json': proposed_json,
-        })
+        }
+        if confirm:
+            data['confirm_warnings'] = 'on'
+            # The tick belongs to the reviewed plan: carry its hash as the review page does.
+            data['plan_hash'] = plan_hash(plan_update(self.model, json.loads(proposed_json)))
+        return self.client.post(self.url, data)
 
 
 class ProjectModelUpdateAccessTest(ModelUpdateTestBase):
@@ -301,18 +306,29 @@ class ProjectModelUpdateReviewTest(ModelUpdateTestBase):
         self.assertIn(self.model.pk, [i['entity_id'] for i in impacts])
         self.assertIn('scheduled_end', [i['field'] for i in impacts])
         self.assertTrue(review.context['can_apply'])
+        self.assertTrue(review.context['needs_confirm'])
         self.assertContains(review, 'falls after parent')
-        self.apply_post(review.context['proposed_json'])
+        self.assertContains(review, 'name="confirm_warnings"')
+        # The warnings must be confirmed: an unconfirmed apply writes nothing.
+        refused = self.apply_post(review.context['proposed_json'])
+        self.assertEqual(refused.context['mode'], 'review')
+        self.assertEqual(stored_metadata(self.model), self.meta)
+        self.apply_post(review.context['proposed_json'], confirm=True)
         self.assertEqual(stored_metadata(self.model)['scheduled_end'], '2027-06-01')
 
-    def test_date_change_warns_about_a_child_model_run_outside_the_window(self):
-        model_run = make_entity(kind='model_run', meta={
-            'name': 'MR', 'scheduled_start': '2026-04-01', 'scheduled_end': '2026-09-01',
+    def test_date_change_warns_about_a_started_task_outside_the_window(self):
+        model_run = make_entity(kind='model_run', meta={'name': 'MR'})
+        dataset = make_entity(kind='dataset', meta={'name': 'DS'})
+        task = make_entity(kind='task', meta={
+            'name': 'T', 'status': 'RUNNING',
+            'scheduled_start': '2026-04-01', 'scheduled_end': '2026-09-01',
         })
         EntityRelationship.objects.create(source=self.model, target=model_run, label='performs')
+        EntityRelationship.objects.create(source=model_run, target=dataset, label='produced')
+        EntityRelationship.objects.create(source=dataset, target=task, label='used')
         review = self.review_response(scheduled_end='2026-08-01')
         impacts = review.context['plan']['impacts']
-        child = [i for i in impacts if i['entity_id'] == model_run.pk]
+        child = [i for i in impacts if i['entity_id'] == task.pk]
         self.assertEqual(len(child), 1)
         self.assertEqual(child[0]['impact'], 'warning')
         self.assertEqual(child[0]['direction'], 'downstream')

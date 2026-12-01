@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.domain.helpers.entity_form import build_entity_form_fields
-from pipes.domain.helpers.entity_update import metadata_fingerprint, user_can_update
+from pipes.domain.helpers.entity_update import apply_update, metadata_fingerprint, plan_hash, plan_update, user_can_update
 from pipes.domain.models import EntityRelationship, EntityVersion
 from pipes.domain.tests.form_helpers import post_from_fields
 from pipes.family.contrib.default.schemas.task import TaskSchema
@@ -93,13 +93,18 @@ class TaskUpdateTestBase(TestCase):
     def review_response(self, **overrides):
         return self.client.post(self.url, self.form_post(**overrides))
 
-    def apply_post(self, proposed_json, meta=None):
+    def apply_post(self, proposed_json, meta=None, confirm=False):
         meta = self.meta if meta is None else meta
-        return self.client.post(self.url, {
+        data = {
             'action': 'apply',
             'fingerprint': metadata_fingerprint(meta),
             'proposed_json': proposed_json,
-        })
+        }
+        if confirm:
+            data['confirm_warnings'] = 'on'
+            # The tick belongs to the reviewed plan: carry its hash as the review page does.
+            data['plan_hash'] = plan_hash(plan_update(self.task, json.loads(proposed_json)))
+        return self.client.post(self.url, data)
 
 
 class ProjectTaskUpdateAccessTest(TaskUpdateTestBase):
@@ -329,7 +334,8 @@ class ProjectTaskUpdateReviewTest(TaskUpdateTestBase):
             data = self.form_post(meta=meta, status=status, notes=f'to {status}')
             review = self.client.post(self.url, data)
             self.assertEqual(review.context['mode'], 'review', status)
-            self.apply_post(review.context['proposed_json'], meta=meta)
+            # Leaving SUCCESS (the SUCCESS -> FAILURE step) is a warning the user confirms.
+            self.apply_post(review.context['proposed_json'], meta=meta, confirm=True)
             self.assertEqual(stored_metadata(self.task)['status'], status)
 
     def test_edit_steps_lists_and_dicts(self):
@@ -402,7 +408,9 @@ class ProjectTaskUpdateReviewTest(TaskUpdateTestBase):
 
     def test_no_impact_warnings_for_a_task(self):
         review = self.review_response(status='SUCCESS')
-        self.assertEqual(review.context['plan']['impacts'], [])
+        # A status change that does not leave SUCCESS is listed as info and needs no confirmation.
+        self.assertEqual([i['impact'] for i in review.context['plan']['impacts']], ['info'])
+        self.assertFalse(review.context['needs_confirm'])
         self.assertTrue(review.context['can_apply'])
 
     def test_invalid_status_is_a_validator_error_and_the_attempt_is_rerendered(self):
@@ -569,32 +577,19 @@ class ProjectTaskUpdateEmbedTest(TaskUpdateTestBase):
         self.assertNotEqual(response.get('X-Frame-Options'), 'SAMEORIGIN')
 
 
-class TaskThroughImpactApplyAPITest(TaskUpdateTestBase):
-    """The pipeline drawer applies through ImpactApplyAPI with the same validator."""
-
-    def apply_api(self, user, metadata):
-        self.client.force_login(user)
-        return self.client.post(
-            reverse('api_pipeline_apply', args=[self.task.pk]),
-            data=json.dumps({'metadata': metadata}),
-            content_type='application/json',
-        )
+class TaskApplyUpdateTest(TaskUpdateTestBase):
+    """The update form and the pipeline drawer apply through `apply_update`, with the same validator."""
 
     def test_project_level_editor_applies_a_task_change(self):
-        resp = self.apply_api(self.editor, valid_task_meta(status='RUNNING'))
-        self.assertEqual(resp.status_code, 200, resp.content)
+        result = apply_update(self.task, valid_task_meta(status='RUNNING'), self.editor)
+        self.assertTrue(result.ok, result.errors)
         self.assertEqual(stored_metadata(self.task)['status'], 'RUNNING')
 
-    def test_viewer_cannot_apply(self):
-        viewer = User.objects.create_user(username='vw', password='pass')
-        bind(viewer, self.project, 'Viewer', 1)
-        resp = self.apply_api(viewer, valid_task_meta(status='RUNNING'))
-        self.assertEqual(resp.status_code, 403)
-        self.assertEqual(stored_metadata(self.task), self.meta)
-
     def test_invalid_status_is_refused_and_writes_nothing(self):
-        resp = self.apply_api(self.editor, valid_task_meta(status='LOST'))
-        self.assertGreaterEqual(resp.status_code, 400)
+        invalid = valid_task_meta(status='LOST')
+        result = apply_update(self.task, invalid, self.editor)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, 'invalid')
         self.assertEqual(stored_metadata(self.task), self.meta)
 
 
@@ -623,3 +618,48 @@ class TaskFieldsDescriptorAPITest(TaskUpdateTestBase):
         resp = self.client.get(self.url_for(self.task))
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.json()['can_edit'])
+
+
+class TaskCompleteNoteTest(TaskUpdateTestBase):
+    """A task whose stored status is SUCCESS is Complete: the form says how to edit it (ADR 0038 §4)."""
+
+    NOTE = 'This task is Complete (status SUCCESS). Its structural and key fields are locked; change the status first to edit them.'
+
+    def set_status(self, status):
+        meta = valid_task_meta(status=status)
+        EntityVersion.objects.filter(entity=self.task, is_current=True).update(metadata=meta)
+        self.meta = meta
+
+    def test_the_note_shows_for_a_successful_task(self):
+        self.set_status('SUCCESS')
+        for suffix in ('', '?embed=1'):
+            response = self.client.get(self.url + suffix)
+            self.assertContains(response, self.NOTE, count=1)
+
+    def test_the_note_shows_when_an_edit_page_is_re_rendered(self):
+        self.set_status('SUCCESS')
+        response = self.review_response(name='')
+        self.assertEqual(response.context['mode'], 'edit')
+        self.assertContains(response, self.NOTE, count=1)
+
+    def test_the_note_is_absent_for_other_statuses(self):
+        for status in ('RUNNING', 'PENDING', 'FAILURE'):
+            self.set_status(status)
+            self.assertNotContains(self.client.get(self.url), 'Complete (status SUCCESS)', msg_prefix=status)
+
+    def test_the_note_is_absent_on_the_review_page(self):
+        self.set_status('SUCCESS')
+        review = self.review_response(status='RUNNING')
+        self.assertEqual(review.context['mode'], 'review')
+        self.assertNotContains(review, 'Complete (status SUCCESS)')
+
+    def test_the_note_is_absent_for_other_kinds(self):
+        self.model_run_url = reverse(
+            'project_model_run_update', args=[self.project.pk, self.model_run.pk]
+        )
+        EntityVersion.objects.filter(entity=self.model_run, is_current=True).update(
+            metadata=dict(self.model_run.current_version.metadata, status='SUCCESS')
+        )
+        self.assertNotContains(self.client.get(self.model_run_url), 'Complete (status SUCCESS)')
+        model_url = reverse('project_model_update', args=[self.project.pk, self.model.pk])
+        self.assertNotContains(self.client.get(model_url), 'Complete (status SUCCESS)')

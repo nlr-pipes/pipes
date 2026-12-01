@@ -4,6 +4,9 @@ from pipes.family.common.policies import DATASET_LISTS, BaseUpdatePolicy, list_n
 
 
 class DatasetUpdatePolicy(BaseUpdatePolicy):
+    """Graph rules of a dataset. The dataset's own rows come from the field-rules engine
+    (`field_rules/dataset.py`): the `name` rule gives the one info row on the dataset, so a rename
+    lists that row plus the task warnings below, never two rows for the same thing."""
 
     def check_as_downstream(self, entity, entity_metadata, parent, proposed) -> list:
         """While In Progress, warn each task of the dataset's model run that lists the dataset

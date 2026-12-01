@@ -870,3 +870,68 @@ class SelectWidgetTests(SimpleTestCase):
         selects = [name for name, f in fields.items() if f.widget == 'select']
         self.assertEqual(selects, ['status'])
         self.assertEqual(fields['status'].choices, ['PENDING', 'RUNNING', 'SUCCESS', 'FAILURE'])
+
+
+class LockedFormFieldsTests(SimpleTestCase):
+    """A model run's fixed fields are shown read-only; their stored values round-trip untouched."""
+
+    META = {
+        'name': 'Run',
+        'description': 'd',
+        'version': 'v1.2',
+        'config': {'threads': 4, 'flags': ['x']},
+        'env_deps': {'python': '3.12'},
+    }
+
+    def build(self, kind='model_run', meta=None):
+        from pipes.family.contrib.default.schemas.model_run import ModelRunSchema
+
+        return by_name(build_entity_form_fields(meta or self.META, ModelRunSchema, kind=kind))
+
+    def read(self, post, meta=None, kind='model_run'):
+        from pipes.family.contrib.default.schemas.model_run import ModelRunSchema
+
+        return read_entity_form_submission(meta or self.META, ModelRunSchema, post, kind=kind)
+
+    def test_the_locked_set_is_the_fields_whose_model_run_rule_always_conflicts(self):
+        from pipes.domain.helpers.entity_form import LOCKED_FORM_FIELDS
+        from pipes.family.contrib.default.policies.field_rules import model_run
+
+        always = {name for name, rule in model_run.RULES.items() if rule is model_run.fixed_rule}
+        self.assertEqual(LOCKED_FORM_FIELDS['model_run'], always)
+        self.assertEqual(always, {'version', 'config', 'env_deps'})
+
+    def test_locked_fields_are_readonly_with_their_value_and_a_note(self):
+        fields = self.build()
+        for name in ('version', 'config', 'env_deps'):
+            self.assertEqual(fields[name].widget, 'readonly', name)
+            self.assertIn('create a new model run instead', fields[name].locked_note)
+        self.assertEqual(fields['version'].display, 'v1.2')
+        self.assertEqual(json.loads(fields['config'].display), self.META['config'])
+        self.assertEqual(json.loads(fields['env_deps'].display), self.META['env_deps'])
+        self.assertEqual(fields['name'].widget, 'text')
+        self.assertEqual(fields['description'].widget, 'textarea')
+
+    def test_another_kind_or_no_kind_is_not_locked(self):
+        self.assertEqual(self.build(kind=None)['config'].widget, 'dict')
+        self.assertEqual(self.build(kind='model')['version'].widget, 'text')
+
+    def test_an_untouched_submit_round_trips(self):
+        from pipes.family.contrib.default.schemas.model_run import ModelRunSchema
+
+        fields = build_entity_form_fields(self.META, ModelRunSchema, kind='model_run')
+        self.assertEqual(self.read(post_from_fields(fields)), self.META)
+
+    def test_a_posted_value_for_a_locked_field_is_still_read(self):
+        post = {'name': 'Run', 'description': 'd', 'config': '{"threads": 8}'}
+        self.assertEqual(self.read(post)['config'], {'threads': 8})
+        self.assertEqual(self.read({'name': 'Run', 'version': 'v9'})['version'], 'v9')
+
+    def test_a_locked_field_missing_from_the_post_keeps_the_stored_value(self):
+        result = self.read({'name': 'Run', 'description': 'd'})
+        self.assertEqual(result['config'], self.META['config'])
+        self.assertEqual(result['env_deps'], self.META['env_deps'])
+        self.assertEqual(result['version'], 'v1.2')
+
+    def test_without_a_kind_a_missing_dict_is_cleared(self):
+        self.assertEqual(self.read({'name': 'Run'}, kind=None)['config'], {})

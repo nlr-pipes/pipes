@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.domain.helpers.entity_form import build_entity_form_fields
-from pipes.domain.helpers.entity_update import metadata_fingerprint
+from pipes.domain.helpers.entity_update import metadata_fingerprint, plan_hash, plan_update
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
 from pipes.domain.tests.form_helpers import post_from_fields
 from pipes.family.contrib.default.schemas.team import TeamSchema
@@ -71,13 +71,18 @@ class TeamUpdateTestBase(TestCase):
     def review_response(self, **overrides):
         return self.client.post(self.url, self.form_post(**overrides))
 
-    def apply_post(self, proposed_json, meta=None):
+    def apply_post(self, proposed_json, meta=None, confirm=False):
         meta = self.meta if meta is None else meta
-        return self.client.post(self.url, {
+        data = {
             'action': 'apply',
             'fingerprint': metadata_fingerprint(meta),
             'proposed_json': proposed_json,
-        })
+        }
+        if confirm:
+            data['confirm_warnings'] = 'on'
+            # The tick belongs to the reviewed plan: carry its hash as the review page does.
+            data['plan_hash'] = plan_hash(plan_update(self.team, json.loads(proposed_json)))
+        return self.client.post(self.url, data)
 
 
 class ProjectTeamUpdateAccessTest(TeamUpdateTestBase):
@@ -263,8 +268,14 @@ class ProjectTeamUpdateReviewTest(TeamUpdateTestBase):
         self.assertEqual(sorted(i['entity_id'] for i in impacts), sorted(matching))
         self.assertTrue(all(i['impact'] == 'warning' for i in impacts))
         self.assertTrue(review.context['can_apply'])
+        self.assertTrue(review.context['needs_confirm'])
+        self.assertContains(review, 'name="confirm_warnings"')
 
-        self.apply_post(review.context['proposed_json'])
+        # The warnings must be confirmed: an unconfirmed apply writes nothing.
+        refused = self.apply_post(review.context['proposed_json'])
+        self.assertEqual(refused.context['mode'], 'review')
+        self.assertEqual(stored_metadata(self.team), self.meta)
+        self.apply_post(review.context['proposed_json'], confirm=True)
         self.assertEqual(stored_metadata(self.team)['name'], 'Renamed')
 
     def test_removing_all_members_stores_an_empty_list(self):

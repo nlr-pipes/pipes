@@ -194,7 +194,7 @@ Breadcrumb: MyProject → Projects → Project(name) → Project Run(run_name).
 On page load the attribute panel shows the project run's own metadata fields (passed from
 the Django view via `json_script` and `data-run-name`). Clicking a model node replaces the
 panel with that model's metadata. Clicking the canvas background restores the run metadata
-(read-only — no Save button for the default run view).
+(read-only; its Edit button opens the update page in a drawer, ADR 0031).
 
 ---
 
