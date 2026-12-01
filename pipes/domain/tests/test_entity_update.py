@@ -30,6 +30,7 @@ from pipes.domain.helpers.entity_update import (
     VALIDATOR_MAP,
     POST_APPLY_HOOKS,
 )
+from pipes.family.contrib.default.validators.ModelRunValidator import ModelRunValidator
 from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
 from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
 
@@ -111,6 +112,9 @@ class ResolveValidatorTest(TestCase):
         model = make_entity(kind='model', meta={'name': 'M'})
         self.assertIs(resolve_validator(model), ModelValidator)
         self.assertIs(VALIDATOR_MAP['model'], ModelValidator)
+        model_run = make_entity(kind='model_run', meta={'name': 'MR'})
+        self.assertIs(resolve_validator(model_run), ModelRunValidator)
+        self.assertIs(VALIDATOR_MAP['model_run'], ModelRunValidator)
         unsupported = make_entity(kind='catalog_model', meta={'name': 'C'})
         self.assertIsNone(resolve_validator(unsupported))
 
@@ -142,6 +146,13 @@ class ValidateMetadataTest(TestCase):
         # No schema module for ifac/catalog_model: nothing to validate against.
         ifac_catalog_model = make_entity(family='ifac', kind='catalog_model', meta={'name': 'C'})
         self.assertEqual(validate_metadata(ifac_catalog_model, {'name': ''}), [])
+
+    def test_validate_metadata_model_run_is_validated_in_every_family(self):
+        for family in ('default', 'ifac'):
+            model_run = make_entity(family=family, kind='model_run', meta={'name': 'MR', 'version': 'v1'})
+            self.assertTrue(validate_metadata(model_run, {'name': 'MR'}), family)
+            self.assertTrue(validate_metadata(model_run, {'name': '', 'version': 'v1'}), family)
+            self.assertEqual(validate_metadata(model_run, {'name': 'MR', 'version': 'v1'}), [], family)
 
     def test_validate_metadata_model_is_validated_in_every_family(self):
         for family in ('default', 'ifac'):
@@ -523,6 +534,7 @@ class UiKeysTest(TestCase):
         self.assertTrue(supports_update(make_project()))
         self.assertTrue(supports_update(make_run()))
         self.assertTrue(supports_update(make_entity(kind='model', meta={'name': 'M'})))
+        self.assertTrue(supports_update(make_entity(kind='model_run', meta={'name': 'MR'})))
         self.assertFalse(supports_update(make_entity(kind='catalog_model', meta={'name': 'C'})))
 
 

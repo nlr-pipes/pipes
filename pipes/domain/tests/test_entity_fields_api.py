@@ -199,6 +199,51 @@ class EntityFieldsAPITest(TestCase):
         self.assertEqual(data['kind'], 'model')
         self.assertEqual(data['kind_label'], 'Tool')
 
+    def make_model_run(self, family='default', name='MR1'):
+        model = self.make_model(family=family, name='Parent')
+        model_run = make_entity(
+            'model_run', name,
+            {
+                'name': name, 'description': 'd', 'version': 'v1', 'assumptions': ['a1'],
+                'notes': 'n',
+                'source_code': {'location': 'loc', 'branch': 'main', 'tag': 't', 'image': 'img'},
+                'config': {'threads': 4}, 'env_deps': {'python': '3.12'},
+            },
+        )
+        model_run.family = family
+        model_run.save()
+        EntityRelationship.objects.create(source=model, target=model_run, label='performs')
+        return model_run
+
+    def test_viewer_reads_a_model_run_through_the_project_binding(self):
+        model_run = self.make_model_run()
+        self.client.login(username='v', password='pass')
+        resp = self.client.get(self.url(model_run.pk))
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data['kind'], 'model_run')
+        self.assertFalse(data['can_edit'])
+        by_name = {f['name']: f for f in data['fields']}
+        self.assertEqual(by_name['assumptions']['widget'], 'list')
+        self.assertEqual(by_name['source_code']['widget'], 'group')
+        self.assertEqual(by_name['config']['widget'], 'dict')
+        self.assertEqual(by_name['env_deps']['widget'], 'dict')
+        for field in data['fields']:
+            self.assertEqual(set(field), self.FIELD_KEYS)
+
+    def test_editor_can_edit_a_model_run(self):
+        model_run = self.make_model_run()
+        self.client.login(username='e', password='pass')
+        self.assertTrue(self.client.get(self.url(model_run.pk)).json()['can_edit'])
+
+    def test_model_run_of_an_ifac_project_is_served_as_a_tool_run(self):
+        call_command('sync_families', verbosity=0)
+        model_run = self.make_model_run(family='ifac')
+        self.client.login(username='v', password='pass')
+        resp = self.client.get(self.url(model_run.pk))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['kind_label'], 'Tool Run')
+
     def test_non_collaborator_gets_403(self):
         self.client.login(username='o', password='pass')
         self.assertEqual(self.client.get(self.url(self.project.pk)).status_code, 403)
