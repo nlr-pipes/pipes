@@ -147,6 +147,16 @@ test('isUpdateMessage accepts exactly origin + source + data.source', () => {
   assert.equal(isUpdateMessage({ ...ok, data: undefined }, ctx), false);
 });
 
+test('isUpdateMessage rejects a missing expected source window and a missing context', () => {
+  const data = { source: UPDATE_MESSAGE_SOURCE, type: 'applied' };
+  assert.equal(isUpdateMessage({ origin: 'a', source: undefined, data }, { origin: 'a', source: undefined }), false);
+  assert.equal(isUpdateMessage({ origin: 'a', source: null, data }, { origin: 'a', source: null }), false);
+  assert.equal(isUpdateMessage({ origin: 'a', source: {}, data }, { origin: 'a', source: null }), false);
+  assert.doesNotThrow(() => isUpdateMessage({ origin: 'a', source: {}, data }));
+  assert.equal(isUpdateMessage({ origin: 'a', source: {}, data }), false);
+  assert.equal(isUpdateMessage(undefined), false);
+});
+
 // ---- node helpers ----
 
 test('entityPkForNode prefers _entity_pk, then a numeric id, else null', () => {
@@ -156,6 +166,25 @@ test('entityPkForNode prefers _entity_pk, then a numeric id, else null', () => {
   assert.equal(entityPkForNode({ id: '__run__', data: {} }), null);
   assert.equal(entityPkForNode({ id: 'abc1', data: {} }), null);
   assert.equal(entityPkForNode(null), null);
+});
+
+test('entityPkForNode only accepts digit pks from _entity_pk', () => {
+  assert.equal(entityPkForNode({ id: '__run__', data: { _entity_pk: '../../x?y' } }), null);
+  assert.equal(entityPkForNode({ id: '7', data: { _entity_pk: '../../x?y' } }), '7');
+  assert.equal(entityPkForNode({ id: '__run__', data: { _entity_pk: 12 } }), '12');
+  assert.equal(entityPkForNode({ id: '__run__', data: { _entity_pk: '12' } }), '12');
+  assert.equal(entityPkForNode({ id: '__run__', data: { _entity_pk: '12/../3' } }), null);
+});
+
+test('updateUrlForNode ignores inherited keys and non-object url maps', () => {
+  const urls = { project_run: '/r/__pk__/update/' };
+  ['constructor', 'toString', '__proto__', 'hasOwnProperty'].forEach((type) => {
+    assert.equal(updateUrlForNode({ id: '5', type, data: {} }, urls), null);
+    assert.equal(updateUrlForNode({ id: '5', type, data: {} }, {}), null);
+  });
+  assert.equal(updateUrlForNode({ id: '5', type: 'project_run', data: {} }, null), null);
+  assert.equal(updateUrlForNode({ id: '5', type: 'project_run', data: {} }, undefined), null);
+  assert.equal(updateUrlForNode({ id: '5', type: 'project_run', data: {} }, '/r/__pk__/'), null);
 });
 
 test('updateUrlForNode fills the kind template with the node pk', () => {

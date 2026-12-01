@@ -17,7 +17,9 @@ export function embedUrl(url) {
   return `${url}${url.includes('?') ? '&' : '?'}embed=1`;
 }
 
-export function isUpdateMessage(event, { origin, source }) {
+export function isUpdateMessage(event, { origin, source } = {}) {
+  // No expected window (iframe unmounted): nothing can be trusted, even a matching null/undefined source.
+  if (!source) return false;
   if (!event || event.origin !== origin || event.source !== source) return false;
   const data = event.data;
   return data !== null && typeof data === 'object' && data.source === UPDATE_MESSAGE_SOURCE;
@@ -25,17 +27,21 @@ export function isUpdateMessage(event, { origin, source }) {
 
 // ---- nodes ----
 
+const DIGITS = /^\d+$/;
+
 export function entityPkForNode(node) {
   if (!node) return null;
   const pk = node.data?._entity_pk;
-  if (pk !== undefined && pk !== null && pk !== '') return String(pk);
+  if (pk !== undefined && pk !== null && DIGITS.test(String(pk))) return String(pk);
   const id = node.id === undefined || node.id === null ? '' : String(node.id);
-  return /^\d+$/.test(id) ? id : null;
+  return DIGITS.test(id) ? id : null;
 }
 
 export function updateUrlForNode(node, updateUrls) {
-  const template = updateUrls?.[node?.type];
-  if (!template) return null;
+  const type = node?.type;
+  if (!updateUrls || typeof updateUrls !== 'object' || !Object.hasOwn(updateUrls, type)) return null;
+  const template = updateUrls[type];
+  if (!template || typeof template !== 'string') return null;
   const pk = entityPkForNode(node);
   return pk === null ? null : fillUpdateUrl(template, pk);
 }
