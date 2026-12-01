@@ -48,7 +48,7 @@ relationship (config intake, delete views, pipeline save, cascades).
 
 Complete is a decision of a person and cannot be derived, so it is stored on `Entity` as `completed_at` (nullable
 datetime) and `completed_by` (nullable user, `SET_NULL`); `completed_at` null means the entity is not marked Complete.
-Migration `pipes/domain/migrations/0003_entity_stage_mark.py` adds both columns and leaves every existing row null, so it
+Migration `pipes/domain/migrations/0002_updated_fields_catalog_authors.py` adds both columns and leaves every existing row null, so it
 is data-preserving and marks nothing. `set_complete(entity, user)` keeps the first mark when an entity is already marked;
 `reopen(entity)` clears both columns. Both raise `ValueError` for a task.
 

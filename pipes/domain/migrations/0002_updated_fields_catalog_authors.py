@@ -57,6 +57,16 @@ class Migration(migrations.Migration):
             name='updated_by',
             field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL, verbose_name='Updated By'),
         ),
+        migrations.AddField(
+            model_name='entity',
+            name='completed_at',
+            field=models.DateTimeField(blank=True, null=True, verbose_name='Completed At'),
+        ),
+        migrations.AddField(
+            model_name='entity',
+            name='completed_by',
+            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL, verbose_name='Completed By'),
+        ),
         # Last: no ALTER TABLE follows these updates in the same transaction.
         migrations.RunPython(backfill_authors_forward, migrations.RunPython.noop),
     ]
