@@ -99,15 +99,15 @@ pipes/
 │   ├── docs/                   # Wagtail CMS docs (served at /docs/); HomeDoc/FullDoc/SideDoc/SchemaDoc page types; registry.py auto-discovers Pydantic schemas
 │   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + domain DB layer
 │   │   ├── apis/               # EntityFieldsAPI.py (GET /api/entity/<pk>/fields/, field descriptors for the pipeline panel)
-│   │   ├── helpers/            # entity_update.py (shared validate/plan/apply, VALIDATOR_MAP, user_can_update, supports_update, strip_ui_keys), entity_form.py (schema-driven update form builder/reader, field_to_dict/fields_to_dicts)
-│   │   ├── views/              # EntityAccessGroupAddView, EntityAccessGroupRevokeView, EntityUpdateBaseView (edit → review → apply flow, `?embed=1` iframe mode; subclasses supply the templates, redirects and sidebar entity)
+│   │   ├── helpers/            # entity_update.py (shared validate/plan/apply, VALIDATOR_MAP, EXTRA_VALIDATORS, NORMALISERS, user_can_update, supports_update, strip_ui_keys, validate_new_metadata), entity_create.py (create_entity_from_metadata), entity_form.py (schema-driven update form builder/reader, field_to_dict/fields_to_dicts), team_rules.py (team name rule, name normaliser, team_has_members)
+│   │   ├── views/              # EntityAccessGroupAddView, EntityAccessGroupRevokeView, EntityUpdateBaseView (edit → review → apply flow, `?embed=1` iframe mode; subclasses supply the templates, redirects and sidebar entity), EntityCreateBaseView (blank schema-driven form → validate → create entity + version + parent link; subclasses supply `kind`, `template_name`, `parent_label` and the parent, redirect and breadcrumb hooks)
 │   │   └── static/css/         # domain.css
 │   ├── family/                 # Family + FamilyKind DB models; family contrib packages; SetFamilyView
 │   │   ├── common/             # Shared base schemas and validators (schemas.py, validators.py, policies.py)
 │   │   ├── helpers/            # utils.py, metadata_display.py, metadata_form.py, schema_introspection.py, schema_collections.py, section_family.py — see §8
 │   │   ├── contrib/
 │   ├── registry.json       # single registry listing ALL families as a JSON array
-│   │   │   ├── default/        # PIPES built-in family: schemas/, validators/
+│   │   │   ├── default/        # PIPES built-in family: schemas/, validators/, policies/ (update policies per kind, incl. TeamUpdatePolicy.py: warns about models naming a renamed team)
 │   │   │   └── ifac/           # IFAC contrib family: schemas/, validators/, collection_views.py
 │   │   ├── management/commands/  # sync_families
 │   │   ├── templates/partials/ # partial templates
@@ -120,9 +120,9 @@ pipes/
 │       ├── helpers/            # record_log.py (overview Record Log card data)
 │       ├── static/css/         # myproject.css
 │       ├── static/js/          # entity-update.js (add/remove rows on the update form), entity-update-embed.js (Cancel message to the pipeline drawer)
-│       ├── templates/          # myproject.html + all project-*.html page templates; entity-update.html + partials/entity-update-body.html + partials/entity-form-field.html (update form); embed-base.html + entity-update-embed.html + entity-update-done.html (update form inside the pipeline edit drawer); partials/project-record-log.html (overview Record Log card)
+│       ├── templates/          # myproject.html + all project-*.html page templates; entity-update.html + partials/entity-update-body.html + partials/entity-form-field.html (update form); entity-create.html (create form, used by team create); embed-base.html + entity-update-embed.html + entity-update-done.html (update form inside the pipeline edit drawer); partials/project-record-log.html (overview Record Log card)
 │       ├── tests/              # per-view test modules, see pipes/project/tests/
-│       └── views/              # MyProjectView + all Project* views (list/overview/run/model/dataset/task/team CRUD); ProjectUpdateView, ProjectRunUpdateView (update forms; supply template, breadcrumbs, redirects and sidebar entity to the domain's EntityUpdateBaseView)
+│       └── views/              # MyProjectView + all Project* views (list/overview/run/model/dataset/task/team CRUD); ProjectUpdateView, ProjectRunUpdateView, ProjectTeamUpdateView (update forms; supply template, breadcrumbs, redirects and sidebar entity to the domain's EntityUpdateBaseView); ProjectTeamCreateView (domain's EntityCreateBaseView), ProjectTeamDeleteView (POST, Admin; blocked while the team has members)
 │
 ├── reactflow/                  # React/Webpack frontend (diagram editor + pipeline viewers)
 │   ├── src/

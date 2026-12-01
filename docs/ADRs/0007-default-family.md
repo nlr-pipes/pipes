@@ -271,10 +271,20 @@ rows in `transaction.atomic()`. Redirects to `project_run_list`.
 template `project/project-team-list.html`, URL name `project_team_list`. Lists all teams owned
 by the project (via `downstream(project).filter(kind='team')`). Table columns: Name (links to
 team detail), # Members, Description, Affiliated Models (links to model detail). RBAC: Viewer (min_level=1).
+Editors and above see a "New Team" button linking to `project_team_create` (ADR 0032).
+
+**Team Create / Update / Delete:** `project_team_create` (`project/<pk>/teams/new/`, Editor),
+`project_team_update` (`project/<project_pk>/teams/<team_pk>/update/`, Editor) and `project_team_delete`
+(`project/<project_pk>/teams/<team_pk>/delete/`, POST, Admin) are defined in ADR 0032. A team name is required and
+unique within its project (case-insensitive, trimmed).
 
 **Team Detail:** `GET /project/<project_pk>/teams/<team_pk>/` — `pipes.project.views.ProjectTeamDetailView`,
 template `project/project-team-detail.html`, URL name `project_team_detail`. Shows full team
-detail: members table and affiliated models list (linked to `project_model_detail`).
+detail: members table and affiliated models list (linked to `project_model_detail`). Editors
+and above see an **Actions** dropdown with **Edit** (`project_team_update`); Admins also see a Danger Zone
+**Delete** that opens a centered modal (ADR 0032 §6): with members it reads "Remove all members before deleting the
+team attached to the project." and offers only Close; without members it names the team, lists the affiliated
+models that lose the link, and POSTs to `project_team_delete`.
 Security: team is scoped to the project via `downstream(project).filter(kind='team')` — 404 if
 team PK is not under the given project. RBAC: Viewer (min_level=1) on the project.
 
