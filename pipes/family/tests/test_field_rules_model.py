@@ -358,9 +358,42 @@ class ModelScenariosTest(TestCase):
         self.assertEqual([(r.field, r.impact) for r in rows], [('scenario_mappings', 'warning')])
         self.assertIn('Structural', rows[0].message)
 
-    def test_a_reorder_is_the_generic_row(self):
-        rows = model_rule(self.model, PLANNING, {'expected_scenarios': ['a', 'b']}, {'expected_scenarios': ['b', 'a']})
+    def test_a_reorder_gives_no_row(self):
+        for stage in STAGES:
+            with self.subTest(stage=stage):
+                self.assertEqual(model_rule(
+                    self.model, stage, {'expected_scenarios': ['a', 'b']}, {'expected_scenarios': ['b', 'a']},
+                ), [])
+                self.assertEqual(model_rule(
+                    self.model, stage,
+                    {'scenario_mappings': [mapping('a', 'p'), mapping('b', 'q')]},
+                    {'scenario_mappings': [mapping('b', 'q'), mapping('a', 'p')]},
+                ), [])
+
+    def test_a_duplicate_name_is_still_the_generic_row(self):
+        rows = model_rule(self.model, PLANNING, {'expected_scenarios': ['a', 'a']}, {'expected_scenarios': ['a']})
         self.assertEqual([(r.field, r.impact) for r in rows], [('expected_scenarios', 'info')])
+        self.assertIn('Structural', rows[0].message)
+
+    def test_a_name_removed_from_one_field_but_kept_by_the_other_says_so(self):
+        model_run = make('model_run', 'MR')
+        link(self.model, model_run, 'performs')
+        link(model_run, make('dataset', 'D', scenarios=['a']), 'produced')
+        current = {'expected_scenarios': ['a'], 'scenario_mappings': [mapping('a', 'p')]}
+        proposed = {'expected_scenarios': [], 'scenario_mappings': [mapping('a', 'p')]}
+        (row,) = model_rule(self.model, IN_PROGRESS, current, proposed)
+        self.assertIn('The name is still kept by scenario_mappings.', row.message)
+        self.assertNotIn('No dataset', row.message)
+        # The other direction names the other field.
+        current = {'expected_scenarios': ['a'], 'scenario_mappings': [mapping('a', 'p')]}
+        proposed = {'expected_scenarios': ['a'], 'scenario_mappings': []}
+        (row,) = model_rule(self.model, IN_PROGRESS, current, proposed)
+        self.assertIn('The name is still kept by expected_scenarios.', row.message)
+
+    def test_a_name_that_is_really_gone_still_says_no_dataset_uses_it(self):
+        (row,) = model_rule(self.model, IN_PROGRESS, {'expected_scenarios': ['a']}, {'expected_scenarios': []})
+        self.assertIn('No dataset of the model uses a removed scenario.', row.message)
+        self.assertNotIn('still kept', row.message)
 
     def test_complete_is_a_conflict_that_says_reopen(self):
         rows = model_rule(self.model, COMPLETE, {'expected_scenarios': ['a']}, {'expected_scenarios': []})
@@ -383,6 +416,51 @@ class ModelScenariosTest(TestCase):
             return len(queries)
 
         self.assertEqual(count(2), count(9))
+
+
+class ModelEndToEndTest(TestCase):
+    """Whole-flow checks through `plan_update` / `apply_update` with the team-link hook."""
+
+    def setUp(self):
+        ensure_family()
+        self.project = make('project', 'P')
+        self.run = make('project_run', 'R')
+        link(self.project, self.run, 'runs')
+        self.model = make('model', 'M', **without_name(valid_meta('M', modeling_team='Alpha')))
+        link(self.run, self.model, 'requires')
+        self.alpha = make('team', 'Alpha', description='d', members=[])
+        self.beta = make('team', 'Beta', description='d', members=[])
+        for team in (self.alpha, self.beta):
+            link(self.project, team, '_contains')
+        link(self.alpha, self.model, 'affiliated')
+
+    def affiliated_team(self):
+        return EntityRelationship.objects.get(target=self.model, label='affiliated').source.name
+
+    def test_an_in_progress_team_change_writes_nothing_until_confirmed(self):
+        link(self.model, make('model_run', 'MR'), 'performs')
+        proposed = valid_meta('M', modeling_team='Beta')
+        plan = plan_update(self.model, proposed)
+        self.assertEqual([(r.field, r.impact) for r in plan.impacts], [('modeling_team', 'warning')])
+        refused = apply_update(self.model, proposed)
+        self.assertEqual(refused.reason, 'unconfirmed')
+        self.assertEqual(Entity.objects.get(pk=self.model.pk).current_version.metadata['modeling_team'], 'Alpha')
+        self.assertEqual(self.affiliated_team(), 'Alpha')
+
+    def test_a_confirmed_in_progress_team_change_relinks_the_affiliated_edge(self):
+        link(self.model, make('model_run', 'MR'), 'performs')
+        result = apply_update(self.model, valid_meta('M', modeling_team='Beta'), confirm_warnings=True)
+        self.assertTrue(result.ok)
+        self.assertEqual(Entity.objects.get(pk=self.model.pk).current_version.metadata['modeling_team'], 'Beta')
+        self.assertEqual(self.affiliated_team(), 'Beta')
+
+    def test_a_planning_structural_edit_is_only_info_and_needs_no_confirm(self):
+        proposed = valid_meta('M', modeling_team='Alpha', requirements={'cpu': 8})
+        plan = plan_update(self.model, proposed)
+        self.assertEqual([(r.field, r.impact) for r in plan.impacts], [('requirements', 'info')])
+        self.assertTrue(plan.can_apply)
+        self.assertFalse(plan.needs_confirm)
+        self.assertTrue(apply_update(self.model, proposed).ok)
 
 
 class ModelAssumptionsTest(TestCase):

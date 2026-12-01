@@ -3,7 +3,7 @@
 A task's stage follows its `status` (ADR 0037 §2) and the rules read the stage before a submit.
 Named exceptions: `status` (allowed at every stage), `completion_date` (`info` until the task is
 Complete, then `conflict`) and `input_datasets` / `output_datasets` (Structural by stage, except that
-a list gaining a dataset name its model run does not produce is left to `TaskUpdatePolicy`). The other
+a dataset name newly listed that its model run does not produce gets one `TaskUpdatePolicy` warning). The other
 Key fields (`assignee`, `steps`, `source_code`, `input_parameters`, `output_values`) follow their
 type by stage; `name`, `description`, `label`, `notes` and `logs` are Non-structural. The scheduled
 dates belong to the shared date rule (ADR 0038 §5).
@@ -11,7 +11,7 @@ dates belong to the shared date rule (ADR 0038 §5).
 from pipes.domain.helpers.stage import COMPLETE, IN_PROGRESS, STAGE_LABELS
 from pipes.domain.impact import ImpactRow
 from pipes.domain.utils import upstream
-from pipes.family.common.policies import DATASET_LISTS, added_names
+from pipes.family.common.policies import DATASET_LISTS, added_names, list_names
 from pipes.family.contrib.default.policies.field_rules import (
     FieldType, complete_allowed, impact_row, type_rows,
 )
@@ -93,13 +93,18 @@ def completion_date_rule(entity, stage, field, current, proposed, ctx) -> list:
 def dataset_list_rule(entity, stage, field, current, proposed, ctx) -> list:
     """`input_datasets` / `output_datasets`: Structural by stage (the generic row).
 
-    In Progress, a list that gains a name no model run above the task produces gets one `warning` per
-    name from `TaskUpdatePolicy`, which replaces the generic row, so the list is never reported twice.
+    In Progress, a name newly listed that a model run above the task does not produce gets its own
+    `warning` from `TaskUpdatePolicy` (one per name). When that is the whole change to the list, this
+    rule adds nothing; when the list also drops, reorders or gains another name, this rule still gives
+    the generic row for it, so a real change is never silent and an unknown name is never reported twice.
     """
     if stage == IN_PROGRESS:
-        added = set(added_names(current, proposed, field))
-        if added and any(not added <= produced for produced in ctx.run_dataset_names):
-            return []
+        added = added_names(current, proposed, field)
+        unknown = {n for n in added if any(n not in produced for produced in ctx.run_dataset_names)}
+        if unknown:
+            rest = [n for n in list_names(proposed.get(field)) if n not in unknown]
+            if rest == list_names(current.get(field)):
+                return []
     return type_rows(entity, stage, field, current, ctx)
 
 

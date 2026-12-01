@@ -277,6 +277,26 @@ class ProjectMilestonesTest(TestCase):
         self.assertEqual(len(rows), 3)
         self.assertEqual({r.field for r in rows}, {'milestones'})
 
+    def test_a_same_date_pairing_prefers_the_same_description_in_either_list_order(self):
+        gone = ms('A', '2026-03-01', 'plan')
+        other = ms('C', '2026-03-01', 'something else')
+        twin = ms('D', '2026-03-01', 'plan')
+        results = []
+        for added in ([other, twin], [twin, other]):
+            rows = self.rows(PLANNING, [gone], added)
+            self.assertEqual(len(rows), 2)
+            results.append(sorted(r.message.split('. ')[0] for r in rows))
+        self.assertEqual(results[0], results[1])
+        self.assertIn("milestone 'A' is renamed to 'D'", results[0])
+        self.assertIn("milestone 'C' (2026-03-01) is added", results[0])
+
+    def test_a_same_date_pairing_without_a_same_description_takes_the_first(self):
+        rows = self.rows(PLANNING, [ms('A', '2026-03-01', 'x')],
+                         [ms('C', '2026-03-01', 'y'), ms('D', '2026-03-01', 'z')])
+        text = ' | '.join(r.message for r in rows)
+        self.assertIn("milestone 'A' is renamed to 'C'", text)
+        self.assertIn("milestone 'D' (2026-03-01) is added", text)
+
     def test_a_milestone_is_matched_by_name_not_position(self):
         rows = self.rows(IN_PROGRESS, [self.past, self.future], [self.future, ms('Kickoff', '2026-02-01')])
         self.assertEqual(impacts(rows), ['warning'])
@@ -385,9 +405,24 @@ class ProjectScenariosTest(TestCase):
                 self.assertEqual([(r.field, r.impact) for r in rows], [('scenarios', BY_STAGE[stage])])
                 self.assertIn('Structural', rows[0].message)
 
-    def test_a_reorder_is_a_stage_row_too(self):
-        rows = self.rows(COMPLETE, [sc('a'), sc('b')], [sc('b'), sc('a')])
+    def test_a_reorder_with_unchanged_names_and_descriptions_gives_no_row(self):
+        for stage in STAGES:
+            with self.subTest(stage=stage):
+                self.assertEqual(self.rows(stage, [sc('a', 'x'), sc('b')], [sc('b'), sc('a', 'x')]), [])
+                self.assertEqual(self.rows(stage, ['a', 'b'], ['b', 'a']), [])
+
+    def test_a_reorder_together_with_a_description_edit_is_still_graded(self):
+        rows = self.rows(COMPLETE, [sc('a', 'x'), sc('b')], [sc('b'), sc('a', 'y')])
         self.assertEqual(impacts(rows), ['conflict'])
+        self.assertIn('Structural', rows[0].message)
+
+    def test_a_removed_name_whose_mapping_has_no_model_scenario_is_not_printed_as_none(self):
+        model = make('model', 'M2', scenario_mappings=[{'project_scenarios': ['legacy']}])
+        link(self.run, model, 'requires')
+        rows = self.rows(IN_PROGRESS, [sc('legacy')], [])
+        self.assertIn("model 'M2'", rows[0].message)
+        self.assertNotIn('None', rows[0].message)
+        self.assertIn('(unnamed)', rows[0].message)
 
     def test_a_rename_plus_a_description_edit_adds_the_stage_row(self):
         rows = self.rows(PLANNING, [sc('a', 'x'), sc('b')], [sc('a', 'y'), sc('c')])

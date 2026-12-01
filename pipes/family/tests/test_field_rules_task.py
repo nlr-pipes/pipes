@@ -397,11 +397,36 @@ class TaskDatasetListsTest(TestCase):
         self.assertEqual([(r.field, r.current_value, r.impact) for r in plan.impacts],
                          [('output_datasets', 'Missing', 'warning')])
 
-    def test_known_and_unknown_names_added_together_are_one_row_per_unknown_name(self):
+    def test_known_and_unknown_names_added_together_are_the_unknown_warning_and_one_generic_row(self):
         other = make('dataset', 'D3')
         link(self.task.model_run, other, 'produced')
         plan = plan_update(self.task, valid_meta(status='RUNNING', input_datasets=['D1', 'D3', 'Missing']))
-        self.assertEqual([(r.field, r.current_value) for r in plan.impacts], [('input_datasets', 'Missing')])
+        by_value = {r.current_value: r for r in plan.impacts}
+        self.assertEqual(len(plan.impacts), 2)
+        self.assertEqual(by_value['Missing'].message,
+                         "Dataset 'Missing' in input_datasets is not a dataset of model run 'MR'.")
+        generic = next(r for r in plan.impacts if r.current_value != 'Missing')
+        self.assertEqual((generic.field, generic.impact), ('input_datasets', 'warning'))
+        self.assertIn('Structural', generic.message)
+
+    def test_an_unknown_name_added_while_another_is_removed_keeps_both_parts_visible(self):
+        task = make_task('RUNNING', name='UR', input_datasets=['D1', 'Gone'])
+        plan = plan_update(task, valid_meta('UR', status='RUNNING', input_datasets=['D1', 'Missing']))
+        self.assertTrue(plan.needs_confirm)
+        self.assertEqual(len(plan.impacts), 2)
+        unknown = [r for r in plan.impacts if 'not a dataset of model run' in r.message]
+        generic = [r for r in plan.impacts if 'Structural' in r.message]
+        # One warning for the unknown name (never two) and one generic row for the rest of the change.
+        self.assertEqual([r.current_value for r in unknown], ['Missing'])
+        self.assertEqual(len(generic), 1)
+        self.assertEqual([r.impact for r in plan.impacts], ['warning', 'warning'])
+
+    def test_an_unknown_name_added_beside_a_reorder_gets_the_generic_row_too(self):
+        task = make_task('RUNNING', name='UO', input_datasets=['D1', 'D3'])
+        link(task.model_run, make('dataset', 'D3'), 'produced')
+        plan = plan_update(task, valid_meta('UO', status='RUNNING', input_datasets=['D3', 'D1', 'Missing']))
+        self.assertEqual(len(plan.impacts), 2)
+        self.assertEqual(sum('Structural' in r.message for r in plan.impacts), 1)
 
     def test_both_lists_changed_each_get_their_own_row(self):
         proposed = valid_meta(status='RUNNING', input_datasets=['D1', 'Missing'], output_datasets=['D1'])

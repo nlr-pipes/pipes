@@ -77,8 +77,9 @@ def _milestone_changes(old: list, new: list) -> list:
 
     Milestones are matched by name: `edited` has the same name with another description or date. A
     removed and an added milestone with the same date are one `renamed` milestone (the name is the key,
-    so a rename is otherwise a removal plus an addition); the rest are `removed` and `added`. A pure
-    reorder is no change.
+    so a rename is otherwise a removal plus an addition; among several additions on that date the one
+    with the same description is taken first, then the first remaining); the rest are `removed` and
+    `added`. A pure reorder is no change.
     """
     old_by, new_by = {m['name']: m for m in old}, {m['name']: m for m in new}
     edited = [('edited', m, new_by[n]) for n, m in old_by.items()
@@ -88,7 +89,10 @@ def _milestone_changes(old: list, new: list) -> list:
     renamed = []
     for gone in list(removed):
         day = date_text(gone.get('date'))
-        match = next((m for m in added if day and date_text(m.get('date')) == day), None)
+        candidates = [m for m in added if day and date_text(m.get('date')) == day]
+        # Several additions on the same date: the one with the same description is the rename.
+        same = [m for m in candidates if (m.get('description') or '') == (gone.get('description') or '')]
+        match = (same or candidates or [None])[0]
         if match is not None:
             removed.remove(gone)
             added.remove(match)
@@ -203,7 +207,7 @@ def _scenario_users(ctx) -> dict:
                     continue
                 for name in mapping.get('project_scenarios') or []:
                     if isinstance(name, str):
-                        mapped.setdefault(name, []).append(str(mapping.get('model_scenario')))
+                        mapped.setdefault(name, []).append(str(mapping.get('model_scenario') or '(unnamed)'))
             for name, model_scenarios in mapped.items():
                 users.setdefault(name, []).append(
                     f"model '{entity.name}' (scenario_mappings: {', '.join(model_scenarios)})"
@@ -211,12 +215,17 @@ def _scenario_users(ctx) -> dict:
     return users
 
 
-def _retained(value, names: set) -> list:
-    """The scenarios of `value` whose name is in `names`, in order."""
-    return [
-        item for item in value
-        if (item.get('name') if isinstance(item, dict) else item) in names
-    ]
+def _retained(value, names: set) -> dict:
+    """{name: [scenarios of that name]} for the scenarios of `value` named in `names`.
+
+    A map, so the order of the scenarios does not matter (a reorder is no change).
+    """
+    kept = {}
+    for item in value:
+        name = item.get('name') if isinstance(item, dict) else item
+        if name in names:
+            kept.setdefault(name, []).append(item)
+    return kept
 
 
 def scenarios_rule(entity, stage, field, current, proposed, ctx) -> list:
@@ -224,7 +233,7 @@ def scenarios_rule(entity, stage, field, current, proposed, ctx) -> list:
 
     An added name and a removed name are `info` (Planning), `warning` (In Progress) or `conflict`
     (Complete); a removal row lists the project runs and models below that still use the name.
-    Any other difference (a description edit, a reorder) is the generic Structural row of the stage.
+    A description edit on a kept name is the generic Structural row of the stage; a reorder is no change.
     """
     old_names, new_names = _scenario_names(current.get('scenarios')), _scenario_names(proposed.get('scenarios'))
     if old_names is None or new_names is None:

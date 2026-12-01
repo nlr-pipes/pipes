@@ -7,6 +7,8 @@ scenario name, listing the datasets that still use a removed name). `assumptions
 shared date rule (`pipes/family/common/date_range.py`); the rename warning for project runs whose
 topology names the model is a graph rule of `ModelUpdatePolicy`.
 """
+import json
+
 from pipes.domain.helpers.stage import COMPLETE, IN_PROGRESS, PLANNING, STAGE_LABELS
 from pipes.family.contrib.default.policies.field_rules import (
     BY_STAGE, FieldType, complete_allowed, impact_row, listed, type_rows,
@@ -145,13 +147,22 @@ def _dataset_users(ctx, removed: set) -> list:
     return users
 
 
+def _same_items(old, new) -> bool:
+    """True when the two lists hold the same items (each as JSON), whatever their order."""
+    def key(value):
+        return sorted(json.dumps(item, sort_keys=True, default=str) for item in value or [])
+
+    return key(old) == key(new)
+
+
 def scenario_rule(entity, stage, field, current, proposed, ctx) -> list:
     """`expected_scenarios` / `scenario_mappings`, compared as model scenario names.
 
     A rename is a removal plus an addition. The row is Structural by stage (Planning `info`, In Progress
     `warning`, Complete `conflict`); outside Complete it lists the datasets below the model whose
     `scenarios` still use a removed name that the other field no longer keeps either. A change that adds or
-    removes no name (a reorder, a mapping edit) is the generic Structural row.
+    removes no name is the generic Structural row (a mapping edit, a duplicate), except a pure reorder,
+    which is no change.
     """
     read = SCENARIO_READERS[field]
     old_names, new_names = read(current.get(field)), read(proposed.get(field))
@@ -161,6 +172,9 @@ def scenario_rule(entity, stage, field, current, proposed, ctx) -> list:
     removed = [n for n in dict.fromkeys(old_names) if n not in new_set]
     added = [n for n in dict.fromkeys(new_names) if n not in old_set]
     if not removed and not added:
+        # No name came or went: a reorder is no change, anything else (a mapping edit, a duplicate) is graded.
+        if _same_items(current.get(field), proposed.get(field)):
+            return []
         return type_rows(entity, stage, field, current, ctx)
     parts = []
     if removed:
@@ -173,10 +187,13 @@ def scenario_rule(entity, stage, field, current, proposed, ctx) -> list:
         kept = set(SCENARIO_READERS[other](proposed.get(other)) or [])
         gone = {n for n in removed if n not in kept}
         users = _dataset_users(ctx, gone) if gone else []
-        message += (
-            f' Datasets still using a removed scenario: {listed(users)}.' if users
-            else ' No dataset of the model uses a removed scenario.'
-        )
+        if users:
+            message += f' Datasets still using a removed scenario: {listed(users)}.'
+        elif gone:
+            message += ' No dataset of the model uses a removed scenario.'
+        if len(gone) < len(removed):
+            plural = len(removed) - len(gone) > 1
+            message += f' The name{"s are" if plural else " is"} still kept by {other}.'
     message += f' {_stage_tail(stage)}'
     return [impact_row(entity, field, current.get(field), BY_STAGE[stage], message)]
 

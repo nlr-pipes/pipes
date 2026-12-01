@@ -60,7 +60,7 @@ def date_impacts(entity, stage, current, proposed, ctx) -> list:
         old, new = date_text(current.get(name)), date_text(proposed.get(name))
         field_rows = []
         if _narrows(name, old, new):
-            field_rows.extend(_downward_rows(name, new, ctx))
+            field_rows.extend(_downward_rows(entity, name, new, ctx))
         field_rows.extend(_upward_rows(entity, stage, name, new, ctx))
         rows.extend(field_rows or [_own_row(entity, stage, name, current, old, new, ctx)])
     return rows
@@ -96,8 +96,10 @@ def _complete_rows(entity, current, proposed, ctx) -> list:
     ]
 
 
-def _downward_rows(name, new, ctx) -> list:
+def _downward_rows(entity, name, new, ctx) -> list:
     """Rows for the descendants whose date falls outside the narrowed range, by descendant stage."""
+    if entity.kind == 'task':
+        return []  # a task has nothing below it: skip loading the hierarchy
     rows = []
     for child in ctx.dated_descendants:
         child_date = date_text(ctx.descendant_metadata.get(child.pk, {}).get(name))

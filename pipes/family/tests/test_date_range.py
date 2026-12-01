@@ -460,6 +460,23 @@ class OwnRowTest(TestCase):
         self.assertIn('2026-09-01', row.message)
 
 
+class TaskHasNoDescendantsTest(TestCase):
+    def test_narrowing_a_task_costs_no_more_queries_than_extending_it(self):
+        task = make('task', 'T', **dates('2026-05-01', '2026-08-01'))
+        current = dict(task.current_version.metadata)
+
+        def run(end):
+            context = Context(entity=task, today=TODAY)
+            return date_impacts(task, IN_PROGRESS, current, {**current, 'scheduled_end': end}, context)
+
+        with CaptureQueriesContext(connection) as extending:
+            run('2026-09-01')
+        # Extending never looks below the task; narrowing must not either (the task has no descendants).
+        with self.assertNumQueries(len(extending)):
+            rows = run('2026-07-01')
+        self.assertEqual([r.impact for r in rows], ['info'])
+
+
 class EngineIntegrationTest(TestCase):
     """`evaluate` hands the date fields of the four kinds to the date rule and nothing else."""
 

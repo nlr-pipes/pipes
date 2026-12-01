@@ -5,9 +5,9 @@ from pipes.family.common.policies import DATASET_LISTS, BaseUpdatePolicy, added_
 
 class TaskUpdatePolicy(BaseUpdatePolicy):
     """Graph rule of a task. The task's own rows come from the field-rules engine
-    (`field_rules/task.py`); the dataset-list rule there stays silent for a list that gains a name the
-    task's model run does not produce, so that list gets this policy's per-name warning and no second
-    row."""
+    (`field_rules/task.py`); this policy adds one warning per newly listed name the task's model run
+    does not produce. The dataset-list rule there stays silent when that is the whole change to a list
+    and gives the generic row for any other part of it, so no name is reported twice."""
 
     def check_as_downstream(self, entity, entity_metadata, parent, proposed) -> list:
         """While In Progress, warn for each dataset name newly listed in `input_datasets` or

@@ -5,7 +5,7 @@ listing the models of the run) and `topology` (compared per handoff). `assumptio
 `description` is Non-structural. The date fields belong to the shared date rule
 (`pipes/family/common/date_range.py`).
 """
-from pipes.domain.helpers.stage import COMPLETE, IN_PROGRESS, PLANNING, STAGE_LABELS
+from pipes.domain.helpers.stage import COMPLETE, IN_PROGRESS, STAGE_LABELS
 from pipes.family.common.date_range import DATE_FIELDS, date_text
 from pipes.family.contrib.default.policies.field_rules import (
     BY_STAGE, FieldType, complete_allowed, complete_partly_allowed, impact_row, listed, type_rows,
@@ -100,7 +100,7 @@ def _scenario_users(ctx) -> dict:
                 continue
             for name in mapping.get('project_scenarios') or []:
                 if isinstance(name, str):
-                    mapped.setdefault(name, []).append(str(mapping.get('model_scenario')))
+                    mapped.setdefault(name, []).append(str(mapping.get('model_scenario') or '(unnamed)'))
         for name, model_scenarios in mapped.items():
             users.setdefault(name, []).append(
                 f"model '{entity.name}' (scenario_mappings: {', '.join(model_scenarios)})"
@@ -113,7 +113,7 @@ def scenarios_rule(entity, stage, field, current, proposed, ctx) -> list:
 
     An added name and a removed name are `info` (Planning), `warning` (In Progress) or `conflict`
     (Complete); a removal row lists the models of the run whose `scenario_mappings` still use the name.
-    A reorder or a duplicate is the generic Structural row of the stage.
+    A duplicate added or dropped is the generic Structural row of the stage; a reorder is no change.
     """
     old_names, new_names = _scenario_names(current.get('scenarios')), _scenario_names(proposed.get('scenarios'))
     if old_names is None or new_names is None:
@@ -140,7 +140,7 @@ def scenarios_rule(entity, stage, field, current, proposed, ctx) -> list:
             f"Scenario '{name}' is added. The project run is {label}.{reopen}",
         ))
     kept = old_set & new_set
-    if [n for n in old_names if n in kept] != [n for n in new_names if n in kept]:
+    if sorted(n for n in old_names if n in kept) != sorted(n for n in new_names if n in kept):
         rows.extend(type_rows(entity, stage, field, current, ctx))
     return rows
 
@@ -173,6 +173,33 @@ def _date_of(handoff, name) -> str:
     return date_text((handoff or {}).get(name))
 
 
+def _handoff_key(handoff) -> tuple:
+    """What makes two handoffs the same one: description, both dates (as date text) and notes."""
+    return (
+        handoff.get('description') or '', _date_of(handoff, 'scheduled_start'),
+        _date_of(handoff, 'scheduled_end'), handoff.get('notes') or '',
+    )
+
+
+def _match_handoffs(before: list, after: list) -> tuple:
+    """Match the handoffs of one pair: (new index -> old index, added new indexes, removed old indexes).
+
+    Identical handoffs match first, wherever they stand, so inserting or deleting one handoff does not
+    shift the others. The rest match by position among themselves; what is left is added or removed.
+    """
+    free = list(range(len(before)))
+    matched = {}
+    for j, now in enumerate(after):
+        for i in free:
+            if _handoff_key(before[i]) == _handoff_key(now):
+                matched[j] = i
+                free.remove(i)
+                break
+    rest = [j for j in range(len(after)) if j not in matched]
+    matched.update(zip(rest, free))
+    return matched, rest[len(free):], free[len(rest):]
+
+
 def _topology_changes(old: dict, new: dict) -> list:
     """The Structural changes from `old` to `new` as (text, old value, dates to check) tuples.
 
@@ -194,14 +221,15 @@ def _topology_changes(old: dict, new: dict) -> list:
             ))
             continue
         before = old[(source, target)]
+        matched, added, removed = _match_handoffs(before, handoffs)
         for index, now in enumerate(handoffs):
-            if index >= len(before):
+            if index in added:
                 changes.append((
                     f'topology: handoff {index + 1} {where} is added',
                     None, [(f'handoff {index + 1} {where}', n, _date_of(now, n)) for n in DATE_FIELDS],
                 ))
                 continue
-            was = before[index]
+            was = before[matched[index]]
             moved = [n for n in DATE_FIELDS if _date_of(was, n) != _date_of(now, n)]
             if moved:
                 text = ' and '.join(
@@ -212,7 +240,7 @@ def _topology_changes(old: dict, new: dict) -> list:
                     f'topology: handoff {index + 1} {where}: {text}', was,
                     [(f'handoff {index + 1} {where}', n, _date_of(now, n)) for n in moved],
                 ))
-        for index in range(len(handoffs), len(before)):
+        for index in removed:
             changes.append((f'topology: handoff {index + 1} {where} is removed', before[index], []))
     for (source, target), handoffs in old.items():
         if (source, target) not in new:
@@ -234,7 +262,8 @@ def _run_range(current, proposed) -> tuple:
 
 @complete_partly_allowed('only the description and notes of a handoff')
 def topology_rule(entity, stage, field, current, proposed, ctx) -> list:
-    """`topology`, compared per handoff (keyed by `from_model`/`to_model`, handoffs by position in the pair).
+    """`topology`, compared per handoff (keyed by `from_model`/`to_model`; inside a pair identical handoffs match
+    first, the rest by position).
 
     Adding, removing or re-pointing an entry, adding or removing a handoff and changing a handoff date
     are Structural: `info` (Planning), `warning` (In Progress), `conflict` (Complete). A change to a

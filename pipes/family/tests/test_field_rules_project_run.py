@@ -266,10 +266,22 @@ class ProjectRunScenariosTest(TestCase):
         rows = self.rows(PLANNING, ['base'], [])
         self.assertNotIn('Foreign', rows[0].message)
 
-    def test_a_reorder_is_a_stage_row(self):
-        rows = self.rows(COMPLETE, ['a', 'b'], ['b', 'a'])
+    def test_a_reorder_of_plain_names_gives_no_row(self):
+        for stage in STAGES:
+            with self.subTest(stage=stage):
+                self.assertEqual(self.rows(stage, ['a', 'b'], ['b', 'a']), [])
+
+    def test_a_duplicate_is_still_a_stage_row(self):
+        rows = self.rows(COMPLETE, ['a', 'a'], ['a'])
         self.assertEqual(impacts(rows), ['conflict'])
         self.assertIn('Structural', rows[0].message)
+
+    def test_a_removed_name_whose_mapping_has_no_model_scenario_is_not_printed_as_none(self):
+        link(self.run, make('model', 'M3', scenario_mappings=[{'project_scenarios': ['legacy']}]), 'requires')
+        rows = self.rows(IN_PROGRESS, ['legacy'], [])
+        self.assertIn("model 'M3'", rows[0].message)
+        self.assertNotIn('None', rows[0].message)
+        self.assertIn('(unnamed)', rows[0].message)
 
     def test_unchanged_scenarios_give_no_row(self):
         for stage in STAGES:
@@ -416,11 +428,59 @@ class ProjectRunTopologyTest(TestCase):
         for stage in STAGES:
             self.assertEqual(self.rows(stage, self.old, [dict(e) for e in self.old]), [])
 
-    def test_handoffs_are_matched_by_position_inside_a_pair(self):
-        # Swapping the two handoffs of a pair changes the dates at both positions.
+    def test_identical_handoffs_are_matched_whatever_their_position(self):
+        # Swapping the two handoffs of a pair changes nothing: each one still exists unchanged.
         new = [entry('A', 'B', self.old[0]['handoffs'][1], self.old[0]['handoffs'][0])]
+        for stage in STAGES:
+            with self.subTest(stage=stage):
+                self.assertEqual(self.rows(stage, self.old, new), [])
+
+    def test_the_rest_are_matched_by_position_inside_a_pair(self):
+        # Both handoffs change their dates: they pair up by position.
+        new = [entry('A', 'B', handoff('d1', '2026-03-02', '2026-03-16'), handoff('d2', '', '2026-04-02'))]
         rows = self.topology_rows(self.rows(PLANNING, self.old, new))
         self.assertEqual(len(rows), 2)
+        self.assertIn('handoff 1', rows[0].message)
+        self.assertIn('handoff 2', rows[1].message)
+
+    def test_a_handoff_inserted_in_the_middle_is_one_addition(self):
+        h1, h2 = self.old[0]['handoffs']
+        h3 = handoff('d3', '2026-05-01', '2026-05-05')
+        for stage in STAGES:
+            with self.subTest(stage=stage):
+                rows = self.topology_rows(self.rows(stage, self.old, [entry('A', 'B', h1, h3, h2)]))
+                self.assertEqual([r.impact for r in rows], [BY_STAGE[stage]])
+                self.assertIn('handoff 2', rows[0].message)
+                self.assertIn('added', rows[0].message)
+                self.assertNotIn('moves', rows[0].message)
+
+    def test_deleting_the_first_handoff_is_one_removal(self):
+        h1, h2 = self.old[0]['handoffs']
+        for stage in STAGES:
+            with self.subTest(stage=stage):
+                rows = self.topology_rows(self.rows(stage, self.old, [entry('A', 'B', h2)]))
+                self.assertEqual([r.impact for r in rows], [BY_STAGE[stage]])
+                self.assertIn('handoff 1', rows[0].message)
+                self.assertIn('removed', rows[0].message)
+
+    def test_an_untouched_handoff_outside_the_run_range_gets_no_upward_row_when_another_is_inserted(self):
+        late = handoff('late', '2026-11-01', '2027-02-01')
+        old = [entry('A', 'B', handoff('d1', '2026-03-01', '2026-03-15'), late)]
+        new = [entry('A', 'B', old[0]['handoffs'][0], handoff('d3', '2026-05-01', '2026-05-05'), late)]
+        for stage in (PLANNING, IN_PROGRESS):
+            with self.subTest(stage=stage):
+                rows = self.topology_rows(self.rows(stage, old, new))
+                self.assertEqual(len(rows), 1)
+                self.assertNotIn('falls outside', rows[0].message)
+
+    def test_a_handoff_changed_beside_an_insertion_is_one_change_and_one_addition(self):
+        h1, h2 = self.old[0]['handoffs']
+        moved = handoff('d1', '2026-03-02', '2026-03-15')
+        new = [entry('A', 'B', moved, handoff('d3', '2026-05-01', '2026-05-05'), h2)]
+        rows = self.topology_rows(self.rows(PLANNING, self.old, new))
+        self.assertEqual(len(rows), 2)
+        self.assertIn('moves', rows[0].message)
+        self.assertIn('added', rows[1].message)
 
     def test_the_other_pairs_do_not_matter(self):
         old = self.old + [entry('B', 'C', handoff('x', '2026-05-01', '2026-05-02'))]

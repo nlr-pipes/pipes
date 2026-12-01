@@ -168,8 +168,9 @@ class QueryCountTest(TestCase):
         from django.db import connection
         from django.test.utils import CaptureQueriesContext
 
-        current = {name: 'old' for name in fields}
-        proposed = {name: 'new' for name in fields}
+        # `expected_scenarios` takes a real list so the rule lists the datasets under the model.
+        current = {name: ['old'] if name == 'expected_scenarios' else 'old' for name in fields}
+        proposed = {name: [] if name == 'expected_scenarios' else 'new' for name in fields}
         with CaptureQueriesContext(connection) as queries:
             rows = evaluate(entity, IN_PROGRESS, current, proposed, ctx(entity))
         self.assertEqual(len(rows), len(fields))
@@ -177,7 +178,11 @@ class QueryCountTest(TestCase):
 
     def test_the_number_of_queries_does_not_grow_with_the_changed_fields(self):
         entity = make('model', 'M')
-        one = self.count(entity, ['assumptions', 'modeling_team'])
+        run = make('model_run', 'MR')
+        EntityRelationship.objects.create(source=entity, target=run, label='performs')
+        EntityRelationship.objects.create(
+            source=run, target=make('dataset', 'D', {'name': 'D', 'scenarios': ['old']}), label='produced')
+        one = self.count(entity, ['assumptions', 'expected_scenarios'])
         many = self.count(entity, ['assumptions', 'modeling_team', 'requirements', 'expected_scenarios'])
         self.assertEqual(one, many)
 
