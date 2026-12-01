@@ -46,7 +46,9 @@ validates, plans and applies it (ADR 0030, ADR 0015).
 
 For every kind a pipeline draws (each has an update page), the panel renders a structured, schema-ordered view of the
 entity, and its Edit button opens the update page itself in a drawer. The edit pattern, widgets, validation and impact rules are those of
-ADR 0030 because the drawer hosts the same page.
+ADR 0030 and ADR 0038 because the drawer hosts the same page. The panel shows no impact plan and no severity of its own:
+the review step in the drawer lists the `info`, `warning` and `conflict` rows and holds the confirm checkbox for a plan
+with a warning (ADR 0038 §6, §10).
 
 ### 1. Field descriptor API
 
@@ -168,7 +170,7 @@ page can be framed, and only by the same origin.
   `js/entity-update.js` (the form's rows, lists and dicts) and `js/entity-update-embed.js` (the Cancel message).
 - `entity-update-embed.html` extends it and includes `partials/entity-update-body.html`, the edit/review body that
   `entity-update.html` includes too, so both pages share the field partial `partials/entity-form-field.html`, the
-  impact plan, validation errors, the stale-form message and the Apply modal. In embed mode the form is one column, with
+  impact plan with its severity badges and confirm checkbox, validation errors, the stale-form message and the Apply modal. In embed mode the form is one column, with
   each top-level group, rows, list, dict and json field in a collapsible `<details>` section, and a sticky bottom action
   bar (Review changes, Back to edit, Apply, Cancel).
 - `embed=1` is carried through every request of the flow: each form holds a hidden `embed` input, so review, edit,
@@ -255,6 +257,7 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
 
 - ADR 0009, ADR 0010 — Pipeline viewers and the shared attribute panel
 - ADR 0015 — Entity attribute update with impact plan
+- ADR 0038 — Update policies: field types, stage rules and impact severity
 - ADR 0030 — Entity update for project, project run, model, model run, dataset and task (the page the drawer hosts)
 - ADR 0033 — Model pages (the model update page and the model node in both pipelines)
 - ADR 0034 — Model run pages (the model run update page and the model run node in the project pipeline)

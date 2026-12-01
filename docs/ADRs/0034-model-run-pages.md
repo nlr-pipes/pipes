@@ -18,7 +18,7 @@ relationship of its own to a project run: the model that performs it is the only
 and `image`), `config` (dict) and `env_deps` (dict). The schema has no `datasets` field: the datasets of a run are its
 `produced` relationships. `ModelRunValidator` (`pipes/family/contrib/default/validators/ModelRunValidator.py`) validates
 the schema only. `ModelRunUpdatePolicy` is registered for `model_run` in `KIND_POLICY_MAP` and adds no rule beyond the
-base policy. The IFAC family inherits Default's schema, validator and policy.
+base policy; the model run's rows come from the field rules of ADR 0038. The IFAC family inherits Default's schema, validator and policy.
 
 The model run detail page (`project_model_run_detail`, `ProjectModelRunDetailView`) shows the run's metadata, lists its
 datasets and confirms Delete in a centered Bootstrap modal. The delete view (`project_model_run_delete`) cascades through
@@ -71,7 +71,7 @@ as `dict` widgets whose values may be nested. `source_code` is optional: a model
 update that leaves the group empty, keep the key absent. `name` must not be blank (ADR 0033 §10) and `version` must be present: the schema
 does not require `version` to be non-empty, so the validator accepts a blank one and refuses a document that omits the
 key. Text in `config` or `env_deps` that is not a JSON object re-renders the form with the error. The edit, review
-and apply flow, the impact review (`ModelRunUpdatePolicy`, which reports nothing), the stale-form protection and the
+and apply flow, the impact review (ADR 0038), the stale-form protection and the
 embed mode are those of ADR 0030 §4 and ADR 0031 §4. The update page validates
 model run edits with `ModelRunValidator`, and `GET /api/entity/<pk>/fields/` serves the model run's field tree. A rename updates the entity name and leaves every relationship, including `produced` edges to datasets,
 in place, because relationships are keyed by entity, not by name.
@@ -92,8 +92,10 @@ Bootstrap modal and POSTs to `project_model_run_delete`. Viewers and Contributor
 
 **Stage** (ADR 0037): the detail page title carries the model run's stage badge. A model run is In Progress until it is
 marked Complete (it records a run that happened, so it is never Planning), and the update form carries the "Mark as
-Complete" checkbox. While it is Complete every field except `description` and `notes` is locked. `ModelRunUpdatePolicy`
-has no rule.
+Complete" checkbox. While it is Complete every field except `description` and `notes` is locked.
+`version`, `config` and `env_deps` are fixed at every stage: the update form shows them read only
+(`LOCKED_FORM_FIELDS` in `entity_form.py`), and a posted change to one gives a `conflict` row that names cloning the
+model run. `ModelRunUpdatePolicy` has no rule; the field types and rows are those of ADR 0038 (§2, §4, §6).
 
 ### 4. Delete
 
@@ -159,5 +161,6 @@ No migration. Model run metadata stays JSON on the current `EntityVersion`, and 
 - ADR 0003 — User authorization (Editor to edit, Admin to delete)
 - ADR 0007 — Default family kinds and hierarchy (the `model_run` kind and its `performs` and `produced` relationships)
 - ADR 0030 — Entity update (the form flow, shared module, validator map and policies model run joins)
+- ADR 0038 — Update policies (the field types, stage rules and impact severities of the model run)
 - ADR 0031 — Pipeline node panel: structured view and embedded update drawer (served kinds, drawer, embed mode)
 - ADR 0033 — Model pages (the series-wide short routes, display component, post-apply hooks and no-create-form rule)

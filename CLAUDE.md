@@ -56,6 +56,12 @@ pipes/
 │   ├── ai-assistant.md · network.md · secrets.md               # secrets.md = full env var reference
 │   └── operations.md           # after go-live: start-up commands, upgrades, rollback, backups, monitoring
 │
+├── docs/
+│   ├── ADRs/                   # Architecture Decision Records (index in docs/claude/04-adrs-table.md)
+│   ├── claude/                 # Module and architecture details read by CLAUDE.md
+│   ├── policies/update/        # Team drafts of the update policies (project.md, project-run.md, model.md, model-run.md, dataset.md, task.md, fields.md, metadata-types.md) and UpdateFields.json (field types; checked by pipes/family/tests/test_field_types.py, ADR 0038)
+│   └── superpowers/            # Design specs and implementation plans
+│
 ├── pipes/                      # Django project package
 │   ├── settings/
 │   │   ├── base.py             # Shared settings
@@ -99,20 +105,20 @@ pipes/
 │   ├── docs/                   # Wagtail CMS docs (served at /docs/); HomeDoc/FullDoc/SideDoc/SchemaDoc page types; registry.py auto-discovers Pydantic schemas
 │   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + domain DB layer
 │   │   ├── apis/               # EntityFieldsAPI.py (GET /api/entity/<pk>/fields/, field descriptors for the pipeline panel)
-│   │   ├── helpers/            # entity_update.py (shared validate/plan/apply, VALIDATOR_MAP, EXTRA_VALIDATORS, NORMALISERS, POST_APPLY_HOOKS, user_can_update, supports_update, strip_ui_keys, validate_new_metadata, form_fingerprint, lock_changes, `apply_update(complete=)`), stage.py (entity stage: `entity_stage`, `stages_for`, `stage_context`, Complete mark and lock, `COMPLETE_EDITABLE`; ADR 0037), entity_create.py (create_entity_from_metadata), entity_form.py (schema-driven update form builder/reader, widgets incl. `select` for enum fields, field_to_dict/fields_to_dicts), team_rules.py (team name rule, name normaliser, team_has_members), model_rules.py (sync_model_team_link post-apply hook), entity_view.py (read-only display view model shared by the model, model run, dataset and task detail pages)
+│   │   ├── helpers/            # entity_update.py (shared validate/plan/apply, VALIDATOR_MAP, EXTRA_VALIDATORS, NORMALISERS, POST_APPLY_HOOKS, user_can_update, supports_update, strip_ui_keys, validate_new_metadata, form_fingerprint, `apply_update(complete=, confirm_warnings=)`), stage.py (entity stage: `entity_stage`, `stages_for`, `stage_context`, Complete mark; ADR 0037), entity_create.py (create_entity_from_metadata), entity_form.py (schema-driven update form builder/reader, widgets incl. `select` for enum fields, field_to_dict/fields_to_dicts, `LOCKED_FORM_FIELDS` read-only model run fields), team_rules.py (team name rule, name normaliser, team_has_members), model_rules.py (sync_model_team_link post-apply hook), entity_view.py (read-only display view model shared by the model, model run, dataset and task detail pages)
 │   │   ├── views/              # EntityAccessGroupAddView, EntityAccessGroupRevokeView, EntityUpdateBaseView (edit → review → apply flow, `?embed=1` iframe mode; subclasses supply the templates, redirects and sidebar entity), EntityCreateBaseView (blank schema-driven form → validate → create entity + version + parent link; subclasses supply `kind`, `template_name`, `parent_label` and the parent, redirect and breadcrumb hooks)
 │   │   ├── migrations/         # 0001_initial, 0002_updated_fields_catalog_authors, 0003_entity_stage_mark (Entity.completed_at / completed_by)
 │   │   └── static/css/         # domain.css
 │   ├── family/                 # Family + FamilyKind DB models; family contrib packages; SetFamilyView
-│   │   ├── common/             # Shared base schemas and validators (schemas.py, validators.py, policies.py, date_range.py — shared scheduled-date comparison for the update policies)
+│   │   ├── common/             # Shared base schemas and validators (schemas.py, validators.py, policies.py `BaseUpdatePolicy`, date_range.py `date_impacts` — the date rule of ADR 0038 §5)
 │   │   ├── helpers/            # utils.py, metadata_display.py, metadata_form.py, schema_introspection.py, schema_collections.py, section_family.py — see §8
 │   │   ├── contrib/
 │   ├── registry.json       # single registry listing ALL families as a JSON array
-│   │   │   ├── default/        # PIPES built-in family: schemas/, validators/, policies/ (update policies per kind, incl. TeamUpdatePolicy.py: warns about models naming a renamed team)
+│   │   │   ├── default/        # PIPES built-in family: schemas/, validators/, policies/ (per-kind update policies with the graph rules that need another entity, incl. TeamUpdatePolicy.py: warns about models naming a renamed team; field_rules/ — __init__.py the engine (`FieldType`, `Context`, `evaluate`, `complete_editable`), project.py, project_run.py, model.py, model_run.py, dataset.py, task.py with each kind's field types and named exceptions; ADR 0038)
 │   │   │   └── ifac/           # IFAC contrib family: schemas/, validators/, collection_views.py
 │   │   ├── management/commands/  # sync_families
 │   │   ├── templates/partials/ # partial templates
-│   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_date_range.py, test_default_validator.py, test_ifac_collection_views.py, test_ifac_example_dataset_schema.py, test_schema_collections.py, test_section_family.py, test_set_family_view.py, test_stage_policies.py, test_sync_families.py
+│   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_date_range.py, test_default_validator.py, test_field_rules_engine.py, test_field_rules_{project,project_run,model,model_run,dataset,task}.py, test_field_types.py, test_ifac_collection_views.py, test_ifac_example_dataset_schema.py, test_schema_collections.py, test_section_family.py, test_set_family_view.py, test_stage_policies.py, test_sync_families.py, test_update_policy_class.py
 │   │   ├── views/              # SetFamilyView only
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind), get_collection_view_extractor(family, view_name)
 │   ├── home/                   # Landing/home page; HomeView, PlatformTermsView, AssistantTermsView, PublicationDisclaimerView
@@ -122,7 +128,7 @@ pipes/
 │       ├── static/css/         # myproject.css
 │       ├── static/js/          # entity-update.js (add/remove rows on the update form), entity-update-embed.js (Cancel message to the pipeline drawer)
 │       ├── templates/          # myproject.html + all project-*.html page templates; entity-update.html + partials/entity-update-body.html + partials/entity-form-field.html (update form); entity-create.html (create form, used by team create); embed-base.html + entity-update-embed.html + entity-update-done.html (update form inside the pipeline edit drawer); partials/project-record-log.html (overview Record Log card); partials/entity-view-sections.html (read-only metadata display shared by the detail pages, model first); partials/entity-stage-badge.html (stage badge, ADR 0037)
-│       ├── templatetags/       # entity_view_tags.py — entity_text filter (http(s) link or escaped text in the entity display)
+│       ├── templatetags/       # entity_view_tags.py — entity_text filter (http(s) link or escaped text in the entity display); impact_tags.py — impact_badge tag and SEVERITY_COLOURS (severity badges in the review table)
 │       ├── tests/              # per-view test modules, see pipes/project/tests/
 │       └── views/              # MyProjectView + all Project* views (list/overview/run/model/dataset/task/team CRUD); ProjectUpdateView, ProjectRunUpdateView, ProjectTeamUpdateView, ProjectModelUpdateView, ProjectModelRunUpdateView, ProjectDatasetUpdateView, ProjectTaskUpdateView (update forms; supply template, breadcrumbs, redirects and sidebar entity to the domain's EntityUpdateBaseView); ProjectTeamCreateView (domain's EntityCreateBaseView), ProjectTeamDeleteView (POST, Admin; blocked while the team has members)
 │

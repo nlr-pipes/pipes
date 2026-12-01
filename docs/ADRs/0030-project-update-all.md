@@ -11,7 +11,7 @@
 An entity's metadata (`EntityVersion.metadata`) can be changed after intake, and a change can invalidate related
 entities: shrinking a project's `scheduled_end` can leave project runs and model runs outside the project's dates.
 ADR 0015 introduced an impact analysis for this: before a change is written, the full upstream and downstream graph
-is walked, and only entities with a `warning` or `conflict` are reported. Update policies exist for seven kinds:
+is walked, and only entities with something to report (`info`, `warning` or `conflict`) are listed. Update policies exist for seven kinds:
 `project`, `project_run`, `model`, `model_run`, `dataset`, `task` and `team`
 (`pipes/family/contrib/<family>/policies/`, `KIND_POLICY_MAP`).
 
@@ -73,9 +73,9 @@ change. It lives in the domain app because it is built on `Entity` and `ImpactAn
 | `normalise_metadata(kind, metadata)` | Applies the kind's entry in `NORMALISERS` (identity for a kind without one); `apply_update` calls it before validating and storing. |
 | `validate_new_metadata(kind, parent, proposed)` | The create-flow counterpart of `validate_metadata` (ADR 0032 §5): returns `(normalised, errors)` for a new `kind` entity under `parent`, using `VALIDATOR_MAP`, `NORMALISERS`, the same blank-name rule (team exempt) and `EXTRA_VALIDATORS`; raises `ValueError` for a kind without a validator. |
 | `user_can_update(user, entity, min_level=3)` | The access gate of the entity form and of `EntityFieldsAPI`: true for a superuser, or for a user holding `min_level` on the entity or on any project that owns it (`owning_projects`, the project ancestors from `upstream`). Collaborators are bound to the project, not to each run, so a project role counts; an entity reachable from several projects is editable by a collaborator of any one of them. |
-| `plan_changes(entity, changes, lock_input=None, stage=...)` | Plans a partial change dict: runs `ImpactAnalyzer` with the entity's stage (ADR 0037 §4, derived unless `stage` is given) and adds the Complete lock as `conflict` rows (`can_apply` false). It takes a patch, so an omitted key means unchanged and a value equal to the stored one is not a change (the lock reads only the keys that differ unless `lock_input` is given). |
-| `plan_update(entity, proposed, complete=None, stage=...)` | Derives the entity's stage once (unless `stage` is given), computes the changed keys against the current version and calls `plan_changes` with `lock_changes(entity, proposed)` as the lock input, so a stored key the proposal omits counts as a change. `complete` (`True` mark, `False` reopen, `None` leave) adds a `Stage` row to the change summary and, when marking Complete, a `warning` row per descendant still In Progress (ADR 0037 §3). Returns the `ImpactPlan`. |
-| `apply_update(entity, proposed, user=None, *, complete=None)` | Re-runs `plan_update` as a server-side guard, refuses when `can_apply` is false, validates, then in one transaction saves `EntityVersion.metadata`, sets `Entity.name` when `metadata['name']` changed, runs the post-apply hook and, when `complete` is not `None`, sets (`True`) or clears (`False`) the Complete mark (`Entity.completed_at`/`completed_by`). `complete` raises `ValueError` for a kind with no stored mark (a task). The save records `EntityVersion.updated_at` and, for an authenticated `user`, `EntityVersion.updated_by`; the update form passes `request.user`, and a refused apply writes neither. Returns an object with `ok`, `plan` and `errors`. |
+| `plan_changes(entity, changes, proposed=None, stage=..., ctx=None)` | Plans a partial change dict: runs `ImpactAnalyzer` with the entity's stage (ADR 0037 §4, derived unless `stage` is given), then appends the rows of the field-rules engine (`evaluate`, ADR 0038), which read the whole `proposed` metadata (default: the stored metadata with `changes` laid over it). A `conflict` row from the engine makes the plan unappliable (`can_apply` false). It takes a patch, so an omitted key means unchanged and a value equal to the stored one is not a change. |
+| `plan_update(entity, proposed, complete=None, stage=..., ctx=None)` | Derives the entity's stage once (unless `stage` is given), computes the changed keys against the current version and calls `plan_changes` with the full proposal, so a stored key the proposal omits counts as a change. `complete` (`True` mark, `False` reopen, `None` leave) adds a `Stage` row to the change summary and, when marking Complete, a `warning` row per descendant still In Progress (ADR 0037 §3). Returns the `ImpactPlan`. |
+| `apply_update(entity, proposed, user=None, *, complete=None, confirm_warnings=False)` | Re-runs `plan_update` as a server-side guard and refuses with reason `conflict` when `can_apply` is false, then validates (reason `invalid`), then refuses with reason `unconfirmed` when the plan has a warning (`needs_confirm`) and `confirm_warnings` is false; in each refusal nothing is written. Otherwise, in one transaction, it saves `EntityVersion.metadata`, sets `Entity.name` when `metadata['name']` changed, runs the post-apply hook and, when `complete` is not `None`, sets (`True`) or clears (`False`) the Complete mark (`Entity.completed_at`/`completed_by`). `complete` raises `ValueError` for a kind with no stored mark (a task). The save records `EntityVersion.updated_at` and, for an authenticated `user`, `EntityVersion.updated_by`; the update form passes `request.user`, and a refused apply writes neither. Returns an object with `ok`, `plan`, `errors` and `reason`. |
 | `metadata_fingerprint(metadata)` / `form_fingerprint(entity)` | `metadata_fingerprint` is the SHA-256 of canonical JSON. `form_fingerprint` is what the update form's stale-form check compares: the plain metadata fingerprint when the entity is not marked Complete (and for every task), and a fingerprint that also includes the mark when it is marked. |
 
 Two `{kind: function}` maps beside `VALIDATOR_MAP` hold kind-specific rules that do not fit a schema. `EXTRA_VALIDATORS`
@@ -174,21 +174,28 @@ hierarchy and imports nothing from `pipes/catalog/`:
    run, model, model run and dataset only), calls `validate_metadata` and `plan_update(..., complete=...)`. Validation
    errors re-render the form with the attempted values. A review whose change summary is empty stays on the edit page
    with the message "No changes to apply." Otherwise the page renders in review mode: the change summary (from → to,
-   with a `Stage` row when the mark changes), the affected entities (warnings and conflicts, as in ADR 0015 and ADR
-   0037), **Back to edit** and **Apply**. **Apply** is disabled when `can_apply` is false.
+   with a `Stage` row when the mark changes), the impacts (`info`, `warning` and `conflict` rows ordered conflict,
+   warning, info, each with a coloured severity badge, ADR 0015 and ADR 0038 §6), **Back to edit** and **Apply**.
+   **Apply** is disabled when `can_apply` is false. When the plan has a warning and no conflict (`needs_confirm`), the
+   page shows the checkbox "I have reviewed these impacts" (`confirm_warnings`) and **Apply** (the page's button and the
+   modal's) stays disabled until it is ticked.
 3. The review page carries the reviewed metadata as a hidden `proposed_json` field and the stage choice as a hidden
    `proposed_stage` field (`complete` or `open`, present only for a kind that has the checkbox; any other value is
    refused with the "proposed changes could not be read" error), and the form fields are not rendered again. **Back to edit** (`action=edit`) re-renders the form from that `proposed_json`; a value that is
    not a JSON object re-renders the form with an error.
 4. `POST action=apply` reads `proposed_json` and `proposed_stage` and calls `apply_update` with exactly that dict and
-   `complete=`, then redirects to the
-   entity's detail page with a success message. A `conflict` refusal re-renders the review, a validation failure
+   `complete=` and `confirm_warnings=` (the posted `confirm_warnings` checkbox), then redirects to the
+   entity's detail page with a success message. A `conflict` refusal re-renders the review, an `unconfirmed` refusal
+   re-renders the review with "Tick “I have reviewed these impacts” to apply.", a validation failure
    re-renders the form with the errors.
 
 **Stage control.** The edit page of a kind with a stored mark ends with a Stage fieldset: the current stage and a "Mark
-as Complete" checkbox whose help text names the fields that stay editable while Complete. The checkbox is checked when
-the entity is marked. The lock reads the stage the entity has before the submit, so reopening an entity and editing its
-locked fields takes two applies. A task shows no stage control; its stage follows `status` (ADR 0037).
+as Complete" checkbox whose help text names the fields that stay editable while Complete (`complete_editable_labels`, ADR 0038 §3). The
+checkbox is checked when the entity is marked. The field rules read the stage the entity has before the submit, so
+reopening an entity and editing its locked fields takes two applies. A task shows no stage control; its stage follows
+`status` (ADR 0037), and the update page of a task whose stored status is `SUCCESS` shows a static note that the task is
+Complete. A model run's `version`, `config` and `env_deps` are rendered read only (`LOCKED_FORM_FIELDS` in
+`entity_form.py`, ADR 0038 §4).
 
 **Stale-form protection.** Every form on the page carries a hidden fingerprint of what the form shows
 (`form_fingerprint`: the current `EntityVersion.metadata` fingerprint, which also includes the Complete mark when the
@@ -234,9 +241,12 @@ field validation runs on the dict read from the form, which can still carry a st
 
 ### 8. Impact rules
 
-Update policies decide what is a `warning`; the policies emit warnings only (ADR 0015 §7, ADR 0037 §4): a change that
-leaves existing runs outside the new project dates is reported as a warning and can be applied. A `conflict` comes from
-the Complete lock in `plan_changes` (ADR 0037 §4). Config intake, which validates a whole document, rejects the same data; the update path follows ADR 0015.
+What a change means is decided by ADR 0038: a field's type (Structural, Key Non-structural, Non-structural), the entity's
+stage and the kind's named exceptions give `info`, `warning` or `conflict` rows (`pipes/family/contrib/default/policies/field_rules/`,
+`evaluate`), the date rule (`pipes/family/common/date_range.py`) gives the date rows, and the kind policies add the graph
+rules (ADR 0015 §7). A `warning` is applied only after the user confirms it (§4); a `conflict` blocks the apply. A change
+that leaves existing runs outside the new project dates is reported by the date rule (ADR 0038 §5). Config intake, which
+validates a whole document, rejects the same data; the update path follows ADR 0015.
 
 ### 9. Persistence
 
@@ -272,7 +282,7 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
 - Adding a kind is a bounded task: a validator-map entry, a view subclass, a route, an Actions entry, and tests.
 - A kind whose collaborators are bound on the project (not on the entity itself) is authorised through its owning
   projects, so the form and the pipeline panel's Edit button grant the same people access.
-- A change to a locked field of a Complete entity produces a `conflict` row, which disables Apply on the form (ADR 0037).
+- A change to a locked field of a Complete entity produces a `conflict` row, which disables Apply on the form (ADR 0037, ADR 0038); a plan with a `warning` row is applied only after the user ticks the confirm checkbox.
 
 ---
 
@@ -284,6 +294,7 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
 - ADR 0009, ADR 0010 — Pipeline viewers
 - ADR 0011 — Family context
 - ADR 0015 — Entity attribute update with impact plan
+- ADR 0038 — Update policies: field types, stage rules and impact severity
 - ADR 0031 — Pipeline node panel: structured view and embedded update drawer
 - ADR 0032, ADR 0033, ADR 0034, ADR 0035, ADR 0036 — Team, model, model run, dataset and task pages
 - ADR 0016, ADR 0029 — Catalog schema-driven metadata form (the pattern this ADR follows)

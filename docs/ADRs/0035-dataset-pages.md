@@ -26,8 +26,9 @@ off a model (`model -[performs]-> model_run`) and a model off a project run (`pr
 
 The schema has no `version_status` field; it appears only in the schema's docstring. `DatasetValidator`
 (`pipes/family/contrib/default/validators/DatasetValidator.py`) validates the schema only. `DatasetUpdatePolicy` is
-registered for `dataset` in `KIND_POLICY_MAP` and adds no rule beyond the base policy. The IFAC family inherits Default's
-schema, validator and policy.
+registered for `dataset` in `KIND_POLICY_MAP` and warns the tasks of the model run that list a renamed dataset; the
+dataset's own rows come from the field rules of ADR 0038. The IFAC family inherits Default's schema, validator and
+policy.
 
 The dataset detail page (`project_dataset_detail`, `ProjectDatasetDetailView`) resolves its entities by a chain of
 lookups: the project run and the model in `downstream(project)`, the model run through the model's `performs`
@@ -101,8 +102,7 @@ ADR 0030 §3:
 so an update that removes one of them is refused with the schema's message. `DatasetSchema.name` has no minimum
 length, so the name rule of ADR 0033 §10 is what refuses a blank name (and keeps `Entity.name` equal to the metadata
 name); a blank `version` is accepted. The schema's required keys and that rule are the only rules: `DatasetValidator`
-adds none. The edit, review and apply flow, the impact review (`DatasetUpdatePolicy`, which
-reports nothing), the stale-form protection and the embed mode are those of ADR 0030 §4 and ADR 0031 §4.
+adds none. The edit, review and apply flow, the impact review (ADR 0038), the stale-form protection and the embed mode are those of ADR 0030 §4 and ADR 0031 §4.
 The update page validates dataset edits with `DatasetValidator`, and `GET /api/entity/<pk>/fields/` serves the
 dataset's field tree. A rename updates the entity name and leaves every
 relationship, including the `produced` edge from the model run and the `used` edges to tasks, in place, because
@@ -126,9 +126,12 @@ Bootstrap modal and POSTs to `project_dataset_delete`. Viewers and Contributors 
 
 **Stage** (ADR 0037): the detail page title carries the dataset's stage badge, and the dataset list has a Stage column. A
 dataset is In Progress until it is marked Complete (it records produced data, so it is never Planning), and the update
-form carries the "Mark as Complete" checkbox. While it is Complete every field except `description` and `display_name`
-is locked. While it is In Progress, renaming it warns each task of the same model run that lists the old name in
-`input_datasets` or `output_datasets`.
+form carries the "Mark as Complete" checkbox. While it is Complete the Key Non-structural and Structural fields are locked, except `name` (the
+Non-structural fields such as `description`, `display_name` and `location` stay editable). `hash_value` is the signal
+that the data changed: it gives a `warning` while no task under the dataset has started and a `conflict` once a task is
+In Progress or Complete or the dataset is Complete, compared exactly (a whitespace-only edit is a change), and its message
+names creating a new dataset version (ADR 0038 §4). While it is In Progress, renaming it warns each task of the same model
+run that lists the old name in `input_datasets` or `output_datasets`.
 
 ### 4. Delete
 
@@ -197,6 +200,7 @@ No migration. Dataset metadata stays JSON on the current `EntityVersion`, and an
 - ADR 0003 — User authorization (Editor to edit, Admin to delete)
 - ADR 0007 — Default family kinds and hierarchy (the `dataset` kind and its `produced` and `used` relationships)
 - ADR 0030 — Entity update (the form flow, shared module, validator map and policies dataset joins)
+- ADR 0038 — Update policies (the field types, stage rules and impact severities of the dataset)
 - ADR 0031 — Pipeline node panel: structured view and embedded update drawer (served kinds, drawer, embed mode)
 - ADR 0033 — Model pages (the series-wide short routes, display component, post-apply hooks and no-create-form rule)
 - ADR 0034 — Model run pages (the model run a dataset belongs to, and the ancestry rule it shares)

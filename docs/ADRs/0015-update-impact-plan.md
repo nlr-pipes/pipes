@@ -18,19 +18,22 @@ The solution must:
 2. Before writing to the DB, walk the **full** upstream and downstream DAG to identify all
    entities whose attributes conflict with or are warned by the proposed change
 3. Present an impact plan for the user to review on the review step of the update page — surfacing only entities with
-   something to say (`warning` or `conflict`)
-4. Apply the change to `EntityVersion.metadata` in place only when the user confirms and
-   there are no blocking conflicts
+   something to say (`info`, `warning` or `conflict`)
+4. Apply the change to `EntityVersion.metadata` in place only when there is no blocking conflict and, when the plan has
+   a warning, the user has confirmed it
 
 Decisions:
 - **UX:** the server-rendered update page of ADR 0030 (edit, review, apply); the pipeline panel opens it in a drawer (ADR 0031)
 - **Scope:** one entity at a time
 - **Versioning:** mutate `EntityVersion.metadata` in place (versioning ADR is future work)
 - **Impact depth:** full upstream + downstream DAG walk
-- **Impact display:** only `warning` and `conflict` rows surfaced; unaffected entities omitted
-- **Conflict severity:** all policy rows are `warning`; `conflict` comes from the Complete lock of ADR 0037, added by
-  `plan_changes` in `pipes/domain/helpers/entity_update.py`, not by a policy
-- **Directional rule:** shrinking a date window flags children; expanding never does
+- **Impact display:** `info`, `warning` and `conflict` rows surfaced; unaffected entities omitted
+- **Severities** (ADR 0038 §6): `info` is shown only, `warning` needs the user's confirmation (`confirm_warnings`),
+  `conflict` blocks the apply. The rows of the entity's own changed fields come from the field-rules engine
+  (`evaluate`, ADR 0038 §8), which `plan_changes` in `pipes/domain/helpers/entity_update.py` runs after the policies; the
+  policies add the rows that need another entity
+- **Directional rule:** narrowing a date range flags the descendants that fall outside it; extending gives one `info` row
+  (ADR 0038 §5)
 - **Policy location:** `pipes/family/contrib/<family>/policies/` — mirrors validator structure
 
 ---
@@ -41,7 +44,9 @@ Decisions:
 
 The impact plan appears on the review step of the update page (`entity-update.html`, `partials/entity-update-body.html`,
 ADR 0030 §4): a table of the changed fields, then one row per affected entity (name, kind, field, current value,
-`warning` amber or `conflict` red, message). Apply is disabled and a notice is shown while any row is a `conflict`.
+severity badge, message), ordered `conflict`, `warning`, `info`. Apply is disabled and a notice is shown while any row is
+a `conflict`; while a row is a `warning` and none is a `conflict`, Apply stays disabled until the user ticks "I have
+reviewed these impacts" (ADR 0038 §6).
 The pipeline panel (ADR 0031) shows no plan itself: its Edit button opens the same page in a drawer, so the plan appears
 there. No other surface plans or applies a change.
 
@@ -65,10 +70,10 @@ pipes/domain/impact.py
     ImpactPlan             dataclass
 
 pipes/family/common/policies.py
-    BaseUpdatePolicy       concrete base — default no-op implementations; `stage`, `in_progress`, `current_metadata`
+    BaseUpdatePolicy       concrete base — default no-op implementations; `stage`, `in_progress`
 
 pipes/family/common/date_range.py
-    range_impacts          shared scheduled-date comparison for the project, project run and model policies
+    date_impacts           the date rule of ADR 0038 §5, called by the field-rules engine
 
 pipes/family/contrib/default/policies/
     __init__.py
@@ -79,6 +84,10 @@ pipes/family/contrib/default/policies/
     ModelRunUpdatePolicy.py
     DatasetUpdatePolicy.py
     TaskUpdatePolicy.py
+    TeamUpdatePolicy.py
+    field_rules/               field types, named exceptions and the `evaluate` engine (ADR 0038)
+        __init__.py            FieldType, Context, evaluate, complete_editable
+        project.py project_run.py model.py model_run.py dataset.py task.py
 
 pipes/family/utils.py
     get_update_policy_class(family)    new helper, same pattern as get_validator_class()
@@ -110,7 +119,7 @@ class FieldUpdatePolicy(Protocol):
     ) -> list[ImpactRow]:
         """
         Called when `entity` is being changed and `child` is a downstream entity.
-        Return rows only for warnings or conflicts. Empty list = child unaffected.
+        Return rows only for what the change affects. Empty list = child unaffected.
         """
         ...
 
@@ -123,18 +132,18 @@ class FieldUpdatePolicy(Protocol):
     ) -> list[ImpactRow]:
         """
         Called when `parent` is being changed and `entity` is an upstream entity.
-        Return rows only for warnings or conflicts. Empty list = entity unaffected.
+        Return rows only for what the change affects. Empty list = entity unaffected.
         """
         ...
 ```
 
 `BaseUpdatePolicy` in `pipes/family/common/policies.py` implements both methods as no-ops
 returning `[]`. It also carries the changed entity's `stage` (`planning`, `in_progress` or `complete`, ADR 0037), which
-`ImpactAnalyzer` sets on the policy before calling it; `in_progress` is true only in the In Progress stage. A policy rule
-fires only when the field it watches changed and only while the entity is In Progress, so an entity in Planning gets no
-stage-based rows. Per-kind policies override only the methods relevant to their kind:
+`ImpactAnalyzer` sets on the policy before calling it; `in_progress` is true only in the In Progress stage. A graph rule
+of a kind policy fires only when the field it watches changed and only while the entity is In Progress. Per-kind policies override only the methods relevant to their kind:
 - Leaf nodes (e.g. `TaskUpdatePolicy`) only need `check_as_downstream`
-- Root nodes (e.g. `ProjectUpdatePolicy` in default family) only need `check_as_upstream`
+- A kind with no graph rule (`ProjectUpdatePolicy`, `ProjectRunUpdatePolicy`, `ModelRunUpdatePolicy`) overrides neither;
+  its rows come from the field-rules engine (ADR 0038)
 
 ---
 
@@ -150,6 +159,7 @@ KIND_POLICY_MAP = {
     'model_run':   ModelRunUpdatePolicy,
     'dataset':     DatasetUpdatePolicy,
     'task':        TaskUpdatePolicy,
+    'team':        TeamUpdatePolicy,
 }
 
 class DefaultUpdatePolicy:
@@ -203,6 +213,8 @@ class ImpactAnalyzer:
                 )
             )
 
+        for row in rows:
+            check_impact_level(row.impact)   # ValueError for a severity outside info/warning/conflict
         can_apply = not any(r.impact == 'conflict' for r in rows)
         return ImpactPlan(
             entity=self.entity,
@@ -222,30 +234,33 @@ class ImpactAnalyzer:
 
 ---
 
-### 7. Date Containment — Phase 1 Policy Implementation
+### 7. Date containment and field rules
 
-The date comparison is shared by the date policies in `pipes/family/common/date_range.py`
-(`range_impacts`, `changed_dates`). The logic lives in:
-- `ProjectUpdatePolicy.check_as_upstream` — checks children against proposed project range
-- `ProjectRunUpdatePolicy.check_as_upstream` — checks children against proposed run range
-- `ProjectRunUpdatePolicy.check_as_downstream` — checks run dates against parent project range
-- `ModelUpdatePolicy.check_as_upstream` / `check_as_downstream` — checks the descendants that carry dates (tasks; a model
-  run has no dates) and the ancestors against the proposed model range
+The rows of the entity's own changed fields come from the field-rules engine in
+`pipes/family/contrib/default/policies/field_rules/` (ADR 0038): each field has a type (Structural, Key Non-structural,
+Non-structural), and the type, the entity's stage and the kind's named exceptions decide the row. The date rows for a
+project, project run, model and task come from one module, `pipes/family/common/date_range.py` (`date_impacts`, ADR 0038
+§5), which the engine calls; no policy compares dates itself. The kind policies keep only the rules that need another
+entity:
 
-A date row is produced only for a date (`scheduled_start` or `scheduled_end`) that the proposed metadata changes, and only
-while the changed entity is In Progress (ADR 0037 §4), so editing another field never repeats an old clash and a project
-or run with no model run shows no date warnings. `ModelUpdatePolicy` also warns the project run whose `topology` names a
-renamed model. `DatasetUpdatePolicy` warns the tasks of the same model run that list a renamed dataset, and
-`TaskUpdatePolicy` warns for a dataset name newly listed in `input_datasets` or `output_datasets` that the task's model
-run does not produce. `ModelRunUpdatePolicy` has no rule.
+- `ModelUpdatePolicy` warns the project run whose `topology` names a renamed model;
+- `DatasetUpdatePolicy` warns the tasks of the same model run that list a renamed dataset;
+- `TaskUpdatePolicy` warns for a dataset name newly listed in `input_datasets` or `output_datasets` that the task's model
+  run does not produce;
+- `TeamUpdatePolicy` warns the models that name a renamed team as their `modeling_team`.
 
-**Directional shrink rule:**
-- `scheduled_start` increasing (later) AND child start < new start → `warning`
-- `scheduled_end` decreasing (earlier) AND child end > new end → `warning`
-- Expanding in any direction → no row emitted
+These graph rules fire only while the changed entity is In Progress (ADR 0037 §4), except the team rule. A date row is
+produced only for a date (`scheduled_start` or `scheduled_end`) that the proposed metadata changes.
 
-**Every policy row is a `warning`, never `conflict`.** A `conflict` row comes from the Complete lock (ADR 0037 §4): a
-change to a field outside the kind's editable-when-complete list of an entity that is Complete.
+**Directional rule** (ADR 0038 §5):
+- Narrowing (end earlier, start later): a descendant that falls outside the new range gets a row by its stage; a
+  descendant that still fits gets none.
+- Extending in any direction: one `info` row on the entity, no row per descendant.
+- A date outside an ancestor's range: a row on the entity (Planning `info`, In Progress `warning`).
+
+**Severities.** A policy row is a `warning` (graph rules). A `conflict` comes from the engine: a Complete entity's locked
+field, a date that a started descendant cannot follow, a fixed field. `info` rows record a change that needs no step
+(ADR 0038 §6).
 
 ---
 
@@ -260,7 +275,7 @@ class ImpactRow:
     direction:     Literal['upstream', 'downstream']
     field:         str | None
     current_value: Any
-    impact:        Literal['warning', 'conflict']
+    impact:        Literal['info', 'warning', 'conflict']
     message:       str
 
 @dataclass
@@ -270,11 +285,14 @@ class ImpactPlan:
     impacts:        list[ImpactRow]
     can_apply:      bool
 
+    @property
+    def needs_confirm(self) -> bool: ...   # any row is a warning
+
     def to_dict(self) -> dict: ...
 ```
 
-`ImpactRow.impact` is `'warning' | 'conflict'` only — rows are created only when there is
-something to say. Unaffected entities are not included in the response at all.
+`ImpactRow.impact` is `'info' | 'warning' | 'conflict'` (`IMPACT_LEVELS`; another value raises `ValueError`) — rows are
+created only when there is something to say. Unaffected entities are not included in the response at all.
 
 ---
 
@@ -284,20 +302,23 @@ something to say. Unaffected entities are not included in the response at all.
 (`EntityUpdateBaseView`) calls it, and no REST endpoint does.
 
 - `plan_changes(entity, changes, ...)` plans a **partial** dict (only the changed fields; an omitted key means
-  unchanged) with `ImpactAnalyzer` and adds the Complete lock of ADR 0037 as `conflict` rows.
-- `plan_update(entity, proposed, ...)` plans the **full** proposed metadata (an omitted stored key counts as removed, so
-  the Complete lock can flag it).
-- `apply_update(entity, proposed, user, complete=None)` strips UI keys, applies the kind's normaliser, then:
-  1. Runs `plan_update` and refuses with reason `conflict` when `can_apply` is false (includes the Complete lock of
-     ADR 0037); nothing is written
+  unchanged) with `ImpactAnalyzer`, then appends the rows of the field-rules engine (`evaluate`, ADR 0038), which read the
+  whole proposed metadata; a `conflict` row from the engine makes the plan unappliable.
+- `plan_update(entity, proposed, ...)` plans the **full** proposed metadata (an omitted stored key counts as changed, so
+  the engine sees it).
+- `apply_update(entity, proposed, user, complete=None, confirm_warnings=False)` strips UI keys, applies the kind's
+  normaliser, then:
+  1. Runs `plan_update` and refuses with reason `conflict` when `can_apply` is false; nothing is written
   2. Validates the full proposed metadata with the kind's validator (`VALIDATOR_MAP`; a kind without an entry keeps the
      schema-only check) and refuses with reason `invalid` on failure; nothing is written
-  3. In one transaction, writes `EntityVersion.metadata` in place (`updated_by`, `updated_at` recorded), syncs
+  3. Refuses with reason `unconfirmed` when the plan has a warning (`needs_confirm`) and `confirm_warnings` is false;
+     nothing is written
+  4. In one transaction, writes `EntityVersion.metadata` in place (`updated_by`, `updated_at` recorded), syncs
      `Entity.name`, runs the kind's `POST_APPLY_HOOKS` entry (ADR 0030 §2) and applies the optional Complete mark or
      reopen
 
 `ImpactPlan.to_dict()` is the review step's plan payload: `entity_id`, `entity_kind`, `entity_name`, `change_summary`
-(`[{"field", "from", "to"}]`), `impacts` (the `ImpactRow` fields) and `can_apply`. Zero `impacts` rows means nothing to
+(`[{"field", "from", "to"}]`), `impacts` (the `ImpactRow` fields), `can_apply` and `needs_confirm`. Zero `impacts` rows means nothing to
 warn about. Editor (`min_level=3`) on the entity or on a project that owns it is required (`user_can_update`).
 
 ---
@@ -308,9 +329,9 @@ The plan is computed by these modules; no Django models or migrations are involv
 
 | File | Role |
 |---|---|
-| `pipes/domain/impact.py` | `FieldUpdatePolicy` Protocol, `ImpactAnalyzer` (with `stage`), `ImpactRow`, `ImpactPlan` |
+| `pipes/domain/impact.py` | `FieldUpdatePolicy` Protocol, `ImpactAnalyzer` (with `stage`), `ImpactRow`, `ImpactPlan` (`needs_confirm`), `IMPACT_LEVELS` |
 | `pipes/family/common/policies.py` | `BaseUpdatePolicy` (`stage`, `in_progress`) |
-| `pipes/family/common/date_range.py` | shared scheduled-date comparison |
+| `pipes/family/common/date_range.py` | the date rule (`date_impacts`, ADR 0038 §5) |
 | `pipes/family/contrib/default/policies/__init__.py` | Per-kind policy |
 | `pipes/family/contrib/default/policies/DefaultUpdatePolicy.py` | Orchestrator |
 | `pipes/family/contrib/default/policies/ProjectUpdatePolicy.py` | Per-kind policy |
@@ -319,8 +340,10 @@ The plan is computed by these modules; no Django models or migrations are involv
 | `pipes/family/contrib/default/policies/ModelRunUpdatePolicy.py` | Per-kind policy |
 | `pipes/family/contrib/default/policies/DatasetUpdatePolicy.py` | Per-kind policy |
 | `pipes/family/contrib/default/policies/TaskUpdatePolicy.py` | Per-kind policy |
+| `pipes/family/contrib/default/policies/TeamUpdatePolicy.py` | Per-kind policy |
+| `pipes/family/contrib/default/policies/field_rules/` | Field types, named exceptions and `evaluate` (ADR 0038) |
 | `pipes/family/utils.py` | `get_update_policy_class(family)` |
-| `pipes/domain/helpers/entity_update.py` | `plan_changes`, `plan_update`, `apply_update`, `validate_metadata`, `VALIDATOR_MAP`, `POST_APPLY_HOOKS`, `strip_ui_keys` |
+| `pipes/domain/helpers/entity_update.py` | `plan_changes`, `plan_update`, `apply_update` (`confirm_warnings`), `validate_metadata`, `VALIDATOR_MAP`, `POST_APPLY_HOOKS`, `strip_ui_keys` |
 
 ---
 
@@ -331,9 +354,8 @@ The plan is computed by these modules; no Django models or migrations are involv
 - [x] `DefaultUpdatePolicy` orchestrator + per-kind policy classes
 - [x] `get_update_policy_class()` in `pipes/family/utils.py`
 - [x] `ImpactAnalyzer` + `ImpactRow` + `ImpactPlan`
-- [x] Date containment logic (shrink → `warning`) in `ProjectUpdatePolicy` and
-      `ProjectRunUpdatePolicy` (and model/model_run equivalents)
-- [x] `conflict` severity through the Complete lock (ADR 0037)
+- [x] Date containment logic in the shared date rule (`date_range.py`), called by the field-rules engine
+- [x] `info`, `warning` and `conflict` severities and the confirm step (ADR 0038)
 - [x] Impact rows on the review step of the update page (ADR 0030)
 
 **Deferred:**
@@ -360,5 +382,5 @@ The plan is computed by these modules; no Django models or migrations are involv
   accepts the same input and reports the same impacts.
 - Editor role (`min_level=3`) required to review and apply — consistent with config
   submission RBAC (ADR 0005).
-- Date containment lives in per-kind policy methods (`ProjectUpdatePolicy`, `ProjectRunUpdatePolicy` and the model and
-  model run equivalents), not in a separate workflow class.
+- Date containment lives in the shared date rule (`date_range.py`), not in per-kind policy methods or a separate workflow
+  class; the engine of ADR 0038 calls it.

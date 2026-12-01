@@ -25,7 +25,8 @@ off a model (`model -[performs]-> model_run`) and a model off a project run (`pr
 - Dicts: `input_parameters` and `output_values`.
 
 `TaskValidator` (`pipes/family/contrib/default/validators/TaskValidator.py`) validates the schema only. `TaskUpdatePolicy`
-is registered for `task` in `KIND_POLICY_MAP` and adds no rule beyond the base policy. The IFAC family inherits Default's
+is registered for `task` in `KIND_POLICY_MAP` and warns for a dataset name newly listed that the task's model run does not
+produce; the task's own rows come from the field rules of ADR 0038. The IFAC family inherits Default's
 schema, validator and policy.
 
 The task detail page (`project_task_detail`, `ProjectTaskDetailView`) resolves the task as
@@ -90,7 +91,7 @@ The `name` and `label` keys must be present, and `status` must be one of the fou
 lacks either key or posts another status is refused with the schema's message. `label` is a plain `str`, so an empty label
 is accepted, while a blank `name` is refused by the name rule of ADR 0033 §10 (`TaskSchema.name` has no minimum length).
 The schema's required keys and that rule are the only rules: `TaskValidator` adds none and the name is not checked for
-uniqueness. The edit, review and apply flow, the impact review (`TaskUpdatePolicy`, which reports nothing), the
+uniqueness. The edit, review and apply flow, the impact review (ADR 0038), the
 stale-form protection and the embed mode are those of ADR 0030 §4 and ADR 0031 §4.
 The update page validates task edits with `TaskValidator`, and `GET /api/entity/<pk>/fields/` serves the
 task's field tree. A rename updates the entity name and leaves the `used`
@@ -137,10 +138,13 @@ both items follow the Editor rule of the existing delete. Viewers and Contributo
 
 **Stage** (ADR 0037): the detail page title carries the task's stage badge, and the task list has a Stage column. A task
 has no stored mark and no "Mark as Complete" checkbox: its stage follows `status` (`PENDING` Planning, `RUNNING` and
-`FAILURE` In Progress, `SUCCESS` Complete). While the task is Complete every field except `description`, `notes` and
-`status` is locked, and reopening it means changing `status` away from `SUCCESS`; that change and edits to the other
-fields are two applies. While the task is In Progress, a dataset name newly listed in `input_datasets` or
-`output_datasets` that its model run does not produce gives a warning.
+`FAILURE` In Progress, `SUCCESS` Complete). While the task is Complete the Key Non-structural and Structural fields are locked, except `status`
+(the Non-structural `name`, `description`, `label`, `notes` and `logs` stay editable), and reopening it means changing
+`status` away from `SUCCESS`, which gives a `warning` that lists the model run and dataset; that change and edits to the
+other fields are two applies. The update page of a Complete task carries a static note saying so and no Stage
+fieldset. `completion_date` has no range rule (`info` until Complete, then `conflict`) and the task dates follow the date
+rule. While the task is In Progress, a dataset name newly listed in `input_datasets` or `output_datasets` that its model
+run does not produce gives one warning per name (ADR 0038 §4, §5).
 
 ### 5. Delete
 
@@ -221,6 +225,7 @@ No migration. Task metadata stays JSON on the current `EntityVersion`, and an up
 - ADR 0003 — User authorization (Editor to edit and to delete a task)
 - ADR 0007 — Default family kinds and hierarchy (the `task` kind and its `used` relationship)
 - ADR 0030 — Entity update (the form flow, shared module, validator map and policies task joins)
+- ADR 0038 — Update policies (the field types, stage rules and impact severities of the task)
 - ADR 0031 — Pipeline node panel: structured view and embedded update drawer (served kinds, drawer, embed mode)
 - ADR 0033 — Model pages (the series-wide short routes, display component, post-apply hooks and no-create-form rule)
 - ADR 0034 — Model run pages (the model run a task's dataset belongs to)
