@@ -4,6 +4,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
+from django.contrib.staticfiles import finders
 from django.core.management import call_command
 from django.http import Http404
 from django.test import RequestFactory, TestCase
@@ -106,6 +107,13 @@ class EmbedGetTest(EmbedTestBase):
             self.assertIn(EMBED_INPUT, body)
             self.assertIn('position: sticky', body)
             self.assertTrue(response.context['embed'])
+
+    def test_embed_page_loads_the_stylesheet_with_the_square_corner_rule(self):
+        with open(finders.find('css/base.css')) as stylesheet:
+            self.assertIn('border-radius: 0 !important', stylesheet.read())
+        for kind, url, entity, meta, schema in self.each_kind():
+            body = self.client.get(url + '?embed=1').content.decode()
+            self.assertRegex(body, r'<link[^>]*href="[^"]*/css/base\.css[^"]*"')
 
     def test_embed_get_does_not_print_a_group_label_twice(self):
         for kind, url, entity, meta, schema in self.each_kind():
