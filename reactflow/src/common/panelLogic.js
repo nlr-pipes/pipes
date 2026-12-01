@@ -104,10 +104,28 @@ export function linkTarget(text) {
   return URL_VALUE.test(trimmed) ? trimmed : '';
 }
 
+// Readable text for a value a scalar field cannot hold (mirrors Python's `entity_view._text`):
+// lists join their items with ', ', dictionaries read `key: value, ...`, booleans read Yes/No.
+function oddValueText(value) {
+  if (value === null || value === undefined) return 'None';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (Array.isArray(value)) return value.map(oddValueText).join(', ');
+  if (typeof value === 'object') {
+    return Object.keys(value)
+      .map((key) => `${key}: ${oddValueText(value[key])}`)
+      .join(', ');
+  }
+  return String(value);
+}
+
 export function formatScalar(field) {
   if (!field || isEmpty(field.value)) return EMPTY;
   const { widget, value, display } = field;
   if (widget === 'checkbox') return value ? 'Yes' : 'No';
+  // Not what the schema allows: show it readably, not as the descriptor's Python repr.
+  if (typeof value === 'boolean' || (typeof value === 'object' && value !== null)) {
+    return oddValueText(value);
+  }
   if (widget === 'date') return typeof value === 'string' ? dateText(value) : String(value);
   return isEmpty(display) ? String(value) : String(display);
 }

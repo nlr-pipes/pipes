@@ -268,6 +268,24 @@ test('formatScalar', () => {
   assert.equal(formatScalar({ widget: 'text', value: 'raw', display: 'shown' }), 'shown');
 });
 
+test('formatScalar reads a list, dictionary or boolean in a scalar field like the detail page', () => {
+  // `display` carries the descriptor's Python repr, which the panel never shows.
+  const odd = (widget, value, display) => formatScalar(f('a', 'A', widget, value, { display }));
+  assert.equal(odd('text', ['a', 'b'], "['a', 'b']"), 'a, b');
+  assert.equal(odd('text', { k: 1, j: 'x' }, "{'k': 1, 'j': 'x'}"), 'k: 1, j: x');
+  assert.equal(odd('text', true, 'True'), 'Yes');
+  assert.equal(odd('text', false, 'False'), 'No');
+  assert.equal(odd('textarea', ['a', ['b', 'c']], "['a', ['b', 'c']]"), 'a, b, c');
+  assert.equal(odd('text', { k: [1, 2], n: { x: true } }, 'repr'), 'k: 1, 2, n: x: Yes');
+  assert.equal(odd('number', [1, 2.5], '[1, 2.5]'), '1, 2.5');
+  assert.equal(odd('date', ['2025-01-15'], "['2025-01-15']"), '2025-01-15');
+  assert.equal(odd('select', ['x'], "['x']"), 'x');
+  assert.equal(odd('text', [], '[]'), '');
+  assert.equal(odd('text', [null, 'a'], "[None, 'a']"), 'None, a');
+  assert.equal(odd('checkbox', ['a'], ''), 'Yes');
+  assert.equal(odd('text', 'plain', 'plain'), 'plain');
+});
+
 test('formatScalar shows a midnight timestamp as the date and any other date text whole', () => {
   const date = (value) => formatScalar(f('a', 'A', 'date', value, { display: '' }));
   assert.equal(date('2025-01-15T00:00:00Z'), '2025-01-15');
