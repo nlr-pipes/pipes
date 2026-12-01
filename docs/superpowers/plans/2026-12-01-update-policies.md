@@ -22,21 +22,21 @@
 - The generic Complete lock of ADR 0037 (`COMPLETE_EDITABLE`, `complete_lock_rows`) is replaced by the engine in Task 2; the task `status` reopen path and the stage-only change stay allowed.
 - Helpers live in `helpers/` (policies in the family `policies/` package); one view class per file; confirmations are centered modals; square corners (badges excepted); no catalog imports in project/domain code; no change-history wording in docs (CLAUDE.md §5).
 - The clock for the milestone rule is a parameter (`today: date`), never read inside the rule.
-- Bundles: rebuild only in the last task that changes `reactflow/src` (`docker compose exec webpack npm run build`, restore `static/bundles/reactflow.js`, commit only `projectPipeline.js` and `projectRunPipeline.js`; the dev watcher rewrites bundles, never `git add` them elsewhere).
+- Bundles: this series changes no `reactflow/src` file after the pre-task cleanup, so no bundle is rebuilt; the dev watcher rewrites `static/bundles`, so never `git add` bundles.
 - Tests: `docker compose exec -e POSTGRES_DB=<unique> app python manage.py test <paths> --settings pipes.settings.local --noinput`; JS `docker compose exec webpack npm test`. Known unrelated failure: `test_overview_admin_gets_descendants_by_kind`.
 
 ## Review Focus
 
 - Every row of each ADR §3/§4 table has a test; a row must fire only when its field changed and only at the stages the table names.
-- Existing ADR 0037 policy warnings (team rename, model rename, dataset rename, task dataset lists) now need the confirm tick; `ImpactApplyAPI` callers without `confirm_warnings` get 409 `reason='unconfirmed'`, never a silent apply.
+- Existing ADR 0037 policy warnings (team rename, model rename, dataset rename, task dataset lists) now need the confirm tick; `apply_update` without `confirm_warnings` returns `reason='unconfirmed'` and writes nothing, never a silent apply.
 - A Complete entity: every Structural and Key Non-structural change conflicts except the §4 exceptions; `title` (project) and `name` (task) become editable; reopening a task via `status` still works.
 - Query counts stay bounded (descendant stages via one `stages_for` call per review; no per-row queries in the date rule).
-- The impact table and the panel colour `info`, `warning` and `conflict` distinctly; a plan with only `info` rows needs no confirm.
+- The review table colours `info`, `warning` and `conflict` distinctly; a plan with only `info` rows needs no confirm.
 
 ## File Structure
 
 - Create `pipes/family/contrib/default/policies/field_rules/__init__.py` (types, `FieldType`, `changed_fields`, `evaluate`, `Context`), and per-kind modules `project.py`, `project_run.py`, `model.py`, `model_run.py`, `dataset.py`, `task.py` (`TYPES`, `RULES`).
-- Modify `pipes/domain/impact.py` (severity, `ImpactPlan.needs_confirm`, analyzer calls), `pipes/domain/helpers/entity_update.py` (`confirm_warnings`, engine replaces the lock), `pipes/domain/helpers/stage.py` (remove `COMPLETE_EDITABLE`/`complete_lock_rows`), `pipes/project/apis/ImpactApplyAPI.py`, `pipes/domain/views/EntityUpdateBaseView.py`, `partials/entity-update-body.html`, `reactflow/src/common/AttributePanel.jsx`.
+- Modify `pipes/domain/impact.py` (severity, `ImpactPlan.needs_confirm`, analyzer calls), `pipes/domain/helpers/entity_update.py` (`confirm_warnings`, engine replaces the lock), `pipes/domain/helpers/stage.py` (remove `COMPLETE_EDITABLE`/`complete_lock_rows`), `pipes/domain/views/EntityUpdateBaseView.py`, `partials/entity-update-body.html`.
 - Modify the kind policies in `pipes/family/contrib/default/policies/`, `pipes/family/common/date_range.py`, `pipes/family/common/policies.py`.
 - Tests: `pipes/family/tests/test_field_rules_*.py` (one per kind), `test_field_types.py`, plus per-area additions.
 
@@ -44,15 +44,14 @@
 
 ### Task 1: Severity levels and the confirm step
 
-**Files:** modify `pipes/domain/impact.py`, `pipes/domain/helpers/entity_update.py`, `pipes/project/apis/ImpactApplyAPI.py`, `pipes/domain/views/EntityUpdateBaseView.py`, `pipes/project/templates/partials/entity-update-body.html`; tests in `pipes/domain/tests/test_impact.py`, `test_entity_update.py`, `pipes/project/tests/test_impact_apis.py`, `test_entity_stage_form.py`.
+**Files:** modify `pipes/domain/impact.py`, `pipes/domain/helpers/entity_update.py`, `pipes/domain/views/EntityUpdateBaseView.py`, `pipes/project/templates/partials/entity-update-body.html`; tests in `pipes/domain/tests/test_impact.py`, `test_entity_update.py`, `test_entity_stage_form.py`.
 
 **Interfaces:**
 - Produces: `ImpactRow.impact: Literal['info', 'warning', 'conflict']`; `ImpactPlan.needs_confirm: bool` (true when any row is a `warning`; included in `to_dict()`); `can_apply` stays "no conflict".
 - Produces: `apply_update(entity, proposed, user=None, *, complete=None, confirm_warnings=False)`; a plan with a warning and `confirm_warnings=False` returns `ApplyResult(ok=False, reason='unconfirmed', plan=plan)` and writes nothing. A plan with only `info` rows applies without confirmation.
-- `ImpactApplyAPI` reads `confirm_warnings` (bool, default false) from the request body; `reason='unconfirmed'` answers 409 with the plan dict.
 - The review page shows a required checkbox `confirm_warnings` ("I have reviewed these impacts") when `plan.needs_confirm`; Apply (button and modal) is disabled until ticked; the posted checkbox is passed to `apply_update`. Badge colours: `info` grey `#626D72`, `warning` amber `#F5A623`, `conflict` red `#DC3545`.
 
-- [ ] Tests first: severity validation (an unknown value is refused when an `ImpactRow` is built through the analyzer); `needs_confirm` for info-only, warning, conflict plans; `apply_update` unconfirmed with a warning writes nothing, confirmed applies, info-only needs none; `ImpactApplyAPI` 409 `unconfirmed` and success with `confirm_warnings: true`; review page renders the checkbox only when needed and disables Apply; stage-only change (no rows) applies without confirmation; the existing ADR 0037 warnings (team rename, model rename, dataset rename, task dataset lists) pass through the confirm gate; existing tests that apply plans with warnings are updated to confirm and stay meaningful.
+- [ ] Tests first: severity validation (an unknown value is refused when an `ImpactRow` is built through the analyzer); `needs_confirm` for info-only, warning, conflict plans; `apply_update` unconfirmed with a warning writes nothing, confirmed applies, info-only needs none; review page renders the checkbox only when needed and disables Apply; stage-only change (no rows) applies without confirmation; the existing ADR 0037 warnings (team rename, model rename, dataset rename, task dataset lists) pass through the confirm gate; existing tests that apply plans with warnings are updated to confirm and stay meaningful.
 - [ ] Implement; the team/model/dataset/task warnings keep `warning`; date rows that today say `warning` stay `warning` until Task 3 re-grades them.
 - [ ] Commit `feat(domain): info/warning/conflict severities and the confirm step`.
 
@@ -67,7 +66,7 @@
 - The engine replaces `complete_lock_rows`: `plan_changes` calls `evaluate` for the entity's own change rows; `COMPLETE_EDITABLE` and `complete_lock_rows` are removed; the stage-only change, `_` keys and the task `status` reopen path (exception registered in `field_rules/task.py`: `status` allowed at every stage, `info`) keep working. Kinds without a stage (team, catalog kinds) get no rows.
 
 - [ ] Tests first: `test_field_types.py` fails for any schema field of the six kinds without a type, and compares `UpdateFields.json` with `TYPES` for every field both list (mapping the JSON's entity and label names to schema names in the test, listing the JSON-only fields explicitly as ignored); engine tests per type × stage (the §3 table), omitted key counts as changed, `_` keys ignored, no stage → no rows; Complete: project `title` and task `name` editable, project `name`/`scheduled_end` conflict, task `status` still reopens; the ADR 0037 lock tests are rewritten against the engine (same behaviours, new allowlist); the old allowlist tests that pinned `description`-only are adapted.
-- [ ] Implement; remove the old lock code; keep `ImpactAnalyzeAPI` patch semantics (its patch is `changed_keys`) and `plan_update`'s union-of-keys input.
+- [ ] Implement; remove the old lock code; `plan_changes` keeps its patch semantics (`changed_keys`) and `plan_update` keeps its union-of-keys input.
 - [ ] Commit `feat(family): field-rules engine replaces the Complete allowlist`.
 
 ### Task 3: The shared date rule
@@ -130,10 +129,12 @@ Implement: `status` (every stage; leaving `SUCCESS` `warning` listing the task's
 
 ### Task 10: Display the severities
 
-**Files:** `partials/entity-update-body.html`, `reactflow/src/common/AttributePanel.jsx` (`IMPACT_COLOR`, `IMPACT_ICON`, ordering), `reactflow/src/common/panelLogic.js` if a helper is needed, tests (`reactflow/tests/*.test.js`, template tests).
+The pipeline panel's inline editor, its impact-plan sub-panel and the node highlights are removed before Task 1 (see "Notes for the controller"), so the only surface that shows severities is the update page's review step, which the pipeline drawer hosts.
 
-- [ ] The impact table orders `conflict`, `warning`, `info` and colours them per Task 1; the pipeline panel's impact list shows the same three severities and an info-only plan needs no extra confirm there; the panel's apply path sends `confirm_warnings: true` only after the user confirms in the panel; node tests for the ordering/colour helper. Last step: rebuild and commit the bundles.
-- [ ] Commits `feat(project): severity badges in the review table`, `feat(reactflow): info/warning/conflict in the panel impact list`, `build: rebuild pipeline viewer bundles`.
+**Files:** `pipes/project/templates/partials/entity-update-body.html`, template tests under `pipes/project/tests/` and `pipes/domain/tests/`.
+
+- [ ] The impact table orders `conflict`, `warning`, `info` and colours them as in Task 1; each row shows its severity label; an info-only plan shows no confirm checkbox; the apply modal text mentions the warnings that were confirmed. View tests for ordering, colours and the checkbox. No `reactflow/src` change and no bundle rebuild.
+- [ ] Commit `feat(project): severity badges and ordering in the review table`.
 
 ### Task 11: Docs and final verification
 
@@ -141,6 +142,8 @@ Implement: `status` (every stage; leaving `SUCCESS` `warning` listing the task's
 
 ## Notes for the controller
 
+- Pre-task cleanup (its own commits, before Task 1; the user confirmed nothing outside this repository calls the endpoints): the React inline node editor, the panel's impact-plan sub-panel, `impactUrl`/`applyUrl` and node highlights, and the server endpoints `ImpactAnalyzeAPI`, `ImpactApplyAPI` and `PipelineMetadataAPI` are removed. The update form (`EntityUpdateBaseView` and `entity_update.py`) is the only path that validates, plans and applies, so `confirm_warnings` lives in `apply_update` and the review form only.
+
 - The team's `docs/policies/update/` folder is untracked; commit it with the ADR docs in Task 11 (or earlier by the controller), so the field-type test can read `UpdateFields.json` from a checked-in path.
 - ADR 0038 §4 rows marked "proposed" in the review summary (project `requirements`, scenario rows, model/dataset `name`, model run `source_code`/`name`, dataset `source_code`/`version`, task `completion_date`, `hash_value` warning) are decisions made by analogy; implementers follow the ADR text.
-- After a Complete entity's lock moves into the engine, `ImpactAnalyzeAPI` previews keep patch semantics; only `plan_update` widens to the union of keys.
+- After the lock moves into the engine, `plan_changes` keeps patch semantics and only `plan_update` widens to the union of keys.

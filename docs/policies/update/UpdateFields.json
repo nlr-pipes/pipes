@@ -1,0 +1,372 @@
+[
+ {
+   "Entity": "Datasets",
+   "Field": "Name",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Datasets",
+   "Field": "Version",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Datasets",
+   "Field": "Data Format",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Datasets",
+   "Field": "Schema Info",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Datasets",
+   "Field": "Weather Years",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Datasets",
+   "Field": "Model Years",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Datasets",
+   "Field": "Units",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Datasets",
+   "Field": "Temporal Info",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Datasets",
+   "Field": "Spatial Info",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Datasets",
+   "Field": "Display Name",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Datasets",
+   "Field": "Description",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Datasets",
+   "Field": "Version Status",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Datasets",
+   "Field": "Previous Version",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Datasets",
+   "Field": "Location",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Datasets",
+   "Field": "Author",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Datasets",
+   "Field": "Hash Value",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Handoff",
+   "Field": "Submission Date",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Handoff",
+   "Field": "Name",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Handoff",
+   "Field": "Description",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Handoff",
+   "Field": "Notes",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Handoff",
+   "Field": "From Model",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Handoff",
+   "Field": "To Model",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Handoff",
+   "Field": "From Model Run",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Handoff",
+   "Field": "Start",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Handoff",
+   "Field": "End",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Model",
+   "Field": "Name",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Model",
+   "Field": "Modeling Team",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Model",
+   "Field": "Assumptions",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Model",
+   "Field": "Display Name",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Model",
+   "Field": "Type",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Model",
+   "Field": "Description",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Model",
+   "Field": "Requirements",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Model",
+   "Field": "Start",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Model",
+   "Field": "End",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Model",
+   "Field": "Expected Scenarios",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Model",
+   "Field": "Scenario Mappings",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Model Run",
+   "Field": "Name",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Model Run",
+   "Field": "Version",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Model Run",
+   "Field": "Assumptions",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Model Run",
+   "Field": "Source Code",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Model Run",
+   "Field": "Config",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Model Run",
+   "Field": "Env. Dep.",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Model Run",
+   "Field": "Description",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Model Run",
+   "Field": "Notes",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Model Run",
+   "Field": "Datasets",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Project",
+   "Field": "Name",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Project",
+   "Field": "Assumptions",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Project",
+   "Field": "Sensitivities",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Project",
+   "Field": "Milestones",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Project",
+   "Field": "Owner",
+   "Type": "Key non-structural"
+ },
+ {
+   "Entity": "Project",
+   "Field": "Title",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Project",
+   "Field": "Description",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Project",
+   "Field": "Leads",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Project",
+   "Field": "Requirements",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Project",
+   "Field": "Scenarios",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Project",
+   "Field": "Start",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Project",
+   "Field": "End",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Project Run",
+   "Field": "Name",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Project Run",
+   "Field": "Assumptions",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Project Run",
+   "Field": "Description",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Project Run",
+   "Field": "Requirements",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Project Run",
+   "Field": "Scenarios",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Project Run",
+   "Field": "Start",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Project Run",
+   "Field": "End",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Task",
+   "Field": "Type",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Task",
+   "Field": "Assignee",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Task",
+   "Field": "Status",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Task",
+   "Field": "Subtasks",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Task",
+   "Field": "Source Code",
+   "Type": "Key Non-structural"
+ },
+ {
+   "Entity": "Task",
+   "Field": "Name",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Task",
+   "Field": "Description",
+   "Type": "Non-structural"
+ },
+ {
+   "Entity": "Task",
+   "Field": "Start",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Task",
+   "Field": "End",
+   "Type": "Structural"
+ },
+ {
+   "Entity": "Task",
+   "Field": "Completion Date",
+   "Type": "Structural"
+ }
+]

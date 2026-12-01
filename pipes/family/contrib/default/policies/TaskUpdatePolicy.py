@@ -1,9 +1,13 @@
 from pipes.domain.impact import ImpactRow
 from pipes.domain.models import Entity
-from pipes.family.common.policies import DATASET_LISTS, BaseUpdatePolicy, list_names
+from pipes.family.common.policies import DATASET_LISTS, BaseUpdatePolicy, added_names
 
 
 class TaskUpdatePolicy(BaseUpdatePolicy):
+    """Graph rule of a task. The task's own rows come from the field-rules engine
+    (`field_rules/task.py`); this policy adds one warning per newly listed name the task's model run
+    does not produce. The dataset-list rule there stays silent when that is the whole change to a list
+    and gives the generic row for any other part of it, so no name is reported twice."""
 
     def check_as_downstream(self, entity, entity_metadata, parent, proposed) -> list:
         """While In Progress, warn for each dataset name newly listed in `input_datasets` or
@@ -14,10 +18,7 @@ class TaskUpdatePolicy(BaseUpdatePolicy):
         """
         if not self.in_progress or parent.kind != 'model_run':
             return []
-        added = {
-            name: [n for n in list_names(proposed.get(name)) if n not in list_names(entity_metadata.get(name))]
-            for name in DATASET_LISTS
-        }
+        added = {name: added_names(entity_metadata, proposed, name) for name in DATASET_LISTS}
         if not any(added.values()):
             return []
         known = set(

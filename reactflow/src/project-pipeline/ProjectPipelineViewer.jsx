@@ -40,7 +40,6 @@ function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, 
   const [selectedEdge, setSelectedEdge] = useState(null);
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [nodeHighlights, setNodeHighlights] = useState({});
   const [rootMeta, setRootMeta] = useState(projectMeta);   // default-node metadata; keeps _entity_pk
   const attrRootRef = useRef(null);
   const toolbarRootRef = useRef(null);
@@ -117,28 +116,14 @@ function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, 
     window.dispatchEvent(new CustomEvent('pipes:entity-updated', { detail: { entityPk, metadata } }));
   }, [handleNodeDataUpdated]);
 
-  const highlightedNodes = nodes.map(n => {
-    const status = nodeHighlights[n.id];
-    if (!status) return n;
-    return { ...n, data: { ...n.data, _highlight: status } };
-  });
-
   const defaultNode = rootMeta
     ? { id: '__project__', type: 'project', data: { _kind_label: 'Project', ...rootMeta } }
     : null;
-
-  const impactUrl = '/api/pipeline/impact/__entity_pk__/';
-  const applyUrl = '/api/pipeline/apply/__entity_pk__/';
 
   const panel = (
     <AttributePanel
       selectedNode={selectedNode || defaultNode}
       selectedEdge={selectedEdge}
-      csrfToken={csrfToken}
-      impactUrl={impactUrl}
-      applyUrl={applyUrl}
-      onHighlightsChange={setNodeHighlights}
-      onNodeDataUpdated={handleNodeDataUpdated}
       updateUrls={updateUrls}
       onEntityUpdated={handleEntityUpdated}
     />
@@ -148,7 +133,7 @@ function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, 
     if (!attrPanelEl) return;
     if (!attrRootRef.current) attrRootRef.current = createRoot(attrPanelEl);
     attrRootRef.current.render(panel);
-  }, [selectedNode, selectedEdge, nodeHighlights, attrPanelEl, rootMeta, updateUrls]);
+  }, [selectedNode, selectedEdge, attrPanelEl, rootMeta, updateUrls]);
 
   useEffect(() => {
     if (!toolbarEl) return;
@@ -170,7 +155,7 @@ function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, 
   return (
     <div style={{ width: '100%', height: '100%', position: 'relative' }}>
       <ReactFlow
-        nodes={highlightedNodes}
+        nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
         onNodesChange={handleNodesChange}

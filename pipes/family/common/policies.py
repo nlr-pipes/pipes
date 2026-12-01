@@ -10,6 +10,12 @@ def list_names(value) -> list:
     return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
 
 
+def added_names(current: dict, proposed: dict, field: str) -> list:
+    """Names in the `field` list of `proposed` that the `current` list does not have, once each, in order."""
+    before = list_names(current.get(field))
+    return [name for name in dict.fromkeys(list_names(proposed.get(field))) if name not in before]
+
+
 class BaseUpdatePolicy(FieldUpdatePolicy):
     """No-op base. Per-kind policies override only the methods they need.
 
@@ -23,15 +29,6 @@ class BaseUpdatePolicy(FieldUpdatePolicy):
     def in_progress(self) -> bool:
         """True while the changed entity is In Progress, the only stage the stage rules fire in."""
         return self.stage == IN_PROGRESS
-
-    def current_metadata(self, entity) -> dict:
-        """The entity's stored metadata, read once per policy instance (the analyzer calls
-        `check_as_upstream` once per descendant)."""
-        cache = self.__dict__.setdefault('_current_metadata', {})
-        if entity.pk not in cache:
-            version = entity.current_version
-            cache[entity.pk] = version.metadata if version else {}
-        return cache[entity.pk]
 
     def check_as_upstream(self, entity, proposed, child, child_metadata) -> list:
         return []

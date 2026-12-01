@@ -338,19 +338,47 @@ class PlanUpdateTest(TestCase):
         EntityRelationship.objects.create(source=model, target=model_run, label='performs')
         # In Progress (a model run exists below the project): the date rule fires.
         plan = plan_update(self.project, valid_project_meta(scheduled_end='2026-06-01'))
-        self.assertEqual(len(plan.impacts), 1)
-        self.assertEqual(plan.impacts[0].kind, 'project_run')
-        self.assertEqual(plan.impacts[0].impact, 'warning')
+        # The date rule gives the run's row (In Progress: warning) and no row of the project's own.
+        self.assertEqual(
+            [(r.kind, r.field, r.impact) for r in plan.impacts],
+            [('project_run', 'scheduled_end', 'warning')],
+        )
+        self.assertTrue(plan.can_apply)
+        self.assertTrue(plan.needs_confirm)
+
+    def test_plan_update_ifac_project_uses_the_default_date_policies(self):
+        """IFAC has no policies module; it falls back to Default's, so downstream dates are checked."""
+        ensure_family('ifac')
+        project = make_project(family='ifac')
+        run = make_entity(
+            family='ifac', kind='project_run',
+            meta={'name': 'R', 'scheduled_start': '2026-03-01', 'scheduled_end': '2026-12-01'},
+        )
+        EntityRelationship.objects.create(source=project, target=run, label='runs')
+        model = make_entity(family='ifac', kind='model', meta={'name': 'M'})
+        model_run = make_entity(family='ifac', kind='model_run', meta={'name': 'MR'})
+        EntityRelationship.objects.create(source=run, target=model, label='requires')
+        EntityRelationship.objects.create(source=model, target=model_run, label='performs')
+        plan = plan_update(project, valid_project_meta(scheduled_end='2026-11-01'))
+        self.assertEqual(
+            [(r.kind, r.impact) for r in plan.impacts],
+            [('project_run', 'warning')],
+        )
         self.assertTrue(plan.can_apply)
 
-    def test_plan_update_planning_project_gets_no_date_rows(self):
+    def test_plan_update_planning_project_lists_the_run_as_info(self):
         run = make_entity(
             kind='project_run',
             meta={'name': 'R', 'scheduled_start': '2026-02-01', 'scheduled_end': '2026-12-01'},
         )
         EntityRelationship.objects.create(source=self.project, target=run, label='runs')
         plan = plan_update(self.project, valid_project_meta(scheduled_end='2026-06-01'))
-        self.assertEqual(plan.impacts, [])
+        # The Planning run is listed as `info` (by its own stage); nothing needs a confirm.
+        self.assertEqual(
+            [(r.kind, r.field, r.impact) for r in plan.impacts],
+            [('project_run', 'scheduled_end', 'info')],
+        )
+        self.assertFalse(plan.needs_confirm)
 
 
 class ApplyUpdateTest(TestCase):
@@ -390,6 +418,119 @@ class ApplyUpdateTest(TestCase):
         result = apply_update(self.project, valid_project_meta(title='New'))
         self.assertFalse(result.ok)
         self.assertEqual(result.reason, 'no_version')
+
+
+def _impact_row(impact):
+    return ImpactRow(
+        entity_id=1, entity_name='R', kind='project_run', direction='downstream',
+        field='scheduled_end', current_value='2026-12-01', impact=impact, message='m',
+    )
+
+
+class ConfirmWarningsTest(TestCase):
+    """A plan with a warning needs `confirm_warnings`; info rows and a stage-only change do not."""
+
+    def setUp(self):
+        ensure_family('default')
+        self.project = make_project()
+        self.original = valid_project_meta()
+
+    def _plan(self, *levels):
+        return ImpactPlan(entity=self.project, impacts=[_impact_row(level) for level in levels])
+
+    def _apply(self, plan, **kwargs):
+        with mock.patch.object(entity_update, 'ImpactAnalyzer') as analyzer:
+            analyzer.return_value.analyze.return_value = plan
+            return apply_update(self.project, valid_project_meta(title='New'), **kwargs)
+
+    def test_a_warning_without_confirmation_is_refused_and_writes_nothing(self):
+        plan = self._plan('warning')
+        result = self._apply(plan)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, 'unconfirmed')
+        self.assertIs(result.plan, plan)
+        self.assertEqual(stored_metadata(self.project), self.original)
+        version = EntityVersion.objects.get(entity=self.project)
+        self.assertIsNone(version.updated_by)
+
+    def test_confirm_warnings_false_is_the_default(self):
+        result = self._apply(self._plan('info', 'warning'), confirm_warnings=False)
+        self.assertEqual(result.reason, 'unconfirmed')
+
+    def test_a_confirmed_warning_applies(self):
+        result = self._apply(self._plan('warning'), confirm_warnings=True)
+        self.assertTrue(result.ok)
+        self.assertEqual(stored_metadata(self.project)['title'], 'New')
+
+    def test_an_info_only_plan_applies_without_confirmation(self):
+        result = self._apply(self._plan('info', 'info'))
+        self.assertTrue(result.ok)
+        self.assertEqual(stored_metadata(self.project)['title'], 'New')
+
+    def test_a_conflict_is_refused_even_when_confirmed(self):
+        plan = self._plan('warning', 'conflict')
+        plan.can_apply = False
+        result = self._apply(plan, confirm_warnings=True)
+        self.assertEqual(result.reason, 'conflict')
+        self.assertEqual(stored_metadata(self.project), self.original)
+
+    def test_a_conflict_is_reported_before_the_confirmation(self):
+        plan = self._plan('warning', 'conflict')
+        plan.can_apply = False
+        self.assertEqual(self._apply(plan).reason, 'conflict')
+
+    def test_an_unconfirmed_warning_runs_no_post_apply_hook(self):
+        hook = mock.Mock()
+        with mock.patch.dict(POST_APPLY_HOOKS, {'project': hook}):
+            self._apply(self._plan('warning'))
+        hook.assert_not_called()
+
+    def test_a_confirmed_warning_runs_the_post_apply_hook_once(self):
+        hook = mock.Mock()
+        with mock.patch.dict(POST_APPLY_HOOKS, {'project': hook}):
+            result = self._apply(self._plan('warning'), confirm_warnings=True)
+        self.assertTrue(result.ok)
+        hook.assert_called_once()
+
+    def test_invalid_metadata_is_still_reported_as_invalid(self):
+        with mock.patch.object(entity_update, 'ImpactAnalyzer') as analyzer:
+            analyzer.return_value.analyze.return_value = self._plan('warning')
+            result = apply_update(self.project, {'name': ''})
+        self.assertEqual(result.reason, 'invalid')
+
+    def test_a_stage_only_change_applies_without_confirmation(self):
+        result = apply_update(self.project, valid_project_meta(), complete=True)
+        self.assertTrue(result.ok)
+        self.assertIsNotNone(Entity.objects.get(pk=self.project.pk).completed_at)
+
+    def test_marking_complete_over_in_progress_descendants_needs_confirmation(self):
+        run = make_run()
+        model = make_entity(kind='model', meta={'name': 'M'})
+        model_run = make_entity(kind='model_run', meta={'name': 'MR'})
+        EntityRelationship.objects.create(source=self.project, target=run, label='runs')
+        EntityRelationship.objects.create(source=run, target=model, label='requires')
+        EntityRelationship.objects.create(source=model, target=model_run, label='performs')
+        refused = apply_update(self.project, valid_project_meta(), complete=True)
+        self.assertEqual(refused.reason, 'unconfirmed')
+        self.assertTrue(refused.plan.needs_confirm)
+        self.assertIsNone(Entity.objects.get(pk=self.project.pk).completed_at)
+        accepted = apply_update(
+            Entity.objects.get(pk=self.project.pk), valid_project_meta(), complete=True,
+            confirm_warnings=True,
+        )
+        self.assertTrue(accepted.ok)
+        self.assertIsNotNone(Entity.objects.get(pk=self.project.pk).completed_at)
+
+    def test_a_team_rename_that_orphans_a_model_needs_confirmation(self):
+        team = make_entity(kind='team', meta={'name': 'Alpha', 'description': 'd', 'members': []})
+        model = make_entity(kind='model', meta={'name': 'M', 'modeling_team': 'Alpha'})
+        EntityRelationship.objects.create(source=team, target=model, label='affiliated')
+        proposed = {'name': 'Beta', 'description': 'd', 'members': []}
+        refused = apply_update(team, proposed)
+        self.assertEqual(refused.reason, 'unconfirmed')
+        self.assertEqual(stored_metadata(team)['name'], 'Alpha')
+        self.assertTrue(apply_update(team, proposed, confirm_warnings=True).ok)
+        self.assertEqual(stored_metadata(team)['name'], 'Beta')
 
 
 class ApplyUpdateAuditTest(TestCase):
@@ -923,6 +1064,29 @@ class CompleteLockPlanTest(TestCase):
         self.assertFalse(result.plan.can_apply)
         self.assertEqual(stored_metadata(model), before)
 
+    def test_apply_update_conflict_names_the_locked_field_and_how_to_reopen(self):
+        model = self._complete(self._model())
+        result = apply_update(model, {**stored_metadata(model), 'scheduled_end': '2026-09-01'})
+        self.assertEqual(result.reason, 'conflict')
+        self.assertFalse(result.plan.can_apply)
+        conflicts = [r for r in result.plan.impacts if r.impact == 'conflict']
+        self.assertEqual([r.field for r in conflicts], ['scheduled_end'])
+        self.assertIn('Reopen it first.', conflicts[0].message)
+
+    def test_apply_update_omitting_a_stored_key_on_a_success_task_writes_nothing(self):
+        task = make_entity(
+            kind='task',
+            meta={'name': 'T', 'status': 'SUCCESS', 'notes': 'n', 'input_datasets': ['A']},
+        )
+        before = stored_metadata(task)
+        omitted = {k: v for k, v in before.items() if k != 'input_datasets'}
+        result = apply_update(task, omitted)
+        self.assertEqual(result.reason, 'conflict')
+        self.assertEqual(
+            [r.field for r in result.plan.impacts if r.impact == 'conflict'], ['input_datasets'],
+        )
+        self.assertEqual(stored_metadata(task), before)
+
     def test_apply_update_on_complete_entity_allows_description(self):
         project = self._complete(make_project())
         result = apply_update(project, valid_project_meta(description='Updated'))
@@ -938,6 +1102,55 @@ class CompleteLockPlanTest(TestCase):
     def test_task_success_with_only_status_changed_is_allowed(self):
         task = make_entity(kind='task', meta={'name': 'T', 'status': 'SUCCESS', 'input_datasets': []})
         plan = plan_update(task, {'name': 'T', 'status': 'FAILURE', 'input_datasets': []})
+        self.assertTrue(plan.can_apply)
+        # Leaving SUCCESS is the reopen path: allowed, and a warning the user confirms.
+        self.assertEqual([(r.field, r.impact) for r in plan.impacts], [('status', 'warning')])
+        self.assertTrue(plan.needs_confirm)
+
+    def test_task_success_reopens_through_apply_update_with_a_confirmation(self):
+        task = make_entity(
+            kind='task', meta={'name': 'T', 'label': 'QAQC', 'status': 'SUCCESS', 'input_datasets': []},
+        )
+        proposed = {'name': 'T', 'label': 'QAQC', 'status': 'PENDING', 'input_datasets': []}
+        refused = apply_update(task, proposed)
+        self.assertEqual(refused.reason, 'unconfirmed')
+        self.assertEqual(stored_metadata(task)['status'], 'SUCCESS')
+        result = apply_update(task, proposed, confirm_warnings=True)
+        self.assertTrue(result.ok)
+        self.assertEqual(stored_metadata(task)['status'], 'PENDING')
+
+    def test_complete_project_title_is_editable(self):
+        project = self._complete(make_project())
+        plan = plan_update(project, valid_project_meta(title='A new title'))
+        self.assertTrue(plan.can_apply)
+        self.assertEqual(plan.impacts, [])
+        result = apply_update(project, valid_project_meta(title='A new title'))
+        self.assertTrue(result.ok)
+        self.assertEqual(stored_metadata(project)['title'], 'A new title')
+
+    def test_complete_project_name_and_scheduled_end_conflict(self):
+        project = self._complete(make_project())
+        plan = plan_update(
+            project, valid_project_meta(scenarios=[{'name': 'S', 'description': ''}], scheduled_end='2030-01-01'),
+        )
+        self.assertFalse(plan.can_apply)
+        self.assertEqual(
+            {(r.field, r.impact) for r in plan.impacts},
+            {('scenarios', 'conflict'), ('scheduled_end', 'conflict')},
+        )
+
+    def test_complete_project_name_and_owner_are_editable(self):
+        project = self._complete(make_project())
+        owner = {'email': 'n@x.com', 'first_name': 'N', 'last_name': 'Ew'}
+        plan = plan_update(project, valid_project_meta(name='Renamed', owner=owner))
+        self.assertTrue(plan.can_apply)
+        self.assertEqual(
+            {(r.field, r.impact) for r in plan.impacts}, {('name', 'info'), ('owner', 'info')},
+        )
+
+    def test_complete_task_name_is_editable(self):
+        task = make_entity(kind='task', meta={'name': 'T', 'status': 'SUCCESS'})
+        plan = plan_update(task, {'name': 'T renamed', 'status': 'SUCCESS'})
         self.assertTrue(plan.can_apply)
         self.assertEqual(plan.impacts, [])
 
@@ -985,7 +1198,9 @@ class CompleteLockPlanTest(TestCase):
         proposed = {k: v for k, v in model.current_version.metadata.items() if k != 'assumptions'}
         plan = plan_update(model, proposed)
         self.assertTrue(plan.can_apply)
-        self.assertEqual(plan.impacts, [])
+        # A Key Non-structural field changed in Planning: listed as info, no confirmation needed.
+        self.assertEqual([(r.field, r.impact) for r in plan.impacts], [('assumptions', 'info')])
+        self.assertFalse(plan.needs_confirm)
 
     def test_ui_keys_in_the_proposal_are_not_a_change(self):
         model = self._complete(self._model())
@@ -1038,9 +1253,9 @@ class CompleteLockPlanTest(TestCase):
 
     def test_preview_of_a_changed_locked_value_on_a_complete_model_conflicts(self):
         model = self._complete(self._model())
-        plan = plan_changes(model, {'name': model.current_version.metadata['name'] + 'x'})
+        plan = plan_changes(model, {'requirements': {'cpu': 'changed'}})
         self.assertFalse(plan.can_apply)
-        self.assertEqual([r.field for r in plan.impacts if r.impact == 'conflict'], ['name'])
+        self.assertEqual([r.field for r in plan.impacts if r.impact == 'conflict'], ['requirements'])
 
     def test_preview_mixing_unchanged_and_allowlisted_values_is_allowed(self):
         model = self._complete(self._model())
@@ -1131,9 +1346,9 @@ class PlanWithStageTest(TestCase):
     def test_reopen_with_a_locked_field_change_conflicts(self):
         project = make_project()
         set_complete(project, None)
-        plan = plan_update(project, valid_project_meta(title='New'), complete=False)
+        plan = plan_update(project, valid_project_meta(scenarios=[{'name': 'S', 'description': ''}]), complete=False)
         self.assertFalse(plan.can_apply)
-        self.assertEqual([r.field for r in plan.impacts if r.impact == 'conflict'], ['title'])
+        self.assertEqual([r.field for r in plan.impacts if r.impact == 'conflict'], ['scenarios'])
 
     def test_marking_with_field_change_on_a_planning_entity_is_allowed(self):
         project = make_project()
@@ -1182,7 +1397,7 @@ class ApplyUpdateStageTest(TestCase):
     def test_reopen_with_a_field_change_is_refused_and_writes_nothing(self):
         set_complete(self.project, self.user)
         result = apply_update(
-            self.fresh(), valid_project_meta(title='New'), self.user, complete=False,
+            self.fresh(), valid_project_meta(scenarios=[{'name': 'S', 'description': ''}]), self.user, complete=False,
         )
         self.assertFalse(result.ok)
         self.assertEqual(result.reason, 'conflict')

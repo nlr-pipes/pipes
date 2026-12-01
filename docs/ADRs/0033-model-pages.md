@@ -19,9 +19,9 @@ through its project runs.
 `scheduled_end`, `expected_scenarios` (list of strings), `scenario_mappings` (list of `ScenarioMapping`, each with
 `model_scenario`, a `project_scenarios` list, `description` and an `other` dict) and `other` (dict). `ModelValidator`
 (`pipes/family/contrib/default/validators/ModelValidator.py`) validates the schema and requires `scheduled_start` to be
-before `scheduled_end`. `ModelUpdatePolicy` is registered for `model` in `KIND_POLICY_MAP` and reports `warning` rows when
-the proposed dates leave a child outside the model's window or the model outside its parent's window. The IFAC family
-inherits Default's schema, validator and policy.
+before `scheduled_end`. `ModelUpdatePolicy` is registered for `model` in `KIND_POLICY_MAP` and warns the project runs whose
+`topology` names a renamed model; the model's own rows (field types, dates) come from the field rules of ADR 0038. The
+IFAC family inherits Default's schema, validator and policy.
 
 The model detail page (`project_model_detail`, `ProjectModelDetailView`) lists the model's team and model runs and
 confirms Delete in a centered Bootstrap modal. Entity update (ADR 0030) is enabled per kind by an entry in
@@ -63,10 +63,8 @@ and "Tools".
 `expected_scenarios` as `list` widgets, `requirements` and `other` as `dict` widgets, `scenario_mappings` as the rows
 widget whose rows carry a `project_scenarios` list and an `other` dict. The edit, review and apply flow, the impact
 review (`ModelUpdatePolicy`), the stale-form protection and the embed mode are those of ADR 0030 §4 and ADR 0031 §4.
-`ImpactApplyAPI` validates model edits with the same validator as the update page, so both accept the same input on
-apply; `ImpactAnalyzeAPI` only plans the impact and never validates, and `GET /api/entity/<pk>/fields/` serves the
-model's field tree. `ModelUpdatePolicy` is unchanged and reports warnings only, so the impact review never blocks a
-model edit. A rename leaves every relationship, including `handoff` edges, in place because
+The update page validates model edits with `ModelValidator`, and `GET /api/entity/<pk>/fields/` serves the
+model's field tree. The impact review can block a model edit when a rule gives a `conflict` (ADR 0038). A rename leaves every relationship, including `handoff` edges, in place because
 relationships are keyed by entity, not by name.
 
 ### 2. Short update routes keyed on the entity
@@ -138,8 +136,7 @@ None]]` beside `VALIDATOR_MAP`. `apply_update` calls the entry for the entity's 
 version is saved and the name is synced, with `(entity, old_metadata, new_metadata, user)`, where both dicts have their
 `_` keys stripped and the kind's normaliser applied. A refused apply (a `conflict`, a validation error, no current
 version) runs no hook. An exception from a hook rolls back the whole apply, so a metadata change and its dependent
-relationships are written together or not at all. Every surface that applies an update (the update page and
-`ImpactApplyAPI`) goes through `apply_update` and so runs the hook. A kind without an entry runs nothing.
+relationships are written together or not at all. The update page applies through `apply_update` and so runs the hook. A kind without an entry runs nothing.
 
 ### 5. The model team-link rule
 
@@ -181,9 +178,11 @@ Viewers and Contributors see no Actions menu.
 
 **Stage** (ADR 0037): the detail page title carries the model's stage badge (`stage_context`), Planning until the model
 has a model run and In Progress from then on, and the model list has a Stage column. The update form carries the "Mark as
-Complete" checkbox. While the model is Complete every field except `description` and `display_name` is locked (a changed
-locked field gives a `conflict` row and disables Apply); reopening and editing a locked field are two applies. The date
-and rename rules of `ModelUpdatePolicy` fire only while the model is In Progress.
+Complete" checkbox. While the model is Complete the Key Non-structural and Structural fields are locked, except `name` and
+`modeling_team`, while the Non-structural fields stay editable (a changed locked field gives a `conflict` row and disables Apply); reopening and editing a locked field
+are two applies. Field types, the `modeling_team`, `requirements`, `expected_scenarios` and `scenario_mappings` rules, the
+date rule and the confirm step for a `warning` are those of ADR 0038 (§3, §4, §5, §6). The rename warning of
+`ModelUpdatePolicy` fires only while the model is In Progress.
 
 ### 8. No create form
 
@@ -231,8 +230,8 @@ No migration. Model metadata stays JSON on the current `EntityVersion`; the only
   tree.
 - **Update routes under the nested detail routes.** Every pipeline node would need the full ancestry in the URL, which it
   does not know. Rejected: short routes keyed on the entity.
-- **A hook in each view that applies an update.** The update page and `ImpactApplyAPI` would each need the call and could
-  drift. Rejected: `apply_update` runs the hook inside its transaction.
+- **A hook in each view that applies an update.** Each such view would need the call and the calls could drift.
+  Rejected: `apply_update` runs the hook inside its transaction.
 - **Delete through the model update flow, or a model-only delete.** The delete view already cascades by design and uses a
   confirmation modal. Rejected: it stays unchanged.
 
@@ -249,8 +248,7 @@ No migration. Model metadata stays JSON on the current `EntityVersion`; the only
 - The display component and the post-apply hook map serve the model run, dataset and task pages with no new mechanism.
 - A model with a team link and a `modeling_team` that name different teams can only arise from intake or from data created
   before the edit; the next change of `modeling_team` resolves it.
-- A blank name is refused on every update page and by `ImpactApplyAPI`, so a name saved through them agrees with the
-  metadata name. `ImpactAnalyzeAPI` only plans and does not refuse it.
+- A blank name is refused on every update page, so a name saved through it agrees with the metadata name.
 - Models cannot be created in the UI.
 - A model under IFAC uses the same schema, validator, policy and pages, with the label "Tool".
 
@@ -263,3 +261,4 @@ No migration. Model metadata stays JSON on the current `EntityVersion`; the only
 - ADR 0030 — Entity update (the form flow, shared module, validator map and policies model joins)
 - ADR 0031 — Pipeline node panel: structured view and embedded update drawer (served kinds, drawer, embed mode)
 - ADR 0032 — Project team management (the team name rule and the `affiliated` link the model rule maintains)
+- ADR 0038 — Update policies (the field types, stage rules and impact severities of the model)

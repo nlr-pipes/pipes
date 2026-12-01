@@ -10,11 +10,11 @@
 
 The right-hand attribute panel (`reactflow/src/common/AttributePanel.jsx`) of the project pipeline
 (`/project/<pk>/pipeline/`, `reactflow/src/project-pipeline/`) and the project run pipeline
-(`/project/<pk>/runs/<run_pk>/`, `reactflow/src/project-run-pipeline/`) shows and edits a node's metadata
-(ADR 0009, ADR 0010). Two constraints shape the design:
+(`/project/<pk>/runs/<run_pk>/`, `reactflow/src/project-run-pipeline/`) shows a node's metadata
+(ADR 0009, ADR 0010) and opens the entity's update page to change it. Two constraints shape the design:
 
-- **The inline editor knows no schema.** `RecursiveFieldEditor` picks widgets from the value it finds: a list of
-  objects is read-only, deeper objects are JSON text. Most project and project run fields cannot be edited with it.
+- **Widgets need the schema.** Fields of nested objects, lists of objects and enums are editable only with widgets
+  derived from the kind's Pydantic schema, which the update pages (below) provide; the panel never edits metadata itself.
 - **The panel is narrow.** It takes 35% of the page width, too little for rows of fields, and a plain key/value table
   of raw metadata cuts nested objects and shows lists of objects as a count.
 
@@ -37,16 +37,18 @@ framed unless a view opts in.
 
 The panel receives node data from `PipelineLoadAPI` and `ProjectRunLoadAPI`: each node's `data` is the entity metadata
 plus a `_kind_label` key, the node id is the entity pk, and the root default node (`__project__` / `__run__`) gets its
-`_entity_pk` from the page template. The panel posts changes to `ImpactAnalyzeAPI`
-(`/api/pipeline/impact/<pk>/`) and `ImpactApplyAPI` (`/api/pipeline/apply/<pk>/`).
+`_entity_pk` from the page template. The panel sends no write request: a change is made on the update page, which
+validates, plans and applies it (ADR 0030, ADR 0015).
 
 ---
 
 ## Decision
 
-For the kinds that have an update page, the panel renders a structured, schema-ordered view of the entity, and its Edit
-button opens the update page itself in a drawer. The edit pattern, widgets, validation and impact rules are those of
-ADR 0030 because the drawer hosts the same page.
+For every kind a pipeline draws (each has an update page), the panel renders a structured, schema-ordered view of the
+entity, and its Edit button opens the update page itself in a drawer. The edit pattern, widgets, validation and impact rules are those of
+ADR 0030 and ADR 0038 because the drawer hosts the same page. The panel shows no impact plan and no severity of its own:
+the review step in the drawer lists the `info`, `warning` and `conflict` rows and holds the confirm checkbox for a plan
+with a warning (ADR 0038 §6, §10).
 
 ### 1. Field descriptor API
 
@@ -110,10 +112,9 @@ the fetched descriptors, so it is absent while they load for the first time and 
 `refreshTick` after an applied update.
 
 While the descriptors load for the first time, and on a fetch error, the panel shows the metadata view of
-`ReadOnlyFields`. A refetch for the same entity keeps the previous descriptors on screen. Nodes of a kind without an
-update page use `ReadOnlyFields`, a read-only view whose `renderValue` expands nested
-objects and lists of objects, indented and without truncation, and edit through the inline `RecursiveFieldEditor` panel
-editor. That editor omits `_`-prefixed keys from its request bodies and hides them from its tables.
+`ReadOnlyFields`. A refetch for the same entity keeps the previous descriptors on screen. `ReadOnlyFields` is a
+read-only view whose `renderValue` expands nested objects and lists of objects, indented and without truncation, and
+hides `_`-prefixed keys. A node of a kind without an update page uses it and has no Edit button.
 
 ### 3. Edit drawer and message contract
 
@@ -127,7 +128,7 @@ is mounted.
 
 The Edit button appears for a served kind only when the fetched descriptors report `can_edit` and the viewer's update
 URL map has the node's kind with a numeric entity pk; `can_edit` from the API is the only authority, and a user without
-it sees the view with no Edit button. Other kinds always show the inline editor's Edit button.
+it sees the view with no Edit button. A node of a kind without an update page shows no Edit button.
 
 The update page and the drawer communicate by `postMessage`. Every message has the shape
 `{source: 'pipes-entity-update', type, ...}`:
@@ -169,7 +170,7 @@ page can be framed, and only by the same origin.
   `js/entity-update.js` (the form's rows, lists and dicts) and `js/entity-update-embed.js` (the Cancel message).
 - `entity-update-embed.html` extends it and includes `partials/entity-update-body.html`, the edit/review body that
   `entity-update.html` includes too, so both pages share the field partial `partials/entity-form-field.html`, the
-  impact plan, validation errors, the stale-form message and the Apply modal. In embed mode the form is one column, with
+  impact plan with its severity badges and confirm checkbox, validation errors, the stale-form message and the Apply modal. In embed mode the form is one column, with
   each top-level group, rows, list, dict and json field in a collapsible `<details>` section, and a sticky bottom action
   bar (Review changes, Back to edit, Apply, Cancel).
 - `embed=1` is carried through every request of the flow: each form holds a hidden `embed` input, so review, edit,
@@ -195,14 +196,13 @@ model_run: '/project/<pk>/model-runs/__pk__/update/'}`, so a model node of the r
 (the run pipeline renders model nodes only, so its `model_run` entry is not used there, and it passes no `dataset` or
 `task` entry). `ProjectPipelineViewer.jsx` and `ProjectRunPipelineViewer.jsx`
 forward the map to `AttributePanel` as the `updateUrls` prop. The node's kind is the node `type` (`project`,
-`project_run`, and so on); a kind absent from the map uses `ReadOnlyFields` and the inline editor.
+`project_run`, and so on); a kind absent from the map uses `ReadOnlyFields` and shows no Edit button.
 
 ### 6. UI-only keys are never persisted
 
 A top-level metadata key that starts with `_` is reserved for UI use (`_entity_pk`, `_kind_label`). In
 `pipes/domain/helpers/entity_update.py`, `apply_update`, `plan_update` and `plan_changes` drop such keys from the
-proposed metadata before comparing, planning, validating and saving, for every kind and every caller (the update form
-and both impact APIs), through `strip_ui_keys(metadata)` (top-level keys only; nested keys are untouched). The review
+proposed metadata before comparing, planning, validating and saving, for every kind and every caller (the update form), through `strip_ui_keys(metadata)` (top-level keys only; nested keys are untouched). The review
 step's field validation runs on the dict read from the form, which can still carry a stored `_` key; the schema
 ignores it. A stored
 `_`-prefixed key is therefore removed by the next successful apply, and such keys are neither counted as changes nor
@@ -219,8 +219,8 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
 - **Rebuild the editor in React from the descriptor API.** One page and no iframe, but every widget and edge case
   (identity round trip, list, dict and JSON parsing, rows) exists twice, in Python and in JavaScript, and the two copies
   drift. Rejected.
-- **Widen the inline panel editor.** Lists of objects and deep objects remain uneditable and nothing validates against
-  the schema. Rejected.
+- **An editor inside the panel that picks widgets from stored values.** Lists of objects and deep objects stay
+  uneditable and nothing validates against the schema. Rejected.
 - **Relax framing protection site-wide.** Rejected: only the embedded update page opts in, through the per-view
   decorator, and only for the same origin.
 - **Refresh by polling or by reloading the page after Apply.** Rejected: a same-origin `postMessage` carries the new
@@ -234,9 +234,10 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
 
 - A project, project run, team, model, model run, dataset or task node shows every schema field readably, and edits it with the same widgets, validation and
   impact review as the update page, by construction.
-- A node of a kind that ADR 0030 has not enabled uses the inline `RecursiveFieldEditor` panel editor and a read-only
-  view that expands nested objects and lists of objects; the kind joins the descriptor API and the drawer when ADR 0030
-  enables it.
+- A node of a kind that ADR 0030 has not enabled shows the read-only `ReadOnlyFields` view with no Edit button; the kind
+  joins the descriptor API and the drawer when ADR 0030 enables it.
+- The panel, the canvas and the root node never write metadata; the update page's review step and `apply_update` are the
+  only path that validates, plans and applies a change.
 - The update page's CSS and JavaScript must work standalone inside an iframe, with no dependency on `base.html`.
 - The embedded page maintains a second template (`entity-update-embed.html`) beside `entity-update.html`; both include
   the same field partial.
@@ -256,6 +257,7 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
 
 - ADR 0009, ADR 0010 — Pipeline viewers and the shared attribute panel
 - ADR 0015 — Entity attribute update with impact plan
+- ADR 0038 — Update policies: field types, stage rules and impact severity
 - ADR 0030 — Entity update for project, project run, model, model run, dataset and task (the page the drawer hosts)
 - ADR 0033 — Model pages (the model update page and the model node in both pipelines)
 - ADR 0034 — Model run pages (the model run update page and the model run node in the project pipeline)

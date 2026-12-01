@@ -16,24 +16,31 @@ from pipes.domain.helpers.entity_form import (
 from pipes.domain.helpers.entity_update import (
     apply_update,
     form_fingerprint,
+    plan_hash,
     plan_update,
     schema_class_for,
     user_can_update,
     validate_metadata,
 )
 from pipes.domain.helpers.stage import (
-    COMPLETE_EDITABLE,
     STAGE_LABELS,
     STAGE_ROW_FIELD,
     entity_stage,
     has_stored_mark,
 )
 from pipes.domain.models import Entity
+from pipes.family.contrib.default.policies.field_rules import complete_editable_labels
 from pipes.family.utils import get_kind_label
 
 EDITOR_LEVEL = 3
 NO_CHANGES_MESSAGE = 'No changes to apply.'
 BAD_PROPOSAL_MESSAGE = 'The proposed changes could not be read. Review your edits and try again.'
+UNCONFIRMED_MESSAGE = 'Tick “I have reviewed these impacts” to apply.'
+PLAN_CHANGED_MESSAGE = 'The impacts changed since you reviewed them. Review them again.'
+
+# The review table lists the impacts that block first, then those to confirm, then the notes.
+SEVERITY_ORDER = {'conflict': 0, 'warning': 1, 'info': 2}
+FLAGGED_SEVERITIES = ('warning', 'conflict')
 
 # Values of the hidden `proposed_stage` field that carries the stage choice through the review step.
 STAGE_COMPLETE = 'complete'
@@ -151,7 +158,9 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
         # Rows are matched to stored rows by position, so read against the dict
         # the form was rendered from (the current metadata unless it was re-rendered).
         base = parse_json_object(request.POST.get('base_json')) or self.current_metadata()
-        proposed = read_entity_form_submission(base, self.schema_class, request.POST)
+        proposed = read_entity_form_submission(
+            base, self.schema_class, request.POST, kind=self.kind,
+        )
         complete = self.read_checkbox(request)
         errors = validate_metadata(self.entity, proposed)
         if errors:
@@ -180,7 +189,19 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             return self.render_edit(
                 request, self.current_metadata(), errors=[BAD_PROPOSAL_MESSAGE]
             )
-        result = apply_update(self.entity, proposed, request.user, complete=complete)
+        # The tick belongs to the plan the user reviewed: when the plan has a warning or a conflict
+        # and its rows are not the ones that were shown, show it again and write nothing.
+        if not validate_metadata(self.entity, proposed):
+            fresh = plan_update(self.entity, proposed, complete=complete, stage=self.current_stage)
+            if (fresh.needs_confirm or not fresh.can_apply) \
+                    and request.POST.get('plan_hash') != plan_hash(fresh):
+                return self.render_review(
+                    request, proposed, fresh, complete, errors=[PLAN_CHANGED_MESSAGE],
+                )
+        result = apply_update(
+            self.entity, proposed, request.user, complete=complete,
+            confirm_warnings=request.POST.get('confirm_warnings') == 'on',
+        )
         if result.ok:
             if self.embed:
                 return render(request, self.done_template_name, {
@@ -192,6 +213,11 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             return redirect(self.get_success_url(self.entity))
         if result.reason == 'conflict':
             return self.render_review(request, proposed, result.plan, complete)
+        if result.reason == 'unconfirmed':
+            return self.render_review(
+                request, proposed, result.plan, complete,
+                errors=[UNCONFIRMED_MESSAGE], confirm_missing=True,
+            )
         if result.reason == 'invalid':
             return self.render_edit(request, proposed, errors=result.errors, complete=complete)
         raise Http404
@@ -258,32 +284,44 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             return {'stage_control': False}
         stored = self.entity.completed_at is not None
         wanted = stored if complete is None else complete
-        editable = sorted(COMPLETE_EDITABLE.get(self.entity.kind, ()))
         return {
             'stage_control': True,
             'mark_complete': wanted,
             'proposed_stage': STAGE_COMPLETE if wanted else STAGE_OPEN,
             'stage_label': STAGE_LABELS[self.current_stage],
-            'complete_editable': [name.replace('_', ' ') for name in editable],
+            'complete_editable': complete_editable_labels(self.entity.kind),
         }
+
+    def is_complete_task(self) -> bool:
+        """A task is Complete when its stored status is SUCCESS (ADR 0037 §2); only a task has this note."""
+        return self.kind == 'task' and self.current_metadata().get('status') == 'SUCCESS'
 
     def render_edit(self, request, metadata, errors=None, complete=None):
         context = self.base_context('edit', errors)
-        context['fields'] = build_entity_form_fields(metadata, self.schema_class)
+        context['fields'] = build_entity_form_fields(metadata, self.schema_class, kind=self.kind)
         context['base_json'] = json.dumps(metadata)
+        context['complete_task_note'] = self.is_complete_task()
         context.update(self.stage_context(complete))
         return render(request, self.get_template_name(), context)
 
-    def render_review(self, request, proposed, plan, complete=None):
-        context = self.base_context('review')
+    def render_review(self, request, proposed, plan, complete=None, errors=None, confirm_missing=False):
+        context = self.base_context('review', errors)
         plan_dict = plan.to_dict()
+        # sorted() is stable: rows keep the engine's order within a severity.
+        plan_dict['impacts'] = sorted(
+            plan_dict['impacts'], key=lambda row: SEVERITY_ORDER.get(row['impact'], len(SEVERITY_ORDER)),
+        )
         context.update(
+            confirm_missing=confirm_missing,
+            flagged_count=sum(1 for row in plan_dict['impacts'] if row['impact'] in FLAGGED_SEVERITIES),
             plan=plan_dict,
             # The Stage row is a mark, not a field: the apply modal counts the others.
             field_change_count=sum(
                 1 for row in plan_dict['change_summary'] if row['field'] != STAGE_ROW_FIELD
             ),
             can_apply=plan.can_apply,
+            needs_confirm=plan.needs_confirm,
+            plan_hash=plan_hash(plan),
             proposed_json=json.dumps(proposed),
         )
         context.update(self.stage_context(complete))
