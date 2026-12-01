@@ -16,6 +16,7 @@ from pipes.domain.helpers.entity_form import (
 from pipes.domain.helpers.entity_update import (
     apply_update,
     form_fingerprint,
+    plan_hash,
     plan_update,
     schema_class_for,
     user_can_update,
@@ -35,6 +36,7 @@ EDITOR_LEVEL = 3
 NO_CHANGES_MESSAGE = 'No changes to apply.'
 BAD_PROPOSAL_MESSAGE = 'The proposed changes could not be read. Review your edits and try again.'
 UNCONFIRMED_MESSAGE = 'Tick “I have reviewed these impacts” to apply.'
+PLAN_CHANGED_MESSAGE = 'The impacts changed since you reviewed them. Review them again.'
 
 # The review table lists the impacts that block first, then those to confirm, then the notes.
 SEVERITY_ORDER = {'conflict': 0, 'warning': 1, 'info': 2}
@@ -187,6 +189,15 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             return self.render_edit(
                 request, self.current_metadata(), errors=[BAD_PROPOSAL_MESSAGE]
             )
+        # The tick belongs to the plan the user reviewed: when the plan has a warning or a conflict
+        # and its rows are not the ones that were shown, show it again and write nothing.
+        if not validate_metadata(self.entity, proposed):
+            fresh = plan_update(self.entity, proposed, complete=complete, stage=self.current_stage)
+            if (fresh.needs_confirm or not fresh.can_apply) \
+                    and request.POST.get('plan_hash') != plan_hash(fresh):
+                return self.render_review(
+                    request, proposed, fresh, complete, errors=[PLAN_CHANGED_MESSAGE],
+                )
         result = apply_update(
             self.entity, proposed, request.user, complete=complete,
             confirm_warnings=request.POST.get('confirm_warnings') == 'on',
@@ -310,6 +321,7 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             ),
             can_apply=plan.can_apply,
             needs_confirm=plan.needs_confirm,
+            plan_hash=plan_hash(plan),
             proposed_json=json.dumps(proposed),
         )
         context.update(self.stage_context(complete))

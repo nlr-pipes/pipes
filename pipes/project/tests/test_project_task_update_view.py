@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.domain.helpers.entity_form import build_entity_form_fields
-from pipes.domain.helpers.entity_update import apply_update, metadata_fingerprint, user_can_update
+from pipes.domain.helpers.entity_update import apply_update, metadata_fingerprint, plan_hash, plan_update, user_can_update
 from pipes.domain.models import EntityRelationship, EntityVersion
 from pipes.domain.tests.form_helpers import post_from_fields
 from pipes.family.contrib.default.schemas.task import TaskSchema
@@ -102,6 +102,8 @@ class TaskUpdateTestBase(TestCase):
         }
         if confirm:
             data['confirm_warnings'] = 'on'
+            # The tick belongs to the reviewed plan: carry its hash as the review page does.
+            data['plan_hash'] = plan_hash(plan_update(self.task, json.loads(proposed_json)))
         return self.client.post(self.url, data)
 
 
@@ -621,7 +623,7 @@ class TaskFieldsDescriptorAPITest(TaskUpdateTestBase):
 class TaskCompleteNoteTest(TaskUpdateTestBase):
     """A task whose stored status is SUCCESS is Complete: the form says how to edit it (ADR 0038 §4)."""
 
-    NOTE = 'This task is Complete (status SUCCESS). Change the status first to edit other fields.'
+    NOTE = 'This task is Complete (status SUCCESS). Its structural and key fields are locked; change the status first to edit them.'
 
     def set_status(self, status):
         meta = valid_task_meta(status=status)

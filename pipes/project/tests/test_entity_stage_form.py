@@ -10,7 +10,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.domain.helpers.entity_form import build_entity_form_fields
-from pipes.domain.helpers.entity_update import form_fingerprint
+from pipes.domain.helpers.entity_update import form_fingerprint, plan_hash, plan_update
 from pipes.domain.helpers.stage import entity_stage, reopen, set_complete
 from pipes.domain.models import Entity, EntityVersion
 from pipes.domain.tests.form_helpers import post_from_fields
@@ -64,7 +64,13 @@ class StageFormBase(TestCase):
     def review(self, mark=None, **overrides):
         return self.client.post(self.url, self.review_data(mark, **overrides))
 
-    def apply(self, proposed, stage=None, fingerprint=None):
+    def reviewed_hash(self, proposed, stage=None):
+        """The hash the review page would carry for this proposal and stage."""
+        complete = None if stage is None else stage == 'complete'
+        return plan_hash(plan_update(self.fresh(), proposed, complete=complete))
+
+    def apply(self, proposed, stage=None, fingerprint=None, reviewed=False):
+        """Post an apply; `reviewed` carries the plan hash a review of this proposal would have shown."""
         data = {
             'action': 'apply',
             'fingerprint': fingerprint or form_fingerprint(self.fresh()),
@@ -72,6 +78,8 @@ class StageFormBase(TestCase):
         }
         if stage is not None:
             data['proposed_stage'] = stage
+        if reviewed:
+            data['plan_hash'] = self.reviewed_hash(proposed, stage)
         return self.client.post(self.url, data)
 
     def mark(self):
@@ -501,7 +509,7 @@ class ConfirmStepTest(StageFormBase):
 
     def test_the_unconfirmed_re_render_asks_for_the_tick_in_plain_words(self):
         make_model_run(self.model)
-        response = self.apply(dict(self.meta, description='Changed'), stage='complete')
+        response = self.apply(dict(self.meta, description='Changed'), stage='complete', reviewed=True)
         self.assertContains(response, 'Tick “I have reviewed these impacts” to apply.')
         self.assertNotContains(response, 'could not be accepted')
         self.assertEqual(stored_metadata(self.model), self.meta)
@@ -527,11 +535,11 @@ class ConfirmStepTest(StageFormBase):
 
     def test_apply_without_the_tick_writes_nothing_and_re_renders_the_review(self):
         make_model_run(self.model)
-        response = self.apply(dict(self.meta, description='Changed'), stage='complete')
+        response = self.apply(dict(self.meta, description='Changed'), stage='complete', reviewed=True)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['mode'], 'review')
         self.assertTrue(response.context['needs_confirm'])
-        self.assertTrue(response.context['errors'])
+        self.assertEqual(response.context['errors'], ['Tick “I have reviewed these impacts” to apply.'])
         self.assertContains(response, 'I have reviewed these impacts')
         self.assertEqual(response.context['proposed_stage'], 'complete')
         self.assertEqual(stored_metadata(self.model), self.meta)
@@ -544,6 +552,7 @@ class ConfirmStepTest(StageFormBase):
             'fingerprint': form_fingerprint(self.fresh()),
             'proposed_json': json.dumps(dict(self.meta, description='Changed')),
             'proposed_stage': 'complete',
+            'plan_hash': self.reviewed_hash(dict(self.meta, description='Changed'), 'complete'),
             'confirm_warnings': 'on',
         }
         response = self.client.post(self.url, data)
@@ -599,6 +608,7 @@ class ConfirmStepTest(StageFormBase):
             'fingerprint': form_fingerprint(self.fresh()),
             'proposed_json': json.dumps(self.meta),
             'proposed_stage': 'complete',
+            'plan_hash': embed.context['plan_hash'],
         }
         refused = self.client.post(self.url, data)
         self.assertEqual(refused.context['mode'], 'review')
@@ -608,6 +618,98 @@ class ConfirmStepTest(StageFormBase):
         self.assertEqual(accepted.status_code, 200)
         self.assertContains(accepted, 'applied')
         self.assertIsNotNone(self.fresh().completed_at)
+
+
+class PlanHashTest(StageFormBase):
+    """The confirm tick belongs to the plan that was reviewed: a changed plan is shown again (ADR 0038 §6)."""
+
+    CHANGED = 'The impacts changed since you reviewed them. Review them again.'
+
+    def reviewed(self):
+        """The review of marking Complete over one In Progress model run, as the user saw it."""
+        make_model_run(self.model)
+        return self.review(mark=True)
+
+    def apply_with(self, review, **extra):
+        data = {
+            'action': 'apply',
+            'fingerprint': form_fingerprint(self.fresh()),
+            'proposed_json': review.context['proposed_json'],
+            'proposed_stage': review.context['proposed_stage'],
+        }
+        data.update(extra)
+        return self.client.post(self.url, data)
+
+    def test_the_review_carries_the_hash_in_both_forms(self):
+        review = self.reviewed()
+        self.assertTrue(review.context['plan_hash'])
+        self.assertContains(review, 'name="plan_hash" value="%s"' % review.context['plan_hash'], count=2)
+
+    def test_the_embed_review_carries_the_hash_too(self):
+        make_model_run(self.model)
+        embed = self.client.post(self.url, dict(self.review_data(mark=True), embed='1'))
+        self.assertContains(embed, 'name="plan_hash" value="%s"' % embed.context['plan_hash'], count=2)
+
+    def test_a_matching_hash_with_the_tick_applies(self):
+        review = self.reviewed()
+        response = self.apply_with(review, confirm_warnings='on', plan_hash=review.context['plan_hash'])
+        self.assertEqual(response.status_code, 302)
+        self.assertIsNotNone(self.fresh().completed_at)
+
+    def test_a_matching_hash_without_the_tick_is_still_unconfirmed_and_keeps_the_hash(self):
+        review = self.reviewed()
+        response = self.apply_with(review, plan_hash=review.context['plan_hash'])
+        self.assertEqual(response.context['mode'], 'review')
+        self.assertTrue(response.context['confirm_missing'])
+        self.assertContains(response, 'name="plan_hash" value="%s"' % review.context['plan_hash'], count=2)
+        self.assertIsNone(self.fresh().completed_at)
+
+    def test_a_plan_that_changed_since_the_review_is_shown_again_and_nothing_is_written(self):
+        review = self.reviewed()
+        make_model_run(self.model)  # started after the review
+        response = self.apply_with(review, confirm_warnings='on', plan_hash=review.context['plan_hash'])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['mode'], 'review')
+        self.assertContains(response, self.CHANGED)
+        self.assertNotEqual(response.context['plan_hash'], review.context['plan_hash'])
+        self.assertContains(response, 'name="plan_hash" value="%s"' % response.context['plan_hash'], count=2)
+        self.assertIsNone(self.fresh().completed_at)
+        self.assertEqual(stored_metadata(self.model), self.meta)
+
+    def test_the_changed_review_can_then_be_confirmed(self):
+        review = self.reviewed()
+        make_model_run(self.model)
+        again = self.apply_with(review, confirm_warnings='on', plan_hash=review.context['plan_hash'])
+        done = self.apply_with(again, confirm_warnings='on', plan_hash=again.context['plan_hash'])
+        self.assertEqual(done.status_code, 302)
+        self.assertIsNotNone(self.fresh().completed_at)
+
+    def test_a_missing_hash_with_warnings_is_shown_again(self):
+        review = self.reviewed()
+        response = self.apply_with(review, confirm_warnings='on')
+        self.assertEqual(response.context['mode'], 'review')
+        self.assertContains(response, self.CHANGED)
+        self.assertIsNone(self.fresh().completed_at)
+
+    def test_an_info_only_plan_applies_without_the_hash(self):
+        response = self.client.post(self.url, {
+            'action': 'apply',
+            'fingerprint': form_fingerprint(self.fresh()),
+            'proposed_json': json.dumps(dict(self.meta, description='Changed')),
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(stored_metadata(self.model)['description'], 'Changed')
+
+    def test_the_embed_apply_refuses_a_changed_plan_and_stays_in_embed(self):
+        make_model_run(self.model)
+        review = self.client.post(self.url, dict(self.review_data(mark=True), embed='1'))
+        make_model_run(self.model)
+        response = self.apply_with(
+            review, embed='1', confirm_warnings='on', plan_hash=review.context['plan_hash'],
+        )
+        self.assertTrue(response.context['embed'])
+        self.assertContains(response, self.CHANGED)
+        self.assertIsNone(self.fresh().completed_at)
 
 
 class StaleStageTest(StageFormBase):
@@ -922,7 +1024,7 @@ class SeverityDisplayTest(StageFormBase):
         body = response.content.decode()
         self.assertNotIn(self.CHECKBOX, body)
         self.assertNotRegex(body, r'<script>\s*\(function \(\) \{\s*var box')
-        self.assertContains(response, 'Resolve the conflicts first')
+        self.assertContains(response, 'These changes have conflicts and cannot be applied.')
         self.assertRegex(
             body, r'name="action" value="apply"[^>]*disabled',
         )
@@ -930,13 +1032,13 @@ class SeverityDisplayTest(StageFormBase):
 
     def test_a_conflict_alone_also_says_to_resolve_it(self):
         response = self.review_plan(['conflict'])
-        self.assertContains(response, 'Resolve the conflicts first')
+        self.assertContains(response, 'These changes have conflicts and cannot be applied.')
         self.assertNotContains(response, self.CHECKBOX)
 
     def test_a_warning_alone_shows_the_checkbox(self):
         response = self.review_plan(['warning', 'info'])
         self.assertContains(response, self.CHECKBOX, count=1)
-        self.assertNotContains(response, 'Resolve the conflicts first')
+        self.assertNotContains(response, 'These changes have conflicts and cannot be applied.')
 
     def test_the_modal_counts_only_warnings_and_conflicts_as_flagged(self):
         flagged = self.review_plan(['info', 'info', 'warning'])

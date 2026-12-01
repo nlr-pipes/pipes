@@ -134,6 +134,18 @@ def metadata_fingerprint(metadata: dict) -> str:
     return hashlib.sha256(canonical.encode('utf-8')).hexdigest()
 
 
+def plan_hash(plan) -> str:
+    """A short stable hash of the impact rows of `plan` (severity, entity, field, message).
+
+    The review page carries it so an Apply is tied to the rows the user saw: a plan that
+    differs at Apply is shown again instead of being confirmed unseen (ADR 0038 §6).
+    """
+    rows = sorted(
+        [row.impact, row.entity_id, row.field, row.message] for row in plan.impacts
+    )
+    return metadata_fingerprint({'rows': rows})[:16]
+
+
 def form_fingerprint(entity) -> str:
     """Fingerprint of what the update form shows: the current metadata and the stored mark.
 

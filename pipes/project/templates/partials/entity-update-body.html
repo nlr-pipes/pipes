@@ -61,7 +61,7 @@
 
   <div class="card border-0 shadow-sm mb-4">
     <div class="card-header bg-white fw-semibold small">
-      Impacts on other entities
+      Impacts
       <div class="fw-normal text-muted" style="font-size:0.75rem;">info: no step needed · warning: confirm to apply · conflict: cannot apply</div>
     </div>
     <div class="card-body p-0">
@@ -93,14 +93,14 @@
         </tbody>
       </table>
       {% else %}
-      <p class="small text-muted p-3 mb-0">No other entities are affected.</p>
+      <p class="small text-muted p-3 mb-0">Nothing else is affected.</p>
       {% endif %}
     </div>
   </div>
 
   {% if not can_apply %}
   <div class="alert alert-danger small" role="alert">
-    These changes conflict with other entities and cannot be applied. Resolve the conflicts first: go back and adjust them.{% if needs_confirm %} The warnings can be confirmed once no conflict is left.{% endif %}
+    These changes have conflicts and cannot be applied. Go back and adjust them.{% if needs_confirm %} The warnings can be confirmed once no conflict is left.{% endif %}
   </div>
   {% endif %}
 
@@ -118,6 +118,7 @@
       {% csrf_token %}{% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
       <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
       <input type="hidden" name="proposed_json" value="{{ proposed_json }}">
+      <input type="hidden" name="plan_hash" value="{{ plan_hash }}">
       {% if stage_control %}<input type="hidden" name="proposed_stage" value="{{ proposed_stage }}">{% endif %}
       <button type="submit" name="action" value="edit" class="btn btn-outline-secondary btn-sm">
         <i class="fa-solid fa-arrow-left me-1"></i>Back to edit
@@ -147,6 +148,7 @@
             {% csrf_token %}{% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
             <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
             <input type="hidden" name="proposed_json" value="{{ proposed_json }}">
+            <input type="hidden" name="plan_hash" value="{{ plan_hash }}">
             {% if stage_control %}<input type="hidden" name="proposed_stage" value="{{ proposed_stage }}">{% endif %}
             <button type="submit" name="action" value="apply" class="btn btn-sm" style="background-color:#0079C2;color:#fff;"{% if needs_confirm and can_apply %} data-requires-confirm{% endif %}{% if not can_apply or needs_confirm %} disabled{% endif %}>
               <i class="fa-solid fa-check me-1"></i>Apply
@@ -183,7 +185,7 @@
     <div class="card border-0 shadow-sm mb-4">
       <div class="card-body">
         {% if complete_task_note %}
-        <p class="alert alert-info small" role="note">This task is Complete (status SUCCESS). Change the status first to edit other fields.</p>
+        <p class="alert alert-info small" role="note">This task is Complete (status SUCCESS). Its structural and key fields are locked; change the status first to edit them.</p>
         {% endif %}
         {% for f in fields %}
           {% if embed and f.widget == 'group' or embed and f.widget == 'rows' or embed and f.widget == 'list' or embed and f.widget == 'dict' or embed and f.widget == 'json' %}

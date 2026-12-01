@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.domain.helpers.entity_form import build_entity_form_fields
-from pipes.domain.helpers.entity_update import metadata_fingerprint
+from pipes.domain.helpers.entity_update import metadata_fingerprint, plan_hash, plan_update
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
 from pipes.domain.tests.form_helpers import post_from_fields
 from pipes.family.contrib.default.schemas.team import TeamSchema
@@ -80,6 +80,8 @@ class TeamUpdateTestBase(TestCase):
         }
         if confirm:
             data['confirm_warnings'] = 'on'
+            # The tick belongs to the reviewed plan: carry its hash as the review page does.
+            data['plan_hash'] = plan_hash(plan_update(self.team, json.loads(proposed_json)))
         return self.client.post(self.url, data)
 
 
