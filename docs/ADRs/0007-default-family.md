@@ -1,7 +1,7 @@
 # ADR 0007 — Default Family
 
 **Date:** 2026-06-04
-**Updated:** 2026-06-09, 2026-06-11, 2026-06-16, 2026-06-17, 2026-06-24, 2026-07-02, 2026-07-29, 2026-10-07, 2026-11-06, 2026-11-30
+**Updated:** 2026-06-09, 2026-06-11, 2026-06-16, 2026-06-17, 2026-06-24, 2026-07-02, 2026-07-29, 2026-10-07, 2026-11-06, 2026-11-30, 2026-12-01
 **Status:** Accepted
 
 ---
@@ -295,12 +295,22 @@ model detail), Type, #Model Runs (bulk count via `performs` aggregation), Projec
 RBAC: Viewer (min_level=1).
 
 **Model Detail:** `GET /project/<project_pk>/models/<model_pk>/` — `pipes.project.views.ProjectModelDetailView`,
-template `project-model-detail.html`, URL name `project_model_detail`. Shows all
-`ModelSchema` fields plus Modeling Team (linked to team detail if affiliated team exists) and
-Affiliated Team section. Security: model scoped via `downstream(project).filter(kind='model')`.
+template `project-model-detail.html`, URL name `project_model_detail`. Shows every
+`ModelSchema` field through the shared display component (`pipes/domain/helpers/entity_view.py`,
+`partials/entity-view-sections.html`; ADR 0033 §3): an Overview table of the scalar fields and collapsible sections for
+assumptions, requirements, expected scenarios, scenario mappings and `other`, with nothing truncated. Below it, the
+Affiliated Team section (the team linked by `affiliated`). Security: model scoped via
+`downstream(project).filter(kind='model')`.
 RBAC: Viewer (min_level=1) on the project. Header: "+ [Model Run]" dropdown (Contributor+, `is_contributor`)
-and "Actions" (Delete [Model], Admin only, `is_admin`). Delete modal rendered only when `is_admin` is true.
-Context flags `is_contributor` and `is_admin` set by view.
+and an "Actions" dropdown shown to Editor+ (`is_editor`, min_level=3 on the project) with **Edit [Model]** (linking to
+`project_model_update`, ADR 0033) and, for Admin only (`is_admin`), a **Danger Zone** with Delete [Model], which opens a
+centered modal. The modal is rendered only when `is_admin` is true. The view sets `is_contributor`, `is_editor` and
+`is_admin`.
+
+**Model Update:** `project_model_update`, `project/<project_pk>/models/<model_pk>/update/`,
+`pipes.project.views.ProjectModelUpdateView` (Editor, ADR 0033): the shared entity update flow for a model. Changing
+`modeling_team` re-points the model's `affiliated` team link in the same transaction (ADR 0033 §5). A model is not
+created in the UI; it arrives through config intake.
 The model detail page also shows an inline model runs table (name/version/description, linked to
 model run detail) fetched via direct `performs` relationships (not `downstream()`, to avoid
 showing runs from sibling models). `ProjectModelListView` includes a `#model_run` count column

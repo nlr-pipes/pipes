@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-01
 **Updated:** 2026-12-01
-**Status:** Proposed
+**Status:** Accepted
 
 ---
 
@@ -130,8 +130,9 @@ consistent with `modeling_team`:
    change of whitespace only, leaves every relationship alone.
 2. On a change it deletes every `EntityRelationship(label='affiliated', target=<model>)`.
 3. It then looks for a team of kind `team` in `downstream(project)` of any project that owns the model
-   (`owning_projects`) whose name equals the trimmed new `modeling_team` exactly (intake matches by exact name; the
-   match is case-sensitive). If one exists it creates `affiliated` team to model with `created_by=user`.
+   (`owning_projects`) whose name (its metadata `name`, falling back to the entity name) equals the trimmed new `modeling_team` exactly
+   (intake matches by exact name; the match is case-sensitive). Owning projects are tried in pk order and the first
+   match wins. If one exists it creates `affiliated` team to model with `created_by=user`.
 4. A `modeling_team` that names no team of the project leaves the model without an `affiliated` edge. The model keeps the
    text.
 

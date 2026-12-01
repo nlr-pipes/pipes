@@ -1,7 +1,7 @@
 # ADR 0031 — Pipeline Node Panel: Structured View and Embedded Update Drawer
 
 **Date:** 2026-11-30
-**Updated:** 2026-11-30
+**Updated:** 2026-11-30, 2026-12-01
 **Status:** Accepted
 
 ---
@@ -18,12 +18,13 @@ The right-hand attribute panel (`reactflow/src/common/AttributePanel.jsx`) of th
 - **The panel is narrow.** It takes 35% of the page width, too little for rows of fields, and a plain key/value table
   of raw metadata cuts nested objects and shows lists of objects as a count.
 
-The project, project run and team update pages (ADR 0030: `project_update`, route `project/<pk>/update/`;
-`project_run_update`, route `project/<project_pk>/runs/<run_pk>/update/`; and `project_team_update`, route
-`project/<project_pk>/teams/<team_pk>/update/`, ADR 0032) edit every field of those kinds, with the same impact
+The project, project run, team and model update pages (ADR 0030: `project_update`, route `project/<pk>/update/`;
+`project_run_update`, route `project/<project_pk>/runs/<run_pk>/update/`; `project_team_update`, route
+`project/<project_pk>/teams/<team_pk>/update/`, ADR 0032; and `project_model_update`, route
+`project/<project_pk>/models/<model_pk>/update/`, ADR 0033) edit every field of those kinds, with the same impact
 review (ADR 0015). Their field tree comes from `build_entity_form_fields` in `pipes/domain/helpers/entity_form.py`,
 which describes each field as a `FormField` (widget, label, value, display, children, rows). `VALIDATOR_MAP` in
-`pipes/domain/helpers/entity_update.py` enables `project`, `project_run` and `team`; those are the kinds that have an
+`pipes/domain/helpers/entity_update.py` enables `project`, `project_run`, `team` and `model`; those are the kinds that have an
 update page, and `supports_update(entity)` is true for exactly those kinds. The pages share
 `pipes/domain/views/EntityUpdateBaseView.py`. Access follows `user_can_update` (Editor on the entity or on any owning
 project).
@@ -64,7 +65,7 @@ The endpoint checks, in this order:
 
 1. The entity does not exist: 404.
 2. `supports_update(entity)` is false: 404 `{"error": "Not found."}`. Only the kinds in `VALIDATOR_MAP` are served
-   (`project`, `project_run` and `team`), so model, model run, dataset, task and the catalog kinds return 404 even though
+   (`project`, `project_run`, `team` and `model`), so model run, dataset, task and the catalog kinds return 404 even though
    a schema exists for them. A kind joins the endpoint when ADR 0030 adds it to `VALIDATOR_MAP`.
 3. The entity has no current version: 404.
 4. `user_can_update(user, entity, min_level=1)` is false: 403. Level 1 is a Viewer on the entity or on any owning
@@ -93,7 +94,7 @@ descriptors:
 
 While the descriptors load for the first time, and on a fetch error, the panel shows the metadata view of
 `ReadOnlyFields`. A refetch for the same entity keeps the previous descriptors on screen. Nodes of a kind without an
-update page (model, model run, dataset, task) use `ReadOnlyFields`, a read-only view whose `renderValue` expands nested
+update page (model run, dataset, task) use `ReadOnlyFields`, a read-only view whose `renderValue` expands nested
 objects and lists of objects, indented and without truncation, and edit through the inline `RecursiveFieldEditor` panel
 editor. That editor omits `_`-prefixed keys from its request bodies and hides them from its tables.
 
@@ -164,9 +165,10 @@ page can be framed, and only by the same origin.
 The Django pipeline templates (`project-pipeline.html`, `project-run-detail.html`) pass the update URL templates to
 the viewers as a last argument of `initProjectPipelineViewer` / `initProjectRunPipelineViewer`, built with `{% url %}`:
 the project pipeline passes `{project: '/project/<pk>/update/', project_run: '/project/<pk>/runs/__pk__/update/',
-team: '/project/<pk>/teams/__pk__/update/'}`, where `__pk__` stands for the run's or team's entity pk, and
-`AttributePanel.jsx` serves the kinds in `FIELDS_KINDS` (`project`, `project_run`, `team`); the run pipeline passes
-`{project_run: '/project/<pk>/runs/<run_pk>/update/'}`. `ProjectPipelineViewer.jsx` and `ProjectRunPipelineViewer.jsx`
+team: '/project/<pk>/teams/__pk__/update/', model: '/project/<pk>/models/__pk__/update/'}`, where `__pk__` stands for
+the run's, team's or model's entity pk, and `AttributePanel.jsx` serves the kinds in `FIELDS_KINDS` (`project`,
+`project_run`, `team`, `model`); the run pipeline passes `{project_run: '/project/<pk>/runs/<run_pk>/update/',
+model: '/project/<pk>/models/__pk__/update/'}`, so a model node of the run pipeline opens `project_model_update`. `ProjectPipelineViewer.jsx` and `ProjectRunPipelineViewer.jsx`
 forward the map to `AttributePanel` as the `updateUrls` prop. The node's kind is the node `type` (`project`,
 `project_run`, and so on); a kind absent from the map uses `ReadOnlyFields` and the inline editor.
 
@@ -205,9 +207,9 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
 
 ## Consequences
 
-- A project, project run or team node shows every schema field readably, and edits it with the same widgets, validation and
+- A project, project run, team or model node shows every schema field readably, and edits it with the same widgets, validation and
   impact review as the update page, by construction.
-- Model, model run, dataset and task nodes use the inline `RecursiveFieldEditor` panel editor and a read-only view
+- Model run, dataset and task nodes use the inline `RecursiveFieldEditor` panel editor and a read-only view
   that expands nested objects and lists of objects; each joins the descriptor API and the drawer when ADR 0030 enables
   its kind.
 - The update page's CSS and JavaScript must work standalone inside an iframe, with no dependency on `base.html`.
@@ -230,3 +232,4 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
 - ADR 0009, ADR 0010 — Pipeline viewers and the shared attribute panel
 - ADR 0015 — Entity attribute update with impact plan
 - ADR 0030 — Entity update for project, project run, model, model run, dataset and task (the page the drawer hosts)
+- ADR 0033 — Model pages (the model update page and the model node in both pipelines)

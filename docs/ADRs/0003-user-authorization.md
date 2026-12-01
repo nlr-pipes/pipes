@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31, 2026-11-01, 2026-11-06, 2026-11-23, 2026-11-30
+**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31, 2026-11-01, 2026-11-06, 2026-11-23, 2026-11-30, 2026-12-01
 **Status:** Accepted
 
 ---
@@ -218,7 +218,9 @@ All three include `request.user.is_superuser` as the leading OR condition so Dja
 | "New Team" — team list (`project_team_create`) | Editor (3) on the project | `{% if is_editor %}` |
 | Actions dropdown, "Edit Team" — team detail (`project_team_update`) | Editor (3) on the project | `{% if is_editor %}` |
 | Delete — team detail Danger Zone (`project_team_delete`) | Admin (5) on the project | `{% if is_admin %}` |
-| Actions / Delete dropdowns — model/model-run detail | Admin (5) | `{% if is_admin %}` |
+| Actions dropdown, "Edit Model" — model detail (`project_model_update`) | Editor (3) on the owning project | `{% if is_editor %}` |
+| Delete — model detail Danger Zone (`project_model_delete`) | Admin (5) | `{% if is_admin %}` |
+| Actions / Delete dropdowns — model-run detail | Admin (5) | `{% if is_admin %}` |
 | Actions / Delete — dataset detail | Admin (5) | `{% if is_admin %}` (pre-existing) |
 | Actions / Delete — project overview | Admin (5) | `{% if is_admin %}` (pre-existing) |
 | Task Actions / Delete — task detail | Editor (3) | `{% if can_delete %}` (pre-existing) |
