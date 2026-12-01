@@ -15,21 +15,21 @@ is walked, and only entities with a `warning` or `conflict` are reported. Update
 `project`, `project_run`, `model`, `model_run`, `dataset` and `task`
 (`pipes/family/contrib/<family>/policies/`, `KIND_POLICY_MAP`).
 
-That analysis has one editor today: the React `AttributePanel` in the pipeline viewers, which calls
-`ImpactAnalyzeAPI` (`POST /api/pipeline/impact/<entity_pk>/`, `api_pipeline_impact`) and `ImpactApplyAPI`
-(`POST /api/pipeline/apply/<entity_pk>/`, `api_pipeline_apply`). The project overview page
-(`/project/<pk>/overview/`) has an Actions → "Update Project" item that is a disabled placeholder. The detail pages of
-the other kinds have no update entry at all, so a user on any of those pages cannot edit the entity without going to
-the pipeline viewer and selecting its node.
+Two editors use that analysis. The React `AttributePanel` in the pipeline viewers calls `ImpactAnalyzeAPI`
+(`POST /api/pipeline/impact/<entity_pk>/`, `api_pipeline_impact`) and `ImpactApplyAPI`
+(`POST /api/pipeline/apply/<entity_pk>/`, `api_pipeline_apply`). The server-rendered entity form (§4) is reached from
+the Actions menu of a detail page; it is enabled for `project` only, and the detail pages of the other kinds have no
+update entry, so a user on any of those pages edits the entity through the pipeline viewer by selecting its node.
 
-Two properties of the current apply path matter for adding a second editor:
+Two properties of a legacy schema-only apply path, which locates the schema by importing
+`pipes.family.contrib.<family>.schemas.<kind>` and name-matching a class, are the rationale for a shared module (§2):
 
-- **Validation is inconsistent.** `ImpactApplyAPI` locates the schema by importing
-  `pipes.family.contrib.<family>.schemas.<kind>` and name-matching a class. Under the IFAC family the `project`
-  schema lives in `usecase.py`, so the import fails and the apply path skips validation silently.
-- **The rules live inside the API views.** Schema lookup, validation, impact planning, the version save and the
-  `Entity.name` sync are written inline in two views. A second surface would copy them, and the two surfaces would
-  drift.
+- **Validation is inconsistent.** Under the IFAC family the `project` schema lives in `usecase.py`, so the import
+  fails and a schema-only apply path skips validation silently. The per-kind validator map of §2 validates the same
+  way in every family.
+- **Rules written inline are copied.** Schema lookup, validation, impact planning, the version save and the
+  `Entity.name` sync belong in one module; inline in two API views, a second surface would copy them and the
+  surfaces would drift.
 
 Catalog already has a server-rendered, schema-driven edit page that derives its fields from a Pydantic schema and
 re-validates on save (ADR 0016, ADR 0029). Entity edits need the same shape of page, but the project and catalog
@@ -150,8 +150,7 @@ extends `base.html` with the project left sidebar. Labels use `kind_labels_singu
 
 Each kind's detail page has an Actions dropdown. It is shown to Editors and above and contains
 `Update <kind label>`, linking to that kind's update route. Delete entries stay in the Danger Zone block gated by
-`is_admin` (task delete stays Editor, as today). On `project-overview.html` the disabled placeholder is replaced by
-the link.
+`is_admin` (task delete stays Editor). On `project-overview.html` the Actions menu links to `project_update`.
 
 ### 6. Family handling
 
@@ -203,7 +202,7 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
 - The project and catalog apps each own their schema-driven form code, with a similar shape and no shared import. A
   change to how nested schema fields are described must be considered in both places.
 - Adding a kind is a bounded task: a validator-map entry, a view subclass, a route, an Actions entry, and tests.
-- No project change produces a `conflict` today, so the "conflict blocks Apply" path is exercised only through a
+- No project change produces a `conflict`, so the "conflict blocks Apply" path is exercised only through a
   stubbed plan in tests.
 
 ---
