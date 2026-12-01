@@ -5,6 +5,7 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
+from pipes.domain.helpers.entity_view import entity_view_context
 from pipes.domain.models import Entity, EntityRelationship
 from pipes.domain.utils import downstream
 
@@ -53,12 +54,13 @@ class ProjectTaskDetailView(LoginRequiredMixin, View):
             ).select_related('source').first()
             project_run = pr_rel.source if pr_rel else None
 
-        can_delete = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=3)
+        is_editor = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=3)
 
         return render(request, 'project-task-detail.html', {
             'entity': project,
             'task_entity': task,
             'task_meta': task_meta,
+            'entity_view': entity_view_context(task),
             'ds_entity': dataset,
             'model_run_entity': model_run,
             'model_entity': model,
@@ -66,5 +68,5 @@ class ProjectTaskDetailView(LoginRequiredMixin, View):
             'list_url': reverse('project_list'),
             'family': project.family,
             'kind': project.kind,
-            'can_delete': can_delete,
+            'is_editor': is_editor,
         })

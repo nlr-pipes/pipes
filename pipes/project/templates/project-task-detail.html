@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% load static %}
-{% load pipes_tags %}
 
 {% block title %}{{ task_meta.name|default:task_entity.name }} — PIPES{% endblock %}
 
@@ -30,18 +29,37 @@
   <div class="d-flex justify-content-between align-items-start mb-4">
     <div>
       <h4 class="mb-1 fw-semibold">{{ kind_labels_singular.task|default:"Task" }}: {{ task_meta.name|default:task_entity.name }}</h4>
-      {% if task_meta.description %}
-        <p class="text-muted small mb-0">{{ task_meta.description }}</p>
+      {% if task_meta.status %}
+      <div class="mt-1">
+        {% if task_meta.status == "SUCCESS" %}
+          <span class="badge" style="background-color:#7DA544;">SUCCESS</span>
+        {% elif task_meta.status == "RUNNING" %}
+          <span class="badge" style="background-color:#0079C2;">RUNNING</span>
+        {% elif task_meta.status == "PENDING" %}
+          <span class="badge" style="background-color:#FFC423;color:#333;">PENDING</span>
+        {% elif task_meta.status == "FAILURE" %}
+          <span class="badge" style="background-color:#dc3545;">FAILURE</span>
+        {% endif %}
+      </div>
       {% endif %}
     </div>
-    {% if can_delete %}
+    {% if is_editor %}
     <div class="d-flex gap-2">
       <div class="dropdown">
         <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
                 data-bs-toggle="dropdown" aria-expanded="false">
           <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
         </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:220px;font-size:0.82rem;">
+
+          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">{{ kind_labels_singular.task|default:"Task" }}</h6></li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'project_task_update' entity.pk task_entity.pk %}">
+              <i class="fa-solid fa-pen-to-square me-2 fa-sm" style="color:#0079C2;"></i>Edit {{ kind_labels_singular.task|default:"Task" }}
+            </a>
+          </li>
+
+          <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
           <li>
             <a class="dropdown-item text-danger py-1" href="#"
@@ -79,107 +97,11 @@
     {% endif %}
   </div>
 
-  <h6 class="fw-semibold text-uppercase text-muted small mb-3">
-    <i class="fa-solid fa-circle-info me-1" style="color:#0079C2;"></i>{{ kind_labels_singular.task|default:"Task" }} Details
-  </h6>
-  <div class="table-responsive mb-4">
-    <table class="table table-striped k-table" style="table-layout:fixed;width:100%;">
-      <colgroup><col style="width:18%"><col style="width:82%"></colgroup>
-      <tbody>
-        <tr><td class="text-muted">Name</td><td>{{ task_meta.name|default:"—" }}</td></tr>
-        <tr><td class="text-muted">Label</td><td>{{ task_meta.label|default:"—" }}</td></tr>
-        <tr>
-          <td class="text-muted">Status</td>
-          <td>
-            {% if task_meta.status == "SUCCESS" %}
-              <span class="badge" style="background-color:#7DA544;">SUCCESS</span>
-            {% elif task_meta.status == "RUNNING" %}
-              <span class="badge" style="background-color:#0079C2;">RUNNING</span>
-            {% elif task_meta.status == "PENDING" %}
-              <span class="badge" style="background-color:#FFC423;color:#333;">PENDING</span>
-            {% elif task_meta.status == "FAILURE" %}
-              <span class="badge" style="background-color:#dc3545;">FAILURE</span>
-            {% else %}
-              <span class="text-muted">—</span>
-            {% endif %}
-          </td>
-        </tr>
-        <tr><td class="text-muted">Description</td><td>{{ task_meta.description|default:"—" }}</td></tr>
-        {% if task_meta.assignee %}
-        <tr>
-          <td class="text-muted">Assignee</td>
-          <td class="small">
-            {{ task_meta.assignee.first_name }} {{ task_meta.assignee.last_name }}
-            {% if task_meta.assignee.email %}<span class="text-muted ms-1">&lt;{{ task_meta.assignee.email }}&gt;</span>{% endif %}
-            {% if task_meta.assignee.organization %}<span class="text-muted ms-1">— {{ task_meta.assignee.organization }}</span>{% endif %}
-          </td>
-        </tr>
-        {% endif %}
-        {% if task_meta.scheduled_start %}
-        <tr><td class="text-muted">Scheduled Start</td><td class="small">{{ task_meta.scheduled_start }}</td></tr>
-        {% endif %}
-        {% if task_meta.scheduled_end %}
-        <tr><td class="text-muted">Scheduled End</td><td class="small">{{ task_meta.scheduled_end }}</td></tr>
-        {% endif %}
-        {% if task_meta.completion_date %}
-        <tr><td class="text-muted">Completion Date</td><td class="small">{{ task_meta.completion_date }}</td></tr>
-        {% endif %}
-        {% if task_meta.source_code %}
-        <tr>
-          <td class="text-muted">Source Code</td>
-          <td class="small">
-            {% if task_meta.source_code.location %}<div>Location: <a href="{{ task_meta.source_code.location }}" target="_blank" rel="noopener noreferrer">{{ task_meta.source_code.location }}</a></div>{% endif %}
-            {% if task_meta.source_code.branch %}<div>Branch: <code>{{ task_meta.source_code.branch }}</code></div>{% endif %}
-            {% if task_meta.source_code.tag %}<div>Tag: <code>{{ task_meta.source_code.tag }}</code></div>{% endif %}
-          </td>
-        </tr>
-        {% endif %}
-        {% if task_meta.input_datasets %}
-        <tr><td class="text-muted">Input Datasets</td><td class="small">{{ task_meta.input_datasets|join:", " }}</td></tr>
-        {% endif %}
-        {% if task_meta.output_datasets %}
-        <tr><td class="text-muted">Output Datasets</td><td class="small">{{ task_meta.output_datasets|join:", " }}</td></tr>
-        {% endif %}
-        {% if task_meta.input_parameters %}
-        <tr>
-          <td class="text-muted">Input Parameters</td>
-          <td class="small">
-            {% for k, v in task_meta.input_parameters.items %}<div><span class="text-muted">{{ k|pretty_key }}:</span> {{ v|nested_value }}</div>{% endfor %}
-          </td>
-        </tr>
-        {% endif %}
-        {% if task_meta.output_values %}
-        <tr>
-          <td class="text-muted">Output Values</td>
-          <td class="small">
-            {% for k, v in task_meta.output_values.items %}<div><span class="text-muted">{{ k|pretty_key }}:</span> {{ v|nested_value }}</div>{% endfor %}
-          </td>
-        </tr>
-        {% endif %}
-        {% if task_meta.logs %}
-        <tr><td class="text-muted">Logs</td><td class="small"><code>{{ task_meta.logs }}</code></td></tr>
-        {% endif %}
-        {% if task_meta.notes %}
-        <tr><td class="text-muted">Notes</td><td class="small">{{ task_meta.notes }}</td></tr>
-        {% endif %}
-        {% if task_meta.steps %}
-        <tr>
-          <td class="text-muted">Steps</td>
-          <td class="small">
-            <ol class="mb-0 ps-3">
-              {% for step in task_meta.steps %}
-              <li>
-                <strong>{{ step.name }}</strong>
-                {% if step.description %}<span class="text-muted ms-1">— {{ step.description }}</span>{% endif %}
-              </li>
-              {% endfor %}
-            </ol>
-          </td>
-        </tr>
-        {% endif %}
-      </tbody>
-    </table>
+  {% if entity_view %}
+  <div class="mb-4">
+    {% include "partials/entity-view-sections.html" with view=entity_view %}
   </div>
+  {% endif %}
 
   <h6 class="fw-semibold text-uppercase text-muted small mb-2">
     <i class="fa-solid fa-sitemap me-1" style="color:#0079C2;"></i>Context
