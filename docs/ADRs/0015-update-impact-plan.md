@@ -194,20 +194,21 @@ class ImpactAnalyzer:
         changed_policy = orchestrator.get_policy_for_kind(self.entity.kind)
         changed_policy.stage = self.stage   # Planning when the kind has no stage
 
-        # Downstream: changed entity's policy checks each child
+        # Downstream (only for a policy that overrides check_as_upstream): the changed entity's
+        # policy checks each child; the children's current metadata is loaded in one query
+        child_current_metadata = current_metadata_by_pk(downstream(self.entity))   # one query
         for child in downstream(self.entity):
             rows.extend(
                 changed_policy.check_as_upstream(
-                    self.entity, self.merged, child, child.current_version.metadata
+                    self.entity, self.merged, child, child_current_metadata[child.pk]
                 )
             )
 
-        # Upstream: current entity's policy checks against each parent's proposed range
+        # Upstream (only for a policy that overrides check_as_downstream): the changed entity's
+        # policy checks against each ancestor
         for parent in upstream(self.entity):
-            entity_policy = orchestrator.get_policy_for_kind(self.entity.kind)
-            entity_policy.stage = self.stage
             rows.extend(
-                entity_policy.check_as_downstream(
+                changed_policy.check_as_downstream(
                     self.entity, self.entity.current_version.metadata,
                     parent, self.merged
                 )

@@ -185,7 +185,10 @@ hierarchy and imports nothing from `pipes/catalog/`:
    not a JSON object re-renders the form with an error.
 4. `POST action=apply` reads `proposed_json` and `proposed_stage` and calls `apply_update` with exactly that dict and
    `complete=` and `confirm_warnings=` (the posted `confirm_warnings` checkbox), then redirects to the
-   entity's detail page with a success message. A `conflict` refusal re-renders the review, an `unconfirmed` refusal
+   entity's detail page with a success message. Before that, the view plans the proposal again; when the plan has a
+   warning or a conflict and the posted `plan_hash` (carried by the review page, ADR 0038 §6) is missing or differs from
+   the rows planned at Apply, it re-renders the review with the new plan and "The impacts changed since you reviewed them.
+   Review them again." and writes nothing. A `conflict` refusal re-renders the review, an `unconfirmed` refusal
    re-renders the review with "Tick “I have reviewed these impacts” to apply.", a validation failure
    re-renders the form with the errors.
 

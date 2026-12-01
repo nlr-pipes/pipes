@@ -119,9 +119,11 @@ the field-rules engine (`evaluate`, ADR 0038 §8). The stage is the one the enti
 
 What a change means at each stage is decided by ADR 0038:
 
-- **Planning:** a Key Non-structural or Structural field gives an `info` row; Non-structural fields give none. Edits
-  apply.
-- **In Progress:** a Key Non-structural or Structural field gives a `warning` row, which needs the confirm tick. The
+- **Planning:** a Key Non-structural or Structural field gives an `info` row, unless a named exception of ADR 0038 §4
+  decides otherwise; Non-structural fields give none. Edits apply.
+- **In Progress:** a Key Non-structural or Structural field gives a `warning` row, which needs the confirm tick, unless a
+  named exception of ADR 0038 §4 decides otherwise (project `requirements`, the model run fixed fields and the dataset
+  `hash_value` give a `conflict`; `name`, `owner`, `completion_date` and future milestones give `info`). The
   graph rules of the kind policies fire only while the changed entity is In Progress: a model rename warns the project
   runs whose `topology` names the old model, a dataset rename warns the tasks of its model run that list the old name,
   and a task warns for a dataset name newly listed that its model run does not produce.

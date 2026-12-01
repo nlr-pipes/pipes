@@ -60,7 +60,7 @@ family's schema, or a field added to a schema without a type) counts as Structur
 
 `*` marks a field the team's JSON does not list; its type is this ADR's proposal. The JSON lists fields that the schemas
 do not have (`Leads`, `Version Status`, handoff `name`, `from_model_run` and `submission_date`, the model run
-`input/output dataset`); they are not added. `source_code` of a dataset is typed Key Non-structural, like the model
+`input/output dataset`, task `Type`); they are not added. `source_code` of a dataset is typed Key Non-structural, like the model
 run's (proposed).
 
 ### 3. Outcome by type and stage
@@ -95,7 +95,7 @@ While an entity is Complete, every Key and Structural field is locked except the
 | task | `description`, `label`, `logs`, `name`, `notes`, `status` |
 
 A task has no stored mark and so no Stage fieldset; the update page of a task whose stored `status` is `SUCCESS` shows a
-static note, "This task is Complete (status SUCCESS). Change the status first to edit other fields."
+static note, "This task is Complete (status SUCCESS). Its structural and key fields are locked; change the status first to edit them."
 
 ### 4. Named exceptions and per-field rules
 
@@ -111,15 +111,15 @@ field is not in `complete_editable(kind)`.
 | model `name` | Allowed at every stage (`@complete_allowed`); `info`. While the model is In Progress, `ModelUpdatePolicy` adds a `warning` on each project run whose `topology` names the old model name. |
 | dataset `name` | Allowed at every stage (`@complete_allowed`); `info`. While the dataset is In Progress, `DatasetUpdatePolicy` adds a `warning` on each task of the dataset's model run that lists the old name in `input_datasets` or `output_datasets`, one row per task. |
 | project `owner` | Allowed at every stage (`@complete_allowed`); `info`. |
-| project `milestones` | Compared per milestone, matched by name (`@complete_partly_allowed`). A milestone with the same name and another description or date is an edit. A removed and an added milestone with the same date are one rename; among several additions on that date the one with the same description is taken first, then the first. Every other removal is a removal and every other addition an addition. A reorder is no change. Complete: a rename or a description change is `info`; a date change, an added or a removed milestone is a `conflict`. In Progress: changing or removing a milestone whose old date is before the clock's today is a `warning`, any other change `info`. Planning: `info`, and the message lists the other milestones. The clock is `Context.today`, a parameter so the rule is testable. A list that cannot be compared per milestone (an entry that is not an object, a missing or duplicate name) gets the generic Key row. |
+| project `milestones` | Compared per milestone, matched by name (`@complete_partly_allowed`). A milestone with the same name and another description or date is an edit. A removed and an added milestone with the same date are one rename; removals and additions with the same description are paired first across all of them, then the rest by position, so the pairing does not depend on the order of the additions. Every other removal is a removal and every other addition an addition. A reorder is no change. Complete: a rename or a description change is `info`; a date change, an added or a removed milestone is a `conflict`, and so is any other difference between matched milestones (an extra key, the date text as written, for example a changed time part): each matched milestone is compared exactly except `name` and `description`. In Progress: changing or removing a milestone whose old date is before the clock's today is a `warning`, any other change `info`. Planning: `info`, and the message lists the other milestones. The clock is `Context.today`, a parameter so the rule is testable. A list that cannot be compared per milestone (an entry that is not an object, a missing or duplicate name) gets the generic Key row. |
 | project `scenarios` | Scenario names are compared as names, so a rename is a removal plus an addition. Each added name and each removed name gives one row: Planning `info`, In Progress `warning`, Complete `conflict`; a removal row lists the project runs (`scenarios`) and the models (`scenario_mappings`) below the project that still use the name. A change to a scenario that keeps its name (its description) gives the generic Structural row. A reorder is no change. |
 | project run `scenarios` | The same rule on the run's list of names: a removal row lists the models of the run whose `scenario_mappings` still use the name; a duplicate added or dropped gives the generic Structural row; a reorder is no change. |
 | project `requirements` | Planning `info`. In Progress `conflict` (a project run below it is In Progress or Complete; the message says to create a new project). Complete `conflict`. |
 | project run `requirements` | One row on the run by stage (Planning `info`, In Progress `warning`, Complete `conflict`) that lists the models of the run (cut after ten names). |
-| project run `topology` | Compared per handoff link, matched by `from_model` and `to_model` (entries with the same pair are one link). A link added or removed is one Structural row. Inside a link, identical handoffs (description, start, end, notes) match first wherever they stand; the rest match by position among themselves; what is left over is an added or a removed handoff. A matched handoff whose `scheduled_start` or `scheduled_end` changed is one Structural row. Each Structural row is graded by stage (Planning `info`, In Progress `warning`, Complete `conflict`). A change to a handoff `description` or `notes` alone gives no row (`@complete_partly_allowed`); swapping identical handoffs is no change. Outside Complete, each date of an added handoff and each changed date of a moved handoff that falls outside the run's own proposed range (an absent bound is open) gets one more row (Planning `info`, In Progress `warning`; the upward rule of §5). A value that cannot be read as handoffs gets the generic Structural row. |
+| project run `topology` | Compared per handoff link, matched by `from_model` and `to_model` (entries with the same pair are one link). A link added or removed is one Structural row. Inside a link, identical handoffs (description, start, end, notes) match first wherever they stand; the rest match by position among themselves; what is left over is an added or a removed handoff. A matched handoff whose `scheduled_start` or `scheduled_end` changed is one Structural row. Each Structural row is graded by stage (Planning `info`, In Progress `warning`, Complete `conflict`). A change to a handoff `description` or `notes` alone gives no row (`@complete_partly_allowed`); swapping identical handoffs is no change. At Complete the topology is also compared exactly except those two handoff keys, in any order of entries and handoffs: an extra key on an entry or a handoff, a date written differently (a changed time part) or an extra empty entry for an existing pair is a `conflict`. Outside Complete, each date of an added handoff and each changed date of a moved handoff that falls outside the run's own proposed range (an absent bound is open) gets one more row (Planning `info`, In Progress `warning`; the upward rule of §5). A value that cannot be read as handoffs gets the generic Structural row. |
 | model `modeling_team` | Allowed at every stage (`@complete_allowed`). Planning: `info`. In Progress and Complete: `warning` that lists the tasks under the model, whose assignees may need updating. |
 | model `requirements` | Planning `info`. In Progress: `warning` that lists the model runs, datasets and tasks under the model ("produced under the old requirements"; nothing is flagged invalid). Complete: `conflict`. |
-| model `expected_scenarios`, `scenario_mappings` | Compared as model scenario names (`model_scenario` for the mappings), so a rename is a removal plus an addition. A change that adds or removes a name gives one row for the field (Planning `info`, In Progress `warning`, Complete `conflict`), whose message names the added and removed scenarios. Outside Complete it lists the datasets below the model whose `scenarios` still use a removed name that the other field does not keep either; when the other field keeps every removed name the message says so. A change that adds or removes no name (an edited mapping, a duplicate) gives the generic Structural row; a reorder is no change. |
+| model `expected_scenarios`, `scenario_mappings` | Compared as model scenario names (`model_scenario` for the mappings), so a rename is a removal plus an addition. A change that adds or removes a name gives one row for the field (Planning `info`, In Progress `warning`, Complete `conflict`), whose message names the added and removed scenarios. Outside Complete it lists the datasets below the model whose `scenarios` still use a removed name that the other field does not keep either; when the other field keeps every removed name the message says so, and when a removal mixes a name that is gone from both fields with a name the other field keeps, the message names each scenario and says which is gone and which is still kept by which field. A change that adds or removes no name (an edited mapping, a duplicate) gives the generic Structural row; a reorder is no change. |
 | model run `version`, `config`, `env_deps` | `conflict` at every stage. A model run is In Progress from the start (ADR 0037), so the fields are fixed once it exists; the message names "clone the model run" (or creating a new one) as the way forward. The update form shows them read only (`LOCKED_FORM_FIELDS` in `entity_form.py`, tied by a test to these rules), and a posted value still reaches the review and conflicts. |
 | model run `source_code`, `assumptions`, `name` | By type (§3): In Progress `warning`, Complete `conflict`. |
 | dataset `hash_value` | The data-changed signal (the user-entered hash), compared exactly: surrounding whitespace and case are changes, and only a missing hash and `''` are equal. Complete: `conflict`. In Progress: `conflict` when a task under the dataset is In Progress or Complete (a task with status `FAILURE` is In Progress, so it counts), else `warning`. Planning: `info` (a dataset is never Planning). The message shows the old and the new hash and names "create a new dataset version". A dataset's dependents are the tasks under it through `used`; handoff consumers are not detected, because handoffs name models and carry no dataset id. |
@@ -128,7 +128,7 @@ field is not in `complete_editable(kind)`.
 | task `assignee` | By type (§3): Complete `conflict`. The new-assignee notification is a named outcome. |
 | task `completion_date` | No range rule: Planning and In Progress `info`, Complete `conflict`. |
 | task `scheduled_start`, `scheduled_end` | The date rule (§5). |
-| task `input_datasets`, `output_datasets` | By type (§3), except for one more row. While the task is In Progress, `TaskUpdatePolicy` gives one `warning` for each newly listed name that a model run above the task does not produce. The field rule gives no row when those unknown names are the whole change to the list; any other change in the list (a removal, a reorder, a known name added) also gives the generic Structural row, so a real change is never silent and no name is reported twice. |
+| task `input_datasets`, `output_datasets` | By type (§3), except for one more row. While the task is In Progress, `TaskUpdatePolicy` gives one `warning` for each newly listed name that a model run above the task does not produce. The field rule gives no row when those unknown names are the whole change to the list; any other change in the list (a removal, a reorder, a known name added) also gives the generic Structural row, so a real change is never silent and no name is reported twice. A name listed twice is reported once. |
 | project `assumptions`, `sensitivities`; project run and model `assumptions`; dataset and task Key fields | By type (§3). |
 
 ### 5. Date rule (project, project run, model, task)
@@ -167,14 +167,21 @@ row is a conflict; `to_dict` carries both.
   is ticked (a script, which also runs when a page is restored from the back button). `apply_update` takes
   `confirm_warnings`; a plan with a warning and no confirmation is refused (`reason='unconfirmed'`) and writes nothing.
   The view then shows the review again with "Tick “I have reviewed these impacts” to apply." Marking an entity Complete
-  while a descendant is In Progress adds a warning row (ADR 0037 §3), so that mark needs the tick too.
-- `conflict`: red (`#DC3545`). Apply is disabled and the page says to resolve the conflicts first; when the plan also has
+  while a descendant is In Progress adds a warning row (ADR 0037 §3), so that mark needs the tick too. The tick belongs
+  to the reviewed plan: both forms of the review page carry a hidden `plan_hash` (`plan_hash(plan)` in
+  `entity_update.py`, a short hash of the rows' severity, entity, field and message). When an Apply arrives with a plan
+  that has a warning or a conflict and the posted hash is missing or differs from the freshly planned rows (a
+  descendant started between the review and the Apply, for example), the view shows the review again with the new plan and
+  "The impacts changed since you reviewed them. Review them again." and writes nothing. A plan with only `info` rows
+  or none applies without the hash.
+- `conflict`: red (`#DC3545`). Apply is disabled and the page says "These changes have conflicts and cannot be applied.
+  Go back and adjust them."; when the plan also has
   warnings it adds that they can be confirmed once no conflict is left, and no checkbox is shown. The row's message names
   what to do instead.
 
 `apply_update` refuses in this order: `conflict`, `invalid` (a validation error), `unconfirmed`.
 
-The Impacts table is ordered `conflict`, `warning`, `info` (rows keep the engine's order within a severity). The
+The review page's table is headed "Impacts" and says "Nothing else is affected." when it has no row. It is ordered `conflict`, `warning`, `info` (rows keep the engine's order within a severity). The
 severity cell is a badge with the severity word, rendered by `impact_badge` in
 `pipes/project/templatetags/impact_tags.py`, whose `SEVERITY_COLOURS` is the only place that holds the three colours. A
 legend line sits under the table heading: "info: no step needed · warning: confirm to apply · conflict: cannot apply".
@@ -223,6 +230,14 @@ has started.
   `DatasetUpdatePolicy` (the rename warning for tasks), `TaskUpdatePolicy` (the unknown dataset names) and
   `TeamUpdatePolicy` (a renamed team warns each model that names it as `modeling_team`, at any stage).
   `ProjectUpdatePolicy`, `ProjectRunUpdatePolicy` and `ModelRunUpdatePolicy` hold no rule of their own.
+- `ImpactAnalyzer` walks the descendants only for a policy that overrides `check_as_upstream` (today `TeamUpdatePolicy`)
+  and the ancestors only for one that overrides `check_as_downstream` (`ModelUpdatePolicy`, `DatasetUpdatePolicy`,
+  `TaskUpdatePolicy`); a policy that overrides neither costs no query per descendant. The descendants' current metadata is
+  loaded in one query, and `TeamUpdatePolicy` reads the team's stored name and its direct targets once per review, so the
+  number of queries does not grow with the number of descendants.
+- The graph warnings of the model, dataset and task policies fire only while the changed entity is In Progress, so
+  renaming a Complete model or dataset gives one `info` row and no warning to the project runs or tasks that still use
+  the old name; the team rename warning fires at any stage.
 - The Complete lock is the engine's Complete column of §3 and the exceptions of §4. The stage-only submit and the reopen
   path (`status` of a task) stay allowed.
 - `entity_update.py` stays the only enforcement point; the update form and the pipeline drawer, which hosts it, behave alike.
