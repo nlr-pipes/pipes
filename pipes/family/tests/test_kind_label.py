@@ -14,7 +14,7 @@ class GetKindLabelFallbackTest(TestCase):
 
     def test_missing_kind_singular_is_title_cased(self):
         self.assertEqual(get_kind_label('ifac', 'team'), 'Team')
-        self.assertEqual(get_kind_label('ifac', 'project_run'), 'Project Run')
+        self.assertEqual(get_kind_label('nofamily', 'project_run'), 'Project Run')
 
     def test_missing_kind_plural_appends_s(self):
         self.assertEqual(get_kind_label('ifac', 'team', plural=True), 'Teams')

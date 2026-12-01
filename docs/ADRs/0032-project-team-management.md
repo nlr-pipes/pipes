@@ -1,7 +1,7 @@
 # ADR 0032 — Project Team Management: Create, Update and Delete
 
 **Date:** 2026-11-30
-**Updated:** 2026-11-30
+**Updated:** 2026-11-30, 2026-12-01
 **Status:** Accepted
 
 ---
@@ -36,7 +36,8 @@ Admin (level 5); the update flow requires Editor (level 3) through `user_can_upd
 
 Teams are managed like the other project entities: created from the teams list page, edited and deleted from the team
 detail page, and shown and edited through the structured view and drawer of the project pipeline. They plug into the
-shared mechanisms of ADR 0030 and ADR 0031. Teams use a generic create flow beside the update flow and a delete view that
+shared mechanisms of ADR 0030 and ADR 0031. Teams use a generic create flow beside the update flow and a delete view
+that
 removes only the team and its own relationships.
 
 ### 1. Pages and routes
@@ -52,7 +53,10 @@ role check. A team is resolved as `downstream(project).filter(kind='team')`, exa
 a team of another project, or an entity of another kind, is a 404. On the create and update pages the 404 comes before
 the permission check; the delete view checks the Admin role on the project first and then resolves the team. On the
 update page the breadcrumbs run MyProject, Projects, the project, Teams, the team, then Update; on the create page they
-run MyProject, Projects, the project, Teams, then "New <team label>". The left sidebar is the project's.
+run MyProject, Projects, the project, Teams, then "New <team label>". The left sidebar is the project's. Under IFAC,
+which has no `team` kind label, `get_kind_label` falls back to the title-cased kind name and appends `s` (unless the
+name
+already ends in `s`) for the plural, so the crumb reads "Teams".
 
 ### 2. Teams plug into the shared update machinery
 
@@ -93,9 +97,10 @@ Rules of `team_name_errors`:
 ### 4. Update policy
 
 `TeamUpdatePolicy` (`pipes/family/contrib/default/policies/TeamUpdatePolicy.py`) is registered for `team` in
-`KIND_POLICY_MAP`. When a team's `name` changes, it reports one `warning` row per affiliated model (a `model` linked from the team by an `affiliated` relationship)
-whose `modeling_team` equals the old name, on the field `modeling_team`, worded "Model '<model name>' names this team
-as its modeling team ('<old name>'); renaming the team leaves that model unmatched." It reports no other impact and never a
+`KIND_POLICY_MAP`. When a team's `name` changes, it reports one `warning` row per model that the team has a
+relationship to (any relationship from the team to the model, `affiliated` in practice) and whose `modeling_team` equals the old name, on the field `modeling_team`, worded
+"Model '<model name>' names this team as its modeling team ('<old name>'); renaming the team leaves that model
+unmatched." It reports no other impact and never a
 `conflict`, so a rename can always be applied. Model metadata is not edited by a rename; the warning tells the user which
 models name the old team. IFAC resolves the same policy through Default's `KIND_POLICY_MAP` (ADR 0030 §6).
 
@@ -126,7 +131,9 @@ is no review step: creating a team has no impact on other entities.
 `ProjectTeamCreateView` (`project_team_create`) resolves the parent as the `project` entity and uses the template
 `entity-create.html` (under `pipes/project/templates/`), which shows the heading "New <team label>" (the family's
 singular kind label), a validation alert listing the errors, the shared field partial `partials/entity-form-field.html`,
-a Create button and a Cancel button; it loads `entity-update.js` for the repeatable member rows. The new team's detail
+a Create button and a Cancel button; it loads `entity-update.js` for the repeatable member rows. The Create button is
+disabled when the form is submitted (an inline script, after the browser has captured the form data), so a double
+click creates one team. The new team's detail
 page is the success URL; Cancel returns to the teams list.
 
 Creating a team links the project (`_contains`) and nothing else. Models whose `modeling_team` already equals the new
@@ -141,8 +148,9 @@ models come from config intake.
   affiliated models. `project-team-detail.html` shows an **Actions** dropdown to Editors and above, with **Edit**
   (`project_team_update`) and, to Admins, a Danger Zone **Delete**; the delete modal is rendered only for Admins.
 - **Delete** opens a centered Bootstrap modal in one of two variants:
-  - **The team has members:** the modal shows "Remove all members before deleting the team attached to the project."
-    and a Close button. It has no delete form.
+  - **The team has members:** the modal shows "Remove all members before deleting the team attached to the project.",
+    a Close button and an "Edit <team label>" link button to `project_team_update`. It has no delete form and no
+    delete button.
   - **The team has no members:** the modal names the team, lists the affiliated models (they keep their
     `modeling_team` name and lose the link to the team) and has a Cancel button and a Delete button that POSTs to
     `project_team_delete`.
@@ -152,9 +160,10 @@ models come from config intake.
 `ProjectTeamDeleteView` accepts POST only and requires Admin (level 5) on the project.
 
 - **Members block deletion.** "Members" means the team's own `members` list in its current metadata
-  (`team_has_members`). When it is non-empty the view changes nothing, adds the error message "Remove all members before deleting the team attached to the
-  project." and redirects to the team detail page. The modal (§6) and the server enforce the same rule, so a direct POST
-  is refused the same way. Affiliated models do not block deletion.
+  (`team_has_members`). When it is non-empty the view changes nothing, adds the error message (tagged `danger`, so it
+  renders as a red alert) "Remove all members before deleting the team attached to the project." and redirects to the
+  team detail page. The modal (§6) and the server enforce the same rule, so a direct POST is refused the same way.
+  Affiliated models do not block deletion.
 - **A team with no members is deleted** after the modal confirmation. In one transaction the view deletes every
   `EntityRelationship` in which the team is source or target, then the team `Entity` (its versions are deleted with it),
   adds a success message and redirects to the teams list.
@@ -171,10 +180,11 @@ and duplicate member emails within a team are allowed.
 
 `FIELDS_KINDS` in `reactflow/src/common/AttributePanel.jsx` is `['project', 'project_run', 'team']`, and
 `project-pipeline.html` has `team` in its `updateUrls` map, built from the `project_team_update` URL with the
-`__pk__` placeholder for the team's entity pk (ADR 0031 §5). The panel shows the structured view of a team, and its Edit button opens `project_team_update` in the drawer for a
-user whose descriptor reports `can_edit`. The descriptor API, drawer, embed pages, refresh and `_`-key rules are those of
-ADR 0031. The run pipeline has no team nodes. The production bundles under `static/bundles/` are rebuilt and committed
-with the change.
+`__pk__` placeholder for the team's entity pk (ADR 0031 §5). The panel shows the structured view of a team, and its
+Edit button opens `project_team_update` in the drawer for a user whose descriptor reports `can_edit`. The descriptor
+API, drawer, embed pages, refresh and `_`-key rules are those of ADR 0031. The run pipeline has no team nodes. The
+bundles under `static/bundles/` are committed production builds; the team node works because the bundle contains
+`team` in `FIELDS_KINDS` and the page supplies `updateUrls.team`.
 
 ### 9. Scope limits
 

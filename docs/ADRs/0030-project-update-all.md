@@ -1,7 +1,7 @@
 # ADR 0030 — Entity Update for Project, Project Run, Model, Model Run, Dataset and Task
 
 **Date:** 2026-11-30
-**Updated:** 2026-11-30
+**Updated:** 2026-11-30, 2026-12-01
 **Status:** Accepted
 
 ---
@@ -11,8 +11,8 @@
 An entity's metadata (`EntityVersion.metadata`) can be changed after intake, and a change can invalidate related
 entities: shrinking a project's `scheduled_end` can leave project runs and model runs outside the project's dates.
 ADR 0015 introduced an impact analysis for this: before a change is written, the full upstream and downstream graph
-is walked, and only entities with a `warning` or `conflict` are reported. Update policies exist for six kinds:
-`project`, `project_run`, `model`, `model_run`, `dataset` and `task`
+is walked, and only entities with a `warning` or `conflict` are reported. Update policies exist for seven kinds:
+`project`, `project_run`, `model`, `model_run`, `dataset`, `task` and `team`
 (`pipes/family/contrib/<family>/policies/`, `KIND_POLICY_MAP`).
 
 Two editors use that analysis. The React `AttributePanel` in the pipeline viewers calls `ImpactAnalyzeAPI`
@@ -51,7 +51,8 @@ as kind-agnostic infrastructure and switched on per kind, one kind per step, in 
 5. `dataset`
 6. `task`
 
-Each step is complete on its own (code, tests, docs) before the next starts. A step adds, for its kind: one entry in
+`team` is enabled through the same infrastructure under ADR 0032 and is not one of the six rollout steps. Each step is
+complete on its own (code, tests, docs) before the next starts. A step adds, for its kind: one entry in
 the validator map (§2), one concrete view and URL (§4), an Update item in the Actions menu of that kind's detail page
 (§5), and tests.
 
@@ -87,8 +88,9 @@ The per-kind validators validate one entity's own metadata (schema plus its intr
 project's dates" belong to the impact policies and are reported as impact rows (§8), so the shared module needs no
 parent context to validate.
 
-`apply_update` stores the proposed dict as given, not the validator's normalised dump. Every surface therefore writes
-the same bytes, and a field the user did not touch is never rewritten.
+`apply_update` stores the proposed dict as given after `strip_ui_keys` and the kind's normaliser (team names are
+trimmed), not the validator's normalised dump. Every surface therefore writes the same bytes, and a field the user
+did not touch is never rewritten.
 
 `ImpactAnalyzeAPI` and `ImpactApplyAPI` keep their URLs, authentication, request and response JSON and status codes
 (`400`, `403`, `404`, `409`, `422`), and delegate to this module. Adding a kind to the validator map applies that
@@ -113,8 +115,8 @@ to the impact and apply endpoints.
 domain-level: it names no project URL, template or breadcrumb. A subclass in the project app supplies `kind`,
 `template_name` (required; the base raises `ImproperlyConfigured` without it), the entity lookup, breadcrumbs, the
 cancel URL and the redirect after Apply. `entity-update.html` and its partials stay in `pipes/project/templates/`.
-Each kind has a one-class-per-file subclass (`ProjectUpdateView`, `ProjectRunUpdateView`, `ProjectModelUpdateView`,
-`ProjectModelRunUpdateView`, `ProjectDatasetUpdateView`, `ProjectTaskUpdateView`, `ProjectTeamUpdateView`) that supplies the kind, how the
+Each enabled kind has a one-class-per-file subclass (`ProjectUpdateView`, `ProjectRunUpdateView` and
+`ProjectTeamUpdateView`; each later rollout step adds the subclass for its kind) that supplies the kind, how the
 entity is resolved from the URL, the page title and the redirect target after Apply. Login is required; Viewer and
 Contributor receive `PermissionDenied`, after the entity lookup, so an entity that does not exist (or does not belong
 to the URL's project) is a 404 first. The project view is `ProjectUpdateView`, URL name `project_update`, route
