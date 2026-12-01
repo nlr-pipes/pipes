@@ -112,7 +112,7 @@ pipes/
 │   │   │   └── ifac/           # IFAC contrib family: schemas/, validators/, collection_views.py
 │   │   ├── management/commands/  # sync_families
 │   │   ├── templates/partials/ # partial templates
-│   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_default_validator.py, test_ifac_collection_views.py, test_ifac_example_dataset_schema.py, test_schema_collections.py, test_section_family.py, test_set_family_view.py, test_sync_families.py
+│   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_date_range.py, test_default_validator.py, test_ifac_collection_views.py, test_ifac_example_dataset_schema.py, test_schema_collections.py, test_section_family.py, test_set_family_view.py, test_stage_policies.py, test_sync_families.py
 │   │   ├── views/              # SetFamilyView only
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind), get_collection_view_extractor(family, view_name)
 │   ├── home/                   # Landing/home page; HomeView, PlatformTermsView, AssistantTermsView, PublicationDisclaimerView

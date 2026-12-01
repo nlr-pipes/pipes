@@ -93,7 +93,9 @@ The change goes through the review step like any edit. The review carries the ch
   descendants are the hierarchy descendants only (edges `runs`, `requires`, `performs`, `produced`, `used`; `handoff`,
   `affiliated` and `_contains` edges are not followed). The row says the descendant is unchanged by the mark.
 
-The confirm modal states "The <kind> will be marked Complete." or "The <kind> will be reopened." when the mark changes.
+The confirm modal counts only the changed metadata fields (the Stage row is not one) and states "The <kind> will be marked
+Complete." or "The <kind> will be reopened." when the mark changes alongside them. A submit that changes only the mark
+asks "Mark <name> as Complete?" or "Reopen <name>?" instead.
 
 Nothing cascades: marking a parent Complete never marks a child, and a child edited later does not reopen its parent.
 
@@ -147,8 +149,10 @@ it to `ImpactAnalyzer(entity, changes, stage=...)`, and the analyzer sets it on 
 
 The `conflict` rows come from the Complete lock in `plan_changes` (`complete_lock_rows`), not from a policy.
 
-`ImpactAnalyzeAPI` calls `plan_changes` with `proposed_changes` as a patch: an omitted key means unchanged, so its
-preview can differ from `ImpactApplyAPI`, which receives the full metadata and treats an omitted key as removed.
+`ImpactAnalyzeAPI` calls `plan_changes` with `proposed_changes` as a patch: an omitted key means unchanged, and a key
+whose value equals the stored one is not a change (it gives no lock row), so its preview can differ from
+`ImpactApplyAPI`, which receives the full metadata and treats an omitted key as removed. A review derives the entity's
+stage once and hands it to the impact analysis, the stage rows and the lock.
 `PipelineMetadataAPI` answers 409 for a Complete entity without saving.
 
 ### 5. Display
