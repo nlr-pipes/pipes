@@ -3,6 +3,7 @@
 Used by the impact APIs and the project update view so both go through the same
 validation, impact analysis and save path.
 """
+import copy
 import hashlib
 import importlib
 import json
@@ -14,10 +15,12 @@ from pydantic import BaseModel
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.domain.impact import ImpactAnalyzer, ImpactPlan
+from pipes.domain.helpers.model_rules import sync_model_team_link
 from pipes.domain.helpers.team_rules import normalise_team_metadata, team_name_errors
 from pipes.domain.models import Entity
 from pipes.domain.utils import upstream
 from pipes.family.common.validators import BaseValidator
+from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
 from pipes.family.contrib.default.validators.ProjectRunValidator import ProjectRunValidator
 from pipes.family.contrib.default.validators.ProjectValidator import ProjectValidator
 from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
@@ -25,6 +28,7 @@ from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
 __all__ = [
     'VALIDATOR_MAP',
     'EXTRA_VALIDATORS',
+    'POST_APPLY_HOOKS',
     'NORMALISERS',
     'normalise_metadata',
     'validate_new_metadata',
@@ -49,6 +53,7 @@ VALIDATOR_MAP: dict[str, type[BaseValidator]] = {
     'project': ProjectValidator,
     'project_run': ProjectRunValidator,
     'team': TeamValidator,
+    'model': ModelValidator,
 }
 
 # Kind-specific rules beyond the schema, called as ``(owning projects, entity or None, proposed)``.
@@ -59,6 +64,13 @@ EXTRA_VALIDATORS: dict[str, Callable[[list[Entity], Entity | None, dict], list[s
 # Kind-specific clean-up applied to submitted metadata before it is validated or stored.
 NORMALISERS: dict[str, Callable[[dict], dict]] = {
     'team': normalise_team_metadata,
+}
+
+
+# Kind-specific work run inside ``apply_update``'s transaction once the new version is saved,
+# called as ``(entity, old_metadata, new_metadata, user)``. An exception rolls the apply back.
+POST_APPLY_HOOKS: dict[str, Callable[[Entity, dict, dict, object], None]] = {
+    'model': sync_model_team_link,
 }
 
 
@@ -240,6 +252,7 @@ def apply_update(entity, proposed: dict, user=None) -> ApplyResult:
     if errors:
         return ApplyResult(ok=False, plan=plan, errors=errors, reason='invalid')
 
+    old_metadata = strip_ui_keys(copy.deepcopy(version.metadata))
     with transaction.atomic():
         version.metadata = proposed
         update_fields = ['metadata', 'updated_at']
@@ -251,5 +264,8 @@ def apply_update(entity, proposed: dict, user=None) -> ApplyResult:
         if new_name and new_name != entity.name:
             entity.name = new_name
             entity.save(update_fields=['name'])
+        hook = POST_APPLY_HOOKS.get(entity.kind)
+        if hook is not None:
+            hook(entity, old_metadata, proposed, user)
 
     return ApplyResult(ok=True, plan=plan, errors=[], reason=None)

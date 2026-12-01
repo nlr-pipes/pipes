@@ -12,6 +12,7 @@ from .ProjectModelDetailView import ProjectModelDetailView
 from .ProjectModelListView import ProjectModelListView
 from .ProjectModelRunDeleteView import ProjectModelRunDeleteView
 from .ProjectModelRunDetailView import ProjectModelRunDetailView
+from .ProjectModelUpdateView import ProjectModelUpdateView
 from .ProjectOverviewView import ProjectOverviewView
 from .ProjectPipelineView import ProjectPipelineView
 from .ProjectRunDeleteView import ProjectRunDeleteView

@@ -28,7 +28,9 @@ from pipes.domain.helpers.entity_update import (
     validate_metadata,
     validate_new_metadata,
     VALIDATOR_MAP,
+    POST_APPLY_HOOKS,
 )
+from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
 from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
 
 VALIDATORS = {
@@ -107,7 +109,10 @@ class ResolveValidatorTest(TestCase):
         self.assertIs(resolve_validator(make_run()), ProjectRunValidator)
         self.assertIs(VALIDATOR_MAP['project_run'], ProjectRunValidator)
         model = make_entity(kind='model', meta={'name': 'M'})
-        self.assertIsNone(resolve_validator(model))
+        self.assertIs(resolve_validator(model), ModelValidator)
+        self.assertIs(VALIDATOR_MAP['model'], ModelValidator)
+        dataset = make_entity(kind='dataset', meta={'name': 'D'})
+        self.assertIsNone(resolve_validator(dataset))
 
 
 class ValidateMetadataTest(TestCase):
@@ -132,11 +137,16 @@ class ValidateMetadataTest(TestCase):
         self.assertTrue(validate_metadata(project, {'name': ''}))
 
     def test_validate_metadata_legacy_kind_uses_schema_only_check(self):
-        model = make_entity(kind='model', meta={'name': 'M'})
-        self.assertTrue(validate_metadata(model, {'name': ''}))
-        # No schema module for ifac/model: nothing to validate against.
-        ifac_model = make_entity(family='ifac', kind='model', meta={'name': 'M'})
-        self.assertEqual(validate_metadata(ifac_model, {'name': ''}), [])
+        dataset = make_entity(kind='dataset', meta={'name': 'D'})
+        self.assertTrue(validate_metadata(dataset, {'name': ''}))
+        # No schema module for ifac/dataset: nothing to validate against.
+        ifac_dataset = make_entity(family='ifac', kind='dataset', meta={'name': 'D'})
+        self.assertEqual(validate_metadata(ifac_dataset, {'name': ''}), [])
+
+    def test_validate_metadata_model_is_validated_in_every_family(self):
+        for family in ('default', 'ifac'):
+            model = make_entity(family=family, kind='model', meta={'name': 'M'})
+            self.assertTrue(validate_metadata(model, {'name': ''}), family)
 
 
 class ValidateRunMetadataTest(TestCase):
@@ -512,7 +522,8 @@ class UiKeysTest(TestCase):
     def test_supports_update(self):
         self.assertTrue(supports_update(make_project()))
         self.assertTrue(supports_update(make_run()))
-        self.assertFalse(supports_update(make_entity(kind='model', meta={'name': 'M'})))
+        self.assertTrue(supports_update(make_entity(kind='model', meta={'name': 'M'})))
+        self.assertFalse(supports_update(make_entity(kind='dataset', meta={'name': 'D'})))
 
 
 def make_team_in(project, name='Alpha', meta=None):
@@ -606,4 +617,80 @@ class ValidateNewMetadataTest(TestCase):
 
     def test_unsupported_kind_raises_value_error(self):
         with self.assertRaises(ValueError):
-            validate_new_metadata('model', self.project, {'name': 'M'})
+            validate_new_metadata('dataset', self.project, {'name': 'D'})
+
+
+class PostApplyHookTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+        self.project = make_project()
+        self.user = get_user_model().objects.create_user(username='u', password='p')
+
+    def test_hook_receives_entity_old_and_new_metadata_and_user(self):
+        hook = mock.Mock()
+        original = valid_project_meta()
+        proposed = valid_project_meta(title='New title', _entity_pk=9)
+        with mock.patch.dict(POST_APPLY_HOOKS, {'project': hook}):
+            result = apply_update(self.project, proposed, self.user)
+        self.assertTrue(result.ok)
+        hook.assert_called_once()
+        entity, old, new, user = hook.call_args.args
+        self.assertEqual(entity.pk, self.project.pk)
+        self.assertEqual(old, original)
+        self.assertEqual(new, valid_project_meta(title='New title'))
+        self.assertEqual(user, self.user)
+
+    def test_old_metadata_is_the_value_before_the_write(self):
+        seen = {}
+
+        def hook(entity, old, new, user):
+            seen['old'] = old
+            seen['stored'] = stored_metadata(entity)
+
+        with mock.patch.dict(POST_APPLY_HOOKS, {'project': hook}):
+            apply_update(self.project, valid_project_meta(title='New title'), self.user)
+        self.assertEqual(seen['old']['title'], 'Project P')
+        self.assertEqual(seen['stored']['title'], 'New title')
+
+    def test_hook_runs_after_the_name_is_synced(self):
+        names = []
+        with mock.patch.dict(
+            POST_APPLY_HOOKS, {'project': lambda e, o, n, u: names.append(e.name)}
+        ):
+            apply_update(self.project, valid_project_meta(name='Renamed'), self.user)
+        self.assertEqual(names, ['Renamed'])
+
+    def test_kind_without_a_hook_runs_nothing(self):
+        hook = mock.Mock()
+        with mock.patch.dict(POST_APPLY_HOOKS, {'project_run': hook}):
+            result = apply_update(self.project, valid_project_meta(title='X'), self.user)
+        self.assertTrue(result.ok)
+        hook.assert_not_called()
+
+    def test_conflict_and_no_version_run_no_hook(self):
+        hook = mock.Mock()
+        plan = ImpactPlan(entity=self.project, can_apply=False)
+        with mock.patch.dict(POST_APPLY_HOOKS, {'project': hook}):
+            with mock.patch.object(entity_update, 'ImpactAnalyzer') as analyzer:
+                analyzer.return_value.analyze.return_value = plan
+                self.assertEqual(
+                    apply_update(self.project, valid_project_meta(title='X')).reason, 'conflict'
+                )
+            EntityVersion.objects.filter(entity=self.project).update(is_current=False)
+            self.assertEqual(
+                apply_update(self.project, valid_project_meta(title='Y')).reason, 'no_version'
+            )
+        hook.assert_not_called()
+
+    def test_hook_exception_propagates_and_rolls_back_the_apply(self):
+        original = valid_project_meta()
+
+        def boom(entity, old, new, user):
+            raise RuntimeError('boom')
+
+        with mock.patch.dict(POST_APPLY_HOOKS, {'project': boom}):
+            with self.assertRaises(RuntimeError):
+                apply_update(self.project, valid_project_meta(name='Renamed'), self.user)
+        self.assertEqual(stored_metadata(self.project), original)
+        self.project.refresh_from_db()
+        self.assertEqual(self.project.name, 'P')

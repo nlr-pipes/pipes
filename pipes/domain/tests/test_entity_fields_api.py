@@ -164,10 +164,10 @@ class EntityFieldsAPITest(TestCase):
         self.assertIn(resp.status_code, (401, 403))
 
     def test_unsupported_kind_is_404(self):
-        model = make_entity('model', 'M', {'name': 'M'})
-        bind_role(self.viewer, model, 'Viewer', 1)
+        dataset = make_entity('dataset', 'D', {'name': 'D'})
+        bind_role(self.viewer, dataset, 'Viewer', 1)
         self.client.login(username='v', password='pass')
-        self.assertEqual(self.client.get(self.url(model.pk)).status_code, 404)
+        self.assertEqual(self.client.get(self.url(dataset.pk)).status_code, 404)
 
     def test_entity_without_current_version_is_404(self):
         bare = make_entity('project', 'Bare', with_version=False)
