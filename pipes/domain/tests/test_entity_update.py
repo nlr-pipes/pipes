@@ -1007,6 +1007,47 @@ class CompleteLockPlanTest(TestCase):
         plan = plan_changes(model, {'_entity_pk': 3, 'description': 'x'})
         self.assertTrue(plan.can_apply)
 
+    def test_a_plan_with_a_mark_derives_the_stage_once(self):
+        from pipes.domain.helpers import stage as stage_module
+
+        model = self._model()
+        real = stage_module.stages_for
+        own = []
+
+        def spy(entities):
+            entities = list(entities)
+            if len(entities) == 1 and entities[0].pk == model.pk:
+                own.append(1)
+            return real(entities)
+
+        with mock.patch.object(stage_module, 'stages_for', side_effect=spy):
+            plan = plan_update(
+                model, {**model.current_version.metadata, 'description': 'x'}, complete=True,
+            )
+        self.assertEqual(
+            [row['field'] for row in plan.change_summary], ['Stage', 'description'],
+        )
+        self.assertEqual(len(own), 1)
+
+    def test_preview_of_an_unchanged_value_on_a_complete_model_is_not_a_conflict(self):
+        model = self._complete(self._model())
+        name = model.current_version.metadata['name']
+        plan = plan_changes(model, {'name': name})
+        self.assertTrue(plan.can_apply)
+        self.assertEqual(plan.impacts, [])
+
+    def test_preview_of_a_changed_locked_value_on_a_complete_model_conflicts(self):
+        model = self._complete(self._model())
+        plan = plan_changes(model, {'name': model.current_version.metadata['name'] + 'x'})
+        self.assertFalse(plan.can_apply)
+        self.assertEqual([r.field for r in plan.impacts if r.impact == 'conflict'], ['name'])
+
+    def test_preview_mixing_unchanged_and_allowlisted_values_is_allowed(self):
+        model = self._complete(self._model())
+        meta = model.current_version.metadata
+        plan = plan_changes(model, {'name': meta['name'], 'description': 'changed'})
+        self.assertTrue(plan.can_apply)
+
 
 class FormFingerprintTest(TestCase):
     def setUp(self):
@@ -1199,8 +1240,12 @@ class ApplyUpdateStageTest(TestCase):
 
         with mock.patch.object(entity_update, 'reopen', side_effect=reopen_then_fail):
             with self.assertRaises(RuntimeError):
-                apply_update(self.fresh(), valid_project_meta(), self.user, complete=False)
+                apply_update(
+                    self.fresh(), valid_project_meta(description='changed'), self.user,
+                    complete=False,
+                )
         self.assertEqual(self.fresh().completed_at, stamp)
+        self.assertEqual(stored_metadata(self.project), valid_project_meta())
 
     def test_invalid_metadata_does_not_mark(self):
         result = apply_update(self.fresh(), {'name': ''}, self.user, complete=True)

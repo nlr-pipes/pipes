@@ -333,7 +333,7 @@ class InProgressDescendantsTest(TestCase):
 
 
 class MigrationDefaultTest(TestCase):
-    def test_existing_style_rows_have_null_mark(self):
+    def test_a_new_entity_defaults_to_no_mark(self):
         Entity.objects.bulk_create(
             [Entity(family='default', kind='project', name=f'P{i}') for i in range(3)]
         )

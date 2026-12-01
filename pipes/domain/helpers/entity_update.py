@@ -16,14 +16,14 @@ from pydantic import BaseModel
 from pipes.access.utils import user_has_role_on_object
 from pipes.domain.impact import ImpactAnalyzer, ImpactPlan
 from pipes.domain.helpers.stage import (
+    DERIVE,
     PLANNING,
     complete_lock_rows,
     entity_stage,
     has_stored_mark,
     reopen,
     set_complete,
-    stage_change_rows,
-    stage_warning_rows,
+    stage_rows,
 )
 from pipes.domain.helpers.model_rules import sync_model_team_link
 from pipes.domain.helpers.team_rules import normalise_team_metadata, team_name_errors
@@ -285,19 +285,25 @@ def lock_changes(entity, proposed: dict) -> dict:
     }
 
 
-def plan_changes(entity, changes: dict, lock_input: dict | None = None) -> ImpactPlan:
+def plan_changes(
+    entity, changes: dict, lock_input: dict | None = None, stage=DERIVE,
+) -> ImpactPlan:
     """Impact plan for `changes`, with the Complete lock (ADR 0037 §4) added as conflict rows.
 
-    The stage is the one the entity has before this change, read from `entity` as passed:
-    callers hand in a freshly loaded entity. The lock reads `lock_input` (default `changes`),
-    which `plan_update` widens to the keys a full proposal omits.
+    `changes` is a patch: a key whose value equals the stored one is not a change and is
+    never locked. The stage is the one the entity has before this change, read from `entity`
+    as passed (callers hand in a freshly loaded entity) unless the caller supplies `stage`.
+    The lock reads `lock_input` (default: the keys of `changes` that differ from the stored
+    metadata), which `plan_update` widens to the keys a full proposal omits.
     """
     changes = normalise_metadata(entity.kind, strip_ui_keys(changes))
+    if stage is DERIVE:
+        stage = entity_stage(entity)
     # A kind without a stage is never locked and is handed to its policy as Planning.
-    stage = entity_stage(entity) or PLANNING
+    stage = stage or PLANNING
     plan = ImpactAnalyzer(entity, changes, stage=stage).analyze()
     lock_rows = complete_lock_rows(
-        entity, changes if lock_input is None else lock_input, stage=stage,
+        entity, changed_keys(entity, changes) if lock_input is None else lock_input, stage=stage,
     )
     if lock_rows:
         plan.impacts.extend(lock_rows)
@@ -305,19 +311,25 @@ def plan_changes(entity, changes: dict, lock_input: dict | None = None) -> Impac
     return plan
 
 
-def plan_update(entity, proposed: dict, complete: bool | None = None) -> ImpactPlan:
+def plan_update(
+    entity, proposed: dict, complete: bool | None = None, stage=DERIVE,
+) -> ImpactPlan:
     """Impact plan for `proposed`; `complete` (True mark, False reopen, None leave) adds the stage change.
 
     A stage change adds a Stage row to the change summary and, when marking Complete, a
     warning row per descendant still In Progress. The Complete lock reads the stage the
-    entity has before this change.
+    entity has before this change, derived once here (or given as `stage`).
     """
     proposed = normalise_metadata(entity.kind, strip_ui_keys(proposed))
+    if stage is DERIVE:
+        stage = entity_stage(entity)
     plan = plan_changes(
         entity, changed_keys(entity, proposed), lock_input=lock_changes(entity, proposed),
+        stage=stage,
     )
-    plan.change_summary = stage_change_rows(entity, complete) + plan.change_summary
-    plan.impacts.extend(stage_warning_rows(entity, complete))
+    change_rows, warning_rows = stage_rows(entity, complete, before=stage)
+    plan.change_summary = change_rows + plan.change_summary
+    plan.impacts.extend(warning_rows)
     return plan
 
 

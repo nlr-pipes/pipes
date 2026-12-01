@@ -226,17 +226,27 @@ def reopen(entity: Entity) -> None:
     entity.save(update_fields=['completed_at', 'completed_by'])
 
 
-def _stage_change(entity: Entity, complete: Optional[bool]) -> Optional[tuple]:
+# Field name of the Changes-table row that shows a stage change.
+STAGE_ROW_FIELD = 'Stage'
+
+# Default of a `stage`/`before` argument: derive the stage from the entity.
+DERIVE = object()
+
+
+def _stage_change(entity: Entity, complete: Optional[bool], before=DERIVE) -> Optional[tuple]:
     """(from stage, to stage) when `complete` changes the entity's mark, else None.
 
     `complete` is the wanted state: True marks, False reopens, None leaves it alone.
+    `before` is the entity's stage before the change when the caller already has it;
+    it is derived when not given.
     """
     if complete is None or not has_stored_mark(entity):
         return None
     marked = entity.completed_at is not None
     if complete == marked:
         return None
-    before = entity_stage(entity)
+    if before is DERIVE:
+        before = entity_stage(entity)
     if complete:
         return before, COMPLETE
     unmarked = copy.copy(entity)
@@ -244,18 +254,14 @@ def _stage_change(entity: Entity, complete: Optional[bool]) -> Optional[tuple]:
     return before, entity_stage(unmarked)
 
 
-def stage_change_rows(entity: Entity, complete: Optional[bool]) -> list:
-    """The Changes-table row for a stage change, or [] when `complete` changes nothing."""
-    change = _stage_change(entity, complete)
+def _change_rows(change: Optional[tuple]) -> list:
     if change is None:
         return []
     before, after = change
-    return [{'field': 'Stage', 'from': STAGE_LABELS[before], 'to': STAGE_LABELS[after]}]
+    return [{'field': STAGE_ROW_FIELD, 'from': STAGE_LABELS[before], 'to': STAGE_LABELS[after]}]
 
 
-def stage_warning_rows(entity: Entity, complete: Optional[bool]) -> list:
-    """One `warning` row per descendant still In Progress when `entity` is being marked Complete."""
-    change = _stage_change(entity, complete)
+def _warning_rows(entity: Entity, change: Optional[tuple]) -> list:
     if change is None or change[1] != COMPLETE:
         return []
     from pipes.family.utils import get_kind_label
@@ -277,6 +283,22 @@ def stage_warning_rows(entity: Entity, complete: Optional[bool]) -> list:
         )
         for child in in_progress_descendants(entity)
     ]
+
+
+def stage_rows(entity: Entity, complete: Optional[bool], before=DERIVE) -> tuple:
+    """`(change rows, warning rows)` for `complete`, deriving the stage change once."""
+    change = _stage_change(entity, complete, before)
+    return _change_rows(change), _warning_rows(entity, change)
+
+
+def stage_change_rows(entity: Entity, complete: Optional[bool]) -> list:
+    """The Changes-table row for a stage change, or [] when `complete` changes nothing."""
+    return _change_rows(_stage_change(entity, complete))
+
+
+def stage_warning_rows(entity: Entity, complete: Optional[bool]) -> list:
+    """One `warning` row per descendant still In Progress when `entity` is being marked Complete."""
+    return _warning_rows(entity, _stage_change(entity, complete))
 
 
 def complete_lock_rows(entity: Entity, changes: dict, stage: Optional[str] = None) -> list:

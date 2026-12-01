@@ -170,6 +170,52 @@ class MarkCompleteReviewTest(StageFormBase):
         self.assertContains(response, 'name="proposed_stage" value="open"', count=2)
         self.assertTrue(response.context['can_apply'])
 
+    def test_apply_modal_for_a_stage_only_mark_names_the_mark_not_a_field(self):
+        response = self.review(mark=True)
+        self.assertEqual(response.context['field_change_count'], 0)
+        name = self.meta['name']
+        self.assertContains(response, f'Mark <strong>{name}</strong> as Complete?')
+        self.assertNotContains(response, 'changed field')
+
+    def test_apply_modal_for_a_stage_only_reopen_names_the_reopen(self):
+        self.mark()
+        response = self.review(mark=False)
+        self.assertEqual(response.context['field_change_count'], 0)
+        self.assertContains(response, f'Reopen <strong>{self.meta["name"]}</strong>?')
+        self.assertNotContains(response, 'changed field')
+
+    def test_apply_modal_for_a_mark_with_a_field_change_counts_only_the_fields(self):
+        response = self.review(mark=True, description='New words')
+        self.assertEqual(response.context['field_change_count'], 1)
+        self.assertContains(response, 'Save 1 changed field to')
+        self.assertContains(response, 'will be marked Complete.')
+        self.assertNotContains(response, 'Save 2 changed fields')
+
+    def test_apply_modal_for_a_field_change_only_keeps_its_wording(self):
+        response = self.review(description='New words')
+        self.assertEqual(response.context['field_change_count'], 1)
+        self.assertContains(response, 'Save 1 changed field to')
+        self.assertNotContains(response, 'will be marked Complete')
+
+    def test_review_derives_the_stage_once(self):
+        from unittest import mock
+
+        from pipes.domain.helpers import stage as stage_module
+
+        real = stage_module.stages_for
+        own = []
+
+        def spy(entities):
+            entities = list(entities)
+            if len(entities) == 1 and entities[0].pk == self.model.pk:
+                own.append(1)
+            return real(entities)
+
+        with mock.patch.object(stage_module, 'stages_for', side_effect=spy):
+            response = self.review(mark=True)
+        self.assertEqual(response.context['mode'], 'review')
+        self.assertEqual(len(own), 1)
+
     def test_complete_entity_left_checked_with_no_change_is_no_change(self):
         self.mark()
         response = self.review(mark=True)

@@ -1,4 +1,5 @@
 import json
+from functools import cached_property
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -23,6 +24,7 @@ from pipes.domain.helpers.entity_update import (
 from pipes.domain.helpers.stage import (
     COMPLETE_EDITABLE,
     STAGE_LABELS,
+    STAGE_ROW_FIELD,
     entity_stage,
     has_stored_mark,
 )
@@ -154,7 +156,9 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
         errors = validate_metadata(self.entity, proposed)
         if errors:
             return self.render_edit(request, proposed, errors=errors, complete=complete)
-        plan = plan_update(self.entity, proposed, complete=complete)
+        plan = plan_update(
+            self.entity, proposed, complete=complete, stage=self.current_stage,
+        )
         if not plan.change_summary:
             messages.info(request, NO_CHANGES_MESSAGE)
             return self.render_edit(request, proposed, complete=complete)
@@ -206,6 +210,11 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
     # other kind (a task) every stage input is ignored.
     BAD_STAGE = object()
 
+    @cached_property
+    def current_stage(self):
+        """The entity's stage before any change, derived once per request."""
+        return entity_stage(self.entity)
+
     @property
     def has_stage_control(self) -> bool:
         return has_stored_mark(self.entity)
@@ -254,7 +263,7 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             'stage_control': True,
             'mark_complete': wanted,
             'proposed_stage': STAGE_COMPLETE if wanted else STAGE_OPEN,
-            'stage_label': STAGE_LABELS[entity_stage(self.entity)],
+            'stage_label': STAGE_LABELS[self.current_stage],
             'complete_editable': [name.replace('_', ' ') for name in editable],
         }
 
@@ -267,8 +276,13 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
 
     def render_review(self, request, proposed, plan, complete=None):
         context = self.base_context('review')
+        plan_dict = plan.to_dict()
         context.update(
-            plan=plan.to_dict(),
+            plan=plan_dict,
+            # The Stage row is a mark, not a field: the apply modal counts the others.
+            field_change_count=sum(
+                1 for row in plan_dict['change_summary'] if row['field'] != STAGE_ROW_FIELD
+            ),
             can_apply=plan.can_apply,
             proposed_json=json.dumps(proposed),
         )

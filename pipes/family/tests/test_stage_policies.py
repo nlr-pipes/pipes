@@ -373,8 +373,9 @@ class AnalyzerIntegrationTest(TestCase):
         self.assertTrue(all(r.impact == 'warning' and r.direction == 'downstream' for r in plan.impacts))
         self.assertTrue(plan.can_apply)
 
-    def test_dataset_rename_planning_negative_through_the_analyzer(self):
-        # A dataset whose stage is Complete (marked) raises no rename warnings.
+    def test_dataset_rename_in_complete_or_injected_planning_stage_warns_nothing(self):
+        # A rename warns only while the dataset is In Progress: a Complete stage and an
+        # injected Planning stage (a dataset is never Planning itself) raise no warnings.
         model_run = make('model_run', 'MR')
         dataset = make('dataset', 'Old')
         link(model_run, dataset, 'produced')
