@@ -49,22 +49,19 @@ MAX_HASH_TEXT = 64
 
 
 def _hash_text(value) -> str:
-    """A hash as shown in a message: surrounding whitespace dropped, cut when very long, '(none)' when empty."""
-    text = value.strip() if isinstance(value, str) else ('' if value is None else str(value))
+    """A hash as shown in a message: '(none)' when empty, quoted when it has surrounding whitespace, cut when very long."""
+    text = '' if value is None else str(value)
     if not text:
         return '(none)'
+    if text != text.strip():
+        text = repr(text)
     return text if len(text) <= MAX_HASH_TEXT else text[:MAX_HASH_TEXT] + '...'
 
 
 def _same_hash(old, new) -> bool:
-    """True when the two hashes are identical after stripping surrounding whitespace.
-
-    A missing hash and an empty one are the same. Case and inner characters are significant.
-    """
-    def norm(value):
-        return value.strip() if isinstance(value, str) else ('' if value is None else value)
-
-    return norm(old) == norm(new)
+    """True when the two hashes are equal. The hash is compared exactly, because what is posted is
+    what is stored: surrounding whitespace and case are changes. A missing hash and '' are equal."""
+    return ('' if old is None else old) == ('' if new is None else new)
 
 
 def _started_tasks(ctx) -> list:
@@ -80,8 +77,7 @@ def hash_rule(entity, stage, field, current, proposed, ctx) -> list:
     """`hash_value`: the data changed. Shows the old and the new hash.
 
     Complete dataset: `conflict`. In Progress: `conflict` when a task under the dataset is In
-    Progress or Complete, else `warning`. Planning: `info`. A change that is identical after
-    stripping surrounding whitespace gives no row.
+    Progress or Complete, else `warning`. Planning: `info`. Only an equal hash gives no row.
     """
     old, new = current.get('hash_value'), proposed.get('hash_value')
     if _same_hash(old, new):
@@ -96,6 +92,7 @@ def hash_rule(entity, stage, field, current, proposed, ctx) -> list:
             f'create a new dataset version.',
         )]
     if stage == PLANNING:
+        # Evaluate-level only: a dataset is never Planning (ADR 0037 §2).
         return [impact_row(
             entity, field, old, 'info',
             f'{prefix} The dataset is {label}, so the change is listed for your information.',

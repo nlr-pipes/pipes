@@ -218,11 +218,18 @@ class DatasetHashValueTest(TestCase):
             with self.subTest(stage=stage):
                 self.assertEqual(hash_rows(self.dataset, stage, old='h1', new='h1'), [])
 
-    def test_a_difference_of_surrounding_whitespace_only_is_not_a_change(self):
+    def test_a_difference_of_surrounding_whitespace_is_a_change_at_every_stage(self):
         for stage in STAGES:
             with self.subTest(stage=stage):
-                self.assertEqual(hash_rows(self.dataset, stage, old='h1', new='  h1\n'), [])
-                self.assertEqual(hash_rows(self.dataset, stage, old=' h1 ', new='h1'), [])
+                for old, new in (('h1', '  h1\n'), (' h1 ', 'h1'), ('h1', 'h1 ')):
+                    rows = hash_rows(self.dataset, stage, old=old, new=new)
+                    self.assertEqual([(r.field, r.impact) for r in rows],
+                                     [('hash_value', 'conflict' if stage == COMPLETE else
+                                       ('info' if stage == PLANNING else 'warning'))])
+
+    def test_the_row_for_a_whitespace_change_shows_the_exact_values(self):
+        message = hash_rows(self.dataset, IN_PROGRESS, old='abc', new='abc ')[0].message
+        self.assertIn("'abc '", message)
 
     def test_a_difference_of_case_is_a_change(self):
         rows = hash_rows(self.dataset, IN_PROGRESS, old='abc', new='ABC')
@@ -430,6 +437,46 @@ class DatasetHashAndLocationTogetherTest(TestCase):
         plan = plan_update(dataset, valid_meta('Done', hash_value='h2', location={'bucket': 'new'}))
         self.assertEqual([(r.field, r.impact) for r in plan.impacts], [('hash_value', 'conflict')])
         self.assertFalse(plan.can_apply)
+
+
+class DatasetHashWhitespaceEndToEndTest(TestCase):
+    """The hash is compared exactly: what is posted is what would be stored."""
+
+    def test_a_complete_dataset_refuses_a_trailing_space_and_writes_nothing(self):
+        dataset = make_dataset('Done', complete=True, hash_value='abc')
+        proposed = valid_meta('Done', hash_value='abc ')
+        plan = plan_update(dataset, proposed)
+        self.assertEqual([(r.field, r.impact) for r in plan.impacts], [('hash_value', 'conflict')])
+        self.assertFalse(plan.can_apply)
+        result = apply_update(dataset, proposed, confirm_warnings=True)
+        self.assertEqual(result.reason, 'conflict')
+        self.assertEqual(Entity.objects.get(pk=dataset.pk).current_version.metadata['hash_value'], 'abc')
+
+    def test_a_started_task_refuses_a_trailing_newline(self):
+        dataset = make_dataset('D2', hash_value='abc')
+        add_task(dataset, 'Runner', status='RUNNING')
+        proposed = valid_meta('D2', hash_value='abc\n')
+        plan = plan_update(dataset, proposed)
+        self.assertEqual([(r.field, r.impact) for r in plan.impacts], [('hash_value', 'conflict')])
+        self.assertEqual(apply_update(dataset, proposed, confirm_warnings=True).reason, 'conflict')
+        self.assertEqual(dataset.current_version.metadata['hash_value'], 'abc')
+
+    def test_with_no_started_task_it_is_a_warning_stored_as_posted_after_the_tick(self):
+        dataset = make_dataset('D3', hash_value='abc')
+        proposed = valid_meta('D3', hash_value='abc ')
+        plan = plan_update(dataset, proposed)
+        self.assertEqual([(r.field, r.impact) for r in plan.impacts], [('hash_value', 'warning')])
+        self.assertTrue(plan.needs_confirm)
+        self.assertEqual(apply_update(dataset, proposed).reason, 'unconfirmed')
+        self.assertTrue(apply_update(dataset, proposed, confirm_warnings=True).ok)
+        self.assertEqual(Entity.objects.get(pk=dataset.pk).current_version.metadata['hash_value'], 'abc ')
+
+    def test_a_missing_hash_and_an_empty_one_are_still_equal(self):
+        dataset = make_dataset('D4', hash_value='')
+        for stage in STAGES:
+            with self.subTest(stage=stage):
+                self.assertEqual(rows_for(dataset, stage, {'hash_value': ''}, {}), [])
+                self.assertEqual(rows_for(dataset, stage, {}, {'hash_value': ''}), [])
 
 
 class DatasetEndToEndTest(TestCase):
