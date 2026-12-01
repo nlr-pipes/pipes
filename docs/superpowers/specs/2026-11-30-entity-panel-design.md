@@ -80,7 +80,9 @@ attributes.
 tree for the entity's current metadata (`FormField` → dict: `name, label, widget, value, display, children, rows`;
 `value` is JSON-safe, the missing-value sentinel becomes `null`; top-level keys starting with `_` are not emitted).
 Permission: `user_can_update(user, entity, min_level=1)` (Viewer on the entity or any owning project; superuser), 403
-otherwise, 404 for a kind with no schema/validator (`schema_class_for(entity) is None`). `can_edit` is
+otherwise, 404 for a kind that has no update page, i.e. `resolve_validator(entity) is None` (only the kinds in
+`VALIDATOR_MAP` are served: today `project` and `project_run`; model, model run, dataset, task, team and the catalog kinds
+return 404 even though a schema exists for them). `can_edit` is
 `user_can_update(..., min_level=3)`. A serialiser function `field_to_dict(FormField) -> dict` lives next to the builder
 in `entity_form.py`.
 
@@ -104,8 +106,12 @@ portal on `document.body`, width `min(760px, 92vw)`, backdrop, header (kind labe
 whose `src` is the kind's update URL + `?embed=1`. It closes on ×, backdrop click and Esc. It listens for `message`
 events and accepts only events with `event.origin === window.location.origin`, `event.source === iframe.contentWindow`
 and `data.source === 'pipes-entity-update'`:
-- `{type: 'applied', entityPk, metadata}` → close the drawer, call `onNodeDataUpdated(<node id>, metadata)` (existing
-  callback: updates the canvas node and the panel's selected node) and refetch the descriptors;
+- `{type: 'applied', entityPk, metadata}` → close the drawer, then refresh every place that shows the entity: the
+  panel's descriptors are refetched; the viewer keeps the root metadata (`projectMeta` / `runMeta`, with its
+  `_entity_pk`) in React state instead of reading the static template prop and replaces it when `entityPk` matches the
+  root's `_entity_pk`, so the default root node (`__project__` / `__run__`, shown when nothing is selected) and its header
+  update in place; `handleNodeDataUpdated` is called with the entity pk so the canvas node whose id is `String(entityPk)`
+  (the real project node in the project pipeline) and the panel's selected node are updated too;
 - `{type: 'cancel'}` → close the drawer.
 The legacy inline Edit remains only for kinds without an update page.
 
@@ -150,6 +156,8 @@ hides them from its tables.
   `docs/claude/02-project-modules.md`, CLAUDE.md tree.
 
 ## My calls (marked so they can be corrected)
+- The descriptor API serves exactly the kinds in `VALIDATOR_MAP` (those with an update page).
+- After Apply the root default node is refreshed in place from viewer state, and the matching canvas node is updated as well.
 - Drawer width `min(760px, 92vw)`; sections collapsible; sections with more than 5 rows start collapsed.
 - postMessage over `iframe` (same-origin) rather than polling or reloading the page.
 - The `_`-key rule applies to every kind through `apply_update` (a metadata key starting with `_` is reserved).
