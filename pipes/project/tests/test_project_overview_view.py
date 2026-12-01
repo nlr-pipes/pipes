@@ -137,3 +137,53 @@ class ProjectOverviewViewTest(TestCase):
         self.client.force_login(viewer)
         response = self.client.get(self.url)
         self.assertNotIn('descendants_by_kind', response.context)
+
+
+class ProjectOverviewUpdateEntryPointTest(TestCase):
+    """The Actions menu exposes Update to Editors and Delete only to Admins."""
+
+    def setUp(self):
+        self.roles = {
+            'Viewer': make_role('Viewer', 1),
+            'Contributor': make_role('Contributor', 2),
+            'Editor': make_role('Editor', 3),
+            'Admin': make_role('Admin', 5),
+        }
+        self.owner = User.objects.create_user(username='owner', password='pass')
+        self.entity = make_entity(self.owner)
+        self.url = reverse('project_overview', kwargs={'pk': self.entity.pk})
+        self.update_href = f'href="/project/{self.entity.pk}/update/"'
+
+    def _get_as(self, role_name):
+        user = User.objects.create_user(username=f'user_{role_name.lower()}', password='pass')
+        UserResourceBinding.objects.create(
+            user=user, content_type=ContentType.objects.get_for_model(Entity),
+            object_id=self.entity.pk, role=self.roles[role_name],
+        )
+        self.client.force_login(user)
+        return self.client.get(self.url)
+
+    def test_editor_sees_enabled_update_link(self):
+        response = self._get_as('Editor')
+        self.assertContains(response, self.update_href)
+        self.assertNotContains(response, 'coming soon')
+
+    def test_editor_does_not_see_delete(self):
+        response = self._get_as('Editor')
+        self.assertNotContains(response, 'deleteProjectModal')
+        self.assertNotContains(response, 'Danger Zone')
+
+    def test_viewer_and_contributor_see_no_actions_menu_update_link(self):
+        for role_name in ('Viewer', 'Contributor'):
+            with self.subTest(role=role_name):
+                response = self._get_as(role_name)
+                self.assertNotContains(response, self.update_href)
+                self.assertNotContains(response, 'deleteProjectModal')
+                self.client.logout()
+                User.objects.filter(username=f'user_{role_name.lower()}').delete()
+
+    def test_admin_sees_update_and_delete(self):
+        response = self._get_as('Admin')
+        self.assertContains(response, self.update_href)
+        self.assertContains(response, 'data-bs-target="#deleteProjectModal"')
+        self.assertContains(response, 'Danger Zone')
