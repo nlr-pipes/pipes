@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
+from pipes.domain.helpers.stage import stage_contexts
 from pipes.domain.models import Entity, EntityVersion, EntityRelationship
 from pipes.domain.utils import downstream
 
@@ -68,6 +69,7 @@ class ProjectTaskListView(LoginRequiredMixin, View):
         ).select_related('source'):
             project_run_by_model[rel.target_id] = rel.source
 
+        stages = stage_contexts(task_entities)
         tasks = []
         for t in task_entities:
             meta = t.current_versions[0].metadata if t.current_versions else {}
@@ -84,6 +86,7 @@ class ProjectTaskListView(LoginRequiredMixin, View):
                 'model_run': model_run,
                 'model': model,
                 'project_run': project_run,
+                **stages[t.pk],
             })
         tasks.sort(key=lambda x: x['name'])
 

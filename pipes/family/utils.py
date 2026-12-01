@@ -12,7 +12,9 @@ def get_validator_class(family):
 def get_update_policy_class(family):
     """Load the update policy orchestrator for a family.
     Derives path by replacing 'validators.<X>Validator' with 'policies.<X>UpdatePolicy'.
-    Returns None if no validator is configured for the family.
+    Returns None if no validator is configured for the family. A family without
+    its own policies module falls back to the Default family's orchestrator,
+    since families share the Default kinds and date fields.
     """
     entry = Family.objects.get(name=family)
     if not entry.validator:
@@ -25,13 +27,23 @@ def get_update_policy_class(family):
     policy_class_name = validator_class_name.replace('Validator', 'UpdatePolicy')
     # e.g. '...validators' -> '...policies'
     policy_module_path = module_path.replace('.validators', '.policies')
-    return getattr(importlib.import_module(policy_module_path), policy_class_name)
+    try:
+        policy_module = importlib.import_module(policy_module_path)
+    except ModuleNotFoundError as exc:
+        if exc.name != policy_module_path:
+            raise
+        from pipes.family.contrib.default.policies import DefaultUpdatePolicy
+        return DefaultUpdatePolicy
+    return getattr(policy_module, policy_class_name)
 
 
 def get_kind_label(family, kind, plural=False):
     obj = FamilyKind.objects.filter(family=family, kind=kind).first()
     if not obj:
-        return kind.replace('_', ' ').title()
+        label = kind.replace('_', ' ').title()
+        if plural and not label.endswith('s'):
+            label += 's'
+        return label
     return obj.label_plural if plural and obj.label_plural else obj.label
 
 

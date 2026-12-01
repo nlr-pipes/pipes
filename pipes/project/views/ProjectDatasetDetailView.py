@@ -5,6 +5,8 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
+from pipes.domain.helpers.entity_view import entity_view_context
+from pipes.domain.helpers.stage import stage_context
 from pipes.domain.models import Entity, EntityVersion
 from pipes.domain.utils import downstream
 from django.db.models import Prefetch
@@ -42,6 +44,7 @@ class ProjectDatasetDetailView(LoginRequiredMixin, View):
         ds_meta = dataset.current_version.metadata if dataset.current_version else {}
 
         is_contributor = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=2)
+        is_editor = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=3)
         is_admin = request.user.is_superuser or user_has_role_on_object(request.user, project, min_level=5)
 
         # Fetch tasks that used this dataset (dataset is source, task is target)
@@ -74,10 +77,13 @@ class ProjectDatasetDetailView(LoginRequiredMixin, View):
             'model_run_entity': model_run,
             'ds_entity': dataset,
             'ds_meta': ds_meta,
+            'entity_view': entity_view_context(dataset),
+            **stage_context(dataset),
             'tasks': tasks,
             'list_url': reverse('project_list'),
             'family': project.family,
             'kind': project.kind,
             'is_contributor': is_contributor,
+            'is_editor': is_editor,
             'is_admin': is_admin,
         })

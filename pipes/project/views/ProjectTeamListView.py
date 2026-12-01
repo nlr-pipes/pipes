@@ -16,6 +16,10 @@ class ProjectTeamListView(LoginRequiredMixin, View):
         if not request.user.is_superuser and not user_has_role_on_object(request.user, entity, min_level=1):
             raise PermissionDenied
 
+        is_editor = request.user.is_superuser or user_has_role_on_object(
+            request.user, entity, min_level=3
+        )
+
         team_entities = list(
             downstream(entity)
             .filter(kind='team')
@@ -57,4 +61,5 @@ class ProjectTeamListView(LoginRequiredMixin, View):
             'kind': entity.kind,
             'list_url': reverse('project_list'),
             'teams': teams,
+            'is_editor': is_editor,
         })

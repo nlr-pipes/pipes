@@ -5,6 +5,7 @@ from django.views.generic import ListView
 
 from pipes.access.models import GroupResourceBinding, UserResourceBinding
 from pipes.config.models import ConfigRecord
+from pipes.domain.helpers.stage import stage_contexts
 from pipes.domain.models import Entity
 
 
@@ -56,8 +57,11 @@ class ProjectListView(LoginRequiredMixin, ListView):
                 if eid not in config_by_entity:
                     config_by_entity[eid] = cfg
 
+        stages = stage_contexts(entities)
         for entity in entities:
             entity.latest_config = config_by_entity.get(entity.pk)
+            entity.stage = stages[entity.pk]['stage']
+            entity.stage_label = stages[entity.pk]['stage_label']
 
         return ctx
 

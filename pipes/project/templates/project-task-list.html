@@ -34,20 +34,22 @@
   <div class="table-responsive">
     <table class="table k-table" style="table-layout:fixed;width:100%;">
       <colgroup>
-        <col style="width:7%">
-        <col style="width:14%">
-        <col style="width:8%">
+        <col style="width:6%">
+        <col style="width:13%">
         <col style="width:9%">
-        <col style="width:13%">
-        <col style="width:13%">
-        <col style="width:13%">
-        <col style="width:13%">
-        <col style="width:10%">
+        <col style="width:7%">
+        <col style="width:8%">
+        <col style="width:12%">
+        <col style="width:12%">
+        <col style="width:12%">
+        <col style="width:12%">
+        <col style="width:9%">
       </colgroup>
       <thead>
         <tr>
           <th scope="col">Kind</th>
           <th scope="col">Name</th>
+          <th scope="col">Stage</th>
           <th scope="col">Label</th>
           <th scope="col">Status</th>
           <th scope="col">{{ kind_labels_singular.dataset|default:"Dataset" }}</th>
@@ -64,6 +66,7 @@
           <td class="fw-medium text-truncate">
             <a href="{% url 'project_task_detail' entity.pk t.entity.pk %}">{{ t.name }}</a>
           </td>
+          <td class="small">{% include "partials/entity-stage-badge.html" with stage=t.stage stage_label=t.stage_label compact=True %}</td>
           <td class="text-muted small">{{ t.label|default:"—" }}</td>
           <td class="small">
             {% if t.status == "SUCCESS" %}

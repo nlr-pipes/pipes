@@ -1,0 +1,93 @@
+{# Read-only metadata display. Expects `view` = {overview, sections} from pipes.domain.helpers.entity_view. All text is auto-escaped; a single http(s) URL value becomes a link. #}
+{% load entity_view_tags %}
+{% if view %}
+<div class="entity-view">
+  {% if view.overview %}
+  <h6 class="fw-semibold text-uppercase text-muted small mb-3">
+    <i class="fa-solid fa-circle-info me-1" style="color:#0079C2;"></i>Overview
+  </h6>
+  <div class="table-responsive mb-4">
+    <table class="table table-striped k-table" style="table-layout:fixed;width:100%;">
+      <colgroup>
+        <col style="width:15%">
+        <col style="width:85%">
+      </colgroup>
+      <tbody>
+        {% for row in view.overview %}
+        <tr>
+          <td class="text-muted" style="overflow-wrap:anywhere;">{{ row.label }}</td>
+          <td style="white-space:pre-line;overflow-wrap:anywhere;">{{ row.text|entity_text }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  {% for section in view.sections %}
+  <details class="entity-view-section mb-3 border-top pt-2"{% if not section.collapsed %} open{% endif %}>
+    <summary class="fw-semibold text-uppercase text-muted small py-1" style="cursor:pointer;">
+      {{ section.label }}
+      {% if section.showCount is not False %}
+      <span class="badge bg-secondary ms-1" style="font-size:0.6rem;">{{ section.count }}</span>
+      {% endif %}
+    </summary>
+    <div class="pt-2">
+      {% if section.kind == 'pairs' %}
+        {% if section.pairs %}
+        <div class="table-responsive">
+          <table class="table table-sm table-striped k-table mb-0" style="table-layout:fixed;width:100%;">
+            <colgroup>
+              <col style="width:25%">
+              <col style="width:75%">
+            </colgroup>
+            <tbody>
+              {% for pair in section.pairs %}
+              <tr>
+                <td class="text-muted" style="overflow-wrap:anywhere;">{{ pair.label }}</td>
+                <td style="white-space:pre-line;overflow-wrap:anywhere;">{{ pair.text|entity_text }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0">—</p>
+        {% endif %}
+      {% elif section.kind == 'table' %}
+        {% if section.rows %}
+        <div style="overflow-x:auto;">
+          <table class="table table-sm table-bordered k-table mb-0">
+            <thead class="table-light">
+              <tr>
+                {% for column in section.columns %}<th scope="col">{{ column }}</th>{% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in section.rows %}
+              <tr>
+                {% for cell in row %}<td style="white-space:pre-line;min-width:8rem;">{{ cell|entity_text }}</td>{% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0">—</p>
+        {% endif %}
+      {% elif section.kind == 'list' %}
+        {% if section.items %}
+        <ul class="mb-0 ps-3 small">
+          {% for item in section.items %}<li style="white-space:pre-line;">{{ item|entity_text }}</li>{% endfor %}
+        </ul>
+        {% else %}
+        <p class="text-muted small mb-0">—</p>
+        {% endif %}
+      {% else %}
+        <p class="small mb-0" style="white-space:pre-line;">{{ section.text|entity_text }}</p>
+      {% endif %}
+    </div>
+  </details>
+  {% endfor %}
+</div>
+{% endif %}

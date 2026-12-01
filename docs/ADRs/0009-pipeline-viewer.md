@@ -1,7 +1,7 @@
 # ADR 0009 — Pipeline Viewer
 
 **Date:** 2026-06-12
-**Updated:** 2026-06-15, 2026-06-16, 2026-06-17, 2026-06-24, 2026-07-07, 2026-11-06
+**Updated:** 2026-06-15, 2026-06-16, 2026-06-17, 2026-06-24, 2026-07-07, 2026-11-06, 2026-11-30, 2026-12-01
 **Status:** Accepted
 
 ---
@@ -279,7 +279,7 @@ output: {
 ```
 
 Django template `project-pipeline.html` loads `projectPipeline.js` and calls
-`window.initProjectPipelineViewer(canvas, panel)`.
+`window.initProjectPipelineViewer(canvasEl, attrPanelEl, toolbarEl, projectMeta, updateUrls)`.
 
 **Shared code** lives in `reactflow/src/common/`:
 - `AttributePanel.jsx` — node + edge selection panel
@@ -469,7 +469,21 @@ template via `json_script` + inline `<script>` parse, then pass it as `projectMe
 `runMeta`. A synthetic `defaultNode` is constructed from this data (id `__project__` or
 `__run__`); it is passed as `selectedNode` when no real node is selected. Edge clicks
 set `selectedEdge` and clear `selectedNode`; pane clicks clear both, reverting to the
-default node.
+default node. The root metadata (`projectMeta` / `runMeta`, with its `_entity_pk`) is held in
+viewer state, so an applied update from the edit drawer refreshes the default node in place.
+
+**Structured view and edit drawer (ADR 0031):** for the kinds that have an update page
+(`project`, `project_run`, `team`, `model`, `model_run`, `dataset`, `task`; ADR 0030, ADR 0032, ADR 0033, ADR 0034, ADR 0035, ADR 0036) the panel fetches the schema-ordered field descriptors
+from `GET /api/entity/<pk>/fields/` and renders them with `FieldsView.jsx`: an Overview block
+of scalar fields, then one collapsible section per remaining field (group, rows table, list,
+dict, json). Its Edit button, shown only when the descriptor response has `can_edit`, opens
+`EditDrawer.jsx`, a right-hand drawer whose iframe hosts the update page with `?embed=1`; an
+Apply there posts an `applied` message and the panel, the canvas node and the root node
+refresh without a page reload. The Django template passes the update URL templates per kind
+to `initProjectPipelineViewer` as `updateUrls`. A node of a kind without an update page
+shows a read-only view that expands nested objects and lists of objects, and
+edits through the inline `RecursiveFieldEditor` (ADR 0015). Pure panel logic lives in
+`reactflow/src/common/panelLogic.js`, tested by `npm test` in `reactflow/tests/`.
 
 ---
 

@@ -1,0 +1,25 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Saved | PIPES</title>
+    <link href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet" />
+  </head>
+  <body>
+    <p class="small text-muted p-3 mb-0" id="entity-update-done">Saved.</p>
+    {{ entity_pk|json_script:"entity-update-pk" }}
+    {{ metadata|json_script:"entity-update-metadata" }}
+    <script>
+      (function () {
+        if (window.parent === window) { return; }
+        window.parent.postMessage({
+          source: 'pipes-entity-update',
+          type: 'applied',
+          entityPk: JSON.parse(document.getElementById('entity-update-pk').textContent),
+          metadata: JSON.parse(document.getElementById('entity-update-metadata').textContent)
+        }, window.location.origin);
+      })();
+    </script>
+  </body>
+</html>

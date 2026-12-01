@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31, 2026-11-01, 2026-11-06, 2026-11-23
+**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31, 2026-11-01, 2026-11-06, 2026-11-23, 2026-11-30, 2026-12-01
 **Status:** Accepted
 
 ---
@@ -208,18 +208,28 @@ All three include `request.user.is_superuser` as the leading OR condition so Dja
 
 | Button / control | Min role | Template check |
 |------------------|----------|----------------|
-| "+ Run" (create project_run) — overview and run list | Editor (3) | `{% if is_editor %}` |
+| "+ Run" (create project_run) — run list | Editor (3) | `{% if is_editor %}` |
 | "+ Models" (create model) — run detail | Contributor (2) | `{% if is_contributor %}` |
 | "+ Model Run" — model detail | Contributor (2) | `{% if is_contributor %}` |
 | "+ Dataset" — model run detail | Contributor (2) | `{% if is_contributor %}` |
 | "+ Tasks" — dataset detail | Contributor (2) | `{% if is_contributor %}` |
-| Actions / Delete dropdowns — run/model/model-run detail | Admin (5) | `{% if is_admin %}` |
-| Actions / Delete — dataset detail | Admin (5) | `{% if is_admin %}` (pre-existing) |
+| Actions dropdown, "Update Project Run" — run detail (`project_run_update`) | Editor (3) on the owning project | `{% if is_editor %}` |
+| Delete — run detail Danger Zone | Admin (5) | `{% if is_admin %}` |
+| "New Team" — team list (`project_team_create`) | Editor (3) on the project | `{% if is_editor %}` |
+| Actions dropdown, "Edit Team" — team detail (`project_team_update`) | Editor (3) on the project | `{% if is_editor %}` |
+| Delete — team detail Danger Zone (`project_team_delete`) | Admin (5) on the project | `{% if is_admin %}` |
+| Actions dropdown, "Edit Model" — model detail (`project_model_update`) | Editor (3) on the owning project | `{% if is_editor %}` |
+| Delete — model detail Danger Zone (`project_model_delete`) | Admin (5) | `{% if is_admin %}` |
+| Actions dropdown, "Edit Model Run" — model run detail (`project_model_run_update`) | Editor (3) on the owning project | `{% if is_editor %}` |
+| Delete — model run detail Danger Zone (`project_model_run_delete`) | Admin (5) | `{% if is_admin %}` |
+| Actions dropdown, "Edit Dataset" — dataset detail (`project_dataset_update`) | Editor (3) on the owning project | `{% if is_editor %}` |
+| Delete — dataset detail Danger Zone (`project_dataset_delete`) | Admin (5) | `{% if is_admin %}` |
 | Actions / Delete — project overview | Admin (5) | `{% if is_admin %}` (pre-existing) |
-| Task Actions / Delete — task detail | Editor (3) | `{% if can_delete %}` (pre-existing) |
+| Actions dropdown, "Edit Task" — task detail (`project_task_update`) | Editor (3) on the owning project | `{% if is_editor %}` |
+| Delete — task detail Danger Zone (`project_task_delete`) | Editor (3) on the project | `{% if is_editor %}` |
 | Collaborators management | Admin (5) | `{% if is_admin %}` |
 
-Delete confirmation modals are also wrapped in `{% if is_admin %}` (or `{% if can_delete %}` for tasks) so they are excluded from the DOM entirely for non-privileged users.
+Delete confirmation modals are also wrapped in `{% if is_admin %}` (or `{% if is_editor %}` for tasks) so they are excluded from the DOM entirely for non-privileged users.
 
 **Catalog pages:** Actions (delete) on `catalog-model-detail.html` and `catalog-dataset-detail.html` are gated by `{% if is_admin %}` where `is_admin` is computed against the catalog item's effective role via `get_user_role_on_catalog_item`.
 

@@ -12,6 +12,11 @@
   --bs-border-radius-xxl: 0;
 }
 .badge { --bs-badge-border-radius: 0.375rem; }
+
+/* Entity stage badge (ADR 0037): Planning grey, In Progress blue, Complete green. */
+.entity-stage-badge { background-color: #626D72; }
+.entity-stage-badge[data-stage="in_progress"] { background-color: #0079C2; }
+.entity-stage-badge[data-stage="complete"] { background-color: #7DA544; }
 /* A small rounded square behind an icon; beats .rounded, which is 0 here. */
 .icon-tile { border-radius: 0.5rem !important; }
 *:not(:is(

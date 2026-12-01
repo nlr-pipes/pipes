@@ -10,7 +10,7 @@
       </a>
     </li>
     <li class="nav-item mb-1">
-      <a href="{% url 'project_run_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_run_list' or request.resolver_match.url_name == 'project_run_detail' %}active{% endif %}" title="{{ kind_labels.project_run|default:'Project Runs' }}" data-bs-toggle="tooltip" data-bs-placement="right">
+      <a href="{% url 'project_run_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_run_list' or request.resolver_match.url_name == 'project_run_detail' or request.resolver_match.url_name == 'project_run_update' %}active{% endif %}" title="{{ kind_labels.project_run|default:'Project Runs' }}" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-bars-progress"></i><span class="nav-label">{{ kind_labels.project_run|default:"Runs" }}</span>
       </a>
     </li>
@@ -33,12 +33,12 @@
   </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
-      <a href="{% url 'project_team_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_team_list' %}active{% endif %}" title="{{ kind_labels.team|default:'Teams' }}" data-bs-toggle="tooltip" data-bs-placement="right">
+      <a href="{% url 'project_team_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_team_list' or request.resolver_match.url_name == 'project_team_detail' or request.resolver_match.url_name == 'project_team_update' or request.resolver_match.url_name == 'project_team_create' %}active{% endif %}" title="{{ kind_labels.team|default:'Teams' }}" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-user-group"></i><span class="nav-label">{{ kind_labels.team|default:"Teams" }}</span>
       </a>
     </li>
     <li class="nav-item mb-1">
-      <a href="{% url 'project_model_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_model_list' or request.resolver_match.url_name == 'project_model_detail' %}active{% endif %}" title="{{ kind_labels.model|default:'Models' }}" data-bs-toggle="tooltip" data-bs-placement="right">
+      <a href="{% url 'project_model_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_model_list' or request.resolver_match.url_name == 'project_model_detail' or request.resolver_match.url_name == 'project_model_update' or request.resolver_match.url_name == 'project_model_run_detail' or request.resolver_match.url_name == 'project_model_run_update' %}active{% endif %}" title="{{ kind_labels.model|default:'Models' }}" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-cubes"></i><span class="nav-label">{{ kind_labels.model|default:"Models" }}</span>
       </a>
     </li>
@@ -51,12 +51,12 @@
   </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
-      <a href="{% url 'project_dataset_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_dataset_list' or request.resolver_match.url_name == 'project_dataset_detail' %}active{% endif %}" title="{{ kind_labels.dataset|default:'Datasets' }}" data-bs-toggle="tooltip" data-bs-placement="right">
+      <a href="{% url 'project_dataset_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_dataset_list' or request.resolver_match.url_name == 'project_dataset_detail' or request.resolver_match.url_name == 'project_dataset_update' %}active{% endif %}" title="{{ kind_labels.dataset|default:'Datasets' }}" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-table-list"></i><span class="nav-label">{{ kind_labels.dataset|default:"Datasets" }}</span>
       </a>
     </li>
     <li class="nav-item mb-1">
-      <a href="{% url 'project_task_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_task_list' or request.resolver_match.url_name == 'project_task_detail' %}active{% endif %}" title="{{ kind_labels.task|default:'Tasks' }}" data-bs-toggle="tooltip" data-bs-placement="right">
+      <a href="{% url 'project_task_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_task_list' or request.resolver_match.url_name == 'project_task_detail' or request.resolver_match.url_name == 'project_task_update' %}active{% endif %}" title="{{ kind_labels.task|default:'Tasks' }}" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-list-ul"></i><span class="nav-label">{{ kind_labels.task|default:"Tasks" }}</span>
       </a>
     </li>

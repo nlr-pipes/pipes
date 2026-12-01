@@ -156,3 +156,59 @@ class PipelineMetadataAPITest(APITestCase):
             data={'metadata': {'name': 'X'}}, format='json',
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+
+class PipelineMetadataCompleteLockTest(APITestCase):
+
+    def setUp(self):
+        from django.utils import timezone
+        AccessRole.objects.get_or_create(name='Editor', defaults={'level': 3})
+        self.user = User.objects.create_user(username='editor', password='pass')
+        self.client.force_authenticate(user=self.user)
+        self.entity = Entity.objects.create(family='default', kind='model', name='M1', created_by=self.user)
+        _bind(self.user, self.entity, level=3)
+        self.version = EntityVersion.objects.create(
+            entity=self.entity, version=1,
+            metadata={'name': 'M1', 'description': 'old'}, is_current=True,
+        )
+        self.url = f'/api/pipeline/metadata/{self.entity.pk}/'
+        self.timezone = timezone
+
+    def _complete(self):
+        self.entity.completed_at = self.timezone.now()
+        self.entity.save(update_fields=['completed_at'])
+
+    def test_complete_entity_answers_409_with_the_lock_message_and_saves_nothing(self):
+        self._complete()
+        response = self.client.post(
+            self.url, data={'metadata': {'name': 'M1', 'description': 'new'}}, format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(
+            response.json()['error'],
+            'This Model is Complete and cannot be changed here. Reopen it first.',
+        )
+        self.version.refresh_from_db()
+        self.assertEqual(self.version.metadata['description'], 'old')
+
+    def test_complete_task_by_status_answers_409(self):
+        self.version.metadata = {'name': 'M1', 'status': 'SUCCESS'}
+        self.version.save()
+        self.entity.kind = 'task'
+        self.entity.save(update_fields=['kind'])
+        response = self.client.post(self.url, data={'metadata': {'name': 'M1'}}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+
+    def test_planning_entity_still_saves(self):
+        response = self.client.post(
+            self.url, data={'metadata': {'name': 'M1', 'description': 'new'}}, format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_kind_without_a_stage_still_saves(self):
+        self.entity.kind = 'team'
+        self.entity.save(update_fields=['kind'])
+        self.entity.completed_at = self.timezone.now()
+        self.entity.save(update_fields=['completed_at'])
+        response = self.client.post(self.url, data={'metadata': {'name': 'x'}}, format='json')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)

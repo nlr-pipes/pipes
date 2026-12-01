@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
+from pipes.domain.helpers.stage import stage_contexts
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
 from pipes.domain.utils import downstream
 
@@ -46,6 +47,7 @@ class ProjectModelListView(LoginRequiredMixin, View):
             ).values('source_id').annotate(n=Count('id')).values_list('source_id', 'n')
         )
 
+        stages = stage_contexts(model_entities)
         models = []
         for m in model_entities:
             meta = m.current_versions[0].metadata if m.current_versions else {}
@@ -59,6 +61,7 @@ class ProjectModelListView(LoginRequiredMixin, View):
                 'scheduled_end': meta.get('scheduled_end', ''),
                 'run': run,
                 'model_run_count': run_counts.get(m.pk, 0),
+                **stages[m.pk],
             })
 
         models.sort(key=lambda m: m['name'])

@@ -169,7 +169,7 @@ class ImpactAnalyzerWarningTest(TestCase):
 
     def test_shrinking_start_warns_child_before_new_start(self):
         # Move project start to 2026-02-01 — run start (2026-01-15) is now before it
-        analyzer = ImpactAnalyzer(self.project, {'scheduled_start': '2026-02-01'})
+        analyzer = ImpactAnalyzer(self.project, {'scheduled_start': '2026-02-01'}, stage='in_progress')
         plan = analyzer.analyze()
         self.assertEqual(len(plan.impacts), 1)
         self.assertEqual(plan.impacts[0].impact, 'warning')
@@ -179,9 +179,80 @@ class ImpactAnalyzerWarningTest(TestCase):
 
     def test_shrinking_end_warns_child_after_new_end(self):
         # Move project end to 2026-11-01 — run end (2026-12-01) is now after it
-        analyzer = ImpactAnalyzer(self.project, {'scheduled_end': '2026-11-01'})
+        analyzer = ImpactAnalyzer(self.project, {'scheduled_end': '2026-11-01'}, stage='in_progress')
         plan = analyzer.analyze()
         self.assertEqual(len(plan.impacts), 1)
         self.assertEqual(plan.impacts[0].impact, 'warning')
         self.assertEqual(plan.impacts[0].field, 'scheduled_end')
         self.assertTrue(plan.can_apply)
+
+    def test_planning_project_gets_no_date_rows(self):
+        plan = ImpactAnalyzer(self.project, {'scheduled_end': '2026-11-01'}).analyze()
+        self.assertEqual(plan.impacts, [])
+
+    def test_unrelated_edit_gets_no_date_rows(self):
+        plan = ImpactAnalyzer(self.project, {'description': 'x'}, stage='in_progress').analyze()
+        self.assertEqual(plan.impacts, [])
+
+
+class AnalyzerStageTest(TestCase):
+    def setUp(self):
+        from pipes.family.models import Family
+        Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
+        )
+        self.entity = Entity.objects.create(family='default', kind='model', name='M')
+        EntityVersion.objects.create(entity=self.entity, version=1, metadata={'name': 'M'}, is_current=True)
+
+    def _seen_stage(self, **kwargs):
+        from unittest import mock
+        from pipes.family.contrib.default.policies.DefaultUpdatePolicy import DefaultUpdatePolicy
+        seen = []
+        original = DefaultUpdatePolicy.get_policy_for_kind
+
+        def spy(orchestrator, kind):
+            policy = original(orchestrator, kind)
+            seen.append(policy)
+            return policy
+
+        with mock.patch.object(DefaultUpdatePolicy, 'get_policy_for_kind', spy):
+            ImpactAnalyzer(self.entity, {'description': 'x'}, **kwargs).analyze()
+        return seen[0].stage
+
+    def test_base_policy_defaults_to_planning(self):
+        from pipes.family.common.policies import BaseUpdatePolicy
+        self.assertEqual(BaseUpdatePolicy().stage, 'planning')
+
+    def test_analyzer_hands_the_derived_stage_to_the_policy(self):
+        self.assertEqual(self._seen_stage(), 'planning')
+        run = Entity.objects.create(family='default', kind='model_run', name='MR')
+        EntityRelationship.objects.create(source=self.entity, target=run, label='performs')
+        self.assertEqual(self._seen_stage(), 'in_progress')
+
+    def test_analyzer_hands_an_explicit_stage_to_the_policy(self):
+        self.assertEqual(self._seen_stage(stage='complete'), 'complete')
+
+    def test_kind_without_a_stage_leaves_the_policy_at_planning(self):
+        team = Entity.objects.create(family='default', kind='team', name='T')
+        EntityVersion.objects.create(entity=team, version=1, metadata={'name': 'T'}, is_current=True)
+        from unittest import mock
+        from pipes.family.contrib.default.policies.DefaultUpdatePolicy import DefaultUpdatePolicy
+        seen = []
+        original = DefaultUpdatePolicy.get_policy_for_kind
+
+        def spy(orchestrator, kind):
+            policy = original(orchestrator, kind)
+            seen.append(policy)
+            return policy
+
+        with mock.patch.object(DefaultUpdatePolicy, 'get_policy_for_kind', spy):
+            ImpactAnalyzer(team, {'description': 'x'}).analyze()
+        self.assertEqual(seen[0].stage, 'planning')
+
+    def test_a_given_stage_is_not_derived_again(self):
+        from unittest import mock
+        with mock.patch('pipes.domain.helpers.stage.entity_stage') as derive:
+            ImpactAnalyzer(self.entity, {'description': 'x'}, stage='in_progress').analyze()
+        derive.assert_not_called()

@@ -76,11 +76,28 @@
   <script>
     const projectMeta = JSON.parse(document.getElementById('project-metadata').textContent);
     projectMeta._entity_pk = {{ entity.pk }};
+    {% url 'project_update' entity.pk as project_update_url %}
+    {% url 'project_run_update' entity.pk 987654321 as run_update_url %}
+    {% url 'project_team_update' entity.pk 987654321 as team_update_url %}
+    {% url 'project_model_update' entity.pk 987654321 as model_update_url %}
+    {% url 'project_model_run_update' entity.pk 987654321 as model_run_update_url %}
+    {% url 'project_dataset_update' entity.pk 987654321 as dataset_update_url %}
+    {% url 'project_task_update' entity.pk 987654321 as task_update_url %}
+    const updateUrls = {
+      project: "{{ project_update_url|escapejs }}",
+      project_run: "{{ run_update_url|escapejs }}".replace("987654321", "__pk__"),
+      team: "{{ team_update_url|escapejs }}".replace("987654321", "__pk__"),
+      model: "{{ model_update_url|escapejs }}".replace("987654321", "__pk__"),
+      model_run: "{{ model_run_update_url|escapejs }}".replace("987654321", "__pk__"),
+      dataset: "{{ dataset_update_url|escapejs }}".replace("987654321", "__pk__"),
+      task: "{{ task_update_url|escapejs }}".replace("987654321", "__pk__")
+    };
     window.initProjectPipelineViewer(
       document.getElementById('pipeline-canvas'),
       document.getElementById('pipeline-attr-panel'),
       document.getElementById('pipeline-toolbar'),
-      projectMeta
+      projectMeta,
+      updateUrls
     );
   </script>
 {% endblock content %}

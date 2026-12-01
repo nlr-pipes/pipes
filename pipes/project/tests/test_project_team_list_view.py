@@ -103,3 +103,42 @@ class ProjectTeamListViewTest(TestCase):
         EntityRelationship.objects.create(source=other_project, target=other_team, label='_contains')
         response = self.client.get(self.url)
         self.assertEqual(list(response.context['teams']), [])
+
+
+class ProjectTeamListNewButtonTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username='nb', password='pass')
+        self.project = make_project(self.user)
+        self.url = reverse('project_team_list', kwargs={'pk': self.project.pk})
+        self.create_url = reverse('project_team_create', args=[self.project.pk])
+        self.client.force_login(self.user)
+
+    def bind(self, name, level):
+        UserResourceBinding.objects.create(
+            user=self.user,
+            content_type=ContentType.objects.get_for_model(Entity),
+            object_id=self.project.pk,
+            role=make_role(name, level),
+        )
+
+    def test_editor_sees_the_new_team_button(self):
+        self.bind('Editor', 3)
+        response = self.client.get(self.url)
+        self.assertTrue(response.context['is_editor'])
+        body = response.content.decode()
+        self.assertIn(f'href="{self.create_url}"', body)
+        self.assertIn('New Team', body)
+
+    def test_viewer_and_contributor_do_not(self):
+        for name, level in (('Viewer', 1), ('Contributor', 2)):
+            UserResourceBinding.objects.all().delete()
+            self.bind(name, level)
+            response = self.client.get(self.url)
+            self.assertFalse(response.context['is_editor'], name)
+            self.assertNotIn(self.create_url, response.content.decode(), name)
+
+    def test_superuser_sees_the_button(self):
+        self.user.is_superuser = True
+        self.user.save()
+        response = self.client.get(self.url)
+        self.assertIn(self.create_url, response.content.decode())

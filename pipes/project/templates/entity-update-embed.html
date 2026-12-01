@@ -1,0 +1,11 @@
+{% extends "embed-base.html" %}
+{% load static %}
+
+{% block content %}
+{% include "partials/entity-update-body.html" %}
+{% endblock content %}
+
+{% block extra_scripts %}
+  <script src="{% static 'js/entity-update.js' %}"></script>
+  <script src="{% static 'js/entity-update-embed.js' %}"></script>
+{% endblock extra_scripts %}

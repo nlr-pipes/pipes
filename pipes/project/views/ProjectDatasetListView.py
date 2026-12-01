@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
+from pipes.domain.helpers.stage import stage_contexts
 from pipes.domain.models import Entity, EntityVersion, EntityRelationship
 from pipes.domain.utils import downstream
 
@@ -60,6 +61,7 @@ class ProjectDatasetListView(LoginRequiredMixin, View):
         ).select_related('source'):
             project_run_by_model[rel.target_id] = rel.source
 
+        stages = stage_contexts(dataset_entities)
         datasets = []
         for d in dataset_entities:
             meta = d.current_versions[0].metadata if d.current_versions else {}
@@ -74,6 +76,7 @@ class ProjectDatasetListView(LoginRequiredMixin, View):
                 'model_run': model_run,
                 'model': model,
                 'project_run': project_run,
+                **stages[d.pk],
             })
         datasets.sort(key=lambda x: x['name'])
 

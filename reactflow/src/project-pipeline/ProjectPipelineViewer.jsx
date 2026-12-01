@@ -21,6 +21,7 @@ import DatasetNode from '../common/nodes/DatasetNode';
 import TeamNode from '../common/nodes/TeamNode';
 import TaskNode from '../common/nodes/TaskNode';
 import AttributePanel from '../common/AttributePanel';
+import { applyRootUpdate } from '../common/panelLogic.js';
 
 const nodeTypes = {
   project: ProjectNode,
@@ -32,7 +33,7 @@ const nodeTypes = {
   task: TaskNode,
 };
 
-function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, toolbarEl, projectMeta }) {
+function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, toolbarEl, projectMeta, updateUrls }) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [selectedNode, setSelectedNode] = useState(null);
@@ -40,6 +41,7 @@ function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, 
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [nodeHighlights, setNodeHighlights] = useState({});
+  const [rootMeta, setRootMeta] = useState(projectMeta);   // default-node metadata; keeps _entity_pk
   const attrRootRef = useRef(null);
   const toolbarRootRef = useRef(null);
   const { toObject, setViewport } = useReactFlow();
@@ -107,14 +109,22 @@ function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, 
     );
   }, []);
 
+  // After an applied update from the edit drawer: refresh the default node and the canvas/selected node.
+  const handleEntityUpdated = useCallback((entityPk, metadata) => {
+    setRootMeta(prev => applyRootUpdate(prev, entityPk, metadata));
+    handleNodeDataUpdated(entityPk, metadata);
+    // Lets server-rendered page parts (e.g. the run page header) refresh themselves.
+    window.dispatchEvent(new CustomEvent('pipes:entity-updated', { detail: { entityPk, metadata } }));
+  }, [handleNodeDataUpdated]);
+
   const highlightedNodes = nodes.map(n => {
     const status = nodeHighlights[n.id];
     if (!status) return n;
     return { ...n, data: { ...n.data, _highlight: status } };
   });
 
-  const defaultNode = projectMeta
-    ? { id: '__project__', type: 'project', data: { _kind_label: 'Project', ...projectMeta } }
+  const defaultNode = rootMeta
+    ? { id: '__project__', type: 'project', data: { _kind_label: 'Project', ...rootMeta } }
     : null;
 
   const impactUrl = '/api/pipeline/impact/__entity_pk__/';
@@ -129,6 +139,8 @@ function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, 
       applyUrl={applyUrl}
       onHighlightsChange={setNodeHighlights}
       onNodeDataUpdated={handleNodeDataUpdated}
+      updateUrls={updateUrls}
+      onEntityUpdated={handleEntityUpdated}
     />
   );
 
@@ -136,7 +148,7 @@ function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, 
     if (!attrPanelEl) return;
     if (!attrRootRef.current) attrRootRef.current = createRoot(attrPanelEl);
     attrRootRef.current.render(panel);
-  }, [selectedNode, selectedEdge, nodeHighlights, attrPanelEl]);
+  }, [selectedNode, selectedEdge, nodeHighlights, attrPanelEl, rootMeta, updateUrls]);
 
   useEffect(() => {
     if (!toolbarEl) return;
@@ -176,7 +188,7 @@ function ProjectPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, 
   );
 }
 
-export default function ProjectPipelineViewer({ canvasEl, attrPanelEl, toolbarEl, projectMeta }) {
+export default function ProjectPipelineViewer({ canvasEl, attrPanelEl, toolbarEl, projectMeta, updateUrls }) {
   const loadUrl = canvasEl.dataset.loadUrl;
   const saveUrl = canvasEl.dataset.saveUrl;
   const csrfToken = canvasEl.dataset.csrfToken;
@@ -190,6 +202,7 @@ export default function ProjectPipelineViewer({ canvasEl, attrPanelEl, toolbarEl
         attrPanelEl={attrPanelEl}
         toolbarEl={toolbarEl}
         projectMeta={projectMeta}
+        updateUrls={updateUrls}
       />
     </ReactFlowProvider>
   );

@@ -5,6 +5,7 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
+from pipes.domain.helpers.team_rules import team_has_members
 from pipes.domain.models import Entity
 from pipes.domain.utils import downstream
 
@@ -27,6 +28,8 @@ class ProjectTeamDetailView(LoginRequiredMixin, View):
             incoming_relationships__label='affiliated',
         )
 
+        user = request.user
+        members = meta.get('members')
         return render(request, 'project-team-detail.html', {
             'entity': project,
             'family': project.family,
@@ -35,4 +38,8 @@ class ProjectTeamDetailView(LoginRequiredMixin, View):
             'team_entity': team,
             'team_meta': meta,
             'affiliated_models': affiliated_models,
+            'is_editor': user.is_superuser or user_has_role_on_object(user, project, min_level=3),
+            'is_admin': user.is_superuser or user_has_role_on_object(user, project, min_level=5),
+            'has_members': team_has_members(meta),
+            'member_count': len(members) if isinstance(members, list) else 0,
         })

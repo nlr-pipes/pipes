@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% load static %}
-{% load pipes_tags %}
 
 {% block title %}{{ ds_meta.name|default:ds_entity.name }} — PIPES{% endblock %}
 
@@ -29,10 +28,7 @@
 
   <div class="d-flex justify-content-between align-items-start mb-4">
     <div>
-      <h4 class="mb-1 fw-semibold">{{ kind_labels_singular.dataset|default:"Dataset" }}: {{ ds_meta.name|default:ds_entity.name }}</h4>
-      {% if ds_meta.description %}
-        <p class="text-muted small mb-0">{{ ds_meta.description }}</p>
-      {% endif %}
+      <h4 class="mb-1 fw-semibold">{{ kind_labels_singular.dataset|default:"Dataset" }}: {{ ds_meta.name|default:ds_entity.name }}{% include "partials/entity-stage-badge.html" %}</h4>
     </div>
     <div class="d-flex gap-2">
       {% if is_contributor %}
@@ -52,22 +48,36 @@
         </ul>
       </div>
       {% endif %}
-    {% if is_admin %}
+      {% if is_editor %}
       <div class="dropdown">
         <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
                 data-bs-toggle="dropdown" aria-expanded="false">
           <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
         </button>
-      <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
-        <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
-        <li>
-          <a class="dropdown-item text-danger py-1" href="#"
-             data-bs-toggle="modal" data-bs-target="#deleteDatasetModal">
-            <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete {{ kind_labels_singular.dataset|default:"Dataset" }}
-          </a>
-        </li>
-      </ul>
-    </div>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:220px;font-size:0.82rem;">
+
+          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">{{ kind_labels_singular.dataset|default:"Dataset" }}</h6></li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'project_dataset_update' entity.pk ds_entity.pk %}">
+              <i class="fa-solid fa-pen-to-square me-2 fa-sm" style="color:#0079C2;"></i>Edit {{ kind_labels_singular.dataset|default:"Dataset" }}
+            </a>
+          </li>
+
+          {% if is_admin %}
+          <li><hr class="dropdown-divider"></li>
+          <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
+          <li>
+            <a class="dropdown-item text-danger py-1" href="#"
+               data-bs-toggle="modal" data-bs-target="#deleteDatasetModal">
+              <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete {{ kind_labels_singular.dataset|default:"Dataset" }}
+            </a>
+          </li>
+          {% endif %}
+
+        </ul>
+      </div>
+      {% endif %}
+    {% if is_admin %}
     <div class="modal fade" id="deleteDatasetModal" tabindex="-1" aria-hidden="true">
       <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -96,81 +106,11 @@
     </div>
   </div>
 
-  <h6 class="fw-semibold text-uppercase text-muted small mb-3">
-    <i class="fa-solid fa-circle-info me-1" style="color:#0079C2;"></i>{{ kind_labels_singular.dataset|default:"Dataset" }} Details
-  </h6>
-  <div class="table-responsive mb-4">
-    <table class="table table-striped k-table" style="table-layout:fixed;width:100%;">
-      <colgroup><col style="width:18%"><col style="width:82%"></colgroup>
-      <tbody>
-        <tr><td class="text-muted">Name</td><td>{{ ds_meta.name|default:"—" }}</td></tr>
-        <tr><td class="text-muted">Display Name</td><td>{{ ds_meta.display_name|default:"—" }}</td></tr>
-        <tr><td class="text-muted">Version</td><td>{{ ds_meta.version|default:"—" }}</td></tr>
-        <tr><td class="text-muted">Format</td><td>{{ ds_meta.data_format|default:"—" }}</td></tr>
-        <tr><td class="text-muted">Description</td><td>{{ ds_meta.description|default:"—" }}</td></tr>
-        {% if ds_meta.registration_author %}
-        <tr>
-          <td class="text-muted">Author</td>
-          <td class="small">
-            {{ ds_meta.registration_author.first_name }} {{ ds_meta.registration_author.last_name }}
-            {% if ds_meta.registration_author.email %}<span class="text-muted ms-1">&lt;{{ ds_meta.registration_author.email }}&gt;</span>{% endif %}
-          </td>
-        </tr>
-        {% endif %}
-        {% if ds_meta.source_code %}
-        <tr>
-          <td class="text-muted">Source Code</td>
-          <td class="small">
-            {% if ds_meta.source_code.location %}<div>Location: <a href="{{ ds_meta.source_code.location }}" target="_blank" rel="noopener noreferrer">{{ ds_meta.source_code.location }}</a></div>{% endif %}
-            {% if ds_meta.source_code.branch %}<div>Branch: <code>{{ ds_meta.source_code.branch }}</code></div>{% endif %}
-            {% if ds_meta.source_code.tag %}<div>Tag: <code>{{ ds_meta.source_code.tag }}</code></div>{% endif %}
-          </td>
-        </tr>
-        {% endif %}
-        {% if ds_meta.location %}
-        <tr>
-          <td class="text-muted">Location</td>
-          <td class="small">
-            {% for k, v in ds_meta.location.items %}<div><span class="text-muted">{{ k|pretty_key }}:</span> {{ v|nested_value }}</div>{% endfor %}
-          </td>
-        </tr>
-        {% endif %}
-        {% if ds_meta.temporal_info %}
-        <tr>
-          <td class="text-muted">Temporal</td>
-          <td class="small">
-            {% if ds_meta.temporal_info.extent %}<div>Extent: {{ ds_meta.temporal_info.extent }}</div>{% endif %}
-            {% if ds_meta.temporal_info.fidelity %}<div>Resolution: {{ ds_meta.temporal_info.fidelity }}</div>{% endif %}
-          </td>
-        </tr>
-        {% endif %}
-        {% if ds_meta.spatial_info %}
-        <tr>
-          <td class="text-muted">Spatial</td>
-          <td class="small">
-            {% if ds_meta.spatial_info.extent %}<div>Extent: {{ ds_meta.spatial_info.extent }}</div>{% endif %}
-            {% if ds_meta.spatial_info.fidelity %}<div>Resolution: {{ ds_meta.spatial_info.fidelity }}</div>{% endif %}
-          </td>
-        </tr>
-        {% endif %}
-        {% if ds_meta.scenarios %}
-        <tr><td class="text-muted">Scenarios</td><td class="small">{{ ds_meta.scenarios|join:", " }}</td></tr>
-        {% endif %}
-        {% if ds_meta.weather_years %}
-        <tr><td class="text-muted">Weather Years</td><td class="small">{{ ds_meta.weather_years|join:", " }}</td></tr>
-        {% endif %}
-        {% if ds_meta.model_years %}
-        <tr><td class="text-muted">Model Years</td><td class="small">{{ ds_meta.model_years|join:", " }}</td></tr>
-        {% endif %}
-        {% if ds_meta.units %}
-        <tr><td class="text-muted">Units</td><td class="small">{{ ds_meta.units|join:", " }}</td></tr>
-        {% endif %}
-        {% if ds_meta.comments %}
-        <tr><td class="text-muted">Comments</td><td class="small">{{ ds_meta.comments }}</td></tr>
-        {% endif %}
-      </tbody>
-    </table>
+  {% if entity_view %}
+  <div class="mb-4">
+    {% include "partials/entity-view-sections.html" with view=entity_view %}
   </div>
+  {% endif %}
 
   <h6 class="fw-semibold text-uppercase text-muted small mb-2">
     <i class="fa-solid fa-sitemap me-1" style="color:#0079C2;"></i>Context

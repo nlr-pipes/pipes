@@ -1,0 +1,29 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}PIPES | NLR{% endblock title %}</title>
+    <link href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet" />
+    <link href="{% static 'vendor/fontawesome/css/all.min.css' %}" rel="stylesheet" />
+    <link href="{% static 'css/base.css' %}?v=14" rel="stylesheet" />
+    <link href="{% static 'css/myproject.css' %}" rel="stylesheet" />
+    {% block extra_styles %}{% endblock extra_styles %}
+  </head>
+  <body>
+    {% if messages %}
+    <div class="px-3 pt-3">
+      {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show small d-flex align-items-center py-3" role="alert">
+        <i class="fa-solid fa-circle-check me-2"></i>{{ message }}
+        <button type="button" class="btn-close btn-close-sm ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% block content %}{% endblock content %}
+    <script src="{% static 'vendor/popper.min.js' %}"></script>
+    <script src="{% static 'vendor/bootstrap/js/bootstrap.min.js' %}"></script>
+    {% block extra_scripts %}{% endblock extra_scripts %}
+  </body>
+</html>

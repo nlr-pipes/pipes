@@ -5,6 +5,7 @@ from pipes.family.contrib.default.policies.ModelUpdatePolicy import ModelUpdateP
 from pipes.family.contrib.default.policies.ModelRunUpdatePolicy import ModelRunUpdatePolicy
 from pipes.family.contrib.default.policies.DatasetUpdatePolicy import DatasetUpdatePolicy
 from pipes.family.contrib.default.policies.TaskUpdatePolicy import TaskUpdatePolicy
+from pipes.family.contrib.default.policies.TeamUpdatePolicy import TeamUpdatePolicy
 
 KIND_POLICY_MAP = {
     'project':     ProjectUpdatePolicy,
@@ -13,6 +14,7 @@ KIND_POLICY_MAP = {
     'model_run':   ModelRunUpdatePolicy,
     'dataset':     DatasetUpdatePolicy,
     'task':        TaskUpdatePolicy,
+    'team':        TeamUpdatePolicy,
 }
 
 
