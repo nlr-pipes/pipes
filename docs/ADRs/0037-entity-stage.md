@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-01
 **Updated:** 2026-12-01
-**Status:** Proposed
+**Status:** Accepted
 
 ---
 
@@ -124,13 +124,15 @@ Complete green), from the same function. The project and run lists may show it t
 - `entity_stage` queries the graph; list pages need a set-based variant (one query per kind) so a list does not issue a
   query per row.
 
-## Open points (to settle before acceptance)
+## Settled details
 
-1. Stored field names: `completed_at` / `completed_by` (proposed) against a single stored `stage` column that is only
-   ever null or `complete`.
-2. The task mapping of `FAILURE` to In Progress.
-3. The editable-when-complete list per kind.
-4. Whether the stage control belongs on the update form (proposed) or on a separate action.
+1. Storage is `Entity.completed_at` and `Entity.completed_by`, not a single stage column, so the mark records who and when.
+2. A task with `status` `FAILURE` is In Progress: it has run and may be run again.
+3. The editable-when-complete list is `description`, `display_name` and `notes` for the kinds whose schema has them, plus
+   `status` for a task.
+4. The Stage control is a "Mark as Complete" checkbox on the update form (project, project run, model, model run and
+   dataset). A task has no checkbox: its stage follows its `status` field. The stage change travels beside the metadata in
+   the review step, never inside it.
 
 ---
 
