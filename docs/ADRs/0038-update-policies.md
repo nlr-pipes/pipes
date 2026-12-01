@@ -19,7 +19,9 @@ the entity has progressed*:
 - The outcome follows from the field type and the entity's stage, with per-field exceptions, and ends in one of
   *Allow*, *Allow after an impact plan*, *Block*, or *Clone / archive / new version*.
 
-The notes also describe capabilities the system does not have: cloning a project, run or model, an inactive/archived
+The update form (`EntityUpdateBaseView`, hosted in the pipeline's edit drawer) is the only surface that validates,
+plans and applies an entity change; its review step shows the impact plan (§6, §10). The notes also describe
+capabilities the system does not have: cloning a project, run or model, an inactive/archived
 state, dataset versioning, an `invalid` flag on runs, notifications, and batch editing of downstream dates. The update
 flow can apply a change, or refuse it; it cannot do those.
 
@@ -119,8 +121,8 @@ The existing date comparisons (`[:10]` date text, both directions) keep their me
 
 - `info`: listed in a neutral colour; no step.
 - `warning`: listed in amber. Apply stays disabled until the user ticks "I have reviewed these impacts"
-  (review page and apply modal). `apply_update` and `ImpactApplyAPI` take `confirm_warnings`; a plan with a warning
-  and no confirmation is refused (`reason='unconfirmed'`, HTTP 409). `ImpactAnalyzeAPI` only previews.
+  (review page and apply modal). `apply_update` takes `confirm_warnings`; a plan with a warning and no
+  confirmation is refused (`reason='unconfirmed'`) and writes nothing.
 - `conflict`: listed in red. Apply is disabled. The row's message names what to do instead.
 
 The plan only **lists**. It never edits another entity: the user changes downstream entities one by one from the
@@ -140,12 +142,26 @@ For a Structural rule that depends on progress: *work started* means a descendan
 - The generic Complete lock of ADR 0037 (`COMPLETE_EDITABLE`, `complete_lock_rows`) is replaced by §3: Complete
   blocks every changed field that §3 and §4 do not allow. The stage-only submit and the reopen path
   (`status` of a task) stay allowed.
-- `entity_update.py` stays the only enforcement point; the form, `ImpactApplyAPI` and the pipeline drawer behave alike.
+- `entity_update.py` stays the only enforcement point; the update form and the pipeline drawer, which hosts it, behave alike.
 
 ### 9. Implementation order
 
 Graph order: shared pieces (severity, confirm, `field_rules` skeleton and tests), project, project run, model, model
 run, dataset, task. Each kind ships its rule table tests (one test per row of its table in this ADR) and its docs.
+
+### 10. Where the plan is shown and applied
+
+- **The review step of the update page** is the one place that shows the impact plan: a Changes table (field, from,
+  to) and an Impacts table (entity, kind, field, current value, severity, message), ordered `conflict`, `warning`,
+  `info`. The pipeline's edit drawer hosts this page, so a pipeline edit shows the same plan.
+- **`apply_update`** (`pipes/domain/helpers/entity_update.py`) is the only function that validates, plans and writes a
+  metadata change. The update page is its only caller.
+- **The pipeline's attribute panel** shows a node's fields (read only) and a stage badge, and its Edit button opens the
+  drawer. It does not edit, plan or apply.
+- **Not part of the system:** an inline node editor in the panel, a panel-level impact list with its own Apply
+  button, node highlighting of affected entities, and the HTTP endpoints `/api/pipeline/impact/<pk>/`,
+  `/api/pipeline/apply/<pk>/` and `/api/pipeline/metadata/<pk>/`. Highlighting affected entities on the canvas is a
+  named outcome for a later ADR.
 
 ---
 
@@ -161,6 +177,9 @@ run, dataset, task. Each kind ships its rule table tests (one test per row of it
   Rejected; each is a named outcome.
 - **Batch edit of downstream dates from the plan.** Needs a lock check and revalidation per downstream edit and an
   editable plan modal. Rejected for a later ADR.
+- **Keep the panel's inline editor and the three pipeline endpoints.** No UI code reaches them, because every node kind
+  opens the update drawer, and nothing outside the repository calls them. Each would need the severities, the confirm
+  step and the new rules, and a second route that applies a change is a second way around the lock. Rejected.
 - **Count only Complete descendants as work.** The In Progress rows would never trigger. Rejected.
 - **Stored `invalid` flag, stored "dataset registered" flag, explicit "data changed" question.** New stored state and
   screens. Rejected; named outcomes.
@@ -169,9 +188,8 @@ run, dataset, task. Each kind ships its rule table tests (one test per row of it
 
 ## Consequences
 
-- `ImpactRow`, the review template, the apply modal, `apply_update` and `ImpactApplyAPI` change: a plan with a
-  warning needs `confirm_warnings`. An API client that applies a plan with warnings must send it. Every existing
-  policy warning (ADR 0037) now needs the confirm tick.
+- `ImpactRow`, the review template, the apply modal and `apply_update` change: a plan with a warning needs
+  `confirm_warnings`. Every existing policy warning (ADR 0037) now needs the confirm tick.
 - The ADR 0037 Complete allowlist is superseded. `title` of a project and `name` of a task become editable on a
   Complete entity; every Key Non-structural field and every Structural field is locked, with the exceptions of §4.
 - A model run's `version`, `config` and `env_deps` cannot be edited after creation until the clone outcome exists;
@@ -179,6 +197,9 @@ run, dataset, task. Each kind ships its rule table tests (one test per row of it
 - A model with no model runs is Planning; its Structural edits are `info`. A project or run that has any model run is
   In Progress, so project `requirements` cannot change once work exists.
 - Handoff consumers of a dataset are not detected; a hash change can be applied while a downstream model uses the data.
+- There is one route from a proposed change to a saved one (the update page's review and apply steps). A script that
+  edits metadata must use the update page; there is no JSON endpoint for it.
+- Affected entities are not highlighted on the pipeline canvas; the plan is read in the drawer.
 - The classification module is the one reviewed place to change a field's type. A new schema field must be typed or the
   test fails.
 - Task `status` stays editable at every stage; a Complete task is reopened by changing it.
