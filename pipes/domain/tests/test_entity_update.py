@@ -485,6 +485,13 @@ class ConfirmWarningsTest(TestCase):
             self._apply(self._plan('warning'))
         hook.assert_not_called()
 
+    def test_a_confirmed_warning_runs_the_post_apply_hook_once(self):
+        hook = mock.Mock()
+        with mock.patch.dict(POST_APPLY_HOOKS, {'project': hook}):
+            result = self._apply(self._plan('warning'), confirm_warnings=True)
+        self.assertTrue(result.ok)
+        hook.assert_called_once()
+
     def test_invalid_metadata_is_still_reported_as_invalid(self):
         with mock.patch.object(entity_update, 'ImpactAnalyzer') as analyzer:
             analyzer.return_value.analyze.return_value = self._plan('warning')
