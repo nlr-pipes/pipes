@@ -5,6 +5,8 @@ Named exceptions: `name` and `owner` (allowed at every stage), `milestones` (com
 `sensitivities` follow their type; `title` and `description` are Non-structural. The date fields
 belong to the shared date rule (`pipes/family/common/date_range.py`).
 """
+import json
+
 from pipes.domain.helpers.stage import COMPLETE, IN_PROGRESS, PLANNING, STAGE_LABELS
 from pipes.family.common.date_range import date_text
 from pipes.family.contrib.default.policies.field_rules import (
@@ -72,13 +74,26 @@ def _signature(milestone: dict) -> tuple:
     return (milestone['name'], milestone.get('description') or '', date_text(milestone.get('date')))
 
 
+# The milestone keys that may change while the project is Complete.
+COMPLETE_MILESTONE_KEYS = ('name', 'description')
+
+
+def _fixed_part(milestones: list) -> list:
+    """The sorted exact content of `milestones` outside the keys that may change at Complete
+    (the date as stored, every other key), so the order of the milestones does not matter."""
+    return sorted(
+        json.dumps({k: v for k, v in m.items() if k not in COMPLETE_MILESTONE_KEYS}, sort_keys=True, default=str)
+        for m in milestones
+    )
+
+
 def _milestone_changes(old: list, new: list) -> list:
     """The changes from `old` to `new` as (kind, old milestone, new milestone) triples.
 
     Milestones are matched by name: `edited` has the same name with another description or date. A
     removed and an added milestone with the same date are one `renamed` milestone (the name is the key,
-    so a rename is otherwise a removal plus an addition; among several additions on that date the one
-    with the same description is taken first, then the first remaining); the rest are `removed` and
+    so a rename is otherwise a removal plus an addition; matches with the same description are paired first
+    across all removals, then the rest by position); the rest are `removed` and
     `added`. A pure reorder is no change.
     """
     old_by, new_by = {m['name']: m for m in old}, {m['name']: m for m in new}
@@ -87,16 +102,24 @@ def _milestone_changes(old: list, new: list) -> list:
     removed = [m for n, m in old_by.items() if n not in new_by]
     added = [m for n, m in new_by.items() if n not in old_by]
     renamed = []
-    for gone in list(removed):
-        day = date_text(gone.get('date'))
-        candidates = [m for m in added if day and date_text(m.get('date')) == day]
-        # Several additions on the same date: the one with the same description is the rename.
-        same = [m for m in candidates if (m.get('description') or '') == (gone.get('description') or '')]
-        match = (same or candidates or [None])[0]
-        if match is not None:
-            removed.remove(gone)
-            added.remove(match)
-            renamed.append(('renamed', gone, match))
+
+    def pair(same_description: bool):
+        for gone in list(removed):
+            day = date_text(gone.get('date'))
+            for match in added:
+                if not day or date_text(match.get('date')) != day:
+                    continue
+                if same_description and (match.get('description') or '') != (gone.get('description') or ''):
+                    continue
+                removed.remove(gone)
+                added.remove(match)
+                renamed.append(('renamed', gone, match))
+                break
+
+    # Exact-description matches across all removals first, then the rest by position, so the result
+    # does not depend on the order of the additions.
+    pair(same_description=True)
+    pair(same_description=False)
     return (
         edited + renamed + [('removed', m, None) for m in removed] + [('added', None, m) for m in added]
     )
@@ -133,8 +156,8 @@ def _other_milestones(proposed_list: list, this) -> str:
 def milestones_rule(entity, stage, field, current, proposed, ctx) -> list:
     """`milestones`, compared per milestone (by name).
 
-    Complete: a name or description change is `info`; a date change, an added or a removed milestone
-    is a `conflict`. In Progress: changing or removing a milestone whose old date is before `ctx.today`
+    Complete: a name or description change is `info`; a date change, an added or a removed milestone,
+    and any other difference in a milestone (an extra key, the date text as written) is a `conflict`. In Progress: changing or removing a milestone whose old date is before `ctx.today`
     is a `warning`, any other change `info`. Planning: `info`, and the message lists the other
     milestones. A list that cannot be compared per milestone is judged by the field's type.
     """
@@ -166,6 +189,13 @@ def milestones_rule(entity, stage, field, current, proposed, ctx) -> list:
             impact = 'info'
             message = f'{what}. {_other_milestones(new, now)}'
         rows.append(_row(entity, field, was, impact, message))
+    if stage == COMPLETE and _fixed_part(old) != _fixed_part(new) and 'conflict' not in {r.impact for r in rows}:
+        rows.append(_row(
+            entity, field, current.get('milestones'), 'conflict',
+            'A milestone differs in more than its name and description (its date as written or another '
+            'key). The project is Complete: a milestone date and the other keys cannot change. '
+            'Reopen the project first.',
+        ))
     return rows
 
 

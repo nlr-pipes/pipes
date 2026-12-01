@@ -11,9 +11,9 @@ def list_names(value) -> list:
 
 
 def added_names(current: dict, proposed: dict, field: str) -> list:
-    """Names in the `field` list of `proposed` that the `current` list does not have, in order."""
+    """Names in the `field` list of `proposed` that the `current` list does not have, once each, in order."""
     before = list_names(current.get(field))
-    return [name for name in list_names(proposed.get(field)) if name not in before]
+    return [name for name in dict.fromkeys(list_names(proposed.get(field))) if name not in before]
 
 
 class BaseUpdatePolicy(FieldUpdatePolicy):

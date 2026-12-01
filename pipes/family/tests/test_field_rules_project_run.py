@@ -420,6 +420,42 @@ class ProjectRunTopologyTest(TestCase):
         new = [entry('A', 'B', handoff('d1', '2026-03-01T00:00:00', '2026-03-15T09:30:00'), self.old[0]['handoffs'][1])]
         self.assertEqual(self.rows(PLANNING, self.old, new), [])
 
+    def test_complete_an_extra_key_on_a_handoff_conflicts(self):
+        new = [entry('A', 'B', {**self.old[0]['handoffs'][0], 'owner': 'x'}, self.old[0]['handoffs'][1])]
+        rows = self.rows(COMPLETE, self.old, new)
+        self.assertEqual(impacts(self.topology_rows(rows)), ['conflict'])
+
+    def test_complete_an_extra_key_on_a_topology_entry_conflicts(self):
+        new = [{**self.old[0], 'label': 'x'}]
+        self.assertEqual(impacts(self.topology_rows(self.rows(COMPLETE, self.old, new))), ['conflict'])
+
+    def test_complete_an_extra_empty_entry_for_an_existing_pair_conflicts(self):
+        new = [self.old[0], entry('A', 'B')]
+        self.assertEqual(impacts(self.topology_rows(self.rows(COMPLETE, self.old, new))), ['conflict'])
+
+    def test_complete_a_date_changed_only_in_its_time_part_conflicts(self):
+        new = [entry('A', 'B', handoff('d1', '2026-03-01T00:00:00', '2026-03-15'), self.old[0]['handoffs'][1])]
+        self.assertEqual(impacts(self.topology_rows(self.rows(COMPLETE, self.old, new))), ['conflict'])
+
+    def test_complete_a_description_and_notes_change_stays_allowed_beside_exact_items(self):
+        new = [entry('A', 'B', handoff('words', '2026-03-01', '2026-03-15', 'note'), self.old[0]['handoffs'][1])]
+        self.assertEqual(self.rows(COMPLETE, self.old, new), [])
+
+    def test_complete_a_reorder_of_handoffs_and_entries_still_gives_no_row(self):
+        two = [entry('A', 'B', handoff('x'), handoff('y', '2026-05-01', '2026-05-02')), entry('B', 'C', handoff('z'))]
+        swapped = [entry('B', 'C', handoff('z')), entry('A', 'B', handoff('y', '2026-05-01', '2026-05-02'), handoff('x'))]
+        self.assertEqual(self.rows(COMPLETE, two, swapped), [])
+
+    def test_complete_a_conflict_is_not_repeated_when_a_row_already_conflicts(self):
+        new = [entry('A', 'B', {**handoff('d1', '2026-03-01', '2026-03-20'), 'owner': 'x'}, self.old[0]['handoffs'][1])]
+        self.assertEqual(impacts(self.topology_rows(self.rows(COMPLETE, self.old, new))), ['conflict'])
+
+    def test_in_progress_and_planning_keep_ignoring_the_extra_keys(self):
+        new = [{**entry('A', 'B', {**self.old[0]['handoffs'][0], 'owner': 'x'}, self.old[0]['handoffs'][1]), 'label': 'y'}]
+        for stage in (PLANNING, IN_PROGRESS):
+            with self.subTest(stage=stage):
+                self.assertEqual(self.rows(stage, self.old, new), [])
+
     def test_a_reorder_of_entries_is_no_change(self):
         old = [entry('A', 'B', handoff()), entry('B', 'C', handoff('x', '2026-05-01', '2026-05-02'))]
         self.assertEqual(self.rows(COMPLETE, old, list(reversed(old))), [])

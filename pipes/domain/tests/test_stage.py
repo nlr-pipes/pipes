@@ -487,13 +487,34 @@ class CompleteLockRowsTest(TestCase):
         team = make('team', complete=True)
         self.assertEqual(lock_rows(team, {'name': 'x'}), [])
 
-    def test_explicit_stage_skips_the_lookup(self):
-        model = make('model')
+    @staticmethod
+    def _family():
+        from pipes.family.models import Family
+        Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
+        )
+
+    def test_plan_update_with_an_explicit_stage_skips_the_lookup(self):
         from unittest import mock
-        with mock.patch('pipes.domain.helpers.stage.entity_stage') as derive:
-            rows = lock_rows(model, {'scheduled_end': 'x'}, stage=COMPLETE)
+        from pipes.domain.helpers.entity_update import plan_update
+        self._family()
+        model = make('model', metadata={'name': 'E', 'scheduled_end': 'x'})
+        with mock.patch('pipes.domain.helpers.entity_update.entity_stage') as derive:
+            plan_update(model, {'name': 'E', 'scheduled_end': 'y'}, stage=COMPLETE)
         derive.assert_not_called()
-        self.assertEqual(len(rows), 1)
+
+    def test_plan_update_derives_the_stage_when_none_is_given(self):
+        from unittest import mock
+        from pipes.domain.helpers.entity_update import plan_update
+        self._family()
+        model = make('model')
+        with mock.patch(
+            'pipes.domain.helpers.entity_update.entity_stage', return_value=COMPLETE,
+        ) as derive:
+            plan_update(model, {'name': 'E', 'scheduled_end': 'y'})
+        derive.assert_called_once()
 
 
 class InProgressDescendantsHierarchyOnlyTest(TestCase):

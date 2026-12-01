@@ -392,6 +392,19 @@ class TaskDatasetListsTest(TestCase):
         self.assertEqual(apply_update(self.task, valid_meta(status='RUNNING', input_datasets=['D1', 'Missing'])).reason,
                          'unconfirmed')
 
+    def test_a_duplicated_unknown_name_is_one_warning(self):
+        plan = plan_update(
+            self.task, valid_meta(status='RUNNING', input_datasets=['D1', 'Missing', 'Missing']),
+        )
+        self.assertEqual([(r.field, r.current_value, r.impact) for r in plan.impacts],
+                         [('input_datasets', 'Missing', 'warning')])
+
+    def test_added_names_lists_each_new_name_once_in_order(self):
+        from pipes.family.common.policies import added_names
+        self.assertEqual(
+            added_names({'l': ['a']}, {'l': ['b', 'a', 'c', 'b', 'c']}, 'l'), ['b', 'c'],
+        )
+
     def test_output_list_with_an_unknown_name_is_one_row(self):
         plan = plan_update(self.task, valid_meta(status='RUNNING', output_datasets=['Missing']))
         self.assertEqual([(r.field, r.current_value, r.impact) for r in plan.impacts],

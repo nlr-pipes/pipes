@@ -177,6 +177,33 @@ class ProjectMilestonesTest(TestCase):
         )
         self.assertEqual(impacts(rows), ['conflict', 'info'])
 
+    def test_complete_an_extra_key_on_a_milestone_conflicts(self):
+        rows = self.rows(COMPLETE, [self.past], [{**self.past, 'owner': 'someone'}])
+        self.assertEqual(impacts(rows), ['conflict'])
+        self.assertIn('Reopen', rows[0].message)
+
+    def test_complete_a_date_changed_only_in_its_time_part_conflicts(self):
+        rows = self.rows(COMPLETE, [self.past], [{**self.past, 'date': '2026-01-15T15:00:00'}])
+        self.assertEqual(impacts(rows), ['conflict'])
+
+    def test_complete_an_extra_key_beside_an_allowed_name_change_conflicts(self):
+        rows = self.rows(COMPLETE, [self.past], [{**ms('Start', '2026-01-15'), 'owner': 'x'}])
+        self.assertIn('conflict', impacts(rows))
+
+    def test_complete_an_extra_key_on_a_renamed_or_described_milestone_still_allows_the_rest(self):
+        rows = self.rows(COMPLETE, [self.past], [{**self.past, 'description': 'x'}])
+        self.assertEqual(impacts(rows), ['info'])
+
+    def test_complete_a_conflict_is_not_repeated_when_a_row_already_conflicts(self):
+        rows = self.rows(COMPLETE, [self.past], [{**ms('Kickoff', '2026-02-01'), 'owner': 'x'}])
+        self.assertEqual(impacts(rows), ['conflict'])
+
+    def test_in_progress_and_planning_do_not_compare_the_extra_keys(self):
+        for stage in (PLANNING, IN_PROGRESS):
+            with self.subTest(stage=stage):
+                changed = [{**self.past, 'owner': 'x', 'date': '2026-01-15T15:00:00'}]
+                self.assertEqual(self.rows(stage, [self.past], changed), [])
+
     # --- In Progress
     def test_in_progress_changing_a_past_milestone_warns(self):
         rows = self.rows(IN_PROGRESS, [self.past], [ms('Kickoff', '2026-02-01')])
@@ -289,6 +316,19 @@ class ProjectMilestonesTest(TestCase):
         self.assertEqual(results[0], results[1])
         self.assertIn("milestone 'A' is renamed to 'D'", results[0])
         self.assertIn("milestone 'C' (2026-03-01) is added", results[0])
+
+    def test_a_same_date_pairing_matches_exact_descriptions_across_all_removals_first(self):
+        old = [ms('A', '2026-03-01', 'p'), ms('B', '2026-03-01', 'q')]
+        c, d = ms('C', '2026-03-01', 'q'), ms('D', '2026-03-01', 'z')
+        results = []
+        for added in ([c, d], [d, c]):
+            rows = self.rows(PLANNING, old, added)
+            self.assertEqual(len(rows), 2)
+            results.append(sorted(r.message.split('. ')[0] for r in rows))
+        self.assertEqual(results[0], results[1])
+        self.assertEqual(
+            results[0], ["milestone 'A' is renamed to 'D'", "milestone 'B' is renamed to 'C'"],
+        )
 
     def test_a_same_date_pairing_without_a_same_description_takes_the_first(self):
         rows = self.rows(PLANNING, [ms('A', '2026-03-01', 'x')],

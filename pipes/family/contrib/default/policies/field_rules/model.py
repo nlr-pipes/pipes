@@ -185,15 +185,31 @@ def scenario_rule(entity, stage, field, current, proposed, ctx) -> list:
     if stage != COMPLETE and removed:
         other = next(n for n in SCENARIO_READERS if n != field)
         kept = set(SCENARIO_READERS[other](proposed.get(other)) or [])
-        gone = {n for n in removed if n not in kept}
-        users = _dataset_users(ctx, gone) if gone else []
-        if users:
-            message += f' Datasets still using a removed scenario: {listed(users)}.'
-        elif gone:
-            message += ' No dataset of the model uses a removed scenario.'
-        if len(gone) < len(removed):
-            plural = len(removed) - len(gone) > 1
-            message += f' The name{"s are" if plural else " is"} still kept by {other}.'
+        gone = [n for n in removed if n not in kept]
+        still = [n for n in removed if n in kept]
+        users = _dataset_users(ctx, set(gone)) if gone else []
+        if still and gone:
+            # A removal that mixes both cases names each scenario and where it stands.
+            def are(names):
+                return 'are' if len(names) > 1 else 'is'
+
+            gone_text = listed([f"'{n}'" for n in gone])
+            still_text = listed([f"'{n}'" for n in still])
+            message += (
+                f' {gone_text} {are(gone)} gone from both fields; '
+                f'{still_text} {are(still)} still kept by {other}.'
+            )
+            message += (
+                f' Datasets still using {gone_text}: {listed(users)}.' if users
+                else f' No dataset of the model uses {gone_text}.'
+            )
+        else:
+            if users:
+                message += f' Datasets still using a removed scenario: {listed(users)}.'
+            elif gone:
+                message += ' No dataset of the model uses a removed scenario.'
+            if still:
+                message += f' The name{"s are" if len(still) > 1 else " is"} still kept by {other}.'
     message += f' {_stage_tail(stage)}'
     return [impact_row(entity, field, current.get(field), BY_STAGE[stage], message)]
 

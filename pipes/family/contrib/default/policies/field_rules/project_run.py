@@ -5,6 +5,8 @@ listing the models of the run) and `topology` (compared per handoff). `assumptio
 `description` is Non-structural. The date fields belong to the shared date rule
 (`pipes/family/common/date_range.py`).
 """
+import json
+
 from pipes.domain.helpers.stage import COMPLETE, IN_PROGRESS, STAGE_LABELS
 from pipes.family.common.date_range import DATE_FIELDS, date_text
 from pipes.family.contrib.default.policies.field_rules import (
@@ -252,6 +254,32 @@ def _topology_changes(old: dict, new: dict) -> list:
     return changes
 
 
+# The handoff keys that may change while the project run is Complete.
+COMPLETE_HANDOFF_KEYS = ('description', 'notes')
+
+
+def _fixed_part(value) -> list:
+    """The sorted exact content of a `topology` list outside the handoff `description` and `notes`:
+    per entry its pair, its other keys and its handoffs (as stored, sorted), so the order of the
+    entries and of the handoffs inside an entry does not matter. Entries are not merged, so an extra
+    empty entry for an existing pair counts."""
+    def dump(obj):
+        return json.dumps(obj, sort_keys=True, default=str)
+
+    fixed = []
+    for item in value if isinstance(value, list) else []:
+        if not isinstance(item, dict):
+            fixed.append(dump(item))
+            continue
+        handoffs = item.get('handoffs') or []
+        kept = sorted(
+            dump({k: v for k, v in h.items() if k not in COMPLETE_HANDOFF_KEYS}) if isinstance(h, dict) else dump(h)
+            for h in handoffs
+        ) if isinstance(handoffs, list) else dump(handoffs)
+        fixed.append(dump({**{k: v for k, v in item.items() if k != 'handoffs'}, 'handoffs': kept}))
+    return sorted(fixed)
+
+
 def _run_range(current, proposed) -> tuple:
     """The (start, end) date text of the run after the change (the stored date when the proposal has none)."""
     def bound(name):
@@ -268,7 +296,8 @@ def topology_rule(entity, stage, field, current, proposed, ctx) -> list:
     Adding, removing or re-pointing an entry, adding or removing a handoff and changing a handoff date
     are Structural: `info` (Planning), `warning` (In Progress), `conflict` (Complete). A change to a
     handoff `description` or `notes` alone gives no row, so it stays allowed while the run is Complete.
-    A changed handoff date outside the run's own date range adds one row per date (Planning `info`,
+    At Complete every other difference, including an extra key or a date written differently, is a
+    `conflict` too. A changed handoff date outside the run's own date range adds one row per date (Planning `info`,
     In Progress `warning`; ADR 0038 §5, upward rule).
     """
     old, new = _topology(current.get('topology')), _topology(proposed.get('topology'))
@@ -291,6 +320,14 @@ def topology_rule(entity, stage, field, current, proposed, ctx) -> list:
                 + ('review it with the team before applying.' if stage == IN_PROGRESS
                    else 'listed for your information.'),
             ))
+    if stage == COMPLETE and 'conflict' not in {r.impact for r in rows} \
+            and _fixed_part(current.get('topology')) != _fixed_part(proposed.get('topology')):
+        rows.append(impact_row(
+            entity, field, current.get('topology'), 'conflict',
+            'topology: an entry or handoff differs in more than the handoff description and notes '
+            '(another key, a date as written, or an extra entry). '
+            'The project run is Complete, so this cannot change. Reopen it first.',
+        ))
     return rows
 
 

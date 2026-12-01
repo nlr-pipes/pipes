@@ -390,6 +390,25 @@ class ModelScenariosTest(TestCase):
         (row,) = model_rule(self.model, IN_PROGRESS, current, proposed)
         self.assertIn('The name is still kept by expected_scenarios.', row.message)
 
+    def test_a_removal_mixing_a_gone_name_and_a_kept_name_names_each_scenario(self):
+        model_run = make('model_run', 'MR')
+        link(self.model, model_run, 'performs')
+        link(model_run, make('dataset', 'D', scenarios=['a']), 'produced')
+        current = {'expected_scenarios': ['a', 'b'], 'scenario_mappings': [mapping('b', 'p')]}
+        proposed = {'expected_scenarios': [], 'scenario_mappings': [mapping('b', 'p')]}
+        (row,) = model_rule(self.model, IN_PROGRESS, current, proposed)
+        self.assertIn("'a' is gone from both fields", row.message)
+        self.assertIn("'b' is still kept by scenario_mappings", row.message)
+        self.assertIn("Datasets still using 'a': dataset 'D' (scenarios: a).", row.message)
+        self.assertNotIn('a removed scenario', row.message)
+
+    def test_a_mixed_removal_with_no_dataset_using_the_gone_name_says_so(self):
+        current = {'expected_scenarios': ['a', 'b'], 'scenario_mappings': [mapping('b', 'p')]}
+        proposed = {'expected_scenarios': [], 'scenario_mappings': [mapping('b', 'p')]}
+        (row,) = model_rule(self.model, PLANNING, current, proposed)
+        self.assertIn("'a' is gone from both fields; 'b' is still kept by scenario_mappings.", row.message)
+        self.assertIn("No dataset of the model uses 'a'.", row.message)
+
     def test_a_name_that_is_really_gone_still_says_no_dataset_uses_it(self):
         (row,) = model_rule(self.model, IN_PROGRESS, {'expected_scenarios': ['a']}, {'expected_scenarios': []})
         self.assertIn('No dataset of the model uses a removed scenario.', row.message)
