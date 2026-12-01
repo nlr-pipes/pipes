@@ -273,7 +273,7 @@ def apply_update(entity, proposed: dict, user=None) -> ApplyResult:
     if errors:
         return ApplyResult(ok=False, plan=plan, errors=errors, reason='invalid')
 
-    old_metadata = strip_ui_keys(copy.deepcopy(version.metadata))
+    old_metadata = normalise_metadata(entity.kind, strip_ui_keys(copy.deepcopy(version.metadata)))
     with transaction.atomic():
         version.metadata = proposed
         update_fields = ['metadata', 'updated_at']

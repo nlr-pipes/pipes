@@ -27,6 +27,7 @@ from pipes.domain.helpers.entity_update import (
     user_can_update,
     validate_metadata,
     validate_new_metadata,
+    NORMALISERS,
     VALIDATOR_MAP,
     POST_APPLY_HOOKS,
 )
@@ -751,6 +752,22 @@ class PostApplyHookTest(TestCase):
         self.assertEqual(old, original)
         self.assertEqual(new, valid_project_meta(title='New title'))
         self.assertEqual(user, self.user)
+
+    def test_hook_receives_old_and_new_metadata_normalised_alike(self):
+        def trim_title(metadata):
+            return {**metadata, 'title': metadata['title'].strip()}
+
+        version = EntityVersion.objects.get(entity=self.project, is_current=True)
+        version.metadata = valid_project_meta(title='  Old title  ', _kind_label='Project')
+        version.save()
+        hook = mock.Mock()
+        with mock.patch.dict(NORMALISERS, {'project': trim_title}), \
+                mock.patch.dict(POST_APPLY_HOOKS, {'project': hook}):
+            result = apply_update(self.project, valid_project_meta(title='  New title  '), self.user)
+        self.assertTrue(result.ok)
+        _, old, new, _ = hook.call_args.args
+        self.assertEqual(old, valid_project_meta(title='Old title'))
+        self.assertEqual(new, valid_project_meta(title='New title'))
 
     def test_old_metadata_is_the_value_before_the_write(self):
         seen = {}
