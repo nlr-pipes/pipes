@@ -58,9 +58,9 @@ view ──(any field edit)──► edit ──(Submit)──► impact
 | `impact` | `ImpactPlanPanel` (change summary + affected entity rows + Apply/Back). | Affected nodes highlighted by impact status |
 
 Root-entity default nodes (`id === '__project__'` or `id === '__run__'`) are editable. For `project`, `project_run`,
-`team`, `model`, `model_run` and `dataset` nodes the panel's Edit button opens the update page of ADR 0030 in a drawer
-(ADR 0031, ADR 0033, ADR 0034, ADR 0035); the `edit` and `impact` modes below belong to the inline editor of the other kind
-(task).
+`team`, `model`, `model_run`, `dataset` and `task` nodes the panel's Edit button opens the update page of ADR 0030 in a drawer
+(ADR 0031, ADR 0033, ADR 0034, ADR 0035, ADR 0036); the `edit` and `impact` modes below belong to the inline editor of a node
+whose kind has no update page.
 The real entity PK is injected into `projectMeta._entity_pk` by the Django template so
 `AttributePanel` can build correct API URLs (`impactUrl`/`applyUrl` replace
 `__entity_pk__` with `selectedNode.data._entity_pk || selectedNode.id`). The

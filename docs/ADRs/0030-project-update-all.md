@@ -18,8 +18,8 @@ is walked, and only entities with a `warning` or `conflict` are reported. Update
 Two editors use that analysis. The React `AttributePanel` in the pipeline viewers calls `ImpactAnalyzeAPI`
 (`POST /api/pipeline/impact/<entity_pk>/`, `api_pipeline_impact`) and `ImpactApplyAPI`
 (`POST /api/pipeline/apply/<entity_pk>/`, `api_pipeline_apply`). The server-rendered entity form (§4) is reached from
-the Actions menu of a detail page of an enabled kind (§1); the detail pages of the other kinds have no update entry, so a
-user on any of those pages edits the entity through the pipeline viewer by selecting its node.
+the Actions menu of the detail page of an enabled kind (§1); a user also edits an enabled kind through the pipeline
+viewer by selecting its node, which opens the same page in a drawer (ADR 0031).
 
 Two properties of a legacy schema-only apply path, which locates the schema by importing
 `pipes.family.contrib.<family>.schemas.<kind>` and name-matching a class, are the rationale for a shared module (§2):
@@ -56,9 +56,10 @@ complete on its own (code, tests, docs) before the next starts. A step adds, for
 the validator map (§2), one concrete view and URL (§4), an Update item in the Actions menu of that kind's detail page
 (§5), and tests.
 
-Enabled kinds: `project`, `project_run`, `team`, `model`, `model_run`, `dataset`. The team update page, its name rule and its
-create and delete pages are in ADR 0032; the model update page and its team-link rule are in ADR 0033; the model run update
-page is in ADR 0034; the dataset update page and its ancestry-derived redirect are in ADR 0035.
+Enabled kinds: `project`, `project_run`, `team`, `model`, `model_run`, `dataset`, `task`. The team update page, its name rule
+and its create and delete pages are in ADR 0032; the model update page and its team-link rule are in ADR 0033; the model
+run update page is in ADR 0034; the dataset update page and its ancestry-derived redirect are in ADR 0035; the task update
+page and the `select` widget for enum fields are in ADR 0036.
 
 The catalog kinds (`catalog_model`, `catalog_dataset`) are not part of this ADR. Catalog kinds have their own edit
 surfaces (ADR 0029).
@@ -70,7 +71,7 @@ change. It lives in the domain app because it is built on `Entity` and `ImpactAn
 
 | Function | Responsibility |
 |---|---|
-| `resolve_validator(entity)` | Returns the per-kind validator from a `{kind: validator}` map inside the module (`ProjectValidator`, `ProjectRunValidator`, `ModelValidator`, `ModelRunValidator`, `DatasetValidator`, `TaskValidator`; one entry is added per rollout step). A kind with no entry keeps the schema-only check: import the family's schema module for the kind, name-match the class, skip when absent. `project`, `project_run`, `team` (`TeamValidator`), `model` (`ModelValidator`) and `model_run` (`ModelRunValidator`) have entries. |
+| `resolve_validator(entity)` | Returns the per-kind validator from a `{kind: validator}` map inside the module (`ProjectValidator`, `ProjectRunValidator`, `ModelValidator`, `ModelRunValidator`, `DatasetValidator`, `TaskValidator`). A kind with no entry keeps the schema-only check: import the family's schema module for the kind, name-match the class, skip when absent. `project`, `project_run`, `team` (`TeamValidator`), `model` (`ModelValidator`), `model_run` (`ModelRunValidator`), `dataset` (`DatasetValidator`) and `task` (`TaskValidator`) have entries. |
 | `validate_metadata(entity, proposed)` | Returns a list of error strings; empty when valid. Runs the kind's validator, the `Entity.name` length check and, when the kind has an entry in `EXTRA_VALIDATORS`, that function. |
 | `normalise_metadata(kind, metadata)` | Applies the kind's entry in `NORMALISERS` (identity for a kind without one); `apply_update` calls it before validating and storing. |
 | `validate_new_metadata(kind, parent, proposed)` | The create-flow counterpart of `validate_metadata` (ADR 0032 §5): returns `(normalised, errors)` for a new `kind` entity under `parent`, using `VALIDATOR_MAP`, `NORMALISERS` and `EXTRA_VALIDATORS`; raises `ValueError` for a kind without a validator. |
@@ -124,7 +125,7 @@ domain-level: it names no project URL, template or breadcrumb. A subclass in the
 `template_name` (required; the base raises `ImproperlyConfigured` without it), the entity lookup, breadcrumbs, the
 cancel URL and the redirect after Apply. `entity-update.html` and its partials stay in `pipes/project/templates/`.
 Each enabled kind has a one-class-per-file subclass (`ProjectUpdateView`, `ProjectRunUpdateView`,
-`ProjectTeamUpdateView`, `ProjectModelUpdateView`, `ProjectModelRunUpdateView` and `ProjectDatasetUpdateView`; each later rollout step adds the subclass for its kind) that supplies the kind, how the
+`ProjectTeamUpdateView`, `ProjectModelUpdateView`, `ProjectModelRunUpdateView`, `ProjectDatasetUpdateView` and `ProjectTaskUpdateView`) that supplies the kind, how the
 entity is resolved from the URL, the page title and the redirect target after Apply. Login is required; Viewer and
 Contributor receive `PermissionDenied`, after the entity lookup, so an entity that does not exist (or does not belong
 to the URL's project) is a 404 first. The project view is `ProjectUpdateView`, URL name `project_update`, route
@@ -146,6 +147,10 @@ hierarchy and imports nothing from `pipes/catalog/`:
   `post_name`s, so rendering and reading back cannot drift. A submit that changes nothing yields metadata equal to
   the stored metadata, and therefore an empty change list. Date inputs display the first ten characters and write
   back the original stored string when unchanged.
+- A string-valued `Enum` field (optionally `Optional`) is a `select` widget: a `<select>` with one option per enum value
+  (`FormField.choices`, serialised as `choices`), an empty first option when the field is optional or has no stored
+  value, and the posted value kept as a string so the validator is the one place that refuses a value outside the enum
+  (ADR 0036 §3). A task's `status` is the one such field.
 - A list of plain values (`list[str]`, `list[int]`, `list[float]`) is a `list` widget: a textarea with one item per
   line, such as a run's `assumptions` and `scenarios`. A plain `dict` field with no model is a `dict` widget: JSON in
   a textarea, such as a run's `requirements`; text that is not a JSON object is a validation error shown on the form.
@@ -193,7 +198,7 @@ extends `base.html` with the project left sidebar. Labels use `kind_labels_singu
 Each kind's detail page has an Actions dropdown. It is shown to Editors and above and contains
 `Update <kind label>`, linking to that kind's update route. Delete entries stay in the Danger Zone block gated by
 `is_admin` (task delete stays Editor). On `project-overview.html` the Actions menu links to `project_update`; on `project-run-detail.html` (`is_editor`,
-Editor on the project) its "Project" section links to `project_run_update`; on `project-team-detail.html` (`is_editor`) it links to `project_team_update`; on `project-model-detail.html` (`is_editor`) it links to `project_model_update` (ADR 0033 §7); on `project-model-run-detail.html` (`is_editor`) it links to `project_model_run_update` (ADR 0034 §3); on `project-dataset-detail.html` (`is_editor`) it links to `project_dataset_update` (ADR 0035 §3).
+Editor on the project) its "Project" section links to `project_run_update`; on `project-team-detail.html` (`is_editor`) it links to `project_team_update`; on `project-model-detail.html` (`is_editor`) it links to `project_model_update` (ADR 0033 §7); on `project-model-run-detail.html` (`is_editor`) it links to `project_model_run_update` (ADR 0034 §3); on `project-dataset-detail.html` (`is_editor`) it links to `project_dataset_update` (ADR 0035 §3); on `project-task-detail.html` (`is_editor`) it links to `project_task_update` (ADR 0036 §4).
 
 ### 6. Family handling
 
@@ -209,7 +214,7 @@ inherits Default's kinds and validators, so IFAC edits get Default's impact rule
 
 `EntityUpdateBaseView` serves its flow inside an iframe of the same origin (ADR 0031 §4). `embed=1` in the query string
 or the form selects the subclass's `embed_template_name` (`entity-update-embed.html` for `ProjectUpdateView`,
-`ProjectRunUpdateView`, `ProjectTeamUpdateView`, `ProjectModelUpdateView`, `ProjectModelRunUpdateView` and `ProjectDatasetUpdateView`; a view without one answers 404), sends `X-Frame-Options: SAMEORIGIN` on every embed response
+`ProjectRunUpdateView`, `ProjectTeamUpdateView`, `ProjectModelUpdateView`, `ProjectModelRunUpdateView`, `ProjectDatasetUpdateView` and `ProjectTaskUpdateView`; a view without one answers 404), sends `X-Frame-Options: SAMEORIGIN` on every embed response
 through `xframe_options_sameorigin` (all other responses keep `DENY`), and carries `embed=1` through review, edit, apply
 and error re-renders as a hidden input. A successful Apply renders the subclass's `done_template_name` (default
 `entity-update-done.html`), which posts an `applied` message to `window.parent`, instead of redirecting to the success
@@ -276,4 +281,5 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
 - ADR 0011 — Family context
 - ADR 0015 — Entity attribute update with impact plan
 - ADR 0031 — Pipeline node panel: structured view and embedded update drawer
+- ADR 0032, ADR 0033, ADR 0034, ADR 0035, ADR 0036 — Team, model, model run, dataset and task pages
 - ADR 0016, ADR 0029 — Catalog schema-driven metadata form (the pattern this ADR follows)

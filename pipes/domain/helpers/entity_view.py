@@ -4,7 +4,7 @@
 ``reactflow/src/common/panelLogic.js`` and returns the same shape, so the server-rendered detail
 pages and the pipeline panel show the same sections:
 
-* scalar fields (text, textarea, number, date, checkbox) go into the ``overview`` in schema order;
+* scalar fields (text, textarea, number, date, checkbox, select) go into the ``overview`` in schema order;
 * every other field becomes one section: ``group`` -> pairs (no count badge), ``rows`` -> table,
   ``list`` -> list, ``dict``/``json``/``readonly`` -> pairs, list or text from the stored value;
 * nothing is truncated, and a section with more than ``COLLAPSE_ABOVE`` items starts collapsed.

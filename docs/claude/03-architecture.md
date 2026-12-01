@@ -50,9 +50,9 @@ Each user is assigned a role within an `AccessGroup` for managing access to reso
 | Viewer      | 1     | ✅ Read-only (project + downstream) | ❌ No write                          | ❌ No                        |
 | Contributor | 2     | ✅ Like Viewer               | ⚠️ Limited (e.g. dataset check-in, no delete) | ❌ No                   |
 | Editor      | 3     | ✅ Like Viewer               | ✅ Full write (including delete)          | ❌ No                        |
-| Admin       | 4     | ✅ Like Editor               | ✅ Full write (including delete)          | ✅ Add/remove roles          |
+| Admin       | 5     | ✅ Like Editor               | ✅ Full write (including delete)          | ✅ Add/remove roles          |
 
-**Per-kind delete thresholds:** Most entity delete views require Admin (level 4): project, project_run, model, model_run, dataset. Tasks (leaf-node workflow metadata) require only Editor (level 3) — intentional, so Editors managing workflows can clean up tasks without needing Admin rights.
+**Per-kind delete thresholds:** Most entity delete views require Admin (level 5): project, project_run, model, model_run, dataset. Tasks (leaf-node workflow metadata) require only Editor (level 3) — intentional, so Editors managing workflows can clean up tasks without needing Admin rights.
 
 
 ## Documentation (Docs)
@@ -141,7 +141,7 @@ Three Webpack entry points produce three bundles:
 The `project-pipeline/` bundle exposes `window.initProjectPipelineViewer(canvasEl, attrPanelEl, toolbarEl, projectMeta, updateUrls)`.
 The `project-run-pipeline/` bundle exposes `window.initProjectRunPipelineViewer(canvasEl, attrPanelEl, runMeta, toolbarEl, updateUrls)`.
 
-Shared code lives in `src/common/`: `AttributePanel.jsx` (handles node + edge selection, three states: node selected, edge selected with read-only handoff table, default run metadata with `id='__run__'` sentinel; a `project`/`project_run`/`team`/`model`/`model_run`/`dataset` node shows the structured `FieldsView.jsx` and edits in `EditDrawer.jsx`, any other node edits inline, ADR 0031, ADR 0033, ADR 0034, ADR 0035), `panelLogic.js` (pure panel logic, tested in `reactflow/tests/`), `layout.js` (ELK layout constants and `applyElkLayout`), and `nodes/` (all 8 node components: `BaseNode.jsx` plus per-kind wrappers). Both viewer bundles import from `../common/` — neither cross-imports the other.
+Shared code lives in `src/common/`: `AttributePanel.jsx` (handles node + edge selection, three states: node selected, edge selected with read-only handoff table, default run metadata with `id='__run__'` sentinel; a `project`/`project_run`/`team`/`model`/`model_run`/`dataset`/`task` node shows the structured `FieldsView.jsx` and edits in `EditDrawer.jsx`, any other node edits inline, ADR 0031, ADR 0033, ADR 0034, ADR 0035, ADR 0036), `panelLogic.js` (pure panel logic, tested in `reactflow/tests/`), `layout.js` (ELK layout constants and `applyElkLayout`), and `nodes/` (all 8 node components: `BaseNode.jsx` plus per-kind wrappers). Both viewer bundles import from `../common/` — neither cross-imports the other.
 
 Bundles are output to `reactflow/dist/`, volume-mounted to `static/bundles/` in Docker. The Webpack `watch` mode (development build) runs automatically via the `webpack` Docker service. `static/bundles/` is committed: after a change under `reactflow/src/`, run `docker compose exec webpack npm run build` (production build) and commit the changed bundles, not the development rewrite (see `deployment/host/container.md`).
 

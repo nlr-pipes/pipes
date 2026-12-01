@@ -96,7 +96,7 @@ a schema appears with no template change.
   `build_view_sections` takes the field descriptors (`fields_to_dicts` of `build_entity_form_fields`, the structure that
   `GET /api/entity/<pk>/fields/` serves) and returns `{'overview': [{'label', 'text'}], 'sections': [...]}`, with the
   rules of `buildViewModel` in `reactflow/src/common/panelLogic.js` (ADR 0031 §2): scalar fields (text, textarea,
-  number, date, checkbox) form the Overview in schema order, dates show as `YYYY-MM-DD` and an empty value as "—"; a
+  number, date, checkbox, select) form the Overview in schema order, dates show as `YYYY-MM-DD` and an empty value as "—"; a
   `group` is label/value rows without a count badge; `rows` is a table with one column per sub-field; `list` is bullets;
   `dict`, `json` and `readonly` are key/value rows with nested values formatted recursively; nothing is truncated;
   sections with more than 5 items start collapsed. `entity_view_context(entity)` resolves the schema class

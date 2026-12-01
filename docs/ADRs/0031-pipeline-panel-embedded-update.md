@@ -18,15 +18,16 @@ The right-hand attribute panel (`reactflow/src/common/AttributePanel.jsx`) of th
 - **The panel is narrow.** It takes 35% of the page width, too little for rows of fields, and a plain key/value table
   of raw metadata cuts nested objects and shows lists of objects as a count.
 
-The project, project run, team, model, model run and dataset update pages (ADR 0030: `project_update`, route `project/<pk>/update/`;
+The project, project run, team, model, model run, dataset and task update pages (ADR 0030: `project_update`, route `project/<pk>/update/`;
 `project_run_update`, route `project/<project_pk>/runs/<run_pk>/update/`; `project_team_update`, route
 `project/<project_pk>/teams/<team_pk>/update/`, ADR 0032; and `project_model_update`, route
 `project/<project_pk>/models/<model_pk>/update/`, ADR 0033; and `project_model_run_update`, route
 `project/<project_pk>/model-runs/<model_run_pk>/update/`, ADR 0034; and `project_dataset_update`, route
-`project/<project_pk>/datasets/<dataset_pk>/update/`, ADR 0035) edit every field of those kinds, with the same impact
+`project/<project_pk>/datasets/<dataset_pk>/update/`, ADR 0035; and `project_task_update`, route
+`project/<project_pk>/tasks/<task_pk>/update/`, ADR 0036) edit every field of those kinds, with the same impact
 review (ADR 0015). Their field tree comes from `build_entity_form_fields` in `pipes/domain/helpers/entity_form.py`,
 which describes each field as a `FormField` (widget, label, value, display, children, rows). `VALIDATOR_MAP` in
-`pipes/domain/helpers/entity_update.py` enables `project`, `project_run`, `team`, `model`, `model_run` and `dataset`; those are the kinds that have an
+`pipes/domain/helpers/entity_update.py` enables `project`, `project_run`, `team`, `model`, `model_run`, `dataset` and `task`; those are the kinds that have an
 update page, and `supports_update(entity)` is true for exactly those kinds. The pages share
 `pipes/domain/views/EntityUpdateBaseView.py`. Access follows `user_can_update` (Editor on the entity or on any owning
 project).
@@ -57,7 +58,7 @@ ADR 0030 because the drawer hosts the same page.
 ```
 
 `fields` is the serialised `build_entity_form_fields` tree for the entity's current metadata. Each field is a dict
-`{name, label, widget, value, display, required, help, children, rows}`; `value` is JSON-safe (the missing-value
+`{name, label, widget, value, display, required, help, choices, children, rows}`; `choices` lists the values of a `select` widget (an enum field) and is empty for every other widget; `value` is JSON-safe (the missing-value
 sentinel is `null`).
 `field_to_dict(FormField) -> dict` and `fields_to_dicts(fields) -> list[dict]` live next to the builder in
 `entity_form.py`. Top-level keys that start with `_` are not emitted (§6). `name` is the metadata `name`, falling back
@@ -67,7 +68,7 @@ The endpoint checks, in this order:
 
 1. The entity does not exist: 404.
 2. `supports_update(entity)` is false: 404 `{"error": "Not found."}`. Only the kinds in `VALIDATOR_MAP` are served
-   (`project`, `project_run`, `team`, `model`, `model_run` and `dataset`), so task and the catalog kinds return 404 even though
+   (`project`, `project_run`, `team`, `model`, `model_run`, `dataset` and `task`), so the catalog kinds return 404 even though
    a schema exists for them. A kind joins the endpoint when ADR 0030 adds it to `VALIDATOR_MAP`.
 3. The entity has no current version: 404.
 4. `user_can_update(user, entity, min_level=1)` is false: 403. Level 1 is a Viewer on the entity or on any owning
@@ -82,7 +83,7 @@ is the numeric node id of a canvas node; the default root node (`__project__` / 
 URL templates per kind (§5), and a kind present in that map is a served kind. A `FieldsView` component renders the
 descriptors:
 
-- an "Overview" block lists every scalar field (text, textarea, number, date, checkbox) as a label/value row; dates
+- an "Overview" block lists every scalar field (text, textarea, number, date, checkbox, select) as a label/value row; dates
   show as `YYYY-MM-DD` and an empty value as "—";
 - one collapsible section per remaining field renders by widget: `group` as label/value rows (a nested group is
   flattened as `Parent: Child`), `rows` as a compact table with one column per sub-field (a nested group in a cell
@@ -96,7 +97,7 @@ descriptors:
 
 While the descriptors load for the first time, and on a fetch error, the panel shows the metadata view of
 `ReadOnlyFields`. A refetch for the same entity keeps the previous descriptors on screen. Nodes of a kind without an
-update page (task) use `ReadOnlyFields`, a read-only view whose `renderValue` expands nested
+update page use `ReadOnlyFields`, a read-only view whose `renderValue` expands nested
 objects and lists of objects, indented and without truncation, and edit through the inline `RecursiveFieldEditor` panel
 editor. That editor omits `_`-prefixed keys from its request bodies and hides them from its tables.
 
@@ -168,12 +169,13 @@ The Django pipeline templates (`project-pipeline.html`, `project-run-detail.html
 the viewers as a last argument of `initProjectPipelineViewer` / `initProjectRunPipelineViewer`, built with `{% url %}`:
 the project pipeline passes `{project: '/project/<pk>/update/', project_run: '/project/<pk>/runs/__pk__/update/',
 team: '/project/<pk>/teams/__pk__/update/', model: '/project/<pk>/models/__pk__/update/',
-model_run: '/project/<pk>/model-runs/__pk__/update/', dataset: '/project/<pk>/datasets/__pk__/update/'}`, where `__pk__`
-stands for the run's, team's, model's, model run's or dataset's entity pk, and `AttributePanel.jsx` serves the kinds in
-`FIELDS_KINDS` (`project`, `project_run`, `team`, `model`, `model_run`, `dataset`); the run pipeline passes `{project_run: '/project/<pk>/runs/<run_pk>/update/', model:
+model_run: '/project/<pk>/model-runs/__pk__/update/', dataset: '/project/<pk>/datasets/__pk__/update/',
+task: '/project/<pk>/tasks/__pk__/update/'}`, where `__pk__`
+stands for the run's, team's, model's, model run's, dataset's or task's entity pk, and `AttributePanel.jsx` serves the kinds in
+`FIELDS_KINDS` (`project`, `project_run`, `team`, `model`, `model_run`, `dataset`, `task`); the run pipeline passes `{project_run: '/project/<pk>/runs/<run_pk>/update/', model:
 '/project/<pk>/models/__pk__/update/', model_run: '/project/<pk>/model-runs/__pk__/update/'}`, so a model node of the run
 pipeline opens `project_model_update` (the run pipeline renders model nodes only, so its `model_run` entry is not used
-there, and it passes no `dataset` entry). `ProjectPipelineViewer.jsx` and `ProjectRunPipelineViewer.jsx`
+there, and it passes no `dataset` or `task` entry). `ProjectPipelineViewer.jsx` and `ProjectRunPipelineViewer.jsx`
 forward the map to `AttributePanel` as the `updateUrls` prop. The node's kind is the node `type` (`project`,
 `project_run`, and so on); a kind absent from the map uses `ReadOnlyFields` and the inline editor.
 
@@ -212,11 +214,11 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
 
 ## Consequences
 
-- A project, project run, team, model, model run or dataset node shows every schema field readably, and edits it with the same widgets, validation and
+- A project, project run, team, model, model run, dataset or task node shows every schema field readably, and edits it with the same widgets, validation and
   impact review as the update page, by construction.
-- Task nodes use the inline `RecursiveFieldEditor` panel editor and a read-only view
-  that expands nested objects and lists of objects; each joins the descriptor API and the drawer when ADR 0030 enables
-  its kind.
+- A node of a kind that ADR 0030 has not enabled uses the inline `RecursiveFieldEditor` panel editor and a read-only
+  view that expands nested objects and lists of objects; the kind joins the descriptor API and the drawer when ADR 0030
+  enables it.
 - The update page's CSS and JavaScript must work standalone inside an iframe, with no dependency on `base.html`.
 - The embedded page maintains a second template (`entity-update-embed.html`) beside `entity-update.html`; both include
   the same field partial.
@@ -240,3 +242,4 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
 - ADR 0033 — Model pages (the model update page and the model node in both pipelines)
 - ADR 0034 — Model run pages (the model run update page and the model run node in the project pipeline)
 - ADR 0035 — Dataset pages (the dataset update page and the dataset node in the project pipeline)
+- ADR 0036 — Task pages (the task update page, the `select` widget and the task node in the project pipeline)

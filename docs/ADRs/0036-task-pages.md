@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-01
 **Updated:** 2026-12-01
-**Status:** Proposed
+**Status:** Accepted
 
 ---
 
@@ -38,8 +38,9 @@ that the other kinds require. Entity update (ADR 0030) is enabled per kind throu
 `project_run`, `team`, `model`, `model_run`, `dataset` and `task`, and a kind outside the map is edited in the pipeline
 panel with the raw metadata editor of ADR 0031 §2.
 
-The form builder (`pipes/domain/helpers/entity_form.py`) has no widget for an enum: an `Enum` annotation is a `str`
-subclass and so classifies as a free `text` input, which would let a user type any status.
+An `Enum` annotation is a `str` subclass, so a classifier that tests for `str` first would give the status a free `text`
+input, which would let a user type any status; the form builder (`pipes/domain/helpers/entity_form.py`) therefore tests
+for an enum first (§3).
 
 ---
 
@@ -86,9 +87,10 @@ ADR 0030 §3 and the `select` widget of §3:
 - `input_datasets` and `output_datasets` as `list` widgets of strings, `input_parameters` and `output_values` as `dict`
   widgets whose values may be nested; text that is not a JSON object re-renders the form with the error.
 
-`label` must be present and `status` must be one of the four values, so an update that blanks the label or posts another
-status is refused with the schema's message. The schema's required keys are the only rules: `TaskValidator` adds none and
-the name is not checked for uniqueness. The edit, review and apply flow, the impact review (`TaskUpdatePolicy`, which
+The `name` and `label` keys must be present, and `status` must be one of the four values, so an update whose metadata
+lacks either key or posts another status is refused with the schema's message. `label` is a plain `str`, so an empty label
+is accepted. The schema's required keys are the only rules: `TaskValidator` adds none and the name is not checked for
+uniqueness. The edit, review and apply flow, the impact review (`TaskUpdatePolicy`, which
 reports nothing), the stale-form protection and the embed mode are those of ADR 0030 §4 and ADR 0031 §4.
 `ImpactAnalyzeAPI`, `ImpactApplyAPI` and `GET /api/entity/<pk>/fields/` serve task nodes with the same validator, so the
 update page and the pipeline panel accept the same input. A rename updates the entity name and leaves the `used`
@@ -122,8 +124,8 @@ no further change.
 
 ### 4. Detail page and Actions menu
 
-`ProjectTaskDetailView` keeps its lookup chain and passes `is_contributor`, `is_editor` (Editor on the project, superuser
-bypass) and `is_admin`. `project-task-detail.html` shows the task's metadata through the display component (ADR 0033 §3),
+`ProjectTaskDetailView` keeps its lookup chain and passes `is_editor` (Editor on the project, superuser bypass), the one flag
+that gates the Actions menu and the delete modal. `project-task-detail.html` shows the task's metadata through the display component (ADR 0033 §3),
 so every `TaskSchema` field appears: the Overview holds the scalar fields (name, label, status, description, the three
 dates, logs and notes), with sections for the `assignee` and `source_code` groups, the `steps` table and the
 `input_datasets`, `output_datasets`, `input_parameters` and `output_values` fields, whose nested values are shown

@@ -263,7 +263,7 @@ entities grouped by kind (fetched via `downstream(run)` and passed as `downstrea
 rendered only when `is_admin` is true.
 
 **Project Run Delete:** `POST /project/<pk>/runs/<run_pk>/delete/` — `pipes.project.views.ProjectRunDeleteView`,
-URL name `project_run_delete`. Admin (min_level=4) on project. Uses `downstream(run)` CTE to collect
+URL name `project_run_delete`. Admin (min_level=5) on project. Uses `downstream(run)` CTE to collect
 all descendants (models, model_runs, etc.), bulk-deletes all `EntityRelationship` rows then entity
 rows in `transaction.atomic()`. Redirects to `project_run_list`.
 
@@ -348,11 +348,11 @@ arrives through config intake.
 
 **Model Run Delete:** `POST /project/<project_pk>/models/<model_pk>/runs/<run_pk>/delete/` —
 `pipes.project.views.ProjectModelRunDeleteView`, URL name `project_model_run_delete`. Admin
-(min_level=4) on project. Deletes model_run + descendants via `downstream(run)` CTE.
+(min_level=5) on project. Deletes model_run + descendants via `downstream(run)` CTE.
 Redirects to `project_model_detail`.
 
 **Model Delete:** `POST /project/<project_pk>/models/<model_pk>/delete/` — `pipes.project.views.ProjectModelDeleteView`,
-URL name `project_model_delete`. Admin only (min_level=4 on project). Uses `downstream(model)` CTE
+URL name `project_model_delete`. Admin only (min_level=5 on project). Uses `downstream(model)` CTE
 to collect full subgraph (model_runs, datasets, etc.), bulk-deletes all `EntityRelationship` rows
 then all descendant entities then the model itself inside `transaction.atomic()`. Redirects to
 `project_model_list`. Triggered by confirmation modal on the model detail page.
@@ -366,11 +366,13 @@ URL name `project_dataset_list`. Fetches project with `family=active_session_fam
 
 **Dataset entity family:** Dataset entities are created with `family=anchor_model_run.family` (not the config record's family) to ensure the dataset inherits the same family as its parent entities, keeping family-scoped queries consistent.
 
-**Dataset Delete:** `POST /project/<project_pk>/runs/<run_pk>/models/<model_pk>/model-runs/<model_run_pk>/datasets/<ds_pk>/delete/` — `pipes.project.views.ProjectDatasetDeleteView`, URL name `project_dataset_delete`. Admin (min_level=4) on project. Cascades via `downstream(dataset)`. Redirects to `project_dataset_list`.
+**Dataset Delete:** `POST /project/<project_pk>/runs/<run_pk>/models/<model_pk>/model-runs/<model_run_pk>/datasets/<ds_pk>/delete/` — `pipes.project.views.ProjectDatasetDeleteView`, URL name `project_dataset_delete`. Admin (min_level=5) on project. Cascades via `downstream(dataset)`. Redirects to `project_dataset_list`.
 
 **Task List:** `GET /project/<pk>/tasks/` — `pipes.project.views.ProjectTaskListView`, URL name `project_task_list`. Fetches project with `family=active_session_family` (404 if family mismatch), then lists tasks via `downstream(project).filter(kind='task')`. Resolves each task's ancestry (dataset, model_run, model, project_run) via five bulk queries (`used`→`produced`→`performs`→`requires`). Table: Kind/Name/Label/Status/Dataset/ModelRun/Model/ProjectRun/Created. Status rendered as colored badge (SUCCESS=green, RUNNING=blue, PENDING=yellow, FAILURE=red). Left sidebar Tasks item active on both list and detail URL names. RBAC: Viewer (min_level=1).
 
-**Task Detail:** `GET /project/<project_pk>/tasks/<task_pk>/` — `pipes.project.views.ProjectTaskDetailView`, URL name `project_task_detail`. Short 2-pk URL — ancestry (dataset, model_run, model, project_run) resolved at query time by walking up the `used`/`produced`/`performs`/`requires` chain. IDOR guard: task verified via `downstream(project).filter(kind='task')`. Shows all `TaskSchema` fields (name, label, status, description, assignee, scheduled dates, completion date, source_code, input/output datasets, input parameters, output values, logs, notes, steps). Context table links to dataset/model_run/model/project_run detail pages. Actions dropdown (Editor+, min_level=3) with Delete modal. RBAC: Viewer (min_level=1); `can_delete` = min_level=3 on project.
+**Task Detail:** `GET /project/<project_pk>/tasks/<task_pk>/` — `pipes.project.views.ProjectTaskDetailView`, URL name `project_task_detail`. Short 2-pk URL — ancestry (dataset, model_run, model, project_run) resolved at query time by walking up the `used`/`produced`/`performs`/`requires` chain. IDOR guard: task verified via `downstream(project).filter(kind='task')`. Shows every `TaskSchema` field through the shared display component (`pipes/domain/helpers/entity_view.py`, `partials/entity-view-sections.html`; ADR 0033 §3, ADR 0036 §4): the scalar fields (name, label, status, description, the scheduled and completion dates, logs, notes) in the Overview, sections for the `assignee` and `source_code` groups, the `steps` table, the input/output dataset names and the input parameters and output values dictionaries, nothing truncated. The header keeps the coloured status badge. Context table links to dataset/model_run/model/project_run detail pages. Actions dropdown shown to Editor+ (`is_editor`, min_level=3 on the project) with **Edit [Task]** (linking to `project_task_update`, ADR 0036) and a **Danger Zone** with Delete [Task] that opens a centered modal. RBAC: Viewer (min_level=1); `is_editor` = min_level=3 on project.
+
+**Task Update:** `project_task_update`, `project/<project_pk>/tasks/<task_pk>/update/`, `pipes.project.views.ProjectTaskUpdateView` (Editor, ADR 0036): the shared entity update flow for a task, resolved through `downstream(project).filter(kind='task')`. It returns to `project_task_detail` with `(project_pk, task_pk)`. The `status` field is a `select` of the four `ExecutionStatus` values. A task is not created in the UI; it arrives through config intake.
 
 **Task Delete:** `POST /project/<project_pk>/tasks/<task_pk>/delete/` — `pipes.project.views.ProjectTaskDeleteView`, URL name `project_task_delete`. Editor+ (min_level=3) on project — intentionally more permissive than other entity deletes (Admin/4) since tasks are leaf-node workflow metadata. IDOR guard via `downstream(project)`. Tasks are leaf nodes: deletes entity + `Q(source=task)|Q(target=task)` relationships only, no `downstream()` walk needed. Redirects to `project_task_list`.
 

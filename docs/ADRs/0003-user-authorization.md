@@ -225,10 +225,11 @@ All three include `request.user.is_superuser` as the leading OR condition so Dja
 | Actions dropdown, "Edit Dataset" — dataset detail (`project_dataset_update`) | Editor (3) on the owning project | `{% if is_editor %}` |
 | Delete — dataset detail Danger Zone (`project_dataset_delete`) | Admin (5) | `{% if is_admin %}` |
 | Actions / Delete — project overview | Admin (5) | `{% if is_admin %}` (pre-existing) |
-| Task Actions / Delete — task detail | Editor (3) | `{% if can_delete %}` (pre-existing) |
+| Actions dropdown, "Edit Task" — task detail (`project_task_update`) | Editor (3) on the owning project | `{% if is_editor %}` |
+| Delete — task detail Danger Zone (`project_task_delete`) | Editor (3) on the project | `{% if is_editor %}` |
 | Collaborators management | Admin (5) | `{% if is_admin %}` |
 
-Delete confirmation modals are also wrapped in `{% if is_admin %}` (or `{% if can_delete %}` for tasks) so they are excluded from the DOM entirely for non-privileged users.
+Delete confirmation modals are also wrapped in `{% if is_admin %}` (or `{% if is_editor %}` for tasks) so they are excluded from the DOM entirely for non-privileged users.
 
 **Catalog pages:** Actions (delete) on `catalog-model-detail.html` and `catalog-dataset-detail.html` are gated by `{% if is_admin %}` where `is_admin` is computed against the catalog item's effective role via `get_user_role_on_catalog_item`.
 
