@@ -1,7 +1,7 @@
 # ADR 0015 — Entity Attribute Update with Impact Plan
 
 **Date:** 2026-07-07
-**Updated:** 2026-07-07, 2026-11-06
+**Updated:** 2026-07-07, 2026-11-06, 2026-11-30
 **Status:** Accepted
 
 ---
@@ -189,7 +189,9 @@ class DefaultUpdatePolicy:
 
 `get_update_policy_class('default')` returns `DefaultUpdatePolicy`. Adding a new kind
 requires only a new policy file and one entry in `KIND_POLICY_MAP`. Adding a new family
-requires a new `<Family>UpdatePolicy` orchestrator registered in `pipes/family/utils.py`.
+requires a new `<Family>UpdatePolicy` orchestrator registered in `pipes/family/utils.py`. A family without its own
+`policies` module (IFAC) uses `DefaultUpdatePolicy`, because it inherits the Default family's kinds and validators;
+an import error other than a missing `policies` module raises.
 
 ---
 
@@ -363,12 +365,19 @@ authoritative — the Apply endpoint re-checks on the server before writing.
 1. Diff current metadata vs proposed → reconstruct `proposed_changes`
 2. Re-run `ImpactAnalyzer` — HTTP 409 if `can_apply=False` (server-side guard, prevents
    client bypassing impact review)
-3. Run per-kind Pydantic schema validation on full proposed metadata — HTTP 422 on failure
+3. Validate the full proposed metadata — HTTP 422 on failure. Kinds in the validator map of
+   `pipes/project/helpers/entity_update.py` (`project`) use their per-kind validator; other kinds use the per-kind
+   Pydantic schema check
 4. Mutate `EntityVersion.metadata` in place; sync `Entity.name` if name changed
 5. Return `{ "entity_id": ..., "entity_name": ..., "metadata": { ...updated... } }`
 
 On success, the frontend patches the matching node's `data` in the canvas nodes array
 and resets `AttributePanel` to `view` mode with the refreshed data.
+
+`ImpactAnalyzeAPI` and `ImpactApplyAPI` delegate validation, impact planning and the version save to
+`pipes/project/helpers/entity_update.py`; their URLs, request and response JSON and status codes are those described
+here. The project overview also offers a form-based editor (Actions → Update Project) that runs the same shared
+module and the same Editor gate (ADR 0030).
 
 `POST /api/pipeline/metadata/<entity_pk>/` exists but is not called from the pipeline
 viewers; `ImpactApplyAPI` is used for this instead.
@@ -542,6 +551,8 @@ No new Django models or migrations are required.
   registration in `pipes/family/utils.py`. No changes to `domain`.
 - Apply mutates `EntityVersion.metadata` in place, consistent with current Save behavior
   (ADR 0004 §3). When a versioning ADR is implemented, Apply will create a new row instead.
+- The attribute panel and the form-based editor of ADR 0030 validate and plan through one module, so both surfaces
+  accept the same input and report the same impacts.
 - Editor role (`min_level=3`) required for Submit and Apply — consistent with config
   submission RBAC (ADR 0005).
 - `DateContainmentWorkflow` in the original draft is superseded by per-kind policy methods.

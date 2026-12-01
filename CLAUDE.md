@@ -113,11 +113,13 @@ pipes/
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind), get_collection_view_extractor(family, view_name)
 │   ├── home/                   # Landing/home page; HomeView, PlatformTermsView, AssistantTermsView, PublicationDisclaimerView
 │   └── project/                # User personal dashboard (MyProject); all project views, APIs, and templates
-│       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, PipelineMetadataAPI, ProjectRunLoadAPI, ProjectRunSaveAPI
+│       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, PipelineMetadataAPI, ProjectRunLoadAPI, ProjectRunSaveAPI, ImpactAnalyzeAPI, ImpactApplyAPI
+│       ├── helpers/            # entity_update.py (shared validate/plan/apply, VALIDATOR_MAP), entity_form.py (schema-driven update form builder/reader)
 │       ├── static/css/         # myproject.css
-│       ├── templates/          # myproject.html + all project-*.html page templates
+│       ├── static/js/          # entity-update.js (add/remove rows on the update form)
+│       ├── templates/          # myproject.html + all project-*.html page templates; entity-update.html + partials/entity-form-field.html (update form)
 │       ├── tests/              # per-view test modules, see pipes/project/tests/
-│       └── views/              # MyProjectView + all Project* views (list/overview/run/model/dataset/task/team CRUD)
+│       └── views/              # MyProjectView + all Project* views (list/overview/run/model/dataset/task/team CRUD); EntityUpdateBaseView + ProjectUpdateView (update form)
 │
 ├── reactflow/                  # React/Webpack frontend (diagram editor + pipeline viewers)
 │   ├── src/

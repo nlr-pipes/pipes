@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-30
 **Updated:** 2026-11-30
-**Status:** Proposed
+**Status:** Accepted
 
 ---
 
@@ -55,6 +55,8 @@ Each step is complete on its own (code, tests, docs) before the next starts. A s
 the validator map (§2), one concrete view and URL (§4), an Update item in the Actions menu of that kind's detail page
 (§5), and tests.
 
+Enabled kinds: `project`.
+
 `team` and the catalog kinds (`catalog_model`, `catalog_dataset`) are not part of this ADR. Catalog kinds have their
 own edit surfaces (ADR 0029).
 
@@ -65,7 +67,7 @@ change. Every function takes an `Entity` and the full proposed `metadata` dict:
 
 | Function | Responsibility |
 |---|---|
-| `resolve_validator(entity)` | Returns the per-kind validator from a `{kind: validator}` map inside the module (`ProjectValidator`, `ProjectRunValidator`, `ModelValidator`, `ModelRunValidator`, `DatasetValidator`, `TaskValidator`; one entry is added per rollout step). A kind with no entry yet falls back to the schema-only check the apply API uses today: import the family's schema module for the kind, name-match the class, skip when absent. |
+| `resolve_validator(entity)` | Returns the per-kind validator from a `{kind: validator}` map inside the module (`ProjectValidator`, `ProjectRunValidator`, `ModelValidator`, `ModelRunValidator`, `DatasetValidator`, `TaskValidator`; one entry is added per rollout step). A kind with no entry keeps the schema-only check: import the family's schema module for the kind, name-match the class, skip when absent. Only `project` has an entry. |
 | `validate_metadata(entity, proposed)` | Returns a list of error strings; empty when valid. |
 | `plan_update(entity, proposed)` | Computes the changed keys against the current version, runs `ImpactAnalyzer` (ADR 0015) and returns the `ImpactPlan`. |
 | `apply_update(entity, proposed)` | Re-runs `plan_update` as a server-side guard, refuses when `can_apply` is false, validates, then in one transaction saves `EntityVersion.metadata` and sets `Entity.name` when `metadata['name']` changed. Returns an object with `ok`, `plan` and `errors`. |
@@ -103,8 +105,8 @@ Contributor receive `PermissionDenied`. The project view is `ProjectUpdateView`,
 `project/<int:pk>/update/`. Routes for the other kinds follow the nested routes of their detail pages and are fixed in
 the step that adds them.
 
-**Schema-driven fields.** `pipes/project/helpers/entity_form.py` is written for the project hierarchy and imports
-nothing from `pipes/catalog/`:
+**Schema-driven fields.** `pipes/project/helpers/entity_form.py` is kind-agnostic, is written for the project
+hierarchy and imports nothing from `pipes/catalog/`:
 
 - `build_entity_form_fields(meta, schema_class)` derives field descriptors (label, widget, current value, a dotted
   `post_name`, nested groups, repeatable rows for lists of nested models) from the kind's Pydantic schema, taken from
@@ -113,6 +115,10 @@ nothing from `pipes/catalog/`:
   `post_name`s, so rendering and reading back cannot drift. A submit that changes nothing yields metadata equal to
   the stored metadata, and therefore an empty change list. Date inputs display the first ten characters and write
   back the original stored string when unchanged.
+- A field the builder cannot edit (a `dict`, a list of plain values, a union, a non-string `Any`) renders read-only
+  and its stored value is preserved on submit.
+- Repeatable rows (lists of nested models) are added and removed in the browser by
+  `pipes/project/static/js/entity-update.js`.
 - The field partial is `partials/entity-form-field.html` and the page is `entity-update.html`, both under
   `pipes/project/templates/`.
 
@@ -120,14 +126,20 @@ nothing from `pipes/catalog/`:
 
 1. `GET` renders the form from the current metadata.
 2. `POST action=review` rebuilds the metadata, calls `validate_metadata` and `plan_update`. Validation errors
-   re-render the form with the attempted values. Otherwise the page renders in review mode: the change summary
-   (from → to), the affected entities (warnings and conflicts, as in ADR 0015), **Back to edit** and **Apply**.
-   **Apply** is disabled when `can_apply` is false.
-3. `POST action=apply` calls `apply_update` and redirects to the entity's detail page with a success message. A
-   refusal re-renders the review with the message.
+   re-render the form with the attempted values. A review whose change summary is empty stays on the edit page with
+   the message "No changes to apply." Otherwise the page renders in review mode: the change summary (from → to), the
+   affected entities (warnings and conflicts, as in ADR 0015), **Back to edit** and **Apply**. **Apply** is disabled
+   when `can_apply` is false.
+3. The review page carries the reviewed metadata as a hidden `proposed_json` field, and the form fields are not
+   rendered again. **Back to edit** (`action=edit`) re-renders the form from that `proposed_json`; a value that is
+   not a JSON object re-renders the form with an error.
+4. `POST action=apply` reads `proposed_json` and calls `apply_update` with exactly that dict, then redirects to the
+   entity's detail page with a success message. A `conflict` refusal re-renders the review, a validation failure
+   re-renders the form with the errors.
 
-**Stale-form protection.** The form carries a hidden fingerprint of the current `EntityVersion.metadata`. A review or
-apply whose fingerprint no longer matches is refused with "This <kind label> changed since you opened it. Reload and
+**Stale-form protection.** Every form on the page carries a hidden fingerprint of the current
+`EntityVersion.metadata` (`metadata_fingerprint`, SHA-256 of canonical JSON). A review, edit or apply whose
+fingerprint no longer matches is refused with "This <kind label> changed since you opened it. Reload and
 try again."
 
 **UI conventions.** Apply goes through a centered Bootstrap modal, never `confirm()`. Corners are square. The page
@@ -146,6 +158,10 @@ the link.
 The per-kind validators are the ones `DefaultValidator` delegates to; `IfacValidator` inherits them, so both families
 validate a kind with the same validator and schema. IFAC's `UseCaseSchema` is not used by any validator, so IFAC's
 project form and apply path use `ProjectSchema`. Wiring a family-specific schema for a kind is a separate decision.
+
+Impact rules come from `get_update_policy_class(family)` (`pipes/family/utils.py`). A family whose own `policies`
+module does not exist falls back to the Default family's `DefaultUpdatePolicy`; IFAC has no policies module and
+inherits Default's kinds and validators, so IFAC edits get Default's impact rules. Any other import error raises.
 
 ### 7. Impact rules are unchanged
 
