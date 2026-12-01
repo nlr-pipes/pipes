@@ -34,7 +34,11 @@ from pipes.family.utils import get_kind_label
 EDITOR_LEVEL = 3
 NO_CHANGES_MESSAGE = 'No changes to apply.'
 BAD_PROPOSAL_MESSAGE = 'The proposed changes could not be read. Review your edits and try again.'
-UNCONFIRMED_MESSAGE = 'Tick "I have reviewed these impacts" before applying these changes.'
+UNCONFIRMED_MESSAGE = 'Tick “I have reviewed these impacts” to apply.'
+
+# The review table lists the impacts that block first, then those to confirm, then the notes.
+SEVERITY_ORDER = {'conflict': 0, 'warning': 1, 'info': 2}
+FLAGGED_SEVERITIES = ('warning', 'conflict')
 
 # Values of the hidden `proposed_stage` field that carries the stage choice through the review step.
 STAGE_COMPLETE = 'complete'
@@ -198,7 +202,8 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             return self.render_review(request, proposed, result.plan, complete)
         if result.reason == 'unconfirmed':
             return self.render_review(
-                request, proposed, result.plan, complete, errors=[UNCONFIRMED_MESSAGE],
+                request, proposed, result.plan, complete,
+                errors=[UNCONFIRMED_MESSAGE], confirm_missing=True,
             )
         if result.reason == 'invalid':
             return self.render_edit(request, proposed, errors=result.errors, complete=complete)
@@ -281,10 +286,16 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
         context.update(self.stage_context(complete))
         return render(request, self.get_template_name(), context)
 
-    def render_review(self, request, proposed, plan, complete=None, errors=None):
+    def render_review(self, request, proposed, plan, complete=None, errors=None, confirm_missing=False):
         context = self.base_context('review', errors)
         plan_dict = plan.to_dict()
+        # sorted() is stable: rows keep the engine's order within a severity.
+        plan_dict['impacts'] = sorted(
+            plan_dict['impacts'], key=lambda row: SEVERITY_ORDER.get(row['impact'], len(SEVERITY_ORDER)),
+        )
         context.update(
+            confirm_missing=confirm_missing,
+            flagged_count=sum(1 for row in plan_dict['impacts'] if row['impact'] in FLAGGED_SEVERITIES),
             plan=plan_dict,
             # The Stage row is a mark, not a field: the apply modal counts the others.
             field_change_count=sum(

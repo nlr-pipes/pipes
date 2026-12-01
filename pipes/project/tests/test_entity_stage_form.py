@@ -2,6 +2,7 @@
 
 import json
 import re
+from html import escape as html_escape
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -498,6 +499,32 @@ class ConfirmStepTest(StageFormBase):
         for colour in ('#626D72', '#F5A623', '#DC3545'):
             self.assertContains(response, f'background-color:{colour}')
 
+    def test_the_unconfirmed_re_render_asks_for_the_tick_in_plain_words(self):
+        make_model_run(self.model)
+        response = self.apply(dict(self.meta, description='Changed'), stage='complete')
+        self.assertContains(response, 'Tick “I have reviewed these impacts” to apply.')
+        self.assertNotContains(response, 'could not be accepted')
+        self.assertEqual(stored_metadata(self.model), self.meta)
+
+    def test_the_unconfirmed_re_render_keeps_the_hidden_inputs_for_the_next_apply(self):
+        make_model_run(self.model)
+        proposed = dict(self.meta, description='Changed')
+        response = self.apply(proposed, stage='complete')
+        body = response.content.decode()
+        self.assertEqual(len(re.findall(r'name="proposed_json"', body)), 2)
+        self.assertEqual(
+            len(re.findall(r'name="fingerprint" value="%s"' % form_fingerprint(self.fresh()), body)), 2,
+        )
+        self.assertIn(html_escape(json.dumps(proposed)), body)
+
+    def test_a_real_error_keeps_the_could_not_be_accepted_heading(self):
+        response = self.apply(dict(self.meta, name=''))
+        self.assertContains(response, 'The changes could not be accepted:')
+
+    def test_the_script_syncs_on_pageshow_too(self):
+        body = self.review_with_warning().content.decode()
+        self.assertIn("addEventListener('pageshow', sync)", body)
+
     def test_apply_without_the_tick_writes_nothing_and_re_renders_the_review(self):
         make_model_run(self.model)
         response = self.apply(dict(self.meta, description='Changed'), stage='complete')
@@ -817,3 +844,112 @@ class EmbedStageTest(TestCase):
         self.assertEqual(response.context['mode'], 'review')
         self.assertTemplateUsed(response, 'entity-update-embed.html')
         self.assertContains(response, 'name="proposed_stage" value="open"', count=2)
+
+
+class SeverityDisplayTest(StageFormBase):
+    """The review step's impact table: order, badges, legend, confirm checkbox and modal wording (ADR 0038 §6)."""
+
+    CHECKBOX = 'name="confirm_warnings"'
+
+    def row(self, level, name=None):
+        from pipes.domain.impact import ImpactRow
+
+        return ImpactRow(
+            entity_id=self.model.pk, entity_name=name or f'{level} entity', kind='model',
+            direction='downstream', field='f', current_value='v', impact=level,
+            message=f'{level} message',
+        )
+
+    def review_plan(self, levels, can_apply=None):
+        from unittest import mock
+
+        from pipes.domain.helpers import entity_update
+        from pipes.domain.impact import ImpactPlan
+
+        impacts = [self.row(level, f'{level} {i}') for i, level in enumerate(levels)]
+        plan = ImpactPlan(
+            entity=self.model, change_summary=CHANGE, impacts=impacts,
+            can_apply=('conflict' not in levels) if can_apply is None else can_apply,
+        )
+        with mock.patch.object(entity_update, 'ImpactAnalyzer') as analyzer:
+            analyzer.return_value.analyze.return_value = plan
+            return self.review(description='New words')
+
+    def names_in_order(self, response):
+        body = response.content.decode()
+        return re.findall(r'<td class="fw-medium">((?:conflict|warning|info) \d+)</td>', body)
+
+    def test_rows_are_ordered_conflict_warning_info_and_stable_within_a_severity(self):
+        response = self.review_plan(['info', 'warning', 'info', 'conflict', 'warning', 'conflict'])
+        self.assertEqual(
+            self.names_in_order(response),
+            ['conflict 3', 'conflict 5', 'warning 1', 'warning 4', 'info 0', 'info 2'],
+        )
+        severities = [row['impact'] for row in response.context['plan']['impacts']]
+        self.assertEqual(severities, ['conflict', 'conflict', 'warning', 'warning', 'info', 'info'])
+
+    def test_each_severity_is_a_coloured_badge_with_its_word(self):
+        response = self.review_plan(['info', 'warning', 'conflict'])
+        body = response.content.decode()
+        for level, colour in (('info', '#626D72'), ('warning', '#F5A623'), ('conflict', '#DC3545')):
+            self.assertRegex(
+                body, r'<span class="badge"[^>]*background-color:%s;[^>]*>%s</span>' % (colour, level),
+            )
+
+    def test_the_colours_have_one_home(self):
+        from pipes.project.templatetags.impact_tags import SEVERITY_COLOURS
+
+        self.assertEqual(
+            SEVERITY_COLOURS, {'info': '#626D72', 'warning': '#F5A623', 'conflict': '#DC3545'},
+        )
+        template = (
+            __import__('pathlib').Path(__file__).resolve().parents[1]
+            / 'templates/partials/entity-update-body.html'
+        ).read_text()
+        for colour in SEVERITY_COLOURS.values():
+            self.assertNotIn(colour, template)
+
+    def test_the_legend_explains_the_three_words(self):
+        response = self.review_plan(['info'])
+        self.assertContains(
+            response, 'info: no step needed · warning: confirm to apply · conflict: cannot apply',
+        )
+
+    def test_a_warning_and_a_conflict_show_no_checkbox_and_explain_how_to_proceed(self):
+        response = self.review_plan(['warning', 'conflict'])
+        self.assertTrue(response.context['needs_confirm'])
+        self.assertFalse(response.context['can_apply'])
+        body = response.content.decode()
+        self.assertNotIn(self.CHECKBOX, body)
+        self.assertNotRegex(body, r'<script>\s*\(function \(\) \{\s*var box')
+        self.assertContains(response, 'Resolve the conflicts first')
+        self.assertRegex(
+            body, r'name="action" value="apply"[^>]*disabled',
+        )
+        self.assertNotRegex(body, r'<button[^>]*data-requires-confirm')
+
+    def test_a_conflict_alone_also_says_to_resolve_it(self):
+        response = self.review_plan(['conflict'])
+        self.assertContains(response, 'Resolve the conflicts first')
+        self.assertNotContains(response, self.CHECKBOX)
+
+    def test_a_warning_alone_shows_the_checkbox(self):
+        response = self.review_plan(['warning', 'info'])
+        self.assertContains(response, self.CHECKBOX, count=1)
+        self.assertNotContains(response, 'Resolve the conflicts first')
+
+    def test_the_modal_counts_only_warnings_and_conflicts_as_flagged(self):
+        flagged = self.review_plan(['info', 'info', 'warning'])
+        self.assertContains(flagged, '1 impact is flagged above as a warning or conflict.')
+        two = self.review_plan(['conflict', 'warning', 'info'])
+        self.assertContains(two, '2 impacts are flagged above as a warning or conflict.')
+
+    def test_the_modal_says_nothing_is_flagged_when_only_info_rows_exist(self):
+        response = self.review_plan(['info', 'info'])
+        self.assertContains(response, 'None of the impacts above is a warning or conflict.')
+        self.assertNotContains(response, 'flagged above')
+
+    def test_the_modal_is_silent_without_impacts(self):
+        response = self.review_plan([])
+        self.assertNotContains(response, 'flagged above')
+        self.assertNotContains(response, 'None of the impacts above')
