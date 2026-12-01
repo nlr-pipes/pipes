@@ -1,7 +1,7 @@
 # ADR 0023 — Public Approval Flag with Terms Agreement Gate
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22
+**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-12-01
 **Status:** Accepted
 
 ---
@@ -10,8 +10,10 @@
 
 A curated version is released to logged-in viewers who can see its catalog. Making it visible to
 anonymous internet visitors is a separate, deliberate act that requires agreement to the
-Publication Disclaimer that governs public data/AI-assistant use (`publication-disclaimer.html`,
-a footer-linked standalone page, `pipes/home`). The system records who approved an item for
+Publication Disclaimers, which state what an uploader represents and warrants about User Data: the right to share it,
+that it contains no CUI, PII, export controlled data or restricted commercial data sets, and the license to host, display
+and distribute Public User Data (`publication-disclaimers.html`, served at `/publication-disclaimers/`, a footer-linked
+standalone page, `pipes/home`). The system records who approved an item for
 public and when.
 
 ---
@@ -33,20 +35,20 @@ orthogonal to `status`, not a fourth status value.
 - **Withdraw curation** (Version Curated → In Curation) clears `approved_public`,
   `published_by` and `published_at`.
 - **Curate** (In Curation → Version Curated) on an item that is already `approved_public`
-  keeps the flag only when the same POST re-agrees to the Publication Disclaimer; otherwise the
+  keeps the flag only when the same POST re-agrees to the Publication Disclaimers; otherwise the
   flag is cleared and the new version is released to logged-in viewers only.
 - **Clear public** (`clear_approved_public`) turns the flag off on its own.
 
 Each clear appends a History line (ADR 0029 §6).
 
-### 3. Publication Disclaimer agreement
+### 3. Publication Disclaimers agreement
 
 Agreement is a POST-only checkbox, `agree_publication_disclaimer`, never persisted. The
 `approve_public` action requires `status='version_curated'` AND the checkbox, else the action is
-refused with "Agree to the Publication Disclaimer to approve this item for public." and nothing is
+refused with "Agree to the Publication Disclaimers to approve this item for public." and nothing is
 saved. The checkbox must be checked fresh on every approval, even by the same curator for the
 same item. The only durable trace is `published_by`/`published_at`. The checkbox's label links to
-the Publication Disclaimer page (`{% url 'publication_disclaimer' %}`, `target="_blank"`); there
+the Publication Disclaimers page (`{% url 'publication_disclaimers' %}`, `target="_blank"`); there
 is no click tracking.
 
 ### 4. UI
