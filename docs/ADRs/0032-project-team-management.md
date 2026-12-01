@@ -62,7 +62,7 @@ already ends in `s`) for the plural, so the crumb reads "Teams".
 
 - `VALIDATOR_MAP` has the entry `'team': TeamValidator`, so `supports_update(team)` is true. The form builder renders
   `TeamSchema` (`members` as the rows widget with Add and Remove), `GET /api/entity/<pk>/fields/` serves team nodes
-  (ADR 0031 §1), `ImpactAnalyzeAPI` and `ImpactApplyAPI` validate team edits with `TeamValidator`, and `team` is a served
+  (ADR 0031 §1), `ImpactApplyAPI` validates team edits with `TeamValidator` (`ImpactAnalyzeAPI` only plans), and `team` is a served
   kind of the pipeline panel.
 - `ProjectTeamUpdateView(EntityUpdateBaseView)` sets `kind = 'team'`, `template_name = 'entity-update.html'` and
   `embed_template_name = 'entity-update-embed.html'`. The edit, review and apply flow, the impact review, the stale-form
@@ -77,7 +77,7 @@ Within one project a team name is required and unique, compared case-insensitive
 
 - `EXTRA_VALIDATORS` holds per-kind rules beyond the schema, with the signature
   `(owning projects, entity_or_None, proposed) -> list[str]`; `'team'` maps to `team_name_errors`.
-  `validate_metadata` runs the entry for the entity's kind, so the update form, the pipeline drawer and both impact APIs
+  `validate_metadata` runs the entry for the entity's kind, so the update form, the pipeline drawer and `ImpactApplyAPI`
   enforce it. `validate_new_metadata(kind, parent, proposed) -> (normalised, errors)` runs the schema validator, the name
   length check and the same entry with `[parent]` and no entity, for the create flow.
 - `NORMALISERS` holds per-kind clean-up applied before validation and storage; `'team'` maps to

@@ -65,18 +65,19 @@ user with Editor on the dataset or on any project that owns it. Viewer and Contr
 
 The update route is keyed by the project and the dataset alone (ADR 0033 §2), because a pipeline node knows only its own
 pk. The detail route carries the project run, the model and the model run, so the success and cancel URL needs those three
-pks, and the view computes them from the dataset's ancestry:
+pks, and the view computes them from the dataset's ancestry. Every link is resolved inside the URL project:
 
-1. The owning model run is the source of a `produced` relationship into the dataset whose kind is `model_run`, taking the
-   lowest pk if several qualify.
+1. The owning model run is the source of a `produced` relationship into the dataset whose kind is `model_run` and which
+   is in `downstream(project)`, taking the lowest pk among those whose chain (steps 2 and 3) resolves. A producer outside
+   the project, or one with no model or project run in the project, never hides a producer that resolves.
 2. Its model is the source of a `performs` relationship into that model run whose kind is `model` and which is in
-   `downstream(project)`, taking the lowest pk if several qualify.
+   `downstream(project)`, taking the lowest pk among those for which step 3 resolves.
 3. The project run is the project run in `downstream(project)` with the lowest pk whose `requires` relationship targets
    that model. A model required by several project runs of the project therefore resolves to the first of them.
 
 Intake creates one `produced` edge and one `performs` edge per entity, so steps 1 and 2 have one candidate in practice;
-step 3 is the one that can be ambiguous, and the lowest-pk rule makes the redirect deterministic. A dataset for which any
-link is missing is a 404, because the detail page it would return to could not resolve it. Apply and Cancel return to
+step 3 is the one that can be ambiguous, and the lowest-pk rule makes the redirect deterministic. A dataset for which no
+chain resolves in the project is a 404, because the detail page it would return to could not resolve it. Apply and Cancel return to
 `project_dataset_detail` with `(project_pk, run_pk, model_pk, model_run_pk, ds_pk)`.
 
 The breadcrumbs run MyProject, Projects, the project, Datasets, the dataset, then Update. The left sidebar is the project's
@@ -102,8 +103,9 @@ length, so the name rule of ADR 0033 §10 is what refuses a blank name (and keep
 name); a blank `version` is accepted. The schema's required keys and that rule are the only rules: `DatasetValidator`
 adds none. The edit, review and apply flow, the impact review (`DatasetUpdatePolicy`, which
 reports nothing), the stale-form protection and the embed mode are those of ADR 0030 §4 and ADR 0031 §4.
-`ImpactAnalyzeAPI`, `ImpactApplyAPI` and `GET /api/entity/<pk>/fields/` serve dataset nodes with the same validator, so
-the update page and the pipeline panel accept the same input. A rename updates the entity name and leaves every
+`ImpactApplyAPI` validates dataset edits with the same validator as the update page, so both accept the same input on
+apply; `ImpactAnalyzeAPI` only plans the impact and never validates, and `GET /api/entity/<pk>/fields/` serves the
+dataset's field tree. A rename updates the entity name and leaves every
 relationship, including the `produced` edge from the model run and the `used` edges to tasks, in place, because
 relationships are keyed by entity, not by name.
 

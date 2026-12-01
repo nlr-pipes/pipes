@@ -382,8 +382,8 @@ authoritative — the Apply endpoint re-checks on the server before writing.
 On success, the frontend patches the matching node's `data` in the canvas nodes array
 and resets `AttributePanel` to `view` mode with the refreshed data.
 
-`ImpactAnalyzeAPI` and `ImpactApplyAPI` delegate validation, impact planning and the version save to
-`pipes/domain/helpers/entity_update.py`; their URLs, request and response JSON and status codes are those described
+`ImpactAnalyzeAPI` delegates impact planning (`plan_changes`) and `ImpactApplyAPI` delegates validation, impact planning
+and the version save (`apply_update`) to `pipes/domain/helpers/entity_update.py`; their URLs, request and response JSON and status codes are those described
 here. The project overview also offers a form-based editor (Actions → Update Project) that runs the same shared
 module and the same Editor gate (ADR 0030).
 

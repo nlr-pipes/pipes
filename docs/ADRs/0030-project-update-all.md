@@ -72,9 +72,9 @@ change. It lives in the domain app because it is built on `Entity` and `ImpactAn
 | Function | Responsibility |
 |---|---|
 | `resolve_validator(entity)` | Returns the per-kind validator from a `{kind: validator}` map inside the module (`ProjectValidator`, `ProjectRunValidator`, `ModelValidator`, `ModelRunValidator`, `DatasetValidator`, `TaskValidator`). A kind with no entry keeps the schema-only check: import the family's schema module for the kind, name-match the class, skip when absent. `project`, `project_run`, `team` (`TeamValidator`), `model` (`ModelValidator`), `model_run` (`ModelRunValidator`), `dataset` (`DatasetValidator`) and `task` (`TaskValidator`) have entries. |
-| `validate_metadata(entity, proposed)` | Returns a list of error strings; empty when valid. Runs the kind's validator, the `Entity.name` length check and, when the kind has an entry in `EXTRA_VALIDATORS`, that function. |
+| `validate_metadata(entity, proposed)` | Returns a list of error strings; empty when valid. Runs the kind's validator, the `Entity.name` length check, the blank-name rule (a whitespace-only string `name` is refused for every kind except `team`, whose own rule reports it; ADR 0033 §10) and, when the kind has an entry in `EXTRA_VALIDATORS`, that function. |
 | `normalise_metadata(kind, metadata)` | Applies the kind's entry in `NORMALISERS` (identity for a kind without one); `apply_update` calls it before validating and storing. |
-| `validate_new_metadata(kind, parent, proposed)` | The create-flow counterpart of `validate_metadata` (ADR 0032 §5): returns `(normalised, errors)` for a new `kind` entity under `parent`, using `VALIDATOR_MAP`, `NORMALISERS` and `EXTRA_VALIDATORS`; raises `ValueError` for a kind without a validator. |
+| `validate_new_metadata(kind, parent, proposed)` | The create-flow counterpart of `validate_metadata` (ADR 0032 §5): returns `(normalised, errors)` for a new `kind` entity under `parent`, using `VALIDATOR_MAP`, `NORMALISERS`, the same blank-name rule (team exempt) and `EXTRA_VALIDATORS`; raises `ValueError` for a kind without a validator. |
 | `user_can_update(user, entity, min_level=3)` | The access gate shared by the entity form and both impact APIs: true for a superuser, or for a user holding `min_level` on the entity or on any project that owns it (`owning_projects`, the project ancestors from `upstream`). Collaborators are bound to the project, not to each run, so a project role counts; an entity reachable from several projects is editable by a collaborator of any one of them. |
 | `plan_update(entity, proposed)` | Computes the changed keys against the current version, runs `ImpactAnalyzer` (ADR 0015) and returns the `ImpactPlan`. |
 | `apply_update(entity, proposed, user=None)` | Re-runs `plan_update` as a server-side guard, refuses when `can_apply` is false, validates, then in one transaction saves `EntityVersion.metadata` and sets `Entity.name` when `metadata['name']` changed. The save records `EntityVersion.updated_at` and, for an authenticated `user`, `EntityVersion.updated_by`; both callers pass `request.user`, and a refused apply writes neither. Returns an object with `ok`, `plan` and `errors`. |
@@ -103,7 +103,8 @@ did not touch is never rewritten.
 
 `ImpactAnalyzeAPI` and `ImpactApplyAPI` keep their URLs, authentication, request and response JSON and status codes
 (`400`, `403`, `404`, `409`, `422`), and delegate to this module. Adding a kind to the validator map applies that
-kind's validator on the panel as well as the overview form, so the two surfaces always accept the same input. A kind
+kind's validator on `ImpactApplyAPI` as well as the update form, so the two surfaces accept the same input on apply
+(`ImpactAnalyzeAPI` only plans and never validates). A kind
 without a map entry keeps its current panel behaviour.
 
 ### 3. Two edit surfaces, one rule set

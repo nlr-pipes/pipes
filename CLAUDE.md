@@ -121,6 +121,7 @@ pipes/
 │       ├── static/css/         # myproject.css
 │       ├── static/js/          # entity-update.js (add/remove rows on the update form), entity-update-embed.js (Cancel message to the pipeline drawer)
 │       ├── templates/          # myproject.html + all project-*.html page templates; entity-update.html + partials/entity-update-body.html + partials/entity-form-field.html (update form); entity-create.html (create form, used by team create); embed-base.html + entity-update-embed.html + entity-update-done.html (update form inside the pipeline edit drawer); partials/project-record-log.html (overview Record Log card); partials/entity-view-sections.html (read-only metadata display shared by the detail pages, model first)
+│       ├── templatetags/       # entity_view_tags.py — entity_text filter (http(s) link or escaped text in the entity display)
 │       ├── tests/              # per-view test modules, see pipes/project/tests/
 │       └── views/              # MyProjectView + all Project* views (list/overview/run/model/dataset/task/team CRUD); ProjectUpdateView, ProjectRunUpdateView, ProjectTeamUpdateView, ProjectModelUpdateView, ProjectModelRunUpdateView, ProjectDatasetUpdateView, ProjectTaskUpdateView (update forms; supply template, breadcrumbs, redirects and sidebar entity to the domain's EntityUpdateBaseView); ProjectTeamCreateView (domain's EntityCreateBaseView), ProjectTeamDeleteView (POST, Admin; blocked while the team has members)
 │
