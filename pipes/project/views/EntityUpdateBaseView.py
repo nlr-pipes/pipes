@@ -27,6 +27,19 @@ NO_CHANGES_MESSAGE = 'No changes to apply.'
 BAD_PROPOSAL_MESSAGE = 'The proposed changes could not be read. Review your edits and try again.'
 
 
+def _reject_constant(name):
+    raise ValueError(f'Non-finite JSON constant: {name}')
+
+
+def parse_json_object(text) -> dict | None:
+    """Parse ``text`` as a JSON object; None for anything else (incl. NaN/Infinity)."""
+    try:
+        value = json.loads(text or '', parse_constant=_reject_constant)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
 class EntityUpdateBaseView(LoginRequiredMixin, View):
     """Edit -> review -> apply flow for one entity's metadata.
 
@@ -75,6 +88,7 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             messages.error(
                 request,
                 f'This {self.label.lower()} changed since you opened it. Reload and try again.',
+                extra_tags='danger',
             )
             return redirect(request.path)
 
@@ -90,9 +104,10 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
     # -- actions -----------------------------------------------------------
 
     def handle_review(self, request):
-        proposed = read_entity_form_submission(
-            self.current_metadata(), self.schema_class, request.POST
-        )
+        # Rows are matched to stored rows by position, so read against the dict
+        # the form was rendered from (the current metadata unless it was re-rendered).
+        base = parse_json_object(request.POST.get('base_json')) or self.current_metadata()
+        proposed = read_entity_form_submission(base, self.schema_class, request.POST)
         errors = validate_metadata(self.entity, proposed)
         if errors:
             return self.render_edit(request, proposed, errors=errors)
@@ -134,11 +149,7 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
 
     @staticmethod
     def parse_proposed(request) -> dict | None:
-        try:
-            proposed = json.loads(request.POST.get('proposed_json', ''))
-        except ValueError:
-            return None
-        return proposed if isinstance(proposed, dict) else None
+        return parse_json_object(request.POST.get('proposed_json'))
 
     def base_context(self, mode, errors=None):
         return {
@@ -155,6 +166,7 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
     def render_edit(self, request, metadata, errors=None):
         context = self.base_context('edit', errors)
         context['fields'] = build_entity_form_fields(metadata, self.schema_class)
+        context['base_json'] = json.dumps(metadata)
         return render(request, self.template_name, context)
 
     def render_review(self, request, proposed, plan):

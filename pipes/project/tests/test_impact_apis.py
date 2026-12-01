@@ -217,6 +217,18 @@ class ImpactApplyAPITest(TestCase):
         )
         self.assertEqual(resp.status_code, 422)
 
+    def test_apply_returns_422_for_name_longer_than_255(self):
+        new_meta = dict(self.project.current_version.metadata, name='x' * 256)
+        resp = self.client.post(
+            reverse('api_pipeline_apply', args=[self.project.pk]),
+            data=json.dumps({'metadata': new_meta}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 422)
+        self.assertTrue(resp.json()['errors'])
+        self.project.refresh_from_db()
+        self.assertEqual(self.project.name, 'Proj')
+
     def test_apply_returns_422_for_invalid_ifac_project(self):
         """A project in family ifac is validated too, not silently skipped."""
         Family.objects.get_or_create(

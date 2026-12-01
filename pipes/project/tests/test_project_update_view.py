@@ -1,3 +1,4 @@
+import html
 import json
 import re
 from unittest import mock
@@ -339,3 +340,186 @@ class RowMarkupTest(TestCase):
         self.assertEqual(existing.count('data-remove-row'), 2)
         self.assertIn('data-remove-row', template.group(1))
         self.assertRegex(body, r'<script[^>]+src="[^"]*js/entity-update\.js"')
+
+
+REQUIREMENTS = [
+    {'name': 'x', 'value': 'a'},
+    {'name': 'y', 'value': 'b'},
+    {'name': 'z', 'value': 7},
+]
+
+
+def hidden_value(response, name):
+    """The decoded value of a hidden input, as a browser would submit it."""
+    body = response.content.decode()
+    match = re.search(rf'<input type="hidden" name="{name}" value="([^"]*)"', body)
+    assert match, f'no hidden input {name}'
+    return html.unescape(match.group(1))
+
+
+class ProjectUpdateRowsAndHardeningTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+        self.meta = valid_project_meta(requirements=[dict(r) for r in REQUIREMENTS])
+        self.project = make_entity(meta=self.meta)
+        self.editor = User.objects.create_user(username='ed', password='pass', email='ed@x.com')
+        bind(self.editor, self.project, 'Editor', 3)
+        self.url = reverse('project_update', args=[self.project.pk])
+        self.client.force_login(self.editor)
+
+    def review_post(self, meta, extra=None, drop_prefixes=(), base_json=None):
+        data = post_from_fields(build_entity_form_fields(meta, ProjectSchema))
+        for key in [k for k in data if k.startswith(tuple(drop_prefixes))]:
+            del data[key]
+        data.update(fingerprint=metadata_fingerprint(self.meta), action='review')
+        if base_json is not None:
+            data['base_json'] = base_json
+        data.update(extra or {})
+        return data
+
+    # -- rows: positional matching -----------------------------------------
+
+    def test_rows_container_starts_next_index_past_the_last_row(self):
+        response = self.client.get(self.url)
+        body = response.content.decode()
+        self.assertIn('data-rows-container="requirements" data-next-index="3"', body)
+        self.assertIn('data-rows-container="milestones" data-next-index="0"', body)
+        # the blank template row's nested containers also start at zero
+        self.assertNotIn('data-next-index="1"', body)
+
+    def test_remove_last_then_add_does_not_inherit_the_removed_rows_value(self):
+        # z (index 2, value 7) removed; the page hands the new row index 3.
+        data = self.review_post(self.meta, drop_prefixes=('requirements.2.',), extra={
+            'requirements.3.name': 'w', 'requirements.3.value': 'typed',
+        })
+        review = self.client.post(self.url, data)
+        self.assertEqual(review.context['mode'], 'review')
+        proposed = json.loads(review.context['proposed_json'])
+        self.assertEqual(
+            proposed['requirements'],
+            [{'name': 'x', 'value': 'a'}, {'name': 'y', 'value': 'b'},
+             {'name': 'w', 'value': 'typed'}],
+        )
+
+    def test_remove_middle_back_to_edit_resubmit_keeps_later_rows_data(self):
+        form = self.client.get(self.url)
+        data = self.review_post(
+            self.meta, drop_prefixes=('requirements.1.',), base_json=form.context['base_json']
+        )
+        review = self.client.post(self.url, data)
+        first = json.loads(review.context['proposed_json'])
+        self.assertEqual(
+            first['requirements'], [{'name': 'x', 'value': 'a'}, {'name': 'z', 'value': 7}]
+        )
+
+        back = self.client.post(self.url, {
+            'action': 'edit',
+            'fingerprint': metadata_fingerprint(self.meta),
+            'proposed_json': review.context['proposed_json'],
+        })
+        self.assertEqual(back.context['mode'], 'edit')
+        self.assertIn('data-rows-container="requirements" data-next-index="2"', back.content.decode())
+        self.assertEqual(json.loads(hidden_value(back, 'base_json')), first)
+
+        resubmit = post_from_fields(back.context['fields'])
+        resubmit.update(
+            fingerprint=metadata_fingerprint(self.meta), action='review',
+            base_json=hidden_value(back, 'base_json'),
+        )
+        again = self.client.post(self.url, resubmit)
+        self.assertEqual(again.context['mode'], 'review')
+        self.assertEqual(json.loads(again.context['proposed_json']), first)
+
+    def test_invalid_or_missing_base_json_falls_back_to_current_metadata(self):
+        for base in ('{not json', '[1, 2]', '{"requirements": NaN}', None):
+            data = self.review_post(self.meta, extra={'description': 'Edited'}, base_json=base)
+            review = self.client.post(self.url, data)
+            self.assertEqual(review.context['mode'], 'review', base)
+            proposed = json.loads(review.context['proposed_json'])
+            self.assertEqual(proposed['requirements'], REQUIREMENTS, base)
+
+    # -- validation hardening ----------------------------------------------
+
+    def test_name_longer_than_255_is_reported_and_nothing_is_written(self):
+        review = self.client.post(self.url, self.review_post(self.meta, extra={'name': 'x' * 256}))
+        self.assertEqual(review.status_code, 200)
+        self.assertEqual(review.context['mode'], 'edit')
+        self.assertTrue(any('255' in e for e in review.context['errors']))
+        applied = self.client.post(self.url, {
+            'action': 'apply',
+            'fingerprint': metadata_fingerprint(self.meta),
+            'proposed_json': json.dumps(dict(self.meta, name='x' * 256)),
+        })
+        self.assertEqual(applied.status_code, 200)
+        self.assertEqual(applied.context['mode'], 'edit')
+        self.assertTrue(applied.context['errors'])
+        self.assertEqual(stored_metadata(self.project), self.meta)
+
+    def test_non_finite_json_constants_are_treated_as_bad_json(self):
+        for text in ('{"name": NaN}', '{"name": "P", "x": Infinity}'):
+            response = self.client.post(self.url, {
+                'action': 'apply',
+                'fingerprint': metadata_fingerprint(self.meta),
+                'proposed_json': text,
+            })
+            self.assertEqual(response.status_code, 200, text)
+            self.assertEqual(response.context['mode'], 'edit', text)
+            self.assertTrue(response.context['errors'], text)
+        self.assertEqual(stored_metadata(self.project), self.meta)
+
+    def test_stale_message_renders_with_the_danger_tag(self):
+        response = self.client.post(self.url, {'action': 'review', 'fingerprint': 'stale'})
+        tags = [m.tags for m in get_messages(response.wsgi_request)]
+        self.assertEqual(len(tags), 1)
+        self.assertIn('danger', tags[0].split())
+
+    def test_add_and_remove_buttons_have_accessible_names(self):
+        body = self.client.get(self.url).content.decode()
+        self.assertIn('aria-label="Add milestones row"', body)
+        self.assertIn('aria-label="Remove milestones row"', body)
+        self.assertIn('aria-label="Remove requirements row"', body)
+
+    # -- review-mode markup ------------------------------------------------
+
+    def test_review_markup_has_centered_apply_modal_and_hidden_proposal(self):
+        review = self.client.post(self.url, self.review_post(self.meta, extra={'description': 'New'}))
+        body = review.content.decode()
+        self.assertIn('modal-dialog-centered', body)
+        self.assertIn('name="proposed_json"', body)
+        self.assertNotIn('id="id_description"', body)
+        self.assertNotIn('disabled', re.search(r'<button[^>]*value="apply"[^>]*>', body).group(0))
+
+    def test_review_disables_apply_when_it_cannot_be_applied(self):
+        plan = ImpactPlan(entity=self.project, change_summary=[], impacts=[], can_apply=False)
+        with mock.patch('pipes.project.helpers.entity_update.ImpactAnalyzer') as analyzer:
+            analyzer.return_value.analyze.return_value = plan
+            apply = self.client.post(self.url, {
+                'action': 'apply',
+                'fingerprint': metadata_fingerprint(self.meta),
+                'proposed_json': json.dumps(dict(self.meta, description='New')),
+            })
+        body = apply.content.decode()
+        self.assertEqual(apply.context['mode'], 'review')
+        self.assertIn('modal-dialog-centered', body)
+        self.assertIn('disabled', re.search(r'<button[^>]*value="apply"[^>]*>', body).group(0))
+        self.assertIn('disabled', re.search(r'<button[^>]*data-bs-target="#applyUpdateModal"[^>]*>', body).group(0))
+
+    def test_proposed_json_survives_the_hidden_input_round_trip(self):
+        description = 'He said "hi" <b>& \'bye\' </b>'
+        review = self.client.post(
+            self.url, self.review_post(self.meta, extra={'description': description})
+        )
+        self.assertEqual(review.context['mode'], 'review')
+        raw = hidden_value(review, 'proposed_json')
+        self.assertNotIn('<b>', review.content.decode())
+        proposed = json.loads(raw)
+        self.assertEqual(proposed, json.loads(review.context['proposed_json']))
+        self.assertEqual(proposed['description'], description)
+
+        response = self.client.post(self.url, {
+            'action': 'apply',
+            'fingerprint': hidden_value(review, 'fingerprint'),
+            'proposed_json': raw,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(stored_metadata(self.project), proposed)

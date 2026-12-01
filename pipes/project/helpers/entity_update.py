@@ -12,6 +12,7 @@ from django.db import transaction
 from pydantic import BaseModel
 
 from pipes.domain.impact import ImpactAnalyzer, ImpactPlan
+from pipes.domain.models import Entity
 from pipes.family.common.validators import BaseValidator
 from pipes.family.contrib.default.validators.ProjectValidator import ProjectValidator
 
@@ -72,7 +73,20 @@ def schema_class_for(entity) -> type[BaseModel] | None:
     return _legacy_schema_class(entity)
 
 
+def _name_length_errors(proposed: dict) -> list[str]:
+    """The entity name is mirrored into Entity.name, which has a fixed column width."""
+    limit = Entity._meta.get_field('name').max_length
+    name = proposed.get('name')
+    if isinstance(name, str) and len(name) > limit:
+        return [f"Field 'name': must be at most {limit} characters."]
+    return []
+
+
 def validate_metadata(entity, proposed: dict) -> list[str]:
+    return _schema_errors(entity, proposed) + _name_length_errors(proposed)
+
+
+def _schema_errors(entity, proposed: dict) -> list[str]:
     validator_cls = resolve_validator(entity)
     if validator_cls is not None:
         validator = validator_cls(proposed)

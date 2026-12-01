@@ -197,3 +197,41 @@ class EntityFormReadTests(SimpleTestCase):
         self.assertEqual(
             read_entity_form_submission({'count': 1}, Local, {'count': '7'}), {'count': 7}
         )
+
+
+class EntityFormHardeningTests(SimpleTestCase):
+    def test_non_finite_numbers_are_kept_as_raw_text(self):
+        class Local(BaseModel):
+            count: int
+            ratio: float
+
+        for text in ('nan', 'inf', '-Infinity', '1e999'):
+            result = read_entity_form_submission(
+                {'count': 1, 'ratio': 1.5}, Local, {'count': '1', 'ratio': text}
+            )
+            self.assertEqual(result['ratio'], text, text)
+        result = read_entity_form_submission(
+            {'count': 1, 'ratio': 1.5}, Local, {'count': 'nan', 'ratio': '2.5'}
+        )
+        self.assertEqual((result['count'], result['ratio']), ('nan', 2.5))
+
+    def test_oversized_row_index_is_ignored_not_an_error(self):
+        meta = sample_meta()
+        post = post_from_fields(build_entity_form_fields(meta, ProjectSchema))
+        post['milestones.' + '9' * 5000 + '.name'] = 'hostile'
+        post['milestones.1234567.name'] = 'also ignored'
+        self.assertEqual(read_entity_form_submission(meta, ProjectSchema, post), meta)
+
+    def test_attempted_date_with_a_time_is_shown_in_full(self):
+        meta = sample_meta()
+        meta['scheduled_end'] = '2026-06-01T10:00'
+        fields = {f.name: f for f in build_entity_form_fields(meta, ProjectSchema)}
+        self.assertEqual(fields['scheduled_end'].display, '2026-06-01T10:00')
+        # Midnight timestamps still collapse to the bare date.
+        self.assertEqual(fields['scheduled_start'].display, '2024-01-01')
+
+    def test_unchanged_dates_round_trip_untouched(self):
+        meta = sample_meta()
+        meta['scheduled_end'] = '2026-06-01T10:00'
+        post = post_from_fields(build_entity_form_fields(meta, ProjectSchema))
+        self.assertEqual(read_entity_form_submission(meta, ProjectSchema, post), meta)

@@ -101,6 +101,25 @@ class ValidateMetadataTest(TestCase):
         self.assertEqual(validate_metadata(ifac_model, {'name': ''}), [])
 
 
+class NameLengthTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+        self.project = make_project()
+
+    def test_name_over_the_column_width_is_a_validation_error(self):
+        errors = validate_metadata(self.project, valid_project_meta(name='x' * 256))
+        self.assertEqual(errors, ["Field 'name': must be at most 255 characters."])
+        self.assertEqual(validate_metadata(self.project, valid_project_meta(name='x' * 255)), [])
+
+    def test_apply_update_refuses_a_too_long_name_and_writes_nothing(self):
+        result = apply_update(self.project, valid_project_meta(name='x' * 256))
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, 'invalid')
+        self.assertEqual(stored_metadata(self.project), valid_project_meta())
+        self.project.refresh_from_db()
+        self.assertEqual(self.project.name, 'P')
+
+
 class PlanUpdateTest(TestCase):
     def setUp(self):
         ensure_family('default')

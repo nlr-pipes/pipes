@@ -8,6 +8,7 @@ submit round-trips to an equal dict (unknown keys survive, absent optional keys
 stay absent, stored nulls stay null).
 """
 
+import math
 import re
 import types
 import typing
@@ -20,7 +21,10 @@ from pydantic import BaseModel, EmailStr
 ROW_INDEX_PLACEHOLDER = '__INDEX__'
 
 _MISSING = object()
-_DATE_DISPLAY_LENGTH = 10
+# A date, optionally followed by a midnight time: shown (and compared) as the bare date.
+_MIDNIGHT_DATE = re.compile(
+    r'^(\d{4}-\d{2}-\d{2})(?:[T ]00:00(?::00(?:\.0+)?)?(?:Z|[+-]00:?00)?)?$'
+)
 
 
 @dataclass
@@ -93,11 +97,17 @@ def _join(prefix, name):
     return f'{prefix}.{name}' if prefix else name
 
 
+def _date_text(stored):
+    """The text a date input shows: midnight timestamps collapse to the bare date, anything else is shown in full."""
+    match = _MIDNIGHT_DATE.match(stored)
+    return match.group(1) if match else stored
+
+
 def _display(widget, stored):
     if stored is _MISSING or stored is None:
         return ''
     if widget == 'date':
-        return str(stored)[:_DATE_DISPLAY_LENGTH] if isinstance(stored, str) else ''
+        return _date_text(stored) if isinstance(stored, str) else ''
     if widget in ('text', 'textarea', 'number'):
         return str(stored)
     return ''
@@ -154,11 +164,13 @@ def _is_blank(value):
 def _coerce_number(posted, annotation_inner):
     text = posted.strip()
     try:
-        if annotation_inner is int:
-            return int(text)
-        return float(text)
+        value = int(text) if annotation_inner is int else float(text)
     except ValueError:
         return posted
+    # nan/inf are not valid JSON numbers; keep the raw text so validation reports it.
+    if isinstance(value, float) and not math.isfinite(value):
+        return posted
+    return value
 
 
 def _posted_row_has_content(post, row_prefix):
@@ -167,7 +179,7 @@ def _posted_row_has_content(post, row_prefix):
 
 
 def _row_indices(post, post_name):
-    pattern = re.compile(rf'^{re.escape(post_name)}\.(\d+)\.')
+    pattern = re.compile(rf'^{re.escape(post_name)}\.(\d{{1,6}})\.')
     indices = set()
     for key in post.keys():
         match = pattern.match(key)
@@ -228,11 +240,9 @@ def _read_model(stored_dict, schema_class, post, prefix, visiting):
                 inner, _ = _unwrap_optional(info.annotation)
                 result[name] = _coerce_number(posted, inner)
             elif widget == 'date':
-                stored_prefix = (
-                    stored[:_DATE_DISPLAY_LENGTH] if isinstance(stored, str) else None
-                )
+                shown = _date_text(stored) if isinstance(stored, str) else None
                 posted = posted.strip()
-                result[name] = stored if posted == stored_prefix else posted
+                result[name] = stored if posted == shown else posted
             else:
                 result[name] = posted.replace('\r\n', '\n')
     return result
