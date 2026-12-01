@@ -27,8 +27,8 @@ The project, project run, team, model, model run, dataset and task update pages 
 `project/<project_pk>/tasks/<task_pk>/update/`, ADR 0036) edit every field of those kinds, with the same impact
 review (ADR 0015). Their field tree comes from `build_entity_form_fields` in `pipes/domain/helpers/entity_form.py`,
 which describes each field as a `FormField` (widget, label, value, display, children, rows). `VALIDATOR_MAP` in
-`pipes/domain/helpers/entity_update.py` enables `project`, `project_run`, `team`, `model`, `model_run`, `dataset` and `task`; those are the kinds that have an
-update page, and `supports_update(entity)` is true for exactly those kinds. The pages share
+`pipes/domain/helpers/entity_update.py` enables `project`, `project_run`, `team`, `model`, `model_run`, `dataset` and
+`task`; those are the kinds that have an update page, and `supports_update(entity)` is true for exactly those kinds. The pages share
 `pipes/domain/views/EntityUpdateBaseView.py`. Access follows `user_can_update` (Editor on the entity or on any owning
 project).
 
@@ -83,8 +83,14 @@ is the numeric node id of a canvas node; the default root node (`__project__` / 
 URL templates per kind (§5), and a kind present in that map is a served kind. A `FieldsView` component renders the
 descriptors:
 
-- an "Overview" block lists every scalar field (text, textarea, number, date, checkbox, select) as a label/value row; dates
-  show as `YYYY-MM-DD` and an empty value as "—";
+- an "Overview" block lists every scalar field (text, textarea, number, date, checkbox, select) as a label/value row; an
+  empty value shows as "—", a date that is a bare date or a midnight timestamp shows as `YYYY-MM-DD` and any other date
+  text shows whole, and a value that is a single `http://` or `https://` URL is a link opening in a new tab with
+  `rel="noopener noreferrer"` (in every cell, list item and row of the view);
+- every label of the view (Overview rows, section titles, pairs, table columns and nested `Parent: Child` pairs) is the
+  field name with its underscores shown as spaces and its first letter capitalised, as in the server-rendered detail pages
+  (ADR 0033 §3); the descriptors' `label` (the schema title) is not shown here, and the Overview label cell wraps long
+  words;
 - one collapsible section per remaining field renders by widget: `group` as label/value rows (a nested group is
   flattened as `Parent: Child`), `rows` as a compact table with one column per sub-field (a nested group in a cell
   becomes one `label: value` line per field, a nested rows field one `label: value, label: value` line per row, with no
@@ -167,15 +173,17 @@ page can be framed, and only by the same origin.
 
 The Django pipeline templates (`project-pipeline.html`, `project-run-detail.html`) pass the update URL templates to
 the viewers as a last argument of `initProjectPipelineViewer` / `initProjectRunPipelineViewer`, built with `{% url %}`:
-the project pipeline passes `{project: '/project/<pk>/update/', project_run: '/project/<pk>/runs/__pk__/update/',
+the project pipeline passes
+`{project: '/project/<pk>/update/', project_run: '/project/<pk>/runs/__pk__/update/',
 team: '/project/<pk>/teams/__pk__/update/', model: '/project/<pk>/models/__pk__/update/',
 model_run: '/project/<pk>/model-runs/__pk__/update/', dataset: '/project/<pk>/datasets/__pk__/update/',
-task: '/project/<pk>/tasks/__pk__/update/'}`, where `__pk__`
-stands for the run's, team's, model's, model run's, dataset's or task's entity pk, and `AttributePanel.jsx` serves the kinds in
-`FIELDS_KINDS` (`project`, `project_run`, `team`, `model`, `model_run`, `dataset`, `task`); the run pipeline passes `{project_run: '/project/<pk>/runs/<run_pk>/update/', model:
-'/project/<pk>/models/__pk__/update/', model_run: '/project/<pk>/model-runs/__pk__/update/'}`, so a model node of the run
-pipeline opens `project_model_update` (the run pipeline renders model nodes only, so its `model_run` entry is not used
-there, and it passes no `dataset` or `task` entry). `ProjectPipelineViewer.jsx` and `ProjectRunPipelineViewer.jsx`
+task: '/project/<pk>/tasks/__pk__/update/'}`, where `__pk__` stands for the run's, team's, model's, model run's,
+dataset's or task's entity pk, and `AttributePanel.jsx` serves the kinds in `FIELDS_KINDS` (`project`, `project_run`,
+`team`, `model`, `model_run`, `dataset`, `task`). The run pipeline passes
+`{project_run: '/project/<pk>/runs/<run_pk>/update/', model: '/project/<pk>/models/__pk__/update/',
+model_run: '/project/<pk>/model-runs/__pk__/update/'}`, so a model node of the run pipeline opens `project_model_update`
+(the run pipeline renders model nodes only, so its `model_run` entry is not used there, and it passes no `dataset` or
+`task` entry). `ProjectPipelineViewer.jsx` and `ProjectRunPipelineViewer.jsx`
 forward the map to `AttributePanel` as the `updateUrls` prop. The node's kind is the node `type` (`project`,
 `project_run`, and so on); a kind absent from the map uses `ReadOnlyFields` and the inline editor.
 

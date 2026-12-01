@@ -22,9 +22,10 @@ base policy. The IFAC family inherits Default's schema, validator and policy.
 
 The model run detail page (`project_model_run_detail`, `ProjectModelRunDetailView`) shows the run's metadata, lists its
 datasets and confirms Delete in a centered Bootstrap modal. The delete view (`project_model_run_delete`) cascades through
-`downstream(run)` and requires Admin (level 5). Entity update (ADR 0030) is enabled per kind through `VALIDATOR_MAP` in
-`pipes/domain/helpers/entity_update.py`; ADR 0030, ADR 0032 and ADR 0033 enable `project`, `project_run`, `team` and
-`model`, and a kind outside the map is edited in the pipeline panel with the raw metadata editor of ADR 0031 §2.
+`downstream(run)` and requires Admin (level 5). Entity update (ADR 0030) is enabled per kind by an entry in
+`VALIDATOR_MAP` in `pipes/domain/helpers/entity_update.py`; the map holds `project`, `project_run`, `team`, `model`,
+`model_run`, `dataset` and `task`, and a kind outside it is edited in the pipeline panel with the raw metadata editor of
+ADR 0031 §2.
 
 ---
 
@@ -67,9 +68,9 @@ sidebar is the project's (`get_sidebar_entity` returns the project) and its Mode
 widgets of ADR 0030 §3: `name`, `version` and `notes` as text inputs, `description` as a text area, `assumptions` as a
 `list` widget, `source_code` as a `group` widget with one text input per `SourceCode` field, and `config` and `env_deps`
 as `dict` widgets whose values may be nested. `source_code` is optional: a model run stored with no `source_code`, and an
-update that leaves the group empty, keep the key absent. `name` must be non-empty and `version` must be present: the
-schema does not require `version` to be non-empty, so the validator accepts a blank one and refuses a document that omits
-the key. Text in `config` or `env_deps` that is not a JSON object re-renders the form with the error. The edit, review
+update that leaves the group empty, keep the key absent. `name` must not be blank (ADR 0033 §10) and `version` must be present: the schema
+does not require `version` to be non-empty, so the validator accepts a blank one and refuses a document that omits the
+key. Text in `config` or `env_deps` that is not a JSON object re-renders the form with the error. The edit, review
 and apply flow, the impact review (`ModelRunUpdatePolicy`, which reports nothing), the stale-form protection and the
 embed mode are those of ADR 0030 §4 and ADR 0031 §4. `ImpactAnalyzeAPI`, `ImpactApplyAPI` and
 `GET /api/entity/<pk>/fields/` serve model run nodes with the same validator, so the update page and the pipeline panel accept
@@ -104,15 +105,16 @@ document (ADR 0033 §8). Creating a model run in the UI is out of scope.
 
 ### 6. Pipeline model run node
 
-`FIELDS_KINDS` in `reactflow/src/common/AttributePanel.jsx` is `['project', 'project_run', 'team', 'model', 'model_run']`,
-and every page that mounts a pipeline viewer passes `updateUrls.model_run`, built from the `project_model_run_update` URL
-with the `__pk__` placeholder for the model run's entity pk (ADR 0031 §5): `project-pipeline.html` and
-`project-run-detail.html`. The panel shows the structured view of a model run, and its Edit button opens
-`project_model_run_update` in the drawer for a user whose descriptor reports `can_edit`. After Apply the canvas, the
-panel and the node label refresh from the posted metadata (ADR 0031 §3). The descriptor API, drawer, embed pages and
-`_`-key rules are those of ADR 0031. The route needs the project pk and the model run pk only. The project pipeline renders model run nodes; the run pipeline
-renders model nodes only, so `updateUrls.model_run` is passed there with the same value but has no node to serve. The bundles under `static/bundles/` are committed
-production builds.
+`FIELDS_KINDS` in `reactflow/src/common/AttributePanel.jsx` holds every kind that has an update page (`project`,
+`project_run`, `team`, `model`, `model_run`, `dataset` and `task`), and every page that mounts a pipeline viewer passes
+`updateUrls.model_run`, built from the `project_model_run_update` URL with the `__pk__` placeholder for the model run's
+entity pk (ADR 0031 §5): `project-pipeline.html` and `project-run-detail.html`. The panel shows the structured view of a
+model run, and its Edit button opens `project_model_run_update` in the drawer for a user whose descriptor reports
+`can_edit`. After Apply the canvas, the panel and the node label refresh from the posted metadata (ADR 0031 §3). The
+descriptor API, drawer, embed pages and `_`-key rules are those of ADR 0031. The route needs the project pk and the model
+run pk only. The project pipeline renders model run nodes; the run pipeline renders model nodes only, so
+`updateUrls.model_run` is passed there with the same value but has no node to serve. The bundles under `static/bundles/`
+are committed production builds.
 
 ### 7. Persistence
 

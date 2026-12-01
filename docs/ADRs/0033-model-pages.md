@@ -24,10 +24,10 @@ the proposed dates leave a child outside the model's window or the model outside
 inherits Default's schema, validator and policy.
 
 The model detail page (`project_model_detail`, `ProjectModelDetailView`) lists the model's team and model runs and
-confirms Delete in a centered Bootstrap modal. Entity update (ADR 0030) is enabled per kind through `VALIDATOR_MAP` in
-`pipes/domain/helpers/entity_update.py`; ADR 0030 and ADR 0032 enable `project`, `project_run` and `team`, and a kind
-outside the map is edited in the pipeline panel with the raw metadata editor of ADR 0031 §2. The delete view
-(`project_model_delete`) cascades through `downstream(model)` and requires Admin (level 5).
+confirms Delete in a centered Bootstrap modal. Entity update (ADR 0030) is enabled per kind by an entry in
+`VALIDATOR_MAP` in `pipes/domain/helpers/entity_update.py`; the map holds `project`, `project_run`, `team`, `model`,
+`model_run`, `dataset` and `task`, and a kind outside it is edited in the pipeline panel with the raw metadata editor of
+ADR 0031 §2. The delete view (`project_model_delete`) cascades through `downstream(model)` and requires Admin (level 5).
 
 A model's link to its team is a relationship, while its `modeling_team` is text in its metadata (ADR 0032 §4 states the
 same split for a team rename). An edit of `modeling_team` has to keep the two consistent, which the generic update flow
@@ -80,11 +80,12 @@ the kind's detail page, because the pipeline node knows only its own pk. The fou
 | `dataset` | `project_dataset_update` | `project/<project_pk>/datasets/<dataset_pk>/update/` |
 | `task` | `project_task_update` | `project/<project_pk>/tasks/<task_pk>/update/` |
 
-The entity is `downstream(project).filter(kind=<kind>)`, so a pk of another project or another kind is a 404. The
-`model` route is already keyed this way, so its success and cancel URL is `project_model_detail` with the two pks. For a
-kind whose detail route carries the ancestry (a model run, a dataset), the update view computes the missing URL arguments
-from the entity's ancestors through `upstream`, using the same lookups as the detail view. The sidebar entity is the
-project in every case.
+The entity is `downstream(project).filter(kind=<kind>)`, so a pk of another project or another kind is a 404. The detail
+routes of a model and of a task are keyed by the project and the entity, so their success and cancel URL is the kind's
+detail URL with those two pks. The detail routes of a model run and of a dataset carry the ancestry, so the update view
+computes the missing URL arguments from the entity's incoming `performs`, `produced` and `requires` edges (lowest pk if
+several qualify), with the same lookups as the detail view, and answers 404 when a link is missing (ADR 0034 §2,
+ADR 0035 §2). The sidebar entity is the project in every case.
 
 ### 3. One read-only display component for the detail pages
 
@@ -96,20 +97,38 @@ a schema appears with no template change.
   `build_view_sections` takes the field descriptors (`fields_to_dicts` of `build_entity_form_fields`, the structure that
   `GET /api/entity/<pk>/fields/` serves) and returns `{'overview': [{'label', 'text'}], 'sections': [...]}`, with the
   rules of `buildViewModel` in `reactflow/src/common/panelLogic.js` (ADR 0031 §2): scalar fields (text, textarea,
-  number, date, checkbox, select) form the Overview in schema order, dates show as `YYYY-MM-DD` and an empty value as "—"; a
-  `group` is label/value rows without a count badge; `rows` is a table with one column per sub-field; `list` is bullets;
-  `dict`, `json` and `readonly` are key/value rows with nested values formatted recursively; nothing is truncated;
-  sections with more than 5 items start collapsed. `entity_view_context(entity)` resolves the schema class
+  number, date, checkbox, select) form the Overview in schema order and an empty value shows as "—"; a `group` is
+  label/value rows without a count badge; `rows` is a table with one column per sub-field; `list` is bullets; `dict`,
+  `json` and `readonly` are key/value rows with nested values formatted recursively; nothing is truncated; sections with
+  more than 5 items start collapsed. `entity_view_context(entity)` resolves the schema class
   (`schema_class_for`), builds the descriptors from the current metadata and returns the view model, or `None` for a kind
   without a schema. Top-level `_` keys never appear (ADR 0031 §6).
-- `pipes/project/templates/partials/entity-view-sections.html` renders that view model: the Overview table and one
-  collapsible `<details>` per section, with table sections scrollable horizontally. User text is escaped by the template
-  engine and the partial never uses `|safe`.
+- **Labels come from the field name.** Every label of the display (an Overview row, a section title, a pair, a table
+  column and each part of a nested `Parent: Child` pair) is the field name with its underscores shown as spaces and its
+  first letter capitalised: `scheduled_start` reads "Scheduled start", `scenario_mappings` "Scenario mappings" and
+  `registration_author` "Registration author". The schema title is not used, so a title that is not a label does not
+  reach the page. The labels of the update form and the descriptor API (`FormField.label`) are unchanged. The keys of a
+  stored `dict` are data and are shown as stored.
+- **Dates.** A `date` value that is a bare date or a midnight timestamp (`YYYY-MM-DD`, optionally followed by
+  `T00:00`, `T00:00:00`, fractional zeros and a UTC offset of zero) shows as `YYYY-MM-DD`; any other text, including a
+  timestamp with a time of day, shows whole. The rule is `date_text` in `pipes/domain/helpers/entity_form.py`, the one the
+  update form uses for its date inputs.
+- **Impossible values.** A value a scalar field cannot hold (a list, a dict or a boolean in a text field) shows
+  readably: a list as its items joined by a comma and a space, a dict as `key: value` pairs joined the same way, a
+  boolean as "Yes" or "No", never as a Python representation.
+- **Links.** A displayed value that is a single `http://` or `https://` URL (trimmed, no whitespace inside) is shown as
+  a link that opens in a new tab with `rel="noopener noreferrer"`: in an Overview row, a pair, a list item and a table
+  cell. `link_target` in `entity_view.py` decides, and the `entity_text` filter of
+  `pipes/project/templatetags/entity_view_tags.py` builds the anchor with `format_html`, so the URL and its text are
+  escaped; no other scheme (`javascript:`, `data:`, `ftp:`) is ever linked.
+- `pipes/project/templates/partials/entity-view-sections.html` renders that view model: the Overview table (its label
+  cell wraps long words with `overflow-wrap:anywhere`) and one collapsible `<details>` per section, with table sections
+  scrollable horizontally. User text is escaped by the template engine and the partial never uses `|safe`.
 - Each detail page includes the partial for the entity's metadata and keeps its own relationship content (runs,
   datasets, tasks, team, the delete modal, breadcrumbs, sidebar).
 
-The Python view model and the React `buildViewModel` implement one rule set; the parity cases of
-`reactflow/tests/panelLogic.test.js` are mirrored in `pipes/domain/tests/test_entity_view.py`.
+The Python view model and the React `buildViewModel` implement one rule set (structure, labels, dates and links); the
+parity cases of `reactflow/tests/panelLogic.test.js` are mirrored in `pipes/domain/tests/test_entity_view.py`.
 
 ### 4. Post-apply hooks
 
@@ -130,9 +149,9 @@ consistent with `modeling_team`:
    change of whitespace only, leaves every relationship alone.
 2. On a change it deletes every `EntityRelationship(label='affiliated', target=<model>)`.
 3. It then looks for a team of kind `team` in `downstream(project)` of any project that owns the model
-   (`owning_projects`) whose name (its metadata `name`, falling back to the entity name) equals the trimmed new `modeling_team` exactly
-   (intake matches by exact name; the match is case-sensitive). Owning projects are tried in pk order and the first
-   match wins. If one exists it creates `affiliated` team to model with `created_by=user`.
+   (`owning_projects`) whose name (its metadata `name`, falling back to the entity name) equals the new `modeling_team`
+   once both are trimmed (intake matches by exact name; the match is case-sensitive). Owning projects are tried in pk
+   order and the first match wins. If one exists it creates `affiliated` team to model with `created_by=user`.
 4. A `modeling_team` that names no team of the project leaves the model without an `affiliated` edge. The model keeps the
    text.
 
@@ -167,16 +186,27 @@ document. The other kinds of the series follow the same rule. Creating a model i
 
 ### 9. Pipeline model node
 
-`FIELDS_KINDS` in `reactflow/src/common/AttributePanel.jsx` is `['project', 'project_run', 'team', 'model']`, and every
-page that mounts a pipeline viewer passes `updateUrls.model`, built from the `project_model_update` URL with the
-`__pk__` placeholder for the model's entity pk (ADR 0031 §5): `project-pipeline.html` and `project-run-detail.html`. The
+`FIELDS_KINDS` in `reactflow/src/common/AttributePanel.jsx` holds every kind that has an update page (`project`,
+`project_run`, `team`, `model`, `model_run`, `dataset` and `task`), and every page that mounts a pipeline viewer passes
+`updateUrls.model`, built from the `project_model_update` URL with the `__pk__` placeholder for the model's entity pk
+(ADR 0031 §5): `project-pipeline.html` and `project-run-detail.html`. The
 panel shows the structured view of a model, and its Edit button opens `project_model_update` in the drawer for a user
 whose descriptor reports `can_edit`. After Apply the canvas, the panel and the node label refresh from the posted
 metadata (ADR 0031 §3). The descriptor API, drawer, embed pages and `_`-key rules are those of ADR 0031. A model
 selected in the run pipeline opens the same update route: the route needs the project pk and the model pk only. The
 bundles under `static/bundles/` are committed production builds.
 
-### 10. Persistence
+### 10. Entity name rule
+
+`validate_metadata` and `validate_new_metadata` in `pipes/domain/helpers/entity_update.py` refuse a `name` that is a
+string and blank after trimming, for every kind, with `Field 'name': must not be blank.` The name is mirrored into
+`Entity.name` when an update is applied, so a blank name would leave the entity and its metadata disagreeing, whatever
+the kind's schema accepts (`DatasetSchema.name` and `TaskSchema.name` have no minimum length). The check adds nothing
+when the schema already reports the name (the message would repeat) and is skipped for a team, whose own rule reports a
+missing name (ADR 0032 §3). A refused update writes nothing. A blank `version` or `label` is not covered: those fields
+accept an empty string.
+
+### 11. Persistence
 
 No migration. Model metadata stays JSON on the current `EntityVersion`; the only other write is the `affiliated`
 `EntityRelationship` of §5.
@@ -212,6 +242,8 @@ No migration. Model metadata stays JSON on the current `EntityVersion`; the only
 - The display component and the post-apply hook map serve the model run, dataset and task pages with no new mechanism.
 - A model with a team link and a `modeling_team` that name different teams can only arise from intake or from data created
   before the edit; the next change of `modeling_team` resolves it.
+- A blank name is refused on every update page and by both impact APIs, so `Entity.name` always agrees with the metadata
+  name.
 - Models cannot be created in the UI.
 - A model under IFAC uses the same schema, validator, policy and pages, with the label "Tool".
 

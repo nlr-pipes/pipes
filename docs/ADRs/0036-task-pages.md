@@ -33,10 +33,9 @@ The task detail page (`project_task_detail`, `ProjectTaskDetailView`) resolves t
 run, found by walking the `used`, `produced`, `performs` and `requires` edges upward), and confirms Delete in a centered
 Bootstrap modal. The delete view (`project_task_delete`, `ProjectTaskDeleteView`) removes the task and its relationships
 and requires Editor (level 3) on the project: a task is a leaf, so the delete rule is one level below the Admin (level 5)
-that the other kinds require. Entity update (ADR 0030) is enabled per kind through `VALIDATOR_MAP` in
-`pipes/domain/helpers/entity_update.py`; ADR 0030, ADR 0032, ADR 0033, ADR 0034, ADR 0035 and this ADR enable `project`,
-`project_run`, `team`, `model`, `model_run`, `dataset` and `task`, and a kind outside the map is edited in the pipeline
-panel with the raw metadata editor of ADR 0031 §2.
+that the other kinds require. Entity update (ADR 0030) is enabled per kind by an entry in `VALIDATOR_MAP` in
+`pipes/domain/helpers/entity_update.py`; the map holds `project`, `project_run`, `team`, `model`, `model_run`, `dataset`
+and `task`, and a kind outside it is edited in the pipeline panel with the raw metadata editor of ADR 0031 §2.
 
 An `Enum` annotation is a `str` subclass, so a classifier that tests for `str` first would give the status a free `text`
 input, which would let a user type any status; the form builder (`pipes/domain/helpers/entity_form.py`) therefore tests
@@ -89,9 +88,10 @@ ADR 0030 §3 and the `select` widget of §3:
 
 The `name` and `label` keys must be present, and `status` must be one of the four values, so an update whose metadata
 lacks either key or posts another status is refused with the schema's message. `label` is a plain `str`, so an empty label
-is accepted. The schema's required keys are the only rules: `TaskValidator` adds none and the name is not checked for
-uniqueness. The edit, review and apply flow, the impact review (`TaskUpdatePolicy`, which
-reports nothing), the stale-form protection and the embed mode are those of ADR 0030 §4 and ADR 0031 §4.
+is accepted, while a blank `name` is refused by the name rule of ADR 0033 §10 (`TaskSchema.name` has no minimum length).
+The schema's required keys and that rule are the only rules: `TaskValidator` adds none and the name is not checked for
+uniqueness. The edit, review and apply flow, the impact review (`TaskUpdatePolicy`, which reports nothing), the
+stale-form protection and the embed mode are those of ADR 0030 §4 and ADR 0031 §4.
 `ImpactAnalyzeAPI`, `ImpactApplyAPI` and `GET /api/entity/<pk>/fields/` serve task nodes with the same validator, so the
 update page and the pipeline panel accept the same input. A rename updates the entity name and leaves the `used`
 relationship from the dataset in place, because relationships are keyed by entity, not by name. `input_datasets` and
@@ -101,8 +101,7 @@ relationship from the dataset in place, because relationships are keyed by entit
 
 `entity_form.py` classifies a schema field whose annotation is an `Enum` subclass, optionally wrapped in `Optional`, whose
 members are all strings, as the widget `select`. The check runs before the generic `str` check, because a string enum is a
-`str` subclass. A non-string enum falls through to the existing classification. The change touches no other widget: the
-form for every existing kind is unchanged.
+`str` subclass. A non-string enum falls through to the generic classification, and no other widget is affected.
 
 - **`FormField.choices`.** `FormField` has a `choices` list holding the enum's values in declaration order, empty for every
   other widget. `field_to_dict` serialises it as `choices` in the descriptor served by `GET /api/entity/<pk>/fields/`.
@@ -124,9 +123,9 @@ no further change.
 
 ### 4. Detail page and Actions menu
 
-`ProjectTaskDetailView` keeps its lookup chain and passes `is_editor` (Editor on the project, superuser bypass), the one flag
-that gates the Actions menu and the delete modal. `project-task-detail.html` shows the task's metadata through the display component (ADR 0033 §3),
-so every `TaskSchema` field appears: the Overview holds the scalar fields (name, label, status, description, the three
+`ProjectTaskDetailView` keeps its lookup chain and passes `is_editor` (Editor on the project, superuser bypass), the one
+flag that gates the Actions menu and the delete modal. `project-task-detail.html` shows the task's metadata through the
+display component (ADR 0033 §3), so every `TaskSchema` field appears: the Overview holds the scalar fields (name, label, status, description, the three
 dates, logs and notes), with sections for the `assignee` and `source_code` groups, the `steps` table and the
 `input_datasets`, `output_datasets`, `input_parameters` and `output_values` fields, whose nested values are shown
 recursively and never truncated. The header keeps the coloured status badge. The page keeps the Context table (dataset,
