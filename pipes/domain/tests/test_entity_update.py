@@ -1166,8 +1166,41 @@ class ApplyUpdateStageTest(TestCase):
 
         with mock.patch.dict(POST_APPLY_HOOKS, {'project': boom}):
             with self.assertRaises(RuntimeError):
-                apply_update(self.fresh(), valid_project_meta(), self.user, complete=True)
+                apply_update(
+                    self.fresh(), valid_project_meta(title='New'), self.user, complete=True,
+                )
         self.assertIsNone(self.fresh().completed_at)
+        self.assertEqual(stored_metadata(self.project), valid_project_meta())
+
+    def test_a_failing_mark_rolls_back_the_metadata(self):
+        def mark_then_fail(entity, user=None):
+            set_complete(entity, user)
+            raise RuntimeError('boom')
+
+        with mock.patch.object(entity_update, 'set_complete', side_effect=mark_then_fail):
+            with self.assertRaises(RuntimeError):
+                apply_update(
+                    self.fresh(), valid_project_meta(title='New'), self.user, complete=True,
+                )
+        self.assertEqual(stored_metadata(self.project), valid_project_meta())
+        project = self.fresh()
+        self.assertIsNone(project.completed_at)
+        self.assertIsNone(project.completed_by)
+        self.assertEqual(
+            EntityVersion.objects.get(entity=self.project).updated_by, None,
+        )
+
+    def test_a_failing_reopen_rolls_back_the_metadata_and_keeps_the_mark(self):
+        set_complete(self.project, self.user)
+        stamp = self.fresh().completed_at
+        def reopen_then_fail(entity):
+            reopen(entity)
+            raise RuntimeError('boom')
+
+        with mock.patch.object(entity_update, 'reopen', side_effect=reopen_then_fail):
+            with self.assertRaises(RuntimeError):
+                apply_update(self.fresh(), valid_project_meta(), self.user, complete=False)
+        self.assertEqual(self.fresh().completed_at, stamp)
 
     def test_invalid_metadata_does_not_mark(self):
         result = apply_update(self.fresh(), {'name': ''}, self.user, complete=True)

@@ -264,6 +264,33 @@ class MarkCompleteApplyTest(StageFormBase):
         self.assertTrue(response.context['errors'])
         self.assertIsNone(self.fresh().completed_at)
 
+    def test_conflict_re_render_keeps_the_reopen_choice(self):
+        self.mark()
+        response = self.apply(dict(self.meta, scheduled_end='2026-11-01'), stage='open')
+        self.assertEqual(response.context['mode'], 'review')
+        self.assertEqual(response.context['proposed_stage'], 'open')
+        self.assertFalse(response.context['mark_complete'])
+        self.assertContains(response, 'name="proposed_stage" value="open"', count=2)
+
+    def test_conflict_re_render_keeps_the_mark_choice(self):
+        # The model changed to Complete in another request after the review was rendered.
+        stale_meta = dict(self.meta, scheduled_end='2026-11-01')
+        self.mark()
+        response = self.apply(stale_meta, stage='complete')
+        self.assertEqual(response.context['mode'], 'review')
+        self.assertFalse(response.context['can_apply'])
+        self.assertEqual(response.context['proposed_stage'], 'complete')
+        self.assertContains(response, 'name="proposed_stage" value="complete"', count=2)
+
+    def test_invalid_apply_re_renders_the_edit_page_with_the_checkbox_state(self):
+        response = self.apply(dict(self.meta, name=''), stage='complete')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['mode'], 'edit')
+        self.assertTrue(response.context['errors'])
+        self.assertTrue(response.context['mark_complete'])
+        self.assertRegex(response.content.decode(), r'name="mark_complete"[^>]*checked')
+        self.assertIsNone(self.fresh().completed_at)
+
     def test_success_message(self):
         response = self.apply(self.meta, stage='complete')
         self.assertEqual(response.status_code, 302)
@@ -311,6 +338,68 @@ class StagePermissionTest(StageFormBase):
             self.assertEqual(self.client.post(self.url, self.review_data(mark=True)).status_code, 403)
             self.assertEqual(self.apply(self.meta, stage='complete').status_code, 403)
         self.assertIsNone(self.fresh().completed_at)
+
+
+class SparseStoredValuesTest(StageFormBase):
+    """A description-only edit of a Complete model never trips the lock on a key the form
+    could re-serialise differently (empty lists and dicts, None, absent optional keys)."""
+
+    OPTIONAL = (
+        'display_name', 'assumptions', 'requirements', 'expected_scenarios',
+        'scenario_mappings', 'other',
+    )
+
+    def check(self, stored):
+        EntityVersion.objects.filter(entity=self.model).update(metadata=stored)
+        set_complete(self.fresh(), self.editor)
+        data = self.review_data(mark=True, meta=stored, description='Edited while complete')
+        review = self.client.post(self.url, data)
+        self.assertEqual(review.context['mode'], 'review')
+        self.assertTrue(review.context['can_apply'], review.context['plan']['impacts'])
+        self.assertEqual(
+            [c['field'] for c in review.context['plan']['change_summary']], ['description'],
+        )
+        done = self.apply(json.loads(review.context['proposed_json']), stage='complete')
+        self.assertEqual(done.status_code, 302)
+        self.assertEqual(stored_metadata(self.model)['description'], 'Edited while complete')
+
+    def test_absent_optional_keys(self):
+        self.check({k: v for k, v in self.meta.items() if k not in self.OPTIONAL})
+
+    def test_empty_optional_values(self):
+        self.check(dict(
+            self.meta, display_name=None, assumptions=[], requirements={},
+            expected_scenarios=[], scenario_mappings=[], other={},
+        ))
+
+    def test_mixed_none_empty_and_absent(self):
+        stored = {k: v for k, v in self.meta.items() if k not in ('other', 'requirements')}
+        stored.update(display_name=None, assumptions=[])
+        self.check(stored)
+
+
+class OtherProjectEditorTest(StageFormBase):
+    """An Editor bound to a different project cannot mark or reopen this project's entity."""
+
+    def setUp(self):
+        super().setUp()
+        self.other_project = make_entity(meta=valid_project_meta(name='Other'))
+        self.stranger = User.objects.create_user(username='stranger', password='pass')
+        bind(self.stranger, self.other_project, 'Editor', 3)
+        self.client.force_login(self.stranger)
+
+    def test_edit_page_review_and_apply_are_refused(self):
+        self.assertIn(self.client.get(self.url).status_code, (403, 404))
+        self.assertIn(
+            self.client.post(self.url, self.review_data(mark=True)).status_code, (403, 404),
+        )
+        self.assertIn(self.apply(self.meta, stage='complete').status_code, (403, 404))
+        self.assertIsNone(self.fresh().completed_at)
+
+    def test_reopen_is_refused(self):
+        self.mark()
+        self.assertIn(self.apply(self.meta, stage='open').status_code, (403, 404))
+        self.assertIsNotNone(self.fresh().completed_at)
 
 
 class TaskStageTest(TestCase):
@@ -412,3 +501,31 @@ class EmbedStageTest(TestCase):
         self.assertEqual(done.status_code, 200)
         self.assertTemplateUsed(done, 'entity-update-done.html')
         self.assertIsNotNone(self.fresh().completed_at)
+
+    def test_embed_error_re_render_carries_the_stage_fields(self):
+        data = post_from_fields(build_entity_form_fields(self.meta, ProjectSchema))
+        data.update(
+            fingerprint=form_fingerprint(self.fresh()), action='review', embed='1',
+            mark_complete='on', name='',
+        )
+        response = self.client.post(self.url, data)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['mode'], 'edit')
+        self.assertTrue(response.context['embed'])
+        self.assertTemplateUsed(response, 'entity-update-embed.html')
+        self.assertTrue(response.context['errors'])
+        self.assertTrue(response.context['mark_complete'])
+        self.assertRegex(response.content.decode(), r'name="mark_complete"[^>]*checked')
+        self.assertEqual(response['X-Frame-Options'], 'SAMEORIGIN')
+
+    def test_embed_conflict_re_render_carries_the_proposed_stage(self):
+        set_complete(self.fresh(), self.editor)
+        response = self.client.post(self.url, {
+            'action': 'apply', 'embed': '1',
+            'fingerprint': form_fingerprint(self.fresh()),
+            'proposed_json': json.dumps(dict(self.meta, title='Locked change')),
+            'proposed_stage': 'open',
+        })
+        self.assertEqual(response.context['mode'], 'review')
+        self.assertTemplateUsed(response, 'entity-update-embed.html')
+        self.assertContains(response, 'name="proposed_stage" value="open"', count=2)

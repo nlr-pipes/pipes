@@ -549,3 +549,36 @@ class CompleteLockApiTest(TestCase):
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(project.current_version.metadata['description'], 'new')
+
+    def test_apply_omitting_a_stored_key_on_a_complete_model_is_a_conflict(self):
+        before = dict(self.model.current_version.metadata)
+        omitted = {k: v for k, v in before.items() if k != 'scheduled_end'}
+        resp = self._post('api_pipeline_apply', omitted)
+        self.assertEqual(resp.status_code, 409)
+        data = resp.json()
+        self.assertFalse(data['can_apply'])
+        conflicts = [r for r in data['impacts'] if r['impact'] == 'conflict']
+        self.assertEqual([r['field'] for r in conflicts], ['scheduled_end'])
+        self.assertEqual(stored(self.model), before)
+
+    def test_apply_omitting_an_editable_key_on_a_complete_model_is_allowed(self):
+        omitted = {k: v for k, v in self.model.current_version.metadata.items() if k != 'description'}
+        resp = self._post('api_pipeline_apply', omitted)
+        self.assertNotEqual(resp.status_code, 409)
+
+    def test_apply_omitting_a_stored_key_on_a_success_task_is_a_conflict(self):
+        task = make_entity(
+            kind='task', name='T',
+            metadata={'name': 'T', 'status': 'SUCCESS', 'notes': 'n', 'input_datasets': ['A']},
+        )
+        bind_editor(self.user, task)
+        before = dict(task.current_version.metadata)
+        omitted = {k: v for k, v in before.items() if k != 'input_datasets'}
+        resp = self.client.post(
+            reverse('api_pipeline_apply', args=[task.pk]),
+            data=json.dumps({'metadata': omitted}), content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 409)
+        conflicts = [r for r in resp.json()['impacts'] if r['impact'] == 'conflict']
+        self.assertEqual([r['field'] for r in conflicts], ['input_datasets'])
+        self.assertEqual(stored(task), before)

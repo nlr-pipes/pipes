@@ -44,10 +44,8 @@ def run_metadata(**over):
     return meta
 
 
-class EntityFieldsAPITest(TestCase):
-    FIELD_KEYS = {
-        'name', 'label', 'widget', 'value', 'display', 'required', 'help', 'children', 'rows', 'choices',
-    }
+class EntityFieldsFixtureMixin:
+    """A project with one run, and a viewer, an editor and an outsider (only the first two bound)."""
 
     def setUp(self):
         Family.objects.get_or_create(
@@ -68,6 +66,12 @@ class EntityFieldsAPITest(TestCase):
         self.outsider = User.objects.create_user(username='o', password='pass', email='o@x.com')
         bind_role(self.viewer, self.project, 'Viewer', 1)
         bind_role(self.editor, self.project, 'Editor', 3)
+
+
+class EntityFieldsAPITest(EntityFieldsFixtureMixin, TestCase):
+    FIELD_KEYS = {
+        'name', 'label', 'widget', 'value', 'display', 'required', 'help', 'children', 'rows', 'choices',
+    }
 
     def url(self, pk):
         return reverse('api_entity_fields', args=[pk])
@@ -341,11 +345,8 @@ class EntityFieldsAPITest(TestCase):
         self.assertEqual(resp['Content-Type'], 'application/json')
 
 
-class EntityFieldsAPIStageTest(TestCase):
+class EntityFieldsAPIStageTest(EntityFieldsFixtureMixin, TestCase):
     """`stage` and `stage_label` come from the same function as the detail pages (ADR 0037 §5)."""
-
-    def setUp(self):
-        EntityFieldsAPITest.setUp(self)
 
     def url(self, pk):
         return reverse('api_entity_fields', args=[pk])
