@@ -136,6 +136,13 @@ The Actions dropdown is shown to Editors and above. It holds **Edit <task label>
 Danger Zone **Delete <task label>** that opens the existing centered Bootstrap modal and POSTs to `project_task_delete`;
 both items follow the Editor rule of the existing delete. Viewers and Contributors see no Actions menu.
 
+**Stage** (ADR 0037): the detail page title carries the task's stage badge, and the task list has a Stage column. A task
+has no stored mark and no "Mark as Complete" checkbox: its stage follows `status` (`PENDING` Planning, `RUNNING` and
+`FAILURE` In Progress, `SUCCESS` Complete). While the task is Complete every field except `description`, `notes` and
+`status` is locked, and reopening it means changing `status` away from `SUCCESS`; that change and edits to the other
+fields are two applies. While the task is In Progress, a dataset name newly listed in `input_datasets` or
+`output_datasets` that its model run does not produce gives a warning.
+
 ### 5. Delete
 
 `ProjectTaskDeleteView` requires Editor (level 3) on the project, resolves the task through `downstream(project)`, removes

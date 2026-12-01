@@ -125,6 +125,12 @@ The Actions dropdown is shown to Editors and above. It holds **Edit <dataset lab
 `project_dataset_update`, and, to Admins, a Danger Zone **Delete <dataset label>** that opens the existing centered
 Bootstrap modal and POSTs to `project_dataset_delete`. Viewers and Contributors see no Actions menu.
 
+**Stage** (ADR 0037): the detail page title carries the dataset's stage badge, and the dataset list has a Stage column. A
+dataset is In Progress until it is marked Complete (it records produced data, so it is never Planning), and the update
+form carries the "Mark as Complete" checkbox. While it is Complete every field except `description` and `display_name`
+is locked. While it is In Progress, renaming it warns each task of the same model run that lists the old name in
+`input_datasets` or `output_datasets`.
+
 ### 4. Delete
 
 `ProjectDatasetDeleteView` requires Admin, resolves the dataset through `downstream(project)`, removes the dataset, its

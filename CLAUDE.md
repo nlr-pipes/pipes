@@ -99,11 +99,12 @@ pipes/
 │   ├── docs/                   # Wagtail CMS docs (served at /docs/); HomeDoc/FullDoc/SideDoc/SchemaDoc page types; registry.py auto-discovers Pydantic schemas
 │   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + domain DB layer
 │   │   ├── apis/               # EntityFieldsAPI.py (GET /api/entity/<pk>/fields/, field descriptors for the pipeline panel)
-│   │   ├── helpers/            # entity_update.py (shared validate/plan/apply, VALIDATOR_MAP, EXTRA_VALIDATORS, NORMALISERS, POST_APPLY_HOOKS, user_can_update, supports_update, strip_ui_keys, validate_new_metadata), entity_create.py (create_entity_from_metadata), entity_form.py (schema-driven update form builder/reader, widgets incl. `select` for enum fields, field_to_dict/fields_to_dicts), team_rules.py (team name rule, name normaliser, team_has_members), model_rules.py (sync_model_team_link post-apply hook), entity_view.py (read-only display view model shared by the model, model run, dataset and task detail pages)
+│   │   ├── helpers/            # entity_update.py (shared validate/plan/apply, VALIDATOR_MAP, EXTRA_VALIDATORS, NORMALISERS, POST_APPLY_HOOKS, user_can_update, supports_update, strip_ui_keys, validate_new_metadata, form_fingerprint, lock_changes, `apply_update(complete=)`), stage.py (entity stage: `entity_stage`, `stages_for`, `stage_context`, Complete mark and lock, `COMPLETE_EDITABLE`; ADR 0037), entity_create.py (create_entity_from_metadata), entity_form.py (schema-driven update form builder/reader, widgets incl. `select` for enum fields, field_to_dict/fields_to_dicts), team_rules.py (team name rule, name normaliser, team_has_members), model_rules.py (sync_model_team_link post-apply hook), entity_view.py (read-only display view model shared by the model, model run, dataset and task detail pages)
 │   │   ├── views/              # EntityAccessGroupAddView, EntityAccessGroupRevokeView, EntityUpdateBaseView (edit → review → apply flow, `?embed=1` iframe mode; subclasses supply the templates, redirects and sidebar entity), EntityCreateBaseView (blank schema-driven form → validate → create entity + version + parent link; subclasses supply `kind`, `template_name`, `parent_label` and the parent, redirect and breadcrumb hooks)
+│   │   ├── migrations/         # 0001_initial, 0002_updated_fields_catalog_authors, 0003_entity_stage_mark (Entity.completed_at / completed_by)
 │   │   └── static/css/         # domain.css
 │   ├── family/                 # Family + FamilyKind DB models; family contrib packages; SetFamilyView
-│   │   ├── common/             # Shared base schemas and validators (schemas.py, validators.py, policies.py)
+│   │   ├── common/             # Shared base schemas and validators (schemas.py, validators.py, policies.py, date_range.py — shared scheduled-date comparison for the update policies)
 │   │   ├── helpers/            # utils.py, metadata_display.py, metadata_form.py, schema_introspection.py, schema_collections.py, section_family.py — see §8
 │   │   ├── contrib/
 │   ├── registry.json       # single registry listing ALL families as a JSON array
@@ -120,7 +121,7 @@ pipes/
 │       ├── helpers/            # record_log.py (overview Record Log card data)
 │       ├── static/css/         # myproject.css
 │       ├── static/js/          # entity-update.js (add/remove rows on the update form), entity-update-embed.js (Cancel message to the pipeline drawer)
-│       ├── templates/          # myproject.html + all project-*.html page templates; entity-update.html + partials/entity-update-body.html + partials/entity-form-field.html (update form); entity-create.html (create form, used by team create); embed-base.html + entity-update-embed.html + entity-update-done.html (update form inside the pipeline edit drawer); partials/project-record-log.html (overview Record Log card); partials/entity-view-sections.html (read-only metadata display shared by the detail pages, model first)
+│       ├── templates/          # myproject.html + all project-*.html page templates; entity-update.html + partials/entity-update-body.html + partials/entity-form-field.html (update form); entity-create.html (create form, used by team create); embed-base.html + entity-update-embed.html + entity-update-done.html (update form inside the pipeline edit drawer); partials/project-record-log.html (overview Record Log card); partials/entity-view-sections.html (read-only metadata display shared by the detail pages, model first); partials/entity-stage-badge.html (stage badge, ADR 0037)
 │       ├── templatetags/       # entity_view_tags.py — entity_text filter (http(s) link or escaped text in the entity display)
 │       ├── tests/              # per-view test modules, see pipes/project/tests/
 │       └── views/              # MyProjectView + all Project* views (list/overview/run/model/dataset/task/team CRUD); ProjectUpdateView, ProjectRunUpdateView, ProjectTeamUpdateView, ProjectModelUpdateView, ProjectModelRunUpdateView, ProjectDatasetUpdateView, ProjectTaskUpdateView (update forms; supply template, breadcrumbs, redirects and sidebar entity to the domain's EntityUpdateBaseView); ProjectTeamCreateView (domain's EntityCreateBaseView), ProjectTeamDeleteView (POST, Admin; blocked while the team has members)
@@ -133,7 +134,8 @@ pipes/
 │   │   │   ├── AttributePanel.jsx        # Handles node + edge selection; defaults to root entity metadata when nothing selected
 │   │   │   ├── FieldsView.jsx            # Structured read-only view of the field descriptors (project / project run)
 │   │   │   ├── EditDrawer.jsx            # Right-hand drawer hosting the update page in an iframe (?embed=1)
-│   │   │   ├── panelLogic.js             # Pure panel logic (URLs, message acceptance, view model, root metadata update)
+│   │   │   ├── StageBadge.jsx            # Entity stage badge in the panel header (ADR 0037)
+│   │   │   ├── panelLogic.js             # Pure panel logic (URLs, message acceptance, view model, root metadata update, stage badge)
 │   │   │   ├── layout.js                 # ELK_OPTIONS, ARROW_MARKER, EDGE_DEFAULTS, applyElkLayout
 │   │   │   └── nodes/                    # BaseNode.jsx + per-kind node components (all 8)
 │   │   ├── project-pipeline/             # Project pipeline viewer bundle
@@ -142,7 +144,7 @@ pipes/
 │   │   └── project-run-pipeline/         # Project run pipeline viewer bundle
 │   │       ├── index.jsx                 # Exports window.initProjectRunPipelineViewer
 │   │       └── ProjectRunPipelineViewer.jsx
-│   ├── tests/                  # node --test suites for panelLogic, FieldsView, EditDrawer (npm test)
+│   ├── tests/                  # node --test suites for panelLogic, FieldsView, EditDrawer, StageBadge (npm test)
 │   ├── package.json            # @xyflow/react, React 19, Webpack 5, elkjs
 │   └── webpack.config.js       # Entry: reactflow, projectPipeline, projectRunPipeline
 │

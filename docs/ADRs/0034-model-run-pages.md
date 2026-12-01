@@ -91,6 +91,11 @@ The Actions dropdown is shown to Editors and above. It holds **Edit <model run l
 `project_model_run_update`, and, to Admins, a Danger Zone **Delete <model run label>** that opens the existing centered
 Bootstrap modal and POSTs to `project_model_run_delete`. Viewers and Contributors see no Actions menu.
 
+**Stage** (ADR 0037): the detail page title carries the model run's stage badge. A model run is In Progress until it is
+marked Complete (it records a run that happened, so it is never Planning), and the update form carries the "Mark as
+Complete" checkbox. While it is Complete every field except `description` and `notes` is locked. `ModelRunUpdatePolicy`
+has no rule.
+
 ### 4. Delete
 
 `ProjectModelRunDeleteView` requires Admin, resolves the run through the `performs` edges of a model in

@@ -8,11 +8,11 @@
 
 ## Context
 
-An entity of the project graph (ADR 0007: project, project run, model, model run, dataset, task) carries no state that
-says how far along it is. The update flow (ADR 0015, ADR 0030) therefore treats every edit alike: validators check the
-proposed metadata on its own, and the per-kind update policies compare dates with parents and children. Only `task` has
-a state, its `status` metadata field (`PENDING`, `RUNNING`, `SUCCESS`, `FAILURE`). Catalog items have a curation status
-(ADR 0029), which is a separate concept stored on `CatalogItem`.
+An entity of the project graph (ADR 0007: project, project run, model, model run, dataset, task) carries a stage that
+says how far along it is. Without one, the update flow (ADR 0015, ADR 0030) would treat every edit alike: validators
+check the proposed metadata on its own, and the per-kind update policies compare dates with parents and children. Only
+`task` has a state of its own, its `status` metadata field (`PENDING`, `RUNNING`, `SUCCESS`, `FAILURE`). Catalog items
+have a curation status (ADR 0029), which is a separate concept stored on `CatalogItem`.
 
 Each entity belongs to one project. Config intake creates new entities for every project, run and model it ingests (a
 model is keyed by run name and model name), and the create flow adds one entity under one parent, so the same model in
@@ -21,25 +21,36 @@ added by hand could give an entity a second project. A stage belongs to the enti
 every project that owns it.
 
 What may change safely depends on how far an entity has progressed. A model that has no model run can change any
-attribute. A model that has model runs cannot move its dates away from the dates those runs executed in without
-consequence. A model that is finished should not change by accident.
+attribute. A model whose tasks carry dates cannot move its own dates away from them without consequence. A model that is
+finished should not change by accident.
 
 ---
 
 ## Decision
 
 Every entity of the project graph has a **stage**: `Planning`, `In Progress` or `Complete`. The update flow reads the stage
-to decide what an edit may do.
+to decide what an edit may do. A kind outside the project graph (`team`, the `catalog_*` kinds) has no stage:
+`entity_stage` returns `None` for it and the stage-aware rules never apply to it.
 
 ### 1. Planning and In Progress are derived; only Complete is stored
 
-The stage is computed from the graph whenever it is needed, by one function in `pipes/domain/helpers/` (`entity_stage`).
+The stage is computed from the graph whenever it is needed, by `pipes/domain/helpers/stage.py`:
+
+- `entity_stage(entity)` returns `planning`, `in_progress`, `complete` or `None`.
+- `stages_for(entities)` returns the stage of many entities at once, keyed by pk, with a query count that depends on the
+  kinds present and not on the number of entities. Lists use it.
+- `stage_context(entity)` and `stage_contexts(entities)` return `stage` and `stage_label` for templates and the
+  descriptor API (both `None` when the entity has no stage).
+- `STAGE_LABELS` maps the three values to "Planning", "In Progress" and "Complete".
+
 Nothing writes Planning or In Progress, so they cannot disagree with the graph, whichever path created or deleted a
 relationship (config intake, delete views, pipeline save, cascades).
 
 Complete is a decision of a person and cannot be derived, so it is stored on `Entity` as `completed_at` (nullable
-datetime) and `completed_by` (nullable user); `completed_at` null means the entity is not marked Complete. Existing rows
-get null, so the migration is data-preserving and marks nothing.
+datetime) and `completed_by` (nullable user, `SET_NULL`); `completed_at` null means the entity is not marked Complete.
+Migration `pipes/domain/migrations/0003_entity_stage_mark.py` adds both columns and leaves every existing row null, so it
+is data-preserving and marks nothing. `set_complete(entity, user)` keeps the first mark when an entity is already marked;
+`reopen(entity)` clears both columns. Both raise `ValueError` for a task.
 
 Because an entity belongs to one project, the stage is the stage of that project's copy: marking a model Complete in
 project A does not affect the model of project B.
@@ -51,48 +62,113 @@ field list.
 
 | Kind | Complete | In Progress | Planning |
 |---|---|---|---|
-| project | marked | one of its project runs is In Progress or Complete | otherwise |
-| project run | marked | one of its models is In Progress or Complete | otherwise |
-| model | marked | it has a model run | otherwise |
+| project | marked | one of its project runs (`runs` edge) is In Progress or Complete | otherwise |
+| project run | marked | one of its models (`requires` edge) is In Progress or Complete | otherwise |
+| model | marked | it has a model run (`performs` edge) | otherwise |
 | model run | marked | not marked | never (a model run records a run that happened) |
 | dataset | marked | not marked | never (a dataset records produced data) |
-| task | `status` is `SUCCESS` | `status` is `RUNNING` or `FAILURE` | `status` is `PENDING` |
+| task | `status` is `SUCCESS` | `status` is `RUNNING` or `FAILURE` | `status` is `PENDING`, missing or unknown |
 
-A task has no stored mark: its stage follows its `status`, and reopening a task means changing its `status`. A dataset
-and a model run have no Planning stage; they are In Progress until marked Complete.
+A task has no stored mark: its stage follows the `status` of its current version (compared trimmed and upper-cased), and
+reopening a task means changing its `status`. A dataset and a model run have no Planning stage; they are In Progress until
+marked Complete.
 
 A graph being built is not progress: attaching a child entity does not move a parent out of Planning. Execution evidence
 does (a model run exists, a task runs).
 
 ### 3. Marking Complete and reopening
 
-An Editor (level 3, `user_can_update`) marks an entity Complete or reopens it from the update form, which carries a Stage
-control beside the metadata fields. The change goes through the review step like any edit: the Changes table shows the
-stage change and the Impacts table lists each descendant that is still In Progress when the entity is marked Complete
-(warnings only). Nothing cascades: marking a parent Complete never marks a child, and a child edited later does not
-reopen its parent.
+An Editor (level 3, `user_can_update`) marks an entity Complete or reopens it from the update form, which carries a
+Stage fieldset beside the metadata fields. The fieldset shows the current stage and a "Mark as Complete" checkbox
+(`mark_complete`), and a help line that names the fields that stay editable while Complete. The kinds that have it are
+project, project run, model, model run and dataset (`has_stored_mark`); a task has no checkbox and every stage input
+posted for a task is ignored.
+
+The change goes through the review step like any edit. The review carries the choice as a hidden `proposed_stage` input
+(`complete` or `open`) beside `proposed_json`, never inside the metadata. Review shows:
+
+- a `Stage` row in the Changes table (`{'field': 'Stage', 'from': <label>, 'to': <label>}`; the target of a reopen is the
+  stage the entity then derives), which also counts as a change, so a stage-only submit reaches the review;
+- one `warning` row in the Impacts table for each descendant that is In Progress when the entity is marked Complete. The
+  descendants are the hierarchy descendants only (edges `runs`, `requires`, `performs`, `produced`, `used`; `handoff`,
+  `affiliated` and `_contains` edges are not followed). The row says the descendant is unchanged by the mark.
+
+The confirm modal states "The <kind> will be marked Complete." or "The <kind> will be reopened." when the mark changes.
+
+Nothing cascades: marking a parent Complete never marks a child, and a child edited later does not reopen its parent.
+
+`apply_update(entity, proposed, user, complete=None)` takes `complete` (`True` marks, `False` reopens, `None` leaves the
+mark alone). The mark is set or cleared in the same transaction, after the metadata is saved and the post-apply hook has
+run, so a refused apply or a hook error leaves the mark unchanged. `plan_update(entity, proposed, complete=None)` adds the
+Stage row and the warning rows. `ImpactApplyAPI` calls `apply_update` without `complete`, so the pipeline API never
+changes the mark.
+
+The update form's stale-form check uses `form_fingerprint(entity)`: the plain metadata fingerprint when the entity is not
+marked Complete (and for every task), and a fingerprint that includes the mark when it is marked. A page rendered before
+another user marked or reopened the entity carries a different fingerprint and is refused ("This <kind> changed since you
+opened it. Reload and try again.").
 
 ### 4. The stage in the update flow
 
 `pipes/domain/helpers/entity_update.py` is the only enforcement point, so the update form, `ImpactApplyAPI` and the
-pipeline drawer behave alike. The analyzer passes the stage to the kind's policy (`ImpactAnalyzer` computes it once).
+pipeline drawer behave alike. `plan_changes` reads the stage once (`entity_stage`, `Planning` for a kind with none), hands
+it to `ImpactAnalyzer(entity, changes, stage=...)`, and the analyzer sets it on the kind's policy (`policy.stage`).
 
-- **Planning:** no stage-based impact rows. Edits apply freely.
-- **In Progress:** the kind policies compare changed fields with the facts below the entity (for example a model's
-  `scheduled_start` and `scheduled_end` against the dates of its model runs). A row is a `warning` unless the policy
-  states a `conflict`.
-- **Complete:** every change to a field outside the kind's *editable-when-complete* list returns a `conflict` row
-  ("<field> cannot change while the <kind> is Complete. Reopen it first."), so `can_apply` is false. The list is
-  `description`, `display_name`, `notes` where the schema has them, plus `status` for a task (the reopen path). A submit
-  that changes only the stage is always allowed. The stage is evaluated before the submit's own stage change, so
-  reopening and editing other fields are two applies.
+- **Planning:** no stage-based policy rows. Edits apply freely.
+- **In Progress:** the kind policies run their rules. Each rule fires only when the field it watches changed and only
+  while the changed entity is In Progress, so a project or project run that has no model run (and is therefore Planning)
+  shows no date warnings. A row is a `warning`. The rules:
+  - project: `scheduled_start`/`scheduled_end` against the dates of the descendants that carry dates;
+  - project run: its dates against the parent project's dates and against its descendants' dates;
+  - model: its dates against the descendants that carry dates (tasks; a model run has no dates) and against its
+    ancestors' dates, and a rename warns the project run whose `topology` names the old model;
+  - model run: no rule;
+  - dataset: a rename warns each task of the same model run that lists the old name in `input_datasets` or
+    `output_datasets` (one row per task per model-run ancestor; tasks of other model runs are not covered);
+  - task: each dataset name newly listed in `input_datasets` or `output_datasets` that is not a dataset produced by the
+    task's model run warns.
 
-This is the first use of `conflict` by a policy.
+  The date comparison is shared by the three date policies in `pipes/family/common/date_range.py`.
+- **Complete:** every changed field outside the kind's *editable-when-complete* list (`COMPLETE_EDITABLE` in
+  `stage.py`) returns a `conflict` row ("<field> cannot change while the <kind> is Complete. Reopen it first."), so
+  `can_apply` is false and the Apply button is disabled. The list per kind:
+
+  | Kind | Editable while Complete |
+  |---|---|
+  | project, project run | `description` |
+  | model, dataset | `description`, `display_name` |
+  | model run | `description`, `notes` |
+  | task | `description`, `notes`, `status` |
+
+  A submit that changes only the stage is allowed. The lock reads the stored stage before the submit's own stage change,
+  so reopening an entity and editing its locked fields is two applies. The lock input is the union of the keys of the
+  stored and the proposed metadata (`lock_changes`): a stored key that the proposal omits is dropped by `apply_update`
+  and so counts as a change.
+
+The `conflict` rows come from the Complete lock in `plan_changes` (`complete_lock_rows`), not from a policy.
+
+`ImpactAnalyzeAPI` calls `plan_changes` with `proposed_changes` as a patch: an omitted key means unchanged, so its
+preview can differ from `ImpactApplyAPI`, which receives the full metadata and treats an omitted key as removed.
+`PipelineMetadataAPI` answers 409 for a Complete entity without saving.
 
 ### 5. Display
 
-The detail page of each kind and the pipeline panel show the stage as a badge (Planning grey, In Progress blue,
-Complete green), from the same function. The project and run lists may show it too.
+The stage is shown as a badge (`partials/entity-stage-badge.html`) in the title of the project overview, the project run
+page and the model, model run, dataset and task detail pages, and as a Stage column in the project, project run, model,
+dataset and task lists (each list calls `stage_contexts` once per page). Colours come from
+`.entity-stage-badge[data-stage]` in `pipes/home/static/css/base.css`: Planning grey `#626D72`, In Progress blue
+`#0079C2`, Complete green `#7DA544`.
+
+`EntityFieldsAPI` returns `stage` and `stage_label` beside `can_edit` (ADR 0031). The pipeline panel header shows them as
+a badge (`StageBadge.jsx`, `stageBadge` in `panelLogic.js`). The project run page header badge is read again from
+`EntityFieldsAPI` on every `pipes:entity-updated` event, because a model's update can change the run's stage.
+
+### 6. Known limits
+
+- Config intake can still add children under a Complete entity; it only creates entities and never updates one.
+- Two concurrent marks of the same entity may record either user and time (`set_complete` does not lock the row).
+- After an applied update, the panel badge of an ancestor node (whose stage the update changed) refreshes when that node is
+  selected again.
 
 ---
 
@@ -116,20 +192,17 @@ Complete green), from the same function. The project and run lists may show it t
 ## Consequences
 
 - One migration on `Entity` (`completed_at`, `completed_by`), data-preserving.
-- Policies gain a stage input. `DatasetUpdatePolicy`, `ModelRunUpdatePolicy` and `TaskUpdatePolicy` stop being empty
-  where they get rules; the date policies that warn on every edit (ADR 0015) are refined to fire only when a date
-  changed.
-- Config intake that updates an existing entity and `PipelineMetadataAPI` (unvalidated, unused by the UI) must not bypass
-  the Complete lock. Whether they go through `apply_update` is decided in the implementation plan.
-- `entity_stage` queries the graph; list pages need a set-based variant (one query per kind) so a list does not issue a
-  query per row.
+- Policies carry a `stage` input (`BaseUpdatePolicy.stage`, `in_progress`). `DatasetUpdatePolicy` and `TaskUpdatePolicy`
+  carry rules; `ModelRunUpdatePolicy` has none. The date rules fire only when a date changed.
+- `entity_stage` queries the graph; `stages_for` is the set-based variant for lists, so a list does not issue a query
+  per row.
 
 ## Settled details
 
 1. Storage is `Entity.completed_at` and `Entity.completed_by`, not a single stage column, so the mark records who and when.
 2. A task with `status` `FAILURE` is In Progress: it has run and may be run again.
-3. The editable-when-complete list is `description`, `display_name` and `notes` for the kinds whose schema has them, plus
-   `status` for a task.
+3. The editable-when-complete list is `description` for project and project run, `description` and `display_name` for
+   model and dataset, `description` and `notes` for model run, and `description`, `notes` and `status` for task.
 4. The Stage control is a "Mark as Complete" checkbox on the update form (project, project run, model, model run and
    dataset). A task has no checkbox: its stage follows its `status` field. The stage change travels beside the metadata in
    the review step, never inside it.
@@ -143,3 +216,5 @@ Complete green), from the same function. The project and run lists may show it t
 - ADR 0015 — Entity attribute update with impact plan
 - ADR 0029 — Catalog item status (a separate concept)
 - ADR 0030 — Entity update flow
+- ADR 0031 — Pipeline panel and embedded update
+- ADR 0033, 0034, 0035, 0036 — Model, model run, dataset and task pages

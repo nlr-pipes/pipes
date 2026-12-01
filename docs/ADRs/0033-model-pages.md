@@ -179,6 +179,12 @@ and, to Admins, a Danger Zone **Delete <model label>** that opens the existing c
 removes the model, its downstream entities and their relationships in one transaction, and redirects to the models list.
 Viewers and Contributors see no Actions menu.
 
+**Stage** (ADR 0037): the detail page title carries the model's stage badge (`stage_context`), Planning until the model
+has a model run and In Progress from then on, and the model list has a Stage column. The update form carries the "Mark as
+Complete" checkbox. While the model is Complete every field except `description` and `display_name` is locked (a changed
+locked field gives a `conflict` row and disables Apply); reopening and editing a locked field are two applies. The date
+and rename rules of `ModelUpdatePolicy` fire only while the model is In Progress.
+
 ### 8. No create form
 
 There is no "New model" page. Models arrive through config intake ("From Config" on the run pages) because a model is

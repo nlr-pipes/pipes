@@ -54,7 +54,7 @@ ADR 0030 because the drawer hosts the same page.
 `pipes/domain/urls.py`; session or API-key authentication like the other APIs) returns:
 
 ```
-{entity_id, kind, kind_label, name, can_edit, fields}
+{entity_id, kind, kind_label, name, can_edit, stage, stage_label, fields}
 ```
 
 `fields` is the serialised `build_entity_form_fields` tree for the entity's current metadata. Each field is a dict
@@ -74,7 +74,9 @@ The endpoint checks, in this order:
 4. `user_can_update(user, entity, min_level=1)` is false: 403. Level 1 is a Viewer on the entity or on any owning
    project, or a superuser.
 
-`can_edit` is `user_can_update(user, entity, min_level=3)`.
+`can_edit` is `user_can_update(user, entity, min_level=3)`. `stage` (`planning`, `in_progress` or `complete`) and
+`stage_label` ("Planning", "In Progress", "Complete") come from `stage_context(entity)` (ADR 0037) and are `null` for a
+kind that has no stage (a team).
 
 ### 2. Panel view mode
 
@@ -100,6 +102,12 @@ descriptors:
   are objects or arrays); a `group` is one nested object, so its section (for example Owner) has no badge. Sections
   are expanded by default except those with more than 5 rows;
 - order is scalars first, then schema order.
+
+The panel header shows the entity's stage as a badge beside its name (`StageBadge.jsx`; `stageBadge` in `panelLogic.js`
+maps `stage` to the text and colours Planning grey `#626D72`, In Progress blue `#0079C2` and Complete green `#7DA544`,
+the same colours as the server-rendered badge, and returns nothing for a missing or unknown stage). The badge comes from
+the fetched descriptors, so it is absent while they load for the first time and after a fetch error, and it follows
+`refreshTick` after an applied update.
 
 While the descriptors load for the first time, and on a fetch error, the panel shows the metadata view of
 `ReadOnlyFields`. A refetch for the same entity keeps the previous descriptors on screen. Nodes of a kind without an
@@ -141,7 +149,9 @@ with its `_entity_pk`) in React state, and sets it when `entityPk` matches the r
 root node and its header update in place; and `handleNodeDataUpdated` runs with the entity pk, so the canvas node
 whose id is `String(entityPk)` and the panel's selected node show the new metadata. The viewer also dispatches a
 `pipes:entity-updated` window event (`detail: {entityPk, metadata}`); the run page listens for it and rewrites the
-server-rendered run title, description and delete-confirmation name as text. The panel bumps `refreshTick` on every
+server-rendered run title, description and delete-confirmation name as text. On every such event it also reads the run's
+descriptors again (`api_entity_fields` of the run) and sets the header stage badge's `data-stage` and text, because an
+update to a model below the run can change the run's stage. The panel bumps `refreshTick` on every
 drawer close (an `applied` message, ×, backdrop, Esc and `cancel` alike), so an Apply that was in flight when the
 drawer was dismissed still shows. Closing the drawer by any means discards unapplied edits without a prompt.
 
