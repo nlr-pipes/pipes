@@ -38,7 +38,7 @@ class AssistantTermsView(TemplateView):
 
 
 class PublicationDisclaimerView(TemplateView):
-    template_name = "publication-disclaimer.html"
+    template_name = "publication-disclaimers.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

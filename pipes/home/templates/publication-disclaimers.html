@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}
+  Publication Disclaimers | PIPES
+{% endblock title %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/home.css' %}" />
+  <style>
+    /* Numbered representations; the numbers come from a CSS counter, so the text itself is unchanged.
+       Nothing here may be wider than its column: the text cell can shrink (min-width: 0) and wraps long words. */
+    .disclaimer-card { max-width: 100%; border-color: #0079c2; }
+    .disclaimer-list, .disclaimer-list * { box-sizing: border-box; }
+    .disclaimer-list { list-style: none; counter-reset: disclaimer; padding-left: 0; margin-bottom: 0; }
+    .disclaimer-list > li {
+      counter-increment: disclaimer;
+      display: flex;
+      gap: 1rem;
+      align-items: flex-start;
+      padding: 1.1rem 1.25rem;
+      border-bottom: 1px solid #dee2e6;
+      line-height: 1.6;
+    }
+    .disclaimer-list > li:last-child { border-bottom: 0; }
+    .disclaimer-list > li > span {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .disclaimer-list > li::before {
+      content: counter(disclaimer);
+      flex: 0 0 2rem;
+      width: 2rem;
+      height: 2rem;
+      line-height: 2rem;
+      text-align: center;
+      font-weight: 600;
+      color: #fff;
+      background-color: #0079c2;
+    }
+    .disclaimer-heading, .disclaimer-lead { overflow-wrap: anywhere; }
+  </style>
+{% endblock extra_styles %}
+
+{% block content %}
+  <div class="container my-4">
+    <div class="row">
+      <div class="col-lg-10 offset-lg-1">
+        <h2 class="disclaimer-heading mb-4 pb-2 border-bottom border-2" style="border-color: #0079c2 !important;">PIPES Publication Disclaimers</h2>
+
+        <div class="pipes-intro-box mb-4">
+          <p class="disclaimer-lead mb-0 fw-semibold">
+            By uploading User Data, you represent and warrant:
+          </p>
+        </div>
+
+        <div class="card disclaimer-card shadow-sm">
+          <ol class="disclaimer-list">
+            <li><span>you have all necessary rights, permissions, and consents necessary to share the User Data;</span></li>
+            <li><span>you have screened the User Data and verified it does not contain Controlled Unclassified Information (&ldquo;CUI&rdquo;) as defined under 32 C.F.R. Part 2002 et seq., personally identifiable information (&ldquo;PII&rdquo;), export controlled data, or restricted commercial data sets; and</span></li>
+            <li><span>you grant us a non-exclusive, royalty-free, worldwide license to host, display, and distribute Public User Data within the Platform under your designated visibility level (i.e., Private or Public).</span></li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock content %}

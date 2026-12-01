@@ -7,5 +7,5 @@ urlpatterns = [
     path('', HomeView.as_view(), name='home'),
     path('platform-terms/', PlatformTermsView.as_view(), name='platform_terms'),
     path('assistant-terms/', AssistantTermsView.as_view(), name='assistant_terms'),
-    path('publication-disclaimer/', PublicationDisclaimerView.as_view(), name='publication_disclaimer'),
+    path('publication-disclaimers/', PublicationDisclaimerView.as_view(), name='publication_disclaimers'),
 ]
