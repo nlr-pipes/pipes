@@ -6,6 +6,7 @@ from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.domain.helpers.entity_view import entity_view_context
+from pipes.domain.helpers.stage import stage_context
 from pipes.domain.models import Entity, EntityRelationship
 from pipes.domain.utils import downstream
 
@@ -61,6 +62,7 @@ class ProjectTaskDetailView(LoginRequiredMixin, View):
             'task_entity': task,
             'task_meta': task_meta,
             'entity_view': entity_view_context(task),
+            **stage_context(task),
             'ds_entity': dataset,
             'model_run_entity': model_run,
             'model_entity': model,

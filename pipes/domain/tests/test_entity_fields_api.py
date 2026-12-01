@@ -7,6 +7,8 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.access.models import AccessRole, UserResourceBinding
+from django.utils import timezone
+
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
 from pipes.family.models import Family
 
@@ -76,7 +78,7 @@ class EntityFieldsAPITest(TestCase):
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(
-            set(data), {'entity_id', 'kind', 'kind_label', 'name', 'can_edit', 'fields'}
+            set(data), {'entity_id', 'kind', 'kind_label', 'name', 'can_edit', 'stage', 'stage_label', 'fields'}
         )
         self.assertEqual(data['entity_id'], self.project.pk)
         self.assertEqual(data['kind'], 'project')
@@ -337,3 +339,51 @@ class EntityFieldsAPITest(TestCase):
         self.assertEqual(description['value'], payload)
         self.assertEqual(description['display'], payload)
         self.assertEqual(resp['Content-Type'], 'application/json')
+
+
+class EntityFieldsAPIStageTest(TestCase):
+    """`stage` and `stage_label` come from the same function as the detail pages (ADR 0037 §5)."""
+
+    def setUp(self):
+        EntityFieldsAPITest.setUp(self)
+
+    def url(self, pk):
+        return reverse('api_entity_fields', args=[pk])
+
+    def stage_of(self, entity):
+        self.client.login(username='v', password='pass')
+        data = self.client.get(self.url(entity.pk)).json()
+        return data['stage'], data['stage_label']
+
+    def mark(self, entity):
+        entity.completed_at = timezone.now()
+        entity.save(update_fields=['completed_at'])
+
+    def test_planning(self):
+        self.assertEqual(self.stage_of(self.run), ('planning', 'Planning'))
+
+    def test_in_progress(self):
+        model = make_entity('model', 'M', {'name': 'M'})
+        EntityRelationship.objects.create(source=self.run, target=model, label='requires')
+        model_run = make_entity('model_run', 'MR', {'name': 'MR'})
+        EntityRelationship.objects.create(source=model, target=model_run, label='performs')
+        self.assertEqual(self.stage_of(model), ('in_progress', 'In Progress'))
+        self.assertEqual(self.stage_of(self.run), ('in_progress', 'In Progress'))
+        self.assertEqual(self.stage_of(self.project), ('in_progress', 'In Progress'))
+
+    def test_complete(self):
+        self.mark(self.run)
+        self.assertEqual(self.stage_of(self.run), ('complete', 'Complete'))
+
+    def test_task_follows_status(self):
+        task = make_entity('task', 'T', {'name': 'T', 'status': 'RUNNING'})
+        EntityRelationship.objects.create(source=self.project, target=task, label='used')
+        self.assertEqual(self.stage_of(task), ('in_progress', 'In Progress'))
+        done = make_entity('task', 'T2', {'name': 'T2', 'status': 'SUCCESS'})
+        EntityRelationship.objects.create(source=self.project, target=done, label='used')
+        self.assertEqual(self.stage_of(done), ('complete', 'Complete'))
+
+    def test_team_has_no_stage(self):
+        team = make_entity('team', 'Alpha', {'name': 'Alpha', 'description': '', 'members': []})
+        EntityRelationship.objects.create(source=self.project, target=team, label='_contains')
+        self.assertEqual(self.stage_of(team), (None, None))

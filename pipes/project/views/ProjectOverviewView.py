@@ -7,6 +7,7 @@ from django.views import View
 
 from pipes.access.utils import collaborators_context, user_has_role_on_object
 from pipes.config.models import ConfigRecord
+from pipes.domain.helpers.stage import stage_context
 from pipes.domain.models import Entity, EntityVersion
 from pipes.domain.utils import downstream
 from pipes.family.models import FamilyKind
@@ -24,6 +25,7 @@ class ProjectOverviewView(LoginRequiredMixin, View):
             add_url_name='entity_access_group_add',
             revoke_url_name='entity_access_group_revoke',
         ))
+        ctx.update(stage_context(entity))
         ctx['kind'] = entity.kind
         ctx['family'] = entity.family
         ctx['list_url'] = reverse('project_list')

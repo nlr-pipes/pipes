@@ -28,7 +28,7 @@
 
   <div class="d-flex justify-content-between align-items-start mb-4">
     <div>
-      <h4 class="mb-1 fw-semibold">{{ kind_labels_singular.model|default:"Model" }}: {{ model_meta.name }}</h4>
+      <h4 class="mb-1 fw-semibold">{{ kind_labels_singular.model|default:"Model" }}: {{ model_meta.name }}{% include "partials/entity-stage-badge.html" %}</h4>
     </div>
     <div class="d-flex gap-2">
       {% if is_contributor %}

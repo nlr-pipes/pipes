@@ -5,6 +5,7 @@ from django.views.generic import TemplateView
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.diagram.models import DiagramRecord
+from pipes.domain.helpers.stage import stage_context
 from pipes.domain.models import Entity, EntityVersion
 from pipes.domain.utils import downstream
 from django.db.models import Prefetch
@@ -53,6 +54,7 @@ class ProjectRunDetailView(LoginRequiredMixin, TemplateView):
 
         context['entity'] = project
         context['run_entity'] = run
+        context.update(stage_context(run))
         context['diagram'] = diagram
         context['downstream_by_kind'] = downstream_by_kind
         context['is_contributor'] = self.request.user.is_superuser or user_has_role_on_object(self.request.user, project, min_level=2)

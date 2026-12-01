@@ -34,6 +34,7 @@
         {% else %}
           <span class="badge ms-1" style="background-color:#626D72; font-size:0.65rem; vertical-align:middle;">Private</span>
         {% endif %}
+        {% include "partials/entity-stage-badge.html" %}
       </h4>
       {% if entity.current_version.metadata.title %}
         <p class="text-muted small mb-0">{{ entity.current_version.metadata.title }}</p>

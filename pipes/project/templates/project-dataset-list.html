@@ -34,19 +34,21 @@
   <div class="table-responsive">
     <table class="table k-table" style="table-layout:fixed;width:100%;">
       <colgroup>
+        <col style="width:8%">
+        <col style="width:15%">
         <col style="width:9%">
-        <col style="width:16%">
-        <col style="width:10%">
-        <col style="width:10%">
-        <col style="width:14%">
-        <col style="width:14%">
-        <col style="width:14%">
+        <col style="width:8%">
+        <col style="width:9%">
         <col style="width:13%">
+        <col style="width:13%">
+        <col style="width:13%">
+        <col style="width:12%">
       </colgroup>
       <thead>
         <tr>
           <th scope="col">Kind</th>
           <th scope="col">Name</th>
+          <th scope="col">Stage</th>
           <th scope="col">Version</th>
           <th scope="col">Format</th>
           <th scope="col">{{ kind_labels_singular.project_run|default:"Project Run" }}</th>
@@ -66,6 +68,7 @@
             {{ ds.name }}
             {% endif %}
           </td>
+          <td class="small">{% include "partials/entity-stage-badge.html" with stage=ds.stage stage_label=ds.stage_label compact=True %}</td>
           <td class="text-muted small">{{ ds.version|default:"—" }}</td>
           <td class="text-muted small text-truncate">{{ ds.data_format|default:"—" }}</td>
           <td class="text-truncate">

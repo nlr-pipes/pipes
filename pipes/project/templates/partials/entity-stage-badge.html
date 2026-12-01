@@ -1,0 +1,2 @@
+{% comment %}Stage badge (ADR 0037). Needs `stage` (planning, in_progress, complete) and `stage_label`; `compact` drops the left margin (list cells). Renders nothing when there is no stage.{% endcomment %}
+{% if stage %}<span class="badge entity-stage-badge{% if not compact %} ms-2{% endif %}" data-stage="{{ stage }}" style="background-color:{% if stage == 'complete' %}#7DA544{% elif stage == 'in_progress' %}#0079C2{% else %}#626D72{% endif %}; font-size:0.65rem; vertical-align:middle;">{{ stage_label }}</span>{% endif %}

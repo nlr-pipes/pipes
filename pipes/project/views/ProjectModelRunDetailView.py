@@ -6,6 +6,7 @@ from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.domain.helpers.entity_view import entity_view_context
+from pipes.domain.helpers.stage import stage_context
 from django.db.models import Prefetch
 from pipes.domain.models import Entity, EntityVersion, EntityRelationship
 from pipes.domain.utils import downstream
@@ -70,6 +71,7 @@ class ProjectModelRunDetailView(LoginRequiredMixin, View):
             'run_entity': run,
             'run_meta': run_meta,
             'entity_view': entity_view_context(run),
+            **stage_context(run),
             'datasets': datasets,
             'list_url': reverse('project_list'),
             'family': project.family,

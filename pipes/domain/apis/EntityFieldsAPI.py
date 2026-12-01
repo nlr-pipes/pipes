@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 from pipes.accounts.auth import APIKeyAuthentication
 from pipes.domain.helpers.entity_form import build_entity_form_fields, fields_to_dicts
 from pipes.domain.helpers.entity_update import schema_class_for, supports_update, user_can_update
+from pipes.domain.helpers.stage import stage_context
 from pipes.domain.models import Entity
 from pipes.family.utils import get_kind_label
 
@@ -38,5 +39,6 @@ class EntityFieldsAPI(APIView):
             'kind_label': get_kind_label(entity.family, entity.kind),
             'name': metadata.get('name') or entity.name,
             'can_edit': user_can_update(request.user, entity, min_level=3),
+            **stage_context(entity),
             'fields': fields_to_dicts(fields),
         })

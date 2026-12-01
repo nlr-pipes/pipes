@@ -153,6 +153,22 @@ def entity_stage(entity: Entity) -> Optional[str]:
     return stages_for([entity]).get(entity.pk)
 
 
+def stage_context(entity: Entity) -> dict:
+    """Template context for one entity's stage badge: `stage` and `stage_label` (both None when it has none)."""
+    stage = entity_stage(entity)
+    return {'stage': stage, 'stage_label': STAGE_LABELS.get(stage)}
+
+
+def stage_contexts(entities: Iterable[Entity]) -> dict:
+    """`stage_context` for many entities at once, keyed by pk, from one `stages_for` call (list pages)."""
+    entities = list(entities)
+    stages = stages_for(entities)
+    return {
+        e.pk: {'stage': stages.get(e.pk), 'stage_label': STAGE_LABELS.get(stages.get(e.pk))}
+        for e in entities
+    }
+
+
 def hierarchy_descendants(entity: Entity) -> list:
     """Entities below `entity` through the hierarchy edges only, ordered by pk.
 

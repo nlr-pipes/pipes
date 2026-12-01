@@ -61,17 +61,19 @@
   <div class="table-responsive">
     <table class="table k-table" style="table-layout:fixed;width:100%;">
       <colgroup>
+        <col style="width:9%">
+        <col style="width:16%">
         <col style="width:10%">
-        <col style="width:18%">
-        <col style="width:30%">
+        <col style="width:25%">
         <col style="width:10%">
         <col style="width:22%">
-        <col style="width:10%">
+        <col style="width:8%">
       </colgroup>
       <thead>
         <tr>
           <th scope="col">Kind</th>
           <th scope="col">Name</th>
+          <th scope="col">Stage</th>
           <th scope="col">Description</th>
           <th scope="col" class="text-center">#Models</th>
           <th scope="col">Schedule</th>
@@ -85,6 +87,7 @@
           <td class="fw-medium text-truncate">
             <a href="{% url 'project_run_detail' entity.pk run.entity.pk %}">{{ run.meta.name|default:run.entity.name }}</a>
           </td>
+          <td class="small">{% include "partials/entity-stage-badge.html" with stage=run.stage stage_label=run.stage_label compact=True %}</td>
           <td class="text-muted text-truncate">{{ run.meta.description|default:"—" }}</td>
           <td class="text-center">{{ run.model_count }}</td>
           <td class="text-muted">{{ run.meta.scheduled_start|slice:":10"|default:"—" }} – {{ run.meta.scheduled_end|slice:":10"|default:"—" }}</td>
