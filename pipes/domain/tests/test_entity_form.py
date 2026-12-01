@@ -1,4 +1,5 @@
 import copy
+import json
 
 from django.http import QueryDict
 from django.test import SimpleTestCase
@@ -9,6 +10,8 @@ from pipes.family.contrib.default.schemas.project_run import ProjectRunSchema
 from pipes.domain.helpers.entity_form import (
     ROW_INDEX_PLACEHOLDER,
     build_entity_form_fields,
+    field_to_dict,
+    fields_to_dicts,
     read_entity_form_submission,
 )
 from pipes.domain.tests.form_helpers import post_from_fields
@@ -613,3 +616,82 @@ class EntityFormProjectRunTests(SimpleTestCase):
         meta = {'name': 'R', 'scheduled_start': '2026-01-01', 'scheduled_end': '2026-02-01'}
         post = post_from_fields(build_entity_form_fields(meta, ProjectRunSchema))
         self.assertEqual(read_entity_form_submission(meta, ProjectRunSchema, post), meta)
+
+
+class FieldToDictTests(SimpleTestCase):
+    KEYS = {'name', 'label', 'widget', 'value', 'display', 'required', 'help', 'children', 'rows'}
+
+    def run_meta(self):
+        return {
+            'name': 'Run',
+            'description': 'd',
+            'assumptions': ['a1', 'a2'],
+            'requirements': {'load_growth': 0.02},
+            'scheduled_start': '2026-03-01',
+            'scheduled_end': '2026-12-01',
+            'topology': [
+                {
+                    'from_model': 'A',
+                    'to_model': 'B',
+                    'handoffs': [
+                        {'description': 'h1', 'scheduled_end': '2026-06-01'},
+                        {'description': 'h2', 'scheduled_end': '2026-07-01', 'notes': 'n'},
+                    ],
+                }
+            ],
+        }
+
+    def descriptors(self):
+        return fields_to_dicts(build_entity_form_fields(self.run_meta(), ProjectRunSchema))
+
+    def walk(self, items):
+        for item in items:
+            yield item
+            yield from self.walk(item['children'])
+            for row in item['rows']:
+                yield from self.walk(row)
+
+    def test_every_descriptor_has_exactly_the_documented_keys(self):
+        for item in self.walk(self.descriptors()):
+            self.assertEqual(set(item), self.KEYS)
+
+    def test_is_json_serialisable(self):
+        json.dumps(self.descriptors())
+
+    def test_no_underscore_entries(self):
+        self.assertFalse([i for i in self.walk(self.descriptors()) if i['name'].startswith('_')])
+
+    def test_missing_optional_value_is_none_not_sentinel(self):
+        meta = self.run_meta()
+        del meta['description']
+        item = by_name_dict(fields_to_dicts(build_entity_form_fields(meta, ProjectRunSchema)))
+        self.assertIsNone(item['description']['value'])
+        for entry in self.walk(self.descriptors()):
+            json.dumps(entry['value'])
+
+    def test_rows_nesting_is_preserved(self):
+        item = by_name_dict(self.descriptors())
+        topology = item['topology']
+        self.assertEqual(topology['widget'], 'rows')
+        self.assertEqual(len(topology['rows']), 1)
+        row = by_name_dict(topology['rows'][0])
+        self.assertEqual(row['from_model']['value'], 'A')
+        self.assertEqual(row['handoffs']['widget'], 'rows')
+        self.assertEqual(len(row['handoffs']['rows']), 2)
+        self.assertEqual(by_name_dict(row['handoffs']['rows'][1])['notes']['value'], 'n')
+        self.assertTrue(topology['children'])  # blank template row
+
+    def test_requirements_dict_and_assumptions_list(self):
+        item = by_name_dict(self.descriptors())
+        self.assertEqual(item['requirements']['widget'], 'dict')
+        self.assertEqual(item['requirements']['value'], {'load_growth': 0.02})
+        self.assertEqual(item['assumptions']['widget'], 'list')
+        self.assertEqual(item['assumptions']['value'], ['a1', 'a2'])
+
+    def test_field_to_dict_single(self):
+        field = build_entity_form_fields({'name': 'X'}, ProjectRunSchema)[0]
+        self.assertEqual(set(field_to_dict(field)), self.KEYS)
+
+
+def by_name_dict(items):
+    return {i['name']: i for i in items}

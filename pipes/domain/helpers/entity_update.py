@@ -28,6 +28,8 @@ __all__ = [
     'user_can_update',
     'resolve_validator',
     'schema_class_for',
+    'strip_ui_keys',
+    'supports_update',
     'validate_metadata',
     'changed_keys',
     'plan_changes',
@@ -89,6 +91,22 @@ def resolve_validator(entity) -> type[BaseValidator] | None:
     return VALIDATOR_MAP.get(entity.kind)
 
 
+def supports_update(entity) -> bool:
+    """True when the entity's kind has a full per-kind validator and so can be edited."""
+    return resolve_validator(entity) is not None
+
+
+def strip_ui_keys(metadata: dict) -> dict:
+    """A copy of ``metadata`` without top-level keys that start with ``_``.
+
+    Those keys are UI-only (e.g. ``_entity_pk``, ``_kind_label`` posted by the pipeline
+    panel) and are never validated, compared, planned or stored. Nested keys are untouched.
+    """
+    if not isinstance(metadata, dict):
+        return {}
+    return {k: v for k, v in metadata.items() if not (isinstance(k, str) and k.startswith('_'))}
+
+
 def _legacy_schema_class(entity) -> type[BaseModel] | None:
     """Find the family's `<Kind>Schema` class, e.g. ModelSchema; None if the family has no module."""
     try:
@@ -148,11 +166,11 @@ def changed_keys(entity, proposed: dict) -> dict:
 
 
 def plan_changes(entity, changes: dict) -> ImpactPlan:
-    return ImpactAnalyzer(entity, changes).analyze()
+    return ImpactAnalyzer(entity, strip_ui_keys(changes)).analyze()
 
 
 def plan_update(entity, proposed: dict) -> ImpactPlan:
-    return plan_changes(entity, changed_keys(entity, proposed))
+    return plan_changes(entity, changed_keys(entity, strip_ui_keys(proposed)))
 
 
 def apply_update(entity, proposed: dict, user=None) -> ApplyResult:
@@ -165,6 +183,7 @@ def apply_update(entity, proposed: dict, user=None) -> ApplyResult:
     if version is None:
         return ApplyResult(ok=False, plan=None, errors=[], reason='no_version')
 
+    proposed = strip_ui_keys(proposed)
     plan = plan_update(entity, proposed)
     if not plan.can_apply:
         return ApplyResult(ok=False, plan=plan, errors=[], reason='conflict')

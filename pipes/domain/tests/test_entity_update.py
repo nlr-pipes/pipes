@@ -19,8 +19,11 @@ from pipes.domain.helpers.entity_update import (
     metadata_fingerprint,
     owning_project,
     owning_projects,
+    plan_changes,
     plan_update,
     resolve_validator,
+    strip_ui_keys,
+    supports_update,
     user_can_update,
     validate_metadata,
     VALIDATOR_MAP,
@@ -455,3 +458,56 @@ class MultiProjectAccessTest(TestCase):
         bind(self.user, self.older, 3)
         self.assertTrue(user_can_update(self.user, self.older))
         self.assertFalse(user_can_update(self.user, self.newer))
+
+
+class UiKeysTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+
+    def test_strip_ui_keys_drops_top_level_underscore_keys_only(self):
+        self.assertEqual(
+            strip_ui_keys({'a': 1, '_x': 2, 'n': {'_y': 3}}), {'a': 1, 'n': {'_y': 3}}
+        )
+
+    def test_strip_ui_keys_non_dict_returns_empty(self):
+        self.assertEqual(strip_ui_keys(None), {})
+        self.assertEqual(strip_ui_keys([1]), {})
+
+    def test_strip_ui_keys_returns_a_copy(self):
+        original = {'a': 1, '_x': 2}
+        strip_ui_keys(original)
+        self.assertEqual(original, {'a': 1, '_x': 2})
+
+    def test_apply_update_does_not_store_ui_keys(self):
+        project = make_project()
+        result = apply_update(
+            project, valid_project_meta(description='new', _entity_pk=5, _kind_label='x')
+        )
+        self.assertTrue(result.ok, result.errors)
+        stored = stored_metadata(project)
+        self.assertEqual(stored['description'], 'new')
+        self.assertNotIn('_entity_pk', stored)
+        self.assertNotIn('_kind_label', stored)
+
+    def test_a_stored_ui_key_is_removed_on_the_next_apply(self):
+        project = make_project(meta=valid_project_meta(_entity_pk=5))
+        result = apply_update(project, valid_project_meta(description='new'))
+        self.assertTrue(result.ok, result.errors)
+        self.assertNotIn('_entity_pk', stored_metadata(project))
+        self.assertNotIn('_entity_pk', [c.get('field') for c in result.plan.change_summary])
+        self.assertNotIn('_entity_pk', str(result.plan.change_summary))
+
+    def test_plan_update_ignores_underscore_only_difference(self):
+        project = make_project()
+        plan = plan_update(project, valid_project_meta(_entity_pk=5))
+        self.assertEqual(plan.change_summary, [])
+
+    def test_plan_changes_ignores_underscore_keys(self):
+        project = make_project()
+        plan = plan_changes(project, {'_entity_pk': 5, '_kind_label': 'x'})
+        self.assertEqual(plan.change_summary, [])
+
+    def test_supports_update(self):
+        self.assertTrue(supports_update(make_project()))
+        self.assertTrue(supports_update(make_run()))
+        self.assertFalse(supports_update(make_entity(kind='model', meta={'name': 'M'})))

@@ -48,6 +48,25 @@ class FormField:
     rows: list[list['FormField']] = field(default_factory=list)
 
 
+def field_to_dict(f: FormField) -> dict:
+    """A JSON-serialisable descriptor of ``f``; the missing-value sentinel becomes ``None``."""
+    return {
+        'name': f.name,
+        'label': f.label,
+        'widget': f.widget,
+        'value': None if f.value is _MISSING else f.value,
+        'display': f.display,
+        'required': f.required,
+        'help': f.help,
+        'children': [field_to_dict(child) for child in f.children],
+        'rows': [[field_to_dict(cell) for cell in row] for row in f.rows],
+    }
+
+
+def fields_to_dicts(fields: list[FormField]) -> list[dict]:
+    return [field_to_dict(f) for f in fields]
+
+
 def _unwrap_optional(annotation):
     """Return ``(inner_annotation, is_optional)``; a multi-member union is returned as is."""
     origin = typing.get_origin(annotation)

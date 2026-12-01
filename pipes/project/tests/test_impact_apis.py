@@ -61,6 +61,15 @@ class ImpactAnalyzeAPITest(TestCase):
         self.assertTrue(data['can_apply'])
         self.assertEqual(data['impacts'], [])
 
+    def test_underscore_only_changes_yield_an_empty_summary(self):
+        resp = self.client.post(
+            reverse('api_pipeline_impact', args=[self.project.pk]),
+            data=json.dumps({'proposed_changes': {'_entity_pk': 5, '_kind_label': 'x'}}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['change_summary'], [])
+
     def test_returns_403_for_viewer(self):
         viewer = User.objects.create_user(username='v', password='pass', email='v@x.com')
         role, _ = AccessRole.objects.get_or_create(name='Viewer', defaults={'level': 1})
@@ -168,6 +177,22 @@ class ImpactApplyAPITest(TestCase):
         self.assertEqual(
             EntityVersion.objects.get(entity=self.project, is_current=True).updated_by, self.user
         )
+
+    def test_apply_drops_ui_only_underscore_keys(self):
+        new_meta = dict(self.project.current_version.metadata)
+        new_meta['scheduled_end'] = '2028-01-01'
+        new_meta['_entity_pk'] = 5
+        new_meta['_kind_label'] = 'x'
+        resp = self.client.post(
+            reverse('api_pipeline_apply', args=[self.project.pk]),
+            data=json.dumps({'metadata': new_meta}),
+            content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 200)
+        stored = EntityVersion.objects.get(entity=self.project, is_current=True).metadata
+        self.assertEqual(stored['scheduled_end'], '2028-01-01')
+        self.assertNotIn('_entity_pk', stored)
+        self.assertNotIn('_kind_label', stored)
 
     def test_apply_syncs_entity_name(self):
         new_meta = dict(self.project.current_version.metadata)

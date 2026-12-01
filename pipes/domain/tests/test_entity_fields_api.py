@@ -1,0 +1,146 @@
+import json
+
+from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
+from django.test import TestCase
+from django.urls import reverse
+
+from pipes.access.models import AccessRole, UserResourceBinding
+from pipes.domain.models import Entity, EntityRelationship, EntityVersion
+from pipes.family.models import Family
+
+User = get_user_model()
+
+
+def make_entity(kind='project', name='E', metadata=None, with_version=True):
+    entity = Entity.objects.create(family='default', kind=kind, name=name)
+    if with_version:
+        EntityVersion.objects.create(
+            entity=entity, version=1, metadata=metadata or {'name': name}, is_current=True
+        )
+    return entity
+
+
+def bind_role(user, entity, name, level):
+    role, _ = AccessRole.objects.get_or_create(name=name, defaults={'level': level})
+    UserResourceBinding.objects.create(
+        user=user,
+        content_type=ContentType.objects.get_for_model(Entity),
+        object_id=entity.pk,
+        role=role,
+    )
+
+
+def run_metadata(**over):
+    meta = {
+        'name': 'Run', 'description': 'd', 'assumptions': [], 'requirements': {},
+        'scenarios': [], 'scheduled_start': '2026-03-01', 'scheduled_end': '2026-12-01',
+        'topology': [],
+    }
+    meta.update(over)
+    return meta
+
+
+class EntityFieldsAPITest(TestCase):
+    FIELD_KEYS = {'name', 'label', 'widget', 'value', 'display', 'required', 'help', 'children', 'rows'}
+
+    def setUp(self):
+        Family.objects.get_or_create(
+            name='default',
+            defaults={
+                'display_name': 'Default',
+                'validator': 'pipes.family.contrib.default.validators.DefaultValidator',
+            },
+        )
+        self.project = make_entity(
+            'project', 'P',
+            {'name': 'P', 'scheduled_start': '2026-01-01', 'scheduled_end': '2027-01-01'},
+        )
+        self.run = make_entity('project_run', 'Run', run_metadata())
+        EntityRelationship.objects.create(source=self.project, target=self.run, label='runs')
+        self.viewer = User.objects.create_user(username='v', password='pass', email='v@x.com')
+        self.editor = User.objects.create_user(username='e', password='pass', email='e@x.com')
+        self.outsider = User.objects.create_user(username='o', password='pass', email='o@x.com')
+        bind_role(self.viewer, self.project, 'Viewer', 1)
+        bind_role(self.editor, self.project, 'Editor', 3)
+
+    def url(self, pk):
+        return reverse('api_entity_fields', args=[pk])
+
+    def test_viewer_reads_a_project(self):
+        self.client.login(username='v', password='pass')
+        resp = self.client.get(self.url(self.project.pk))
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(
+            set(data), {'entity_id', 'kind', 'kind_label', 'name', 'can_edit', 'fields'}
+        )
+        self.assertEqual(data['entity_id'], self.project.pk)
+        self.assertEqual(data['kind'], 'project')
+        self.assertEqual(data['name'], 'P')
+        self.assertFalse(data['can_edit'])
+        self.assertTrue(data['fields'])
+        for field in data['fields']:
+            self.assertEqual(set(field), self.FIELD_KEYS)
+
+    def test_viewer_reads_a_run_through_the_project_binding(self):
+        self.client.login(username='v', password='pass')
+        resp = self.client.get(self.url(self.run.pk))
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data['kind'], 'project_run')
+        self.assertFalse(data['can_edit'])
+        names = [f['name'] for f in data['fields']]
+        self.assertIn('topology', names)
+
+    def test_editor_can_edit(self):
+        self.client.login(username='e', password='pass')
+        self.assertTrue(self.client.get(self.url(self.run.pk)).json()['can_edit'])
+
+    def test_non_collaborator_gets_403(self):
+        self.client.login(username='o', password='pass')
+        self.assertEqual(self.client.get(self.url(self.project.pk)).status_code, 403)
+
+    def test_superuser_passes(self):
+        User.objects.create_superuser(username='su', password='pass', email='su@x.com')
+        self.client.login(username='su', password='pass')
+        resp = self.client.get(self.url(self.project.pk))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.json()['can_edit'])
+
+    def test_anonymous_is_refused(self):
+        resp = self.client.get(self.url(self.project.pk))
+        self.assertIn(resp.status_code, (401, 403))
+
+    def test_unsupported_kind_is_404(self):
+        model = make_entity('model', 'M', {'name': 'M'})
+        bind_role(self.viewer, model, 'Viewer', 1)
+        self.client.login(username='v', password='pass')
+        self.assertEqual(self.client.get(self.url(model.pk)).status_code, 404)
+
+    def test_entity_without_current_version_is_404(self):
+        bare = make_entity('project', 'Bare', with_version=False)
+        bind_role(self.viewer, bare, 'Viewer', 1)
+        self.client.login(username='v', password='pass')
+        self.assertEqual(self.client.get(self.url(bare.pk)).status_code, 404)
+
+    def test_unknown_pk_is_404(self):
+        self.client.login(username='v', password='pass')
+        self.assertEqual(self.client.get(self.url(999999)).status_code, 404)
+
+    def test_underscore_keys_are_not_fields_and_markup_stays_a_json_string(self):
+        payload = '<script>alert(1)</script>'
+        meta = run_metadata(description=payload, _entity_pk=5, _kind_label='x')
+        run = make_entity('project_run', 'Run2', meta)
+        EntityRelationship.objects.create(source=self.project, target=run, label='runs')
+        self.client.login(username='v', password='pass')
+        resp = self.client.get(self.url(run.pk))
+        self.assertEqual(resp.status_code, 200)
+        data = json.loads(resp.content.decode())
+        self.assertEqual(data, resp.json())
+        names = [f['name'] for f in data['fields']]
+        self.assertFalse([n for n in names if n.startswith('_')])
+        description = next(f for f in data['fields'] if f['name'] == 'description')
+        self.assertEqual(description['value'], payload)
+        self.assertEqual(description['display'], payload)
+        self.assertEqual(resp['Content-Type'], 'application/json')
