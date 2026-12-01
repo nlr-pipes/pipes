@@ -138,8 +138,8 @@ Three Webpack entry points produce three bundles:
 | `projectPipeline` | `src/project-pipeline/index.jsx` | `projectPipeline.js` | `project-pipeline.html` |
 | `projectRunPipeline` | `src/project-run-pipeline/index.jsx` | `projectRunPipeline.js` | `project-run-detail.html` |
 
-The `project-pipeline/` bundle exposes `window.initProjectPipelineViewer(canvas, panel)`.
-The `project-run-pipeline/` bundle exposes `window.initProjectRunPipelineViewer(canvas, panel, runMeta)`.
+The `project-pipeline/` bundle exposes `window.initProjectPipelineViewer(canvasEl, attrPanelEl, toolbarEl, projectMeta, updateUrls)`.
+The `project-run-pipeline/` bundle exposes `window.initProjectRunPipelineViewer(canvasEl, attrPanelEl, runMeta, toolbarEl, updateUrls)`.
 
 Shared code lives in `src/common/`: `AttributePanel.jsx` (handles node + edge selection, three states: node selected, edge selected with read-only handoff table, default run metadata with `id='__run__'` sentinel; a `project`/`project_run` node shows the structured `FieldsView.jsx` and edits in `EditDrawer.jsx`, any other node edits inline, ADR 0031), `panelLogic.js` (pure panel logic, tested in `reactflow/tests/`), `layout.js` (ELK layout constants and `applyElkLayout`), and `nodes/` (all 8 node components: `BaseNode.jsx` plus per-kind wrappers). Both viewer bundles import from `../common/` — neither cross-imports the other.
 

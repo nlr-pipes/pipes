@@ -279,7 +279,7 @@ output: {
 ```
 
 Django template `project-pipeline.html` loads `projectPipeline.js` and calls
-`window.initProjectPipelineViewer(canvas, panel)`.
+`window.initProjectPipelineViewer(canvasEl, attrPanelEl, toolbarEl, projectMeta, updateUrls)`.
 
 **Shared code** lives in `reactflow/src/common/`:
 - `AttributePanel.jsx` — node + edge selection panel

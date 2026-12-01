@@ -23,7 +23,8 @@ The project and project run update pages (ADR 0030: `project_update`, route `pro
 with the same impact review (ADR 0015). Their field tree comes from `build_entity_form_fields` in
 `pipes/domain/helpers/entity_form.py`, which describes each field as a `FormField` (widget, label, value, display,
 children, rows). `VALIDATOR_MAP` in `pipes/domain/helpers/entity_update.py` enables `project` and `project_run`; those
-are the kinds that have an update page, and `supports_update(entity)` is true for exactly those kinds. The pages share `pipes/domain/views/EntityUpdateBaseView.py`. Access follows
+are the kinds that have an update page, and `supports_update(entity)` is true for exactly those kinds. The pages share
+`pipes/domain/views/EntityUpdateBaseView.py`. Access follows
 `user_can_update` (Editor on the entity or on any owning project).
 
 Django's `XFrameOptionsMiddleware` is enabled (`pipes/settings/base.py:89`) with the default `DENY`, so no page can be
@@ -52,7 +53,8 @@ ADR 0030 because the drawer hosts the same page.
 ```
 
 `fields` is the serialised `build_entity_form_fields` tree for the entity's current metadata. Each field is a dict
-`{name, label, widget, value, display, children, rows}`; `value` is JSON-safe (the missing-value sentinel is `null`).
+`{name, label, widget, value, display, required, help, children, rows}`; `value` is JSON-safe (the missing-value
+sentinel is `null`).
 `field_to_dict(FormField) -> dict` and `fields_to_dicts(fields) -> list[dict]` live next to the builder in
 `entity_form.py`. Top-level keys that start with `_` are not emitted (§6). `name` is the metadata `name`, falling back
 to the entity's name.
@@ -79,7 +81,8 @@ descriptors:
 - an "Overview" block lists every scalar field (text, textarea, number, date, checkbox) as a label/value row; dates
   show as `YYYY-MM-DD` and an empty value as "—";
 - one collapsible section per remaining field renders by widget: `group` as label/value rows, `rows` as a compact
-  table with one column per sub-field (nested rows collapse into the cell as an indented list), `list` as bullets,
+  table with one column per sub-field (a nested group or rows field becomes cell text, one `label: value, label: value`
+  line per nested row, with no indentation), `list` as bullets,
   `dict` as key/value rows with nested values formatted recursively, `json` and `readonly` as the formatted value;
 - section headers show the item count; sections are expanded by default except those with more than 5 rows;
 - order is scalars first, then schema order.
@@ -119,11 +122,14 @@ when all of these hold, and ignores anything else: an iframe window exists, `eve
 in `reactflow/src/common/panelLogic.js`.
 
 On `applied` the drawer closes and every place that shows the entity refreshes without a page reload: the panel
-bumps `refreshTick`, which refetches its descriptors; the viewer keeps the root metadata (`projectMeta` / `runMeta`, with its `_entity_pk`) in
-React state, and sets it when `entityPk` matches the root's `_entity_pk`, so the default root node and its header
-update in place; and `handleNodeDataUpdated` runs with the entity pk, so the canvas node whose id is
-`String(entityPk)` and the panel's selected node show the new metadata. On `cancel` the drawer closes. Closing the
-drawer by any means discards unapplied edits without a prompt.
+bumps `refreshTick`, which refetches its descriptors; the viewer keeps the root metadata (`projectMeta` / `runMeta`,
+with its `_entity_pk`) in React state, and sets it when `entityPk` matches the root's `_entity_pk`, so the default
+root node and its header update in place; and `handleNodeDataUpdated` runs with the entity pk, so the canvas node
+whose id is `String(entityPk)` and the panel's selected node show the new metadata. The viewer also dispatches a
+`pipes:entity-updated` window event (`detail: {entityPk, metadata}`); the run page listens for it and rewrites the
+server-rendered run title, description and delete-confirmation name as text. Any drawer close that is not an `applied`
+message (×, backdrop, Esc, `cancel`) also bumps `refreshTick`, so an Apply that was in flight when the drawer was
+dismissed still shows. Closing the drawer by any means discards unapplied edits without a prompt.
 
 ### 4. Embed mode of the update pages
 
@@ -164,7 +170,9 @@ forward the map to `AttributePanel` as the `updateUrls` prop. The node's kind is
 A top-level metadata key that starts with `_` is reserved for UI use (`_entity_pk`, `_kind_label`). In
 `pipes/domain/helpers/entity_update.py`, `apply_update`, `plan_update` and `plan_changes` drop such keys from the
 proposed metadata before comparing, planning, validating and saving, for every kind and every caller (the update form
-and both impact APIs), through `strip_ui_keys(metadata)` (top-level keys only; nested keys are untouched). A stored
+and both impact APIs), through `strip_ui_keys(metadata)` (top-level keys only; nested keys are untouched). The review
+step's field validation runs on the dict read from the form, which can still carry a stored `_` key; the schema
+ignores it. A stored
 `_`-prefixed key is therefore removed by the next successful apply, and such keys are neither counted as changes nor
 shown as attributes in the panel view. A metadata key starting with `_` is reserved for every kind.
 

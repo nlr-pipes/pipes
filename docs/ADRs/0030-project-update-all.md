@@ -197,8 +197,9 @@ and error re-renders as a hidden input. A successful Apply renders the subclass'
 URL. The full page and the embed page both include `partials/entity-update-body.html`.
 
 A top-level metadata key that starts with `_` is UI-only. `strip_ui_keys` drops it from the proposed metadata in
-`apply_update`, `plan_update` and `plan_changes`, so it is never validated, compared, planned or stored, whichever
-surface sends it.
+`apply_update`, `plan_update` and `plan_changes`: it is dropped before comparing, planning, validating and saving in
+`apply_update`, and before planning in `plan_update` and `plan_changes`, whichever surface sends it. The review step's
+field validation runs on the dict read from the form, which can still carry a stored `_` key; the schema ignores it.
 
 ### 8. Impact rules are unchanged
 

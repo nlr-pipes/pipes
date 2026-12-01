@@ -58,7 +58,7 @@ attributes.
   `/api/pipeline/impact/<pk>/` and `/api/pipeline/apply/<pk>/` (ImpactAnalyzeAPI/ImpactApplyAPI).
 - `handleApply` posts the whole draft, so `_kind_label` / `_entity_pk` reach `apply_update` and are stored as extras
   today (also for projects).
-- Webpack bundles (`static/bundles/`, gitignored) are rebuilt by the `webpack` container; there is no JS test runner in
+- Webpack bundles (`static/bundles/`) are prebuilt and committed; the `webpack` container rebuilds them; there is no JS test runner in
   `reactflow/package.json`.
 - CLAUDE.md: helpers live in `helpers/`; every confirmation is a centered modal; square corners; new decisions need an
   ADR before implementation; docs state the current system.
