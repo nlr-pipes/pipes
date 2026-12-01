@@ -102,8 +102,8 @@ Nothing cascades: marking a parent Complete never marks a child, and a child edi
 `apply_update(entity, proposed, user, complete=None)` takes `complete` (`True` marks, `False` reopens, `None` leaves the
 mark alone). The mark is set or cleared in the same transaction, after the metadata is saved and the post-apply hook has
 run, so a refused apply or a hook error leaves the mark unchanged. `plan_update(entity, proposed, complete=None)` adds the
-Stage row and the warning rows. `ImpactApplyAPI` calls `apply_update` without `complete`, so the pipeline API never
-changes the mark.
+Stage row and the warning rows. The pipeline panel and drawer never change the mark on their own: only the update page's "Mark as Complete" checkbox
+passes `complete`.
 
 The update form's stale-form check uses `form_fingerprint(entity)`: the plain metadata fingerprint when the entity is not
 marked Complete (and for every task), and a fingerprint that includes the mark when it is marked. A page rendered before
@@ -112,8 +112,8 @@ opened it. Reload and try again.").
 
 ### 4. The stage in the update flow
 
-`pipes/domain/helpers/entity_update.py` is the only enforcement point, so the update form, `ImpactApplyAPI` and the
-pipeline drawer behave alike. `plan_changes` reads the stage once (`entity_stage`, `Planning` for a kind with none), hands
+`pipes/domain/helpers/entity_update.py` is the only enforcement point, so the update form and the pipeline drawer (which hosts the same form)
+behave alike. `plan_changes` reads the stage once (`entity_stage`, `Planning` for a kind with none), hands
 it to `ImpactAnalyzer(entity, changes, stage=...)`, and the analyzer sets it on the kind's policy (`policy.stage`).
 
 - **Planning:** no stage-based policy rows. Edits apply freely.
@@ -149,11 +149,10 @@ it to `ImpactAnalyzer(entity, changes, stage=...)`, and the analyzer sets it on 
 
 The `conflict` rows come from the Complete lock in `plan_changes` (`complete_lock_rows`), not from a policy.
 
-`ImpactAnalyzeAPI` calls `plan_changes` with `proposed_changes` as a patch: an omitted key means unchanged, and a key
-whose value equals the stored one is not a change (it gives no lock row), so its preview can differ from
-`ImpactApplyAPI`, which receives the full metadata and treats an omitted key as removed. A review derives the entity's
-stage once and hands it to the impact analysis, the stage rows and the lock.
-`PipelineMetadataAPI` answers 409 for a Complete entity without saving.
+`plan_changes` takes a patch: an omitted key means unchanged, and a key whose value equals the stored one is not a
+change (it gives no lock row). `plan_update` plans the full proposed metadata and passes `lock_changes` as the lock
+input, so the lock is evaluated by `plan_update` and `apply_update` alone and the review and the apply agree. A review
+derives the entity's stage once and hands it to the impact analysis, the stage rows and the lock.
 
 ### 5. Display
 

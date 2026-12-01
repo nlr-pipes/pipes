@@ -92,8 +92,7 @@ is accepted, while a blank `name` is refused by the name rule of ADR 0033 §10 (
 The schema's required keys and that rule are the only rules: `TaskValidator` adds none and the name is not checked for
 uniqueness. The edit, review and apply flow, the impact review (`TaskUpdatePolicy`, which reports nothing), the
 stale-form protection and the embed mode are those of ADR 0030 §4 and ADR 0031 §4.
-`ImpactApplyAPI` validates task edits with the same validator as the update page, so both accept the same input on
-apply; `ImpactAnalyzeAPI` only plans the impact and never validates, and `GET /api/entity/<pk>/fields/` serves the
+The update page validates task edits with `TaskValidator`, and `GET /api/entity/<pk>/fields/` serves the
 task's field tree. A rename updates the entity name and leaves the `used`
 relationship from the dataset in place, because relationships are keyed by entity, not by name. `input_datasets` and
 `output_datasets` are text: editing them never creates or removes a relationship.

@@ -72,9 +72,8 @@ update that leaves the group empty, keep the key absent. `name` must not be blan
 does not require `version` to be non-empty, so the validator accepts a blank one and refuses a document that omits the
 key. Text in `config` or `env_deps` that is not a JSON object re-renders the form with the error. The edit, review
 and apply flow, the impact review (`ModelRunUpdatePolicy`, which reports nothing), the stale-form protection and the
-embed mode are those of ADR 0030 §4 and ADR 0031 §4. `ImpactApplyAPI` validates
-model run edits with the same validator as the update page, so both accept the same input on apply; `ImpactAnalyzeAPI`
-only plans the impact and never validates, and `GET /api/entity/<pk>/fields/` serves the model run's field tree. A rename updates the entity name and leaves every relationship, including `produced` edges to datasets,
+embed mode are those of ADR 0030 §4 and ADR 0031 §4. The update page validates
+model run edits with `ModelRunValidator`, and `GET /api/entity/<pk>/fields/` serves the model run's field tree. A rename updates the entity name and leaves every relationship, including `produced` edges to datasets,
 in place, because relationships are keyed by entity, not by name.
 
 ### 3. Detail page and Actions menu

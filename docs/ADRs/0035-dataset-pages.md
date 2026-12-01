@@ -103,8 +103,7 @@ length, so the name rule of ADR 0033 §10 is what refuses a blank name (and keep
 name); a blank `version` is accepted. The schema's required keys and that rule are the only rules: `DatasetValidator`
 adds none. The edit, review and apply flow, the impact review (`DatasetUpdatePolicy`, which
 reports nothing), the stale-form protection and the embed mode are those of ADR 0030 §4 and ADR 0031 §4.
-`ImpactApplyAPI` validates dataset edits with the same validator as the update page, so both accept the same input on
-apply; `ImpactAnalyzeAPI` only plans the impact and never validates, and `GET /api/entity/<pk>/fields/` serves the
+The update page validates dataset edits with `DatasetValidator`, and `GET /api/entity/<pk>/fields/` serves the
 dataset's field tree. A rename updates the entity name and leaves every
 relationship, including the `produced` edge from the model run and the `used` edges to tasks, in place, because
 relationships are keyed by entity, not by name.

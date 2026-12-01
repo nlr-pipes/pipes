@@ -15,21 +15,18 @@ is walked, and only entities with a `warning` or `conflict` are reported. Update
 `project`, `project_run`, `model`, `model_run`, `dataset`, `task` and `team`
 (`pipes/family/contrib/<family>/policies/`, `KIND_POLICY_MAP`).
 
-Two editors use that analysis. The React `AttributePanel` in the pipeline viewers calls `ImpactAnalyzeAPI`
-(`POST /api/pipeline/impact/<entity_pk>/`, `api_pipeline_impact`) and `ImpactApplyAPI`
-(`POST /api/pipeline/apply/<entity_pk>/`, `api_pipeline_apply`). The server-rendered entity form (§4) is reached from
-the Actions menu of the detail page of an enabled kind (§1); a user also edits an enabled kind through the pipeline
-viewer by selecting its node, which opens the same page in a drawer (ADR 0031).
+One editor uses that analysis: the server-rendered entity form (§4). It is reached from the Actions menu of the detail
+page of an enabled kind (§1); a user also reaches it from the pipeline viewer by selecting a node, which opens the same
+page in a drawer (ADR 0031).
 
-Two properties of a legacy schema-only apply path, which locates the schema by importing
-`pipes.family.contrib.<family>.schemas.<kind>` and name-matching a class, are the rationale for a shared module (§2):
+A schema-only validation path, which locates the schema by importing `pipes.family.contrib.<family>.schemas.<kind>` and
+name-matching a class, is the rationale for a shared module (§2):
 
-- **Validation is inconsistent.** Under the IFAC family the `project` schema lives in `usecase.py`, so the import
-  fails and a schema-only apply path skips validation silently. The per-kind validator map of §2 validates the same
-  way in every family.
+- **Validation would be inconsistent.** Under the IFAC family the `project` schema lives in `usecase.py`, so the import
+  fails and a schema-only path skips validation silently. The per-kind validator map of §2 validates the same way in
+  every family.
 - **Rules written inline are copied.** Schema lookup, validation, impact planning, the version save and the
-  `Entity.name` sync belong in one module; inline in two API views, a second surface would copy them and the
-  surfaces would drift.
+  `Entity.name` sync belong in one module; written inline in each view, they would drift.
 
 Catalog already has a server-rendered, schema-driven edit page that derives its fields from a Pydantic schema and
 re-validates on save (ADR 0016, ADR 0029). Entity edits need the same shape of page, but the project and catalog
@@ -75,10 +72,10 @@ change. It lives in the domain app because it is built on `Entity` and `ImpactAn
 | `validate_metadata(entity, proposed)` | Returns a list of error strings; empty when valid. Runs the kind's validator, the `Entity.name` length check, the blank-name rule (a whitespace-only string `name` is refused for every kind except `team`, whose own rule reports it; ADR 0033 §10) and, when the kind has an entry in `EXTRA_VALIDATORS`, that function. |
 | `normalise_metadata(kind, metadata)` | Applies the kind's entry in `NORMALISERS` (identity for a kind without one); `apply_update` calls it before validating and storing. |
 | `validate_new_metadata(kind, parent, proposed)` | The create-flow counterpart of `validate_metadata` (ADR 0032 §5): returns `(normalised, errors)` for a new `kind` entity under `parent`, using `VALIDATOR_MAP`, `NORMALISERS`, the same blank-name rule (team exempt) and `EXTRA_VALIDATORS`; raises `ValueError` for a kind without a validator. |
-| `user_can_update(user, entity, min_level=3)` | The access gate shared by the entity form and both impact APIs: true for a superuser, or for a user holding `min_level` on the entity or on any project that owns it (`owning_projects`, the project ancestors from `upstream`). Collaborators are bound to the project, not to each run, so a project role counts; an entity reachable from several projects is editable by a collaborator of any one of them. |
-| `plan_changes(entity, changes, lock_input=None, stage=...)` | Plans a partial change dict: runs `ImpactAnalyzer` with the entity's stage (ADR 0037 §4, derived unless `stage` is given) and adds the Complete lock as `conflict` rows (`can_apply` false). `ImpactAnalyzeAPI` calls it with its `proposed_changes` as a patch, so an omitted key means unchanged and a value equal to the stored one is not a change (the lock reads only the keys that differ unless `lock_input` is given). |
+| `user_can_update(user, entity, min_level=3)` | The access gate of the entity form and of `EntityFieldsAPI`: true for a superuser, or for a user holding `min_level` on the entity or on any project that owns it (`owning_projects`, the project ancestors from `upstream`). Collaborators are bound to the project, not to each run, so a project role counts; an entity reachable from several projects is editable by a collaborator of any one of them. |
+| `plan_changes(entity, changes, lock_input=None, stage=...)` | Plans a partial change dict: runs `ImpactAnalyzer` with the entity's stage (ADR 0037 §4, derived unless `stage` is given) and adds the Complete lock as `conflict` rows (`can_apply` false). It takes a patch, so an omitted key means unchanged and a value equal to the stored one is not a change (the lock reads only the keys that differ unless `lock_input` is given). |
 | `plan_update(entity, proposed, complete=None, stage=...)` | Derives the entity's stage once (unless `stage` is given), computes the changed keys against the current version and calls `plan_changes` with `lock_changes(entity, proposed)` as the lock input, so a stored key the proposal omits counts as a change. `complete` (`True` mark, `False` reopen, `None` leave) adds a `Stage` row to the change summary and, when marking Complete, a `warning` row per descendant still In Progress (ADR 0037 §3). Returns the `ImpactPlan`. |
-| `apply_update(entity, proposed, user=None, *, complete=None)` | Re-runs `plan_update` as a server-side guard, refuses when `can_apply` is false, validates, then in one transaction saves `EntityVersion.metadata`, sets `Entity.name` when `metadata['name']` changed, runs the post-apply hook and, when `complete` is not `None`, sets (`True`) or clears (`False`) the Complete mark (`Entity.completed_at`/`completed_by`). `complete` raises `ValueError` for a kind with no stored mark (a task). The save records `EntityVersion.updated_at` and, for an authenticated `user`, `EntityVersion.updated_by`; both callers pass `request.user`, and a refused apply writes neither. Returns an object with `ok`, `plan` and `errors`. |
+| `apply_update(entity, proposed, user=None, *, complete=None)` | Re-runs `plan_update` as a server-side guard, refuses when `can_apply` is false, validates, then in one transaction saves `EntityVersion.metadata`, sets `Entity.name` when `metadata['name']` changed, runs the post-apply hook and, when `complete` is not `None`, sets (`True`) or clears (`False`) the Complete mark (`Entity.completed_at`/`completed_by`). `complete` raises `ValueError` for a kind with no stored mark (a task). The save records `EntityVersion.updated_at` and, for an authenticated `user`, `EntityVersion.updated_by`; the update form passes `request.user`, and a refused apply writes neither. Returns an object with `ok`, `plan` and `errors`. |
 | `metadata_fingerprint(metadata)` / `form_fingerprint(entity)` | `metadata_fingerprint` is the SHA-256 of canonical JSON. `form_fingerprint` is what the update form's stale-form check compares: the plain metadata fingerprint when the entity is not marked Complete (and for every task), and a fingerprint that also includes the mark when it is marked. |
 
 Two `{kind: function}` maps beside `VALIDATOR_MAP` hold kind-specific rules that do not fit a schema. `EXTRA_VALIDATORS`
@@ -90,8 +87,8 @@ trimming; ADR 0032 §3). `NORMALISERS` functions take and return a metadata dict
 `POST_APPLY_HOOKS` is a third `{kind: function}` map: `(entity, old_metadata, new_metadata, user) -> None`, called by
 `apply_update` inside its transaction after the version is saved and `Entity.name` is synced, with both metadata dicts
 stripped of `_` keys and normalised. A refused apply (conflict, validation error, no current version) runs no hook, an
-exception from a hook rolls back the whole apply, and a kind without an entry runs nothing. The update page and
-`ImpactApplyAPI` both reach it through `apply_update`. `model` maps to `sync_model_team_link`
+exception from a hook rolls back the whole apply, and a kind without an entry runs nothing. The update page reaches it through
+`apply_update`. `model` maps to `sync_model_team_link`
 (`pipes/domain/helpers/model_rules.py`, ADR 0033 §5).
 
 The per-kind validators validate one entity's own metadata (schema plus its intrinsic rules, for example
@@ -103,23 +100,21 @@ parent context to validate.
 trimmed), not the validator's normalised dump. Every surface therefore writes the same bytes, and a field the user
 did not touch is never rewritten.
 
-`ImpactAnalyzeAPI` and `ImpactApplyAPI` keep their URLs, authentication, request and response JSON and status codes
-(`400`, `403`, `404`, `409`, `422`), and delegate to this module. Adding a kind to the validator map applies that
-kind's validator on `ImpactApplyAPI` as well as the update form, so the two surfaces accept the same input on apply
-(`ImpactAnalyzeAPI` only plans and never validates). A kind
-without a map entry keeps its current panel behaviour.
+Adding a kind to the validator map applies that kind's validator in the update form's review and apply steps. A kind
+without a map entry keeps the schema-only check.
 
-### 3. Two edit surfaces, one rule set
+### 3. One edit surface, two entry points
 
-| Surface | Where | Editor | Calls |
+| Entry point | Where | What it shows | Edits through |
 |---|---|---|---|
-| Pipeline panel | Pipeline viewers, node attribute panel | React `AttributePanel` / `RecursiveFieldEditor` (raw metadata) for kinds without an update page; for kinds with one, a structured view whose Edit button opens the entity form in a drawer (ADR 0031) | `ImpactAnalyzeAPI`, `ImpactApplyAPI` → shared module |
-| Entity form | Per-kind page, `.../update/` | Django form built from the kind's schema | shared module directly |
+| Detail page | Actions → `Update <kind label>` | The kind's detail page, then the update page `.../update/` | Entity form, full page |
+| Pipeline panel | Pipeline viewers, node attribute panel | A structured view of the node's fields; the Edit button opens the same entity form in a drawer (ADR 0031) | Entity form, `?embed=1` |
 
-The surfaces share rules, not rendering code. Both require Editor (level 3) or superuser on the entity or on any
-project that owns it (`user_can_update`, §2); the API applies the same gate. For a `project_run` the pipeline panel
-is the run viewer's root run node, which sends the run's pk (`runMeta._entity_pk`, set in `project-run-detail.html`)
-to the impact and apply endpoints.
+The entity form is a Django form built from the kind's schema and calls the shared module directly. It requires Editor
+(level 3) or superuser on the entity or on any project that owns it (`user_can_update`, §2); the pipeline panel's Edit
+button appears only when `EntityFieldsAPI` reports `can_edit`. For a `project_run` the pipeline panel is the run viewer's
+root run node, which carries the run's pk (`runMeta._entity_pk`, set in `project-run-detail.html`) to fetch its field
+descriptors and fill its update URL.
 
 ### 4. The entity form
 
@@ -262,25 +257,22 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
   entity's metadata.
 - **Build all six kinds in one change.** Rejected: each kind has its own schema, nested shapes, URL and detail page.
   The kind-agnostic infrastructure is built and proven on `project` first.
-- **Store the validator's normalised dump on apply.** Rejected: it would rewrite untouched fields and differ from what
-  the pipeline panel writes.
+- **Store the validator's normalised dump on apply.** Rejected: it would rewrite untouched fields, so a field the user
+  did not touch would change.
 
 ---
 
 ## Consequences
 
-- Every enabled kind is validated and impact-planned by the same code on the detail-page form and on the pipeline
-  panel.
+- Every enabled kind is validated and impact-planned by the same code, whether the form is opened from the detail page
+  or from the pipeline drawer.
 - Under IFAC, an enabled kind is validated on apply instead of being skipped.
-- Enabling a kind makes the pipeline panel apply that kind's validator, so a panel edit the old schema-only check
-  accepted can be rejected if the validator's rules are stricter.
 - The project and catalog apps each own their schema-driven form code, with a similar shape and no shared import. A
   change to how nested schema fields are described must be considered in both places.
 - Adding a kind is a bounded task: a validator-map entry, a view subclass, a route, an Actions entry, and tests.
 - A kind whose collaborators are bound on the project (not on the entity itself) is authorised through its owning
-  projects, so the form and the pipeline panel grant the same people access.
-- A change to a locked field of a Complete entity produces a `conflict` row, which disables Apply on the form and answers
-  409 on `ImpactApplyAPI` (ADR 0037).
+  projects, so the form and the pipeline panel's Edit button grant the same people access.
+- A change to a locked field of a Complete entity produces a `conflict` row, which disables Apply on the form (ADR 0037).
 
 ---
 

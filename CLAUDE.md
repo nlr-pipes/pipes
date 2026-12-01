@@ -117,7 +117,7 @@ pipes/
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind), get_collection_view_extractor(family, view_name)
 │   ├── home/                   # Landing/home page; HomeView, PlatformTermsView, AssistantTermsView, PublicationDisclaimerView
 │   └── project/                # User personal dashboard (MyProject); all project views, APIs, and templates
-│       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, PipelineMetadataAPI, ProjectRunLoadAPI, ProjectRunSaveAPI, ImpactAnalyzeAPI, ImpactApplyAPI
+│       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, ProjectRunLoadAPI, ProjectRunSaveAPI
 │       ├── helpers/            # record_log.py (overview Record Log card data)
 │       ├── static/css/         # myproject.css
 │       ├── static/js/          # entity-update.js (add/remove rows on the update form), entity-update-embed.js (Cancel message to the pipeline drawer)
@@ -131,8 +131,8 @@ pipes/
 │   │   ├── editor.jsx                    # ReactFlow diagram editor entry point
 │   │   ├── index.jsx                     # Secondary entry point
 │   │   ├── common/                       # Shared components imported by both viewer bundles
-│   │   │   ├── AttributePanel.jsx        # Handles node + edge selection; defaults to root entity metadata when nothing selected
-│   │   │   ├── FieldsView.jsx            # Structured read-only view of the field descriptors (project / project run)
+│   │   │   ├── AttributePanel.jsx        # Handles node + edge selection; defaults to root entity metadata when nothing selected; read-only view, stage badge, Edit button that opens the update drawer
+│   │   │   ├── FieldsView.jsx            # Structured read-only view of the field descriptors
 │   │   │   ├── EditDrawer.jsx            # Right-hand drawer hosting the update page in an iframe (?embed=1)
 │   │   │   ├── StageBadge.jsx            # Entity stage badge in the panel header (ADR 0037)
 │   │   │   ├── panelLogic.js             # Pure panel logic (URLs, message acceptance, view model, root metadata update, stage badge)

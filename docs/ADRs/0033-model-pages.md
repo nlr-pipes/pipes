@@ -63,8 +63,7 @@ and "Tools".
 `expected_scenarios` as `list` widgets, `requirements` and `other` as `dict` widgets, `scenario_mappings` as the rows
 widget whose rows carry a `project_scenarios` list and an `other` dict. The edit, review and apply flow, the impact
 review (`ModelUpdatePolicy`), the stale-form protection and the embed mode are those of ADR 0030 §4 and ADR 0031 §4.
-`ImpactApplyAPI` validates model edits with the same validator as the update page, so both accept the same input on
-apply; `ImpactAnalyzeAPI` only plans the impact and never validates, and `GET /api/entity/<pk>/fields/` serves the
+The update page validates model edits with `ModelValidator`, and `GET /api/entity/<pk>/fields/` serves the
 model's field tree. `ModelUpdatePolicy` is unchanged and reports warnings only, so the impact review never blocks a
 model edit. A rename leaves every relationship, including `handoff` edges, in place because
 relationships are keyed by entity, not by name.
@@ -138,8 +137,7 @@ None]]` beside `VALIDATOR_MAP`. `apply_update` calls the entry for the entity's 
 version is saved and the name is synced, with `(entity, old_metadata, new_metadata, user)`, where both dicts have their
 `_` keys stripped and the kind's normaliser applied. A refused apply (a `conflict`, a validation error, no current
 version) runs no hook. An exception from a hook rolls back the whole apply, so a metadata change and its dependent
-relationships are written together or not at all. Every surface that applies an update (the update page and
-`ImpactApplyAPI`) goes through `apply_update` and so runs the hook. A kind without an entry runs nothing.
+relationships are written together or not at all. The update page applies through `apply_update` and so runs the hook. A kind without an entry runs nothing.
 
 ### 5. The model team-link rule
 
@@ -231,8 +229,8 @@ No migration. Model metadata stays JSON on the current `EntityVersion`; the only
   tree.
 - **Update routes under the nested detail routes.** Every pipeline node would need the full ancestry in the URL, which it
   does not know. Rejected: short routes keyed on the entity.
-- **A hook in each view that applies an update.** The update page and `ImpactApplyAPI` would each need the call and could
-  drift. Rejected: `apply_update` runs the hook inside its transaction.
+- **A hook in each view that applies an update.** Each such view would need the call and the calls could drift.
+  Rejected: `apply_update` runs the hook inside its transaction.
 - **Delete through the model update flow, or a model-only delete.** The delete view already cascades by design and uses a
   confirmation modal. Rejected: it stays unchanged.
 
@@ -249,8 +247,7 @@ No migration. Model metadata stays JSON on the current `EntityVersion`; the only
 - The display component and the post-apply hook map serve the model run, dataset and task pages with no new mechanism.
 - A model with a team link and a `modeling_team` that name different teams can only arise from intake or from data created
   before the edit; the next change of `modeling_team` resolves it.
-- A blank name is refused on every update page and by `ImpactApplyAPI`, so a name saved through them agrees with the
-  metadata name. `ImpactAnalyzeAPI` only plans and does not refuse it.
+- A blank name is refused on every update page, so a name saved through it agrees with the metadata name.
 - Models cannot be created in the UI.
 - A model under IFAC uses the same schema, validator, policy and pages, with the label "Tool".
 

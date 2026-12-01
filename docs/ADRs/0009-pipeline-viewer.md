@@ -27,7 +27,7 @@ This ADR documents:
 2. Signal-driven auto-creation for both intake paths
 3. The pipeline data API
 4. The ReactFlow frontend: elkjs layout, per-kind node components, attribute panel
-5. State persistence: auto-save layout, manual save for metadata edits
+5. State persistence: auto-save layout; metadata edits go through the update page (ADR 0030, ADR 0031)
 6. Phase 1 scope and Phase 2 (edit mode) placeholder
 
 ---
@@ -154,7 +154,6 @@ The template mounts the ReactFlow island into `#pipeline-canvas`, passing the
   data-diagram-id="{{ diagram.pk }}"
   data-load-url="{% url 'api_pipeline_load' entity.pk %}"
   data-layout-save-url="{% url 'api_pipeline_layout_save' entity.pk %}"
-  data-metadata-save-url="{% url 'api_pipeline_metadata_save' %}"
 ></div>
 <script>
   window.initPipelineViewer(
@@ -197,12 +196,6 @@ POST /api/pipeline/<project_pk>/save/
      → Save full ReactFlow toObject() JSON to DiagramRecord.data.
        Body: { "nodes": [...], "edges": [...], "viewport": {...} }
        Used by auto-save after drag and on first elkjs layout completion.
-
-POST /api/pipeline/metadata/<entity_pk>/
-     → Save EntityVersion.metadata for a single entity.
-       Body: { "metadata": {...} }
-       Used by the attribute panel Save button.
-       Returns updated metadata on success.
 ```
 
 **GET response shape — first visit (`data` empty):**
@@ -255,7 +248,7 @@ The API is in `pipes/project/apis/` because the data is driven by the project en
 and family membership, not the generic diagram editor.
 
 RBAC: Viewer (min_level=1) on the project entity for GET; Contributor (min_level=2)
-for POST layout save; Editor (min_level=3) for POST metadata save.
+for POST layout save.
 
 ---
 
@@ -442,9 +435,11 @@ States:
 │ field_3   value     │
 │  ...                │
 ├─────────────────────┤
-│          [Save]     │
+│          [Edit]     │
 └─────────────────────┘
 ```
+
+The Edit button appears only for a node whose kind has an update page when the user may edit it (see below).
 
 **Edge selected (project-run pipeline):**
 
@@ -455,14 +450,12 @@ Content:
 - Body: generic key-value table of all `EntityVersion.metadata` fields. Keys displayed as
   human-readable labels (snake_case → Title Case). Values rendered as strings; booleans
   as Yes/No badges; arrays as comma-separated.
-- Footer: **Save** button (blue `#0079C2`). Clicking saves metadata via
-  `POST /api/pipeline/metadata/<entity_pk>/`. Save button is disabled when no fields
-  have been changed. Save button is hidden for the root-entity default node (id `__project__`
-  or `__run__`) since those are display-only in the panel.
+- Footer: an **Edit** button (blue `#0079C2`), shown only when the node's kind has an update page and the field
+  descriptors report `can_edit`. It opens the update page in a drawer (below). The panel itself never edits or saves
+  metadata.
 
-The panel is read-only in display; individual fields become editable on click (inline edit).
-Saving writes to `EntityVersion.metadata` directly (mutates current version — no new
-`EntityVersion` row is created on panel save, per ADR 0004 §3).
+The panel is read-only in display. A metadata change goes through the update page (ADR 0030), which writes to
+`EntityVersion.metadata` directly (mutates the current version — no new `EntityVersion` row is created, per ADR 0004 §3).
 
 **Implementation:** Both viewer components receive the root entity metadata from the Django
 template via `json_script` + inline `<script>` parse, then pass it as `projectMeta` /
@@ -480,9 +473,9 @@ dict, json). Its Edit button, shown only when the descriptor response has `can_e
 `EditDrawer.jsx`, a right-hand drawer whose iframe hosts the update page with `?embed=1`; an
 Apply there posts an `applied` message and the panel, the canvas node and the root node
 refresh without a page reload. The Django template passes the update URL templates per kind
-to `initProjectPipelineViewer` as `updateUrls`. A node of a kind without an update page
-shows a read-only view that expands nested objects and lists of objects, and
-edits through the inline `RecursiveFieldEditor` (ADR 0015). Pure panel logic lives in
+to `initProjectPipelineViewer` as `updateUrls`. While the descriptors load, or when
+the request fails, the panel shows `ReadOnlyFields`, a read-only view of the node's data that expands nested objects
+and lists of objects. Every node kind a pipeline draws has an update page. Pure panel logic lives in
 `reactflow/src/common/panelLogic.js`, tested by `npm test` in `reactflow/tests/`.
 
 ---
@@ -496,11 +489,10 @@ Phase 1 (this ADR) covers:
 - [x] Pipeline page layout (canvas + attribute panel)
 - [x] Load API: `GET /api/pipeline/<project_pk>/`
 - [x] Save API: `POST /api/pipeline/<project_pk>/save/`
-- [x] Metadata save API: `POST /api/pipeline/metadata/<entity_pk>/`
 - [x] ElkJS auto-layout on first visit
 - [x] Auto-save layout on drag
 - [x] Per-kind node components (label + name)
-- [x] Attribute panel: generic key-value metadata display + inline edit + Save
+- [x] Attribute panel: structured read-only metadata display + Edit button that opens the update page in a drawer (ADR 0031)
 
 **Phase 2 (future ADR) — Edit Mode:**
 
@@ -511,7 +503,7 @@ Phase 1 (this ADR) covers:
 - [ ] DAG cycle prevention check before allowing new edges
 
 Phase 2 is deliberately deferred. The pipeline viewer in Phase 1 is read-only for the
-entity graph — only layout positions and metadata field values are writable.
+entity graph — only layout positions are writable from the canvas; metadata is edited on the update page.
 
 ---
 
@@ -524,7 +516,6 @@ GET  /project/<pk>/pipeline/                    → ProjectPipelineView
 # API (in pipes/project/apis/)
 GET  /api/pipeline/<project_pk>/                → Load nodes + edges + layout
 POST /api/pipeline/<project_pk>/save/            → Save full ReactFlow toObject() JSON
-POST /api/pipeline/metadata/<entity_pk>/        → Save entity metadata
 ```
 
 ---
