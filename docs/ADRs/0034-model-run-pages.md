@@ -64,17 +64,17 @@ sidebar is the project's (`get_sidebar_entity` returns the project) and its Mode
 `project_model_run_update` and `project_model_run_detail`. Kind labels come from the family.
 
 `VALIDATOR_MAP` has the entry `'model_run': ModelRunValidator`. The form builder renders `ModelRunSchema` with the
-widgets of ADR 0030 §3: `name`, `version` and `notes` as text inputs, `description` as a text area,
-`assumptions` as a `list` widget, `source_code` as a `group` widget with one text input per `SourceCode` field, and
-`config` and `env_deps` as `dict` widgets whose values may be nested. `source_code` is optional: a model run stored with no
-`source_code`, and an update that leaves the group empty, keep the key absent. `name` must be non-empty and `version` must
-be present: the schema does not require `version` to be non-empty, so the validator accepts a blank one and refuses a
-document that omits the key. Text in `config` or `env_deps` that is not a JSON object re-renders the form with the error. The edit, review and apply flow, the impact review
-(`ModelRunUpdatePolicy`, which reports nothing), the stale-form protection and the embed mode are those of ADR 0030 §4 and
-ADR 0031 §4. `ImpactAnalyzeAPI`, `ImpactApplyAPI` and `GET /api/entity/<pk>/fields/` serve model run nodes with the same
-validator, so the update page and the pipeline panel accept the same input. A rename updates the entity name and leaves
-every relationship, including `produced` edges to datasets, in place, because relationships are keyed by entity, not by
-name.
+widgets of ADR 0030 §3: `name`, `version` and `notes` as text inputs, `description` as a text area, `assumptions` as a
+`list` widget, `source_code` as a `group` widget with one text input per `SourceCode` field, and `config` and `env_deps`
+as `dict` widgets whose values may be nested. `source_code` is optional: a model run stored with no `source_code`, and an
+update that leaves the group empty, keep the key absent. `name` must be non-empty and `version` must be present: the
+schema does not require `version` to be non-empty, so the validator accepts a blank one and refuses a document that omits
+the key. Text in `config` or `env_deps` that is not a JSON object re-renders the form with the error. The edit, review
+and apply flow, the impact review (`ModelRunUpdatePolicy`, which reports nothing), the stale-form protection and the
+embed mode are those of ADR 0030 §4 and ADR 0031 §4. `ImpactAnalyzeAPI`, `ImpactApplyAPI` and
+`GET /api/entity/<pk>/fields/` serve model run nodes with the same validator, so the update page and the pipeline panel accept
+the same input. A rename updates the entity name and leaves every relationship, including `produced` edges to datasets,
+in place, because relationships are keyed by entity, not by name.
 
 ### 3. Detail page and Actions menu
 

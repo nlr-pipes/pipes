@@ -254,6 +254,39 @@ class ProjectModelRunUpdateOwningModelTest(ModelRunUpdateTestBase):
         response = self.client.get(self.url)
         self.assertEqual(response.context['cancel_url'], self.detail_url)
 
+    def test_each_model_run_redirects_to_its_own_model_within_one_project(self):
+        second_run = make_run(self.project, meta={
+            'name': 'Run Two', 'description': 'd',
+            'scheduled_start': '2026-02-01', 'scheduled_end': '2026-12-01',
+        })
+        second_model = make_model(second_run)
+        second_model_run = make_model_run(
+            second_model, valid_model_run_meta(name='Second run')
+        )
+        cases = (
+            (self.model_run, self.model, self.meta),
+            (second_model_run, second_model, valid_model_run_meta(name='Second run')),
+        )
+        for model_run, model, meta in cases:
+            url = reverse('project_model_run_update', args=[self.project.pk, model_run.pk])
+            detail = reverse(
+                'project_model_run_detail', args=[self.project.pk, model.pk, model_run.pk]
+            )
+            self.assertEqual(self.client.get(url).context['cancel_url'], detail)
+            review = self.client.post(url, {
+                **post_from_fields(build_entity_form_fields(meta, ModelRunSchema)),
+                'fingerprint': metadata_fingerprint(meta),
+                'action': 'review',
+                'notes': f'Edited {model_run.pk}',
+            })
+            self.assertEqual(review.context['mode'], 'review')
+            response = self.client.post(url, {
+                'action': 'apply',
+                'fingerprint': metadata_fingerprint(meta),
+                'proposed_json': review.context['proposed_json'],
+            })
+            self.assertRedirects(response, detail, fetch_redirect_response=False)
+
     def test_a_performing_model_of_another_project_is_ignored(self):
         other_project = make_entity(meta=valid_project_meta(name='Other'))
         other_run = make_run(other_project)
