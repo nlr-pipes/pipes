@@ -74,17 +74,20 @@ The endpoint checks, in this order:
 ### 2. Panel view mode
 
 `AttributePanel` fetches the descriptors for the selected node when the node's kind has an update page. The entity pk
-is `data._entity_pk`, or the node id; the default root node uses its `_entity_pk`. The viewer passes a map of update
+is the numeric node id of a canvas node; the default root node (`__project__` / `__run__`) uses `data._entity_pk`. The viewer passes a map of update
 URL templates per kind (§5), and a kind present in that map is a served kind. A `FieldsView` component renders the
 descriptors:
 
 - an "Overview" block lists every scalar field (text, textarea, number, date, checkbox) as a label/value row; dates
   show as `YYYY-MM-DD` and an empty value as "—";
-- one collapsible section per remaining field renders by widget: `group` as label/value rows, `rows` as a compact
-  table with one column per sub-field (a nested group or rows field becomes cell text, one `label: value, label: value`
-  line per nested row, with no indentation), `list` as bullets,
-  `dict` as key/value rows with nested values formatted recursively, `json` and `readonly` as the formatted value;
-- section headers show the item count; sections are expanded by default except those with more than 5 rows;
+- one collapsible section per remaining field renders by widget: `group` as label/value rows (a nested group is
+  flattened as `Parent: Child`), `rows` as a compact table with one column per sub-field (a nested group in a cell
+  becomes one `label: value` line per field, a nested rows field one `label: value, label: value` line per row, with no
+  indentation), `list` as bullets, `dict` as key/value rows with nested values formatted recursively, `json` and
+  `readonly` as the formatted value;
+- section headers show an item-count badge for collections (`rows`, `list`, and `dict`/`json`/`readonly` values that
+  are objects or arrays); a `group` is one nested object, so its section (for example Owner) has no badge. Sections
+  are expanded by default except those with more than 5 rows;
 - order is scalars first, then schema order.
 
 While the descriptors load for the first time, and on a fetch error, the panel shows the metadata view of
@@ -127,9 +130,9 @@ with its `_entity_pk`) in React state, and sets it when `entityPk` matches the r
 root node and its header update in place; and `handleNodeDataUpdated` runs with the entity pk, so the canvas node
 whose id is `String(entityPk)` and the panel's selected node show the new metadata. The viewer also dispatches a
 `pipes:entity-updated` window event (`detail: {entityPk, metadata}`); the run page listens for it and rewrites the
-server-rendered run title, description and delete-confirmation name as text. Any drawer close that is not an `applied`
-message (×, backdrop, Esc, `cancel`) also bumps `refreshTick`, so an Apply that was in flight when the drawer was
-dismissed still shows. Closing the drawer by any means discards unapplied edits without a prompt.
+server-rendered run title, description and delete-confirmation name as text. The panel bumps `refreshTick` on every
+drawer close (an `applied` message, ×, backdrop, Esc and `cancel` alike), so an Apply that was in flight when the
+drawer was dismissed still shows. Closing the drawer by any means discards unapplied edits without a prompt.
 
 ### 4. Embed mode of the update pages
 
