@@ -18,6 +18,22 @@
     return max + 1;
   }
 
+  function escapeRegExp(text) {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  // Replace this field's own level placeholder: only at the start of an
+  // attribute value (optionally after the "id_" prefix of ids and labels) and
+  // only its first occurrence there. Deeper placeholders (a nested rows field,
+  // even one with the same name or a name ending in this one) stay intact for
+  // the nested Add button.
+  function fillIndex(html, postName, index) {
+    var own = new RegExp('="(id_)?' + escapeRegExp(postName + '.' + PLACEHOLDER), 'g');
+    return html.replace(own, function (match, idPrefix) {
+      return '="' + (idPrefix || '') + postName + '.' + index;
+    });
+  }
+
   function addRow(button) {
     var postName = button.getAttribute('data-add-row');
     var fieldset = button.closest('[data-rows]');
@@ -31,11 +47,7 @@
     if (!container || !template) { return; }
 
     var index = nextIndex(container);
-    // Only this field's own placeholder is replaced, so the placeholders of
-    // rows nested inside the row stay intact for their own Add buttons.
-    var html = template.innerHTML
-      .split(postName + '.' + PLACEHOLDER)
-      .join(postName + '.' + index);
+    var html = fillIndex(template.innerHTML, postName, index);
     container.insertAdjacentHTML('beforeend', html);
     var row = container.lastElementChild;
     if (row) { row.setAttribute('data-row-index', String(index)); }
