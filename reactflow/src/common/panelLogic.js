@@ -75,6 +75,23 @@ export function applyRootUpdate(rootMeta, entityPk, metadata) {
   return { ...stripUiKeys(metadata), _entity_pk: rootMeta._entity_pk };
 }
 
+// ---- stage badge ----
+
+// Planning grey, In Progress blue, Complete green (the same colours as the server-rendered badge).
+const STAGE_BADGES = {
+  planning: { text: 'Planning', background: '#626D72', color: '#fff' },
+  in_progress: { text: 'In Progress', background: '#0079C2', color: '#fff' },
+  complete: { text: 'Complete', background: '#7DA544', color: '#fff' },
+};
+
+// {text, background, color} for a stage from the descriptor payload, or null when the entity has no
+// stage (a team) or the stage is unknown. `label` is the server's `stage_label`.
+export function stageBadge(stage, label) {
+  if (typeof stage !== 'string' || !Object.hasOwn(STAGE_BADGES, stage)) return null;
+  const badge = STAGE_BADGES[stage];
+  return { ...badge, text: typeof label === 'string' && label ? label : badge.text };
+}
+
 // ---- formatting ----
 
 const isEmpty = (v) => v === null || v === undefined || v === '';

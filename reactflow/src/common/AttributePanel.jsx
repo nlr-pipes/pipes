@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import FieldsView from './FieldsView';
 import EditDrawer from './EditDrawer';
+import StageBadge from './StageBadge';
 import { entityPkForNode, stripUiKeys, updateUrlForNode } from './panelLogic.js';
 
 const FIELDS_KINDS = ['project', 'project_run', 'team', 'model', 'model_run', 'dataset', 'task'];
@@ -579,7 +580,10 @@ export default function AttributePanel({
         <div className="small text-muted text-uppercase fw-semibold" style={{ fontSize: '0.65rem', letterSpacing: '0.05em' }}>
           {headerLabel}
         </div>
-        <div className="fw-semibold">{headerName}</div>
+        <div className="fw-semibold">
+          {headerName}
+          {fieldsData && <StageBadge stage={fieldsData.stage} label={fieldsData.stage_label} />}
+        </div>
       </div>
 
       <div className="flex-grow-1 overflow-auto p-3">

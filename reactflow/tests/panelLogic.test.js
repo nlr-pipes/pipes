@@ -16,6 +16,7 @@ import {
   humanizeName,
   dateText,
   linkTarget,
+  stageBadge,
 } from '../src/common/panelLogic.js';
 
 // ---- fixtures mirroring pipes.domain.helpers.entity_form.field_to_dict ----
@@ -564,4 +565,27 @@ test('applyRootUpdate leaves the root alone for another entity or a missing root
   assert.equal(applyRootUpdate(root, 999, { name: 'New' }), root);
   assert.equal(applyRootUpdate(null, 1, { name: 'x' }), null);
   assert.equal(applyRootUpdate(undefined, 1, { name: 'x' }), undefined);
+});
+
+// ---- stageBadge ----
+
+test('stageBadge: grey Planning, blue In Progress, green Complete', () => {
+  assert.deepEqual(stageBadge('planning', 'Planning'), { text: 'Planning', background: '#626D72', color: '#fff' });
+  assert.deepEqual(stageBadge('in_progress', 'In Progress'), { text: 'In Progress', background: '#0079C2', color: '#fff' });
+  assert.deepEqual(stageBadge('complete', 'Complete'), { text: 'Complete', background: '#7DA544', color: '#fff' });
+});
+
+test('stageBadge: the server label wins, a missing label falls back to the stage name', () => {
+  assert.equal(stageBadge('complete', 'Done').text, 'Done');
+  assert.equal(stageBadge('in_progress').text, 'In Progress');
+  assert.equal(stageBadge('in_progress', '').text, 'In Progress');
+});
+
+test('stageBadge: no badge for a missing or unknown stage', () => {
+  assert.equal(stageBadge(null, null), null);
+  assert.equal(stageBadge(undefined), null);
+  assert.equal(stageBadge('', ''), null);
+  assert.equal(stageBadge('archived', 'Archived'), null);
+  assert.equal(stageBadge('toString', 'x'), null);
+  assert.equal(stageBadge(5, 'x'), null);
 });
