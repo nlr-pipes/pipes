@@ -264,7 +264,9 @@ class ProjectRunUpdateReviewTest(RunUpdateTestBase):
         response = self.review_response(scheduled_end='2026-06-01')
         self.assertEqual(response.context['mode'], 'review')
         impacts = response.context['plan']['impacts']
-        self.assertEqual([i['entity_id'] for i in impacts], [model.pk])
+        # The model's date warning, then the run's own Structural row (In Progress: warning).
+        self.assertEqual([i['entity_id'] for i in impacts], [model.pk, self.run.pk])
+        self.assertEqual({i['impact'] for i in impacts}, {'warning'})
         self.assertTrue(response.context['can_apply'])
 
     def test_invalid_input_rerenders_with_errors_and_writes_nothing(self):

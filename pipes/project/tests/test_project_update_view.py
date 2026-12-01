@@ -174,8 +174,9 @@ class ProjectUpdateViewTest(TestCase):
         response = self.review_response(scheduled_end='2026-06-01')
         self.assertEqual(response.context['mode'], 'review')
         impacts = response.context['plan']['impacts']
-        self.assertEqual(len(impacts), 1)
-        self.assertEqual(impacts[0]['impact'], 'warning')
+        # The run's date warning, then the project's own Structural row (In Progress: warning).
+        self.assertEqual([i['entity_id'] for i in impacts], [run.pk, self.project.pk])
+        self.assertEqual({i['impact'] for i in impacts}, {'warning'})
         self.assertTrue(response.context['can_apply'])
 
     def test_review_with_unparsable_date_rerenders_with_attempted_value(self):

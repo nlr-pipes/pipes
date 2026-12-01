@@ -338,10 +338,13 @@ class PlanUpdateTest(TestCase):
         EntityRelationship.objects.create(source=model, target=model_run, label='performs')
         # In Progress (a model run exists below the project): the date rule fires.
         plan = plan_update(self.project, valid_project_meta(scheduled_end='2026-06-01'))
-        self.assertEqual(len(plan.impacts), 1)
-        self.assertEqual(plan.impacts[0].kind, 'project_run')
-        self.assertEqual(plan.impacts[0].impact, 'warning')
+        # The run's date warning, plus the project's own Structural row (In Progress: warning).
+        self.assertEqual(
+            [(r.kind, r.field, r.impact) for r in plan.impacts],
+            [('project_run', 'scheduled_end', 'warning'), ('project', 'scheduled_end', 'warning')],
+        )
         self.assertTrue(plan.can_apply)
+        self.assertTrue(plan.needs_confirm)
 
     def test_plan_update_ifac_project_uses_the_default_date_policies(self):
         """IFAC has no policies module; it falls back to Default's, so downstream dates are checked."""
@@ -357,7 +360,10 @@ class PlanUpdateTest(TestCase):
         EntityRelationship.objects.create(source=run, target=model, label='requires')
         EntityRelationship.objects.create(source=model, target=model_run, label='performs')
         plan = plan_update(project, valid_project_meta(scheduled_end='2026-11-01'))
-        self.assertEqual([(r.kind, r.impact) for r in plan.impacts], [('project_run', 'warning')])
+        self.assertEqual(
+            [(r.kind, r.impact) for r in plan.impacts],
+            [('project_run', 'warning'), ('project', 'warning')],
+        )
         self.assertTrue(plan.can_apply)
 
     def test_plan_update_planning_project_gets_no_date_rows(self):
@@ -367,7 +373,11 @@ class PlanUpdateTest(TestCase):
         )
         EntityRelationship.objects.create(source=self.project, target=run, label='runs')
         plan = plan_update(self.project, valid_project_meta(scheduled_end='2026-06-01'))
-        self.assertEqual(plan.impacts, [])
+        # No downstream date rows in Planning; only the project's own Structural `info` row.
+        self.assertEqual(
+            [(r.kind, r.field, r.impact) for r in plan.impacts], [('project', 'scheduled_end', 'info')],
+        )
+        self.assertFalse(plan.needs_confirm)
 
 
 class ApplyUpdateTest(TestCase):
@@ -1085,6 +1095,46 @@ class CompleteLockPlanTest(TestCase):
         task = make_entity(kind='task', meta={'name': 'T', 'status': 'SUCCESS', 'input_datasets': []})
         plan = plan_update(task, {'name': 'T', 'status': 'FAILURE', 'input_datasets': []})
         self.assertTrue(plan.can_apply)
+        # Leaving SUCCESS is the reopen path: allowed, and a warning the user confirms.
+        self.assertEqual([(r.field, r.impact) for r in plan.impacts], [('status', 'warning')])
+        self.assertTrue(plan.needs_confirm)
+
+    def test_task_success_reopens_through_apply_update_with_a_confirmation(self):
+        task = make_entity(
+            kind='task', meta={'name': 'T', 'label': 'QAQC', 'status': 'SUCCESS', 'input_datasets': []},
+        )
+        proposed = {'name': 'T', 'label': 'QAQC', 'status': 'PENDING', 'input_datasets': []}
+        refused = apply_update(task, proposed)
+        self.assertEqual(refused.reason, 'unconfirmed')
+        self.assertEqual(stored_metadata(task)['status'], 'SUCCESS')
+        result = apply_update(task, proposed, confirm_warnings=True)
+        self.assertTrue(result.ok)
+        self.assertEqual(stored_metadata(task)['status'], 'PENDING')
+
+    def test_complete_project_title_is_editable(self):
+        project = self._complete(make_project())
+        plan = plan_update(project, valid_project_meta(title='A new title'))
+        self.assertTrue(plan.can_apply)
+        self.assertEqual(plan.impacts, [])
+        result = apply_update(project, valid_project_meta(title='A new title'))
+        self.assertTrue(result.ok)
+        self.assertEqual(stored_metadata(project)['title'], 'A new title')
+
+    def test_complete_project_name_and_scheduled_end_conflict(self):
+        project = self._complete(make_project())
+        plan = plan_update(
+            project, valid_project_meta(name='Renamed', scheduled_end='2030-01-01'),
+        )
+        self.assertFalse(plan.can_apply)
+        self.assertEqual(
+            {(r.field, r.impact) for r in plan.impacts},
+            {('name', 'conflict'), ('scheduled_end', 'conflict')},
+        )
+
+    def test_complete_task_name_is_editable(self):
+        task = make_entity(kind='task', meta={'name': 'T', 'status': 'SUCCESS'})
+        plan = plan_update(task, {'name': 'T renamed', 'status': 'SUCCESS'})
+        self.assertTrue(plan.can_apply)
         self.assertEqual(plan.impacts, [])
 
     def test_task_success_with_status_and_other_field_is_blocked(self):
@@ -1131,7 +1181,9 @@ class CompleteLockPlanTest(TestCase):
         proposed = {k: v for k, v in model.current_version.metadata.items() if k != 'assumptions'}
         plan = plan_update(model, proposed)
         self.assertTrue(plan.can_apply)
-        self.assertEqual(plan.impacts, [])
+        # A Key Non-structural field changed in Planning: listed as info, no confirmation needed.
+        self.assertEqual([(r.field, r.impact) for r in plan.impacts], [('assumptions', 'info')])
+        self.assertFalse(plan.needs_confirm)
 
     def test_ui_keys_in_the_proposal_are_not_a_change(self):
         model = self._complete(self._model())
@@ -1277,9 +1329,9 @@ class PlanWithStageTest(TestCase):
     def test_reopen_with_a_locked_field_change_conflicts(self):
         project = make_project()
         set_complete(project, None)
-        plan = plan_update(project, valid_project_meta(title='New'), complete=False)
+        plan = plan_update(project, valid_project_meta(name='Renamed'), complete=False)
         self.assertFalse(plan.can_apply)
-        self.assertEqual([r.field for r in plan.impacts if r.impact == 'conflict'], ['title'])
+        self.assertEqual([r.field for r in plan.impacts if r.impact == 'conflict'], ['name'])
 
     def test_marking_with_field_change_on_a_planning_entity_is_allowed(self):
         project = make_project()
@@ -1328,7 +1380,7 @@ class ApplyUpdateStageTest(TestCase):
     def test_reopen_with_a_field_change_is_refused_and_writes_nothing(self):
         set_complete(self.project, self.user)
         result = apply_update(
-            self.fresh(), valid_project_meta(title='New'), self.user, complete=False,
+            self.fresh(), valid_project_meta(name='Renamed'), self.user, complete=False,
         )
         self.assertFalse(result.ok)
         self.assertEqual(result.reason, 'conflict')

@@ -83,13 +83,16 @@ class ModelRunUpdateTestBase(TestCase):
     def review_response(self, **overrides):
         return self.client.post(self.url, self.form_post(**overrides))
 
-    def apply_post(self, proposed_json, meta=None):
+    def apply_post(self, proposed_json, meta=None, confirm=False):
         meta = self.meta if meta is None else meta
-        return self.client.post(self.url, {
+        data = {
             'action': 'apply',
             'fingerprint': metadata_fingerprint(meta),
             'proposed_json': proposed_json,
-        })
+        }
+        if confirm:
+            data['confirm_warnings'] = 'on'
+        return self.client.post(self.url, data)
 
 
 class ProjectModelRunUpdateAccessTest(ModelRunUpdateTestBase):
@@ -328,17 +331,29 @@ class ProjectModelRunUpdateReviewTest(ModelRunUpdateTestBase):
         self.assertEqual(proposed['env_deps'], {'python': '3.12'})
         self.assertEqual(proposed['version'], 'v1.2')
 
-        response = self.apply_post(proposed_json)
+        response = self.apply_post(proposed_json, confirm=True)
         self.assertRedirects(response, self.detail_url, fetch_redirect_response=False)
         self.assertEqual(stored_metadata(self.model_run), proposed)
         version = EntityVersion.objects.get(entity=self.model_run, is_current=True)
         self.assertEqual(version.updated_by, self.editor)
         self.assertIn('Model Run "Run 2026-Q1" updated.', message_texts(response))
 
+    def test_key_field_edit_needs_the_confirm_tick(self):
+        # A model run is In Progress from creation, so a Key Non-structural edit is a warning.
+        review = self.review_response(name='Renamed run')
+        self.assertTrue(review.context['needs_confirm'])
+        self.assertTrue(review.context['can_apply'])
+        refused = self.apply_post(review.context['proposed_json'])
+        self.assertEqual(refused.status_code, 200)
+        self.assertEqual(stored_metadata(self.model_run), self.meta)
+        accepted = self.apply_post(review.context['proposed_json'], confirm=True)
+        self.assertEqual(accepted.status_code, 302)
+        self.assertEqual(stored_metadata(self.model_run)['name'], 'Renamed run')
+
     def test_env_deps_dict_is_editable(self):
         review = self.review_response(env_deps='{"python": "3.13", "numpy": "2.0"}')
         self.assertEqual(review.context['mode'], 'review')
-        self.apply_post(review.context['proposed_json'])
+        self.apply_post(review.context['proposed_json'], confirm=True)
         self.assertEqual(
             stored_metadata(self.model_run)['env_deps'], {'python': '3.13', 'numpy': '2.0'}
         )
@@ -349,7 +364,7 @@ class ProjectModelRunUpdateReviewTest(ModelRunUpdateTestBase):
             source=self.model_run, target=dataset, label='produced'
         )
         review = self.review_response(name='Renamed')
-        self.apply_post(review.context['proposed_json'])
+        self.apply_post(review.context['proposed_json'], confirm=True)
         self.model_run.refresh_from_db()
         self.assertEqual(self.model_run.name, 'Renamed')
         self.assertTrue(
@@ -379,7 +394,7 @@ class ProjectModelRunUpdateReviewTest(ModelRunUpdateTestBase):
     def test_blank_version_is_valid_because_the_schema_requires_only_the_key(self):
         review = self.review_response(version='')
         self.assertEqual(review.context['mode'], 'review')
-        self.apply_post(review.context['proposed_json'])
+        self.apply_post(review.context['proposed_json'], confirm=True)
         self.assertEqual(stored_metadata(self.model_run)['version'], '')
 
     def test_rerender_keeps_the_attempted_values(self):

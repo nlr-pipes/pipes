@@ -93,13 +93,16 @@ class TaskUpdateTestBase(TestCase):
     def review_response(self, **overrides):
         return self.client.post(self.url, self.form_post(**overrides))
 
-    def apply_post(self, proposed_json, meta=None):
+    def apply_post(self, proposed_json, meta=None, confirm=False):
         meta = self.meta if meta is None else meta
-        return self.client.post(self.url, {
+        data = {
             'action': 'apply',
             'fingerprint': metadata_fingerprint(meta),
             'proposed_json': proposed_json,
-        })
+        }
+        if confirm:
+            data['confirm_warnings'] = 'on'
+        return self.client.post(self.url, data)
 
 
 class ProjectTaskUpdateAccessTest(TaskUpdateTestBase):
@@ -329,7 +332,8 @@ class ProjectTaskUpdateReviewTest(TaskUpdateTestBase):
             data = self.form_post(meta=meta, status=status, notes=f'to {status}')
             review = self.client.post(self.url, data)
             self.assertEqual(review.context['mode'], 'review', status)
-            self.apply_post(review.context['proposed_json'], meta=meta)
+            # Leaving SUCCESS (the SUCCESS -> FAILURE step) is a warning the user confirms.
+            self.apply_post(review.context['proposed_json'], meta=meta, confirm=True)
             self.assertEqual(stored_metadata(self.task)['status'], status)
 
     def test_edit_steps_lists_and_dicts(self):
@@ -402,7 +406,9 @@ class ProjectTaskUpdateReviewTest(TaskUpdateTestBase):
 
     def test_no_impact_warnings_for_a_task(self):
         review = self.review_response(status='SUCCESS')
-        self.assertEqual(review.context['plan']['impacts'], [])
+        # A status change that does not leave SUCCESS is listed as info and needs no confirmation.
+        self.assertEqual([i['impact'] for i in review.context['plan']['impacts']], ['info'])
+        self.assertFalse(review.context['needs_confirm'])
         self.assertTrue(review.context['can_apply'])
 
     def test_invalid_status_is_a_validator_error_and_the_attempt_is_rerendered(self):

@@ -116,13 +116,16 @@ class DatasetUpdateTestBase(TestCase):
     def review_response(self, **overrides):
         return self.client.post(self.url, self.form_post(**overrides))
 
-    def apply_post(self, proposed_json, meta=None):
+    def apply_post(self, proposed_json, meta=None, confirm=False):
         meta = self.meta if meta is None else meta
-        return self.client.post(self.url, {
+        data = {
             'action': 'apply',
             'fingerprint': metadata_fingerprint(meta),
             'proposed_json': proposed_json,
-        })
+        }
+        if confirm:
+            data['confirm_warnings'] = 'on'
+        return self.client.post(self.url, data)
 
 
 class ProjectDatasetUpdateAccessTest(DatasetUpdateTestBase):
@@ -622,7 +625,7 @@ class ProjectDatasetUpdateReviewTest(DatasetUpdateTestBase):
         self.assertEqual(proposed['registration_author'], self.meta['registration_author'])
         self.assertEqual(proposed['other'], {'note': 'keep'})
 
-        response = self.apply_post(proposed_json)
+        response = self.apply_post(proposed_json, confirm=True)
         self.assertRedirects(response, self.detail_url, fetch_redirect_response=False)
         self.assertEqual(stored_metadata(self.dataset), proposed)
         version = EntityVersion.objects.get(entity=self.dataset, is_current=True)
@@ -636,7 +639,7 @@ class ProjectDatasetUpdateReviewTest(DatasetUpdateTestBase):
             relevant_links='https://example.org/z',
         )
         self.assertEqual(review.context['mode'], 'review')
-        self.apply_post(review.context['proposed_json'])
+        self.apply_post(review.context['proposed_json'], confirm=True)
         stored = stored_metadata(self.dataset)
         self.assertEqual(stored['other'], {'note': 'changed', 'n': 3})
         self.assertEqual(stored['units'], ['MW'])
@@ -646,7 +649,7 @@ class ProjectDatasetUpdateReviewTest(DatasetUpdateTestBase):
         task = make_entity(kind='task', meta={'name': 'T'})
         EntityRelationship.objects.create(source=self.dataset, target=task, label='used')
         review = self.review_response(name='Renamed')
-        self.apply_post(review.context['proposed_json'])
+        self.apply_post(review.context['proposed_json'], confirm=True)
         self.dataset.refresh_from_db()
         self.assertEqual(self.dataset.name, 'Renamed')
         self.assertTrue(
@@ -659,6 +662,18 @@ class ProjectDatasetUpdateReviewTest(DatasetUpdateTestBase):
                 source=self.model_run, target=self.dataset, label='produced'
             ).exists()
         )
+
+    def test_key_field_edit_needs_the_confirm_tick(self):
+        # A dataset is In Progress from creation, so a Key Non-structural edit is a warning.
+        review = self.review_response(version='v4')
+        self.assertTrue(review.context['needs_confirm'])
+        self.assertTrue(review.context['can_apply'])
+        refused = self.apply_post(review.context['proposed_json'])
+        self.assertEqual(refused.status_code, 200)
+        self.assertEqual(stored_metadata(self.dataset), self.meta)
+        accepted = self.apply_post(review.context['proposed_json'], confirm=True)
+        self.assertEqual(accepted.status_code, 302)
+        self.assertEqual(stored_metadata(self.dataset)['version'], 'v4')
 
     def test_no_impact_warnings_for_a_dataset(self):
         review = self.review_response(description='Edited')
@@ -685,7 +700,7 @@ class ProjectDatasetUpdateReviewTest(DatasetUpdateTestBase):
     def test_blank_version_is_valid_because_the_schema_requires_only_the_key(self):
         review = self.review_response(version='')
         self.assertEqual(review.context['mode'], 'review')
-        self.apply_post(review.context['proposed_json'])
+        self.apply_post(review.context['proposed_json'], confirm=True)
         self.assertEqual(stored_metadata(self.dataset)['version'], '')
 
     def test_blank_name_is_refused_and_nothing_is_written(self):

@@ -22,13 +22,13 @@ from pipes.domain.helpers.entity_update import (
     validate_metadata,
 )
 from pipes.domain.helpers.stage import (
-    COMPLETE_EDITABLE,
     STAGE_LABELS,
     STAGE_ROW_FIELD,
     entity_stage,
     has_stored_mark,
 )
 from pipes.domain.models import Entity
+from pipes.family.contrib.default.policies.field_rules import complete_editable
 from pipes.family.utils import get_kind_label
 
 EDITOR_LEVEL = 3
@@ -266,7 +266,7 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             return {'stage_control': False}
         stored = self.entity.completed_at is not None
         wanted = stored if complete is None else complete
-        editable = sorted(COMPLETE_EDITABLE.get(self.entity.kind, ()))
+        editable = complete_editable(self.entity.kind)
         return {
             'stage_control': True,
             'mark_complete': wanted,

@@ -676,11 +676,13 @@ class TaskStageTest(TestCase):
         )
         self.assertTrue(also_editable.context['can_apply'])  # description is editable too
         refused = self.client.post(
-            self.url, self.review_data(meta, status='PENDING', label='other label'),
+            self.url, self.review_data(meta, status='PENDING', scheduled_end='2030-01-01'),
         )
         self.assertFalse(refused.context['can_apply'])
         reopen_only = self.client.post(self.url, self.review_data(meta, status='PENDING'))
         self.assertTrue(reopen_only.context['can_apply'])
+        # Leaving SUCCESS is a warning the user confirms.
+        self.assertTrue(reopen_only.context['needs_confirm'])
 
 
 class EmbedStageTest(TestCase):
@@ -740,7 +742,7 @@ class EmbedStageTest(TestCase):
         response = self.client.post(self.url, {
             'action': 'apply', 'embed': '1',
             'fingerprint': form_fingerprint(self.fresh()),
-            'proposed_json': json.dumps(dict(self.meta, title='Locked change')),
+            'proposed_json': json.dumps(dict(self.meta, name='Locked change')),
             'proposed_stage': 'open',
         })
         self.assertEqual(response.context['mode'], 'review')

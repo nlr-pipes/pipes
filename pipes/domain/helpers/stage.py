@@ -33,18 +33,6 @@ TASK_STATUS_STAGE = {
     'SUCCESS': COMPLETE,
 }
 
-# Fields that may still change while an entity is Complete: free text that does not
-# affect the graph, where the kind's schema has it, plus `status` for a task (the
-# reopen path, since a task is Complete exactly when its status is SUCCESS).
-COMPLETE_EDITABLE = {
-    'project': frozenset({'description'}),
-    'project_run': frozenset({'description'}),
-    'model': frozenset({'description', 'display_name'}),
-    'model_run': frozenset({'description', 'notes'}),
-    'dataset': frozenset({'description', 'display_name'}),
-    'task': frozenset({'description', 'notes', 'status'}),
-}
-
 STAGE_KINDS = frozenset({'project', 'project_run', 'model', 'model_run', 'dataset', 'task'})
 
 # Kinds whose Complete is a stored mark; a task is Complete exactly when its status is SUCCESS.
@@ -299,37 +287,3 @@ def stage_change_rows(entity: Entity, complete: Optional[bool]) -> list:
 def stage_warning_rows(entity: Entity, complete: Optional[bool]) -> list:
     """One `warning` row per descendant still In Progress when `entity` is being marked Complete."""
     return _warning_rows(entity, _stage_change(entity, complete))
-
-
-def complete_lock_rows(entity: Entity, changes: dict, stage: Optional[str] = None) -> list:
-    """One `conflict` row per changed field that a Complete entity does not allow.
-
-    `changes` holds only the metadata keys that differ from the current version, so a
-    submit that changes nothing in the metadata (a stage-only change) gives no rows.
-    `stage` is the entity's stage before the submit; it is derived when not given. An
-    entity that is not Complete, or whose kind has no stage, is never locked.
-    """
-    if not changes:
-        return []
-    if stage is None:
-        stage = entity_stage(entity)
-    if stage != COMPLETE:
-        return []
-    from pipes.family.utils import get_kind_label
-
-    allowed = COMPLETE_EDITABLE.get(entity.kind, frozenset())
-    label = get_kind_label(entity.family, entity.kind)
-    return [
-        ImpactRow(
-            entity_id=entity.pk,
-            entity_name=entity.name,
-            kind=entity.kind,
-            direction='upstream',
-            field=name,
-            current_value=None,
-            impact='conflict',
-            message=f'{name} cannot change while the {label} is Complete. Reopen it first.',
-        )
-        for name in changes
-        if name not in allowed
-    ]

@@ -18,7 +18,6 @@ from pipes.domain.impact import ImpactAnalyzer, ImpactPlan
 from pipes.domain.helpers.stage import (
     DERIVE,
     PLANNING,
-    complete_lock_rows,
     entity_stage,
     has_stored_mark,
     reopen,
@@ -30,6 +29,7 @@ from pipes.domain.helpers.team_rules import normalise_team_metadata, team_name_e
 from pipes.domain.models import Entity
 from pipes.domain.utils import upstream
 from pipes.family.common.validators import BaseValidator
+from pipes.family.contrib.default.policies.field_rules import Context, evaluate
 from pipes.family.contrib.default.validators.DatasetValidator import DatasetValidator
 from pipes.family.contrib.default.validators.ModelRunValidator import ModelRunValidator
 from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
@@ -57,7 +57,6 @@ __all__ = [
     'supports_update',
     'validate_metadata',
     'changed_keys',
-    'lock_changes',
     'plan_changes',
     'plan_update',
     'apply_update',
@@ -270,62 +269,49 @@ def changed_keys(entity, proposed: dict) -> dict:
     return {k: v for k, v in proposed.items() if current.get(k) != v}
 
 
-def lock_changes(entity, proposed: dict) -> dict:
-    """Every key whose stored value differs from `proposed`, including stored keys it omits.
-
-    `apply_update` stores `proposed` wholesale, so a stored key missing from it is dropped
-    and counts as a change (to None) for the Complete lock.
-    """
-    version = entity.current_version
-    current = strip_ui_keys(version.metadata) if version else {}
-    return {
-        k: proposed.get(k)
-        for k in current.keys() | proposed.keys()
-        if current.get(k) != proposed.get(k)
-    }
-
-
 def plan_changes(
-    entity, changes: dict, lock_input: dict | None = None, stage=DERIVE,
+    entity, changes: dict, proposed: dict | None = None, stage=DERIVE, ctx: Context | None = None,
 ) -> ImpactPlan:
-    """Impact plan for `changes`, with the Complete lock (ADR 0037 §4) added as conflict rows.
+    """Impact plan for `changes`: the policies' rows plus the field-rules rows of the entity's own changes.
 
-    `changes` is a patch: a key whose value equals the stored one is not a change and is
-    never locked. The stage is the one the entity has before this change, read from `entity`
-    as passed (callers hand in a freshly loaded entity) unless the caller supplies `stage`.
-    The lock reads `lock_input` (default: the keys of `changes` that differ from the stored
-    metadata), which `plan_update` widens to the keys a full proposal omits.
+    `changes` is a patch: a key whose value equals the stored one is not a change. The
+    field rules (ADR 0038 §3) read `proposed`, the whole metadata the entity would have
+    (default: the stored metadata with `changes` laid over it), so a stored key a full
+    proposal omits counts as changed. The stage is the one the entity has before this
+    change, read from `entity` as passed (callers hand in a freshly loaded entity) unless
+    the caller supplies `stage`; a kind without a stage gets no field-rules rows and is
+    handed to its policy as Planning. A `conflict` row makes the plan unappliable.
     """
     changes = normalise_metadata(entity.kind, strip_ui_keys(changes))
     if stage is DERIVE:
         stage = entity_stage(entity)
-    # A kind without a stage is never locked and is handed to its policy as Planning.
-    stage = stage or PLANNING
-    plan = ImpactAnalyzer(entity, changes, stage=stage).analyze()
-    lock_rows = complete_lock_rows(
-        entity, changed_keys(entity, changes) if lock_input is None else lock_input, stage=stage,
-    )
-    if lock_rows:
-        plan.impacts.extend(lock_rows)
+    plan = ImpactAnalyzer(entity, changes, stage=stage or PLANNING).analyze()
+    version = entity.current_version
+    current = strip_ui_keys(version.metadata) if version else {}
+    if proposed is None:
+        proposed = {**current, **changes}
+    rule_rows = evaluate(entity, stage, current, proposed, ctx or Context(entity=entity))
+    plan.impacts.extend(rule_rows)
+    if any(row.impact == 'conflict' for row in rule_rows):
         plan.can_apply = False
     return plan
 
 
 def plan_update(
-    entity, proposed: dict, complete: bool | None = None, stage=DERIVE,
+    entity, proposed: dict, complete: bool | None = None, stage=DERIVE, ctx: Context | None = None,
 ) -> ImpactPlan:
     """Impact plan for `proposed`; `complete` (True mark, False reopen, None leave) adds the stage change.
 
     A stage change adds a Stage row to the change summary and, when marking Complete, a
-    warning row per descendant still In Progress. The Complete lock reads the stage the
-    entity has before this change, derived once here (or given as `stage`).
+    warning row per descendant still In Progress. The field rules read the stage the
+    entity has before this change, derived once here (or given as `stage`), and the
+    whole proposal, so a stored key the proposal omits counts as changed.
     """
     proposed = normalise_metadata(entity.kind, strip_ui_keys(proposed))
     if stage is DERIVE:
         stage = entity_stage(entity)
     plan = plan_changes(
-        entity, changed_keys(entity, proposed), lock_input=lock_changes(entity, proposed),
-        stage=stage,
+        entity, changed_keys(entity, proposed), proposed=proposed, stage=stage, ctx=ctx,
     )
     change_rows, warning_rows = stage_rows(entity, complete, before=stage)
     plan.change_summary = change_rows + plan.change_summary
@@ -342,7 +328,7 @@ def apply_update(
     `user`, when authenticated, is recorded as the version's `updated_by`; the
     version's `updated_at` is refreshed on every successful write. `complete` marks
     (True) or reopens (False) the entity in the same transaction once the metadata is
-    saved, and None leaves the mark alone; the Complete lock is checked against the
+    saved, and None leaves the mark alone; the field rules are checked against the
     stage the entity has before this call. ValueError for a kind with no stored mark.
 
     A plan with a warning row is applied only when `confirm_warnings` is True; otherwise
