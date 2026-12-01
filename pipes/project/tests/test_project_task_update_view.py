@@ -130,10 +130,28 @@ class ProjectTaskUpdateAccessTest(TaskUpdateTestBase):
         self.client.force_login(admin)
         self.assertEqual(self.client.get(self.url).status_code, 200)
 
-    def test_editing_a_task_needs_the_same_level_as_deleting_it(self):
+    def test_a_contributor_can_neither_edit_nor_delete_a_task(self):
+        contributor = User.objects.create_user(username='contrib', password='pass')
+        bind(contributor, self.project, 'Contributor', 2)
+        self.client.force_login(contributor)
+        delete_url = reverse('project_task_delete', args=[self.project.pk, self.task.pk])
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.client.post(self.url, {}).status_code, 403)
+        self.assertEqual(self.client.post(delete_url).status_code, 403)
+        self.assertEqual(stored_metadata(self.task), self.meta)
+        self.assertTrue(type(self.task).objects.filter(pk=self.task.pk).exists())
+
+    def test_editing_and_deleting_a_task_both_need_editor_level(self):
+        contributor = User.objects.create_user(username='contrib', password='pass')
+        bind(contributor, self.project, 'Contributor', 2)
+        self.assertFalse(user_can_update(contributor, self.task, 3))
+        self.assertTrue(user_can_update(contributor, self.task, 2))
         self.assertTrue(user_can_update(self.editor, self.task, 3))
+        self.assertFalse(user_can_update(self.editor, self.task, 4))
+        self.assertEqual(self.client.get(self.url).status_code, 200)
         delete = self.client.post(reverse('project_task_delete', args=[self.project.pk, self.task.pk]))
         self.assertEqual(delete.status_code, 302)
+        self.assertFalse(type(self.task).objects.filter(pk=self.task.pk).exists())
 
     def test_user_with_no_binding_gets_403(self):
         stranger = User.objects.create_user(username='nobody', password='pass')

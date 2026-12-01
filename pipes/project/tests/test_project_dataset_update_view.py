@@ -6,7 +6,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
-from pipes.domain.helpers.entity_form import build_entity_form_fields
+from pipes.domain.helpers.entity_form import build_entity_form_fields, read_entity_form_submission
 from pipes.domain.helpers.entity_update import metadata_fingerprint
 from pipes.domain.models import EntityRelationship, EntityVersion
 from pipes.domain.tests.form_helpers import post_from_fields
@@ -15,7 +15,11 @@ from pipes.project.tests.test_project_model_run_update_view import (
     make_model_run,
     valid_model_run_meta,
 )
-from pipes.project.tests.test_project_model_update_view import make_model, make_run
+from pipes.project.tests.test_project_model_update_view import (
+    make_model,
+    make_run,
+    valid_model_meta,
+)
 from pipes.project.tests.test_project_update_view import (
     bind,
     make_entity,
@@ -332,14 +336,6 @@ class ProjectDatasetUpdateAncestryTest(DatasetUpdateTestBase):
         EntityRelationship.objects.create(source=self.run, target=self.model, label='requires')
         self.assertEqual(self.client.get(self.url).context['cancel_url'], self.detail_url)
 
-    def test_a_run_of_another_project_requiring_the_model_is_ignored(self):
-        other_project = make_entity(meta=valid_project_meta(name='Other'))
-        other_run = make_run(other_project, meta=SECOND_RUN_META)
-        EntityRelationship.objects.create(
-            source=other_run, target=self.model, label='requires'
-        )
-        self.assertEqual(self.client.get(self.url).context['cancel_url'], self.detail_url)
-
     def test_a_run_requiring_a_different_model_is_not_used(self):
         # run_two (lower pk is impossible, so make it the only requirer of the other model)
         run_two = make_run(self.project, meta=SECOND_RUN_META)
@@ -351,15 +347,6 @@ class ProjectDatasetUpdateAncestryTest(DatasetUpdateTestBase):
         second_model = make_model(self.run)
         EntityRelationship.objects.create(
             source=second_model, target=self.model_run, label='performs'
-        )
-        self.assertEqual(self.client.get(self.url).context['cancel_url'], self.detail_url)
-
-    def test_a_performing_model_of_another_project_is_ignored(self):
-        other_project = make_entity(meta=valid_project_meta(name='Other'))
-        other_run = make_run(other_project, meta=SECOND_RUN_META)
-        other_model = make_model(other_run)
-        EntityRelationship.objects.create(
-            source=other_model, target=self.model_run, label='performs'
         )
         self.assertEqual(self.client.get(self.url).context['cancel_url'], self.detail_url)
 
@@ -407,6 +394,118 @@ class ProjectDatasetUpdateAncestryTest(DatasetUpdateTestBase):
         EntityRelationship.objects.create(source=run_two, target=self.model, label='requires')
         response = self.client.get(self.client.get(self.url).context['cancel_url'])
         self.assertEqual(response.status_code, 200)
+
+
+class ProjectDatasetUpdateScopingTest(DatasetUpdateTestBase):
+    """Foreign entities with LOWER pks than the in-project chain: only the project scoping keeps them out."""
+
+    def setUp(self):
+        super().setUp()
+        # Created before the chain below, so every foreign pk is lower than every pk under self.project.
+        self.other_project = make_entity(meta=valid_project_meta(name='Other'))
+        self.foreign_run = make_run(self.other_project, meta=SECOND_RUN_META)
+        self.foreign_model = make_model(self.foreign_run)
+        self.run_b = make_run(self.project, meta=dict(SECOND_RUN_META, name='Run B'))
+        self.model_b = make_model(self.run_b, valid_model_meta(name='Model B'))
+        self.model_run_b = make_model_run(self.model_b, valid_model_run_meta(name='Run B MR'))
+        self.meta_b = valid_dataset_meta(name='Dataset B')
+        self.dataset_b = make_dataset(self.model_run_b, self.meta_b)
+        self.url_b = reverse('project_dataset_update', args=[self.project.pk, self.dataset_b.pk])
+        self.detail_b = self.detail_for(self.run_b, self.model_b, self.model_run_b, self.dataset_b)
+
+    def test_the_foreign_entities_really_have_lower_pks(self):
+        for foreign in (self.foreign_run, self.foreign_model):
+            self.assertLess(foreign.pk, self.run_b.pk)
+            self.assertLess(foreign.pk, self.model_b.pk)
+
+    def test_a_run_of_another_project_requiring_the_model_is_ignored(self):
+        EntityRelationship.objects.create(source=self.foreign_run, target=self.model_b, label='requires')
+        self.assertEqual(self.client.get(self.url_b).context['cancel_url'], self.detail_b)
+
+    def test_a_performing_model_of_another_project_is_ignored(self):
+        EntityRelationship.objects.create(source=self.foreign_model, target=self.model_run_b, label='performs')
+        self.assertEqual(self.client.get(self.url_b).context['cancel_url'], self.detail_b)
+
+    def test_both_foreign_links_together_are_ignored(self):
+        EntityRelationship.objects.create(source=self.foreign_run, target=self.model_b, label='requires')
+        EntityRelationship.objects.create(source=self.foreign_model, target=self.model_run_b, label='performs')
+        self.assertEqual(self.client.get(self.url_b).context['cancel_url'], self.detail_b)
+
+    def test_a_dataset_whose_only_model_is_foreign_is_404(self):
+        EntityRelationship.objects.filter(target=self.model_run_b, label='performs').delete()
+        EntityRelationship.objects.create(source=self.model_b, target=self.model_run_b, label='_contains')
+        EntityRelationship.objects.create(source=self.foreign_model, target=self.model_run_b, label='performs')
+        self.assertEqual(self.client.get(self.url_b).status_code, 404)
+
+    def test_a_dataset_whose_only_run_is_foreign_is_404(self):
+        EntityRelationship.objects.filter(target=self.model_b, label='requires').delete()
+        EntityRelationship.objects.create(source=self.run_b, target=self.model_b, label='_contains')
+        EntityRelationship.objects.create(source=self.foreign_run, target=self.model_b, label='requires')
+        self.assertEqual(self.client.get(self.url_b).status_code, 404)
+
+    def test_several_producers_resolve_through_the_lowest_pk_model_run(self):
+        run_lo = make_run(self.project, meta=dict(SECOND_RUN_META, name='Run Lo'))
+        model_lo = make_model(run_lo, valid_model_meta(name='Model Lo'))
+        mr_lo = make_model_run(model_lo, valid_model_run_meta(name='MR Lo'))
+        run_hi = make_run(self.project, meta=dict(SECOND_RUN_META, name='Run Hi'))
+        model_hi = make_model(run_hi, valid_model_meta(name='Model Hi'))
+        mr_hi = make_model_run(model_hi, valid_model_run_meta(name='MR Hi'))
+        self.assertLess(mr_lo.pk, mr_hi.pk)
+        shared = make_entity(kind='dataset', meta=valid_dataset_meta(name='Shared'))
+        # The higher-pk producer is linked first, so edge order cannot be what decides.
+        EntityRelationship.objects.create(source=mr_hi, target=shared, label='produced')
+        EntityRelationship.objects.create(source=mr_lo, target=shared, label='produced')
+        url = reverse('project_dataset_update', args=[self.project.pk, shared.pk])
+        self.assertEqual(
+            self.client.get(url).context['cancel_url'],
+            self.detail_for(run_lo, model_lo, mr_lo, shared),
+        )
+
+
+class ProjectDatasetUntouchedRoundTripTest(DatasetUpdateTestBase):
+    """An untouched submit changes nothing, whatever optional groups the stored dataset lacks."""
+
+    # (label, mutation, stored value is valid for the schema)
+    VARIANTS = (
+        ('no temporal_info', lambda meta: meta.pop('temporal_info'), True),
+        ('no spatial_info', lambda meta: meta.pop('spatial_info'), True),
+        ('no previous_version', lambda meta: meta.pop('previous_version'), True),
+        ('null previous_version', lambda meta: meta.update(previous_version=None), True),
+        ('empty source_code', lambda meta: meta.update(source_code={}), True),
+        ('null temporal_info', lambda meta: meta.update(temporal_info=None), False),
+        ('null spatial_info', lambda meta: meta.update(spatial_info=None), False),
+        ('null source_code', lambda meta: meta.update(source_code=None), False),
+        ('no source_code', lambda meta: meta.pop('source_code'), False),
+    )
+
+    def test_the_form_reads_every_variant_back_unchanged(self):
+        for label, mutate, _ in self.VARIANTS:
+            with self.subTest(label):
+                meta = valid_dataset_meta()
+                mutate(meta)
+                fields = build_entity_form_fields(meta, DatasetSchema)
+                self.assertEqual(
+                    read_entity_form_submission(meta, DatasetSchema, post_from_fields(fields)), meta
+                )
+
+    def test_untouched_review_never_writes(self):
+        for label, mutate, valid in self.VARIANTS:
+            with self.subTest(label):
+                meta = valid_dataset_meta()
+                mutate(meta)
+                version = EntityVersion.objects.get(entity=self.dataset, is_current=True)
+                version.metadata = meta
+                version.save()
+                response = self.client.post(self.url, self.form_post(meta=meta))
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context['mode'], 'edit')
+                if valid:
+                    self.assertIn('No changes to apply.', message_texts(response))
+                    self.assertFalse(response.context['errors'])
+                else:
+                    # The stored value breaks the schema, so the untouched form reports it instead.
+                    self.assertTrue(response.context['errors'])
+                self.assertEqual(stored_metadata(self.dataset), meta)
 
 
 class ProjectDatasetUpdateReviewTest(DatasetUpdateTestBase):

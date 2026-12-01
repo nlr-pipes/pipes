@@ -338,6 +338,18 @@ class ProjectTaskDetailRichDisplayTest(TaskDetailBase):
         for label in ('Location', 'Branch', 'Tag', 'Image'):
             self.assertIn(f'>{label}</td>', html, label)
 
+    def test_odd_stored_shapes_still_render(self):
+        self.version.metadata = dict(
+            RICH_TASK_META, steps='not rows', assignee='not a group', input_datasets={'x': 1}, output_values='text',
+            status=7,
+        )
+        self.version.save()
+        html = self.html()
+        self.assertIn('class="entity-view"', html)
+        self.assertIn('not rows', html)
+        for label in ('Input datasets', 'Output values', 'Scheduled start'):
+            self.assertIn(label, html, label)
+
     def test_sections_use_the_shared_component_and_no_field_is_repeated(self):
         response = self.get('viewer')
         keys = [s['key'] for s in response.context['entity_view']['sections']]

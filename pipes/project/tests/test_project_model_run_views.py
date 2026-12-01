@@ -1,4 +1,5 @@
 from django.contrib.auth.models import User
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
@@ -137,6 +138,16 @@ class ProjectModelRunDetailRichDisplayTest(TestCase):
         for label in ('Location', 'Branch', 'Tag', 'Image'):
             self.assertIn(f'>{label}</td>', html, label)
 
+    def test_odd_stored_shapes_still_render(self):
+        self.version.metadata = dict(
+            RICH_RUN_META, assumptions='not a list', source_code=['not', 'a', 'group'], config='plain', env_deps=7,
+        )
+        self.version.save()
+        html = self.html()
+        self.assertIn('class="entity-view"', html)
+        self.assertIn('not a list', html)
+        self.assertIn('Source code', html)
+
     def test_sections_use_the_shared_component_and_no_field_is_repeated(self):
         response = self.client.get(self.url)
         keys = [s['key'] for s in response.context['entity_view']['sections']]
@@ -238,7 +249,8 @@ class ProjectModelRunDetailActionsTest(TestCase):
             response = self.get(username)
             self.assertNotContains(response, self.edit_url)
             self.assertFalse(response.context['is_editor'], username)
-            self.assertNotContains(response, 'Actions')
+            self.assertNotContains(response, 'fa-gear')
+            self.assertNotContains(response, 'Edit Model Run')
 
     def test_edit_visible_to_editor_and_admin(self):
         for username in ('editor', 'admin'):
@@ -258,6 +270,20 @@ class ProjectModelRunDetailActionsTest(TestCase):
         self.assertContains(response, 'Danger Zone')
         self.assertContains(response, 'modal-dialog modal-dialog-centered')
         self.assertContains(response, 'id="deleteRunModal"')
+
+    def test_edit_link_uses_the_ifac_kind_label(self):
+        call_command('sync_families', verbosity=0)
+        for entity in (self.project, self.project_run, self.model, self.model_run):
+            entity.family = 'ifac'
+            entity.save()
+        self.client.force_login(self.users['editor'])
+        session = self.client.session
+        session['active_family'] = 'ifac'  # page labels follow the session's active family
+        session.save()
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Edit Tool Run')
+        self.assertContains(response, f'href="{self.edit_url}"')
 
     def test_add_dataset_menu_is_for_contributors_and_above(self):
         config_link = f'anchor={self.model_run.pk}&amp;kind=dataset'

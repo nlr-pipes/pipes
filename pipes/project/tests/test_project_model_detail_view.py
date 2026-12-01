@@ -248,6 +248,29 @@ class ProjectModelDetailRichDisplayTest(TestCase):
         self.assertIn(reverse('project_overview', args=[self.project.pk]), html)
         self.assertIn('breadcrumb', html)
 
+    def test_odd_stored_shapes_still_render(self):
+        self.version.metadata = dict(
+            RICH_MODEL_META,
+            scenario_mappings='not a list of rows',
+            assumptions={'not': 'a list'},
+            requirements=['not', 'a', 'dict'],
+            scheduled_start=20260301,
+            other='plain text',
+        )
+        self.version.save()
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'not a list of rows')
+        self.assertContains(response, 'class="entity-view"')
+
+    def test_labels_are_readable_not_field_names(self):
+        html = self.html()
+        for label in ('Scheduled start', 'Scheduled end', 'Modeling team', 'Display name', 'Scenario mappings',
+                      'Expected scenarios'):
+            self.assertIn(label, html, label)
+        for raw in ('>scheduled_start<', '>modeling_team<', 'scenario_mappings</'):
+            self.assertNotIn(raw, html, raw)
+
     def test_model_without_metadata_renders(self):
         self.version.metadata = {}
         self.version.save()
@@ -286,7 +309,8 @@ class ProjectModelDetailActionsTest(TestCase):
             response = self.get(username)
             self.assertNotContains(response, self.edit_url)
             self.assertFalse(response.context['is_editor'], username)
-            self.assertNotContains(response, 'Actions')
+            self.assertNotContains(response, 'fa-gear')
+            self.assertNotContains(response, 'Edit Model')
 
     def test_edit_visible_to_editor_and_admin(self):
         for username in ('editor', 'admin'):
@@ -294,6 +318,20 @@ class ProjectModelDetailActionsTest(TestCase):
             self.assertContains(response, f'href="{self.edit_url}"')
             self.assertContains(response, 'Edit Model')
             self.assertTrue(response.context['is_editor'], username)
+
+    def test_add_model_run_menu_is_for_contributors_and_above(self):
+        config_link = f'anchor={self.model.pk}&kind=model_run'
+        self.assertNotContains(self.get('viewer'), 'kind=model_run')
+        for username in ('contrib', 'editor', 'admin'):
+            response = self.get(username)
+            self.assertContains(response, config_link)
+            self.assertContains(response, 'From Config')
+
+    def test_delete_modal_names_the_model_and_warns_about_downstream_entities(self):
+        response = self.get('admin')
+        self.assertContains(response, 'Are you sure you want to delete <strong>SolarModel</strong> and all its downstream')
+        self.assertContains(response, 'This action cannot be undone.')
+        self.assertContains(response, f'action="{self.delete_url}"')
 
     def test_delete_only_for_admin(self):
         for username in ('viewer', 'contrib', 'editor'):

@@ -97,6 +97,24 @@ class SelectHolder(BaseModel):
     mode: StatusChoice | None = None
 
 
+class StepHolder(BaseModel):
+    name: str = ''
+    status: StatusChoice = StatusChoice.PENDING
+
+
+class RowsHolder(BaseModel):
+    steps: list[StepHolder] = []
+
+
+class SelectInRowsRenderTests(SimpleTestCase):
+    def test_a_rows_field_with_an_enum_child_renders_a_select_with_index_placeholders(self):
+        fields = {f.name: f for f in build_entity_form_fields({'steps': [{'name': 'a', 'status': 'RUNNING'}]}, RowsHolder)}
+        html = render_to_string('partials/entity-form-field.html', {'f': fields['steps']})
+        self.assertIn('<select class="form-select form-select-sm" id="id_steps.__INDEX__.status" name="steps.__INDEX__.status">', html)
+        self.assertIn('<select class="form-select form-select-sm" id="id_steps.0.status" name="steps.0.status">', html)
+        self.assertIn('<option value="RUNNING" selected>', html)
+
+
 class SelectRenderTests(SimpleTestCase):
     """The `select` branch of the field partial."""
 

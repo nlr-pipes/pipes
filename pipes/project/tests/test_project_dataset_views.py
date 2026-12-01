@@ -196,6 +196,24 @@ class ProjectDatasetDetailRichDisplayTest(DatasetDetailBase):
         for label in ('Location', 'Branch', 'Tag', 'Image'):
             self.assertIn(f'>{label}</td>', html, label)
 
+    def test_odd_stored_shapes_still_render_with_readable_labels(self):
+        self.version.metadata = dict(
+            RICH_DATASET_META,
+            registration_author='not a group',
+            temporal_info=['not', 'a', 'group'],
+            units={'not': 'a list'},
+            location='not a dict',
+            other=5,
+            weather_years='2007',
+        )
+        self.version.save()
+        html = self.html()
+        self.assertIn('class="entity-view"', html)
+        self.assertIn('not a group', html)
+        for label in ('Registration author', 'Temporal info', 'Weather years', 'Previous version'):
+            self.assertIn(label, html, label)
+        self.assertNotIn('name of previous version of dataset path', html)
+
     def test_sections_use_the_shared_component_and_no_field_is_repeated(self):
         response = self.get('viewer')
         keys = [s['key'] for s in response.context['entity_view']['sections']]
