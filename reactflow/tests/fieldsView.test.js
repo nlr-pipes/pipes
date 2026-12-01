@@ -99,3 +99,51 @@ test('a single nested object (Owner) shows no count badge while collections do',
   assert.doesNotMatch(html, /Owner<span/);
   assert.match(html, /Milestones<span[^>]*>1<\/span>/);
 });
+
+test('labels are readable text from the field names', () => {
+  const view = renderToString(React.createElement(FieldsView, {
+    fields: [
+      text('scheduled_start', 'scheduled_start', '2026-03-01'),
+      f('scenario_mappings', 'scenario_mappings', 'rows', null, {
+        children: [text('model_scenario', 'x', null)],
+        rows: [[text('model_scenario', 'x', 'base')]],
+      }),
+    ],
+  }));
+  assert.match(view, />Scheduled start</);
+  assert.match(view, /Scenario mappings/);
+  assert.match(view, /<th[^>]*>Model scenario<\/th>/);
+  assert.doesNotMatch(view, /scheduled_start/);
+});
+
+test('the overview label cell wraps long words', () => {
+  assert.match(html, /<td class="text-muted small" style="[^"]*overflow-wrap:anywhere[^"]*">Name<\/td>/);
+});
+
+test('a single http(s) URL is a link in every kind of cell, and no other scheme is', () => {
+  const url = 'https://github.com/nrel/pipes';
+  const link = `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`;
+  const view = renderToString(React.createElement(FieldsView, {
+    fields: [
+      text('location', 'Location', `  ${url}  `),
+      f('source_code', 'x', 'group', null, { children: [text('location', 'x', url)] }),
+      f('relevant_links', 'x', 'list', [url]),
+      f('links', 'x', 'rows', null, { children: [text('url', 'x', null)], rows: [[text('url', 'x', url)]] }),
+      f('raw', 'x', 'readonly', url),
+      text('script', 'Script', 'javascript:alert(1)'),
+      text('mixed', 'Mixed', 'see https://example.com'),
+    ],
+  }));
+  assert.equal(view.split(link).length - 1, 5);
+  assert.doesNotMatch(view, /href="javascript/);
+  assert.equal(view.split('<a ').length - 1, 5);
+  assert.match(view, /javascript:alert\(1\)/);
+});
+
+test('a URL is escaped inside the link', () => {
+  const view = renderToString(React.createElement(FieldsView, {
+    fields: [text('u', 'U', 'https://example.com/"onmouseover=alert(1)<b>')],
+  }));
+  assert.ok(view.includes('href="https://example.com/&quot;onmouseover=alert(1)&lt;b&gt;"'));
+  assert.ok(!view.includes('<b>'));
+});

@@ -13,6 +13,9 @@ import {
   stripUiKeys,
   formatScalar,
   buildViewModel,
+  humanizeName,
+  dateText,
+  linkTarget,
 } from '../src/common/panelLogic.js';
 
 // ---- fixtures mirroring pipes.domain.helpers.entity_form.field_to_dict ----
@@ -263,6 +266,83 @@ test('formatScalar', () => {
   assert.equal(formatScalar(f('a', 'A', 'checkbox', null)), '—');
   assert.equal(formatScalar({ widget: 'text', value: 12 }), '12');
   assert.equal(formatScalar({ widget: 'text', value: 'raw', display: 'shown' }), 'shown');
+});
+
+test('formatScalar shows a midnight timestamp as the date and any other date text whole', () => {
+  const date = (value) => formatScalar(f('a', 'A', 'date', value, { display: '' }));
+  assert.equal(date('2025-01-15T00:00:00Z'), '2025-01-15');
+  assert.equal(date('2025-01-15T00:00:00'), '2025-01-15');
+  assert.equal(date('2025-01-15 00:00'), '2025-01-15');
+  assert.equal(date('2025-01-15T00:00:00+00:00'), '2025-01-15');
+  assert.equal(date('2025-01-15'), '2025-01-15');
+  assert.equal(date('2025-01-15T10:30:00Z'), '2025-01-15T10:30:00Z');
+  assert.equal(date('2025-01-15T00:00:01Z'), '2025-01-15T00:00:01Z');
+  assert.equal(date('next spring'), 'next spring');
+  assert.equal(date('Jan 15, 2025 and later'), 'Jan 15, 2025 and later');
+  assert.equal(date(20250115), '20250115');
+  assert.equal(dateText('2025-01-15T00:00:00.000Z'), '2025-01-15');
+});
+
+test('humanizeName turns a field name into a readable label', () => {
+  assert.equal(humanizeName('scheduled_start'), 'Scheduled start');
+  assert.equal(humanizeName('scenario_mappings'), 'Scenario mappings');
+  assert.equal(humanizeName('registration_author'), 'Registration author');
+  assert.equal(humanizeName('name'), 'Name');
+  assert.equal(humanizeName('already Fine_Case'), 'Already Fine Case');
+  assert.equal(humanizeName(undefined, 'Fallback'), 'Fallback');
+  assert.equal(humanizeName('', 'Fallback'), 'Fallback');
+});
+
+test('every label of the view model comes from the field name, not the schema title', () => {
+  const vm = buildViewModel([
+    f('scheduled_start', 'scheduled_start', 'date', '2026-03-01'),
+    f('previous_version', 'name of previous version of dataset path', 'text', 'v1'),
+    f('registration_author', 'x', 'group', null, {
+      children: [
+        f('first_name', 'x', 'text', 'Jane'),
+        f('home_address', 'x', 'group', null, { children: [f('street_name', 'x', 'text', 'Main')] }),
+      ],
+    }),
+    f('scenario_mappings', 'x', 'rows', null, {
+      children: [f('scenario_name', 'x', 'text', null), f('scenario_tags', 'x', 'list', null)],
+      rows: [[f('scenario_name', 'x', 'text', 'Base'), f('scenario_tags', 'x', 'list', ['a'])]],
+    }),
+    f('topology_rows', 'x', 'rows', null, {
+      children: [f('inner_group', 'x', 'group', null, { children: [f('inner_field', 'x', 'text', null)] })],
+      rows: [[f('inner_group', 'x', 'group', null, { children: [f('inner_field', 'x', 'text', 'v')] })]],
+    }),
+    f('requirements', 'x', 'dict', { load_growth: 0.02 }),
+  ]);
+  assert.deepEqual(vm.overview.map((r) => r.label), ['Scheduled start', 'Previous version']);
+  assert.equal(section(vm, 'registration_author').label, 'Registration author');
+  assert.deepEqual(section(vm, 'registration_author').pairs, [
+    { label: 'First name', text: 'Jane' },
+    { label: 'Home address: Street name', text: 'Main' },
+  ]);
+  assert.equal(section(vm, 'scenario_mappings').label, 'Scenario mappings');
+  assert.deepEqual(section(vm, 'scenario_mappings').columns, ['Scenario name', 'Scenario tags']);
+  assert.deepEqual(section(vm, 'topology_rows').rows, [['Inner field: v']]);
+  // The keys of a stored dict are data and stay as stored.
+  assert.deepEqual(section(vm, 'requirements').pairs, [{ label: 'load_growth', text: '0.02' }]);
+});
+
+test('a descriptor without a name keeps its label', () => {
+  assert.deepEqual(buildViewModel([{ label: 'Plain', widget: 'text', value: 'v' }]).overview, [
+    { label: 'Plain', text: 'v' },
+  ]);
+});
+
+test('linkTarget accepts only a single http(s) URL', () => {
+  assert.equal(linkTarget('https://github.com/nrel/pipes'), 'https://github.com/nrel/pipes');
+  assert.equal(linkTarget('http://example.com'), 'http://example.com');
+  assert.equal(linkTarget('  https://example.com/a?b=1  '), 'https://example.com/a?b=1');
+  for (const text of [
+    'javascript:alert(1)', 'data:text/html,hi', 'ftp://example.com', '//example.com', 'example.com',
+    'see https://example.com', 'https://example.com and more', 'https://', 'https://a.com\nb', '', '—', null, undefined, 5,
+    ['https://example.com'],
+  ]) {
+    assert.equal(linkTarget(text), '', String(text));
+  }
 });
 
 // ---- buildViewModel ----

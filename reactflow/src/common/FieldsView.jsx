@@ -2,11 +2,17 @@
 // Structured, read-only rendering of an entity's field descriptors.
 // Every value is rendered as React text (never as markup).
 import React from 'react';
-import { buildViewModel } from './panelLogic.js';
+import { buildViewModel, linkTarget } from './panelLogic.js';
 
 const CAPTION_STYLE = { fontSize: '0.65rem', letterSpacing: '0.05em' };
-const LABEL_CELL = { whiteSpace: 'nowrap', width: '30%', verticalAlign: 'top' };
+const LABEL_CELL = { width: '30%', verticalAlign: 'top', overflowWrap: 'anywhere' };
 const VALUE_CELL = { verticalAlign: 'top', whiteSpace: 'pre-line', overflowWrap: 'anywhere', fontSize: '0.78rem' };
+
+// A single http(s) URL is a link that opens in a new tab; anything else is plain text (React escapes it).
+function ValueText({ text }) {
+  const href = linkTarget(text);
+  return href ? <a href={href} target="_blank" rel="noopener noreferrer">{href}</a> : text;
+}
 
 function PairsTable({ rows }) {
   return (
@@ -15,7 +21,7 @@ function PairsTable({ rows }) {
         {rows.map((row, i) => (
           <tr key={i}>
             <td className="text-muted small" style={LABEL_CELL}>{row.label}</td>
-            <td style={VALUE_CELL}>{row.text}</td>
+            <td style={VALUE_CELL}><ValueText text={row.text} /></td>
           </tr>
         ))}
       </tbody>
@@ -38,7 +44,7 @@ function DataTable({ columns, rows }) {
           {rows.map((row, r) => (
             <tr key={r}>
               {row.map((cell, c) => (
-                <td key={c} style={{ ...VALUE_CELL, minWidth: 80 }}>{cell}</td>
+                <td key={c} style={{ ...VALUE_CELL, minWidth: 80 }}><ValueText text={cell} /></td>
               ))}
             </tr>
           ))}
@@ -58,11 +64,11 @@ function SectionBody({ section }) {
     case 'list':
       return (
         <ul className="mb-0 ps-3" style={{ fontSize: '0.78rem', overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>
-          {section.items.map((item, i) => <li key={i}>{item}</li>)}
+          {section.items.map((item, i) => <li key={i}><ValueText text={item} /></li>)}
         </ul>
       );
     default:
-      return <p className="mb-0" style={{ ...VALUE_CELL, width: 'auto' }}>{section.text}</p>;
+      return <p className="mb-0" style={{ ...VALUE_CELL, width: 'auto' }}><ValueText text={section.text} /></p>;
   }
 }
 

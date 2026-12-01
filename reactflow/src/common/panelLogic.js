@@ -79,11 +79,36 @@ export function applyRootUpdate(rootMeta, entityPk, metadata) {
 
 const isEmpty = (v) => v === null || v === undefined || v === '';
 
+// Labels come from the field NAME, never from the schema title: `scheduled_start` -> `Scheduled start`.
+export function humanizeName(name, fallback = '') {
+  const text = name ? String(name).replace(/_/g, ' ').trim() : '';
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : fallback;
+}
+
+const labelOf = (field) => humanizeName(field.name, field.label || '');
+
+// A bare date or a midnight timestamp reads as the date; any other text is shown whole (as in Python's `date_text`).
+const MIDNIGHT_DATE = /^(\d{4}-\d{2}-\d{2})(?:[T ]00:00(?::00(?:\.0+)?)?(?:Z|[+-]00:?00)?)?$/;
+
+export function dateText(value) {
+  const match = MIDNIGHT_DATE.exec(value);
+  return match ? match[1] : value;
+}
+
+// The trimmed text when `text` is a single http(s) URL (no whitespace inside), else ''. No other scheme is linked.
+const URL_VALUE = /^https?:\/\/\S+$/i;
+
+export function linkTarget(text) {
+  if (typeof text !== 'string') return '';
+  const trimmed = text.trim();
+  return URL_VALUE.test(trimmed) ? trimmed : '';
+}
+
 export function formatScalar(field) {
   if (!field || isEmpty(field.value)) return EMPTY;
   const { widget, value, display } = field;
   if (widget === 'checkbox') return value ? 'Yes' : 'No';
-  if (widget === 'date') return String(value).slice(0, 10);
+  if (widget === 'date') return typeof value === 'string' ? dateText(value) : String(value);
   return isEmpty(display) ? String(value) : String(display);
 }
 
@@ -124,7 +149,7 @@ function fieldText(field) {
 }
 
 function labelledLine(field) {
-  return `${field.label}: ${fieldText(field)}`;
+  return `${labelOf(field)}: ${fieldText(field)}`;
 }
 
 function linesOrEmpty(lines) {
@@ -135,7 +160,7 @@ function linesOrEmpty(lines) {
 function groupPairs(children, prefix = '') {
   const pairs = [];
   (children || []).forEach((child) => {
-    const label = `${prefix}${child.label}`;
+    const label = `${prefix}${labelOf(child)}`;
     if (child.widget === 'group') {
       pairs.push(...groupPairs(child.children, `${label}: `));
     } else {
@@ -152,7 +177,7 @@ function objectPairs(value) {
 function makeSection(field, kind, count, extra) {
   return {
     key: field.name,
-    label: field.label,
+    label: labelOf(field),
     kind,
     ...extra,
     count,
@@ -170,7 +195,7 @@ function buildSection(field) {
     case 'rows': {
       const rows = (field.rows || []).map((row) => row.map(fieldText));
       const header = (field.children && field.children.length ? field.children : (field.rows || [])[0]) || [];
-      return makeSection(field, 'table', rows.length, { columns: header.map((c) => c.label), rows });
+      return makeSection(field, 'table', rows.length, { columns: header.map(labelOf), rows });
     }
     case 'list': {
       const items = listItems(field.value);
@@ -197,7 +222,7 @@ export function buildViewModel(fields) {
   const sections = [];
   (fields || []).forEach((field) => {
     if (SCALAR_WIDGETS.has(field.widget)) {
-      overview.push({ label: field.label, text: formatScalar(field) });
+      overview.push({ label: labelOf(field), text: formatScalar(field) });
     } else {
       sections.push(buildSection(field));
     }
