@@ -69,9 +69,15 @@ _LIST_ITEM_TYPES = (str, int, float)
 
 
 def _is_scalar_item(item, item_type):
-    """True when ``item`` is a single-line value of the declared list item type."""
+    """True when ``item`` is a single-line value the list widget can show and re-read.
+
+    A numeric list also accepts a single-line string: that is the raw text a typo left behind,
+    kept so the user can correct it.
+    """
+    if isinstance(item, str):
+        return '\n' not in item and '\r' not in item
     if item_type is str:
-        return isinstance(item, str) and '\n' not in item and '\r' not in item
+        return False
     if item_type is int:
         return isinstance(item, int) and not isinstance(item, bool)
     return isinstance(item, (int, float)) and not isinstance(item, bool)

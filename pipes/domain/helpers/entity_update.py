@@ -24,6 +24,7 @@ __all__ = [
     'ApplyResult',
     'metadata_fingerprint',
     'owning_project',
+    'owning_projects',
     'user_can_update',
     'resolve_validator',
     'schema_class_for',
@@ -50,27 +51,32 @@ class ApplyResult:
     reason: str | None = None
 
 
-def owning_project(entity) -> Entity | None:
-    """The project an entity belongs to: itself for a project, else its first project ancestor."""
+def owning_projects(entity) -> list[Entity]:
+    """Every project an entity belongs to: itself for a project, else all its project ancestors."""
     if entity.kind == 'project':
-        return entity
-    return upstream(entity).filter(kind='project').first()
+        return [entity]
+    return list(upstream(entity).filter(kind='project').order_by('pk'))
+
+
+def owning_project(entity) -> Entity | None:
+    """The first project an entity belongs to (see ``owning_projects``), or None."""
+    projects = owning_projects(entity)
+    return projects[0] if projects else None
 
 
 def user_can_update(user, entity, min_level: int = 3) -> bool:
-    """True for a superuser, or a user holding ``min_level`` on the entity or on its owning project.
+    """True for a superuser, or a user holding ``min_level`` on the entity or on any owning project.
 
-    Collaborators are bound to the project, not to each run, so the project's role counts.
+    Collaborators are bound to the project, not to each run, so a project's role counts; an
+    entity reachable from several projects is editable by a collaborator of any one of them.
     """
     if user.is_superuser:
         return True
     if user_has_role_on_object(user, entity, min_level):
         return True
-    project = owning_project(entity)
-    return (
-        project is not None
-        and project.pk != entity.pk
-        and user_has_role_on_object(user, project, min_level)
+    return any(
+        project.pk != entity.pk and user_has_role_on_object(user, project, min_level)
+        for project in owning_projects(entity)
     )
 
 

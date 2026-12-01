@@ -18,6 +18,7 @@ from pipes.domain.helpers.entity_update import (
     changed_keys,
     metadata_fingerprint,
     owning_project,
+    owning_projects,
     plan_update,
     resolve_validator,
     user_can_update,
@@ -401,3 +402,56 @@ class UserCanUpdateTest(TestCase):
     def test_min_level_is_respected(self):
         bind(self.user, self.project, 3)
         self.assertFalse(user_can_update(self.user, self.run, min_level=4))
+
+
+class MultiProjectAccessTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+        User = get_user_model()
+        self.user = User.objects.create_user(username='mp', password='pass', email='mp@x.com')
+        self.older = make_project(meta=valid_project_meta(name='Older'))
+        self.newer = make_project(meta=valid_project_meta(name='Newer'))
+        self.run = make_run()
+        EntityRelationship.objects.create(source=self.older, target=self.run, label='runs')
+        EntityRelationship.objects.create(source=self.newer, target=self.run, label='runs')
+
+    def test_owning_projects_lists_every_project_ancestor(self):
+        self.assertEqual(set(owning_projects(self.run)), {self.older, self.newer})
+        self.assertEqual(owning_projects(self.older), [self.older])
+        self.assertEqual(owning_projects(make_run()), [])
+        self.assertIn(owning_project(self.run), {self.older, self.newer})
+
+    def test_editor_on_the_older_project_only_is_allowed(self):
+        bind(self.user, self.older, 3)
+        self.assertTrue(user_can_update(self.user, self.run))
+
+    def test_editor_on_the_newer_project_only_is_allowed(self):
+        bind(self.user, self.newer, 3)
+        self.assertTrue(user_can_update(self.user, self.run))
+
+    def test_the_highest_role_across_projects_counts(self):
+        bind(self.user, self.older, 1)
+        bind(self.user, self.newer, 3)
+        self.assertTrue(user_can_update(self.user, self.run))
+        other = get_user_model().objects.create_user(username='mp2', password='pass', email='mp2@x.com')
+        bind(other, self.older, 2)
+        bind(other, self.newer, 1)
+        self.assertFalse(user_can_update(other, self.run))
+
+    def test_editor_on_an_unrelated_project_is_denied(self):
+        unrelated = make_project(meta=valid_project_meta(name='Unrelated'))
+        bind(self.user, unrelated, 3)
+        self.assertFalse(user_can_update(self.user, self.run))
+
+    def test_deep_descendant_resolves_through_the_project(self):
+        model = make_entity(kind='model', meta={'name': 'M'})
+        model_run = make_entity(kind='model_run', meta={'name': 'MR'})
+        EntityRelationship.objects.create(source=self.run, target=model, label='requires')
+        EntityRelationship.objects.create(source=model, target=model_run, label='performs')
+        bind(self.user, self.older, 3)
+        self.assertTrue(user_can_update(self.user, model_run))
+
+    def test_a_project_is_only_governed_by_its_own_role(self):
+        bind(self.user, self.older, 3)
+        self.assertTrue(user_can_update(self.user, self.older))
+        self.assertFalse(user_can_update(self.user, self.newer))

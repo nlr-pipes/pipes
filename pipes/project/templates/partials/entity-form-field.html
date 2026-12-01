@@ -53,12 +53,15 @@
   <div class="mb-3">
     <label class="form-label small fw-semibold" for="id_{{ f.post_name }}">{{ f.label }}{% if f.required %} <span class="text-danger">*</span>{% endif %}</label>
     {% if f.widget == 'textarea' %}
-      <textarea class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" rows="3">{{ f.display }}</textarea>
+      <textarea class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" rows="3">
+{{ f.display }}</textarea>
     {% elif f.widget == 'list' %}
-      <textarea class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" rows="3">{{ f.display }}</textarea>
+      <textarea class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" rows="3">
+{{ f.display }}</textarea>
       <div class="form-text text-muted">One per line.</div>
     {% elif f.widget == 'dict' %}
-      <textarea class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" rows="3">{{ f.display }}</textarea>
+      <textarea class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" rows="3">
+{{ f.display }}</textarea>
       <div class="form-text text-muted">JSON object, e.g. {"key": "value"}.</div>
     {% elif f.widget == 'number' %}
       <input type="text" inputmode="decimal" class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" value="{{ f.display }}">

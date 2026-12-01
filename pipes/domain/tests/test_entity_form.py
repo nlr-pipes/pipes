@@ -461,7 +461,6 @@ class EntityFormListWidgetTests(SimpleTestCase):
             {'tags': [1, 2]},
             {'tags': [{'a': 1}]},
             {'tags': [['a']]},
-            {'ids': ['x']},
             {'ids': [True]},
             {'ids': [1.5]},
             {'weights': [None]},
@@ -478,6 +477,27 @@ class EntityFormListWidgetTests(SimpleTestCase):
         self.assertIn('<textarea', html)
         self.assertIn('&lt;b&gt;&quot;x&quot;&lt;/b&gt;', html)
         self.assertNotIn('<b>', html)
+
+
+class EntityFormNumericListRecoveryTests(SimpleTestCase):
+    def test_raw_text_left_in_a_numeric_list_stays_editable(self):
+        meta = {'ids': [1, 'abc'], 'weights': [1.5, 'x']}
+        fields = by_name(build_entity_form_fields(meta, LocalLists))
+        self.assertEqual(fields['ids'].widget, 'list')
+        self.assertEqual(fields['ids'].display, '1\nabc')
+        self.assertEqual(fields['weights'].widget, 'list')
+        post = post_from_fields(list(fields.values()))
+        self.assertEqual(read_entity_form_submission(meta, LocalLists, post), meta)
+        post['ids'] = '1\n2'
+        post['weights'] = '1.5\n2'
+        result = read_entity_form_submission(meta, LocalLists, post)
+        self.assertEqual(result['ids'], [1, 2])
+        self.assertEqual(result['weights'], [1.5, 2.0])
+
+    def test_items_with_newlines_or_other_types_are_still_readonly(self):
+        for meta in ({'ids': ['a\nb']}, {'ids': [None]}, {'ids': [[1]]}, {'ids': [{'a': 1}]}):
+            fields = by_name(build_entity_form_fields(meta, LocalLists))
+            self.assertEqual(fields['ids'].widget, 'readonly', meta)
 
 
 class EntityFormDictWidgetTests(SimpleTestCase):
