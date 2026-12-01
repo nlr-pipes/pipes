@@ -366,7 +366,7 @@ authoritative — the Apply endpoint re-checks on the server before writing.
 2. Re-run `ImpactAnalyzer` — HTTP 409 if `can_apply=False` (server-side guard, prevents
    client bypassing impact review)
 3. Validate the full proposed metadata — HTTP 422 on failure. Kinds in the validator map of
-   `pipes/project/helpers/entity_update.py` (`project`) use their per-kind validator; other kinds use the per-kind
+   `pipes/domain/helpers/entity_update.py` (`project`) use their per-kind validator; other kinds use the per-kind
    Pydantic schema check
 4. Mutate `EntityVersion.metadata` in place; sync `Entity.name` if name changed
 5. Return `{ "entity_id": ..., "entity_name": ..., "metadata": { ...updated... } }`
@@ -375,7 +375,7 @@ On success, the frontend patches the matching node's `data` in the canvas nodes 
 and resets `AttributePanel` to `view` mode with the refreshed data.
 
 `ImpactAnalyzeAPI` and `ImpactApplyAPI` delegate validation, impact planning and the version save to
-`pipes/project/helpers/entity_update.py`; their URLs, request and response JSON and status codes are those described
+`pipes/domain/helpers/entity_update.py`; their URLs, request and response JSON and status codes are those described
 here. The project overview also offers a form-based editor (Actions → Update Project) that runs the same shared
 module and the same Editor gate (ADR 0030).
 

@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.domain.models import Entity
-from pipes.project.helpers.entity_update import plan_changes
+from pipes.domain.helpers.entity_update import plan_changes
 
 
 class ImpactAnalyzeAPI(APIView):

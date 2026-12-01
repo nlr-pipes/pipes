@@ -8,8 +8,8 @@ from pipes.domain.impact import ImpactPlan
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
 from pipes.family.contrib.default.validators.ProjectValidator import ProjectValidator
 from pipes.family.models import Family
-from pipes.project.helpers import entity_update
-from pipes.project.helpers.entity_update import (
+from pipes.domain.helpers import entity_update
+from pipes.domain.helpers.entity_update import (
     apply_update,
     changed_keys,
     metadata_fingerprint,

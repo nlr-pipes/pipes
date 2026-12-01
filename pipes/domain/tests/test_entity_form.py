@@ -5,12 +5,12 @@ from django.test import SimpleTestCase
 from pydantic import BaseModel
 
 from pipes.family.contrib.default.schemas.project import ProjectSchema
-from pipes.project.helpers.entity_form import (
+from pipes.domain.helpers.entity_form import (
     ROW_INDEX_PLACEHOLDER,
     build_entity_form_fields,
     read_entity_form_submission,
 )
-from pipes.project.tests.form_helpers import post_from_fields
+from pipes.domain.tests.form_helpers import post_from_fields
 
 
 def sample_meta():

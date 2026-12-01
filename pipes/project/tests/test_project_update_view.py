@@ -14,9 +14,9 @@ from pipes.domain.impact import ImpactPlan
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
 from pipes.family.contrib.default.schemas.project import ProjectSchema
 from pipes.family.models import Family
-from pipes.project.helpers.entity_form import build_entity_form_fields, read_entity_form_submission
-from pipes.project.helpers.entity_update import metadata_fingerprint
-from pipes.project.tests.form_helpers import post_from_fields
+from pipes.domain.helpers.entity_form import build_entity_form_fields, read_entity_form_submission
+from pipes.domain.helpers.entity_update import metadata_fingerprint
+from pipes.domain.tests.form_helpers import post_from_fields
 
 User = get_user_model()
 
@@ -243,7 +243,7 @@ class ProjectUpdateViewTest(TestCase):
     def test_apply_refused_on_conflict(self):
         review = self.review_response(description='Edited')
         plan = ImpactPlan(entity=self.project, change_summary=[], impacts=[], can_apply=False)
-        with mock.patch('pipes.project.helpers.entity_update.ImpactAnalyzer') as analyzer:
+        with mock.patch('pipes.domain.helpers.entity_update.ImpactAnalyzer') as analyzer:
             analyzer.return_value.analyze.return_value = plan
             response = self.client.post(self.url, {
                 'action': 'apply',
@@ -501,7 +501,7 @@ class ProjectUpdateRowsAndHardeningTest(TestCase):
 
     def test_review_disables_apply_when_it_cannot_be_applied(self):
         plan = ImpactPlan(entity=self.project, change_summary=[], impacts=[], can_apply=False)
-        with mock.patch('pipes.project.helpers.entity_update.ImpactAnalyzer') as analyzer:
+        with mock.patch('pipes.domain.helpers.entity_update.ImpactAnalyzer') as analyzer:
             analyzer.return_value.analyze.return_value = plan
             apply = self.client.post(self.url, {
                 'action': 'apply',

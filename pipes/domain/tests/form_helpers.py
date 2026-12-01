@@ -1,6 +1,6 @@
 """Test helper: flatten FormField descriptors into the POST a rendered form submits."""
 
-from pipes.project.helpers.entity_form import FormField
+from pipes.domain.helpers.entity_form import FormField
 
 
 def post_from_fields(fields: list[FormField]) -> dict:

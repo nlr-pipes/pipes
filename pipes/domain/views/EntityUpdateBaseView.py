@@ -2,25 +2,25 @@ import json
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
-from pipes.domain.models import Entity
-from pipes.family.utils import get_kind_label
-from pipes.project.helpers.entity_form import (
+from pipes.domain.helpers.entity_form import (
     build_entity_form_fields,
     read_entity_form_submission,
 )
-from pipes.project.helpers.entity_update import (
+from pipes.domain.helpers.entity_update import (
     apply_update,
     metadata_fingerprint,
     plan_update,
     schema_class_for,
     validate_metadata,
 )
+from pipes.domain.models import Entity
+from pipes.family.utils import get_kind_label
 
 EDITOR_LEVEL = 3
 NO_CHANGES_MESSAGE = 'No changes to apply.'
@@ -43,12 +43,13 @@ def parse_json_object(text) -> dict | None:
 class EntityUpdateBaseView(LoginRequiredMixin, View):
     """Edit -> review -> apply flow for one entity's metadata.
 
-    Subclasses set ``kind`` and override ``get_entity``, ``get_success_url``,
-    ``get_cancel_url`` and ``get_breadcrumbs`` to fit their URL scheme.
+    Subclasses set ``kind`` and ``template_name`` and override ``get_entity``,
+    ``get_success_url``, ``get_cancel_url`` and ``get_breadcrumbs`` to fit their
+    URL scheme and layout.
     """
 
     kind: str = ''
-    template_name = 'entity-update.html'
+    template_name: str | None = None
 
     def get_entity(self, request, **kwargs) -> Entity:
         return get_object_or_404(Entity, pk=kwargs['pk'])
@@ -65,6 +66,10 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
     # -- request handling --------------------------------------------------
 
     def dispatch(self, request, *args, **kwargs):
+        if not self.template_name:
+            raise ImproperlyConfigured(
+                f'{type(self).__name__} must set template_name.'
+            )
         if not request.user.is_authenticated:
             return self.handle_no_permission()
         self.entity = self.get_entity(request, **kwargs)

@@ -1,11 +1,12 @@
 from django.urls import reverse
 
 from pipes.family.utils import get_kind_label
-from pipes.project.views.EntityUpdateBaseView import EntityUpdateBaseView
+from pipes.domain.views.EntityUpdateBaseView import EntityUpdateBaseView
 
 
 class ProjectUpdateView(EntityUpdateBaseView):
     kind = 'project'
+    template_name = 'entity-update.html'
 
     def get_success_url(self, entity):
         return reverse('project_overview', args=[entity.pk])

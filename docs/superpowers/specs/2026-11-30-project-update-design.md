@@ -94,7 +94,7 @@ The user picked A.
 
 ## Design
 
-### 1. Shared module — `pipes/project/helpers/entity_update.py`
+### 1. Shared module — `pipes/domain/helpers/entity_update.py`
 
 Single entry points, both taking an `Entity` and a full proposed `metadata` dict:
 
@@ -117,12 +117,12 @@ family, IFAC included, are validated with `ProjectValidator` instead of being si
 
 ### 2. Overview form — new view, own field builder, own template
 
-- URL: `project/<int:pk>/update/`, name `project_update`, view `pipes/project/views/ProjectUpdateView.py`, a thin subclass of a new `EntityUpdateBaseView` (the form flow, written once, reused by later kinds)
+- URL: `project/<int:pk>/update/`, name `project_update`, view `pipes/project/views/ProjectUpdateView.py`, a thin subclass of a new `EntityUpdateBaseView` (`pipes/domain/views/EntityUpdateBaseView.py`; the form flow, written once, reused by later kinds)
   (one-class-per-file, like the other `Project*` views).
 - Permission: login required; Editor (level 3) or superuser, same gate as the APIs. Viewers/Contributors get
   `PermissionDenied`. The overview's Actions item links here for anyone with `is_editor`; the Actions dropdown is
   shown to editors as well as admins, with the Danger Zone (Delete) section still Admin-only.
-- Field building lives in `pipes/project/helpers/entity_form.py`, written for the project hierarchy (kind-agnostic, no catalog import): `build_entity_form_fields(meta,
+- Field building lives in `pipes/domain/helpers/entity_form.py`, written for the project hierarchy (kind-agnostic, no catalog import): `build_entity_form_fields(meta,
   schema_class)` returns descriptors (name, label from the schema `title`/field name, widget, value, dotted
   `post_name`, nested group, repeatable rows), and `read_entity_form_submission(meta, schema_class, post)` rebuilds
   the metadata dict from POST using the same `post_name`s so render and read-back cannot drift. The schema class comes

@@ -62,8 +62,8 @@ own edit surfaces (ADR 0029).
 
 ### 2. One shared module owns the update rules
 
-`pipes/project/helpers/entity_update.py` is the only place that validates, plans and applies an entity metadata
-change. Every function takes an `Entity` and the full proposed `metadata` dict:
+`pipes/domain/helpers/entity_update.py` is the only place that validates, plans and applies an entity metadata
+change. It lives in the domain app because it is built on `Entity` and `ImpactAnalyzer`. Every function takes an `Entity` and the full proposed `metadata` dict:
 
 | Function | Responsibility |
 |---|---|
@@ -97,7 +97,10 @@ gate the API applies.
 
 ### 4. The entity form
 
-**Views.** `EntityUpdateBaseView` (`pipes/project/views/EntityUpdateBaseView.py`) implements the form flow once.
+**Views.** `EntityUpdateBaseView` (`pipes/domain/views/EntityUpdateBaseView.py`) implements the form flow once and is
+domain-level: it names no project URL, template or breadcrumb. A subclass in the project app supplies `kind`,
+`template_name` (required; the base raises `ImproperlyConfigured` without it), the entity lookup, breadcrumbs, the
+cancel URL and the redirect after Apply. `entity-update.html` and its partials stay in `pipes/project/templates/`.
 Each kind has a one-class-per-file subclass (`ProjectUpdateView`, `ProjectRunUpdateView`, `ProjectModelUpdateView`,
 `ProjectModelRunUpdateView`, `ProjectDatasetUpdateView`, `ProjectTaskUpdateView`) that supplies the kind, how the
 entity is resolved from the URL, the page title and the redirect target after Apply. Login is required; Viewer and
@@ -105,7 +108,7 @@ Contributor receive `PermissionDenied`. The project view is `ProjectUpdateView`,
 `project/<int:pk>/update/`. Routes for the other kinds follow the nested routes of their detail pages and are fixed in
 the step that adds them.
 
-**Schema-driven fields.** `pipes/project/helpers/entity_form.py` is kind-agnostic, is written for the project
+**Schema-driven fields.** `pipes/domain/helpers/entity_form.py` is kind-agnostic, is written for the project
 hierarchy and imports nothing from `pipes/catalog/`:
 
 - `build_entity_form_fields(meta, schema_class)` derives field descriptors (label, widget, current value, a dotted
