@@ -225,3 +225,26 @@ class AnalyzerStageTest(TestCase):
 
     def test_analyzer_hands_an_explicit_stage_to_the_policy(self):
         self.assertEqual(self._seen_stage(stage='complete'), 'complete')
+
+    def test_kind_without_a_stage_leaves_the_policy_at_planning(self):
+        team = Entity.objects.create(family='default', kind='team', name='T')
+        EntityVersion.objects.create(entity=team, version=1, metadata={'name': 'T'}, is_current=True)
+        from unittest import mock
+        from pipes.family.contrib.default.policies.DefaultUpdatePolicy import DefaultUpdatePolicy
+        seen = []
+        original = DefaultUpdatePolicy.get_policy_for_kind
+
+        def spy(orchestrator, kind):
+            policy = original(orchestrator, kind)
+            seen.append(policy)
+            return policy
+
+        with mock.patch.object(DefaultUpdatePolicy, 'get_policy_for_kind', spy):
+            ImpactAnalyzer(team, {'description': 'x'}).analyze()
+        self.assertEqual(seen[0].stage, 'planning')
+
+    def test_a_given_stage_is_not_derived_again(self):
+        from unittest import mock
+        with mock.patch('pipes.domain.helpers.stage.entity_stage') as derive:
+            ImpactAnalyzer(self.entity, {'description': 'x'}, stage='in_progress').analyze()
+        derive.assert_not_called()

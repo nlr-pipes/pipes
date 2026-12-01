@@ -76,14 +76,15 @@ class ImpactAnalyzer:
         from pipes.domain.utils import downstream, upstream
         from pipes.family.utils import get_update_policy_class
 
-        from pipes.domain.helpers.stage import entity_stage
+        from pipes.domain.helpers.stage import PLANNING, entity_stage
 
         rows = []
         policy_cls = get_update_policy_class(self.entity.family)
         if policy_cls is None:
             return ImpactPlan(entity=self.entity, change_summary=self._build_change_summary(), impacts=[], can_apply=True)
         orchestrator = policy_cls()
-        stage = self.stage if self.stage is not None else entity_stage(self.entity)
+        # A kind without a stage is handed to its policy as Planning.
+        stage = self.stage or entity_stage(self.entity) or PLANNING
         changed_policy = orchestrator.get_policy_for_kind(self.entity.kind)
         changed_policy.stage = stage
 

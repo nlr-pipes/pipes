@@ -508,7 +508,11 @@ class CompleteLockApiTest(TestCase):
     def test_analyze_reports_the_conflict(self):
         resp = self._post('api_pipeline_impact', {'scheduled_end': '2026-09-01'})
         self.assertEqual(resp.status_code, 200)
-        self.assertFalse(resp.json()['can_apply'])
+        data = resp.json()
+        self.assertFalse(data['can_apply'])
+        conflicts = [r for r in data['impacts'] if r['impact'] == 'conflict']
+        self.assertEqual([r['field'] for r in conflicts], ['scheduled_end'])
+        self.assertIn('Reopen it first.', conflicts[0]['message'])
 
     def test_apply_allows_an_editable_field(self):
         from django.utils import timezone

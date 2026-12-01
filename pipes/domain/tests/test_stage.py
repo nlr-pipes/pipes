@@ -414,7 +414,7 @@ class CompleteLockRowsTest(TestCase):
         model = make('model', complete=True)
         self.assertEqual(complete_lock_rows(model, {}), [])
 
-    def test_description_is_not_editable_on_a_kind_whose_schema_lacks_notes(self):
+    def test_notes_is_locked_on_a_kind_whose_schema_has_no_notes_field(self):
         project = make('project', complete=True)
         rows = complete_lock_rows(project, {'notes': 'n'})
         self.assertEqual([r.field for r in rows], ['notes'])

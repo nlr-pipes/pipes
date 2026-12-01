@@ -919,6 +919,62 @@ class CompleteLockPlanTest(TestCase):
         plan = plan_update(task, {'name': 'T', 'status': 'PENDING', 'input_datasets': ['a']})
         self.assertFalse(plan.can_apply)
 
+    def _model_with_assumptions(self, complete=True):
+        model = self._model(assumptions=['x'])
+        return self._complete(model) if complete else model
+
+    def test_complete_model_omitting_a_stored_key_conflicts(self):
+        model = self._model_with_assumptions()
+        proposed = {k: v for k, v in model.current_version.metadata.items() if k != 'assumptions'}
+        plan = plan_update(model, proposed)
+        self.assertFalse(plan.can_apply)
+        self.assertEqual([r.field for r in plan.impacts if r.impact == 'conflict'], ['assumptions'])
+
+    def test_apply_update_omitting_a_stored_key_on_complete_model_writes_nothing(self):
+        model = self._model_with_assumptions()
+        before = stored_metadata(model)
+        proposed = {k: v for k, v in before.items() if k != 'assumptions'}
+        result = apply_update(model, proposed)
+        self.assertEqual(result.reason, 'conflict')
+        self.assertEqual(stored_metadata(model), before)
+
+    def test_complete_task_success_omitting_input_datasets_conflicts(self):
+        task = make_entity(
+            kind='task', meta={'name': 'T', 'status': 'SUCCESS', 'input_datasets': ['a']},
+        )
+        plan = plan_update(task, {'name': 'T', 'status': 'SUCCESS'})
+        self.assertFalse(plan.can_apply)
+        self.assertEqual([r.field for r in plan.impacts if r.impact == 'conflict'], ['input_datasets'])
+
+    def test_omitting_an_allowlisted_key_is_allowed(self):
+        model = self._complete(self._model())
+        proposed = {k: v for k, v in model.current_version.metadata.items() if k != 'description'}
+        plan = plan_update(model, proposed)
+        self.assertTrue(plan.can_apply)
+        self.assertEqual(plan.impacts, [])
+
+    def test_omitting_a_key_on_a_planning_model_is_not_locked(self):
+        model = self._model_with_assumptions(complete=False)
+        proposed = {k: v for k, v in model.current_version.metadata.items() if k != 'assumptions'}
+        plan = plan_update(model, proposed)
+        self.assertTrue(plan.can_apply)
+        self.assertEqual(plan.impacts, [])
+
+    def test_ui_keys_in_the_proposal_are_not_a_change(self):
+        model = self._complete(self._model())
+        plan = plan_update(model, {**model.current_version.metadata, '_kind_label': 'Model'})
+        self.assertTrue(plan.can_apply)
+
+    def test_stage_only_submit_on_a_complete_entity_with_all_keys_is_allowed(self):
+        model = self._complete(self._model_with_assumptions(complete=False))
+        plan = plan_update(model, dict(model.current_version.metadata), complete=False)
+        self.assertTrue(plan.can_apply)
+
+    def test_plan_changes_with_a_partial_dict_is_unchanged(self):
+        model = self._model_with_assumptions()
+        plan = plan_changes(model, {'description': 'x'})
+        self.assertTrue(plan.can_apply)
+
     def test_ui_keys_do_not_trigger_the_lock(self):
         model = self._complete(self._model())
         plan = plan_changes(model, {'_entity_pk': 3, 'description': 'x'})

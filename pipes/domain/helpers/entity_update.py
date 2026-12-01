@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from pipes.access.utils import user_has_role_on_object
 from pipes.domain.impact import ImpactAnalyzer, ImpactPlan
 from pipes.domain.helpers.stage import (
+    PLANNING,
     complete_lock_rows,
     entity_stage,
     has_stored_mark,
@@ -56,6 +57,7 @@ __all__ = [
     'supports_update',
     'validate_metadata',
     'changed_keys',
+    'lock_changes',
     'plan_changes',
     'plan_update',
     'apply_update',
@@ -268,16 +270,35 @@ def changed_keys(entity, proposed: dict) -> dict:
     return {k: v for k, v in proposed.items() if current.get(k) != v}
 
 
-def plan_changes(entity, changes: dict) -> ImpactPlan:
+def lock_changes(entity, proposed: dict) -> dict:
+    """Every key whose stored value differs from `proposed`, including stored keys it omits.
+
+    `apply_update` stores `proposed` wholesale, so a stored key missing from it is dropped
+    and counts as a change (to None) for the Complete lock.
+    """
+    version = entity.current_version
+    current = strip_ui_keys(version.metadata) if version else {}
+    return {
+        k: proposed.get(k)
+        for k in current.keys() | proposed.keys()
+        if current.get(k) != proposed.get(k)
+    }
+
+
+def plan_changes(entity, changes: dict, lock_input: dict | None = None) -> ImpactPlan:
     """Impact plan for `changes`, with the Complete lock (ADR 0037 §4) added as conflict rows.
 
     The stage is the one the entity has before this change, read from `entity` as passed:
-    callers hand in a freshly loaded entity.
+    callers hand in a freshly loaded entity. The lock reads `lock_input` (default `changes`),
+    which `plan_update` widens to the keys a full proposal omits.
     """
     changes = normalise_metadata(entity.kind, strip_ui_keys(changes))
-    stage = entity_stage(entity)
+    # A kind without a stage is never locked and is handed to its policy as Planning.
+    stage = entity_stage(entity) or PLANNING
     plan = ImpactAnalyzer(entity, changes, stage=stage).analyze()
-    lock_rows = complete_lock_rows(entity, changes, stage=stage)
+    lock_rows = complete_lock_rows(
+        entity, changes if lock_input is None else lock_input, stage=stage,
+    )
     if lock_rows:
         plan.impacts.extend(lock_rows)
         plan.can_apply = False
@@ -292,7 +313,9 @@ def plan_update(entity, proposed: dict, complete: bool | None = None) -> ImpactP
     entity has before this change.
     """
     proposed = normalise_metadata(entity.kind, strip_ui_keys(proposed))
-    plan = plan_changes(entity, changed_keys(entity, proposed))
+    plan = plan_changes(
+        entity, changed_keys(entity, proposed), lock_input=lock_changes(entity, proposed),
+    )
     plan.change_summary = stage_change_rows(entity, complete) + plan.change_summary
     plan.impacts.extend(stage_warning_rows(entity, complete))
     return plan
