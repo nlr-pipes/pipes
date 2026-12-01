@@ -53,7 +53,7 @@ test('close button, dialog role and square, full-height, right-docked drawer', (
   assert.match(html, /<button[^>]*aria-label="Close"/);
   assert.match(html, /role="dialog"/);
   assert.match(html, /aria-modal="true"/);
-  assert.match(html, /width:min\(760px, 92vw\)/);
+  assert.match(html, /width:min\(1100px, 94vw\)/);
   assert.match(html, /height:100vh/);
   assert.match(html, /right:0/);
   assert.match(html, /border-radius:0/);

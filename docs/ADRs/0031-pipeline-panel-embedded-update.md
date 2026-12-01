@@ -110,7 +110,7 @@ editor. That editor omits `_`-prefixed keys from its request bodies and hides th
 ### 3. Edit drawer and message contract
 
 For a served kind with `can_edit`, the panel's Edit button opens `EditDrawer`: a fixed right-hand drawer rendered in a
-portal on `document.body`, `min(760px, 92vw)` wide, with a backdrop, a header (kind label, name and a close button) and
+portal on `document.body`, `min(1100px, 94vw)` wide, with a backdrop, a header (kind label, name and a close button) and
 a body that is an `<iframe>` whose `src` is the kind's update URL plus `embed=1` (`embedUrl` appends `&embed=1` to a
 URL that already has a query). The backdrop and drawer sit at z-index 1060 and 1061, above the assistant panel, Bootstrap
 modals and the canvas. The drawer closes on the close button, a backdrop click and Esc pressed while focus is outside

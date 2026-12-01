@@ -23,7 +23,7 @@ const DRAWER_STYLE = {
   top: 0,
   right: 0,
   height: '100vh',
-  width: 'min(760px, 92vw)',
+  width: 'min(1100px, 94vw)',
   display: 'flex',
   flexDirection: 'column',
   background: '#fff',
