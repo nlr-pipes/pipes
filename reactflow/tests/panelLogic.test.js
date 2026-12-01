@@ -6,6 +6,8 @@ import {
   fillUpdateUrl,
   embedUrl,
   isUpdateMessage,
+  updateMessageAction,
+  applyRootUpdate,
   entityPkForNode,
   updateUrlForNode,
   stripUiKeys,
@@ -357,4 +359,44 @@ test('view model never exposes underscore keys and tolerates empty input', () =>
   assert.ok(!JSON.stringify(vm).includes('"_'));
   assert.deepEqual(buildViewModel([]), { overview: [], sections: [] });
   assert.deepEqual(buildViewModel(undefined), { overview: [], sections: [] });
+});
+
+// ---- drawer message handling ----
+
+test('updateMessageAction maps trusted messages to actions and ignores everything else', () => {
+  const win = {};
+  const ctx = { origin: 'https://pipes.test', source: win };
+  const msg = (data, over = {}) => ({ origin: 'https://pipes.test', source: win, data: { source: UPDATE_MESSAGE_SOURCE, ...data }, ...over });
+  const meta = { name: 'P', scenarios: [] };
+
+  assert.deepEqual(updateMessageAction(msg({ type: 'applied', entityPk: 7, metadata: meta }), ctx),
+    { type: 'applied', entityPk: 7, metadata: meta });
+  assert.deepEqual(updateMessageAction(msg({ type: 'cancel' }), ctx), { type: 'cancel' });
+
+  // untrusted: wrong origin / window / source tag
+  assert.equal(updateMessageAction(msg({ type: 'cancel' }, { origin: 'https://evil.test' }), ctx), null);
+  assert.equal(updateMessageAction(msg({ type: 'cancel' }, { source: {} }), ctx), null);
+  assert.equal(updateMessageAction({ origin: ctx.origin, source: win, data: { type: 'cancel' } }, ctx), null);
+  // trusted but malformed or unknown
+  assert.equal(updateMessageAction(msg({ type: 'applied', metadata: meta }), ctx), null);
+  assert.equal(updateMessageAction(msg({ type: 'applied', entityPk: 7 }), ctx), null);
+  assert.equal(updateMessageAction(msg({ type: 'applied', entityPk: 7, metadata: [1] }), ctx), null);
+  assert.equal(updateMessageAction(msg({ type: 'applied', entityPk: 7, metadata: null }), ctx), null);
+  assert.equal(updateMessageAction(msg({ type: 'other' }), ctx), null);
+  assert.equal(updateMessageAction(msg({ type: 'cancel' }), { origin: ctx.origin, source: undefined }), null);
+});
+
+test('applyRootUpdate replaces the root metadata for the same entity and keeps _entity_pk', () => {
+  const root = { name: 'Old', title: 'Old title', _entity_pk: 133 };
+  const next = applyRootUpdate(root, '133', { name: 'New', _internal: 'x' });
+  assert.deepEqual(next, { name: 'New', _entity_pk: 133 });
+  assert.deepEqual(root, { name: 'Old', title: 'Old title', _entity_pk: 133 }, 'input is not mutated');
+  assert.equal(applyRootUpdate(root, 133, { name: 'N' })._entity_pk, 133);
+});
+
+test('applyRootUpdate leaves the root alone for another entity or a missing root', () => {
+  const root = { name: 'Old', _entity_pk: 133 };
+  assert.equal(applyRootUpdate(root, 999, { name: 'New' }), root);
+  assert.equal(applyRootUpdate(null, 1, { name: 'x' }), null);
+  assert.equal(applyRootUpdate(undefined, 1, { name: 'x' }), undefined);
 });

@@ -173,11 +173,16 @@
   <script>
     const runMeta = JSON.parse(document.getElementById('run-metadata').textContent);
     runMeta._entity_pk = {{ run_entity.pk }};
+    {% url 'project_run_update' entity.pk run_entity.pk as run_update_url %}
+    const updateUrls = {
+      project_run: "{{ run_update_url|escapejs }}"
+    };
     window.initProjectRunPipelineViewer(
       document.getElementById('projectrun-canvas'),
       document.getElementById('projectrun-attr-panel'),
       runMeta,
-      document.getElementById('projectrun-toolbar')
+      document.getElementById('projectrun-toolbar'),
+      updateUrls
     );
   </script>
 {% endblock content %}

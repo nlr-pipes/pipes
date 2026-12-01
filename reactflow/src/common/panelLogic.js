@@ -25,6 +25,18 @@ export function isUpdateMessage(event, { origin, source } = {}) {
   return data !== null && typeof data === 'object' && data.source === UPDATE_MESSAGE_SOURCE;
 }
 
+// What the host page should do with a window message from the update drawer's iframe:
+// `null` (ignore), `{type: 'cancel'}` or `{type: 'applied', entityPk, metadata}`.
+export function updateMessageAction(event, context) {
+  if (!isUpdateMessage(event, context)) return null;
+  const { type, entityPk, metadata } = event.data;
+  if (type === 'cancel') return { type: 'cancel' };
+  if (type !== 'applied') return null;
+  const hasPk = entityPk !== undefined && entityPk !== null && entityPk !== '';
+  const hasMetadata = metadata !== null && typeof metadata === 'object' && !Array.isArray(metadata);
+  return hasPk && hasMetadata ? { type: 'applied', entityPk, metadata } : null;
+}
+
 // ---- nodes ----
 
 const DIGITS = /^\d+$/;
@@ -52,6 +64,13 @@ export function stripUiKeys(obj) {
     if (!key.startsWith('_')) out[key] = obj[key];
   });
   return out;
+}
+
+// Root (default-node) metadata after an applied update: the new metadata replaces the old one and
+// keeps the root's own `_entity_pk`; an update to any other entity leaves the root unchanged.
+export function applyRootUpdate(rootMeta, entityPk, metadata) {
+  if (!rootMeta || String(entityPk) !== String(rootMeta._entity_pk)) return rootMeta;
+  return { ...stripUiKeys(metadata), _entity_pk: rootMeta._entity_pk };
 }
 
 // ---- formatting ----

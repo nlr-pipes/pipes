@@ -1,7 +1,8 @@
 // reactflow/src/common/AttributePanel.jsx
 import React, { useState, useEffect, useCallback } from 'react';
 import FieldsView from './FieldsView';
-import { entityPkForNode, stripUiKeys } from './panelLogic.js';
+import EditDrawer from './EditDrawer';
+import { entityPkForNode, stripUiKeys, updateUrlForNode } from './panelLogic.js';
 
 const FIELDS_KINDS = ['project', 'project_run'];
 
@@ -386,6 +387,8 @@ export default function AttributePanel({
   applyUrl,
   onHighlightsChange,
   onNodeDataUpdated,
+  updateUrls,
+  onEntityUpdated,
   refreshKey = 0,
 }) {
   const [mode, setMode] = useState('view');   // 'view' | 'edit' | 'impact'
@@ -398,6 +401,8 @@ export default function AttributePanel({
   const [applying, setApplying] = useState(false);
   const [applyError, setApplyError] = useState(null);
   const [fieldsState, setFieldsState] = useState({ pk: null, status: 'idle', data: null });
+  const [refreshTick, setRefreshTick] = useState(0);   // bumped after an applied update to refetch descriptors
+  const [drawerUrl, setDrawerUrl] = useState(null);    // update-page URL while the edit drawer is open
 
   const fieldsPk = selectedNode && FIELDS_KINDS.includes(selectedNode.type) ? entityPkForNode(selectedNode) : null;
 
@@ -408,7 +413,8 @@ export default function AttributePanel({
       return undefined;
     }
     let cancelled = false;
-    setFieldsState({ pk: fieldsPk, status: 'loading', data: null });
+    // A refetch for the same entity keeps the previous descriptors on screen (no flash of the legacy view).
+    setFieldsState(prev => ({ pk: fieldsPk, status: 'loading', data: prev.pk === fieldsPk ? prev.data : null }));
     fetch(`/api/entity/${fieldsPk}/fields/`, { credentials: 'same-origin' })
       .then(resp => (resp.ok ? resp.json() : Promise.reject(new Error(`HTTP ${resp.status}`))))
       .then(data => {
@@ -418,7 +424,7 @@ export default function AttributePanel({
         if (!cancelled) setFieldsState({ pk: fieldsPk, status: 'error', data: null });
       });
     return () => { cancelled = true; };
-  }, [fieldsPk, refreshKey]);
+  }, [fieldsPk, refreshKey + refreshTick]);
 
   // Reset to view mode whenever selected node changes
   useEffect(() => {
@@ -430,6 +436,7 @@ export default function AttributePanel({
       setMode('view');
       setImpactPlan(null);
       setSubmitError(null);
+      setDrawerUrl(null);
       if (onHighlightsChange) onHighlightsChange({});
     }
   }, [selectedNode?.id]);
@@ -537,9 +544,22 @@ export default function AttributePanel({
   }
 
   const { _kind_label, name } = selectedNode.data;
-  const fieldsReady = fieldsState.status === 'ready' && fieldsState.pk === fieldsPk && fieldsPk !== null && fieldsState.data;
-  const headerLabel = (fieldsReady && fieldsState.data.kind_label) || _kind_label || selectedNode.type;
-  const headerName = (fieldsReady && fieldsState.data.name) || name;
+  // Descriptors for the selected entity (kept while a refetch for the same entity is in flight).
+  const fieldsData = fieldsPk !== null && fieldsState.pk === fieldsPk && fieldsState.data ? fieldsState.data : null;
+  const headerLabel = (fieldsData && fieldsData.kind_label) || _kind_label || selectedNode.type;
+  const headerName = (fieldsData && fieldsData.name) || name;
+
+  // project / project_run are edited only in the update-page drawer, and only when the server says
+  // the user may edit; every other kind keeps the inline editor.
+  const usesDrawer = FIELDS_KINDS.includes(selectedNode.type);
+  const updateUrl = usesDrawer ? updateUrlForNode(selectedNode, updateUrls) : null;
+  const canOpenDrawer = Boolean(updateUrl && fieldsData && fieldsData.can_edit);
+  const showEditButton = usesDrawer ? canOpenDrawer : true;
+
+  const handleApplied = (entityPk, metadata) => {
+    setRefreshTick(t => t + 1);
+    if (onEntityUpdated) onEntityUpdated(entityPk, metadata);
+  };
 
   // Impact mode
   if (mode === 'impact' && impactPlan) {
@@ -557,8 +577,8 @@ export default function AttributePanel({
 
       <div className="flex-grow-1 overflow-auto p-3">
         {mode === 'view' ? (
-          fieldsReady ? (
-            <FieldsView fields={fieldsState.data.fields} />
+          fieldsData ? (
+            <FieldsView fields={fieldsData.fields} />
           ) : (
             <ReadOnlyFields nodeData={draft || selectedNode.data} />
           )
@@ -571,15 +591,18 @@ export default function AttributePanel({
         )}
       </div>
 
+      {(mode !== 'view' || showEditButton) && (
       <div className="p-3 border-top">
           {mode === 'view' ? (
-            <button
-              className="btn btn-sm w-100"
-              style={{ fontSize: '0.78rem', background: '#0079C2', color: '#fff' }}
-              onClick={() => setMode('edit')}
-            >
-              Edit
-            </button>
+            showEditButton && (
+              <button
+                className="btn btn-sm w-100"
+                style={{ fontSize: '0.78rem', background: '#0079C2', color: '#fff' }}
+                onClick={() => (usesDrawer ? setDrawerUrl(updateUrl) : setMode('edit'))}
+              >
+                Edit
+              </button>
+            )
           ) : (
             <>
               {submitError && (
@@ -611,6 +634,16 @@ export default function AttributePanel({
             </>
           )}
         </div>
+      )}
+
+      {drawerUrl && (
+        <EditDrawer
+          url={drawerUrl}
+          title={`Edit ${headerLabel}: ${headerName}`}
+          onApplied={handleApplied}
+          onClose={() => setDrawerUrl(null)}
+        />
+      )}
     </div>
   );
 }
