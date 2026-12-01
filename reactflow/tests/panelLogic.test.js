@@ -200,6 +200,12 @@ test('updateUrlForNode fills the kind template with the node pk', () => {
   assert.equal(updateUrlForNode({ id: '5', type: 'project_run', data: {} }, undefined), null);
 });
 
+test('updateUrlForNode fills the team template with the team entity pk', () => {
+  const urls = { project: '/project/1/update/', team: '/project/1/teams/__pk__/update/' };
+  assert.equal(updateUrlForNode({ id: '145', type: 'team', data: {} }, urls), '/project/1/teams/145/update/');
+  assert.equal(updateUrlForNode({ id: '145', type: 'team', data: {} }, { project: '/p/' }), null);
+});
+
 test('stripUiKeys drops only top-level underscore keys', () => {
   const src = { name: 'x', _entity_pk: 3, nested: { _keep: 1 }, list: [{ _a: 1 }] };
   const out = stripUiKeys(src);

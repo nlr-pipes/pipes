@@ -78,9 +78,11 @@
     projectMeta._entity_pk = {{ entity.pk }};
     {% url 'project_update' entity.pk as project_update_url %}
     {% url 'project_run_update' entity.pk 987654321 as run_update_url %}
+    {% url 'project_team_update' entity.pk 987654321 as team_update_url %}
     const updateUrls = {
       project: "{{ project_update_url|escapejs }}",
-      project_run: "{{ run_update_url|escapejs }}".replace("987654321", "__pk__")
+      project_run: "{{ run_update_url|escapejs }}".replace("987654321", "__pk__"),
+      team: "{{ team_update_url|escapejs }}".replace("987654321", "__pk__")
     };
     window.initProjectPipelineViewer(
       document.getElementById('pipeline-canvas'),

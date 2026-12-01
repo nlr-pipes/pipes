@@ -52,6 +52,16 @@ class ProjectPipelineTemplateTest(PipelineTemplateTestBase):
         self.assertEqual(args[3], 'projectMeta')
         self.assertEqual(args[4], 'updateUrls')
 
+    def test_update_urls_map_has_a_team_entry_with_the_pk_placeholder(self):
+        html = self.get_as(self.editor, self.url).content.decode()
+        team_url = reverse('project_team_update', args=[self.project.pk, int(PK_PLACEHOLDER)])
+        self.assertIn(f'team: "{team_url}".replace("{PK_PLACEHOLDER}", "__pk__")', html)
+        urls = re.search(r'const updateUrls = \{(.*?)\};', html, re.S)
+        self.assertIsNotNone(urls)
+        self.assertEqual(
+            re.findall(r'^\s*(\w+):', urls.group(1), re.M), ['project', 'project_run', 'team']
+        )
+
     def test_entity_pk_still_defined(self):
         html = self.get_as(self.editor, self.url).content.decode()
         self.assertIn(f'projectMeta._entity_pk = {self.project.pk};', html)

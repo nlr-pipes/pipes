@@ -97,6 +97,57 @@ class EntityFieldsAPITest(TestCase):
         self.client.login(username='e', password='pass')
         self.assertTrue(self.client.get(self.url(self.run.pk)).json()['can_edit'])
 
+    def make_team(self, family='default', name='Alpha'):
+        team = make_entity(
+            'team', name,
+            {
+                'name': name, 'description': 'd',
+                'members': [
+                    {'email': 'ann@x.com', 'first_name': 'Ann', 'last_name': 'Lee', 'organization': 'Org'},
+                ],
+            },
+        )
+        team.family = family
+        team.save()
+        EntityRelationship.objects.create(source=self.project, target=team, label='_contains')
+        return team
+
+    def test_viewer_reads_a_team_through_the_project_binding(self):
+        team = self.make_team()
+        self.client.login(username='v', password='pass')
+        resp = self.client.get(self.url(team.pk))
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data['kind'], 'team')
+        self.assertFalse(data['can_edit'])
+        by_name = {f['name']: f for f in data['fields']}
+        self.assertIn('name', by_name)
+        self.assertIn('description', by_name)
+        members = by_name['members']
+        self.assertEqual(members['widget'], 'rows')
+        self.assertEqual(len(members['rows']), 1)
+        row_names = {c['name'] for c in members['rows'][0]}
+        self.assertTrue({'email', 'first_name', 'last_name', 'organization'} <= row_names)
+
+    def test_editor_can_edit_a_team(self):
+        team = self.make_team()
+        self.client.login(username='e', password='pass')
+        self.assertTrue(self.client.get(self.url(team.pk)).json()['can_edit'])
+
+    def test_team_of_an_ifac_project_is_served(self):
+        Family.objects.get_or_create(
+            name='ifac',
+            defaults={
+                'display_name': 'IFAC',
+                'validator': 'pipes.family.contrib.ifac.validators.IfacValidator',
+            },
+        )
+        team = self.make_team(family='ifac', name='IT')
+        self.client.login(username='v', password='pass')
+        resp = self.client.get(self.url(team.pk))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['kind'], 'team')
+
     def test_non_collaborator_gets_403(self):
         self.client.login(username='o', password='pass')
         self.assertEqual(self.client.get(self.url(self.project.pk)).status_code, 403)
