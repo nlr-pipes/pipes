@@ -182,6 +182,9 @@
     <input type="hidden" name="base_json" value="{{ base_json }}">
     <div class="card border-0 shadow-sm mb-4">
       <div class="card-body">
+        {% if complete_task_note %}
+        <p class="alert alert-info small" role="note">This task is Complete (status SUCCESS). Change the status first to edit other fields.</p>
+        {% endif %}
         {% for f in fields %}
           {% if embed and f.widget == 'group' or embed and f.widget == 'rows' or embed and f.widget == 'list' or embed and f.widget == 'dict' or embed and f.widget == 'json' %}
           <details class="mb-3" open>

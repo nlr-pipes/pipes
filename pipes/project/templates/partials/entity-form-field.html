@@ -46,8 +46,8 @@
 {% elif f.widget == 'readonly' %}
   <div class="mb-3">
     <span class="form-label small fw-semibold d-block">{{ f.label }}</span>
-    <code class="small text-muted">{{ f.value }}</code>
-    <div class="form-text">Not editable here; the stored value is kept as is.</div>
+    <code class="small text-muted">{% if f.locked_note %}{{ f.display }}{% else %}{{ f.value }}{% endif %}</code>
+    <div class="form-text">{% firstof f.locked_note "Not editable here; the stored value is kept as is." %}</div>
   </div>
 {% else %}
   <div class="mb-3">

@@ -156,7 +156,9 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
         # Rows are matched to stored rows by position, so read against the dict
         # the form was rendered from (the current metadata unless it was re-rendered).
         base = parse_json_object(request.POST.get('base_json')) or self.current_metadata()
-        proposed = read_entity_form_submission(base, self.schema_class, request.POST)
+        proposed = read_entity_form_submission(
+            base, self.schema_class, request.POST, kind=self.kind,
+        )
         complete = self.read_checkbox(request)
         errors = validate_metadata(self.entity, proposed)
         if errors:
@@ -279,10 +281,15 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             'complete_editable': complete_editable_labels(self.entity.kind),
         }
 
+    def is_complete_task(self) -> bool:
+        """A task is Complete when its stored status is SUCCESS (ADR 0037 §2); only a task has this note."""
+        return self.kind == 'task' and self.current_metadata().get('status') == 'SUCCESS'
+
     def render_edit(self, request, metadata, errors=None, complete=None):
         context = self.base_context('edit', errors)
-        context['fields'] = build_entity_form_fields(metadata, self.schema_class)
+        context['fields'] = build_entity_form_fields(metadata, self.schema_class, kind=self.kind)
         context['base_json'] = json.dumps(metadata)
+        context['complete_task_note'] = self.is_complete_task()
         context.update(self.stage_context(complete))
         return render(request, self.get_template_name(), context)
 

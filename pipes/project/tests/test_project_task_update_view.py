@@ -616,3 +616,48 @@ class TaskFieldsDescriptorAPITest(TaskUpdateTestBase):
         resp = self.client.get(self.url_for(self.task))
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.json()['can_edit'])
+
+
+class TaskCompleteNoteTest(TaskUpdateTestBase):
+    """A task whose stored status is SUCCESS is Complete: the form says how to edit it (ADR 0038 §4)."""
+
+    NOTE = 'This task is Complete (status SUCCESS). Change the status first to edit other fields.'
+
+    def set_status(self, status):
+        meta = valid_task_meta(status=status)
+        EntityVersion.objects.filter(entity=self.task, is_current=True).update(metadata=meta)
+        self.meta = meta
+
+    def test_the_note_shows_for_a_successful_task(self):
+        self.set_status('SUCCESS')
+        for suffix in ('', '?embed=1'):
+            response = self.client.get(self.url + suffix)
+            self.assertContains(response, self.NOTE, count=1)
+
+    def test_the_note_shows_when_an_edit_page_is_re_rendered(self):
+        self.set_status('SUCCESS')
+        response = self.review_response(name='')
+        self.assertEqual(response.context['mode'], 'edit')
+        self.assertContains(response, self.NOTE, count=1)
+
+    def test_the_note_is_absent_for_other_statuses(self):
+        for status in ('RUNNING', 'PENDING', 'FAILURE'):
+            self.set_status(status)
+            self.assertNotContains(self.client.get(self.url), 'Complete (status SUCCESS)', msg_prefix=status)
+
+    def test_the_note_is_absent_on_the_review_page(self):
+        self.set_status('SUCCESS')
+        review = self.review_response(status='RUNNING')
+        self.assertEqual(review.context['mode'], 'review')
+        self.assertNotContains(review, 'Complete (status SUCCESS)')
+
+    def test_the_note_is_absent_for_other_kinds(self):
+        self.model_run_url = reverse(
+            'project_model_run_update', args=[self.project.pk, self.model_run.pk]
+        )
+        EntityVersion.objects.filter(entity=self.model_run, is_current=True).update(
+            metadata=dict(self.model_run.current_version.metadata, status='SUCCESS')
+        )
+        self.assertNotContains(self.client.get(self.model_run_url), 'Complete (status SUCCESS)')
+        model_url = reverse('project_model_update', args=[self.project.pk, self.model.pk])
+        self.assertNotContains(self.client.get(model_url), 'Complete (status SUCCESS)')

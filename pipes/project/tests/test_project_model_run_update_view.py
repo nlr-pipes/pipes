@@ -73,7 +73,7 @@ class ModelRunUpdateTestBase(TestCase):
 
     def form_post(self, meta=None, extra=None, **overrides):
         meta = self.meta if meta is None else meta
-        data = post_from_fields(build_entity_form_fields(meta, ModelRunSchema))
+        data = post_from_fields(build_entity_form_fields(meta, ModelRunSchema, kind='model_run'))
         data['fingerprint'] = metadata_fingerprint(meta)
         data['action'] = 'review'
         data.update(overrides)
@@ -172,18 +172,44 @@ class ProjectModelRunUpdateGetTest(ModelRunUpdateTestBase):
         by_name = {f.name: f for f in response.context['fields']}
         self.assertEqual(by_name['assumptions'].widget, 'list')
         self.assertEqual(by_name['source_code'].widget, 'group')
-        self.assertEqual(by_name['config'].widget, 'dict')
-        self.assertEqual(by_name['env_deps'].widget, 'dict')
+        self.assertEqual(by_name['config'].widget, 'readonly')
+        self.assertEqual(by_name['env_deps'].widget, 'readonly')
+        self.assertEqual(by_name['version'].widget, 'readonly')
         body = response.content.decode()
         for name in (
-            'name', 'description', 'version', 'assumptions', 'notes',
+            'name', 'description', 'assumptions', 'notes',
             'source_code.location', 'source_code.branch', 'source_code.tag',
-            'source_code.image', 'config', 'env_deps',
+            'source_code.image',
         ):
             self.assertIn(f'name="{name}"', body, name)
         self.assertRegex(body, r'<textarea[^>]*name="assumptions"')
-        self.assertRegex(body, r'<textarea[^>]*name="config"')
-        self.assertRegex(body, r'<textarea[^>]*name="env_deps"')
+        # The fixed fields (ADR 0038 §4) have no input: they are shown, not edited.
+        for name in ('version', 'config', 'env_deps'):
+            self.assertNotIn(f'name="{name}"', body, name)
+        self.assertEqual(body.count('Cannot be edited on a model run; create a new model run instead.'), 3)
+        self.assertIn('&quot;threads&quot;: 4', body)
+        self.assertIn('v1.2', body)
+
+    def test_the_embedded_form_locks_the_same_fields(self):
+        body = self.client.get(self.url + '?embed=1').content.decode()
+        for name in ('version', 'config', 'env_deps'):
+            self.assertNotIn(f'name="{name}"', body, name)
+        self.assertEqual(body.count('Cannot be edited on a model run; create a new model run instead.'), 3)
+
+    def test_an_untouched_submit_changes_nothing_and_raises_no_conflict(self):
+        review = self.client.post(self.url, self.form_post())
+        self.assertEqual(review.context['mode'], 'edit')  # no changes: back on the edit page
+        self.assertEqual(stored_metadata(self.model_run), self.meta)
+        review = self.review_response(description='Edited')
+        self.assertTrue(review.context['can_apply'])
+        self.assertEqual(json.loads(review.context['proposed_json'])['config'], self.meta['config'])
+
+    def test_a_crafted_proposal_that_changes_a_fixed_field_conflicts_on_apply(self):
+        proposed = dict(self.meta, config={'threads': 99})
+        response = self.apply_post(json.dumps(proposed), confirm=True)
+        self.assertEqual(response.context['mode'], 'review')
+        self.assertFalse(response.context['can_apply'])
+        self.assertEqual(stored_metadata(self.model_run), self.meta)
 
     def test_get_prefills_values(self):
         body = self.client.get(self.url).content.decode()
