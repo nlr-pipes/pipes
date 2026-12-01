@@ -139,6 +139,20 @@ class StageCheckboxTest(StageFormBase):
         self.assertEqual(response.context['complete_editable'], ['description', 'notes'])
         self.assertContains(response, 'While Complete, only description, notes can change')
 
+    def test_dataset_help_text_lists_the_non_structural_fields_and_name(self):
+        dataset = make_dataset(make_model_run(self.model))
+        response = self.client.get(
+            reverse('project_dataset_update', args=[self.project.pk, dataset.pk])
+        )
+        expected = [
+            'comments', 'description', 'display name', 'location', 'name', 'other',
+            'previous version', 'registration author', 'relevant links', 'resource url',
+        ]
+        self.assertEqual(response.context['complete_editable'], expected)
+        self.assertContains(
+            response, 'While Complete, only ' + ', '.join(expected) + ' can change',
+        )
+
     def test_current_stage_is_shown(self):
         response = self.client.get(self.url)
         self.assertEqual(response.context['stage_label'], 'Planning')
