@@ -11,6 +11,11 @@ from pipes.domain.helpers.stage import (
     complete_lock_rows,
     entity_stage,
     in_progress_descendants,
+    has_stored_mark,
+    reopen,
+    set_complete,
+    stage_change_rows,
+    stage_warning_rows,
     stages_for,
 )
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
@@ -313,6 +318,11 @@ class InProgressDescendantsTest(TestCase):
         link(ds, running, 'used')
         link(ds, pending, 'used')
         link(project, make('team'), '_contains')
+        peer = make('model', 'peer')
+        make_performing = make('model_run', 'peer run')
+        link(peer, make_performing, 'performs')
+        link(active_model, peer, 'handoff')
+        link(active_model, make('team', 'affiliated team'), 'affiliated')
         result = in_progress_descendants(project)
         self.assertEqual(
             {e.pk for e in result}, {run.pk, active_model.pk, mr.pk, ds.pk, running.pk},
@@ -439,3 +449,165 @@ class CompleteLockRowsTest(TestCase):
             rows = complete_lock_rows(model, {'scheduled_end': 'x'}, stage=COMPLETE)
         derive.assert_not_called()
         self.assertEqual(len(rows), 1)
+
+
+class InProgressDescendantsHierarchyOnlyTest(TestCase):
+    def test_handoff_peer_and_its_subtree_are_not_descendants(self):
+        run = make('project_run')
+        model = make('model', 'm')
+        peer = make('model', 'peer')
+        peer_run = make('model_run', 'peer run')
+        link(run, model, 'requires')
+        link(run, peer, 'requires')
+        link(peer, peer_run, 'performs')
+        link(model, peer, 'handoff')
+        mine = make('model_run', 'mine')
+        link(model, mine, 'performs')
+        self.assertEqual([e.pk for e in in_progress_descendants(model)], [mine.pk])
+
+    def test_a_peer_reached_only_by_handoff_is_not_listed(self):
+        model = make('model', 'm')
+        peer = make('model', 'peer')
+        link(peer, make('model_run', 'r'), 'performs')
+        link(model, peer, 'handoff')
+        self.assertEqual(in_progress_descendants(model), [])
+
+
+class ProgressEdgeKindTest(TestCase):
+    def test_run_edge_to_a_non_model_is_not_progress(self):
+        run = make('project_run')
+        link(run, make('team', complete=True), 'requires')
+        self.assertEqual(entity_stage(run), PLANNING)
+
+    def test_project_edge_to_a_non_run_is_not_progress(self):
+        project = make('project')
+        link(project, make('team', complete=True), 'runs')
+        self.assertEqual(entity_stage(project), PLANNING)
+
+
+class StoredMarkHelpersTest(TestCase):
+    def test_has_stored_mark_by_kind(self):
+        for kind in ('project', 'project_run', 'model', 'model_run', 'dataset'):
+            self.assertTrue(has_stored_mark(make(kind)), kind)
+        for kind in ('task', 'team', 'catalog_model'):
+            self.assertFalse(has_stored_mark(make(kind)), kind)
+
+    def test_set_complete_records_time_and_user(self):
+        user = User.objects.create_user('u', password='p')
+        model = make('model')
+        set_complete(model, user)
+        model.refresh_from_db()
+        self.assertIsNotNone(model.completed_at)
+        self.assertEqual(model.completed_by, user)
+        self.assertEqual(entity_stage(model), COMPLETE)
+
+    def test_set_complete_twice_keeps_the_first_mark(self):
+        first, second = User.objects.create_user('a', password='p'), User.objects.create_user('b', password='p')
+        model = make('model')
+        set_complete(model, first)
+        stamp = model.completed_at
+        set_complete(model, second)
+        model.refresh_from_db()
+        self.assertEqual(model.completed_by, first)
+        self.assertEqual(model.completed_at, stamp)
+
+    def test_set_complete_without_a_user(self):
+        model = make('model')
+        set_complete(model, None)
+        model.refresh_from_db()
+        self.assertIsNotNone(model.completed_at)
+        self.assertIsNone(model.completed_by)
+
+    def test_reopen_clears_the_mark(self):
+        user = User.objects.create_user('u', password='p')
+        model = make('model')
+        set_complete(model, user)
+        reopen(model)
+        model.refresh_from_db()
+        self.assertIsNone(model.completed_at)
+        self.assertIsNone(model.completed_by)
+        self.assertEqual(entity_stage(model), PLANNING)
+
+    def test_reopen_of_an_unmarked_entity_is_a_no_op(self):
+        model = make('model')
+        reopen(model)
+        self.assertIsNone(model.completed_at)
+
+    def test_a_kind_without_a_stored_mark_raises(self):
+        for kind in ('task', 'team'):
+            entity = make(kind)
+            with self.assertRaises(ValueError):
+                set_complete(entity, None)
+            with self.assertRaises(ValueError):
+                reopen(entity)
+
+
+class StageChangeRowsTest(TestCase):
+    def test_marking_shows_from_and_to_labels(self):
+        model = make('model')
+        link(model, make('model_run'), 'performs')
+        self.assertEqual(
+            stage_change_rows(model, True),
+            [{'field': 'Stage', 'from': 'In Progress', 'to': 'Complete'}],
+        )
+
+    def test_marking_from_planning(self):
+        self.assertEqual(
+            stage_change_rows(make('model'), True),
+            [{'field': 'Stage', 'from': 'Planning', 'to': 'Complete'}],
+        )
+
+    def test_reopen_shows_the_derived_stage(self):
+        model = make('model', complete=True)
+        self.assertEqual(
+            stage_change_rows(model, False),
+            [{'field': 'Stage', 'from': 'Complete', 'to': 'Planning'}],
+        )
+        link(model, make('model_run'), 'performs')
+        self.assertEqual(
+            stage_change_rows(model, False),
+            [{'field': 'Stage', 'from': 'Complete', 'to': 'In Progress'}],
+        )
+
+    def test_no_change_gives_no_rows(self):
+        self.assertEqual(stage_change_rows(make('model'), None), [])
+        self.assertEqual(stage_change_rows(make('model'), False), [])
+        self.assertEqual(stage_change_rows(make('model', complete=True), True), [])
+
+    def test_a_kind_without_a_stored_mark_gives_no_rows(self):
+        self.assertEqual(stage_change_rows(make_task('PENDING'), True), [])
+
+    def test_reopen_does_not_mutate_the_entity(self):
+        model = make('model', complete=True)
+        stage_change_rows(model, False)
+        self.assertIsNotNone(model.completed_at)
+
+
+class StageWarningRowsTest(TestCase):
+    def test_marking_warns_for_each_in_progress_descendant(self):
+        model = make('model', 'm')
+        run = make('model_run', 'mr')
+        task = make_task('RUNNING')
+        ds = make('dataset', 'ds')
+        link(model, run, 'performs')
+        link(run, ds, 'produced')
+        link(ds, task, 'used')
+        rows = stage_warning_rows(model, True)
+        self.assertEqual({r.entity_id for r in rows}, {run.pk, ds.pk, task.pk})
+        for row in rows:
+            self.assertEqual((row.impact, row.direction), ('warning', 'downstream'))
+            self.assertIn('In Progress', row.message)
+            self.assertIn(row.entity_name, row.message)
+
+    def test_reopen_and_no_change_give_no_warnings(self):
+        model = make('model', 'm', complete=True)
+        link(model, make('model_run'), 'performs')
+        self.assertEqual(stage_warning_rows(model, False), [])
+        self.assertEqual(stage_warning_rows(model, None), [])
+        self.assertEqual(stage_warning_rows(model, True), [])
+
+    def test_complete_and_planning_descendants_do_not_warn(self):
+        model = make('model', 'm')
+        run = make('model_run', 'mr', complete=True)
+        link(model, run, 'performs')
+        self.assertEqual(stage_warning_rows(model, True), [])

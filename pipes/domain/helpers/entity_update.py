@@ -15,7 +15,15 @@ from pydantic import BaseModel
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.domain.impact import ImpactAnalyzer, ImpactPlan
-from pipes.domain.helpers.stage import complete_lock_rows, entity_stage
+from pipes.domain.helpers.stage import (
+    complete_lock_rows,
+    entity_stage,
+    has_stored_mark,
+    reopen,
+    set_complete,
+    stage_change_rows,
+    stage_warning_rows,
+)
 from pipes.domain.helpers.model_rules import sync_model_team_link
 from pipes.domain.helpers.team_rules import normalise_team_metadata, team_name_errors
 from pipes.domain.models import Entity
@@ -38,6 +46,7 @@ __all__ = [
     'validate_new_metadata',
     'ApplyResult',
     'metadata_fingerprint',
+    'form_fingerprint',
     'owning_project',
     'owning_projects',
     'user_can_update',
@@ -122,6 +131,20 @@ def user_can_update(user, entity, min_level: int = 3) -> bool:
 def metadata_fingerprint(metadata: dict) -> str:
     canonical = json.dumps(metadata, sort_keys=True, default=str, separators=(',', ':'))
     return hashlib.sha256(canonical.encode('utf-8')).hexdigest()
+
+
+def form_fingerprint(entity) -> str:
+    """Fingerprint of what the update form shows: the current metadata and the stored mark.
+
+    An entity that is not marked Complete (and every task) has the plain metadata
+    fingerprint; a marked one folds the mark in, so a page rendered before another user
+    marked or reopened the entity no longer matches.
+    """
+    version = entity.current_version
+    metadata = version.metadata if version else {}
+    if has_stored_mark(entity) and entity.completed_at is not None:
+        return metadata_fingerprint({'metadata': metadata, 'completed': True})
+    return metadata_fingerprint(metadata)
 
 
 def resolve_validator(entity) -> type[BaseValidator] | None:
@@ -261,23 +284,37 @@ def plan_changes(entity, changes: dict) -> ImpactPlan:
     return plan
 
 
-def plan_update(entity, proposed: dict) -> ImpactPlan:
+def plan_update(entity, proposed: dict, complete: bool | None = None) -> ImpactPlan:
+    """Impact plan for `proposed`; `complete` (True mark, False reopen, None leave) adds the stage change.
+
+    A stage change adds a Stage row to the change summary and, when marking Complete, a
+    warning row per descendant still In Progress. The Complete lock reads the stage the
+    entity has before this change.
+    """
     proposed = normalise_metadata(entity.kind, strip_ui_keys(proposed))
-    return plan_changes(entity, changed_keys(entity, proposed))
+    plan = plan_changes(entity, changed_keys(entity, proposed))
+    plan.change_summary = stage_change_rows(entity, complete) + plan.change_summary
+    plan.impacts.extend(stage_warning_rows(entity, complete))
+    return plan
 
 
-def apply_update(entity, proposed: dict, user=None) -> ApplyResult:
+def apply_update(entity, proposed: dict, user=None, *, complete: bool | None = None) -> ApplyResult:
     """Validate and save `proposed` as the current version's metadata.
 
     `user`, when authenticated, is recorded as the version's `updated_by`; the
-    version's `updated_at` is refreshed on every successful write.
+    version's `updated_at` is refreshed on every successful write. `complete` marks
+    (True) or reopens (False) the entity in the same transaction once the metadata is
+    saved, and None leaves the mark alone; the Complete lock is checked against the
+    stage the entity has before this call. ValueError for a kind with no stored mark.
     """
+    if complete is not None and not has_stored_mark(entity):
+        raise ValueError(f'A {entity.kind} has no stored Complete mark.')
     version = entity.current_version
     if version is None:
         return ApplyResult(ok=False, plan=None, errors=[], reason='no_version')
 
     proposed = normalise_metadata(entity.kind, strip_ui_keys(proposed))
-    plan = plan_update(entity, proposed)
+    plan = plan_update(entity, proposed, complete=complete)
     if not plan.can_apply:
         return ApplyResult(ok=False, plan=plan, errors=[], reason='conflict')
 
@@ -300,5 +337,9 @@ def apply_update(entity, proposed: dict, user=None) -> ApplyResult:
         hook = POST_APPLY_HOOKS.get(entity.kind)
         if hook is not None:
             hook(entity, old_metadata, proposed, user)
+        if complete is True:
+            set_complete(entity, user)
+        elif complete is False:
+            reopen(entity)
 
     return ApplyResult(ok=True, plan=plan, errors=[], reason=None)

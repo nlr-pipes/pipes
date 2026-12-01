@@ -102,6 +102,7 @@
       {% csrf_token %}{% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
       <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
       <input type="hidden" name="proposed_json" value="{{ proposed_json }}">
+      {% if stage_control %}<input type="hidden" name="proposed_stage" value="{{ proposed_stage }}">{% endif %}
       <button type="submit" name="action" value="edit" class="btn btn-outline-secondary btn-sm">
         <i class="fa-solid fa-arrow-left me-1"></i>Back to edit
       </button>
@@ -122,7 +123,7 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body small">
-          <p class="mb-0">Save {{ plan.change_summary|length }} changed field{{ plan.change_summary|length|pluralize }} to <strong>{{ entity.current_version.metadata.name|default:entity.name }}</strong>?{% if plan.impacts %} {{ plan.impacts|length }} other {{ plan.impacts|length|pluralize:"entity is,entities are" }} flagged above.{% endif %}</p>
+          <p class="mb-0">Save {{ plan.change_summary|length }} changed field{{ plan.change_summary|length|pluralize }} to <strong>{{ entity.current_version.metadata.name|default:entity.name }}</strong>?{% if stage_control and proposed_stage == 'complete' and not entity.completed_at %} The {{ label|lower }} will be marked Complete.{% elif stage_control and proposed_stage == 'open' and entity.completed_at %} The {{ label|lower }} will be reopened.{% endif %}{% if plan.impacts %} {{ plan.impacts|length }} other {{ plan.impacts|length|pluralize:"entity is,entities are" }} flagged above.{% endif %}</p>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
@@ -130,6 +131,7 @@
             {% csrf_token %}{% if embed %}<input type="hidden" name="embed" value="1">{% endif %}
             <input type="hidden" name="fingerprint" value="{{ fingerprint }}">
             <input type="hidden" name="proposed_json" value="{{ proposed_json }}">
+            {% if stage_control %}<input type="hidden" name="proposed_stage" value="{{ proposed_stage }}">{% endif %}
             <button type="submit" name="action" value="apply" class="btn btn-sm" style="background-color:#0079C2;color:#fff;"{% if not can_apply %} disabled{% endif %}>
               <i class="fa-solid fa-check me-1"></i>Apply
             </button>
@@ -157,6 +159,17 @@
             {% include "partials/entity-form-field.html" %}
           {% endif %}
         {% endfor %}
+        {% if stage_control %}
+        <fieldset class="border p-3 mb-0">
+          <legend class="float-none w-auto px-2 fs-6 fw-semibold mb-0">Stage</legend>
+          <p class="small mb-2">Current stage: <strong>{{ stage_label }}</strong></p>
+          <div class="form-check">
+            <input type="checkbox" class="form-check-input" id="id_mark_complete" name="mark_complete"{% if mark_complete %} checked{% endif %}>
+            <label class="form-check-label small fw-semibold" for="id_mark_complete">Mark as Complete</label>
+            <div class="form-text">While Complete, only {{ complete_editable|join:", " }} can change; every other field is locked. Clear the box and apply to reopen the {{ label|lower }}, then edit the other fields in a later change. Marking Complete does not change anything below it.</div>
+          </div>
+        </fieldset>
+        {% endif %}
       </div>
     </div>
     <div class="d-flex gap-2{% if embed %} py-2 border-top{% endif %}"{% if embed %} style="position: sticky; bottom: 0; background: #fff;"{% endif %}>

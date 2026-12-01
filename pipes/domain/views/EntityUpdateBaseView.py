@@ -14,11 +14,17 @@ from pipes.domain.helpers.entity_form import (
 )
 from pipes.domain.helpers.entity_update import (
     apply_update,
-    metadata_fingerprint,
+    form_fingerprint,
     plan_update,
     schema_class_for,
     user_can_update,
     validate_metadata,
+)
+from pipes.domain.helpers.stage import (
+    COMPLETE_EDITABLE,
+    STAGE_LABELS,
+    entity_stage,
+    has_stored_mark,
 )
 from pipes.domain.models import Entity
 from pipes.family.utils import get_kind_label
@@ -26,6 +32,10 @@ from pipes.family.utils import get_kind_label
 EDITOR_LEVEL = 3
 NO_CHANGES_MESSAGE = 'No changes to apply.'
 BAD_PROPOSAL_MESSAGE = 'The proposed changes could not be read. Review your edits and try again.'
+
+# Values of the hidden `proposed_stage` field that carries the stage choice through the review step.
+STAGE_COMPLETE = 'complete'
+STAGE_OPEN = 'open'
 
 
 def _reject_constant(name):
@@ -116,7 +126,7 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
         return self.render_edit(request, self.current_metadata())
 
     def post(self, request, *args, **kwargs):
-        if request.POST.get('fingerprint') != metadata_fingerprint(self.current_metadata()):
+        if request.POST.get('fingerprint') != form_fingerprint(self.entity):
             messages.error(
                 request,
                 f'This {self.label.lower()} changed since you opened it. Reload and try again.',
@@ -140,30 +150,33 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
         # the form was rendered from (the current metadata unless it was re-rendered).
         base = parse_json_object(request.POST.get('base_json')) or self.current_metadata()
         proposed = read_entity_form_submission(base, self.schema_class, request.POST)
+        complete = self.read_checkbox(request)
         errors = validate_metadata(self.entity, proposed)
         if errors:
-            return self.render_edit(request, proposed, errors=errors)
-        plan = plan_update(self.entity, proposed)
+            return self.render_edit(request, proposed, errors=errors, complete=complete)
+        plan = plan_update(self.entity, proposed, complete=complete)
         if not plan.change_summary:
             messages.info(request, NO_CHANGES_MESSAGE)
-            return self.render_edit(request, proposed)
-        return self.render_review(request, proposed, plan)
+            return self.render_edit(request, proposed, complete=complete)
+        return self.render_review(request, proposed, plan, complete)
 
     def handle_edit(self, request):
         proposed = self.parse_proposed(request)
-        if proposed is None:
+        complete = self.read_proposed_stage(request)
+        if proposed is None or complete is self.BAD_STAGE:
             return self.render_edit(
                 request, self.current_metadata(), errors=[BAD_PROPOSAL_MESSAGE]
             )
-        return self.render_edit(request, proposed)
+        return self.render_edit(request, proposed, complete=complete)
 
     def handle_apply(self, request):
         proposed = self.parse_proposed(request)
-        if proposed is None:
+        complete = self.read_proposed_stage(request)
+        if proposed is None or complete is self.BAD_STAGE:
             return self.render_edit(
                 request, self.current_metadata(), errors=[BAD_PROPOSAL_MESSAGE]
             )
-        result = apply_update(self.entity, proposed, request.user)
+        result = apply_update(self.entity, proposed, request.user, complete=complete)
         if result.ok:
             if self.embed:
                 return render(request, self.done_template_name, {
@@ -174,9 +187,9 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             messages.success(request, f'{self.label} "{name}" updated.')
             return redirect(self.get_success_url(self.entity))
         if result.reason == 'conflict':
-            return self.render_review(request, proposed, result.plan)
+            return self.render_review(request, proposed, result.plan, complete)
         if result.reason == 'invalid':
-            return self.render_edit(request, proposed, errors=result.errors)
+            return self.render_edit(request, proposed, errors=result.errors, complete=complete)
         raise Http404
 
     # -- helpers -----------------------------------------------------------
@@ -187,6 +200,34 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
     @staticmethod
     def parse_proposed(request) -> dict | None:
         return parse_json_object(request.POST.get('proposed_json'))
+
+    # Stage control (ADR 0037 §3): a "Mark as Complete" checkbox on the edit page and a hidden
+    # `proposed_stage` on the review page. Only a kind with a stored mark has them; for any
+    # other kind (a task) every stage input is ignored.
+    BAD_STAGE = object()
+
+    @property
+    def has_stage_control(self) -> bool:
+        return has_stored_mark(self.entity)
+
+    def read_checkbox(self, request) -> bool | None:
+        """The wanted mark from the edit form: True checked, False unchecked, None without a control."""
+        if not self.has_stage_control:
+            return None
+        return request.POST.get('mark_complete') == 'on'
+
+    def read_proposed_stage(self, request):
+        """The wanted mark from the review form; None when absent, ``BAD_STAGE`` when unreadable."""
+        if not self.has_stage_control:
+            return None
+        value = request.POST.get('proposed_stage')
+        if value is None or value == '':
+            return None
+        if value == STAGE_COMPLETE:
+            return True
+        if value == STAGE_OPEN:
+            return False
+        return self.BAD_STAGE
 
     def base_context(self, mode, errors=None):
         return {
@@ -199,20 +240,37 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             'errors': errors or [],
             'cancel_url': self.get_cancel_url(self.entity),
             'breadcrumbs': self.get_breadcrumbs(self.entity),
-            'fingerprint': metadata_fingerprint(self.current_metadata()),
+            'fingerprint': form_fingerprint(self.entity),
         }
 
-    def render_edit(self, request, metadata, errors=None):
+    def stage_context(self, complete: bool | None) -> dict:
+        """Template context of the stage control; `complete` is the wanted mark, None for the stored one."""
+        if not self.has_stage_control:
+            return {'stage_control': False}
+        stored = self.entity.completed_at is not None
+        wanted = stored if complete is None else complete
+        editable = sorted(COMPLETE_EDITABLE.get(self.entity.kind, ()))
+        return {
+            'stage_control': True,
+            'mark_complete': wanted,
+            'proposed_stage': STAGE_COMPLETE if wanted else STAGE_OPEN,
+            'stage_label': STAGE_LABELS[entity_stage(self.entity)],
+            'complete_editable': [name.replace('_', ' ') for name in editable],
+        }
+
+    def render_edit(self, request, metadata, errors=None, complete=None):
         context = self.base_context('edit', errors)
         context['fields'] = build_entity_form_fields(metadata, self.schema_class)
         context['base_json'] = json.dumps(metadata)
+        context.update(self.stage_context(complete))
         return render(request, self.get_template_name(), context)
 
-    def render_review(self, request, proposed, plan):
+    def render_review(self, request, proposed, plan, complete=None):
         context = self.base_context('review')
         context.update(
             plan=plan.to_dict(),
             can_apply=plan.can_apply,
             proposed_json=json.dumps(proposed),
         )
+        context.update(self.stage_context(complete))
         return render(request, self.get_template_name(), context)

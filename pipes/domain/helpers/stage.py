@@ -7,11 +7,13 @@ stage follows the `status` of its current version.
 Kinds outside the project graph (team, catalog kinds, unknown kinds) have no
 stage: `entity_stage` returns None for them and `stages_for` omits them.
 """
+import copy
 from typing import Iterable, Optional
+
+from django.utils import timezone
 
 from pipes.domain.impact import ImpactRow
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
-from pipes.domain.utils import downstream
 
 PLANNING = 'planning'
 IN_PROGRESS = 'in_progress'
@@ -45,6 +47,13 @@ COMPLETE_EDITABLE = {
 
 STAGE_KINDS = frozenset({'project', 'project_run', 'model', 'model_run', 'dataset', 'task'})
 
+# Kinds whose Complete is a stored mark; a task is Complete exactly when its status is SUCCESS.
+MARK_KINDS = STAGE_KINDS - {'task'}
+
+# Edges from a parent to its children in the project hierarchy (ADR 0007). `handoff`,
+# `affiliated` and `_contains` link peers or teams, not children.
+HIERARCHY_LABELS = ('runs', 'requires', 'performs', 'produced', 'used')
+
 
 def _performing_models(model_ids) -> set:
     """Ids among `model_ids` that have a model run (a `performs` edge)."""
@@ -61,7 +70,9 @@ def _runs_with_progress(run_ids) -> set:
     if not run_ids:
         return set()
     edges = list(
-        EntityRelationship.objects.filter(label='requires', source_id__in=run_ids)
+        EntityRelationship.objects.filter(
+            label='requires', source_id__in=run_ids, target__kind='model',
+        )
         .values_list('source_id', 'target_id', 'target__completed_at')
     )
     performing = _performing_models({target for _, target, _ in edges})
@@ -76,7 +87,9 @@ def _projects_with_progress(project_ids) -> set:
     if not project_ids:
         return set()
     edges = list(
-        EntityRelationship.objects.filter(label='runs', source_id__in=project_ids)
+        EntityRelationship.objects.filter(
+            label='runs', source_id__in=project_ids, target__kind='project_run',
+        )
         .values_list('source_id', 'target_id', 'target__completed_at')
     )
     progressed = _runs_with_progress({target for _, target, _ in edges})
@@ -140,11 +153,114 @@ def entity_stage(entity: Entity) -> Optional[str]:
     return stages_for([entity]).get(entity.pk)
 
 
+def hierarchy_descendants(entity: Entity) -> list:
+    """Entities below `entity` through the hierarchy edges only, ordered by pk.
+
+    A model's `handoff` peers, its affiliated team and a project's teams are not
+    descendants. One query per level of the graph.
+    """
+    seen = {entity.pk}
+    frontier = {entity.pk}
+    while frontier:
+        targets = set(
+            EntityRelationship.objects.filter(
+                label__in=HIERARCHY_LABELS, source_id__in=frontier,
+            ).values_list('target_id', flat=True)
+        )
+        frontier = targets - seen
+        seen |= frontier
+    seen.discard(entity.pk)
+    return list(Entity.objects.filter(pk__in=seen).order_by('pk')) if seen else []
+
+
 def in_progress_descendants(entity: Entity) -> list:
-    """Descendants of `entity` whose stage is In Progress, ordered by pk."""
-    descendants = list(downstream(entity).order_by('pk'))
+    """Hierarchy descendants of `entity` whose stage is In Progress, ordered by pk."""
+    descendants = hierarchy_descendants(entity)
     stages = stages_for(descendants)
     return [e for e in descendants if stages.get(e.pk) == IN_PROGRESS]
+
+
+def has_stored_mark(entity: Entity) -> bool:
+    """True when the entity's Complete is a stored mark a person sets (not a task)."""
+    return entity.kind in MARK_KINDS
+
+
+def _require_mark_kind(entity: Entity) -> None:
+    if not has_stored_mark(entity):
+        raise ValueError(f'A {entity.kind} has no stored Complete mark.')
+
+
+def set_complete(entity: Entity, user=None) -> None:
+    """Mark `entity` Complete. Marking an entity that is already marked keeps the first mark."""
+    _require_mark_kind(entity)
+    if entity.completed_at is not None:
+        return
+    entity.completed_at = timezone.now()
+    entity.completed_by = user if getattr(user, 'is_authenticated', False) else None
+    entity.save(update_fields=['completed_at', 'completed_by'])
+
+
+def reopen(entity: Entity) -> None:
+    """Clear the Complete mark; a no-op on an entity that is not marked."""
+    _require_mark_kind(entity)
+    if entity.completed_at is None and entity.completed_by_id is None:
+        return
+    entity.completed_at = None
+    entity.completed_by = None
+    entity.save(update_fields=['completed_at', 'completed_by'])
+
+
+def _stage_change(entity: Entity, complete: Optional[bool]) -> Optional[tuple]:
+    """(from stage, to stage) when `complete` changes the entity's mark, else None.
+
+    `complete` is the wanted state: True marks, False reopens, None leaves it alone.
+    """
+    if complete is None or not has_stored_mark(entity):
+        return None
+    marked = entity.completed_at is not None
+    if complete == marked:
+        return None
+    before = entity_stage(entity)
+    if complete:
+        return before, COMPLETE
+    unmarked = copy.copy(entity)
+    unmarked.completed_at = None
+    return before, entity_stage(unmarked)
+
+
+def stage_change_rows(entity: Entity, complete: Optional[bool]) -> list:
+    """The Changes-table row for a stage change, or [] when `complete` changes nothing."""
+    change = _stage_change(entity, complete)
+    if change is None:
+        return []
+    before, after = change
+    return [{'field': 'Stage', 'from': STAGE_LABELS[before], 'to': STAGE_LABELS[after]}]
+
+
+def stage_warning_rows(entity: Entity, complete: Optional[bool]) -> list:
+    """One `warning` row per descendant still In Progress when `entity` is being marked Complete."""
+    change = _stage_change(entity, complete)
+    if change is None or change[1] != COMPLETE:
+        return []
+    from pipes.family.utils import get_kind_label
+
+    label = get_kind_label(entity.family, entity.kind)
+    return [
+        ImpactRow(
+            entity_id=child.pk,
+            entity_name=child.name,
+            kind=child.kind,
+            direction='downstream',
+            field=None,
+            current_value=None,
+            impact='warning',
+            message=(
+                f'{child.name} is still In Progress. Marking the {label} Complete does not '
+                f'change it.'
+            ),
+        )
+        for child in in_progress_descendants(entity)
+    ]
 
 
 def complete_lock_rows(entity: Entity, changes: dict, stage: Optional[str] = None) -> list:

@@ -3,6 +3,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 
 from pipes.domain.impact import ImpactPlan
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
@@ -13,9 +14,11 @@ from pipes.family.contrib.default.validators.ProjectRunValidator import ProjectR
 from pipes.family.contrib.default.validators.ProjectValidator import ProjectValidator
 from pipes.family.models import Family
 from pipes.domain.helpers import entity_update
+from pipes.domain.helpers.stage import entity_stage, reopen, set_complete
 from pipes.domain.helpers.entity_update import (
     apply_update,
     changed_keys,
+    form_fingerprint,
     metadata_fingerprint,
     owning_project,
     owning_projects,
@@ -920,3 +923,176 @@ class CompleteLockPlanTest(TestCase):
         model = self._complete(self._model())
         plan = plan_changes(model, {'_entity_pk': 3, 'description': 'x'})
         self.assertTrue(plan.can_apply)
+
+
+class FormFingerprintTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+
+    def test_unmarked_entity_matches_the_metadata_fingerprint(self):
+        project = make_project()
+        self.assertEqual(
+            form_fingerprint(project), metadata_fingerprint(valid_project_meta()),
+        )
+
+    def test_the_stored_mark_changes_the_fingerprint(self):
+        project = make_project()
+        before = form_fingerprint(project)
+        set_complete(project, None)
+        self.assertNotEqual(form_fingerprint(project), before)
+        reopen(project)
+        self.assertEqual(form_fingerprint(project), before)
+
+    def test_metadata_change_changes_the_fingerprint_of_a_marked_entity(self):
+        project = make_project()
+        set_complete(project, None)
+        marked = form_fingerprint(project)
+        EntityVersion.objects.filter(entity=project).update(
+            metadata=valid_project_meta(title='Other'),
+        )
+        project = Entity.objects.get(pk=project.pk)
+        self.assertNotEqual(form_fingerprint(project), marked)
+
+    def test_a_task_ignores_a_stray_mark(self):
+        task = make_entity(kind='task', meta={'name': 'T', 'status': 'PENDING'})
+        before = form_fingerprint(task)
+        Entity.objects.filter(pk=task.pk).update(completed_at=timezone.now())
+        self.assertEqual(form_fingerprint(Entity.objects.get(pk=task.pk)), before)
+
+
+class PlanWithStageTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+
+    def test_marking_adds_a_stage_row_to_the_summary(self):
+        project = make_project()
+        plan = plan_update(project, valid_project_meta(), complete=True)
+        self.assertEqual(
+            plan.change_summary, [{'field': 'Stage', 'from': 'Planning', 'to': 'Complete'}],
+        )
+        self.assertTrue(plan.can_apply)
+
+    def test_marking_warns_for_in_progress_descendants(self):
+        project = make_project()
+        run = make_run()
+        model = make_entity(kind='model', meta={'name': 'M'})
+        mr = make_entity(kind='model_run', meta={'name': 'MR'})
+        EntityRelationship.objects.create(source=project, target=run, label='runs')
+        EntityRelationship.objects.create(source=run, target=model, label='requires')
+        EntityRelationship.objects.create(source=model, target=mr, label='performs')
+        plan = plan_update(project, valid_project_meta(), complete=True)
+        warned = {r.entity_id for r in plan.impacts if r.impact == 'warning'}
+        self.assertEqual(warned, {run.pk, model.pk, mr.pk})
+        self.assertTrue(plan.can_apply)
+
+    def test_stage_row_comes_with_field_changes(self):
+        project = make_project()
+        plan = plan_update(project, valid_project_meta(title='New'), complete=True)
+        self.assertEqual([c['field'] for c in plan.change_summary], ['Stage', 'title'])
+
+    def test_complete_none_leaves_the_plan_untouched(self):
+        project = make_project()
+        plan = plan_update(project, valid_project_meta())
+        self.assertEqual(plan.change_summary, [])
+
+    def test_reopen_has_a_row_and_no_warnings(self):
+        project = make_project()
+        set_complete(project, None)
+        plan = plan_update(project, valid_project_meta(), complete=False)
+        self.assertEqual(
+            plan.change_summary, [{'field': 'Stage', 'from': 'Complete', 'to': 'Planning'}],
+        )
+        self.assertEqual(plan.impacts, [])
+
+    def test_reopen_with_a_locked_field_change_conflicts(self):
+        project = make_project()
+        set_complete(project, None)
+        plan = plan_update(project, valid_project_meta(title='New'), complete=False)
+        self.assertFalse(plan.can_apply)
+        self.assertEqual([r.field for r in plan.impacts if r.impact == 'conflict'], ['title'])
+
+    def test_marking_with_field_change_on_a_planning_entity_is_allowed(self):
+        project = make_project()
+        plan = plan_update(project, valid_project_meta(title='New'), complete=True)
+        self.assertTrue(plan.can_apply)
+
+
+class ApplyUpdateStageTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+        self.project = make_project()
+        self.user = get_user_model().objects.create_user('u', password='p')
+
+    def fresh(self):
+        return Entity.objects.get(pk=self.project.pk)
+
+    def test_mark_complete_with_unchanged_metadata(self):
+        result = apply_update(self.fresh(), valid_project_meta(), self.user, complete=True)
+        self.assertTrue(result.ok)
+        project = self.fresh()
+        self.assertIsNotNone(project.completed_at)
+        self.assertEqual(project.completed_by, self.user)
+        self.assertEqual(entity_stage(project), 'complete')
+
+    def test_updated_by_is_recorded_with_the_mark(self):
+        apply_update(self.fresh(), valid_project_meta(), self.user, complete=True)
+        version = EntityVersion.objects.get(entity=self.project)
+        self.assertEqual(version.updated_by, self.user)
+
+    def test_mark_and_field_change_in_one_apply(self):
+        result = apply_update(
+            self.fresh(), valid_project_meta(title='New'), self.user, complete=True,
+        )
+        self.assertTrue(result.ok)
+        self.assertEqual(stored_metadata(self.project)['title'], 'New')
+        self.assertIsNotNone(self.fresh().completed_at)
+
+    def test_reopen_alone(self):
+        set_complete(self.project, self.user)
+        result = apply_update(self.fresh(), valid_project_meta(), self.user, complete=False)
+        self.assertTrue(result.ok)
+        project = self.fresh()
+        self.assertIsNone(project.completed_at)
+        self.assertIsNone(project.completed_by)
+
+    def test_reopen_with_a_field_change_is_refused_and_writes_nothing(self):
+        set_complete(self.project, self.user)
+        result = apply_update(
+            self.fresh(), valid_project_meta(title='New'), self.user, complete=False,
+        )
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, 'conflict')
+        self.assertEqual(stored_metadata(self.project), valid_project_meta())
+        self.assertIsNotNone(self.fresh().completed_at)
+
+    def test_complete_none_leaves_the_mark_alone(self):
+        set_complete(self.project, self.user)
+        apply_update(self.fresh(), valid_project_meta(description='d2'), self.user)
+        self.assertIsNotNone(self.fresh().completed_at)
+
+    def test_marking_an_already_complete_entity_is_not_an_error(self):
+        set_complete(self.project, self.user)
+        stamp = self.fresh().completed_at
+        result = apply_update(self.fresh(), valid_project_meta(), self.user, complete=True)
+        self.assertTrue(result.ok)
+        self.assertEqual(self.fresh().completed_at, stamp)
+
+    def test_mark_rolls_back_with_a_failing_hook(self):
+        def boom(*args):
+            raise RuntimeError('boom')
+
+        with mock.patch.dict(POST_APPLY_HOOKS, {'project': boom}):
+            with self.assertRaises(RuntimeError):
+                apply_update(self.fresh(), valid_project_meta(), self.user, complete=True)
+        self.assertIsNone(self.fresh().completed_at)
+
+    def test_invalid_metadata_does_not_mark(self):
+        result = apply_update(self.fresh(), {'name': ''}, self.user, complete=True)
+        self.assertEqual(result.reason, 'invalid')
+        self.assertIsNone(self.fresh().completed_at)
+
+    def test_a_kind_without_a_stored_mark_raises_before_writing(self):
+        task = make_entity(kind='task', meta={'name': 'T', 'status': 'PENDING'})
+        with self.assertRaises(ValueError):
+            apply_update(task, {'name': 'T', 'status': 'RUNNING'}, self.user, complete=True)
+        self.assertEqual(stored_metadata(task)['status'], 'PENDING')
