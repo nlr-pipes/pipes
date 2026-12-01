@@ -28,7 +28,7 @@ from pipes.domain.helpers.stage import (
     has_stored_mark,
 )
 from pipes.domain.models import Entity
-from pipes.family.contrib.default.policies.field_rules import complete_editable
+from pipes.family.contrib.default.policies.field_rules import complete_editable_labels
 from pipes.family.utils import get_kind_label
 
 EDITOR_LEVEL = 3
@@ -266,13 +266,12 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             return {'stage_control': False}
         stored = self.entity.completed_at is not None
         wanted = stored if complete is None else complete
-        editable = complete_editable(self.entity.kind)
         return {
             'stage_control': True,
             'mark_complete': wanted,
             'proposed_stage': STAGE_COMPLETE if wanted else STAGE_OPEN,
             'stage_label': STAGE_LABELS[self.current_stage],
-            'complete_editable': [name.replace('_', ' ') for name in editable],
+            'complete_editable': complete_editable_labels(self.entity.kind),
         }
 
     def render_edit(self, request, metadata, errors=None, complete=None):

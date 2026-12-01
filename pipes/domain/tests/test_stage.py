@@ -360,7 +360,7 @@ def lock_rows(entity, changes, stage=None):
 
 class CompleteEditableTest(TestCase):
     def test_editable_fields_per_kind_follow_the_field_types(self):
-        self.assertEqual(complete_editable('project'), ['description', 'title'])
+        self.assertEqual(complete_editable('project'), ['description', 'name', 'owner', 'title'])
         self.assertEqual(complete_editable('project_run'), ['description'])
         self.assertEqual(
             complete_editable('model'), ['description', 'display_name', 'other', 'type'],
@@ -429,11 +429,16 @@ class CompleteLockRowsTest(TestCase):
         project = make('project', complete=True)
         self.assertEqual(lock_rows(project, {'title': 'New title'}), [])
 
-    def test_project_name_and_scheduled_end_conflict_while_complete(self):
+    def test_project_scenarios_and_scheduled_end_conflict_while_complete(self):
         project = make('project', complete=True)
-        rows = lock_rows(project, {'name': 'Renamed', 'scheduled_end': '2030-01-01'})
+        rows = lock_rows(project, {'scenarios': [{'name': 'S'}], 'scheduled_end': '2030-01-01'})
         self.assertEqual({(r.field, r.impact) for r in rows},
-                         {('name', 'conflict'), ('scheduled_end', 'conflict')})
+                         {('scenarios', 'conflict'), ('scheduled_end', 'conflict')})
+
+    def test_project_name_and_owner_are_allowed_while_complete(self):
+        project = make('project', complete=True)
+        rows = lock_rows(project, {'name': 'Renamed', 'owner': {'email': 'n@x.com'}})
+        self.assertEqual({(r.field, r.impact) for r in rows}, {('name', 'info'), ('owner', 'info')})
 
     def test_a_task_name_is_editable_while_complete(self):
         task = make_task('SUCCESS')

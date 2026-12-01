@@ -33,7 +33,9 @@ __all__ = [
     'changed_fields',
     'type_rows',
     'complete_allowed',
+    'complete_partly_allowed',
     'complete_editable',
+    'complete_editable_labels',
     'evaluate',
     'RULE_KINDS',
 ]
@@ -163,6 +165,20 @@ def complete_allowed(rule: Callable) -> Callable:
     return rule
 
 
+def complete_partly_allowed(note: str) -> Callable:
+    """Mark a named exception that lets part of its field change while the entity is Complete.
+
+    `note` says which part, for the Stage help text ("only the name and description of a
+    milestone"). The field is not in `complete_editable`; `complete_editable_labels` lists it
+    with the note.
+    """
+    def mark(rule: Callable) -> Callable:
+        rule.complete_note = note
+        return rule
+
+    return mark
+
+
 def complete_editable(kind: str) -> list:
     """Sorted names of the fields that can change while a `kind` entity is Complete.
 
@@ -174,6 +190,20 @@ def complete_editable(kind: str) -> list:
     names = {name for name, ftype in module.TYPES.items() if ftype is FieldType.NON_STRUCTURAL}
     names |= {name for name, rule in module.RULES.items() if getattr(rule, 'allowed_when_complete', False)}
     return sorted(names)
+
+
+def complete_editable_labels(kind: str) -> list:
+    """Sorted display labels for the Stage help text: `complete_editable` names, plus each partly
+    allowed field with its qualifier ("milestones (only the name and description of a milestone)")."""
+    module = _kind_module(kind)
+    if module is None:
+        return []
+    labels = [name.replace('_', ' ') for name in complete_editable(kind)]
+    labels += [
+        f'{name.replace("_", " ")} ({rule.complete_note})'
+        for name, rule in module.RULES.items() if getattr(rule, 'complete_note', None)
+    ]
+    return sorted(labels)
 
 
 def display_value(value: Any) -> Any:

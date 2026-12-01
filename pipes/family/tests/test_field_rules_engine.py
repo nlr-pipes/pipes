@@ -329,7 +329,9 @@ class CompleteEditableTest(SimpleTestCase):
             field_rules.complete_editable('task'),
             ['description', 'label', 'logs', 'name', 'notes', 'status'],
         )
-        self.assertEqual(field_rules.complete_editable('project'), ['description', 'title'])
+        self.assertEqual(
+            field_rules.complete_editable('project'), ['description', 'name', 'owner', 'title'],
+        )
         self.assertEqual(
             field_rules.complete_editable('model'), ['description', 'display_name', 'other', 'type'],
         )

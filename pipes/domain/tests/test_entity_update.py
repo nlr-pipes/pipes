@@ -1124,12 +1124,21 @@ class CompleteLockPlanTest(TestCase):
     def test_complete_project_name_and_scheduled_end_conflict(self):
         project = self._complete(make_project())
         plan = plan_update(
-            project, valid_project_meta(name='Renamed', scheduled_end='2030-01-01'),
+            project, valid_project_meta(scenarios=[{'name': 'S', 'description': ''}], scheduled_end='2030-01-01'),
         )
         self.assertFalse(plan.can_apply)
         self.assertEqual(
             {(r.field, r.impact) for r in plan.impacts},
-            {('name', 'conflict'), ('scheduled_end', 'conflict')},
+            {('scenarios', 'conflict'), ('scheduled_end', 'conflict')},
+        )
+
+    def test_complete_project_name_and_owner_are_editable(self):
+        project = self._complete(make_project())
+        owner = {'email': 'n@x.com', 'first_name': 'N', 'last_name': 'Ew'}
+        plan = plan_update(project, valid_project_meta(name='Renamed', owner=owner))
+        self.assertTrue(plan.can_apply)
+        self.assertEqual(
+            {(r.field, r.impact) for r in plan.impacts}, {('name', 'info'), ('owner', 'info')},
         )
 
     def test_complete_task_name_is_editable(self):
@@ -1330,9 +1339,9 @@ class PlanWithStageTest(TestCase):
     def test_reopen_with_a_locked_field_change_conflicts(self):
         project = make_project()
         set_complete(project, None)
-        plan = plan_update(project, valid_project_meta(name='Renamed'), complete=False)
+        plan = plan_update(project, valid_project_meta(scenarios=[{'name': 'S', 'description': ''}]), complete=False)
         self.assertFalse(plan.can_apply)
-        self.assertEqual([r.field for r in plan.impacts if r.impact == 'conflict'], ['name'])
+        self.assertEqual([r.field for r in plan.impacts if r.impact == 'conflict'], ['scenarios'])
 
     def test_marking_with_field_change_on_a_planning_entity_is_allowed(self):
         project = make_project()
@@ -1381,7 +1390,7 @@ class ApplyUpdateStageTest(TestCase):
     def test_reopen_with_a_field_change_is_refused_and_writes_nothing(self):
         set_complete(self.project, self.user)
         result = apply_update(
-            self.fresh(), valid_project_meta(name='Renamed'), self.user, complete=False,
+            self.fresh(), valid_project_meta(scenarios=[{'name': 'S', 'description': ''}]), self.user, complete=False,
         )
         self.assertFalse(result.ok)
         self.assertEqual(result.reason, 'conflict')

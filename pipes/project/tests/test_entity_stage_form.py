@@ -99,6 +99,24 @@ class StageCheckboxTest(StageFormBase):
         self.assertIn('description', body)
         self.assertIn('display name', body)
 
+    def test_project_help_text_lists_exactly_what_can_change_while_complete(self):
+        response = self.client.get(reverse('project_update', args=[self.project.pk]))
+        self.assertEqual(
+            response.context['complete_editable'],
+            [
+                'description',
+                'milestones (only the name and description of a milestone)',
+                'name',
+                'owner',
+                'title',
+            ],
+        )
+        self.assertContains(
+            response,
+            'While Complete, only description, milestones (only the name and description of a '
+            'milestone), name, owner, title can change',
+        )
+
     def test_current_stage_is_shown(self):
         response = self.client.get(self.url)
         self.assertEqual(response.context['stage_label'], 'Planning')
@@ -742,7 +760,7 @@ class EmbedStageTest(TestCase):
         response = self.client.post(self.url, {
             'action': 'apply', 'embed': '1',
             'fingerprint': form_fingerprint(self.fresh()),
-            'proposed_json': json.dumps(dict(self.meta, name='Locked change')),
+            'proposed_json': json.dumps(dict(self.meta, scenarios=[{'name': 'Locked change', 'description': ''}])),
             'proposed_stage': 'open',
         })
         self.assertEqual(response.context['mode'], 'review')
