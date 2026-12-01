@@ -60,7 +60,7 @@ class ProjectPipelineTemplateTest(PipelineTemplateTestBase):
         urls = re.search(r'const updateUrls = \{(.*?)\};', html, re.S)
         self.assertIsNotNone(urls)
         self.assertEqual(
-            re.findall(r'^\s*(\w+):', urls.group(1), re.M), ['project', 'project_run', 'team', 'model', 'model_run']
+            re.findall(r'^\s*(\w+):', urls.group(1), re.M), ['project', 'project_run', 'team', 'model', 'model_run', 'dataset']
         )
 
     def test_update_urls_map_has_a_model_entry_with_the_pk_placeholder(self):
@@ -73,6 +73,11 @@ class ProjectPipelineTemplateTest(PipelineTemplateTestBase):
         # The template passes the URL through |escapejs, which writes the hyphen of "model-runs" as \u002D.
         model_run_url = escapejs(reverse('project_model_run_update', args=[self.project.pk, int(PK_PLACEHOLDER)]))
         self.assertIn(f'model_run: "{model_run_url}".replace("{PK_PLACEHOLDER}", "__pk__")', html)
+
+    def test_update_urls_map_has_a_dataset_entry_with_the_pk_placeholder(self):
+        html = self.get_as(self.editor, self.url).content.decode()
+        dataset_url = escapejs(reverse('project_dataset_update', args=[self.project.pk, int(PK_PLACEHOLDER)]))
+        self.assertIn(f'dataset: "{dataset_url}".replace("{PK_PLACEHOLDER}", "__pk__")', html)
 
     def test_entity_pk_still_defined(self):
         html = self.get_as(self.editor, self.url).content.decode()

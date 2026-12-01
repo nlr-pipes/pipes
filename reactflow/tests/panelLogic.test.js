@@ -222,6 +222,14 @@ test('updateUrlForNode fills the model_run template with the model run entity pk
   assert.equal(updateUrlForNode({ id: 'x', type: 'model_run', data: {} }, urls), null);
 });
 
+test('updateUrlForNode fills the dataset template with the dataset entity pk', () => {
+  const urls = { model_run: '/project/1/model-runs/__pk__/update/', dataset: '/project/1/datasets/__pk__/update/' };
+  assert.equal(updateUrlForNode({ id: '410', type: 'dataset', data: {} }, urls), '/project/1/datasets/410/update/');
+  assert.equal(updateUrlForNode({ id: '410', type: 'dataset', data: { _entity_pk: 7 } }, urls), '/project/1/datasets/410/update/');
+  assert.equal(updateUrlForNode({ id: '410', type: 'dataset', data: {} }, { model: '/p/__pk__/' }), null);
+  assert.equal(updateUrlForNode({ id: 'x', type: 'dataset', data: {} }, urls), null);
+});
+
 test('stripUiKeys drops only top-level underscore keys', () => {
   const src = { name: 'x', _entity_pk: 3, nested: { _keep: 1 }, list: [{ _a: 1 }] };
   const out = stripUiKeys(src);
