@@ -1,4 +1,5 @@
 import json
+import re
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -308,3 +309,33 @@ class ProjectUpdateViewTest(TestCase):
         stored = stored_metadata(self.project)
         self.assertEqual(stored['custom'], {'a': 1})
         self.assertEqual(stored['title'], 'Edited title')
+
+
+class RowMarkupTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+        milestones = [
+            {'name': 'M1', 'date': '2026-03-01'},
+            {'name': 'M2', 'date': '2026-06-01'},
+        ]
+        self.project = make_entity(meta=valid_project_meta(milestones=milestones))
+        self.editor = User.objects.create_user(username='ed', password='pass', email='ed@x.com')
+        bind(self.editor, self.project, 'Editor', 3)
+        self.client.force_login(self.editor)
+
+    def test_get_contains_row_template_and_script(self):
+        response = self.client.get(reverse('project_update', args=[self.project.pk]))
+        body = response.content.decode()
+        template = re.search(
+            r'<template data-row-template="milestones">(.*?)</template>', body, re.S
+        )
+        self.assertIsNotNone(template)
+        self.assertIn('milestones.__INDEX__.name', template.group(1))
+        self.assertIn('data-add-row="milestones"', body)
+        fieldset = re.search(
+            r'<fieldset[^>]*data-rows="milestones">(.*?)</fieldset>', body, re.S
+        ).group(1)
+        existing = fieldset.replace(template.group(0), '')
+        self.assertEqual(existing.count('data-remove-row'), 2)
+        self.assertIn('data-remove-row', template.group(1))
+        self.assertRegex(body, r'<script[^>]+src="[^"]*js/entity-update\.js"')

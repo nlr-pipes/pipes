@@ -13,18 +13,27 @@
     {% if f.help %}<p class="text-muted small mb-2">{{ f.help }}</p>{% endif %}
     <div data-rows-container="{{ f.post_name }}">
       {% for row in f.rows %}
-        <div class="border p-3 mb-2" data-row>
+        <div class="border p-3 mb-2" data-row data-row-index="{{ forloop.counter0 }}">
           {% for child in row %}
             {% include "partials/entity-form-field.html" with f=child %}
           {% endfor %}
+          <button type="button" class="btn btn-outline-danger btn-sm" data-remove-row>
+            <i class="fa-solid fa-trash me-1"></i>Remove
+          </button>
         </div>
       {% endfor %}
     </div>
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-add-row="{{ f.post_name }}">
+      <i class="fa-solid fa-plus me-1"></i>Add row
+    </button>
     <template data-row-template="{{ f.post_name }}">
       <div class="border p-3 mb-2" data-row>
         {% for child in f.children %}
           {% include "partials/entity-form-field.html" with f=child %}
         {% endfor %}
+        <button type="button" class="btn btn-outline-danger btn-sm" data-remove-row>
+          <i class="fa-solid fa-trash me-1"></i>Remove
+        </button>
       </div>
     </template>
   </fieldset>

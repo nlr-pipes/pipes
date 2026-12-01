@@ -187,3 +187,8 @@
 
 </div>
 {% endblock content %}
+
+{% block extra_scripts %}
+  {{ block.super }}
+  <script src="{% static 'js/entity-update.js' %}"></script>
+{% endblock extra_scripts %}
