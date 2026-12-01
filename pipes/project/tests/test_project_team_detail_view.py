@@ -185,6 +185,9 @@ class ProjectTeamDetailActionsTest(TestCase):
         self.assertIn('data-bs-dismiss', modal)
         self.assertNotIn(self.delete_url, html)
         self.assertNotIn('btn-danger', modal)
+        self.assertNotIn('<form', modal)
+        self.assertIn(f'href="{self.update_url}"', modal)
+        self.assertIn('Edit Team', modal)
         self.assertTrue(response.context['has_members'])
         self.assertEqual(response.context['member_count'], 1)
 

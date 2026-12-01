@@ -101,6 +101,21 @@ class ProjectTeamCreateGetTest(TeamCreateTestBase):
             response.context['cancel_url'], reverse('project_team_list', args=[self.project.pk])
         )
 
+    def test_create_button_is_disabled_on_submit(self):
+        body = self.client.get(self.url).content.decode()
+        self.assertIn('data-disable-on-submit', body)
+        self.assertIn("addEventListener('submit'", body)
+        self.assertIn('.disabled = true', body)
+
+    def test_ifac_breadcrumbs_use_the_plural_team_label(self):
+        project = make_entity(family='ifac', meta=valid_project_meta(name='IP'))
+        bind(self.editor, project, 'Editor', 3)
+        response = self.client.get(reverse('project_team_create', args=[project.pk]))
+        self.assertEqual(response.status_code, 200)
+        crumbs = response.context['breadcrumbs']
+        self.assertEqual(crumbs[-2], ('Teams', reverse('project_team_list', args=[project.pk])))
+        self.assertEqual(crumbs[-1], ('New Team', None))
+
     def test_breadcrumbs(self):
         response = self.client.get(self.url)
         self.assertEqual(response.context['breadcrumbs'], [

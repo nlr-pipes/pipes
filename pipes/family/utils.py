@@ -40,7 +40,10 @@ def get_update_policy_class(family):
 def get_kind_label(family, kind, plural=False):
     obj = FamilyKind.objects.filter(family=family, kind=kind).first()
     if not obj:
-        return kind.replace('_', ' ').title()
+        label = kind.replace('_', ' ').title()
+        if plural and not label.endswith('s'):
+            label += 's'
+        return label
     return obj.label_plural if plural and obj.label_plural else obj.label
 
 

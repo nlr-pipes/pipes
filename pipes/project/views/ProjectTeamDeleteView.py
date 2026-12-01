@@ -35,7 +35,7 @@ class ProjectTeamDeleteView(LoginRequiredMixin, View):
         meta = team.current_version.metadata if team.current_version else {}
 
         if team_has_members(meta):
-            messages.error(request, MEMBERS_BLOCK_MESSAGE)
+            messages.error(request, MEMBERS_BLOCK_MESSAGE, extra_tags='danger')
             return redirect(reverse('project_team_detail', args=[project.pk, team.pk]))
 
         label = get_kind_label(team.family, team.kind)

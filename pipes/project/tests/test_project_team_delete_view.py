@@ -143,6 +143,9 @@ class ProjectTeamDeleteTest(TeamDeleteTestBase):
             fetch_redirect_response=False,
         )
         self.assertIn(BLOCK_MESSAGE, message_texts(response))
+        followed = self.client.post(url, follow=True)
+        self.assertContains(followed, 'alert-danger')
+        self.assertContains(followed, BLOCK_MESSAGE)
         self.assertTrue(Entity.objects.filter(pk=team.pk).exists())
         self.assertTrue(
             EntityRelationship.objects.filter(source=team, target=self.model, label='affiliated').exists()

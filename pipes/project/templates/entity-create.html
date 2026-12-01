@@ -44,7 +44,7 @@
   </div>
   {% endif %}
 
-  <form method="post" action="">
+  <form method="post" action="" data-disable-on-submit>
     {% csrf_token %}
     <div class="card border-0 shadow-sm mb-4">
       <div class="card-body">
@@ -66,5 +66,19 @@
 
 {% block extra_scripts %}
   {{ block.super }}
+  <script>
+    // Disable the submit button once the browser has captured the form data (including the
+    // submitter's name/value), so a double click cannot create the entity twice.
+    document.querySelectorAll('form[data-disable-on-submit]').forEach(function (form) {
+      form.addEventListener('submit', function () {
+        setTimeout(function () {
+          form.querySelectorAll('[type=submit]').forEach(function (b) { b.disabled = true; });
+        }, 0);
+      });
+      window.addEventListener('pageshow', function (e) {
+        if (e.persisted) form.querySelectorAll('[type=submit]').forEach(function (b) { b.disabled = false; });
+      });
+    });
+  </script>
   <script src="{% static 'js/entity-update.js' %}"></script>
 {% endblock extra_scripts %}

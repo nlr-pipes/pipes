@@ -304,6 +304,16 @@ class ProjectTeamUpdateReviewTest(TeamUpdateTestBase):
             self.assertIn(STALE_MESSAGE, message_texts(response))
             self.assertEqual(stored_metadata(self.team), changed)
 
+    def test_ifac_breadcrumbs_use_the_plural_team_label(self):
+        project = make_entity(family='ifac', meta=valid_project_meta(name='IP'))
+        bind(self.editor, project, 'Editor', 3)
+        team = make_team(project, valid_team_meta(name='IT'), family='ifac')
+        response = self.client.get(reverse('project_team_update', args=[project.pk, team.pk]))
+        self.assertEqual(response.status_code, 200)
+        crumbs = response.context['breadcrumbs']
+        self.assertEqual(crumbs[-3], ('Teams', reverse('project_team_list', args=[project.pk])))
+        self.assertEqual(crumbs[-1], ('Update', None))
+
     def test_ifac_team_renders_and_validates(self):
         meta = valid_team_meta(name='IT')
         team = make_team(self.project, meta, family='ifac')
