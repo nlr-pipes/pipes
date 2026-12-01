@@ -1,5 +1,11 @@
 // reactflow/src/common/AttributePanel.jsx
 import React, { useState, useEffect, useCallback } from 'react';
+import FieldsView from './FieldsView';
+import EditDrawer from './EditDrawer';
+import StageBadge from './StageBadge';
+import { entityPkForNode, stripUiKeys, updateUrlForNode } from './panelLogic.js';
+
+const FIELDS_KINDS = ['project', 'project_run', 'team', 'model', 'model_run', 'dataset', 'task'];
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -128,7 +134,8 @@ function NestedObjectSection({ fieldKey, value, onChange }) {
 }
 
 function RecursiveFieldEditor({ draft, original, onChange }) {
-  const { _kind_label, _version, _highlight, name, ...fields } = draft;
+  const { name, ...rest } = draft;
+  const fields = stripUiKeys(rest);
   return (
     <table className="table table-sm table-striped mb-0">
       <tbody>
@@ -177,25 +184,65 @@ function RecursiveFieldEditor({ draft, original, onChange }) {
 
 // ─── ReadOnlyPanel (view mode) ───────────────────────────────────────────────
 
-function renderValue(value) {
-  if (value === null || value === undefined) return <span className="text-muted">—</span>;
+const TEXT_STYLE = { whiteSpace: 'pre-line', overflowWrap: 'anywhere' };
+
+function renderScalar(value) {
+  if (value === null || value === undefined || value === '') return <span className="text-muted">—</span>;
   if (typeof value === 'boolean') {
     return <span className="badge" style={{ background: value ? '#7DA544' : '#626D72', color: '#fff' }}>{value ? 'Yes' : 'No'}</span>;
   }
+  if (isIsoDate(String(value))) return String(value).slice(0, 10);
+  return <span style={TEXT_STYLE}>{String(value)}</span>;
+}
+
+// One compact block per array item: `label: value` lines for objects, plain text otherwise.
+function renderItemBlock(item, i) {
+  const isObj = item !== null && typeof item === 'object' && !Array.isArray(item);
+  return (
+    <div key={i} className="mb-1 ps-2" style={{ borderLeft: '2px solid #e9ecef' }}>
+      {isObj ? (
+        Object.entries(item).map(([k, v]) => (
+          <div key={k}>
+            <span className="text-muted">{toLabel(k)}: </span>
+            {renderValue(v)}
+          </div>
+        ))
+      ) : renderValue(item)}
+    </div>
+  );
+}
+
+function renderValue(value) {
+  if (value === null || value === undefined) return <span className="text-muted">—</span>;
   if (Array.isArray(value)) {
     if (value.length === 0) return <span className="text-muted">—</span>;
-    if (typeof value[0] !== 'object') return value.join(', ');
-    return <span className="text-muted small">{value.length} item{value.length !== 1 ? 's' : ''}</span>;
+    if (value.every(v => v === null || typeof v !== 'object')) {
+      return <span style={TEXT_STYLE}>{value.map(v => (typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v))).join(', ')}</span>;
+    }
+    return <div>{value.map(renderItemBlock)}</div>;
   }
   if (typeof value === 'object') {
-    return <span className="text-muted small">{JSON.stringify(value).slice(0, 60)}</span>;
+    const entries = Object.entries(value);
+    if (entries.length === 0) return <span className="text-muted">—</span>;
+    return (
+      <table className="table table-sm mb-0" style={{ marginLeft: 8 }}>
+        <tbody>
+          {entries.map(([k, v]) => (
+            <tr key={k}>
+              <td className="text-muted small" style={{ whiteSpace: 'nowrap', width: '35%', verticalAlign: 'top' }}>{toLabel(k)}</td>
+              <td className="small" style={{ verticalAlign: 'top' }}>{renderValue(v)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
   }
-  if (isIsoDate(String(value))) return String(value).slice(0, 10);
-  return String(value);
+  return renderScalar(value);
 }
 
 function ReadOnlyFields({ nodeData }) {
-  const { _kind_label, _version, _highlight, name, ...fields } = nodeData;
+  const { name, ...rest } = nodeData;
+  const fields = stripUiKeys(rest);
   return (
     <table className="table table-sm table-striped mb-0">
       <tbody>
@@ -341,6 +388,9 @@ export default function AttributePanel({
   applyUrl,
   onHighlightsChange,
   onNodeDataUpdated,
+  updateUrls,
+  onEntityUpdated,
+  refreshKey = 0,
 }) {
   const [mode, setMode] = useState('view');   // 'view' | 'edit' | 'impact'
   const [draft, setDraft] = useState(null);
@@ -351,6 +401,31 @@ export default function AttributePanel({
   const [submitError, setSubmitError] = useState(null);
   const [applying, setApplying] = useState(false);
   const [applyError, setApplyError] = useState(null);
+  const [fieldsState, setFieldsState] = useState({ pk: null, status: 'idle', data: null });
+  const [refreshTick, setRefreshTick] = useState(0);   // bumped after an applied update to refetch descriptors
+  const [drawerUrl, setDrawerUrl] = useState(null);    // update-page URL while the edit drawer is open
+
+  const fieldsPk = selectedNode && FIELDS_KINDS.includes(selectedNode.type) ? entityPkForNode(selectedNode) : null;
+
+  // Load the schema-driven field descriptors for the structured read-only view.
+  useEffect(() => {
+    if (fieldsPk === null) {
+      setFieldsState({ pk: null, status: 'idle', data: null });
+      return undefined;
+    }
+    let cancelled = false;
+    // A refetch for the same entity keeps the previous descriptors on screen (no flash of the legacy view).
+    setFieldsState(prev => ({ pk: fieldsPk, status: 'loading', data: prev.pk === fieldsPk ? prev.data : null }));
+    fetch(`/api/entity/${fieldsPk}/fields/`, { credentials: 'same-origin' })
+      .then(resp => (resp.ok ? resp.json() : Promise.reject(new Error(`HTTP ${resp.status}`))))
+      .then(data => {
+        if (!cancelled) setFieldsState({ pk: fieldsPk, status: 'ready', data });
+      })
+      .catch(() => {
+        if (!cancelled) setFieldsState({ pk: fieldsPk, status: 'error', data: null });
+      });
+    return () => { cancelled = true; };
+  }, [fieldsPk, refreshKey + refreshTick]);
 
   // Reset to view mode whenever selected node changes
   useEffect(() => {
@@ -362,6 +437,7 @@ export default function AttributePanel({
       setMode('view');
       setImpactPlan(null);
       setSubmitError(null);
+      setDrawerUrl(null);
       if (onHighlightsChange) onHighlightsChange({});
     }
   }, [selectedNode?.id]);
@@ -430,7 +506,7 @@ export default function AttributePanel({
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
-        body: JSON.stringify({ metadata: draft }),
+        body: JSON.stringify({ metadata: stripUiKeys(draft) }),
       });
       const result = await resp.json();
       setApplying(false);
@@ -469,6 +545,29 @@ export default function AttributePanel({
   }
 
   const { _kind_label, name } = selectedNode.data;
+  // Descriptors for the selected entity (kept while a refetch for the same entity is in flight).
+  const fieldsData = fieldsPk !== null && fieldsState.pk === fieldsPk && fieldsState.data ? fieldsState.data : null;
+  const headerLabel = (fieldsData && fieldsData.kind_label) || _kind_label || selectedNode.type;
+  const headerName = (fieldsData && fieldsData.name) || name;
+
+  // project / project_run / team / model / model_run / dataset / task are edited only in the update-page drawer, and only when the server says
+  // the user may edit; every other kind keeps the inline editor.
+  const usesDrawer = FIELDS_KINDS.includes(selectedNode.type);
+  const updateUrl = usesDrawer ? updateUrlForNode(selectedNode, updateUrls) : null;
+  const canOpenDrawer = Boolean(updateUrl && fieldsData && fieldsData.can_edit);
+  const showEditButton = usesDrawer ? canOpenDrawer : true;
+
+  const handleApplied = (entityPk, metadata) => {
+    setRefreshTick(t => t + 1);
+    if (onEntityUpdated) onEntityUpdated(entityPk, metadata);
+  };
+
+  // Any close that is not an applied message may still follow an in-flight Apply (e.g. the user
+  // dismissed the drawer while the request ran), so refetch the descriptors; old data stays visible.
+  const handleDrawerClosed = () => {
+    setDrawerUrl(null);
+    setRefreshTick(t => t + 1);
+  };
 
   // Impact mode
   if (mode === 'impact' && impactPlan) {
@@ -479,14 +578,21 @@ export default function AttributePanel({
     <div className="d-flex flex-column h-100">
       <div className="p-3 border-bottom" style={{ background: '#f8f9fa' }}>
         <div className="small text-muted text-uppercase fw-semibold" style={{ fontSize: '0.65rem', letterSpacing: '0.05em' }}>
-          {_kind_label || selectedNode.type}
+          {headerLabel}
         </div>
-        <div className="fw-semibold">{name}</div>
+        <div className="fw-semibold">
+          {headerName}
+          {fieldsData && <StageBadge stage={fieldsData.stage} label={fieldsData.stage_label} />}
+        </div>
       </div>
 
       <div className="flex-grow-1 overflow-auto p-3">
         {mode === 'view' ? (
-          <ReadOnlyFields nodeData={draft || selectedNode.data} />
+          fieldsData ? (
+            <FieldsView fields={fieldsData.fields} />
+          ) : (
+            <ReadOnlyFields nodeData={draft || selectedNode.data} />
+          )
         ) : (
           <RecursiveFieldEditor
             draft={draft}
@@ -496,15 +602,18 @@ export default function AttributePanel({
         )}
       </div>
 
+      {(mode !== 'view' || showEditButton) && (
       <div className="p-3 border-top">
           {mode === 'view' ? (
-            <button
-              className="btn btn-sm w-100"
-              style={{ fontSize: '0.78rem', background: '#0079C2', color: '#fff' }}
-              onClick={() => setMode('edit')}
-            >
-              Edit
-            </button>
+            showEditButton && (
+              <button
+                className="btn btn-sm w-100"
+                style={{ fontSize: '0.78rem', background: '#0079C2', color: '#fff' }}
+                onClick={() => (usesDrawer ? setDrawerUrl(updateUrl) : setMode('edit'))}
+              >
+                Edit
+              </button>
+            )
           ) : (
             <>
               {submitError && (
@@ -536,6 +645,16 @@ export default function AttributePanel({
             </>
           )}
         </div>
+      )}
+
+      {drawerUrl && (
+        <EditDrawer
+          url={drawerUrl}
+          title={`Edit ${headerLabel}: ${headerName}`}
+          onApplied={handleApplied}
+          onClose={handleDrawerClosed}
+        />
+      )}
     </div>
   );
 }

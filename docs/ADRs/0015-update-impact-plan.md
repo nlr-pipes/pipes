@@ -1,7 +1,7 @@
 # ADR 0015 — Entity Attribute Update with Impact Plan
 
 **Date:** 2026-07-07
-**Updated:** 2026-07-07, 2026-11-06
+**Updated:** 2026-07-07, 2026-11-06, 2026-11-30, 2026-12-01
 **Status:** Accepted
 
 ---
@@ -30,8 +30,8 @@ Decisions:
 - **Versioning:** mutate `EntityVersion.metadata` in place (versioning ADR is future work)
 - **Impact depth:** full upstream + downstream DAG walk
 - **Impact display:** only `warning` and `conflict` rows surfaced; unaffected entities omitted
-- **Conflict severity Phase 1:** all date containment violations are `warning`; `conflict`
-  reserved for future per-entity frozen/lock logic
+- **Conflict severity:** all policy rows are `warning`; `conflict` comes from the Complete lock of ADR 0037, added by
+  `plan_changes` in `pipes/domain/helpers/entity_update.py`, not by a policy
 - **Directional rule:** shrinking a date window flags children; expanding never does
 - **Policy location:** `pipes/family/contrib/<family>/policies/` — mirrors validator structure
 
@@ -57,7 +57,10 @@ view ──(any field edit)──► edit ──(Submit)──► impact
 | `edit` | All fields editable via `RecursiveFieldEditor`. Submit enabled when dirty. | Normal |
 | `impact` | `ImpactPlanPanel` (change summary + affected entity rows + Apply/Back). | Affected nodes highlighted by impact status |
 
-Root-entity default nodes (`id === '__project__'` or `id === '__run__'`) are editable.
+Root-entity default nodes (`id === '__project__'` or `id === '__run__'`) are editable. For `project`, `project_run`,
+`team`, `model`, `model_run`, `dataset` and `task` nodes the panel's Edit button opens the update page of ADR 0030 in a drawer
+(ADR 0031, ADR 0033, ADR 0034, ADR 0035, ADR 0036); the `edit` and `impact` modes below belong to the inline editor of a node
+whose kind has no update page.
 The real entity PK is injected into `projectMeta._entity_pk` by the Django template so
 `AttributePanel` can build correct API URLs (`impactUrl`/`applyUrl` replace
 `__entity_pk__` with `selectedNode.data._entity_pk || selectedNode.id`). The
@@ -88,6 +91,11 @@ It dispatches on value type:
 Tracks `draftMetadata` (deep clone on node select) and `originalMetadata` (immutable
 reference for diffing on Submit). Any change → `isDirty=true` → Submit enabled.
 
+The editor sends no top-level `_`-prefixed key (`_entity_pk`, `_kind_label`) in its request bodies and hides those keys
+from its tables. A top-level key that starts with `_` is UI-only for every kind: `strip_ui_keys` in
+`pipes/domain/helpers/entity_update.py` removes such keys from the proposed metadata in `apply_update`, `plan_update` and
+`plan_changes`, so `ImpactAnalyzeAPI`, `ImpactApplyAPI` and the update form never compare, plan, validate or store them.
+
 ---
 
 ### 3. Layer Architecture
@@ -100,7 +108,10 @@ pipes/domain/impact.py
     ImpactPlan             dataclass
 
 pipes/family/common/policies.py
-    BaseUpdatePolicy       concrete base — default no-op implementations
+    BaseUpdatePolicy       concrete base — default no-op implementations; `stage`, `in_progress`, `current_metadata`
+
+pipes/family/common/date_range.py
+    range_impacts          shared scheduled-date comparison for the project, project run and model policies
 
 pipes/family/contrib/default/policies/
     __init__.py
@@ -161,7 +172,10 @@ class FieldUpdatePolicy(Protocol):
 ```
 
 `BaseUpdatePolicy` in `pipes/family/common/policies.py` implements both methods as no-ops
-returning `[]`. Per-kind policies override only the methods relevant to their kind:
+returning `[]`. It also carries the changed entity's `stage` (`planning`, `in_progress` or `complete`, ADR 0037), which
+`ImpactAnalyzer` sets on the policy before calling it; `in_progress` is true only in the In Progress stage. A policy rule
+fires only when the field it watches changed and only while the entity is In Progress, so an entity in Planning gets no
+stage-based rows. Per-kind policies override only the methods relevant to their kind:
 - Leaf nodes (e.g. `TaskUpdatePolicy`) only need `check_as_downstream`
 - Root nodes (e.g. `ProjectUpdatePolicy` in default family) only need `check_as_upstream`
 
@@ -189,7 +203,9 @@ class DefaultUpdatePolicy:
 
 `get_update_policy_class('default')` returns `DefaultUpdatePolicy`. Adding a new kind
 requires only a new policy file and one entry in `KIND_POLICY_MAP`. Adding a new family
-requires a new `<Family>UpdatePolicy` orchestrator registered in `pipes/family/utils.py`.
+requires a new `<Family>UpdatePolicy` orchestrator registered in `pipes/family/utils.py`. A family without its own
+`policies` module (IFAC) uses `DefaultUpdatePolicy`, because it inherits the Default family's kinds and validators;
+an import error other than a missing `policies` module raises.
 
 ---
 
@@ -199,8 +215,9 @@ requires a new `<Family>UpdatePolicy` orchestrator registered in `pipes/family/u
 # pipes/domain/impact.py
 
 class ImpactAnalyzer:
-    def __init__(self, entity: Entity, proposed_changes: dict):
+    def __init__(self, entity: Entity, proposed_changes: dict, stage: str | None = None):
         self.entity = entity
+        self.stage = stage            # derived with entity_stage when None
         self.proposed = proposed_changes
         self.merged = {**entity.current_version.metadata, **proposed_changes}
 
@@ -208,6 +225,7 @@ class ImpactAnalyzer:
         rows = []
         orchestrator = get_update_policy_class(self.entity.family)()
         changed_policy = orchestrator.get_policy_for_kind(self.entity.kind)
+        changed_policy.stage = self.stage   # Planning when the kind has no stage
 
         # Downstream: changed entity's policy checks each child
         for child in downstream(self.entity):
@@ -220,6 +238,7 @@ class ImpactAnalyzer:
         # Upstream: current entity's policy checks against each parent's proposed range
         for parent in upstream(self.entity):
             entity_policy = orchestrator.get_policy_for_kind(self.entity.kind)
+            entity_policy.stage = self.stage
             rows.extend(
                 entity_policy.check_as_downstream(
                     self.entity, self.entity.current_version.metadata,
@@ -248,21 +267,28 @@ class ImpactAnalyzer:
 
 ### 7. Date Containment — Phase 1 Policy Implementation
 
-`DateContainmentWorkflow` from the original ADR sketch is replaced by per-policy methods.
-The logic lives in:
+The date comparison is shared by the date policies in `pipes/family/common/date_range.py`
+(`range_impacts`, `changed_dates`). The logic lives in:
 - `ProjectUpdatePolicy.check_as_upstream` — checks children against proposed project range
 - `ProjectRunUpdatePolicy.check_as_upstream` — checks children against proposed run range
 - `ProjectRunUpdatePolicy.check_as_downstream` — checks run dates against parent project range
-- (and equivalently for model → model_run, model_run → dataset)
+- `ModelUpdatePolicy.check_as_upstream` / `check_as_downstream` — checks the descendants that carry dates (tasks; a model
+  run has no dates) and the ancestors against the proposed model range
+
+A date row is produced only for a date (`scheduled_start` or `scheduled_end`) that the proposed metadata changes, and only
+while the changed entity is In Progress (ADR 0037 §4), so editing another field never repeats an old clash and a project
+or run with no model run shows no date warnings. `ModelUpdatePolicy` also warns the project run whose `topology` names a
+renamed model. `DatasetUpdatePolicy` warns the tasks of the same model run that list a renamed dataset, and
+`TaskUpdatePolicy` warns for a dataset name newly listed in `input_datasets` or `output_datasets` that the task's model
+run does not produce. `ModelRunUpdatePolicy` has no rule.
 
 **Directional shrink rule:**
 - `scheduled_start` increasing (later) AND child start < new start → `warning`
 - `scheduled_end` decreasing (earlier) AND child end > new end → `warning`
 - Expanding in any direction → no row emitted
 
-**All Phase 1 date violations are `warning`, never `conflict`.** `conflict` is reserved
-for when per-entity frozen/lock logic is introduced in a future ADR (e.g., an entity with
-a specific status value, or one locked by an external process).
+**Every policy row is a `warning`, never `conflict`.** A `conflict` row comes from the Complete lock (ADR 0037 §4): a
+change to a field outside the kind's editable-when-complete list of an entity that is Complete.
 
 ---
 
@@ -341,7 +367,9 @@ something to say. Unaffected entities are not included in the response at all.
 ```
 
 Zero `impacts` rows = nothing to warn about; `can_apply: true`. `can_apply` is
-authoritative — the Apply endpoint re-checks on the server before writing.
+authoritative — the Apply endpoint re-checks on the server before writing. The preview plans `proposed_changes` as a
+patch (an omitted key means unchanged), while Apply receives the full metadata and treats an omitted stored key as
+removed, so the Complete lock can flag a key on Apply that the preview did not.
 
 ---
 
@@ -362,16 +390,23 @@ authoritative — the Apply endpoint re-checks on the server before writing.
 **Behavior:**
 1. Diff current metadata vs proposed → reconstruct `proposed_changes`
 2. Re-run `ImpactAnalyzer` — HTTP 409 if `can_apply=False` (server-side guard, prevents
-   client bypassing impact review)
-3. Run per-kind Pydantic schema validation on full proposed metadata — HTTP 422 on failure
+   client bypassing impact review; includes the Complete lock of ADR 0037)
+3. Validate the full proposed metadata — HTTP 422 on failure. Kinds in the validator map of
+   `pipes/domain/helpers/entity_update.py` (`project`) use their per-kind validator; other kinds use the per-kind
+   Pydantic schema check
 4. Mutate `EntityVersion.metadata` in place; sync `Entity.name` if name changed
 5. Return `{ "entity_id": ..., "entity_name": ..., "metadata": { ...updated... } }`
 
 On success, the frontend patches the matching node's `data` in the canvas nodes array
 and resets `AttributePanel` to `view` mode with the refreshed data.
 
+`ImpactAnalyzeAPI` delegates impact planning (`plan_changes`) and `ImpactApplyAPI` delegates validation, impact planning
+and the version save (`apply_update`) to `pipes/domain/helpers/entity_update.py`; their URLs, request and response JSON and status codes are those described
+here. The project overview also offers a form-based editor (Actions → Update Project) that runs the same shared
+module and the same Editor gate (ADR 0030).
+
 `POST /api/pipeline/metadata/<entity_pk>/` exists but is not called from the pipeline
-viewers; `ImpactApplyAPI` is used for this instead.
+viewers; `ImpactApplyAPI` is used for this instead. It answers 409 for a Complete entity (ADR 0037) without saving.
 
 ---
 
@@ -481,8 +516,9 @@ No new Django models or migrations are required.
 
 | File | Change |
 |---|---|
-| `pipes/domain/impact.py` | New — `FieldUpdatePolicy` Protocol, `ImpactAnalyzer`, `ImpactRow`, `ImpactPlan` |
-| `pipes/family/common/policies.py` | New — `BaseUpdatePolicy` |
+| `pipes/domain/impact.py` | New — `FieldUpdatePolicy` Protocol, `ImpactAnalyzer` (with `stage`), `ImpactRow`, `ImpactPlan` |
+| `pipes/family/common/policies.py` | New — `BaseUpdatePolicy` (`stage`, `in_progress`) |
+| `pipes/family/common/date_range.py` | New — shared scheduled-date comparison |
 | `pipes/family/contrib/default/policies/__init__.py` | New |
 | `pipes/family/contrib/default/policies/DefaultUpdatePolicy.py` | New — orchestrator |
 | `pipes/family/contrib/default/policies/ProjectUpdatePolicy.py` | New |
@@ -513,6 +549,7 @@ No new Django models or migrations are required.
 - [x] Date containment logic (shrink → `warning`) in `ProjectUpdatePolicy` and
       `ProjectRunUpdatePolicy` (and model/model_run equivalents)
 - [x] `ImpactAnalyzeAPI` + `ImpactApplyAPI`
+- [x] `conflict` severity through the Complete lock (ADR 0037)
 - [x] `AttributePanel` three-mode state machine
 - [x] `RecursiveFieldEditor` (flat + nested object + primitive array)
 - [x] `ImpactPlanPanel` (change summary + impact rows + Apply/Back)
@@ -521,7 +558,6 @@ No new Django models or migrations are required.
 - [x] Works in both `ProjectPipelineViewer` and `ProjectRunPipelineViewer`
 
 **Deferred to Phase 2:**
-- [ ] `conflict` severity — per-entity frozen/lock logic (status field, external lock)
 - [ ] Editing arrays of objects (`topology`, `handoffs`, `members`) inline
 - [ ] Edge attribute editing (`EntityRelationship.metadata`)
 - [ ] `StatusTransitionWorkflow`, `OwnershipWorkflow`
@@ -542,6 +578,8 @@ No new Django models or migrations are required.
   registration in `pipes/family/utils.py`. No changes to `domain`.
 - Apply mutates `EntityVersion.metadata` in place, consistent with current Save behavior
   (ADR 0004 §3). When a versioning ADR is implemented, Apply will create a new row instead.
+- The attribute panel and the form-based editor of ADR 0030 validate and plan through one module, so both surfaces
+  accept the same input and report the same impacts.
 - Editor role (`min_level=3`) required for Submit and Apply — consistent with config
   submission RBAC (ADR 0005).
 - `DateContainmentWorkflow` in the original draft is superseded by per-kind policy methods.

@@ -98,26 +98,33 @@ pipes/
 │   │   └── views/              # DiagramRecordCreateView
 │   ├── docs/                   # Wagtail CMS docs (served at /docs/); HomeDoc/FullDoc/SideDoc/SchemaDoc page types; registry.py auto-discovers Pydantic schemas
 │   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + domain DB layer
+│   │   ├── apis/               # EntityFieldsAPI.py (GET /api/entity/<pk>/fields/, field descriptors for the pipeline panel)
+│   │   ├── helpers/            # entity_update.py (shared validate/plan/apply, VALIDATOR_MAP, EXTRA_VALIDATORS, NORMALISERS, POST_APPLY_HOOKS, user_can_update, supports_update, strip_ui_keys, validate_new_metadata, form_fingerprint, lock_changes, `apply_update(complete=)`), stage.py (entity stage: `entity_stage`, `stages_for`, `stage_context`, Complete mark and lock, `COMPLETE_EDITABLE`; ADR 0037), entity_create.py (create_entity_from_metadata), entity_form.py (schema-driven update form builder/reader, widgets incl. `select` for enum fields, field_to_dict/fields_to_dicts), team_rules.py (team name rule, name normaliser, team_has_members), model_rules.py (sync_model_team_link post-apply hook), entity_view.py (read-only display view model shared by the model, model run, dataset and task detail pages)
+│   │   ├── views/              # EntityAccessGroupAddView, EntityAccessGroupRevokeView, EntityUpdateBaseView (edit → review → apply flow, `?embed=1` iframe mode; subclasses supply the templates, redirects and sidebar entity), EntityCreateBaseView (blank schema-driven form → validate → create entity + version + parent link; subclasses supply `kind`, `template_name`, `parent_label` and the parent, redirect and breadcrumb hooks)
+│   │   ├── migrations/         # 0001_initial, 0002_updated_fields_catalog_authors, 0003_entity_stage_mark (Entity.completed_at / completed_by)
 │   │   └── static/css/         # domain.css
 │   ├── family/                 # Family + FamilyKind DB models; family contrib packages; SetFamilyView
-│   │   ├── common/             # Shared base schemas and validators (schemas.py, validators.py, policies.py)
+│   │   ├── common/             # Shared base schemas and validators (schemas.py, validators.py, policies.py, date_range.py — shared scheduled-date comparison for the update policies)
 │   │   ├── helpers/            # utils.py, metadata_display.py, metadata_form.py, schema_introspection.py, schema_collections.py, section_family.py — see §8
 │   │   ├── contrib/
 │   ├── registry.json       # single registry listing ALL families as a JSON array
-│   │   │   ├── default/        # PIPES built-in family: schemas/, validators/
+│   │   │   ├── default/        # PIPES built-in family: schemas/, validators/, policies/ (update policies per kind, incl. TeamUpdatePolicy.py: warns about models naming a renamed team)
 │   │   │   └── ifac/           # IFAC contrib family: schemas/, validators/, collection_views.py
 │   │   ├── management/commands/  # sync_families
 │   │   ├── templates/partials/ # partial templates
-│   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_default_validator.py, test_ifac_collection_views.py, test_ifac_example_dataset_schema.py, test_schema_collections.py, test_section_family.py, test_set_family_view.py, test_sync_families.py
+│   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_date_range.py, test_default_validator.py, test_ifac_collection_views.py, test_ifac_example_dataset_schema.py, test_schema_collections.py, test_section_family.py, test_set_family_view.py, test_stage_policies.py, test_sync_families.py
 │   │   ├── views/              # SetFamilyView only
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind), get_collection_view_extractor(family, view_name)
 │   ├── home/                   # Landing/home page; HomeView, PlatformTermsView, AssistantTermsView, PublicationDisclaimerView
 │   └── project/                # User personal dashboard (MyProject); all project views, APIs, and templates
-│       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, PipelineMetadataAPI, ProjectRunLoadAPI, ProjectRunSaveAPI
+│       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, PipelineMetadataAPI, ProjectRunLoadAPI, ProjectRunSaveAPI, ImpactAnalyzeAPI, ImpactApplyAPI
+│       ├── helpers/            # record_log.py (overview Record Log card data)
 │       ├── static/css/         # myproject.css
-│       ├── templates/          # myproject.html + all project-*.html page templates
+│       ├── static/js/          # entity-update.js (add/remove rows on the update form), entity-update-embed.js (Cancel message to the pipeline drawer)
+│       ├── templates/          # myproject.html + all project-*.html page templates; entity-update.html + partials/entity-update-body.html + partials/entity-form-field.html (update form); entity-create.html (create form, used by team create); embed-base.html + entity-update-embed.html + entity-update-done.html (update form inside the pipeline edit drawer); partials/project-record-log.html (overview Record Log card); partials/entity-view-sections.html (read-only metadata display shared by the detail pages, model first); partials/entity-stage-badge.html (stage badge, ADR 0037)
+│       ├── templatetags/       # entity_view_tags.py — entity_text filter (http(s) link or escaped text in the entity display)
 │       ├── tests/              # per-view test modules, see pipes/project/tests/
-│       └── views/              # MyProjectView + all Project* views (list/overview/run/model/dataset/task/team CRUD)
+│       └── views/              # MyProjectView + all Project* views (list/overview/run/model/dataset/task/team CRUD); ProjectUpdateView, ProjectRunUpdateView, ProjectTeamUpdateView, ProjectModelUpdateView, ProjectModelRunUpdateView, ProjectDatasetUpdateView, ProjectTaskUpdateView (update forms; supply template, breadcrumbs, redirects and sidebar entity to the domain's EntityUpdateBaseView); ProjectTeamCreateView (domain's EntityCreateBaseView), ProjectTeamDeleteView (POST, Admin; blocked while the team has members)
 │
 ├── reactflow/                  # React/Webpack frontend (diagram editor + pipeline viewers)
 │   ├── src/
@@ -125,6 +132,10 @@ pipes/
 │   │   ├── index.jsx                     # Secondary entry point
 │   │   ├── common/                       # Shared components imported by both viewer bundles
 │   │   │   ├── AttributePanel.jsx        # Handles node + edge selection; defaults to root entity metadata when nothing selected
+│   │   │   ├── FieldsView.jsx            # Structured read-only view of the field descriptors (project / project run)
+│   │   │   ├── EditDrawer.jsx            # Right-hand drawer hosting the update page in an iframe (?embed=1)
+│   │   │   ├── StageBadge.jsx            # Entity stage badge in the panel header (ADR 0037)
+│   │   │   ├── panelLogic.js             # Pure panel logic (URLs, message acceptance, view model, root metadata update, stage badge)
 │   │   │   ├── layout.js                 # ELK_OPTIONS, ARROW_MARKER, EDGE_DEFAULTS, applyElkLayout
 │   │   │   └── nodes/                    # BaseNode.jsx + per-kind node components (all 8)
 │   │   ├── project-pipeline/             # Project pipeline viewer bundle
@@ -133,6 +144,7 @@ pipes/
 │   │   └── project-run-pipeline/         # Project run pipeline viewer bundle
 │   │       ├── index.jsx                 # Exports window.initProjectRunPipelineViewer
 │   │       └── ProjectRunPipelineViewer.jsx
+│   ├── tests/                  # node --test suites for panelLogic, FieldsView, EditDrawer, StageBadge (npm test)
 │   ├── package.json            # @xyflow/react, React 19, Webpack 5, elkjs
 │   └── webpack.config.js       # Entry: reactflow, projectPipeline, projectRunPipeline
 │
@@ -140,7 +152,7 @@ pipes/
 ├── scripts/                    # Utility scripts (e.g. cleanup_migrations.py)
 │
 └── static/                     # Project-level static files
-    ├── bundles/                # Webpack output (gitignored)
+    ├── bundles/                # Prebuilt Webpack production bundles, committed (rebuild with `npm run build` after changing reactflow/src)
     ├── images/                 # Logos and branding
     └── vendor/                 # Vendored libraries (e.g. Font Awesome, Frappe Gantt)
 ```
@@ -154,7 +166,7 @@ For module details of the modules, please read @docs/claude/02-project-modules.m
 Django + PostgreSQL backend with three client interfaces: REST API (DRF + drf-spectacular), server-rendered web (Django templates + Alpine.js + HTMX), and a Click-based CLI. The diagram editor and pipeline viewers are React/ReactFlow islands bundled via Webpack.
 
 - **Auth:** `pipes/accounts` — Django or AWS Cognito backend, selected via `PIPES_AUTH_BACKEND` env var.
-- **AuthZ:** RBAC — four roles (Viewer/Contributor/Editor/Admin) assigned via `GroupMembership`; access scoped through `GroupResourceBinding`. Most deletes require Admin (level 4); task deletes require Editor (level 3).
+- **AuthZ:** RBAC — four roles (Viewer/Contributor/Editor/Admin) assigned via `GroupMembership`; access scoped through `GroupResourceBinding`. Most deletes require Admin (level 5); task deletes require Editor (level 3).
 - **Frontend:** Django templates extend `base.html` (three-column layout). Alpine.js for inline reactivity; HTMX for partial updates. Three Webpack bundles: diagram editor, project pipeline viewer, project-run pipeline viewer. Square corners site-wide (only badges, avatars, icon tiles and small indicators stay rounded) and every confirmation is a centered modal; see the style conventions in the architecture doc.
 - **REST API:** all endpoints under `/api/`; API views in `pipes/<app>/apis/`; web views in `pipes/<app>/views/`.
 - **CMS Docs:** Wagtail served at `/docs/` — four page types (`HomeDoc`, `FullDoc`, `SideDoc`, `SchemaDoc`).
@@ -205,6 +217,8 @@ authorization, read the relevant ADRs in `docs/ADRs/` (listed in § 4 above).
 This project using `docker-compose` with `postgres`, `app`, and `webapp` containers for local development.
 
 If you need to run Django test cases, please use `docker compose exec app python manage.py test <test-paths> --settings pipes.settings.local` command to run tests.
+
+To run the React/JavaScript tests (`reactflow/tests/`, `node --test`), use `docker compose exec webpack npm test`. After changing `reactflow/src/`, rebuild the committed bundles with `docker compose exec webpack npm run build` and commit only the bundles whose source changed.
 
 DO NOT use any other virtual environment like `.venv`, or ones created from `pyenv`.
 

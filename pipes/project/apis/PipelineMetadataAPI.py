@@ -9,7 +9,9 @@ from pipes.accounts.auth import APIKeyAuthentication
 from django.shortcuts import get_object_or_404
 
 from pipes.access.utils import user_has_role_on_object
+from pipes.domain.helpers.stage import COMPLETE, entity_stage
 from pipes.domain.models import Entity
+from pipes.family.utils import get_kind_label
 
 
 class PipelineMetadataAPI(APIView):
@@ -25,6 +27,13 @@ class PipelineMetadataAPI(APIView):
         version = entity.versions.filter(is_current=True).first()
         if not version:
             return Response({'error': 'No current version found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if entity_stage(entity) == COMPLETE:
+            label = get_kind_label(entity.family, entity.kind)
+            return Response(
+                {'error': f'This {label} is Complete and cannot be changed here. Reopen it first.'},
+                status=status.HTTP_409_CONFLICT,
+            )
 
         metadata = request.data.get('metadata')
         if metadata is None:

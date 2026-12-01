@@ -15,10 +15,11 @@ import '@xyflow/react/dist/style.css';
 import { EDGE_DEFAULTS, applyElkLayout } from '../common/layout';
 import ModelNode from '../common/nodes/ModelNode';
 import AttributePanel from '../common/AttributePanel';
+import { applyRootUpdate } from '../common/panelLogic.js';
 
 const nodeTypes = { model: ModelNode };
 
-function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, toolbarEl, runMeta }) {
+function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelEl, toolbarEl, runMeta, updateUrls }) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [selectedNode, setSelectedNode] = useState(null);
@@ -26,6 +27,7 @@ function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelE
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [nodeHighlights, setNodeHighlights] = useState({});
+  const [rootMeta, setRootMeta] = useState(runMeta);   // default-node metadata; keeps _entity_pk
   const attrRootRef = useRef(null);
   const toolbarRootRef = useRef(null);
   const { toObject, setViewport } = useReactFlow();
@@ -93,13 +95,23 @@ function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelE
     );
   }, []);
 
+  // After an applied update from the edit drawer: refresh the default node and the canvas/selected node.
+  const handleEntityUpdated = useCallback((entityPk, metadata) => {
+    setRootMeta(prev => applyRootUpdate(prev, entityPk, metadata));
+    handleNodeDataUpdated(entityPk, metadata);
+    // Lets server-rendered page parts (e.g. the run page header) refresh themselves.
+    window.dispatchEvent(new CustomEvent('pipes:entity-updated', { detail: { entityPk, metadata } }));
+  }, [handleNodeDataUpdated]);
+
   const highlightedNodes = nodes.map(n => {
     const status = nodeHighlights[n.id];
     if (!status) return n;
     return { ...n, data: { ...n.data, _highlight: status } };
   });
 
-  const defaultNode = runMeta ? { id: '__run__', type: 'project_run', data: { _kind_label: 'Project Run', ...runMeta } } : null;
+  const defaultNode = rootMeta
+    ? { id: '__run__', type: 'project_run', data: { _kind_label: 'Project Run', ...rootMeta } }
+    : null;
 
   const impactUrl = '/api/pipeline/impact/__entity_pk__/';
   const applyUrl = '/api/pipeline/apply/__entity_pk__/';
@@ -113,6 +125,8 @@ function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelE
       applyUrl={applyUrl}
       onHighlightsChange={setNodeHighlights}
       onNodeDataUpdated={handleNodeDataUpdated}
+      updateUrls={updateUrls}
+      onEntityUpdated={handleEntityUpdated}
     />
   );
 
@@ -122,7 +136,7 @@ function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelE
       attrRootRef.current = createRoot(attrPanelEl);
     }
     attrRootRef.current.render(panel);
-  }, [selectedNode, selectedEdge, nodeHighlights, attrPanelEl]);
+  }, [selectedNode, selectedEdge, nodeHighlights, attrPanelEl, rootMeta, updateUrls]);
 
   useEffect(() => {
     if (!toolbarEl) return;
@@ -162,7 +176,7 @@ function ProjectRunPipelineViewerInner({ loadUrl, saveUrl, csrfToken, attrPanelE
   );
 }
 
-export default function ProjectRunPipelineViewer({ canvasEl, attrPanelEl, toolbarEl, runMeta }) {
+export default function ProjectRunPipelineViewer({ canvasEl, attrPanelEl, toolbarEl, runMeta, updateUrls }) {
   const loadUrl = canvasEl.dataset.loadUrl;
   const saveUrl = canvasEl.dataset.saveUrl;
   const csrfToken = canvasEl.dataset.csrfToken;
@@ -176,6 +190,7 @@ export default function ProjectRunPipelineViewer({ canvasEl, attrPanelEl, toolba
         attrPanelEl={attrPanelEl}
         toolbarEl={toolbarEl}
         runMeta={runMeta}
+        updateUrls={updateUrls}
       />
     </ReactFlowProvider>
   );

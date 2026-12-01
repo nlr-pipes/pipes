@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      {% for text, url in breadcrumbs %}
+        {% if url %}
+          <li class="breadcrumb-item"><a href="{{ url }}">{{ text }}</a></li>
+        {% else %}
+          <li class="breadcrumb-item active" aria-current="page">{{ text }}</li>
+        {% endif %}
+      {% endfor %}
+    </ol>
+  </nav>
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% include "project-left-sidebar.html" with entity=sidebar_entity %}
+{% endblock left_sidebar %}
+
+{% block content %}
+{% include "partials/entity-update-body.html" %}
+{% endblock content %}
+
+{% block extra_scripts %}
+  {{ block.super }}
+  <script src="{% static 'js/entity-update.js' %}"></script>
+{% endblock extra_scripts %}

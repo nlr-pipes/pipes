@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
+from pipes.domain.helpers.stage import stage_contexts
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
 
 
@@ -15,7 +16,7 @@ class ProjectRunListView(LoginRequiredMixin, View):
         if not request.user.is_superuser and not user_has_role_on_object(request.user, entity, min_level=1):
             raise PermissionDenied
 
-        run_entities = Entity.objects.filter(
+        run_entities = list(Entity.objects.filter(
             incoming_relationships__source=entity,
             incoming_relationships__label='runs',
         ).prefetch_related(
@@ -24,7 +25,7 @@ class ProjectRunListView(LoginRequiredMixin, View):
                 queryset=EntityVersion.objects.filter(is_current=True),
                 to_attr='current_versions',
             )
-        ).order_by('name')
+        ).order_by('name'))
 
         model_count_map = {
             row['source_id']: row['n']
@@ -34,11 +35,14 @@ class ProjectRunListView(LoginRequiredMixin, View):
             .annotate(n=Count('id'))
         }
 
+        stages = stage_contexts(run_entities)
+
         project_runs = [
             {
                 'entity': run,
                 'meta': run.current_versions[0].metadata if run.current_versions else {},
                 'model_count': model_count_map.get(run.pk, 0),
+                **stages[run.pk],
             }
             for run in run_entities
         ]

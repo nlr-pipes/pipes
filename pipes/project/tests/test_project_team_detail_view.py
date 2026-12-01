@@ -115,3 +115,101 @@ class ProjectTeamDetailViewTest(TestCase):
     def test_no_affiliated_models_returns_empty(self):
         response = self.client.get(self.url)
         self.assertEqual(list(response.context['affiliated_models']), [])
+
+
+class ProjectTeamDetailActionsTest(TestCase):
+    def setUp(self):
+        self.project = make_project()
+        self.team = make_team('Alpha Team')  # no members
+        EntityRelationship.objects.create(source=self.project, target=self.team, label='_contains')
+        self.url = reverse('project_team_detail', args=[self.project.pk, self.team.pk])
+        self.update_url = reverse('project_team_update', args=[self.project.pk, self.team.pk])
+        self.delete_url = reverse('project_team_delete', args=[self.project.pk, self.team.pk])
+        self.block = 'Remove all members before deleting the team attached to the project.'
+
+    def login(self, role_name, level):
+        user = User.objects.create_user(username=f'u_{role_name}', password='pass')
+        role = make_role(role_name, level)
+        UserResourceBinding.objects.create(
+            user=user, content_type=ContentType.objects.get_for_model(Entity),
+            object_id=self.project.pk, role=role,
+        )
+        self.client.force_login(user)
+
+    def add_member(self):
+        version = self.team.current_version
+        version.metadata = {
+            'name': 'Alpha Team', 'description': '',
+            'members': [{'email': 'x@y.com', 'first_name': 'X', 'last_name': 'Y', 'organization': 'Org'}],
+        }
+        version.save()
+
+    def test_viewer_and_contributor_see_no_actions(self):
+        for name, level in [('Viewer', 1), ('Contributor', 2)]:
+            self.login(name, level)
+            response = self.client.get(self.url)
+            self.assertNotContains(response, 'Actions', msg_prefix=name)
+            self.assertNotContains(response, self.update_url, msg_prefix=name)
+            self.assertNotContains(response, 'deleteTeamModal', msg_prefix=name)
+
+    def test_editor_sees_edit_but_not_delete(self):
+        self.login('Editor', 3)
+        response = self.client.get(self.url)
+        self.assertContains(response, 'Actions')
+        self.assertContains(response, f'href="{self.update_url}"')
+        self.assertNotContains(response, 'deleteTeamModal')
+        self.assertNotContains(response, self.delete_url)
+        self.assertTrue(response.context['is_editor'])
+        self.assertFalse(response.context['is_admin'])
+
+    def test_admin_sees_delete_and_modal(self):
+        self.login('Admin', 5)
+        response = self.client.get(self.url)
+        self.assertContains(response, f'href="{self.update_url}"')
+        self.assertContains(response, 'Danger Zone')
+        self.assertContains(response, 'data-bs-target="#deleteTeamModal"')
+        self.assertContains(response, 'id="deleteTeamModal"')
+        self.assertContains(response, 'modal-dialog-centered')
+        self.assertTrue(response.context['is_admin'])
+        self.assertFalse(response.context['has_members'])
+        self.assertEqual(response.context['member_count'], 0)
+
+    def test_modal_with_members_blocks_deletion(self):
+        self.add_member()
+        self.login('Admin', 5)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+        modal = html[html.index('id="deleteTeamModal"'):]
+        modal = modal[:modal.index('id="team-members-heading"')]
+        self.assertIn(self.block, modal)
+        self.assertIn('data-bs-dismiss', modal)
+        self.assertNotIn(self.delete_url, html)
+        self.assertNotIn('btn-danger', modal)
+        self.assertNotIn('<form', modal)
+        self.assertIn(f'href="{self.update_url}"', modal)
+        self.assertIn('Edit Team', modal)
+        self.assertTrue(response.context['has_members'])
+        self.assertEqual(response.context['member_count'], 1)
+
+    def test_modal_without_members_has_delete_form(self):
+        model = make_model_entity('SolarModel')
+        EntityRelationship.objects.create(source=self.team, target=model, label='affiliated')
+        self.login('Admin', 5)
+        response = self.client.get(self.url)
+        html = response.content.decode()
+        modal = html[html.index('id="deleteTeamModal"'):]
+        modal = modal[:modal.index('id="team-members-heading"')]
+        self.assertNotIn(self.block, html)
+        self.assertIn(f'action="{self.delete_url}"', modal)
+        self.assertIn('csrfmiddlewaretoken', modal)
+        self.assertIn('btn btn-danger', modal)
+        self.assertIn('Alpha Team', modal)
+        self.assertIn('SolarModel', modal)
+        self.assertNotIn('No affiliated models.', modal)
+
+    def test_modal_without_members_or_models(self):
+        self.login('Admin', 5)
+        html = self.client.get(self.url).content.decode()
+        modal = html[html.index('id="deleteTeamModal"'):]
+        modal = modal[:modal.index('id="team-members-heading"')]
+        self.assertIn('No affiliated models.', modal)

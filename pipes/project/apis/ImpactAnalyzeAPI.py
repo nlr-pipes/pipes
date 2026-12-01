@@ -8,9 +8,8 @@ from pipes.accounts.auth import APIKeyAuthentication
 
 from django.shortcuts import get_object_or_404
 
-from pipes.access.utils import user_has_role_on_object
-from pipes.domain.impact import ImpactAnalyzer
 from pipes.domain.models import Entity
+from pipes.domain.helpers.entity_update import plan_changes, user_can_update
 
 
 class ImpactAnalyzeAPI(APIView):
@@ -20,9 +19,7 @@ class ImpactAnalyzeAPI(APIView):
     def post(self, request, entity_pk):
         entity = get_object_or_404(Entity, pk=entity_pk)
 
-        if not request.user.is_superuser and not user_has_role_on_object(
-            request.user, entity, min_level=3
-        ):
+        if not user_can_update(request.user, entity):
             return Response({'error': 'Permission denied.'}, status=status.HTTP_403_FORBIDDEN)
 
         proposed_changes = request.data.get('proposed_changes')
@@ -32,5 +29,5 @@ class ImpactAnalyzeAPI(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        plan = ImpactAnalyzer(entity, proposed_changes).analyze()
+        plan = plan_changes(entity, proposed_changes)
         return Response(plan.to_dict())

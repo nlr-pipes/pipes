@@ -1,0 +1,84 @@
+{# One schema-driven form field: the FormField descriptor `f`; recurses for groups and rows. `hide_label` (top-level only) drops its own label when the caller prints it. #}
+{% if f.widget == 'group' %}
+  <fieldset class="border p-3 mb-3">
+    {% if not hide_label %}<legend class="float-none w-auto px-2 fs-6 fw-semibold mb-0">{{ f.label }}</legend>{% endif %}
+    {% if f.help %}<p class="text-muted small mb-2">{{ f.help }}</p>{% endif %}
+    {% for child in f.children %}
+      {% include "partials/entity-form-field.html" with f=child hide_label=False %}
+    {% endfor %}
+  </fieldset>
+{% elif f.widget == 'rows' %}
+  <fieldset class="border p-3 mb-3" data-rows="{{ f.post_name }}">
+    {% if not hide_label %}<legend class="float-none w-auto px-2 fs-6 fw-semibold mb-0">{{ f.label }}</legend>{% endif %}
+    {% if f.help %}<p class="text-muted small mb-2">{{ f.help }}</p>{% endif %}
+    <div data-rows-container="{{ f.post_name }}" data-next-index="{{ f.rows|length }}">
+      {% for row in f.rows %}
+        <div class="border p-3 mb-2" data-row data-row-index="{{ forloop.counter0 }}">
+          {% for child in row %}
+            {% include "partials/entity-form-field.html" with f=child hide_label=False %}
+          {% endfor %}
+          <button type="button" class="btn btn-outline-danger btn-sm" data-remove-row aria-label="Remove {{ f.label }} row">
+            <i class="fa-solid fa-trash me-1"></i>Remove
+          </button>
+        </div>
+      {% endfor %}
+    </div>
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-add-row="{{ f.post_name }}" aria-label="Add {{ f.label }} row">
+      <i class="fa-solid fa-plus me-1"></i>Add row
+    </button>
+    <template data-row-template="{{ f.post_name }}">
+      <div class="border p-3 mb-2" data-row>
+        {% for child in f.children %}
+          {% include "partials/entity-form-field.html" with f=child hide_label=False %}
+        {% endfor %}
+        <button type="button" class="btn btn-outline-danger btn-sm" data-remove-row aria-label="Remove {{ f.label }} row">
+          <i class="fa-solid fa-trash me-1"></i>Remove
+        </button>
+      </div>
+    </template>
+  </fieldset>
+{% elif f.widget == 'checkbox' %}
+  <div class="form-check mb-3">
+    <input type="checkbox" class="form-check-input" id="id_{{ f.post_name }}" name="{{ f.post_name }}"{% if f.value %} checked{% endif %}>
+    <label class="form-check-label small fw-semibold" for="id_{{ f.post_name }}">{{ f.label }}</label>
+    {% if f.help %}<div class="form-text">{{ f.help }}</div>{% endif %}
+  </div>
+{% elif f.widget == 'readonly' %}
+  <div class="mb-3">
+    <span class="form-label small fw-semibold d-block">{{ f.label }}</span>
+    <code class="small text-muted">{{ f.value }}</code>
+    <div class="form-text">Not editable here; the stored value is kept as is.</div>
+  </div>
+{% else %}
+  <div class="mb-3">
+    {% if hide_label %}<label class="visually-hidden" for="id_{{ f.post_name }}">{{ f.label }}</label>{% else %}<label class="form-label small fw-semibold" for="id_{{ f.post_name }}">{{ f.label }}{% if f.required %} <span class="text-danger">*</span>{% endif %}</label>{% endif %}
+    {% if f.widget == 'textarea' %}
+      <textarea class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" rows="3">
+{{ f.display }}</textarea>
+    {% elif f.widget == 'list' %}
+      <textarea class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" rows="3">
+{{ f.display }}</textarea>
+      <div class="form-text text-muted">One per line.</div>
+    {% elif f.widget == 'dict' %}
+      <textarea class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" rows="3">
+{{ f.display }}</textarea>
+      <div class="form-text text-muted">JSON object, e.g. {"key": "value"}.</div>
+    {% elif f.widget == 'number' %}
+      <input type="text" inputmode="decimal" class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" value="{{ f.display }}">
+    {% elif f.widget == 'date' %}
+      <input type="text" class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" value="{{ f.display }}" placeholder="YYYY-MM-DD">
+    {% elif f.widget == 'select' %}
+      <select class="form-select form-select-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}">
+        {% if f.optional or not f.display %}<option value=""{% if not f.display %} selected{% endif %}></option>{% endif %}
+        {% for choice in f.choices %}<option value="{{ choice }}"{% if choice == f.display %} selected{% endif %}>{{ choice }}</option>{% endfor %}
+        {% if f.display and f.display not in f.choices %}<option value="{{ f.display }}" selected>{{ f.display }}</option>{% endif %}
+      </select>
+    {% elif f.widget == 'json' %}
+      <input type="text" class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" value="{{ f.display }}" title="JSON: list [1, 2], object {...}, number, true/false; anything else is stored as text">
+      <div class="form-text">JSON: list [1, 2], object {...}, number, true/false; anything else is stored as text.</div>
+    {% else %}
+      <input type="text" class="form-control form-control-sm" id="id_{{ f.post_name }}" name="{{ f.post_name }}" value="{{ f.display }}">
+    {% endif %}
+    {% if f.help %}<div class="form-text">{{ f.help }}</div>{% endif %}
+  </div>
+{% endif %}

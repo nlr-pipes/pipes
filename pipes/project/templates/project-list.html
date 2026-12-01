@@ -56,17 +56,19 @@
     <div class="table-responsive">
       <table class="table table-hover mb-0" style="table-layout:fixed;width:100%;">
         <colgroup>
+          <col style="width:8%">
+          <col style="width:16%">
           <col style="width:10%">
-          <col style="width:18%">
-          <col style="width:10%">
-          <col style="width:22%">
-          <col style="width:18%">
+          <col style="width:8%">
+          <col style="width:20%">
+          <col style="width:16%">
           <col style="width:22%">
         </colgroup>
         <thead class="table-light">
           <tr>
             <th scope="col" class="ps-4">Kind</th>
             <th scope="col">Name</th>
+            <th scope="col">Stage</th>
             <th scope="col">Family</th>
             <th scope="col">Title</th>
             <th scope="col">Owner</th>
@@ -81,6 +83,7 @@
             <td class="fw-medium text-truncate">
               <a href="{% if overview_url %}{{ overview_url }}{% else %}#{% endif %}">{{ entity.current_version.metadata.name|default:entity.name }}</a>
             </td>
+            <td class="small">{% include "partials/entity-stage-badge.html" with stage=entity.stage stage_label=entity.stage_label compact=True %}</td>
             <td class="text-muted small">{{ entity.family|default:"—" }}</td>
             <td class="text-muted small text-truncate">{{ entity.current_version.metadata.title|default:"—" }}</td>
             <td class="text-muted small text-truncate">

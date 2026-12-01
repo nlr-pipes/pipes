@@ -59,10 +59,8 @@
 {% block content %}
   <div class="d-flex justify-content-between align-items-start px-3 pt-3 pb-2 border-bottom bg-white">
     <div>
-      <h4 class="mb-1 fw-semibold">{{ kind_labels_singular.project_run|default:"Run" }}: {{ run_entity.current_version.metadata.name|default:run_entity.name }}</h4>
-      {% if run_entity.current_version.metadata.description %}
-        <p class="text-muted small mb-0">{{ run_entity.current_version.metadata.description }}</p>
-      {% endif %}
+      <h4 class="mb-1 fw-semibold" id="run-title">{{ kind_labels_singular.project_run|default:"Run" }}: <span id="run-title-name">{{ run_entity.current_version.metadata.name|default:run_entity.name }}</span>{% include "partials/entity-stage-badge.html" %}</h4>
+      <p class="text-muted small mb-0" id="run-title-description"{% if not run_entity.current_version.metadata.description %} hidden{% endif %}>{{ run_entity.current_version.metadata.description }}</p>
     </div>
     <div class="d-flex gap-2">
       {% if is_contributor %}
@@ -82,13 +80,23 @@
         </ul>
       </div>
       {% endif %}
-      {% if is_admin %}
+      {% if is_editor %}
       <div class="dropdown">
         <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
                 data-bs-toggle="dropdown" aria-expanded="false">
           <i class="fa-solid fa-gear me-1 fa-sm" style="color:#0079C2;"></i>Actions
         </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:180px;font-size:0.82rem;">
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:220px;font-size:0.82rem;">
+
+          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Project</h6></li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'project_run_update' entity.pk run_entity.pk %}">
+              <i class="fa-solid fa-pen-to-square me-2 fa-sm" style="color:#0079C2;"></i>Update {{ kind_labels_singular.project_run|default:"Run" }}
+            </a>
+          </li>
+
+          {% if is_admin %}
+          <li><hr class="dropdown-divider"></li>
           <li><h6 class="dropdown-header text-uppercase text-danger" style="font-size:0.65rem;letter-spacing:0.05em;">Danger Zone</h6></li>
           <li>
             <a class="dropdown-item text-danger py-1" href="#"
@@ -96,6 +104,8 @@
               <i class="fa-solid fa-trash me-2 fa-sm"></i>Delete {{ kind_labels_singular.project_run|default:"Run" }}
             </a>
           </li>
+          {% endif %}
+
         </ul>
       </div>
       {% endif %}
@@ -113,7 +123,7 @@
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body small">
-          <p class="mb-2">Are you sure you want to delete <strong>{{ run_entity.current_version.metadata.name|default:run_entity.name }}</strong>? This action cannot be undone.</p>
+          <p class="mb-2">Are you sure you want to delete <strong id="run-delete-name">{{ run_entity.current_version.metadata.name|default:run_entity.name }}</strong>? This action cannot be undone.</p>
           {% if downstream_by_kind %}
           <p class="mb-1 text-muted">The following downstream entities will also be deleted:</p>
           {% for kind, names in downstream_by_kind.items %}
@@ -160,11 +170,56 @@
   <script src="{% static 'bundles/projectRunPipeline.js' %}"></script>
   <script>
     const runMeta = JSON.parse(document.getElementById('run-metadata').textContent);
+    runMeta._entity_pk = {{ run_entity.pk }};
+    {% url 'project_run_update' entity.pk run_entity.pk as run_update_url %}
+    {% url 'project_model_update' entity.pk 987654321 as model_update_url %}
+    {% url 'project_model_run_update' entity.pk 987654321 as model_run_update_url %}
+    const updateUrls = {
+      project_run: "{{ run_update_url|escapejs }}",
+      model: "{{ model_update_url|escapejs }}".replace("987654321", "__pk__"),
+      model_run: "{{ model_run_update_url|escapejs }}".replace("987654321", "__pk__")
+    };
+    {% url 'api_entity_fields' run_entity.pk as run_fields_url %}
+    // Keep the server-rendered header and the delete confirmation in step with an applied update.
+    window.addEventListener('pipes:entity-updated', function (event) {
+      var detail = event.detail || {};
+      refreshStageBadge();
+      if (String(detail.entityPk) !== '{{ run_entity.pk }}' || !detail.metadata) { return; }
+      var name = detail.metadata.name;
+      var description = detail.metadata.description;
+      var nameEl = document.getElementById('run-title-name');
+      var deleteEl = document.getElementById('run-delete-name');
+      var descEl = document.getElementById('run-title-description');
+      if (typeof name === 'string' && name) {
+        if (nameEl) { nameEl.textContent = name; }
+        if (deleteEl) { deleteEl.textContent = name; }
+      }
+      if (descEl) {
+        var text = typeof description === 'string' ? description : '';
+        descEl.textContent = text;
+        descEl.hidden = !text;
+      }
+    });
+    // The run's stage follows its own mark and the progress of the models below it, so any applied
+    // update in the drawer can change it: read it again and let the badge's data-stage pick the colour.
+    function refreshStageBadge() {
+      var badge = document.querySelector('#run-title .entity-stage-badge');
+      if (!badge) { return; }
+      fetch("{{ run_fields_url|escapejs }}", { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (data) {
+          if (!data || typeof data.stage !== 'string' || !data.stage_label) { return; }
+          badge.setAttribute('data-stage', data.stage);
+          badge.textContent = data.stage_label;
+        })
+        .catch(function () { /* the badge keeps its last text until the page reloads */ });
+    }
     window.initProjectRunPipelineViewer(
       document.getElementById('projectrun-canvas'),
       document.getElementById('projectrun-attr-panel'),
       runMeta,
-      document.getElementById('projectrun-toolbar')
+      document.getElementById('projectrun-toolbar'),
+      updateUrls
     );
   </script>
 {% endblock content %}

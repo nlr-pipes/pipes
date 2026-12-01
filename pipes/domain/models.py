@@ -29,6 +29,19 @@ class Entity(models.Model):
         verbose_name='Updated By',
     )
 
+    # Stored Complete mark (ADR 0037); null means the entity is not marked Complete.
+    completed_at = models.DateTimeField(
+        null=True, blank=True, verbose_name='Completed At',
+    )
+    completed_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name='Completed By',
+    )
+
     class Meta:
         verbose_name = 'Entity'
         verbose_name_plural = 'Entities'

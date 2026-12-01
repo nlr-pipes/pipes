@@ -32,12 +32,27 @@
     </div>
     <div class="d-flex gap-2">
       {% if is_editor %}
-      <a href="{% url 'myproject_config_record_create' %}?anchor={{ entity.pk }}&kind=project_run" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
-        <i class="fa-solid fa-plus me-1"></i>From Config
-      </a>
-      <a href="{% url 'entity_pipeline' entity.pk %}" class="btn btn-sm btn-outline-secondary">
-        <i class="fa-solid fa-plus me-1"></i>From Diagram
-      </a>
+      <div class="dropdown">
+        <button class="btn btn-sm dropdown-toggle" style="background-color:#0079C2;color:#fff;"
+                data-bs-toggle="dropdown" aria-expanded="false">
+          <i class="fa-solid fa-plus me-1"></i>{{ kind_labels_singular.project_run|default:"Run" }}
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:200px;font-size:0.82rem;">
+          <li><h6 class="dropdown-header text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Create {{ kind_labels_singular.project_run|default:"Run" }}</h6></li>
+          <li><hr class="dropdown-divider my-1"></li>
+          <li>
+            <a class="dropdown-item py-1" href="{% url 'myproject_config_record_create' %}?anchor={{ entity.pk }}&kind=project_run">
+              <i class="fa-solid fa-file-code me-2 fa-sm" style="color:#0079C2;"></i>From Config
+            </a>
+          </li>
+          <li>
+            <a class="dropdown-item disabled text-muted py-1" href="#" tabindex="-1" aria-disabled="true">
+              <i class="fa-solid fa-diagram-project me-2 fa-sm" style="color:#626D72;"></i>From Diagram
+              <span class="ms-1 text-muted" style="font-size:0.7rem;">(coming soon)</span>
+            </a>
+          </li>
+        </ul>
+      </div>
       {% endif %}
     </div>
   </div>
@@ -46,17 +61,19 @@
   <div class="table-responsive">
     <table class="table k-table" style="table-layout:fixed;width:100%;">
       <colgroup>
+        <col style="width:9%">
+        <col style="width:16%">
         <col style="width:10%">
-        <col style="width:18%">
-        <col style="width:30%">
+        <col style="width:25%">
         <col style="width:10%">
         <col style="width:22%">
-        <col style="width:10%">
+        <col style="width:8%">
       </colgroup>
       <thead>
         <tr>
           <th scope="col">Kind</th>
           <th scope="col">Name</th>
+          <th scope="col">Stage</th>
           <th scope="col">Description</th>
           <th scope="col" class="text-center">#Models</th>
           <th scope="col">Schedule</th>
@@ -70,6 +87,7 @@
           <td class="fw-medium text-truncate">
             <a href="{% url 'project_run_detail' entity.pk run.entity.pk %}">{{ run.meta.name|default:run.entity.name }}</a>
           </td>
+          <td class="small">{% include "partials/entity-stage-badge.html" with stage=run.stage stage_label=run.stage_label compact=True %}</td>
           <td class="text-muted text-truncate">{{ run.meta.description|default:"—" }}</td>
           <td class="text-center">{{ run.model_count }}</td>
           <td class="text-muted">{{ run.meta.scheduled_start|slice:":10"|default:"—" }} – {{ run.meta.scheduled_end|slice:":10"|default:"—" }}</td>
