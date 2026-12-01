@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from pipes.family.contrib.default.schemas.project import ProjectSchema
 from pipes.family.contrib.default.schemas.project_run import ProjectRunSchema
+from pipes.family.contrib.default.schemas.team import TeamSchema
 from pipes.domain.helpers.entity_form import (
     ROW_INDEX_PLACEHOLDER,
     build_entity_form_fields,
@@ -695,3 +696,48 @@ class FieldToDictTests(SimpleTestCase):
 
 def by_name_dict(items):
     return {i['name']: i for i in items}
+
+
+def team_meta():
+    return {
+        'name': 'Alpha',
+        'description': 'The alpha team',
+        'members': [
+            {'email': 'a@x.com', 'first_name': 'Ann', 'last_name': 'Lee', 'organization': 'Org'},
+            {'email': 'b@x.com', 'first_name': 'Bob', 'last_name': 'Ray', 'organization': 'Org2'},
+        ],
+    }
+
+
+class TeamFormTests(SimpleTestCase):
+    def test_team_schema_fields_classify(self):
+        fields = by_name(build_entity_form_fields(team_meta(), TeamSchema))
+        self.assertEqual(fields['name'].widget, 'text')
+        self.assertEqual(fields['description'].widget, 'textarea')
+        self.assertEqual(fields['members'].widget, 'rows')
+        self.assertEqual(
+            {c.name for c in fields['members'].children},
+            {'email', 'first_name', 'last_name', 'organization'},
+        )
+        self.assertEqual(len(fields['members'].rows), 2)
+
+    def test_untouched_round_trip_is_identity(self):
+        meta = team_meta()
+        post = post_from_fields(build_entity_form_fields(meta, TeamSchema))
+        self.assertEqual(read_entity_form_submission(meta, TeamSchema, post), meta)
+
+    def test_dropping_all_member_rows_yields_an_empty_list(self):
+        meta = team_meta()
+        post = post_from_fields(build_entity_form_fields(meta, TeamSchema))
+        for key in [k for k in post if k.startswith('members.')]:
+            del post[key]
+        result = read_entity_form_submission(meta, TeamSchema, post)
+        self.assertEqual(result['members'], [])
+
+    def test_only_blank_member_rows_yields_an_empty_list(self):
+        meta = team_meta()
+        post = post_from_fields(build_entity_form_fields(meta, TeamSchema))
+        for key in [k for k in post if k.startswith('members.')]:
+            post[key] = ''
+        result = read_entity_form_submission(meta, TeamSchema, post)
+        self.assertEqual(result['members'], [])

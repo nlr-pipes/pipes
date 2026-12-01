@@ -26,8 +26,10 @@ from pipes.domain.helpers.entity_update import (
     supports_update,
     user_can_update,
     validate_metadata,
+    validate_new_metadata,
     VALIDATOR_MAP,
 )
+from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
 
 VALIDATORS = {
     'default': 'pipes.family.contrib.default.validators.DefaultValidator',
@@ -511,3 +513,97 @@ class UiKeysTest(TestCase):
         self.assertTrue(supports_update(make_project()))
         self.assertTrue(supports_update(make_run()))
         self.assertFalse(supports_update(make_entity(kind='model', meta={'name': 'M'})))
+
+
+def make_team_in(project, name='Alpha', meta=None):
+    team_meta = {'name': name, 'description': 'd', 'members': []} if meta is None else meta
+    team = make_entity(kind='team', meta=team_meta)
+    EntityRelationship.objects.create(source=project, target=team, label='_contains')
+    return team
+
+
+class TeamUpdateTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+        self.project = make_project()
+        self.team = make_team_in(self.project)
+
+    def test_team_is_updatable(self):
+        self.assertTrue(supports_update(self.team))
+        self.assertIs(resolve_validator(self.team), TeamValidator)
+        self.assertIs(VALIDATOR_MAP['team'], TeamValidator)
+
+    def test_validate_metadata_returns_schema_errors(self):
+        errors = validate_metadata(
+            self.team, {'name': 'x', 'members': [{'email': 'bad'}]}
+        )
+        self.assertTrue(errors)
+
+    def test_validate_metadata_returns_duplicate_name_error(self):
+        make_team_in(self.project, 'Beta')
+        errors = validate_metadata(self.team, {'name': ' beta ', 'members': []})
+        self.assertEqual(errors, ["A team named 'beta' already exists in this project."])
+
+    def test_validate_metadata_allows_unchanged_name(self):
+        self.assertEqual(
+            validate_metadata(self.team, {'name': 'Alpha', 'description': 'new', 'members': []}),
+            [],
+        )
+
+    def test_apply_update_stores_trimmed_name_and_syncs_entity_name(self):
+        result = apply_update(self.team, {'name': '  Gamma  ', 'description': 'd', 'members': []})
+        self.assertTrue(result.ok, result.errors)
+        self.assertEqual(stored_metadata(self.team)['name'], 'Gamma')
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.name, 'Gamma')
+
+    def test_apply_update_refuses_a_duplicate_name(self):
+        make_team_in(self.project, 'Beta')
+        result = apply_update(self.team, {'name': 'beta', 'members': []})
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, 'invalid')
+        self.assertEqual(stored_metadata(self.team)['name'], 'Alpha')
+
+    def test_plan_update_whitespace_only_name_difference_is_no_change(self):
+        plan = plan_update(self.team, {'name': ' Alpha ', 'description': 'd', 'members': []})
+        self.assertEqual(plan.change_summary, [])
+        self.assertEqual(plan.impacts, [])
+
+    def test_plan_changes_normalises_the_name(self):
+        plan = plan_changes(self.team, {'name': ' Alpha '})
+        self.assertEqual(plan.change_summary, [])
+
+
+class ValidateNewMetadataTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+        self.project = make_project()
+        make_team_in(self.project, 'Alpha')
+
+    def test_valid_input_returns_normalised_dict_and_no_errors(self):
+        normalised, errors = validate_new_metadata(
+            'team', self.project,
+            {'name': '  Gamma ', 'description': 'd', 'members': [], '_ui': 1},
+        )
+        self.assertEqual(errors, [])
+        self.assertEqual(normalised, {'name': 'Gamma', 'description': 'd', 'members': []})
+
+    def test_duplicate_name_is_an_error(self):
+        _, errors = validate_new_metadata('team', self.project, {'name': 'alpha', 'members': []})
+        self.assertEqual(errors, ["A team named 'alpha' already exists in this project."])
+
+    def test_bad_email_is_an_error(self):
+        _, errors = validate_new_metadata(
+            'team', self.project, {'name': 'Gamma', 'members': [{'email': 'bad'}]}
+        )
+        self.assertTrue(errors)
+
+    def test_name_over_255_characters_is_an_error(self):
+        _, errors = validate_new_metadata(
+            'team', self.project, {'name': 'x' * 256, 'members': []}
+        )
+        self.assertIn("Field 'name': must be at most 255 characters.", errors)
+
+    def test_unsupported_kind_raises_value_error(self):
+        with self.assertRaises(ValueError):
+            validate_new_metadata('model', self.project, {'name': 'M'})

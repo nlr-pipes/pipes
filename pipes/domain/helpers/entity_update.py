@@ -6,6 +6,7 @@ validation, impact analysis and save path.
 import hashlib
 import importlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from django.db import transaction
@@ -13,14 +14,20 @@ from pydantic import BaseModel
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.domain.impact import ImpactAnalyzer, ImpactPlan
+from pipes.domain.helpers.team_rules import normalise_team_metadata, team_name_errors
 from pipes.domain.models import Entity
 from pipes.domain.utils import upstream
 from pipes.family.common.validators import BaseValidator
 from pipes.family.contrib.default.validators.ProjectRunValidator import ProjectRunValidator
 from pipes.family.contrib.default.validators.ProjectValidator import ProjectValidator
+from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
 
 __all__ = [
     'VALIDATOR_MAP',
+    'EXTRA_VALIDATORS',
+    'NORMALISERS',
+    'normalise_metadata',
+    'validate_new_metadata',
     'ApplyResult',
     'metadata_fingerprint',
     'owning_project',
@@ -41,6 +48,17 @@ __all__ = [
 VALIDATOR_MAP: dict[str, type[BaseValidator]] = {
     'project': ProjectValidator,
     'project_run': ProjectRunValidator,
+    'team': TeamValidator,
+}
+
+# Kind-specific rules beyond the schema, called as ``(owning projects, entity or None, proposed)``.
+EXTRA_VALIDATORS: dict[str, Callable[[list[Entity], Entity | None, dict], list[str]]] = {
+    'team': team_name_errors,
+}
+
+# Kind-specific clean-up applied to submitted metadata before it is validated or stored.
+NORMALISERS: dict[str, Callable[[dict], dict]] = {
+    'team': normalise_team_metadata,
 }
 
 
@@ -138,8 +156,36 @@ def _name_length_errors(proposed: dict) -> list[str]:
     return []
 
 
+def normalise_metadata(kind: str, metadata: dict) -> dict:
+    """Apply the kind's normaliser to ``metadata``; identity for a kind without one."""
+    normaliser = NORMALISERS.get(kind)
+    return normaliser(metadata) if normaliser else metadata
+
+
 def validate_metadata(entity, proposed: dict) -> list[str]:
-    return _schema_errors(entity, proposed) + _name_length_errors(proposed)
+    errors = _schema_errors(entity, proposed) + _name_length_errors(proposed)
+    extra = EXTRA_VALIDATORS.get(entity.kind)
+    if extra is not None:
+        errors += extra(owning_projects(entity), entity, proposed)
+    return errors
+
+
+def validate_new_metadata(kind: str, parent: Entity, proposed: dict) -> tuple[dict, list[str]]:
+    """Normalise and validate metadata for a new ``kind`` entity under ``parent``.
+
+    Returns ``(normalised, errors)``. Raises ``ValueError`` for a kind without a validator.
+    """
+    validator_cls = VALIDATOR_MAP.get(kind)
+    if validator_cls is None:
+        raise ValueError(f'Cannot create an entity of kind {kind!r}.')
+    normalised = normalise_metadata(kind, strip_ui_keys(proposed))
+    validator = validator_cls(normalised)
+    validator.validate()
+    errors = list(validator.errors) + _name_length_errors(normalised)
+    extra = EXTRA_VALIDATORS.get(kind)
+    if extra is not None:
+        errors += extra([parent], None, normalised)
+    return normalised, errors
 
 
 def _schema_errors(entity, proposed: dict) -> list[str]:
@@ -166,11 +212,13 @@ def changed_keys(entity, proposed: dict) -> dict:
 
 
 def plan_changes(entity, changes: dict) -> ImpactPlan:
-    return ImpactAnalyzer(entity, strip_ui_keys(changes)).analyze()
+    changes = normalise_metadata(entity.kind, strip_ui_keys(changes))
+    return ImpactAnalyzer(entity, changes).analyze()
 
 
 def plan_update(entity, proposed: dict) -> ImpactPlan:
-    return plan_changes(entity, changed_keys(entity, strip_ui_keys(proposed)))
+    proposed = normalise_metadata(entity.kind, strip_ui_keys(proposed))
+    return plan_changes(entity, changed_keys(entity, proposed))
 
 
 def apply_update(entity, proposed: dict, user=None) -> ApplyResult:
@@ -183,7 +231,7 @@ def apply_update(entity, proposed: dict, user=None) -> ApplyResult:
     if version is None:
         return ApplyResult(ok=False, plan=None, errors=[], reason='no_version')
 
-    proposed = strip_ui_keys(proposed)
+    proposed = normalise_metadata(entity.kind, strip_ui_keys(proposed))
     plan = plan_update(entity, proposed)
     if not plan.can_apply:
         return ApplyResult(ok=False, plan=plan, errors=[], reason='conflict')
