@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-01
 **Updated:** 2026-12-01
-**Status:** Proposed
+**Status:** Accepted
 
 ---
 
@@ -35,9 +35,9 @@ relationships, and the dataset through the model run's `produced` relationships.
 its context, lists the tasks that used the dataset, and confirms Delete in a centered Bootstrap modal. The delete view
 (`project_dataset_delete`) resolves the dataset through `downstream(project)`, cascades through `downstream(dataset)` and
 requires Admin (level 5). Entity update (ADR 0030) is enabled per kind through `VALIDATOR_MAP` in
-`pipes/domain/helpers/entity_update.py`; ADR 0030, ADR 0032, ADR 0033 and ADR 0034 enable `project`, `project_run`,
-`team`, `model` and `model_run`, and a kind outside the map is edited in the pipeline panel with the raw metadata editor
-of ADR 0031 §2.
+`pipes/domain/helpers/entity_update.py`; ADR 0030, ADR 0032, ADR 0033, ADR 0034 and this ADR enable `project`,
+`project_run`, `team`, `model`, `model_run` and `dataset`, and a kind outside the map is edited in the pipeline panel with
+the raw metadata editor of ADR 0031 §2.
 
 ---
 
@@ -139,11 +139,11 @@ Creating a dataset in the UI is out of scope.
 `FIELDS_KINDS` in `reactflow/src/common/AttributePanel.jsx` is
 `['project', 'project_run', 'team', 'model', 'model_run', 'dataset']`, and every page that mounts a pipeline viewer passes
 `updateUrls.dataset`, built from the `project_dataset_update` URL with the `__pk__` placeholder for the dataset's entity
-pk (ADR 0031 §5): `project-pipeline.html` and `project-run-detail.html`. The panel shows the structured view of a
-dataset, and its Edit button opens `project_dataset_update` in the drawer for a user whose descriptor reports `can_edit`.
+pk (ADR 0031 §5): `project-pipeline.html`. The project pipeline renders dataset nodes; the run pipeline renders model nodes only, so
+`project-run-detail.html` passes no `dataset` entry. The panel shows the structured view of a dataset, and its Edit button
+opens `project_dataset_update` in the drawer for a user whose descriptor reports `can_edit`.
 After Apply the canvas, the panel and the node label refresh from the posted metadata (ADR 0031 §3). The descriptor API,
-drawer, embed pages and `_`-key rules are those of ADR 0031. The route needs the project pk and the dataset pk only, so
-the same URL serves a dataset selected in the project pipeline and in the run pipeline. The bundles under
+drawer, embed pages and `_`-key rules are those of ADR 0031. The route needs the project pk and the dataset pk only. The bundles under
 `static/bundles/` are committed production builds.
 
 ### 7. Persistence

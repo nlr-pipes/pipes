@@ -222,7 +222,8 @@ All three include `request.user.is_superuser` as the leading OR condition so Dja
 | Delete — model detail Danger Zone (`project_model_delete`) | Admin (5) | `{% if is_admin %}` |
 | Actions dropdown, "Edit Model Run" — model run detail (`project_model_run_update`) | Editor (3) on the owning project | `{% if is_editor %}` |
 | Delete — model run detail Danger Zone (`project_model_run_delete`) | Admin (5) | `{% if is_admin %}` |
-| Actions / Delete — dataset detail | Admin (5) | `{% if is_admin %}` (pre-existing) |
+| Actions dropdown, "Edit Dataset" — dataset detail (`project_dataset_update`) | Editor (3) on the owning project | `{% if is_editor %}` |
+| Delete — dataset detail Danger Zone (`project_dataset_delete`) | Admin (5) | `{% if is_admin %}` |
 | Actions / Delete — project overview | Admin (5) | `{% if is_admin %}` (pre-existing) |
 | Task Actions / Delete — task detail | Editor (3) | `{% if can_delete %}` (pre-existing) |
 | Collaborators management | Admin (5) | `{% if is_admin %}` |

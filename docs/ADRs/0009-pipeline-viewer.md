@@ -473,15 +473,15 @@ default node. The root metadata (`projectMeta` / `runMeta`, with its `_entity_pk
 viewer state, so an applied update from the edit drawer refreshes the default node in place.
 
 **Structured view and edit drawer (ADR 0031):** for the kinds that have an update page
-(`project`, `project_run`, `team`, `model`, `model_run`; ADR 0030, ADR 0032, ADR 0033, ADR 0034) the panel fetches the schema-ordered field descriptors
+(`project`, `project_run`, `team`, `model`, `model_run`, `dataset`; ADR 0030, ADR 0032, ADR 0033, ADR 0034, ADR 0035) the panel fetches the schema-ordered field descriptors
 from `GET /api/entity/<pk>/fields/` and renders them with `FieldsView.jsx`: an Overview block
 of scalar fields, then one collapsible section per remaining field (group, rows table, list,
 dict, json). Its Edit button, shown only when the descriptor response has `can_edit`, opens
 `EditDrawer.jsx`, a right-hand drawer whose iframe hosts the update page with `?embed=1`; an
 Apply there posts an `applied` message and the panel, the canvas node and the root node
 refresh without a page reload. The Django template passes the update URL templates per kind
-to `initProjectPipelineViewer` as `updateUrls`. Nodes of the other kinds (dataset,
-task) show a read-only view that expands nested objects and lists of objects, and
+to `initProjectPipelineViewer` as `updateUrls`. Nodes of the other kind (task)
+show a read-only view that expands nested objects and lists of objects, and
 edit through the inline `RecursiveFieldEditor` (ADR 0015). Pure panel logic lives in
 `reactflow/src/common/panelLogic.js`, tested by `npm test` in `reactflow/tests/`.
 
