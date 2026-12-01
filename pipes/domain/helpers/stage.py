@@ -177,6 +177,25 @@ def hierarchy_descendants(entity: Entity) -> list:
     return list(Entity.objects.filter(pk__in=seen).order_by('pk')) if seen else []
 
 
+def hierarchy_ancestors(entity: Entity) -> list:
+    """Entities above `entity` through the hierarchy edges only, ordered by pk.
+
+    A model's `handoff` peers are not ancestors. One query per level of the graph.
+    """
+    seen = {entity.pk}
+    frontier = {entity.pk}
+    while frontier:
+        sources = set(
+            EntityRelationship.objects.filter(
+                label__in=HIERARCHY_LABELS, target_id__in=frontier,
+            ).values_list('source_id', flat=True)
+        )
+        frontier = sources - seen
+        seen |= frontier
+    seen.discard(entity.pk)
+    return list(Entity.objects.filter(pk__in=seen).order_by('pk')) if seen else []
+
+
 def in_progress_descendants(entity: Entity) -> list:
     """Hierarchy descendants of `entity` whose stage is In Progress, ordered by pk."""
     descendants = hierarchy_descendants(entity)

@@ -338,10 +338,10 @@ class PlanUpdateTest(TestCase):
         EntityRelationship.objects.create(source=model, target=model_run, label='performs')
         # In Progress (a model run exists below the project): the date rule fires.
         plan = plan_update(self.project, valid_project_meta(scheduled_end='2026-06-01'))
-        # The run's date warning, plus the project's own Structural row (In Progress: warning).
+        # The date rule gives the run's row (In Progress: warning) and no row of the project's own.
         self.assertEqual(
             [(r.kind, r.field, r.impact) for r in plan.impacts],
-            [('project_run', 'scheduled_end', 'warning'), ('project', 'scheduled_end', 'warning')],
+            [('project_run', 'scheduled_end', 'warning')],
         )
         self.assertTrue(plan.can_apply)
         self.assertTrue(plan.needs_confirm)
@@ -362,20 +362,21 @@ class PlanUpdateTest(TestCase):
         plan = plan_update(project, valid_project_meta(scheduled_end='2026-11-01'))
         self.assertEqual(
             [(r.kind, r.impact) for r in plan.impacts],
-            [('project_run', 'warning'), ('project', 'warning')],
+            [('project_run', 'warning')],
         )
         self.assertTrue(plan.can_apply)
 
-    def test_plan_update_planning_project_gets_no_date_rows(self):
+    def test_plan_update_planning_project_lists_the_run_as_info(self):
         run = make_entity(
             kind='project_run',
             meta={'name': 'R', 'scheduled_start': '2026-02-01', 'scheduled_end': '2026-12-01'},
         )
         EntityRelationship.objects.create(source=self.project, target=run, label='runs')
         plan = plan_update(self.project, valid_project_meta(scheduled_end='2026-06-01'))
-        # No downstream date rows in Planning; only the project's own Structural `info` row.
+        # The Planning run is listed as `info` (by its own stage); nothing needs a confirm.
         self.assertEqual(
-            [(r.kind, r.field, r.impact) for r in plan.impacts], [('project', 'scheduled_end', 'info')],
+            [(r.kind, r.field, r.impact) for r in plan.impacts],
+            [('project_run', 'scheduled_end', 'info')],
         )
         self.assertFalse(plan.needs_confirm)
 

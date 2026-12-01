@@ -398,7 +398,8 @@ class CompleteLockRowsTest(TestCase):
         model = make('model')
         link(model, make('model_run', 'MR'), 'performs')
         rows = lock_rows(model, {'scheduled_end': '2027-01-01'})
-        self.assertEqual([r.impact for r in rows], ['warning'])
+        # The date rule: extending the range is an `info` row, never a conflict.
+        self.assertEqual([r.impact for r in rows], ['info'])
 
     def test_complete_entity_conflicts_on_a_field_that_is_not_non_structural(self):
         model = make('model', 'M', complete=True)

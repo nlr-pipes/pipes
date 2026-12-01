@@ -228,7 +228,7 @@ class ImpactAnalyzerNoConflictTest(TestCase):
         self.assertEqual(plan.impacts, [])
 
 
-class ImpactAnalyzerWarningTest(TestCase):
+class ImpactAnalyzerDateTest(TestCase):
     def setUp(self):
         ensure_default_family()
         self.project = make_entity_with_version(
@@ -242,28 +242,15 @@ class ImpactAnalyzerWarningTest(TestCase):
         )
         make_rel(self.project, self.run, label='runs')
 
-    def test_shrinking_start_warns_child_before_new_start(self):
-        # Move project start to 2026-02-01 — run start (2026-01-15) is now before it
-        analyzer = ImpactAnalyzer(self.project, {'scheduled_start': '2026-02-01'}, stage='in_progress')
-        plan = analyzer.analyze()
-        self.assertEqual(len(plan.impacts), 1)
-        self.assertEqual(plan.impacts[0].impact, 'warning')
-        self.assertEqual(plan.impacts[0].entity_id, self.run.pk)
-        self.assertEqual(plan.impacts[0].field, 'scheduled_start')
-        self.assertTrue(plan.can_apply)   # warning does not block
-
-    def test_shrinking_end_warns_child_after_new_end(self):
-        # Move project end to 2026-11-01 — run end (2026-12-01) is now after it
-        analyzer = ImpactAnalyzer(self.project, {'scheduled_end': '2026-11-01'}, stage='in_progress')
-        plan = analyzer.analyze()
-        self.assertEqual(len(plan.impacts), 1)
-        self.assertEqual(plan.impacts[0].impact, 'warning')
-        self.assertEqual(plan.impacts[0].field, 'scheduled_end')
-        self.assertTrue(plan.can_apply)
-
-    def test_planning_project_gets_no_date_rows(self):
-        plan = ImpactAnalyzer(self.project, {'scheduled_end': '2026-11-01'}).analyze()
-        self.assertEqual(plan.impacts, [])
+    def test_the_policies_add_no_date_rows(self):
+        # Dates are decided by the shared date rule in the field-rules engine
+        # (pipes/family/tests/test_date_range.py), not by the update policies.
+        for stage in (None, 'planning', 'in_progress', 'complete'):
+            for changes in ({'scheduled_start': '2026-02-01'}, {'scheduled_end': '2026-11-01'}):
+                with self.subTest(stage=stage, changes=changes):
+                    plan = ImpactAnalyzer(self.project, changes, stage=stage).analyze()
+                    self.assertEqual(plan.impacts, [])
+                    self.assertTrue(plan.can_apply)
 
     def test_unrelated_edit_gets_no_date_rows(self):
         plan = ImpactAnalyzer(self.project, {'description': 'x'}, stage='in_progress').analyze()

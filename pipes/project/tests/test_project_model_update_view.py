@@ -314,14 +314,19 @@ class ProjectModelUpdateReviewTest(ModelUpdateTestBase):
         self.apply_post(review.context['proposed_json'], confirm=True)
         self.assertEqual(stored_metadata(self.model)['scheduled_end'], '2027-06-01')
 
-    def test_date_change_warns_about_a_child_model_run_outside_the_window(self):
-        model_run = make_entity(kind='model_run', meta={
-            'name': 'MR', 'scheduled_start': '2026-04-01', 'scheduled_end': '2026-09-01',
+    def test_date_change_warns_about_a_started_task_outside_the_window(self):
+        model_run = make_entity(kind='model_run', meta={'name': 'MR'})
+        dataset = make_entity(kind='dataset', meta={'name': 'DS'})
+        task = make_entity(kind='task', meta={
+            'name': 'T', 'status': 'RUNNING',
+            'scheduled_start': '2026-04-01', 'scheduled_end': '2026-09-01',
         })
         EntityRelationship.objects.create(source=self.model, target=model_run, label='performs')
+        EntityRelationship.objects.create(source=model_run, target=dataset, label='produced')
+        EntityRelationship.objects.create(source=dataset, target=task, label='used')
         review = self.review_response(scheduled_end='2026-08-01')
         impacts = review.context['plan']['impacts']
-        child = [i for i in impacts if i['entity_id'] == model_run.pk]
+        child = [i for i in impacts if i['entity_id'] == task.pk]
         self.assertEqual(len(child), 1)
         self.assertEqual(child[0]['impact'], 'warning')
         self.assertEqual(child[0]['direction'], 'downstream')

@@ -18,10 +18,13 @@ from importlib import import_module
 from typing import Any, Callable, Optional
 
 from pipes.domain.helpers.stage import (
-    COMPLETE, IN_PROGRESS, STAGE_LABELS, hierarchy_descendants, stages_for,
+    COMPLETE, IN_PROGRESS, STAGE_LABELS, hierarchy_ancestors, hierarchy_descendants, stages_for,
 )
 from pipes.domain.impact import ImpactRow
-from pipes.domain.models import Entity
+from pipes.domain.models import Entity, EntityVersion
+from pipes.family.common.date_range import (
+    DATE_FIELDS, DATE_RULE_KINDS, DATED_ANCESTOR_KINDS, DATED_DESCENDANT_KINDS, date_impacts,
+)
 
 __all__ = [
     'FieldType',
@@ -67,6 +70,8 @@ class Context:
 
     `today` is the clock (a parameter, so a rule is testable); `descendants` and
     `descendant_stages` load the hierarchy below `entity` and its stages on first use, once.
+    The date rule reads `dated_descendants` / `descendant_metadata` (the descendants that carry
+    dates and their stored metadata) and `dated_ancestors` / `ancestor_metadata` (the same above).
     """
 
     entity: Optional[Entity] = None
@@ -80,6 +85,24 @@ class Context:
     def descendant_stages(self) -> dict:
         return stages_for(self.descendants)
 
+    @cached_property
+    def dated_descendants(self) -> list:
+        return [e for e in self.descendants if e.kind in DATED_DESCENDANT_KINDS]
+
+    @cached_property
+    def descendant_metadata(self) -> dict:
+        return _current_metadata(self.dated_descendants)
+
+    @cached_property
+    def dated_ancestors(self) -> list:
+        if self.entity is None:
+            return []
+        return [e for e in hierarchy_ancestors(self.entity) if e.kind in DATED_ANCESTOR_KINDS]
+
+    @cached_property
+    def ancestor_metadata(self) -> dict:
+        return _current_metadata(self.dated_ancestors)
+
     def kind_label(self, entity: Entity) -> str:
         """Display label of `entity`'s kind, looked up once per kind for this context."""
         cache = self.__dict__.setdefault('_kind_labels', {})
@@ -89,6 +112,17 @@ class Context:
 
             cache[key] = get_kind_label(entity.family, entity.kind)
         return cache[key]
+
+
+def _current_metadata(entities: list) -> dict:
+    """Stored metadata of each entity's current version, keyed by pk, in one query."""
+    if not entities:
+        return {}
+    return dict(
+        EntityVersion.objects.filter(
+            entity_id__in=[e.pk for e in entities], is_current=True,
+        ).values_list('entity_id', 'metadata')
+    )
 
 
 def _kind_module(kind: str):
@@ -194,7 +228,8 @@ def type_rows(entity: Entity, stage: str, name: str, current: dict, ctx: Context
 def evaluate(entity: Entity, stage: Optional[str], current: dict, proposed: dict, ctx: Context) -> list:
     """`ImpactRow`s for the changes from `current` to `proposed` metadata of `entity` (ADR 0038 §3).
 
-    For each changed field a kind exception wins, else the field's type decides. An entity with
+    For each changed field a kind exception wins, else the field's type decides; the date fields
+    of a project, project run, model and task go to the shared date rule (ADR 0038 §5). An entity with
     no stage, or of a kind without field rules (team, catalog kinds), gets no rows.
     """
     module = _kind_module(entity.kind)
@@ -202,7 +237,14 @@ def evaluate(entity: Entity, stage: Optional[str], current: dict, proposed: dict
         return []
     current, proposed = _own_keys(current), _own_keys(proposed)
     rows = []
+    dates_done = False
     for name in sorted(changed_fields(current, proposed)):
+        if name in DATE_FIELDS and entity.kind in DATE_RULE_KINDS:
+            # One shared rule decides both date fields (replacing the generic Structural row).
+            if not dates_done:
+                rows.extend(date_impacts(entity, stage, current, proposed, ctx))
+                dates_done = True
+            continue
         rule = module.RULES.get(name)
         if rule is not None:
             rows.extend(rule(entity, stage, name, current, proposed, ctx))

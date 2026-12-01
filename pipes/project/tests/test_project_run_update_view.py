@@ -264,8 +264,8 @@ class ProjectRunUpdateReviewTest(RunUpdateTestBase):
         response = self.review_response(scheduled_end='2026-06-01')
         self.assertEqual(response.context['mode'], 'review')
         impacts = response.context['plan']['impacts']
-        # The model's date warning, then the run's own Structural row (In Progress: warning).
-        self.assertEqual([i['entity_id'] for i in impacts], [model.pk, self.run.pk])
+        # The date rule lists the In Progress model as a warning; the run gets no row of its own.
+        self.assertEqual([i['entity_id'] for i in impacts], [model.pk])
         self.assertEqual({i['impact'] for i in impacts}, {'warning'})
         self.assertTrue(response.context['can_apply'])
 

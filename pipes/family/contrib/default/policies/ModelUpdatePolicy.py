@@ -1,5 +1,4 @@
 from pipes.domain.impact import ImpactRow
-from pipes.family.common.date_range import range_impacts
 from pipes.family.common.policies import BaseUpdatePolicy
 
 
@@ -14,26 +13,14 @@ def _topology_names(project_run_metadata: dict) -> set:
 
 
 class ModelUpdatePolicy(BaseUpdatePolicy):
-    """While the model is In Progress: date clashes with its tasks and its project run, and a
-    rename that leaves a project run's topology naming the old model."""
-
-    def check_as_upstream(self, entity, proposed, child, child_metadata) -> list:
-        if not self.in_progress:
-            return []
-        return range_impacts(
-            entity, proposed, child, child_metadata, 'downstream',
-            current=self.current_metadata(entity),
-        )
+    """While the model is In Progress: a rename that leaves a project run's topology naming the old
+    model. Its date rows come from the shared date rule, called by the field-rules engine."""
 
     def check_as_downstream(self, entity, entity_metadata, parent, proposed) -> list:
         if not self.in_progress:
             return []
         parent_meta = parent.current_version.metadata if parent.current_version else {}
-        rows = range_impacts(
-            entity, proposed, parent, parent_meta, 'upstream', current=entity_metadata,
-        )
-        rows.extend(self._rename_rows(entity, entity_metadata, parent, parent_meta, proposed))
-        return rows
+        return self._rename_rows(entity, entity_metadata, parent, parent_meta, proposed)
 
     @staticmethod
     def _rename_rows(entity, entity_metadata, parent, parent_meta, proposed) -> list:

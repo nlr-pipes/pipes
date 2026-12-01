@@ -24,15 +24,6 @@ class BaseUpdatePolicy(FieldUpdatePolicy):
         """True while the changed entity is In Progress, the only stage the stage rules fire in."""
         return self.stage == IN_PROGRESS
 
-    def current_metadata(self, entity) -> dict:
-        """The entity's stored metadata, read once per policy instance (the analyzer calls
-        `check_as_upstream` once per descendant)."""
-        cache = self.__dict__.setdefault('_current_metadata', {})
-        if entity.pk not in cache:
-            version = entity.current_version
-            cache[entity.pk] = version.metadata if version else {}
-        return cache[entity.pk]
-
     def check_as_upstream(self, entity, proposed, child, child_metadata) -> list:
         return []
 

@@ -22,7 +22,7 @@ SEVERITY = {
 }
 # One field of each type per kind, none of them carrying a named exception.
 SAMPLE = {
-    'project': {FieldType.KEY: 'assumptions', FieldType.STRUCTURAL: 'scheduled_end',
+    'project': {FieldType.KEY: 'assumptions', FieldType.STRUCTURAL: 'scenarios',
                 FieldType.NON_STRUCTURAL: 'description'},
     'project_run': {FieldType.KEY: 'assumptions', FieldType.STRUCTURAL: 'scenarios',
                     FieldType.NON_STRUCTURAL: 'description'},
@@ -126,9 +126,9 @@ class TypeByStageTest(TestCase):
             (FieldType.KEY, PLANNING): ('assumptions', 'Key Non-structural', 'Planning'),
             (FieldType.KEY, IN_PROGRESS): ('assumptions', 'Key Non-structural', 'In Progress'),
             (FieldType.KEY, COMPLETE): ('assumptions', 'Key Non-structural', 'Complete'),
-            (FieldType.STRUCTURAL, PLANNING): ('scheduled_end', 'Structural', 'Planning'),
-            (FieldType.STRUCTURAL, IN_PROGRESS): ('scheduled_end', 'Structural', 'In Progress'),
-            (FieldType.STRUCTURAL, COMPLETE): ('scheduled_end', 'Structural', 'Complete'),
+            (FieldType.STRUCTURAL, PLANNING): ('scenarios', 'Structural', 'Planning'),
+            (FieldType.STRUCTURAL, IN_PROGRESS): ('scenarios', 'Structural', 'In Progress'),
+            (FieldType.STRUCTURAL, COMPLETE): ('scenarios', 'Structural', 'Complete'),
         }
         for (ftype, stage), (name, type_label, stage_label) in expect.items():
             rows = evaluate(entity, stage, {name: 'a'}, {name: 'b'}, ctx(entity))
@@ -178,8 +178,23 @@ class QueryCountTest(TestCase):
     def test_the_number_of_queries_does_not_grow_with_the_changed_fields(self):
         entity = make('model', 'M')
         one = self.count(entity, ['assumptions'])
-        many = self.count(entity, ['assumptions', 'modeling_team', 'scheduled_start', 'scheduled_end'])
+        many = self.count(entity, ['assumptions', 'modeling_team', 'requirements', 'expected_scenarios'])
         self.assertEqual(one, many)
+
+    def test_the_date_fields_add_no_per_field_queries(self):
+        entity = make('model', 'M')
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        def count(current, proposed):
+            with CaptureQueriesContext(connection) as queries:
+                evaluate(entity, IN_PROGRESS, current, proposed, ctx(entity))
+            return len(queries)
+
+        end = ({'scheduled_end': '2027-01-01'}, {'scheduled_end': '2026-01-01'})
+        both = ({'scheduled_start': '2026-01-01', 'scheduled_end': '2027-01-01'},
+                {'scheduled_start': '2026-06-01', 'scheduled_end': '2026-09-01'})
+        self.assertEqual(count(*end), count(*both))
 
     def test_no_row_means_no_query(self):
         entity = make('model', 'M')
