@@ -280,8 +280,10 @@ entry: {
 - `runMeta` prop: project run metadata passed from Django template; rendered as the default panel content
   via a synthetic node `{ id: '__run__', type: 'project_run', ... }`
 - ElkJS layout on `has_data=false`; Save button with unsaved-changes indicator
-- Receives `updateUrls` (`{project_run: '/project/<pk>/runs/<run_pk>/update/'}`, built with `{% url %}` in
-  `project-run-detail.html`) as the last argument of `initProjectRunPipelineViewer` and forwards it to
+- Receives `updateUrls` (`{project_run: '/project/<pk>/runs/<run_pk>/update/', model:
+  '/project/<pk>/models/__pk__/update/', model_run: '/project/<pk>/model-runs/__pk__/update/'}`, built with `{% url %}` in
+  `project-run-detail.html`; only the `project_run` and `model` entries are reachable here, because this viewer renders
+  model nodes only) as the last argument of `initProjectRunPipelineViewer` and forwards it to
   `AttributePanel`. The run metadata (`runMeta`, with `_entity_pk`) is held in viewer state; an applied update from the
   edit drawer replaces it, so the default run node and its header refresh in place
 

@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-01
 **Updated:** 2026-12-01
-**Status:** Proposed
+**Status:** Accepted
 
 ---
 
@@ -80,7 +80,7 @@ in place, because relationships are keyed by entity, not by name.
 
 `ProjectModelRunDetailView` passes `is_contributor`, `is_editor` (Editor on the project, superuser bypass) and
 `is_admin`. `project-model-run-detail.html` shows the run's metadata through the display component (ADR 0033 §3), so every
-`ModelRunSchema` field appears: the Overview holds name, version, description and notes, with sections for the
+`ModelRunSchema` field appears: the Overview holds name, description, version and notes, with sections for the
 assumptions list, the `source_code` group and the `config` and `env_deps` dictionaries, whose nested values are shown
 recursively and never truncated. The page keeps the datasets table (the `produced` relationships, each linking to
 `project_dataset_detail` while a project run is resolvable), the "Add Dataset > From Config" menu for Contributors and
@@ -110,8 +110,8 @@ with the `__pk__` placeholder for the model run's entity pk (ADR 0031 §5): `pro
 `project-run-detail.html`. The panel shows the structured view of a model run, and its Edit button opens
 `project_model_run_update` in the drawer for a user whose descriptor reports `can_edit`. After Apply the canvas, the
 panel and the node label refresh from the posted metadata (ADR 0031 §3). The descriptor API, drawer, embed pages and
-`_`-key rules are those of ADR 0031. The route needs the project pk and the model run pk only, so the same URL serves a
-model run selected in the project pipeline and in the run pipeline. The bundles under `static/bundles/` are committed
+`_`-key rules are those of ADR 0031. The route needs the project pk and the model run pk only. The project pipeline renders model run nodes; the run pipeline
+renders model nodes only, so `updateUrls.model_run` is passed there with the same value but has no node to serve. The bundles under `static/bundles/` are committed
 production builds.
 
 ### 7. Persistence

@@ -327,16 +327,24 @@ project  →(runs)→  project_run  →(requires)→  model  →(performs)→  m
 **Model Run Detail:** `GET /project/<project_pk>/models/<model_pk>/runs/<run_pk>/` also shows
 an inline datasets table (Kind/Name/Version/Format/Description) fetched via direct `produced`
 relationships (`run.outgoing_relationships.filter(label='produced')`). Header has "+ [Dataset]"
-dropdown (Contributor+, `is_contributor`) and Actions / Delete (Admin only, `is_admin`). Delete modal
-rendered only when `is_admin`. Context flags `is_contributor` and `is_admin` set by view.
+dropdown (Contributor+, `is_contributor`) and the Actions dropdown described under Model Run Detail below.
 `DatasetValidator` wraps `DatasetSchema`; `DefaultValidator` dispatches on
 `kind='dataset'` requiring `context['model_run']`; dataset entities linked via `produced`.
 
 **Model Run Detail:** `GET /project/<project_pk>/models/<model_pk>/runs/<run_pk>/` — `pipes.project.views.ProjectModelRunDetailView`,
-URL name `project_model_run_detail`. Shows all `ModelRunSchema` fields (name, version,
-description, notes, assumptions, source_code, config, env_deps). Actions dropdown with Delete.
-Run scoped via direct `performs` relationship (`model.outgoing_relationships.filter(label='performs')`),
-not `downstream()`. RBAC: Viewer (min_level=1) on project.
+URL name `project_model_run_detail`. Shows every `ModelRunSchema` field (name, description, version,
+notes, assumptions, source_code, config, env_deps) through the shared display component
+(`pipes/domain/helpers/entity_view.py`, `partials/entity-view-sections.html`; ADR 0033 §3, ADR 0034 §3), nothing
+truncated, above the datasets table. Header: Actions dropdown shown to Editor+ (`is_editor`, min_level=3 on the project)
+with **Edit [Model Run]** (linking to `project_model_run_update`, ADR 0034) and, for Admin only (`is_admin`), a
+**Danger Zone** with Delete [Model Run], which opens a centered modal rendered only when `is_admin` is true. The view
+sets `is_contributor`, `is_editor` and `is_admin`. Run scoped via direct `performs` relationship
+(`model.outgoing_relationships.filter(label='performs')`), not `downstream()`. RBAC: Viewer (min_level=1) on project.
+
+**Model Run Update:** `project_model_run_update`, `project/<project_pk>/model-runs/<model_run_pk>/update/`,
+`pipes.project.views.ProjectModelRunUpdateView` (Editor, ADR 0034): the shared entity update flow for a model run,
+returning to `project_model_run_detail` of the model that `performs` it. A model run is not created in the UI; it
+arrives through config intake.
 
 **Model Run Delete:** `POST /project/<project_pk>/models/<model_pk>/runs/<run_pk>/delete/` —
 `pipes.project.views.ProjectModelRunDeleteView`, URL name `project_model_run_delete`. Admin

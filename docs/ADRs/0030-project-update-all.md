@@ -56,8 +56,9 @@ complete on its own (code, tests, docs) before the next starts. A step adds, for
 the validator map (§2), one concrete view and URL (§4), an Update item in the Actions menu of that kind's detail page
 (§5), and tests.
 
-Enabled kinds: `project`, `project_run`, `team`, `model`. The team update page, its name rule and its create and delete
-pages are in ADR 0032; the model update page and its team-link rule are in ADR 0033.
+Enabled kinds: `project`, `project_run`, `team`, `model`, `model_run`. The team update page, its name rule and its create
+and delete pages are in ADR 0032; the model update page and its team-link rule are in ADR 0033; the model run update page
+is in ADR 0034.
 
 The catalog kinds (`catalog_model`, `catalog_dataset`) are not part of this ADR. Catalog kinds have their own edit
 surfaces (ADR 0029).
@@ -69,7 +70,7 @@ change. It lives in the domain app because it is built on `Entity` and `ImpactAn
 
 | Function | Responsibility |
 |---|---|
-| `resolve_validator(entity)` | Returns the per-kind validator from a `{kind: validator}` map inside the module (`ProjectValidator`, `ProjectRunValidator`, `ModelValidator`, `ModelRunValidator`, `DatasetValidator`, `TaskValidator`; one entry is added per rollout step). A kind with no entry keeps the schema-only check: import the family's schema module for the kind, name-match the class, skip when absent. `project`, `project_run`, `team` (`TeamValidator`) and `model` (`ModelValidator`) have entries. |
+| `resolve_validator(entity)` | Returns the per-kind validator from a `{kind: validator}` map inside the module (`ProjectValidator`, `ProjectRunValidator`, `ModelValidator`, `ModelRunValidator`, `DatasetValidator`, `TaskValidator`; one entry is added per rollout step). A kind with no entry keeps the schema-only check: import the family's schema module for the kind, name-match the class, skip when absent. `project`, `project_run`, `team` (`TeamValidator`), `model` (`ModelValidator`) and `model_run` (`ModelRunValidator`) have entries. |
 | `validate_metadata(entity, proposed)` | Returns a list of error strings; empty when valid. Runs the kind's validator, the `Entity.name` length check and, when the kind has an entry in `EXTRA_VALIDATORS`, that function. |
 | `normalise_metadata(kind, metadata)` | Applies the kind's entry in `NORMALISERS` (identity for a kind without one); `apply_update` calls it before validating and storing. |
 | `validate_new_metadata(kind, parent, proposed)` | The create-flow counterpart of `validate_metadata` (ADR 0032 §5): returns `(normalised, errors)` for a new `kind` entity under `parent`, using `VALIDATOR_MAP`, `NORMALISERS` and `EXTRA_VALIDATORS`; raises `ValueError` for a kind without a validator. |
@@ -123,7 +124,7 @@ domain-level: it names no project URL, template or breadcrumb. A subclass in the
 `template_name` (required; the base raises `ImproperlyConfigured` without it), the entity lookup, breadcrumbs, the
 cancel URL and the redirect after Apply. `entity-update.html` and its partials stay in `pipes/project/templates/`.
 Each enabled kind has a one-class-per-file subclass (`ProjectUpdateView`, `ProjectRunUpdateView`,
-`ProjectTeamUpdateView` and `ProjectModelUpdateView`; each later rollout step adds the subclass for its kind) that supplies the kind, how the
+`ProjectTeamUpdateView`, `ProjectModelUpdateView` and `ProjectModelRunUpdateView`; each later rollout step adds the subclass for its kind) that supplies the kind, how the
 entity is resolved from the URL, the page title and the redirect target after Apply. Login is required; Viewer and
 Contributor receive `PermissionDenied`, after the entity lookup, so an entity that does not exist (or does not belong
 to the URL's project) is a 404 first. The project view is `ProjectUpdateView`, URL name `project_update`, route
@@ -192,7 +193,7 @@ extends `base.html` with the project left sidebar. Labels use `kind_labels_singu
 Each kind's detail page has an Actions dropdown. It is shown to Editors and above and contains
 `Update <kind label>`, linking to that kind's update route. Delete entries stay in the Danger Zone block gated by
 `is_admin` (task delete stays Editor). On `project-overview.html` the Actions menu links to `project_update`; on `project-run-detail.html` (`is_editor`,
-Editor on the project) its "Project" section links to `project_run_update`; on `project-team-detail.html` (`is_editor`) it links to `project_team_update`; on `project-model-detail.html` (`is_editor`) it links to `project_model_update` (ADR 0033 §7).
+Editor on the project) its "Project" section links to `project_run_update`; on `project-team-detail.html` (`is_editor`) it links to `project_team_update`; on `project-model-detail.html` (`is_editor`) it links to `project_model_update` (ADR 0033 §7); on `project-model-run-detail.html` (`is_editor`) it links to `project_model_run_update` (ADR 0034 §3).
 
 ### 6. Family handling
 
@@ -208,7 +209,7 @@ inherits Default's kinds and validators, so IFAC edits get Default's impact rule
 
 `EntityUpdateBaseView` serves its flow inside an iframe of the same origin (ADR 0031 §4). `embed=1` in the query string
 or the form selects the subclass's `embed_template_name` (`entity-update-embed.html` for `ProjectUpdateView`,
-`ProjectRunUpdateView`, `ProjectTeamUpdateView` and `ProjectModelUpdateView`; a view without one answers 404), sends `X-Frame-Options: SAMEORIGIN` on every embed response
+`ProjectRunUpdateView`, `ProjectTeamUpdateView`, `ProjectModelUpdateView` and `ProjectModelRunUpdateView`; a view without one answers 404), sends `X-Frame-Options: SAMEORIGIN` on every embed response
 through `xframe_options_sameorigin` (all other responses keep `DENY`), and carries `embed=1` through review, edit, apply
 and error re-renders as a hidden input. A successful Apply renders the subclass's `done_template_name` (default
 `entity-update-done.html`), which posts an `applied` message to `window.parent`, instead of redirecting to the success
