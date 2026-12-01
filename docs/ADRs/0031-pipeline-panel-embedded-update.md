@@ -94,7 +94,7 @@ descriptors:
 - one collapsible section per remaining field renders by widget: `group` as label/value rows (a nested group is
   flattened as `Parent: Child`), `rows` as a compact table with one column per sub-field (a nested group in a cell
   becomes one `label: value` line per field, a nested rows field one `label: value, label: value` line per row, with no
-  indentation), `list` as bullets, `dict` as key/value rows with nested values formatted recursively, `json` and
+  indentation), `list` as a one-column striped table (one value per row), `dict` as key/value rows with nested values formatted recursively, `json` and
   `readonly` as the formatted value;
 - section headers show an item-count badge for collections (`rows`, `list`, and `dict`/`json`/`readonly` values that
   are objects or arrays); a `group` is one nested object, so its section (for example Owner) has no badge. Sections

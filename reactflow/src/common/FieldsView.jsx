@@ -63,9 +63,13 @@ function SectionBody({ section }) {
       return <DataTable columns={section.columns} rows={section.rows} />;
     case 'list':
       return (
-        <ul className="mb-0 ps-3" style={{ fontSize: '0.78rem', overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>
-          {section.items.map((item, i) => <li key={i}><ValueText text={item} /></li>)}
-        </ul>
+        <table className="table table-sm table-striped mb-0">
+          <tbody>
+            {section.items.map((item, i) => (
+              <tr key={i}><td style={VALUE_CELL}><ValueText text={item} /></td></tr>
+            ))}
+          </tbody>
+        </table>
       );
     default:
       return <p className="mb-0" style={{ ...VALUE_CELL, width: 'auto' }}><ValueText text={section.text} /></p>;
@@ -77,13 +81,13 @@ export default function FieldsView({ fields }) {
   return (
     <div>
       {overview.length > 0 && (
-        <div className="mb-3">
-          <div className="small text-muted text-uppercase fw-semibold mb-1" style={CAPTION_STYLE}>Overview</div>
+        <div>
+          <div className="small text-muted text-uppercase fw-semibold mb-2" style={CAPTION_STYLE}>Overview</div>
           <PairsTable rows={overview} />
         </div>
       )}
       {sections.map((section) => (
-        <details key={section.key} open={!section.collapsed} className="mb-2">
+        <details key={section.key} open={!section.collapsed} className="mt-4">
           <summary
             className="small text-muted text-uppercase fw-semibold"
             style={{ ...CAPTION_STYLE, cursor: 'pointer', userSelect: 'none' }}
@@ -93,7 +97,7 @@ export default function FieldsView({ fields }) {
               <span className="badge ms-2" style={{ background: '#626D72', color: '#fff' }}>{section.count}</span>
             )}
           </summary>
-          <div className="mt-1">
+          <div className="mt-2">
             <SectionBody section={section} />
           </div>
         </details>

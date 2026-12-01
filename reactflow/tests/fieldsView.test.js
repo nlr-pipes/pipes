@@ -147,3 +147,18 @@ test('a URL is escaped inside the link', () => {
   assert.ok(view.includes('href="https://example.com/&quot;onmouseover=alert(1)&lt;b&gt;"'));
   assert.ok(!view.includes('<b>'));
 });
+
+test('a list of plain values renders as a one-column striped table, not bullets', () => {
+  const view = renderToString(React.createElement(FieldsView, {
+    fields: [f('expected_scenarios', 'Expected scenarios', 'list', ['wecc_demand_moderate', 'wecc_demand_high'])],
+  }));
+  assert.doesNotMatch(view, /<ul|<li/);
+  assert.match(view, /<table class="table table-sm table-striped mb-0"><tbody><tr><td[^>]*>wecc_demand_moderate<\/td><\/tr><tr><td[^>]*>wecc_demand_high<\/td><\/tr><\/tbody><\/table>/);
+});
+
+test('sections have extra space above them', () => {
+  const view = renderToString(React.createElement(FieldsView, {
+    fields: [f('expected_scenarios', 'Expected scenarios', 'list', ['a'])],
+  }));
+  assert.match(view, /<details[^>]*class="mt-4"/);
+});
