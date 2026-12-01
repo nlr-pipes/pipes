@@ -109,23 +109,25 @@ class ImpactAnalyzer:
         changed_policy = orchestrator.get_policy_for_kind(self.entity.kind)
         changed_policy.stage = stage
 
-        for child in downstream(self.entity).select_related():
-            child_meta = child.current_version.metadata if child.current_version else {}
-            rows.extend(
-                changed_policy.check_as_upstream(self.entity, self.merged, child, child_meta)
+        # The two loops run only for a policy that overrides the check (the base ones do nothing),
+        # and the metadata they need is loaded for all entities at once, never per entity.
+        if self._overrides(changed_policy, 'check_as_upstream'):
+            children = list(
+                downstream(self.entity).prefetch_related(self._current_version_prefetch())
             )
-
-        for parent in upstream(self.entity).select_related():
-            entity_policy = orchestrator.get_policy_for_kind(self.entity.kind)
-            entity_policy.stage = stage
-            rows.extend(
-                entity_policy.check_as_downstream(
-                    self.entity,
-                    self.entity.current_version.metadata if self.entity.current_version else {},
-                    parent,
-                    self.merged
+            for child in children:
+                child_meta = child.current_versions[0].metadata if child.current_versions else {}
+                rows.extend(
+                    changed_policy.check_as_upstream(self.entity, self.merged, child, child_meta)
                 )
-            )
+
+        if self._overrides(changed_policy, 'check_as_downstream'):
+            current = self.entity.current_version
+            entity_meta = current.metadata if current else {}
+            for parent in upstream(self.entity).select_related():
+                rows.extend(
+                    changed_policy.check_as_downstream(self.entity, entity_meta, parent, self.merged)
+                )
 
         for row in rows:
             check_impact_level(row.impact)
@@ -135,6 +137,24 @@ class ImpactAnalyzer:
             change_summary=self._build_change_summary(),
             impacts=rows,
             can_apply=can_apply,
+        )
+
+    @staticmethod
+    def _overrides(policy, method: str) -> bool:
+        """True when `policy` defines `method` itself (the base policies' versions return nothing)."""
+        from pipes.family.common.policies import BaseUpdatePolicy
+        cls = type(policy)
+        return getattr(cls, method) not in (
+            getattr(FieldUpdatePolicy, method), getattr(BaseUpdatePolicy, method),
+        )
+
+    @staticmethod
+    def _current_version_prefetch():
+        from django.db.models import Prefetch
+        from pipes.domain.models import EntityVersion
+        return Prefetch(
+            'versions', queryset=EntityVersion.objects.filter(is_current=True),
+            to_attr='current_versions',
         )
 
     def _build_change_summary(self) -> list[dict]:

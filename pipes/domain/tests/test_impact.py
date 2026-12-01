@@ -318,3 +318,73 @@ class AnalyzerStageTest(TestCase):
         with mock.patch('pipes.domain.helpers.stage.entity_stage') as derive:
             ImpactAnalyzer(self.entity, {'description': 'x'}, stage='in_progress').analyze()
         derive.assert_not_called()
+
+
+class ImpactQueryCountTest(TestCase):
+    """The review's query count does not grow with the number of descendants (ADR 0038 §7)."""
+
+    def setUp(self):
+        ensure_default_family()
+
+    def _project_with_runs(self, count):
+        project = make_entity_with_version(
+            kind='project', name=f'P{count}',
+            metadata={'name': f'P{count}', 'scheduled_start': '2026-01-01', 'scheduled_end': '2027-01-01'},
+        )
+        for i in range(count):
+            run = make_entity_with_version(
+                kind='project_run', name=f'R{count}-{i}',
+                metadata={'name': f'R{count}-{i}', 'scheduled_start': '2026-02-01',
+                          'scheduled_end': '2026-12-01'},
+            )
+            make_rel(project, run, label='runs')
+            model = make_entity_with_version(kind='model', name=f'M{count}-{i}')
+            make_rel(run, model, label='requires')
+        return project
+
+    def _count(self, entity, proposed, **kwargs):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from pipes.domain.helpers.entity_update import plan_update
+        with CaptureQueriesContext(connection) as queries:
+            plan_update(entity, proposed, **kwargs)
+        return len(queries)
+
+    def test_a_project_plan_issues_the_same_queries_for_1_and_10_descendants(self):
+        small, large = self._project_with_runs(1), self._project_with_runs(10)
+        for proposed in ({'description': 'x'}, {'scheduled_end': '2026-06-01'}):
+            with self.subTest(proposed=proposed):
+                self.assertEqual(self._count(small, proposed), self._count(large, proposed))
+
+    def test_the_analyzer_skips_the_loops_of_a_policy_that_overrides_nothing(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        small, large = self._project_with_runs(1), self._project_with_runs(10)
+        counts = []
+        for project in (small, large):
+            with CaptureQueriesContext(connection) as queries:
+                ImpactAnalyzer(project, {'description': 'x'}, stage='planning').analyze()
+            counts.append(len(queries))
+        self.assertEqual(counts[0], counts[1])
+
+    def _team_with_models(self, count):
+        team = make_entity_with_version(kind='team', name=f'T{count}', metadata={'name': f'T{count}', 'members': []})
+        for i in range(count):
+            model = make_entity_with_version(
+                kind='model', name=f'TM{count}-{i}',
+                metadata={'name': f'TM{count}-{i}', 'modeling_team': f'T{count}'},
+            )
+            make_rel(team, model, label='affiliated')
+        return team
+
+    def test_a_team_rename_issues_the_same_queries_for_1_and_10_affiliated_models(self):
+        small, large = self._team_with_models(1), self._team_with_models(10)
+        self.assertEqual(
+            self._count(small, {'name': 'Renamed1'}), self._count(large, {'name': 'Renamed10'}),
+        )
+
+    def test_a_team_rename_still_warns_once_per_affiliated_model(self):
+        team = self._team_with_models(10)
+        from pipes.domain.helpers.entity_update import plan_update
+        plan = plan_update(team, {'name': 'Renamed'})
+        self.assertEqual(len(plan.impacts), 10)
