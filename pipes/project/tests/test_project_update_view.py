@@ -166,6 +166,11 @@ class ProjectUpdateViewTest(TestCase):
             meta={'name': 'R', 'scheduled_start': '2026-02-01', 'scheduled_end': '2026-12-01'},
         )
         EntityRelationship.objects.create(source=self.project, target=run, label='runs')
+        # The project is In Progress once a model of a run has a model run; date rules fire only then.
+        model = make_entity(kind='model', meta={'name': 'M'})
+        model_run = make_entity(kind='model_run', meta={'name': 'MR'})
+        EntityRelationship.objects.create(source=run, target=model, label='requires')
+        EntityRelationship.objects.create(source=model, target=model_run, label='performs')
         response = self.review_response(scheduled_end='2026-06-01')
         self.assertEqual(response.context['mode'], 'review')
         impacts = response.context['plan']['impacts']

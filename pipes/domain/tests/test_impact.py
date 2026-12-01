@@ -169,7 +169,7 @@ class ImpactAnalyzerWarningTest(TestCase):
 
     def test_shrinking_start_warns_child_before_new_start(self):
         # Move project start to 2026-02-01 — run start (2026-01-15) is now before it
-        analyzer = ImpactAnalyzer(self.project, {'scheduled_start': '2026-02-01'})
+        analyzer = ImpactAnalyzer(self.project, {'scheduled_start': '2026-02-01'}, stage='in_progress')
         plan = analyzer.analyze()
         self.assertEqual(len(plan.impacts), 1)
         self.assertEqual(plan.impacts[0].impact, 'warning')
@@ -179,12 +179,20 @@ class ImpactAnalyzerWarningTest(TestCase):
 
     def test_shrinking_end_warns_child_after_new_end(self):
         # Move project end to 2026-11-01 — run end (2026-12-01) is now after it
-        analyzer = ImpactAnalyzer(self.project, {'scheduled_end': '2026-11-01'})
+        analyzer = ImpactAnalyzer(self.project, {'scheduled_end': '2026-11-01'}, stage='in_progress')
         plan = analyzer.analyze()
         self.assertEqual(len(plan.impacts), 1)
         self.assertEqual(plan.impacts[0].impact, 'warning')
         self.assertEqual(plan.impacts[0].field, 'scheduled_end')
         self.assertTrue(plan.can_apply)
+
+    def test_planning_project_gets_no_date_rows(self):
+        plan = ImpactAnalyzer(self.project, {'scheduled_end': '2026-11-01'}).analyze()
+        self.assertEqual(plan.impacts, [])
+
+    def test_unrelated_edit_gets_no_date_rows(self):
+        plan = ImpactAnalyzer(self.project, {'description': 'x'}, stage='in_progress').analyze()
+        self.assertEqual(plan.impacts, [])
 
 
 class AnalyzerStageTest(TestCase):

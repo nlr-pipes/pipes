@@ -290,6 +290,9 @@ class ProjectModelUpdateReviewTest(ModelUpdateTestBase):
         self.assertEqual(stored_metadata(self.model), self.meta)
 
     def test_date_change_warns_about_the_parent_run_window_and_still_applies(self):
+        # Date rules fire only while the model is In Progress (it has a model run).
+        model_run = make_entity(kind='model_run', meta={'name': 'MR'})
+        EntityRelationship.objects.create(source=self.model, target=model_run, label='performs')
         review = self.review_response(scheduled_end='2027-06-01')
         self.assertEqual(review.context['mode'], 'review')
         impacts = review.context['plan']['impacts']

@@ -258,6 +258,9 @@ class ProjectRunUpdateReviewTest(RunUpdateTestBase):
             meta={'name': 'M', 'scheduled_start': '2026-03-01', 'scheduled_end': '2026-11-01'},
         )
         EntityRelationship.objects.create(source=self.run, target=model, label='requires')
+        # The run is In Progress once a model has a model run; date rules fire only then.
+        model_run = make_entity(kind='model_run', meta={'name': 'MR'})
+        EntityRelationship.objects.create(source=model, target=model_run, label='performs')
         response = self.review_response(scheduled_end='2026-06-01')
         self.assertEqual(response.context['mode'], 'review')
         impacts = response.context['plan']['impacts']

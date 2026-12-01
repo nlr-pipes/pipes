@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 
-from pipes.domain.impact import ImpactPlan
+from pipes.domain.impact import ImpactPlan, ImpactRow
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
 from django.contrib.contenttypes.models import ContentType
 
@@ -332,11 +332,25 @@ class PlanUpdateTest(TestCase):
             meta={'name': 'R', 'scheduled_start': '2026-02-01', 'scheduled_end': '2026-12-01'},
         )
         EntityRelationship.objects.create(source=self.project, target=run, label='runs')
+        model = make_entity(kind='model', meta={'name': 'M'})
+        model_run = make_entity(kind='model_run', meta={'name': 'MR'})
+        EntityRelationship.objects.create(source=run, target=model, label='requires')
+        EntityRelationship.objects.create(source=model, target=model_run, label='performs')
+        # In Progress (a model run exists below the project): the date rule fires.
         plan = plan_update(self.project, valid_project_meta(scheduled_end='2026-06-01'))
         self.assertEqual(len(plan.impacts), 1)
         self.assertEqual(plan.impacts[0].kind, 'project_run')
         self.assertEqual(plan.impacts[0].impact, 'warning')
         self.assertTrue(plan.can_apply)
+
+    def test_plan_update_planning_project_gets_no_date_rows(self):
+        run = make_entity(
+            kind='project_run',
+            meta={'name': 'R', 'scheduled_start': '2026-02-01', 'scheduled_end': '2026-12-01'},
+        )
+        EntityRelationship.objects.create(source=self.project, target=run, label='runs')
+        plan = plan_update(self.project, valid_project_meta(scheduled_end='2026-06-01'))
+        self.assertEqual(plan.impacts, [])
 
 
 class ApplyUpdateTest(TestCase):
@@ -869,6 +883,20 @@ class CompleteLockPlanTest(TestCase):
         self.assertTrue(plan.can_apply)
 
     def test_lock_row_keeps_policy_warnings_and_marks_unappliable(self):
+        # A Complete entity gets no date warnings from the policies (they fire only In Progress),
+        # so a warning row from the analyzer is supplied directly to show the lock keeps it.
+        project = self._complete(make_project())
+        warning = ImpactRow(
+            entity_id=1, entity_name='R', kind='project_run', direction='downstream',
+            field='scheduled_end', current_value='2026-12-01', impact='warning', message='w',
+        )
+        with mock.patch.object(entity_update, 'ImpactAnalyzer') as analyzer:
+            analyzer.return_value.analyze.return_value = ImpactPlan(project, impacts=[warning])
+            plan = plan_update(project, valid_project_meta(scheduled_end='2026-06-01'))
+        self.assertEqual({r.impact for r in plan.impacts}, {'warning', 'conflict'})
+        self.assertFalse(plan.can_apply)
+
+    def test_complete_entity_gets_no_policy_date_rows(self):
         project = self._complete(make_project())
         run = make_entity(
             kind='project_run',
@@ -876,8 +904,7 @@ class CompleteLockPlanTest(TestCase):
         )
         EntityRelationship.objects.create(source=project, target=run, label='runs')
         plan = plan_update(project, valid_project_meta(scheduled_end='2026-06-01'))
-        self.assertEqual({r.impact for r in plan.impacts}, {'warning', 'conflict'})
-        self.assertFalse(plan.can_apply)
+        self.assertEqual({r.impact for r in plan.impacts}, {'conflict'})
 
     def test_a_policy_conflict_is_not_overwritten_by_the_lock(self):
         project = make_project()

@@ -28,6 +28,14 @@ def bind_editor(user, entity):
     )
 
 
+def add_model_run_below(run):
+    """A model with a model run under `run`, so the run (and its project) are In Progress."""
+    model = make_entity(kind='model', name='ProgM', metadata={'name': 'ProgM'})
+    model_run = make_entity(kind='model_run', name='ProgMR', metadata={'name': 'ProgMR'})
+    EntityRelationship.objects.create(source=run, target=model, label='requires')
+    EntityRelationship.objects.create(source=model, target=model_run, label='performs')
+
+
 def ensure_default_family():
     Family.objects.get_or_create(
         name='default',
@@ -91,6 +99,7 @@ class ImpactAnalyzeAPITest(TestCase):
             metadata={'name': 'Run', 'scheduled_start': '2026-03-01', 'scheduled_end': '2026-12-01'},
         )
         EntityRelationship.objects.create(source=self.project, target=run, label='runs')
+        add_model_run_below(run)  # In Progress: date rules fire only then
         resp = self.client.post(
             reverse('api_pipeline_impact', args=[self.project.pk]),
             data=json.dumps({'proposed_changes': {'scheduled_end': '2026-11-01'}}),
@@ -122,6 +131,7 @@ class ImpactAnalyzeAPITest(TestCase):
             metadata={'name': 'IRun', 'scheduled_start': '2026-03-01', 'scheduled_end': '2026-12-01'},
         )
         EntityRelationship.objects.create(source=project, target=run, label='runs')
+        add_model_run_below(run)  # In Progress: date rules fire only then
         bind_editor(self.user, project)
         resp = self.client.post(
             reverse('api_pipeline_impact', args=[project.pk]),
@@ -401,6 +411,9 @@ class RunNodeEditMatchesFormTest(TestCase):
             metadata={'name': 'M', 'scheduled_start': '2026-03-01', 'scheduled_end': '2026-11-01'},
         )
         EntityRelationship.objects.create(source=self.run, target=self.model, label='requires')
+        # In Progress (the model has a model run): date rules fire only then.
+        model_run = make_entity(kind='model_run', name='MR', metadata={'name': 'MR'})
+        EntityRelationship.objects.create(source=self.model, target=model_run, label='performs')
         self.editor = User.objects.create_user(username='pe2', password='pass', email='pe2@x.com')
         bind_role(self.editor, self.project, 'Editor', 3)  # bound on the project only
         self.client.login(username='pe2', password='pass')

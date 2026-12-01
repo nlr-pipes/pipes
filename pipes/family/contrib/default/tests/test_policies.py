@@ -29,6 +29,7 @@ class ModelUpdatePolicyTest(TestCase):
 
     def test_check_as_upstream_warns_when_shrinking_end(self):
         policy = ModelUpdatePolicy()
+        policy.stage = 'in_progress'
         proposed = {'scheduled_start': '2026-01-01', 'scheduled_end': '2026-11-01'}
         child_meta = {'scheduled_start': '2026-03-01', 'scheduled_end': '2026-12-01'}
         rows = policy.check_as_upstream(self.model, proposed, self.model_run, child_meta)
@@ -38,6 +39,7 @@ class ModelUpdatePolicyTest(TestCase):
 
     def test_check_as_upstream_no_warning_when_expanding(self):
         policy = ModelUpdatePolicy()
+        policy.stage = 'in_progress'
         proposed = {'scheduled_start': '2026-01-01', 'scheduled_end': '2028-01-01'}
         child_meta = {'scheduled_start': '2026-03-01', 'scheduled_end': '2026-12-01'}
         rows = policy.check_as_upstream(self.model, proposed, self.model_run, child_meta)
