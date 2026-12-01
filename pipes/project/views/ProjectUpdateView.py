@@ -7,6 +7,7 @@ from pipes.domain.views.EntityUpdateBaseView import EntityUpdateBaseView
 class ProjectUpdateView(EntityUpdateBaseView):
     kind = 'project'
     template_name = 'entity-update.html'
+    embed_template_name = 'entity-update-embed.html'
 
     def get_success_url(self, entity):
         return reverse('project_overview', args=[entity.pk])

@@ -6,6 +6,7 @@ from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from pipes.domain.helpers.entity_form import (
     build_entity_form_fields,
@@ -46,10 +47,18 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
     Subclasses set ``kind`` and ``template_name`` and override ``get_entity``,
     ``get_success_url``, ``get_cancel_url`` and ``get_breadcrumbs`` to fit their
     URL scheme and layout.
+
+    A subclass that sets ``embed_template_name`` also serves the flow inside an
+    iframe (``?embed=1`` on GET, ``embed=1`` in every POST): chrome-free pages,
+    framable by this origin only, and a done page instead of the success
+    redirect (see ADR 0031).
     """
 
     kind: str = ''
     template_name: str | None = None
+    embed_template_name: str | None = None
+    done_template_name = 'entity-update-done.html'
+    embed = False
 
     def get_entity(self, request, **kwargs) -> Entity:
         return get_object_or_404(Entity, pk=kwargs['pk'])
@@ -70,6 +79,21 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
     # -- request handling --------------------------------------------------
 
     def dispatch(self, request, *args, **kwargs):
+        self.embed = request.GET.get('embed') == '1' or request.POST.get('embed') == '1'
+        response = self.dispatch_update(request, *args, **kwargs)
+        if self.embed:
+            # Same-origin framing for every embed response, redirects included.
+            response = xframe_options_sameorigin(lambda _request: response)(request)
+        return response
+
+    def get_template_name(self) -> str:
+        if not self.embed:
+            return self.template_name
+        if not self.embed_template_name:
+            raise Http404
+        return self.embed_template_name
+
+    def dispatch_update(self, request, *args, **kwargs):
         if not self.template_name:
             raise ImproperlyConfigured(
                 f'{type(self).__name__} must set template_name.'
@@ -85,6 +109,7 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
         if not user_can_update(request.user, self.entity, min_level=EDITOR_LEVEL):
             raise PermissionDenied
         self.label = get_kind_label(self.entity.family, self.entity.kind)
+        self.get_template_name()  # 404 now when embed is asked of a view that has none
         return super().dispatch(request, *args, **kwargs)
 
     def get(self, request, *args, **kwargs):
@@ -97,7 +122,7 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
                 f'This {self.label.lower()} changed since you opened it. Reload and try again.',
                 extra_tags='danger',
             )
-            return redirect(request.path)
+            return redirect(request.path + '?embed=1' if self.embed else request.path)
 
         action = request.POST.get('action')
         if action == 'review':
@@ -140,6 +165,11 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             )
         result = apply_update(self.entity, proposed, request.user)
         if result.ok:
+            if self.embed:
+                return render(request, self.done_template_name, {
+                    'entity_pk': self.entity.pk,
+                    'metadata': self.current_metadata(),
+                })
             name = proposed.get('name') or self.entity.name
             messages.success(request, f'{self.label} "{name}" updated.')
             return redirect(self.get_success_url(self.entity))
@@ -163,6 +193,7 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             'entity': self.entity,
             'sidebar_entity': self.get_sidebar_entity(self.entity),
             'kind': self.kind,
+            'embed': self.embed,
             'label': self.label,
             'mode': mode,
             'errors': errors or [],
@@ -175,7 +206,7 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
         context = self.base_context('edit', errors)
         context['fields'] = build_entity_form_fields(metadata, self.schema_class)
         context['base_json'] = json.dumps(metadata)
-        return render(request, self.template_name, context)
+        return render(request, self.get_template_name(), context)
 
     def render_review(self, request, proposed, plan):
         context = self.base_context('review')
@@ -184,4 +215,4 @@ class EntityUpdateBaseView(LoginRequiredMixin, View):
             can_apply=plan.can_apply,
             proposed_json=json.dumps(proposed),
         )
-        return render(request, self.template_name, context)
+        return render(request, self.get_template_name(), context)

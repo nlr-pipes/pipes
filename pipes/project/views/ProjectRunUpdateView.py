@@ -10,6 +10,7 @@ from pipes.family.utils import get_kind_label
 class ProjectRunUpdateView(EntityUpdateBaseView):
     kind = 'project_run'
     template_name = 'entity-update.html'
+    embed_template_name = 'entity-update-embed.html'
 
     def get_entity(self, request, **kwargs):
         self.project = get_object_or_404(Entity, pk=kwargs['project_pk'], kind='project')
