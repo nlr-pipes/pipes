@@ -5,6 +5,7 @@ from django.test import SimpleTestCase
 from pydantic import BaseModel
 
 from pipes.family.contrib.default.schemas.project import ProjectSchema
+from pipes.family.contrib.default.schemas.project_run import ProjectRunSchema
 from pipes.domain.helpers.entity_form import (
     ROW_INDEX_PLACEHOLDER,
     build_entity_form_fields,
@@ -114,7 +115,7 @@ class EntityFormBuildTests(SimpleTestCase):
         fields = build_entity_form_fields(meta, Local)
         self.assertEqual(
             [f.widget for f in fields],
-            ['number', 'number', 'checkbox', 'readonly', 'readonly'],
+            ['number', 'number', 'checkbox', 'list', 'dict'],
         )
         post = post_from_fields(fields)
         self.assertEqual(read_entity_form_submission(meta, Local, post), meta)
@@ -125,6 +126,19 @@ class EntityFormBuildTests(SimpleTestCase):
         self.assertIs(result['flag'], False)
         self.assertEqual(result['tags'], ['a'])
         self.assertEqual(result['extra'], {'k': 'v'})
+
+    def test_unsupported_shapes_stay_readonly(self):
+        class Local(BaseModel):
+            pairs: list[tuple[str, str]] = []
+            mixed: list[str | int] = []
+            ids: set[str] = set()
+
+        meta = {'pairs': [], 'mixed': ['a', 1], 'ids': []}
+        fields = build_entity_form_fields(meta, Local)
+        self.assertEqual([f.widget for f in fields], ['readonly', 'readonly', 'readonly'])
+        self.assertEqual(
+            read_entity_form_submission(meta, Local, post_from_fields(fields)), meta
+        )
 
 
 class EntityFormReadTests(SimpleTestCase):
@@ -339,3 +353,243 @@ class EntityFormJsonValueTests(SimpleTestCase):
         post = {'requirements.0.name': '', 'requirements.0.value': '[1]'}
         result = read_entity_form_submission(meta, ProjectSchema, post)
         self.assertEqual(len(result['requirements']), 1)
+
+
+def run_meta():
+    return {
+        'name': 'Run 1',
+        'description': 'First run',
+        'assumptions': ['  leading and trailing  ', 'second'],
+        'requirements': {'load_growth': 0.02, 'years': [2025, 2030]},
+        'scenarios': [],
+        'scheduled_start': '2026-01-01T00:00:00',
+        'scheduled_end': '2026-12-31T00:00:00',
+        'topology': [
+            {
+                'from_model': 'A',
+                'to_model': 'B',
+                'handoffs': [
+                    {'description': 'h1', 'scheduled_start': '', 'scheduled_end': '2026-06-01', 'notes': 'n1'},
+                    {'description': 'h2', 'scheduled_start': '2026-02-01', 'scheduled_end': '2026-07-01', 'notes': ''},
+                ],
+            },
+            {'from_model': 'B', 'to_model': 'C', 'handoffs': []},
+        ],
+        'unknown_extra': {'keep': ['me']},
+    }
+
+
+class LocalLists(BaseModel):
+    tags: list[str] = []
+    ids: list[int] = []
+    weights: list[float] | None = None
+    extra: dict = {}
+    opt_extra: dict[str, int] | None = None
+
+
+class EntityFormListWidgetTests(SimpleTestCase):
+    def build(self, meta, schema=LocalLists):
+        return by_name(build_entity_form_fields(meta, schema))
+
+    def read(self, meta, **posted):
+        post = post_from_fields(build_entity_form_fields(meta, LocalLists))
+        post.update(posted)
+        return read_entity_form_submission(meta, LocalLists, post)
+
+    def test_widgets_and_display(self):
+        meta = {'tags': ['a', 'b'], 'ids': [1, 2], 'weights': [1.5], 'extra': {'k': 'v'}}
+        fields = self.build(meta)
+        self.assertEqual(fields['tags'].widget, 'list')
+        self.assertEqual(fields['tags'].display, 'a\nb')
+        self.assertEqual(fields['ids'].widget, 'list')
+        self.assertEqual(fields['ids'].display, '1\n2')
+        self.assertEqual(fields['weights'].widget, 'list')
+        self.assertEqual(fields['weights'].display, '1.5')
+        self.assertEqual(fields['extra'].widget, 'dict')
+        self.assertEqual(fields['extra'].display, '{"k": "v"}')
+        self.assertEqual(fields['opt_extra'].widget, 'dict')
+        self.assertEqual(fields['opt_extra'].display, '')
+        self.assertEqual(self.build({'tags': []})['tags'].display, '')
+        self.assertEqual(self.build({'tags': None})['tags'].display, '')
+
+    def test_untouched_round_trip_is_identity(self):
+        for meta in (
+            {},
+            {'tags': [], 'ids': [], 'weights': None, 'extra': {}, 'opt_extra': None},
+            {'tags': [' a ', 'b', ''], 'ids': [3], 'weights': [1, 2.5], 'extra': {'x': [1, {'y': None}]}},
+            {'tags': ['é'], 'extra': {'é': 'ü'}, 'opt_extra': {'a': 1}},
+        ):
+            original = copy.deepcopy(meta)
+            result = self.read(meta)
+            self.assertEqual(result, original)
+            self.assertEqual(list(result), list(original))
+
+    def test_crlf_in_unedited_text_counts_as_untouched(self):
+        meta = {'tags': [' a ', 'b']}
+        self.assertEqual(self.read(meta, tags=' a \r\nb'), meta)
+
+    def test_edited_text_adds_and_removes_lines(self):
+        meta = {'tags': [' a ', 'b']}
+        self.assertEqual(self.read(meta, tags='a\r\nb\n\n  c  \n')['tags'], ['a', 'b', 'c'])
+        self.assertEqual(self.read(meta, tags='b')['tags'], ['b'])
+
+    def test_blank_handling(self):
+        self.assertEqual(self.read({'tags': ['a']}, tags='')['tags'], [])
+        self.assertEqual(self.read({'tags': ['a']}, tags='  \n \n')['tags'], [])
+        self.assertEqual(self.read({'tags': []}, tags='')['tags'], [])
+        self.assertNotIn('tags', self.read({}, tags=''))
+        self.assertIsNone(self.read({'tags': None}, tags='')['tags'])
+        self.assertEqual(self.read({}, tags='x')['tags'], ['x'])
+        self.assertEqual(self.read({'tags': None}, tags='x')['tags'], ['x'])
+
+    def test_numeric_items_are_coerced_and_bad_ones_stay_raw(self):
+        meta = {'ids': [1], 'weights': [1.5]}
+        result = self.read(meta, ids='4\n5\nabc\n6.5', weights='2\n0.5\nnan\nx')
+        self.assertEqual(result['ids'], [4, 5, 'abc', '6.5'])
+        self.assertEqual(result['weights'], [2.0, 0.5, 'nan', 'x'])
+        self.assertIs(type(result['ids'][0]), int)
+        self.assertIs(type(result['weights'][0]), float)
+
+    def test_string_items_stay_strings(self):
+        self.assertEqual(self.read({'tags': ['a']}, tags='1\n2')['tags'], ['1', '2'])
+
+    def test_stored_value_of_the_wrong_shape_is_readonly(self):
+        for meta in (
+            {'tags': 'not a list'},
+            {'tags': ['a\nb']},
+            {'tags': ['a\rb']},
+            {'tags': [1, 2]},
+            {'tags': [{'a': 1}]},
+            {'tags': [['a']]},
+            {'ids': ['x']},
+            {'ids': [True]},
+            {'ids': [1.5]},
+            {'weights': [None]},
+        ):
+            key = next(iter(meta))
+            self.assertEqual(self.build(meta)[key].widget, 'readonly', meta)
+            self.assertEqual(self.read(meta, **{key: 'changed'}), meta, meta)
+
+    def test_item_text_is_escaped_in_the_rendered_textarea(self):
+        from django.template.loader import render_to_string
+
+        fields = self.build({'tags': ['<b>"x"</b>']})
+        html = render_to_string('partials/entity-form-field.html', {'f': fields['tags']})
+        self.assertIn('<textarea', html)
+        self.assertIn('&lt;b&gt;&quot;x&quot;&lt;/b&gt;', html)
+        self.assertNotIn('<b>', html)
+
+
+class EntityFormDictWidgetTests(SimpleTestCase):
+    def read(self, meta, **posted):
+        post = post_from_fields(build_entity_form_fields(meta, LocalLists))
+        post.update(posted)
+        return read_entity_form_submission(meta, LocalLists, post)
+
+    def test_empty_dict_displays_braces(self):
+        fields = by_name(build_entity_form_fields({'extra': {}}, LocalLists))
+        self.assertEqual(fields['extra'].display, '{}')
+
+    def test_surrounding_whitespace_counts_as_untouched(self):
+        meta = {'extra': {'a': [1, 2]}}
+        self.assertEqual(self.read(meta, extra='  {"a": [1, 2]}\n'), meta)
+
+    def test_edited_valid_json_object_replaces_the_dict(self):
+        meta = {'extra': {'a': 1}}
+        self.assertEqual(self.read(meta, extra='{"b": {"c": [1]}}')['extra'], {'b': {'c': [1]}})
+        self.assertEqual(self.read({}, extra='{"b": 1}')['extra'], {'b': 1})
+        self.assertEqual(self.read({'opt_extra': None}, opt_extra='{"b": 1}')['opt_extra'], {'b': 1})
+
+    def test_invalid_or_non_object_json_stays_the_raw_string(self):
+        meta = {'extra': {'a': 1}}
+        for text in ('{"a": ', 'not json', '[1, 2]', '5', '"s"', 'null', 'true'):
+            self.assertEqual(self.read(meta, extra=text)['extra'], text, text)
+
+    def test_hostile_json_does_not_crash(self):
+        meta = {'extra': {'a': 1}}
+        for text in ('{"a": NaN}', '{"a": Infinity}', '{"a": 1e999}', '{"a": -Infinity}',
+                     '[' * 100000, '{"a":' * 100000, '{"a": ' + '9' * 5000 + '}'):
+            self.assertEqual(self.read(meta, extra=text)['extra'], text, text[:20])
+
+    def test_a_raw_string_left_by_a_failed_edit_survives_an_untouched_submit(self):
+        meta = {'extra': '{"a": '}
+        fields = by_name(build_entity_form_fields(meta, LocalLists))
+        self.assertEqual(fields['extra'].widget, 'dict')
+        self.assertEqual(fields['extra'].display, '{"a": ')
+        self.assertEqual(self.read(meta), meta)
+
+    def test_blank_handling(self):
+        self.assertEqual(self.read({'extra': {'a': 1}}, extra='')['extra'], {})
+        self.assertNotIn('extra', self.read({}, extra=''))
+        self.assertIsNone(self.read({'extra': None}, extra='')['extra'])
+        self.assertEqual(self.read({'extra': {}}, extra='')['extra'], {})
+
+
+class EntityFormProjectRunTests(SimpleTestCase):
+    def test_widgets_for_project_run_schema(self):
+        fields = by_name(build_entity_form_fields(run_meta(), ProjectRunSchema))
+        self.assertEqual(fields['name'].widget, 'text')
+        self.assertEqual(fields['description'].widget, 'textarea')
+        self.assertEqual(fields['assumptions'].widget, 'list')
+        self.assertEqual(fields['scenarios'].widget, 'list')
+        self.assertEqual(fields['requirements'].widget, 'dict')
+        self.assertEqual(fields['requirements'].display, '{"load_growth": 0.02, "years": [2025, 2030]}')
+        self.assertEqual(fields['scheduled_start'].widget, 'date')
+        self.assertEqual(fields['scheduled_start'].display, '2026-01-01')
+        self.assertEqual(fields['topology'].widget, 'rows')
+        self.assertEqual(len(fields['topology'].rows), 2)
+        first = by_name(fields['topology'].rows[0])
+        self.assertEqual(first['from_model'].widget, 'text')
+        self.assertEqual(first['handoffs'].widget, 'rows')
+        self.assertEqual(len(first['handoffs'].rows), 2)
+        self.assertEqual(first['handoffs'].rows[0][0].post_name, 'topology.0.handoffs.0.description')
+        self.assertEqual(
+            first['handoffs'].children[0].post_name,
+            f'topology.0.handoffs.{ROW_INDEX_PLACEHOLDER}.description',
+        )
+        # the blank template row of topology nests a blank handoffs template
+        template = by_name(fields['topology'].children)
+        self.assertEqual(template['handoffs'].widget, 'rows')
+
+    def test_untouched_round_trip_is_identity(self):
+        meta = run_meta()
+        original = copy.deepcopy(meta)
+        post = post_from_fields(build_entity_form_fields(meta, ProjectRunSchema))
+        result = read_entity_form_submission(meta, ProjectRunSchema, post)
+        self.assertEqual(result, original)
+        self.assertEqual(result['assumptions'], ['  leading and trailing  ', 'second'])
+        self.assertEqual(result['scenarios'], [])
+        self.assertEqual(result['requirements'], {'load_growth': 0.02, 'years': [2025, 2030]})
+        self.assertEqual(result['unknown_extra'], {'keep': ['me']})
+
+    def test_round_trip_through_query_dict(self):
+        meta = run_meta()
+        post = QueryDict(mutable=True)
+        post.update(post_from_fields(build_entity_form_fields(meta, ProjectRunSchema)))
+        self.assertEqual(read_entity_form_submission(meta, ProjectRunSchema, post), meta)
+
+    def test_editing_run_fields(self):
+        meta = run_meta()
+        post = post_from_fields(build_entity_form_fields(meta, ProjectRunSchema))
+        post['assumptions'] = 'only one'
+        post['scenarios'] = 's1\r\ns2'
+        post['requirements'] = '{"a": 1}'
+        post['topology.0.handoffs.1.notes'] = 'edited'
+        result = read_entity_form_submission(meta, ProjectRunSchema, post)
+        self.assertEqual(result['assumptions'], ['only one'])
+        self.assertEqual(result['scenarios'], ['s1', 's2'])
+        self.assertEqual(result['requirements'], {'a': 1})
+        self.assertEqual(result['topology'][0]['handoffs'][1]['notes'], 'edited')
+        self.assertEqual(result['topology'][0]['handoffs'][0], meta['topology'][0]['handoffs'][0])
+
+    def test_invalid_requirements_json_stays_the_raw_string(self):
+        meta = run_meta()
+        post = post_from_fields(build_entity_form_fields(meta, ProjectRunSchema))
+        post['requirements'] = '{"a": '
+        result = read_entity_form_submission(meta, ProjectRunSchema, post)
+        self.assertEqual(result['requirements'], '{"a": ')
+
+    def test_minimal_run_without_optional_keys_round_trips(self):
+        meta = {'name': 'R', 'scheduled_start': '2026-01-01', 'scheduled_end': '2026-02-01'}
+        post = post_from_fields(build_entity_form_fields(meta, ProjectRunSchema))
+        self.assertEqual(read_entity_form_submission(meta, ProjectRunSchema, post), meta)

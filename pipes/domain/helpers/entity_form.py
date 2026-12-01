@@ -33,8 +33,10 @@ class FormField:
     name: str
     label: str
     post_name: str
-    # text | textarea | number | checkbox | date | json | group | rows | readonly
+    # text | textarea | number | checkbox | date | json | list | dict | group | rows | readonly
     # ``json`` is an ``Any`` field whose stored value is a list, dict, number or bool.
+    # ``list`` is a list of str/int/float, one item per line in a textarea.
+    # ``dict`` is a plain dict field, JSON in a textarea.
     widget: str
     value: Any = None
     display: str = ''
@@ -63,6 +65,24 @@ def _is_model(annotation):
     return isinstance(annotation, type) and issubclass(annotation, BaseModel)
 
 
+_LIST_ITEM_TYPES = (str, int, float)
+
+
+def _is_scalar_item(item, item_type):
+    """True when ``item`` is a single-line value of the declared list item type."""
+    if item_type is str:
+        return isinstance(item, str) and '\n' not in item and '\r' not in item
+    if item_type is int:
+        return isinstance(item, int) and not isinstance(item, bool)
+    return isinstance(item, (int, float)) and not isinstance(item, bool)
+
+
+def _is_scalar_list(stored, item_type):
+    if stored is _MISSING or stored is None:
+        return True
+    return isinstance(stored, list) and all(_is_scalar_item(item, item_type) for item in stored)
+
+
 def _classify(annotation, stored, visiting):
     """Return ``(widget, optional, model_class)`` for one schema field."""
     inner, optional = _unwrap_optional(annotation)
@@ -83,12 +103,18 @@ def _classify(annotation, stored, visiting):
         if inner in visiting or not (stored is _MISSING or stored is None or isinstance(stored, dict)):
             return 'readonly', optional, None
         return 'group', optional, inner
+    if inner is dict or typing.get_origin(inner) is dict:
+        return 'dict', optional, None
     if typing.get_origin(inner) is list:
         args = typing.get_args(inner)
         if len(args) == 1 and _is_model(args[0]):
             if args[0] in visiting or not (stored is _MISSING or stored is None or isinstance(stored, list)):
                 return 'readonly', optional, None
             return 'rows', optional, args[0]
+        if len(args) == 1 and args[0] in _LIST_ITEM_TYPES:
+            if not _is_scalar_list(stored, args[0]):
+                return 'readonly', optional, None
+            return 'list', optional, None
     return 'readonly', optional, None
 
 
@@ -115,6 +141,11 @@ def _display(widget, stored):
         return str(stored)
     if widget == 'json':
         return json.dumps(stored, ensure_ascii=False)
+    if widget == 'list':
+        return '\n'.join(str(item) for item in stored) if isinstance(stored, list) else ''
+    if widget == 'dict':
+        # A raw string is what an earlier unparsable edit left behind: show it so it can be fixed.
+        return stored if isinstance(stored, str) else json.dumps(stored, ensure_ascii=False)
     return ''
 
 
@@ -212,6 +243,35 @@ def _row_indices(post, post_name):
     return sorted(indices)
 
 
+def _read_list(result, name, stored, posted, annotation):
+    """Read a ``list`` widget (one item per line) into ``result[name]``."""
+    text = posted.replace('\r\n', '\n')
+    if text == _display('list', stored):
+        return  # untouched: the stored list (or its absence) stays exactly as it was
+    inner, _ = _unwrap_optional(annotation)
+    item_type = typing.get_args(inner)[0]
+    items = [line.strip() for line in text.split('\n')]
+    items = [item for item in items if item]
+    if item_type is not str:
+        items = [_coerce_number(item, item_type) for item in items]
+    if not items and (stored is _MISSING or stored is None):
+        return
+    result[name] = items
+
+
+def _read_dict(result, name, stored, posted):
+    """Read a ``dict`` widget (JSON in a textarea) into ``result[name]``."""
+    if posted.strip() == _display('dict', stored) and stored is not _MISSING and stored is not None:
+        return  # untouched
+    if _is_blank(posted):
+        if stored is _MISSING or stored is None:
+            return
+        result[name] = {}
+        return
+    parsed = _parse_json(posted)
+    result[name] = parsed if isinstance(parsed, dict) else posted
+
+
 def _read_model(stored_dict, schema_class, post, prefix, visiting):
     visiting = visiting | {schema_class}
     result = dict(stored_dict)
@@ -245,6 +305,13 @@ def _read_model(stored_dict, schema_class, post, prefix, visiting):
             if not rows and (stored is _MISSING or stored is None):
                 continue
             result[name] = rows
+        elif widget in ('list', 'dict'):
+            posted = post.get(post_name)
+            posted = '' if posted is None else str(posted)
+            if widget == 'list':
+                _read_list(result, name, stored, posted, info.annotation)
+            else:
+                _read_dict(result, name, stored, posted)
         elif widget == 'checkbox':
             checked = post.get(post_name) is not None
             if stored is _MISSING and not checked:
