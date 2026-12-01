@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.domain.helpers.entity_form import build_entity_form_fields
-from pipes.domain.helpers.entity_update import metadata_fingerprint
+from pipes.domain.helpers.entity_update import apply_update, metadata_fingerprint
 from pipes.domain.models import EntityRelationship, EntityVersion
 from pipes.domain.tests.form_helpers import post_from_fields
 from pipes.family.contrib.default.schemas.model_run import ModelRunSchema
@@ -520,32 +520,18 @@ class ProjectModelRunUpdateEmbedTest(ModelRunUpdateTestBase):
         self.assertNotEqual(response.get('X-Frame-Options'), 'SAMEORIGIN')
 
 
-class ModelRunThroughImpactApplyAPITest(ModelRunUpdateTestBase):
-    """The pipeline drawer applies through ImpactApplyAPI with the same validator."""
-
-    def apply_api(self, user, metadata):
-        self.client.force_login(user)
-        return self.client.post(
-            reverse('api_pipeline_apply', args=[self.model_run.pk]),
-            data=json.dumps({'metadata': metadata}),
-            content_type='application/json',
-        )
+class ModelRunApplyUpdateTest(ModelRunUpdateTestBase):
+    """The update form and the pipeline drawer apply through `apply_update`, with the same validator."""
 
     def test_project_level_editor_applies_a_model_run_change(self):
-        resp = self.apply_api(self.editor, valid_model_run_meta(notes='From the drawer'))
-        self.assertEqual(resp.status_code, 200, resp.content)
+        result = apply_update(self.model_run, valid_model_run_meta(notes='From the drawer'), self.editor)
+        self.assertTrue(result.ok, result.errors)
         self.assertEqual(stored_metadata(self.model_run)['notes'], 'From the drawer')
 
-    def test_viewer_cannot_apply(self):
-        viewer = User.objects.create_user(username='vw', password='pass')
-        bind(viewer, self.project, 'Viewer', 1)
-        resp = self.apply_api(viewer, valid_model_run_meta(notes='Nope'))
-        self.assertEqual(resp.status_code, 403)
-        self.assertEqual(stored_metadata(self.model_run), self.meta)
-
     def test_invalid_metadata_is_refused_and_writes_nothing(self):
-        missing_version = valid_model_run_meta()
-        del missing_version['version']
-        resp = self.apply_api(self.editor, missing_version)
-        self.assertGreaterEqual(resp.status_code, 400)
+        invalid = valid_model_run_meta()
+        del invalid['version']
+        result = apply_update(self.model_run, invalid, self.editor)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, 'invalid')
         self.assertEqual(stored_metadata(self.model_run), self.meta)

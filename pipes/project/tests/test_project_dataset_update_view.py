@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.domain.helpers.entity_form import build_entity_form_fields, read_entity_form_submission
-from pipes.domain.helpers.entity_update import metadata_fingerprint
+from pipes.domain.helpers.entity_update import apply_update, metadata_fingerprint
 from pipes.domain.models import EntityRelationship, EntityVersion
 from pipes.domain.tests.form_helpers import post_from_fields
 from pipes.family.contrib.default.schemas.dataset import DatasetSchema
@@ -827,32 +827,18 @@ class ProjectDatasetUpdateEmbedTest(DatasetUpdateTestBase):
         self.assertNotEqual(response.get('X-Frame-Options'), 'SAMEORIGIN')
 
 
-class DatasetThroughImpactApplyAPITest(DatasetUpdateTestBase):
-    """The pipeline drawer applies through ImpactApplyAPI with the same validator."""
-
-    def apply_api(self, user, metadata):
-        self.client.force_login(user)
-        return self.client.post(
-            reverse('api_pipeline_apply', args=[self.dataset.pk]),
-            data=json.dumps({'metadata': metadata}),
-            content_type='application/json',
-        )
+class DatasetApplyUpdateTest(DatasetUpdateTestBase):
+    """The update form and the pipeline drawer apply through `apply_update`, with the same validator."""
 
     def test_project_level_editor_applies_a_dataset_change(self):
-        resp = self.apply_api(self.editor, valid_dataset_meta(comments='From the drawer'))
-        self.assertEqual(resp.status_code, 200, resp.content)
+        result = apply_update(self.dataset, valid_dataset_meta(comments='From the drawer'), self.editor)
+        self.assertTrue(result.ok, result.errors)
         self.assertEqual(stored_metadata(self.dataset)['comments'], 'From the drawer')
 
-    def test_viewer_cannot_apply(self):
-        viewer = User.objects.create_user(username='vw', password='pass')
-        bind(viewer, self.project, 'Viewer', 1)
-        resp = self.apply_api(viewer, valid_dataset_meta(comments='Nope'))
-        self.assertEqual(resp.status_code, 403)
-        self.assertEqual(stored_metadata(self.dataset), self.meta)
-
     def test_invalid_metadata_is_refused_and_writes_nothing(self):
-        missing_version = valid_dataset_meta()
-        del missing_version['version']
-        resp = self.apply_api(self.editor, missing_version)
-        self.assertGreaterEqual(resp.status_code, 400)
+        invalid = valid_dataset_meta()
+        del invalid['version']
+        result = apply_update(self.dataset, invalid, self.editor)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, 'invalid')
         self.assertEqual(stored_metadata(self.dataset), self.meta)

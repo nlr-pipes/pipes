@@ -343,6 +343,23 @@ class PlanUpdateTest(TestCase):
         self.assertEqual(plan.impacts[0].impact, 'warning')
         self.assertTrue(plan.can_apply)
 
+    def test_plan_update_ifac_project_uses_the_default_date_policies(self):
+        """IFAC has no policies module; it falls back to Default's, so downstream dates are checked."""
+        ensure_family('ifac')
+        project = make_project(family='ifac')
+        run = make_entity(
+            family='ifac', kind='project_run',
+            meta={'name': 'R', 'scheduled_start': '2026-03-01', 'scheduled_end': '2026-12-01'},
+        )
+        EntityRelationship.objects.create(source=project, target=run, label='runs')
+        model = make_entity(family='ifac', kind='model', meta={'name': 'M'})
+        model_run = make_entity(family='ifac', kind='model_run', meta={'name': 'MR'})
+        EntityRelationship.objects.create(source=run, target=model, label='requires')
+        EntityRelationship.objects.create(source=model, target=model_run, label='performs')
+        plan = plan_update(project, valid_project_meta(scheduled_end='2026-11-01'))
+        self.assertEqual([(r.kind, r.impact) for r in plan.impacts], [('project_run', 'warning')])
+        self.assertTrue(plan.can_apply)
+
     def test_plan_update_planning_project_gets_no_date_rows(self):
         run = make_entity(
             kind='project_run',
@@ -922,6 +939,29 @@ class CompleteLockPlanTest(TestCase):
         self.assertEqual(result.reason, 'conflict')
         self.assertFalse(result.plan.can_apply)
         self.assertEqual(stored_metadata(model), before)
+
+    def test_apply_update_conflict_names_the_locked_field_and_how_to_reopen(self):
+        model = self._complete(self._model())
+        result = apply_update(model, {**stored_metadata(model), 'scheduled_end': '2026-09-01'})
+        self.assertEqual(result.reason, 'conflict')
+        self.assertFalse(result.plan.can_apply)
+        conflicts = [r for r in result.plan.impacts if r.impact == 'conflict']
+        self.assertEqual([r.field for r in conflicts], ['scheduled_end'])
+        self.assertIn('Reopen it first.', conflicts[0].message)
+
+    def test_apply_update_omitting_a_stored_key_on_a_success_task_writes_nothing(self):
+        task = make_entity(
+            kind='task',
+            meta={'name': 'T', 'status': 'SUCCESS', 'notes': 'n', 'input_datasets': ['A']},
+        )
+        before = stored_metadata(task)
+        omitted = {k: v for k, v in before.items() if k != 'input_datasets'}
+        result = apply_update(task, omitted)
+        self.assertEqual(result.reason, 'conflict')
+        self.assertEqual(
+            [r.field for r in result.plan.impacts if r.impact == 'conflict'], ['input_datasets'],
+        )
+        self.assertEqual(stored_metadata(task), before)
 
     def test_apply_update_on_complete_entity_allows_description(self):
         project = self._complete(make_project())

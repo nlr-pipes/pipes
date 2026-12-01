@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.domain.helpers.entity_form import build_entity_form_fields
-from pipes.domain.helpers.entity_update import metadata_fingerprint, user_can_update
+from pipes.domain.helpers.entity_update import apply_update, metadata_fingerprint, user_can_update
 from pipes.domain.models import EntityRelationship, EntityVersion
 from pipes.domain.tests.form_helpers import post_from_fields
 from pipes.family.contrib.default.schemas.task import TaskSchema
@@ -569,32 +569,19 @@ class ProjectTaskUpdateEmbedTest(TaskUpdateTestBase):
         self.assertNotEqual(response.get('X-Frame-Options'), 'SAMEORIGIN')
 
 
-class TaskThroughImpactApplyAPITest(TaskUpdateTestBase):
-    """The pipeline drawer applies through ImpactApplyAPI with the same validator."""
-
-    def apply_api(self, user, metadata):
-        self.client.force_login(user)
-        return self.client.post(
-            reverse('api_pipeline_apply', args=[self.task.pk]),
-            data=json.dumps({'metadata': metadata}),
-            content_type='application/json',
-        )
+class TaskApplyUpdateTest(TaskUpdateTestBase):
+    """The update form and the pipeline drawer apply through `apply_update`, with the same validator."""
 
     def test_project_level_editor_applies_a_task_change(self):
-        resp = self.apply_api(self.editor, valid_task_meta(status='RUNNING'))
-        self.assertEqual(resp.status_code, 200, resp.content)
+        result = apply_update(self.task, valid_task_meta(status='RUNNING'), self.editor)
+        self.assertTrue(result.ok, result.errors)
         self.assertEqual(stored_metadata(self.task)['status'], 'RUNNING')
 
-    def test_viewer_cannot_apply(self):
-        viewer = User.objects.create_user(username='vw', password='pass')
-        bind(viewer, self.project, 'Viewer', 1)
-        resp = self.apply_api(viewer, valid_task_meta(status='RUNNING'))
-        self.assertEqual(resp.status_code, 403)
-        self.assertEqual(stored_metadata(self.task), self.meta)
-
     def test_invalid_status_is_refused_and_writes_nothing(self):
-        resp = self.apply_api(self.editor, valid_task_meta(status='LOST'))
-        self.assertGreaterEqual(resp.status_code, 400)
+        invalid = valid_task_meta(status='LOST')
+        result = apply_update(self.task, invalid, self.editor)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, 'invalid')
         self.assertEqual(stored_metadata(self.task), self.meta)
 
 

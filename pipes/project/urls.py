@@ -3,11 +3,8 @@ from django.urls import path
 from .views import MyProjectView
 from pipes.project.apis.PipelineLoadAPI import PipelineLoadAPI
 from pipes.project.apis.PipelineSaveAPI import PipelineSaveAPI
-from pipes.project.apis.PipelineMetadataAPI import PipelineMetadataAPI
 from pipes.project.apis.ProjectRunLoadAPI import ProjectRunLoadAPI
 from pipes.project.apis.ProjectRunSaveAPI import ProjectRunSaveAPI
-from pipes.project.apis.ImpactAnalyzeAPI import ImpactAnalyzeAPI
-from pipes.project.apis.ImpactApplyAPI import ImpactApplyAPI
 from pipes.project.views import (
     ProjectAccessGroupListView,
     ProjectAccessRoleListView,
@@ -51,12 +48,6 @@ urlpatterns = [
          PipelineLoadAPI.as_view(), name="api_pipeline_load"),
     path("api/pipeline/<int:project_pk>/save/",
          PipelineSaveAPI.as_view(), name="api_pipeline_save"),
-    path("api/pipeline/metadata/<int:entity_pk>/",
-         PipelineMetadataAPI.as_view(), name="api_pipeline_metadata"),
-    path("api/pipeline/impact/<int:entity_pk>/",
-         ImpactAnalyzeAPI.as_view(), name="api_pipeline_impact"),
-    path("api/pipeline/apply/<int:entity_pk>/",
-         ImpactApplyAPI.as_view(), name="api_pipeline_apply"),
 
     path("api/projectrun/<int:run_pk>/",
          ProjectRunLoadAPI.as_view(), name="api_projectrun_load"),
