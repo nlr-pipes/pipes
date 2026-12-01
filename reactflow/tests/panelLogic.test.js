@@ -1,0 +1,331 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  UPDATE_MESSAGE_SOURCE,
+  fillUpdateUrl,
+  embedUrl,
+  isUpdateMessage,
+  entityPkForNode,
+  updateUrlForNode,
+  stripUiKeys,
+  formatScalar,
+  buildViewModel,
+} from '../src/common/panelLogic.js';
+
+// ---- fixtures mirroring pipes.domain.helpers.entity_form.field_to_dict ----
+
+const f = (name, label, widget, value, extra = {}) => ({
+  name,
+  label,
+  widget,
+  value,
+  display: extra.display ?? (value === null || value === undefined ? '' : String(value)),
+  required: false,
+  help: '',
+  children: extra.children ?? [],
+  rows: extra.rows ?? [],
+});
+
+const LONG_DESCRIPTION =
+  'Baseline scenario with moderate load growth, a long description that must never be truncated by the panel '
+  + 'because the whole point of the structured view is to show the stored text in full, line after line.';
+
+const ownerGroup = f('owner', 'Owner', 'group', null, {
+  children: [
+    f('email', 'Email', 'text', 'jane.doe@example.gov'),
+    f('first_name', 'First name', 'text', 'Jane'),
+    f('last_name', 'Last name', 'text', 'Doe'),
+  ],
+});
+ownerGroup.children.forEach((c, i) => { c.value = ['jane.doe@example.gov', 'Jane', 'Doe'][i]; c.display = c.value; });
+
+const scenarioTemplate = [f('name', 'Name', 'text', null), f('description', 'Description', 'textarea', null)];
+const scenarios = f('scenarios', 'Scenarios', 'rows', null, {
+  children: scenarioTemplate,
+  rows: [
+    [f('name', 'Name', 'text', 'Baseline'), f('description', 'Description', 'textarea', LONG_DESCRIPTION)],
+    [f('name', 'Name', 'text', 'High growth'), f('description', 'Description', 'textarea', null)],
+  ],
+});
+
+const milestoneRow = (name, due) => [
+  f('name', 'Name', 'text', name),
+  f('due', 'Due', 'date', due, { display: due }),
+  f('done', 'Done', 'checkbox', false, { display: '' }),
+  f('notes', 'Notes', 'text', null),
+];
+const milestoneTemplate = milestoneRow(null, null);
+const milestones4 = f('milestones', 'Milestones', 'rows', null, {
+  children: milestoneTemplate,
+  rows: [
+    milestoneRow('Kickoff', '2025-01-15T00:00:00Z'),
+    milestoneRow('Draft', '2025-03-01'),
+    milestoneRow('Review', '2025-06-01'),
+    milestoneRow('Final', '2025-09-30'),
+  ],
+});
+const milestones6 = f('milestones', 'Milestones', 'rows', null, {
+  children: milestoneTemplate,
+  rows: ['A', 'B', 'C', 'D', 'E', 'F'].map((n) => milestoneRow(n, '2026-01-01')),
+});
+milestones4.rows[1][2].value = true;
+
+const assumptions = f('assumptions', 'Assumptions', 'list', ['Gas price flat', 'No new tariffs']);
+const requirements = f('requirements', 'Requirements', 'dict', { load_growth: 0.02, years: [2025, 2030] });
+
+const projectFields = [
+  f('name', 'Name', 'text', 'Grid Study'),
+  f('description', 'Description', 'textarea', 'A study.'),
+  f('budget', 'Budget', 'number', 0),
+  f('active', 'Active', 'checkbox', true),
+  f('start', 'Start', 'date', '2025-01-01T00:00:00Z', { display: '2025-01-01' }),
+  ownerGroup,
+  scenarios,
+  milestones4,
+  assumptions,
+];
+
+const handoffTemplate = [f('target', 'Target', 'text', null), f('dataset', 'Dataset', 'text', null)];
+const topology = f('topology', 'Topology', 'rows', null, {
+  children: [f('model', 'Model', 'text', null), f('handoffs', 'Handoffs', 'rows', null, { children: handoffTemplate })],
+  rows: [
+    [
+      f('model', 'Model', 'text', 'ReEDS'),
+      f('handoffs', 'Handoffs', 'rows', null, {
+        children: handoffTemplate,
+        rows: [
+          [f('target', 'Target', 'text', 'PLEXOS'), f('dataset', 'Dataset', 'text', 'capacity.csv')],
+          [f('target', 'Target', 'text', 'dGen'), f('dataset', 'Dataset', 'text', 'adoption.csv')],
+        ],
+      }),
+    ],
+    [
+      f('model', 'Model', 'text', 'PLEXOS'),
+      f('handoffs', 'Handoffs', 'rows', null, { children: handoffTemplate, rows: [] }),
+    ],
+  ],
+});
+const runFields = [
+  f('name', 'Name', 'text', 'Run 1'),
+  f('assumptions', 'Assumptions', 'list', ['Gas price flat']),
+  f('scenarios', 'Scenarios', 'list', ['base', 'high']),
+  requirements,
+  topology,
+];
+
+const section = (vm, key) => vm.sections.find((s) => s.key === key);
+
+// ---- URL helpers ----
+
+test('fillUpdateUrl replaces every placeholder and leaves other URLs alone', () => {
+  assert.equal(fillUpdateUrl('/project/1/runs/__pk__/update/', 7), '/project/1/runs/7/update/');
+  assert.equal(fillUpdateUrl('/a/__pk__/b/__pk__/', '9'), '/a/9/b/9/');
+  assert.equal(fillUpdateUrl('/project/1/update/', 7), '/project/1/update/');
+});
+
+test('embedUrl appends embed=1 with ? or &', () => {
+  assert.equal(embedUrl('/project/1/update/'), '/project/1/update/?embed=1');
+  assert.equal(embedUrl('/project/1/update/?x=2'), '/project/1/update/?x=2&embed=1');
+});
+
+// ---- message acceptance rule ----
+
+test('isUpdateMessage accepts exactly origin + source + data.source', () => {
+  const win = {};
+  const ctx = { origin: 'https://pipes.test', source: win };
+  const ok = { origin: 'https://pipes.test', source: win, data: { source: UPDATE_MESSAGE_SOURCE, type: 'applied' } };
+  assert.equal(UPDATE_MESSAGE_SOURCE, 'pipes-entity-update');
+  assert.equal(isUpdateMessage(ok, ctx), true);
+  assert.equal(isUpdateMessage({ ...ok, origin: 'https://evil.test' }, ctx), false);
+  assert.equal(isUpdateMessage({ ...ok, source: {} }, ctx), false);
+  assert.equal(isUpdateMessage({ ...ok, data: { type: 'applied' } }, ctx), false);
+  assert.equal(isUpdateMessage({ ...ok, data: { source: 'other' } }, ctx), false);
+  assert.equal(isUpdateMessage({ ...ok, data: 'pipes-entity-update' }, ctx), false);
+  assert.equal(isUpdateMessage({ ...ok, data: 5 }, ctx), false);
+  assert.equal(isUpdateMessage({ ...ok, data: null }, ctx), false);
+  assert.equal(isUpdateMessage({ ...ok, data: undefined }, ctx), false);
+});
+
+// ---- node helpers ----
+
+test('entityPkForNode prefers _entity_pk, then a numeric id, else null', () => {
+  assert.equal(entityPkForNode({ id: '__project__', data: { _entity_pk: 133 } }), '133');
+  assert.equal(entityPkForNode({ id: '42', data: {} }), '42');
+  assert.equal(entityPkForNode({ id: '42' }), '42');
+  assert.equal(entityPkForNode({ id: '__run__', data: {} }), null);
+  assert.equal(entityPkForNode({ id: 'abc1', data: {} }), null);
+  assert.equal(entityPkForNode(null), null);
+});
+
+test('updateUrlForNode fills the kind template with the node pk', () => {
+  const urls = { project: '/project/133/update/', project_run: '/project/133/runs/__pk__/update/' };
+  assert.equal(updateUrlForNode({ id: '__project__', type: 'project', data: { _entity_pk: 133 } }, urls), '/project/133/update/');
+  assert.equal(updateUrlForNode({ id: '134', type: 'project_run', data: {} }, urls), '/project/133/runs/134/update/');
+  assert.equal(updateUrlForNode({ id: '5', type: 'dataset', data: {} }, urls), null);
+  assert.equal(updateUrlForNode({ id: '__run__', type: 'project_run', data: {} }, urls), null);
+  assert.equal(updateUrlForNode({ id: '5', type: 'project_run', data: {} }, undefined), null);
+});
+
+test('stripUiKeys drops only top-level underscore keys', () => {
+  const src = { name: 'x', _entity_pk: 3, nested: { _keep: 1 }, list: [{ _a: 1 }] };
+  const out = stripUiKeys(src);
+  assert.deepEqual(out, { name: 'x', nested: { _keep: 1 }, list: [{ _a: 1 }] });
+  assert.ok('_entity_pk' in src);
+  assert.deepEqual(stripUiKeys(null), {});
+});
+
+// ---- formatScalar ----
+
+test('formatScalar', () => {
+  assert.equal(formatScalar(f('a', 'A', 'text', null)), '—');
+  assert.equal(formatScalar(f('a', 'A', 'text', '')), '—');
+  assert.equal(formatScalar({ widget: 'text' }), '—');
+  assert.equal(formatScalar(undefined), '—');
+  assert.equal(formatScalar(f('a', 'A', 'text', 'hi')), 'hi');
+  assert.equal(formatScalar(f('a', 'A', 'number', 0)), '0');
+  assert.equal(formatScalar(f('a', 'A', 'number', 3.5, { display: '3.5' })), '3.5');
+  assert.equal(formatScalar(f('a', 'A', 'date', '2025-01-15T00:00:00Z', { display: '' })), '2025-01-15');
+  assert.equal(formatScalar(f('a', 'A', 'checkbox', true, { display: '' })), 'Yes');
+  assert.equal(formatScalar(f('a', 'A', 'checkbox', false, { display: '' })), 'No');
+  assert.equal(formatScalar(f('a', 'A', 'checkbox', null)), '—');
+  assert.equal(formatScalar({ widget: 'text', value: 12 }), '12');
+  assert.equal(formatScalar({ widget: 'text', value: 'raw', display: 'shown' }), 'shown');
+});
+
+// ---- buildViewModel ----
+
+test('overview holds scalar fields in schema order', () => {
+  const vm = buildViewModel(projectFields);
+  assert.deepEqual(vm.overview, [
+    { label: 'Name', text: 'Grid Study' },
+    { label: 'Description', text: 'A study.' },
+    { label: 'Budget', text: '0' },
+    { label: 'Active', text: 'Yes' },
+    { label: 'Start', text: '2025-01-01' },
+  ]);
+  assert.deepEqual(vm.sections.map((s) => s.key), ['owner', 'scenarios', 'milestones', 'assumptions']);
+});
+
+test('group becomes a complete pairs section', () => {
+  const owner = section(buildViewModel(projectFields), 'owner');
+  assert.equal(owner.kind, 'pairs');
+  assert.equal(owner.label, 'Owner');
+  assert.deepEqual(owner.pairs, [
+    { label: 'Email', text: 'jane.doe@example.gov' },
+    { label: 'First name', text: 'Jane' },
+    { label: 'Last name', text: 'Doe' },
+  ]);
+  assert.equal(owner.count, 3);
+  assert.equal(owner.collapsed, false);
+});
+
+test('nested groups are flattened as Parent: Child', () => {
+  const nested = f('contact', 'Contact', 'group', null, {
+    children: [
+      f('name', 'Name', 'text', 'Jo'),
+      f('address', 'Address', 'group', null, { children: [f('city', 'City', 'text', 'Golden'), f('zip', 'Zip', 'text', null)] }),
+    ],
+  });
+  const s = section(buildViewModel([nested]), 'contact');
+  assert.deepEqual(s.pairs, [
+    { label: 'Name', text: 'Jo' },
+    { label: 'Address: City', text: 'Golden' },
+    { label: 'Address: Zip', text: '—' },
+  ]);
+});
+
+test('rows become a table with full text and the blank template row ignored', () => {
+  const s = section(buildViewModel(projectFields), 'scenarios');
+  assert.equal(s.kind, 'table');
+  assert.deepEqual(s.columns, ['Name', 'Description']);
+  assert.equal(s.rows.length, 2);
+  assert.deepEqual(s.rows[0], ['Baseline', LONG_DESCRIPTION]);
+  assert.deepEqual(s.rows[1], ['High growth', '—']);
+  assert.equal(s.count, 2);
+});
+
+test('table cells format dates and checkboxes', () => {
+  const s = section(buildViewModel(projectFields), 'milestones');
+  assert.deepEqual(s.columns, ['Name', 'Due', 'Done', 'Notes']);
+  assert.deepEqual(s.rows[0], ['Kickoff', '2025-01-15', 'No', '—']);
+  assert.deepEqual(s.rows[1], ['Draft', '2025-03-01', 'Yes', '—']);
+});
+
+test('collapsed follows the more-than-5 rule', () => {
+  const four = section(buildViewModel([milestones4]), 'milestones');
+  assert.equal(four.count, 4);
+  assert.equal(four.collapsed, false);
+  const six = section(buildViewModel([milestones6]), 'milestones');
+  assert.equal(six.count, 6);
+  assert.equal(six.collapsed, true);
+  const five = f('m', 'M', 'rows', null, { children: milestoneTemplate, rows: milestones6.rows.slice(0, 5) });
+  assert.equal(section(buildViewModel([five]), 'm').collapsed, false);
+});
+
+test('list becomes list items', () => {
+  const vm = buildViewModel(runFields);
+  const s = section(vm, 'assumptions');
+  assert.equal(s.kind, 'list');
+  assert.deepEqual(s.items, ['Gas price flat']);
+  assert.deepEqual(section(vm, 'scenarios').items, ['base', 'high']);
+  assert.equal(section(vm, 'scenarios').count, 2);
+  assert.deepEqual(section(buildViewModel([f('l', 'L', 'list', null)]), 'l').items, []);
+});
+
+test('dict becomes pairs with nested arrays joined', () => {
+  const s = section(buildViewModel(runFields), 'requirements');
+  assert.equal(s.kind, 'pairs');
+  assert.deepEqual(s.pairs, [
+    { label: 'load_growth', text: '0.02' },
+    { label: 'years', text: '2025, 2030' },
+  ]);
+  assert.equal(s.count, 2);
+});
+
+test('json and readonly values: array, scalar, nested object', () => {
+  const vm = buildViewModel([
+    f('arr', 'Arr', 'json', ['a', 'b']),
+    f('num', 'Num', 'json', 7),
+    f('obj', 'Obj', 'readonly', { outer: { inner: 1 }, flag: true, none: null }),
+    f('empty', 'Empty', 'readonly', null),
+  ]);
+  assert.deepEqual(section(vm, 'arr'), { key: 'arr', label: 'Arr', kind: 'list', items: ['a', 'b'], count: 2, collapsed: false });
+  assert.deepEqual(section(vm, 'num').kind, 'text');
+  assert.equal(section(vm, 'num').text, '7');
+  assert.deepEqual(section(vm, 'obj').pairs, [
+    { label: 'outer', text: 'inner: 1' },
+    { label: 'flag', text: 'Yes' },
+    { label: 'none', text: '—' },
+  ]);
+  assert.equal(section(vm, 'empty').text, '—');
+});
+
+test('topology table cell contains the nested handoff text', () => {
+  const s = section(buildViewModel(runFields), 'topology');
+  assert.equal(s.kind, 'table');
+  assert.deepEqual(s.columns, ['Model', 'Handoffs']);
+  assert.equal(s.rows[0][0], 'ReEDS');
+  const cell = s.rows[0][1];
+  assert.ok(cell.includes('Target: PLEXOS'));
+  assert.ok(cell.includes('Dataset: capacity.csv'));
+  assert.ok(cell.includes('Target: dGen'));
+  assert.ok(cell.includes('Dataset: adoption.csv'));
+  assert.ok(cell.split('\n').length >= 2);
+  assert.equal(s.rows[1][1], '—');
+});
+
+test('a nested group cell is multi-line label: value text', () => {
+  const t = f('people', 'People', 'rows', null, {
+    children: [f('who', 'Who', 'group', null, { children: [f('first', 'First', 'text', null)] })],
+    rows: [[f('who', 'Who', 'group', null, { children: [f('first', 'First', 'text', 'Jane'), f('last', 'Last', 'text', 'Doe')] })]],
+  });
+  assert.equal(section(buildViewModel([t]), 'people').rows[0][0], 'First: Jane\nLast: Doe');
+});
+
+test('view model never exposes underscore keys and tolerates empty input', () => {
+  const vm = buildViewModel([...projectFields, ...runFields]);
+  assert.ok(!JSON.stringify(vm).includes('"_'));
+  assert.deepEqual(buildViewModel([]), { overview: [], sections: [] });
+  assert.deepEqual(buildViewModel(undefined), { overview: [], sections: [] });
+});

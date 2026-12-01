@@ -1,0 +1,178 @@
+// Pure, DOM-free logic for the entity panel and the embedded update drawer.
+// No React and no browser globals here, so it runs under `node --test`.
+
+export const UPDATE_MESSAGE_SOURCE = 'pipes-entity-update';
+
+const EMPTY = '—';
+const SCALAR_WIDGETS = new Set(['text', 'textarea', 'number', 'date', 'checkbox']);
+const COLLAPSE_ABOVE = 5;
+
+// ---- URLs and messages ----
+
+export function fillUpdateUrl(template, pk) {
+  return String(template).split('__pk__').join(String(pk));
+}
+
+export function embedUrl(url) {
+  return `${url}${url.includes('?') ? '&' : '?'}embed=1`;
+}
+
+export function isUpdateMessage(event, { origin, source }) {
+  if (!event || event.origin !== origin || event.source !== source) return false;
+  const data = event.data;
+  return data !== null && typeof data === 'object' && data.source === UPDATE_MESSAGE_SOURCE;
+}
+
+// ---- nodes ----
+
+export function entityPkForNode(node) {
+  if (!node) return null;
+  const pk = node.data?._entity_pk;
+  if (pk !== undefined && pk !== null && pk !== '') return String(pk);
+  const id = node.id === undefined || node.id === null ? '' : String(node.id);
+  return /^\d+$/.test(id) ? id : null;
+}
+
+export function updateUrlForNode(node, updateUrls) {
+  const template = updateUrls?.[node?.type];
+  if (!template) return null;
+  const pk = entityPkForNode(node);
+  return pk === null ? null : fillUpdateUrl(template, pk);
+}
+
+export function stripUiKeys(obj) {
+  const out = {};
+  Object.keys(obj || {}).forEach((key) => {
+    if (!key.startsWith('_')) out[key] = obj[key];
+  });
+  return out;
+}
+
+// ---- formatting ----
+
+const isEmpty = (v) => v === null || v === undefined || v === '';
+
+export function formatScalar(field) {
+  if (!field || isEmpty(field.value)) return EMPTY;
+  const { widget, value, display } = field;
+  if (widget === 'checkbox') return value ? 'Yes' : 'No';
+  if (widget === 'date') return String(value).slice(0, 10);
+  return isEmpty(display) ? String(value) : String(display);
+}
+
+// Recursively format a raw stored value (dict/json/readonly content). Nothing is truncated.
+function formatValue(value) {
+  if (isEmpty(value)) return EMPTY;
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (Array.isArray(value)) return value.length ? value.map(formatValue).join(', ') : EMPTY;
+  if (typeof value === 'object') {
+    const keys = Object.keys(value);
+    return keys.length ? keys.map((k) => `${k}: ${formatValue(value[k])}`).join('\n') : EMPTY;
+  }
+  return String(value);
+}
+
+function listItems(value) {
+  return Array.isArray(value) ? value.map(formatValue) : [];
+}
+
+// ---- field tree -> display text ----
+
+// Text for one field as a pair value or table cell; nested groups/rows become multi-line `label: value` text.
+function fieldText(field) {
+  switch (field.widget) {
+    case 'group':
+      return linesOrEmpty((field.children || []).map(labelledLine));
+    case 'rows':
+      return linesOrEmpty((field.rows || []).map((row) => row.map(labelledLine).join(', ')));
+    case 'list':
+      return listItems(field.value).join(', ') || EMPTY;
+    case 'dict':
+    case 'json':
+    case 'readonly':
+      return formatValue(field.value);
+    default:
+      return formatScalar(field);
+  }
+}
+
+function labelledLine(field) {
+  return `${field.label}: ${fieldText(field)}`;
+}
+
+function linesOrEmpty(lines) {
+  return lines.length ? lines.join('\n') : EMPTY;
+}
+
+// Flatten a group's children into pairs; a nested group is flattened as `Parent: Child`.
+function groupPairs(children, prefix = '') {
+  const pairs = [];
+  (children || []).forEach((child) => {
+    const label = `${prefix}${child.label}`;
+    if (child.widget === 'group') {
+      pairs.push(...groupPairs(child.children, `${label}: `));
+    } else {
+      pairs.push({ label, text: fieldText(child) });
+    }
+  });
+  return pairs;
+}
+
+function objectPairs(value) {
+  return Object.keys(value).map((key) => ({ label: key, text: formatValue(value[key]) }));
+}
+
+function makeSection(field, kind, count, extra) {
+  return {
+    key: field.name,
+    label: field.label,
+    kind,
+    ...extra,
+    count,
+    collapsed: count > COLLAPSE_ABOVE,
+  };
+}
+
+function buildSection(field) {
+  switch (field.widget) {
+    case 'group': {
+      const pairs = groupPairs(field.children);
+      return makeSection(field, 'pairs', pairs.length, { pairs });
+    }
+    case 'rows': {
+      const rows = (field.rows || []).map((row) => row.map(fieldText));
+      const header = (field.children && field.children.length ? field.children : (field.rows || [])[0]) || [];
+      return makeSection(field, 'table', rows.length, { columns: header.map((c) => c.label), rows });
+    }
+    case 'list': {
+      const items = listItems(field.value);
+      return makeSection(field, 'list', items.length, { items });
+    }
+    default: {
+      // dict | json | readonly: the raw stored value, shown in full.
+      const { value } = field;
+      if (Array.isArray(value)) {
+        const items = listItems(value);
+        return makeSection(field, 'list', items.length, { items });
+      }
+      if (value !== null && typeof value === 'object') {
+        const pairs = objectPairs(value);
+        return makeSection(field, 'pairs', pairs.length, { pairs });
+      }
+      return makeSection(field, 'text', isEmpty(value) ? 0 : 1, { text: formatValue(value) });
+    }
+  }
+}
+
+export function buildViewModel(fields) {
+  const overview = [];
+  const sections = [];
+  (fields || []).forEach((field) => {
+    if (SCALAR_WIDGETS.has(field.widget)) {
+      overview.push({ label: field.label, text: formatScalar(field) });
+    } else {
+      sections.push(buildSection(field));
+    }
+  });
+  return { overview, sections };
+}
