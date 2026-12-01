@@ -4,6 +4,7 @@ from .ProjectAccessRoleListView import ProjectAccessRoleListView
 from .ProjectDatasetDeleteView import ProjectDatasetDeleteView
 from .ProjectDatasetDetailView import ProjectDatasetDetailView
 from .ProjectDatasetListView import ProjectDatasetListView
+from .ProjectDatasetUpdateView import ProjectDatasetUpdateView
 from .ProjectDeleteView import ProjectDeleteView
 from .ProjectListView import ProjectListView
 from .ProjectMilestoneListView import ProjectMilestoneListView

@@ -20,6 +20,7 @@ from pipes.domain.helpers.team_rules import normalise_team_metadata, team_name_e
 from pipes.domain.models import Entity
 from pipes.domain.utils import upstream
 from pipes.family.common.validators import BaseValidator
+from pipes.family.contrib.default.validators.DatasetValidator import DatasetValidator
 from pipes.family.contrib.default.validators.ModelRunValidator import ModelRunValidator
 from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
 from pipes.family.contrib.default.validators.ProjectRunValidator import ProjectRunValidator
@@ -56,6 +57,7 @@ VALIDATOR_MAP: dict[str, type[BaseValidator]] = {
     'team': TeamValidator,
     'model': ModelValidator,
     'model_run': ModelRunValidator,
+    'dataset': DatasetValidator,
 }
 
 # Kind-specific rules beyond the schema, called as ``(owning projects, entity or None, proposed)``.

@@ -30,6 +30,7 @@ from pipes.domain.helpers.entity_update import (
     VALIDATOR_MAP,
     POST_APPLY_HOOKS,
 )
+from pipes.family.contrib.default.validators.DatasetValidator import DatasetValidator
 from pipes.family.contrib.default.validators.ModelRunValidator import ModelRunValidator
 from pipes.family.contrib.default.validators.ModelValidator import ModelValidator
 from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
@@ -115,6 +116,9 @@ class ResolveValidatorTest(TestCase):
         model_run = make_entity(kind='model_run', meta={'name': 'MR'})
         self.assertIs(resolve_validator(model_run), ModelRunValidator)
         self.assertIs(VALIDATOR_MAP['model_run'], ModelRunValidator)
+        dataset = make_entity(kind='dataset', meta={'name': 'D'})
+        self.assertIs(resolve_validator(dataset), DatasetValidator)
+        self.assertIs(VALIDATOR_MAP['dataset'], DatasetValidator)
         unsupported = make_entity(kind='catalog_model', meta={'name': 'C'})
         self.assertIsNone(resolve_validator(unsupported))
 
@@ -153,6 +157,22 @@ class ValidateMetadataTest(TestCase):
             self.assertTrue(validate_metadata(model_run, {'name': 'MR'}), family)
             self.assertTrue(validate_metadata(model_run, {'name': '', 'version': 'v1'}), family)
             self.assertEqual(validate_metadata(model_run, {'name': 'MR', 'version': 'v1'}), [], family)
+
+    def test_validate_metadata_dataset_is_validated_in_every_family(self):
+        valid = {
+            'name': 'D', 'version': 'v1', 'location': {'p': 'x'}, 'scenarios': ['s'],
+            'registration_author': {
+                'email': 'a@x.org', 'first_name': 'A', 'last_name': 'B', 'organization': 'O',
+            },
+            'source_code': {'location': 'l'},
+        }
+        for family in ('default', 'ifac'):
+            dataset = make_entity(family=family, kind='dataset', meta=valid)
+            self.assertTrue(validate_metadata(dataset, {'name': 'D'}), family)
+            self.assertTrue(validate_metadata(dataset, dict(valid, version=None)), family)
+            self.assertTrue(validate_metadata(dataset, dict(valid, location='not a dict')), family)
+            self.assertTrue(validate_metadata(dataset, dict(valid, model_years=['abc'])), family)
+            self.assertEqual(validate_metadata(dataset, valid), [], family)
 
     def test_validate_metadata_model_is_validated_in_every_family(self):
         for family in ('default', 'ifac'):
@@ -535,6 +555,7 @@ class UiKeysTest(TestCase):
         self.assertTrue(supports_update(make_run()))
         self.assertTrue(supports_update(make_entity(kind='model', meta={'name': 'M'})))
         self.assertTrue(supports_update(make_entity(kind='model_run', meta={'name': 'MR'})))
+        self.assertTrue(supports_update(make_entity(kind='dataset', meta={'name': 'D'})))
         self.assertFalse(supports_update(make_entity(kind='catalog_model', meta={'name': 'C'})))
 
 

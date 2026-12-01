@@ -244,6 +244,50 @@ class EntityFieldsAPITest(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()['kind_label'], 'Tool Run')
 
+    def make_dataset(self, family='default', name='DS1'):
+        model_run = self.make_model_run(family=family, name='ParentRun')
+        dataset = make_entity(
+            'dataset', name,
+            {
+                'name': name, 'version': 'v1', 'description': 'd', 'location': {'path': 'x'},
+                'registration_author': {
+                    'email': 'a@x.org', 'first_name': 'A', 'last_name': 'B', 'organization': 'O',
+                },
+                'model_years': [2030, 2040], 'units': ['MW'], 'scenarios': ['base'],
+                'temporal_info': {'extent': '2030', 'fidelity': 'hourly', 'other': {}},
+                'spatial_info': {'extent': 'US', 'fidelity': 'state', 'other': {}},
+                'source_code': {'location': 'loc', 'branch': 'main', 'tag': 't', 'image': 'img'},
+                'other': {'k': 'v'},
+            },
+        )
+        dataset.family = family
+        dataset.save()
+        EntityRelationship.objects.create(source=model_run, target=dataset, label='produced')
+        return dataset
+
+    def test_viewer_reads_a_dataset_through_the_project_binding(self):
+        dataset = self.make_dataset()
+        self.client.login(username='v', password='pass')
+        resp = self.client.get(self.url(dataset.pk))
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data['kind'], 'dataset')
+        self.assertFalse(data['can_edit'])
+        by_name = {f['name']: f for f in data['fields']}
+        for group in ('registration_author', 'temporal_info', 'spatial_info', 'source_code'):
+            self.assertEqual(by_name[group]['widget'], 'group', group)
+        for name in ('model_years', 'units', 'scenarios', 'weather_years', 'relevant_links'):
+            self.assertEqual(by_name[name]['widget'], 'list', name)
+        self.assertEqual(by_name['location']['widget'], 'dict')
+        self.assertEqual(by_name['other']['widget'], 'dict')
+        for field in data['fields']:
+            self.assertEqual(set(field), self.FIELD_KEYS)
+
+    def test_editor_can_edit_a_dataset(self):
+        dataset = self.make_dataset()
+        self.client.login(username='e', password='pass')
+        self.assertTrue(self.client.get(self.url(dataset.pk)).json()['can_edit'])
+
     def test_non_collaborator_gets_403(self):
         self.client.login(username='o', password='pass')
         self.assertEqual(self.client.get(self.url(self.project.pk)).status_code, 403)
