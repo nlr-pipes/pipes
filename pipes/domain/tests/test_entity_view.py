@@ -9,6 +9,8 @@ from pipes.domain.helpers.entity_view import (
     build_view_sections,
     entity_view_context,
     format_scalar,
+    humanize_name,
+    link_target,
 )
 from pipes.domain.models import Entity, EntityVersion
 from pipes.family.contrib.default.schemas.model import ModelSchema
@@ -99,6 +101,91 @@ class FormatScalarTests(SimpleTestCase):
             format_scalar(f('a', 'A', 'date', '2025-01-15T10:30:00Z', display='')), '2025-01-15T10:30:00Z'
         )
         self.assertEqual(format_scalar(f('a', 'A', 'date', 'next spring', display='')), 'next spring')
+        self.assertEqual(format_scalar(f('a', 'A', 'date', '2025-01-15 00:00', display='')), '2025-01-15')
+        self.assertEqual(format_scalar(f('a', 'A', 'date', '2025-01-15T00:00:00+00:00', display='')), '2025-01-15')
+        self.assertEqual(format_scalar(f('a', 'A', 'date', '2025-01-15T00:00:01Z', display='')), '2025-01-15T00:00:01Z')
+        self.assertEqual(format_scalar(f('a', 'A', 'date', 'Jan 15, 2025 and later', display='')), 'Jan 15, 2025 and later')
+
+
+class ReadableLabelTests(SimpleTestCase):
+    """Every label is derived from the field NAME, whatever the schema title says."""
+
+    def test_humanize_name(self):
+        self.assertEqual(humanize_name('scheduled_start'), 'Scheduled start')
+        self.assertEqual(humanize_name('scenario_mappings'), 'Scenario mappings')
+        self.assertEqual(humanize_name('registration_author'), 'Registration author')
+        self.assertEqual(humanize_name('name'), 'Name')
+        self.assertEqual(humanize_name('already Fine_Case'), 'Already Fine Case')
+        self.assertEqual(humanize_name(None, 'Fallback'), 'Fallback')
+        self.assertEqual(humanize_name('', 'Fallback'), 'Fallback')
+
+    def test_overview_rows_use_the_name_not_the_schema_title(self):
+        view = build_view_sections([
+            f('scheduled_start', 'scheduled_start', 'date', '2026-03-01'),
+            f('previous_version', 'name of previous version of dataset path', 'text', 'v1'),
+            f('modeling_team', 'Some Odd Title', 'text', 'Team A'),
+        ])
+        self.assertEqual([row['label'] for row in view['overview']], [
+            'Scheduled start', 'Previous version', 'Modeling team',
+        ])
+
+    def test_section_pair_column_and_nested_pair_labels(self):
+        group = f('registration_author', 'registration_author', 'group', None, children=[
+            f('first_name', 'x', 'text', 'Jane'),
+            f('home_address', 'x', 'group', None, children=[f('street_name', 'x', 'text', 'Main')]),
+        ])
+        cell = [f('scenario_name', 'x', 'text', 'Base'), f('scenario_tags', 'x', 'list', ['a'])]
+        rows = f('scenario_mappings', 'x', 'rows', None, children=[f('scenario_name', 'x', 'text', None),
+                                                                    f('scenario_tags', 'x', 'list', None)],
+                 rows=[cell])
+        nested = f('topology_rows', 'x', 'rows', None, children=[f('inner_group', 'x', 'group', None, children=[
+            f('inner_field', 'x', 'text', None)])], rows=[[f('inner_group', 'x', 'group', None, children=[
+                f('inner_field', 'x', 'text', 'v')])]])
+        view = build_view_sections([group, rows, nested])
+        owner = section(view, 'registration_author')
+        self.assertEqual(owner['label'], 'Registration author')
+        self.assertEqual(owner['pairs'], [
+            {'label': 'First name', 'text': 'Jane'},
+            {'label': 'Home address: Street name', 'text': 'Main'},
+        ])
+        table = section(view, 'scenario_mappings')
+        self.assertEqual(table['label'], 'Scenario mappings')
+        self.assertEqual(table['columns'], ['Scenario name', 'Scenario tags'])
+        self.assertEqual(section(view, 'topology_rows')['rows'], [['Inner field: v']])
+
+    def test_dict_keys_are_data_and_stay_as_stored(self):
+        view = build_view_sections([f('requirements', 'x', 'dict', {'load_growth': 0.02})])
+        self.assertEqual(section(view, 'requirements')['pairs'], [{'label': 'load_growth', 'text': '0.02'}])
+
+    def test_a_descriptor_without_a_name_keeps_its_label(self):
+        view = build_view_sections([{'label': 'Plain', 'widget': 'text', 'value': 'v'}])
+        self.assertEqual(view['overview'], [{'label': 'Plain', 'text': 'v'}])
+
+
+class ScalarTextTests(SimpleTestCase):
+    def test_an_impossible_list_dict_or_bool_reads_naturally(self):
+        self.assertEqual(format_scalar(f('a', 'A', 'text', ['x', 'y'], display="['x', 'y']")), 'x, y')
+        self.assertEqual(format_scalar(f('a', 'A', 'text', {'k': 1, 'j': [2, 3]}, display="{'k': 1}")), 'k: 1, j: 2, 3')
+        self.assertEqual(format_scalar(f('a', 'A', 'text', True, display='True')), 'Yes')
+        self.assertEqual(format_scalar(f('a', 'A', 'number', False, display='False')), 'No')
+        self.assertEqual(format_scalar(f('a', 'A', 'date', ['2025-01-01'], display='')), '2025-01-01')
+        view = build_view_sections([f('a', 'A', 'text', [1, 2], display='[1, 2]')])
+        self.assertNotIn('[', view['overview'][0]['text'])
+
+
+class LinkTargetTests(SimpleTestCase):
+    def test_http_and_https_urls_are_links(self):
+        self.assertEqual(link_target('https://github.com/nrel/pipes'), 'https://github.com/nrel/pipes')
+        self.assertEqual(link_target('http://example.com'), 'http://example.com')
+        self.assertEqual(link_target('  https://example.com/a?b=1  '), 'https://example.com/a?b=1')
+
+    def test_everything_else_is_not(self):
+        for text in (
+            'javascript:alert(1)', 'data:text/html,hi', 'ftp://example.com', '//example.com', 'example.com',
+            'see https://example.com', 'https://example.com and more', 'https://', 'https://a.com\nb', '', '—',
+            None, 5, ['https://example.com'],
+        ):
+            self.assertEqual(link_target(text), '', text)
 
 
 class BuildViewSectionsTests(SimpleTestCase):
@@ -185,7 +272,7 @@ class BuildViewSectionsTests(SimpleTestCase):
         self.assertEqual(table['rows'][1], ['Draft', '2025-03-01', 'Yes', '—'])
 
     def test_columns_fall_back_to_the_first_row_without_a_template(self):
-        rows = f('r', 'R', 'rows', None, rows=[[f('a', 'Alpha', 'text', 'x')]])
+        rows = f('r', 'R', 'rows', None, rows=[[f('alpha', 'Other title', 'text', 'x')]])
         self.assertEqual(section(build_view_sections([rows]), 'r')['columns'], ['Alpha'])
 
     def test_collapse_boundary_is_more_than_five(self):

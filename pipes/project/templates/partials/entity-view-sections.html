@@ -1,4 +1,5 @@
-{# Read-only metadata display. Expects `view` = {overview, sections} from pipes.domain.helpers.entity_view. All text is auto-escaped. #}
+{# Read-only metadata display. Expects `view` = {overview, sections} from pipes.domain.helpers.entity_view. All text is auto-escaped; a single http(s) URL value becomes a link. #}
+{% load entity_view_tags %}
 {% if view %}
 <div class="entity-view">
   {% if view.overview %}
@@ -14,8 +15,8 @@
       <tbody>
         {% for row in view.overview %}
         <tr>
-          <td class="text-muted">{{ row.label }}</td>
-          <td style="white-space:pre-line;overflow-wrap:anywhere;">{{ row.text }}</td>
+          <td class="text-muted" style="overflow-wrap:anywhere;">{{ row.label }}</td>
+          <td style="white-space:pre-line;overflow-wrap:anywhere;">{{ row.text|entity_text }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -44,7 +45,7 @@
               {% for pair in section.pairs %}
               <tr>
                 <td class="text-muted" style="overflow-wrap:anywhere;">{{ pair.label }}</td>
-                <td style="white-space:pre-line;overflow-wrap:anywhere;">{{ pair.text }}</td>
+                <td style="white-space:pre-line;overflow-wrap:anywhere;">{{ pair.text|entity_text }}</td>
               </tr>
               {% endfor %}
             </tbody>
@@ -65,7 +66,7 @@
             <tbody>
               {% for row in section.rows %}
               <tr>
-                {% for cell in row %}<td style="white-space:pre-line;min-width:8rem;">{{ cell }}</td>{% endfor %}
+                {% for cell in row %}<td style="white-space:pre-line;min-width:8rem;">{{ cell|entity_text }}</td>{% endfor %}
               </tr>
               {% endfor %}
             </tbody>
@@ -77,13 +78,13 @@
       {% elif section.kind == 'list' %}
         {% if section.items %}
         <ul class="mb-0 ps-3 small">
-          {% for item in section.items %}<li style="white-space:pre-line;">{{ item }}</li>{% endfor %}
+          {% for item in section.items %}<li style="white-space:pre-line;">{{ item|entity_text }}</li>{% endfor %}
         </ul>
         {% else %}
         <p class="text-muted small mb-0">—</p>
         {% endif %}
       {% else %}
-        <p class="small mb-0" style="white-space:pre-line;">{{ section.text }}</p>
+        <p class="small mb-0" style="white-space:pre-line;">{{ section.text|entity_text }}</p>
       {% endif %}
     </div>
   </details>

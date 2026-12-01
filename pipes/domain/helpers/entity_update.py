@@ -174,6 +174,19 @@ def _name_length_errors(proposed: dict) -> list[str]:
     return []
 
 
+def _blank_name_errors(kind: str, proposed: dict, existing: list[str]) -> list[str]:
+    """A blank ``name`` would leave ``Entity.name`` disagreeing with the metadata, whatever the schema allows.
+
+    A team has its own name rule, and a schema that already reports the name needs no second message.
+    """
+    name = proposed.get('name')
+    if kind == 'team' or not isinstance(name, str) or name.strip():
+        return []
+    if any(error.startswith("Field 'name'") for error in existing):
+        return []
+    return ["Field 'name': must not be blank."]
+
+
 def normalise_metadata(kind: str, metadata: dict) -> dict:
     """Apply the kind's normaliser to ``metadata``; identity for a kind without one."""
     normaliser = NORMALISERS.get(kind)
@@ -182,6 +195,7 @@ def normalise_metadata(kind: str, metadata: dict) -> dict:
 
 def validate_metadata(entity, proposed: dict) -> list[str]:
     errors = _schema_errors(entity, proposed) + _name_length_errors(proposed)
+    errors += _blank_name_errors(entity.kind, proposed, errors)
     extra = EXTRA_VALIDATORS.get(entity.kind)
     if extra is not None:
         errors += extra(owning_projects(entity), entity, proposed)
@@ -200,6 +214,7 @@ def validate_new_metadata(kind: str, parent: Entity, proposed: dict) -> tuple[di
     validator = validator_cls(normalised)
     validator.validate()
     errors = list(validator.errors) + _name_length_errors(normalised)
+    errors += _blank_name_errors(kind, normalised, errors)
     extra = EXTRA_VALIDATORS.get(kind)
     if extra is not None:
         errors += extra([parent], None, normalised)

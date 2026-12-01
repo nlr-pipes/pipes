@@ -206,7 +206,7 @@ class ProjectModelDetailRichDisplayTest(TestCase):
     def test_scenario_mappings_render_as_a_table_with_the_project_scenarios_list(self):
         html = self.html()
         self.assertIn('overflow-x:auto', html)
-        self.assertIn('<th scope="col">model_scenario</th>', html)
+        self.assertIn('<th scope="col">Model scenario</th>', html)
         self.assertIn('ref-one, ref-two', html)
 
     def test_long_description_is_not_truncated(self):
@@ -356,6 +356,47 @@ class EntityViewSectionsPartialTest(TestCase):
         self.assertIn('badge', lst)
         self.assertNotIn('open', lst.split('>')[0])
         self.assertIn('pre-line', html)
+
+    def test_overview_label_cell_wraps_long_unbroken_labels(self):
+        html = self.render({'overview': [{'label': 'Name', 'text': 'x'}], 'sections': []})
+        self.assertIn('<td class="text-muted" style="overflow-wrap:anywhere;">Name</td>', html)
+
+    def test_http_and_https_values_are_links_everywhere_a_value_is_shown(self):
+        url = 'https://github.com/nrel/pipes'
+        link = f'<a href="{url}" target="_blank" rel="noopener noreferrer">{url}</a>'
+        html = self.render({
+            'overview': [{'label': 'Location', 'text': f'  {url}  '}],
+            'sections': [
+                {'key': 'p', 'label': 'P', 'kind': 'pairs', 'count': 1, 'collapsed': False,
+                 'pairs': [{'label': 'k', 'text': url}]},
+                {'key': 'l', 'label': 'L', 'kind': 'list', 'count': 1, 'collapsed': False, 'items': [url]},
+                {'key': 't', 'label': 'T', 'kind': 'table', 'count': 1, 'collapsed': False,
+                 'columns': ['c'], 'rows': [[url]]},
+                {'key': 'x', 'label': 'X', 'kind': 'text', 'count': 1, 'collapsed': False, 'text': url},
+            ],
+        })
+        self.assertEqual(html.count(link), 5)
+
+    def test_only_a_whole_http_url_is_linked_and_never_another_scheme(self):
+        for text in ('javascript:alert(1)', 'data:text/html,x', 'ftp://example.com/x',
+                     'see https://example.com/x', 'https://a.com b', 'Location: https://example.com'):
+            html = self.render({'overview': [{'label': 'L', 'text': text}], 'sections': []})
+            self.assertNotIn('<a ', html, text)
+            self.assertNotIn('href=', html, text)
+
+    def test_a_url_is_escaped_inside_the_link(self):
+        html = self.render({
+            'overview': [{'label': 'L', 'text': 'https://example.com/"onmouseover=alert(1)<b>'}],
+            'sections': [],
+        })
+        self.assertIn('href="https://example.com/&quot;onmouseover=alert(1)&lt;b&gt;"', html)
+        self.assertNotIn('"onmouseover', html.replace('&quot;onmouseover', ''))
+        self.assertNotIn('<b>', html)
+
+    def test_text_that_is_not_a_url_is_escaped_as_before(self):
+        html = self.render({'overview': [{'label': 'L', 'text': '<script>alert(1)</script>'}], 'sections': []})
+        self.assertNotIn('<script>', html)
+        self.assertIn('&lt;script&gt;', html)
 
     def test_no_view_renders_nothing(self):
         self.assertEqual(self.render(None).strip(), '')

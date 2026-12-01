@@ -153,7 +153,7 @@ class ValidateMetadataTest(TestCase):
         self.assertTrue(validate_metadata(catalog_model, {'name': ''}))
         # No schema module for ifac/catalog_model: nothing to validate against.
         ifac_catalog_model = make_entity(family='ifac', kind='catalog_model', meta={'name': 'C'})
-        self.assertEqual(validate_metadata(ifac_catalog_model, {'name': ''}), [])
+        self.assertEqual(validate_metadata(ifac_catalog_model, {'name': 'C'}), [])
 
     def test_validate_metadata_model_run_is_validated_in_every_family(self):
         for family in ('default', 'ifac'):
@@ -194,6 +194,68 @@ class ValidateMetadataTest(TestCase):
         for family in ('default', 'ifac'):
             model = make_entity(family=family, kind='model', meta={'name': 'M'})
             self.assertTrue(validate_metadata(model, {'name': ''}), family)
+
+
+class BlankNameRuleTest(TestCase):
+    """A blank (or whitespace-only) ``name`` is refused for every kind, since it is mirrored into Entity.name."""
+
+    BLANK = "Field 'name': must not be blank."
+    DATASET = {
+        'name': 'D', 'version': 'v1', 'location': {'p': 'x'}, 'scenarios': ['s'],
+        'registration_author': {'email': 'a@x.org', 'first_name': 'A', 'last_name': 'B', 'organization': 'O'},
+        'source_code': {'location': 'l'},
+    }
+
+    def setUp(self):
+        ensure_family('default')
+
+    def test_dataset_task_and_model_run_refuse_a_blank_name_once(self):
+        cases = {
+            'dataset': self.DATASET,
+            'task': {'name': 'T', 'label': 'QAQC', 'status': 'PENDING'},
+            'model_run': {'name': 'MR', 'version': 'v1'},
+            'project_run': valid_run_meta(),
+        }
+        for kind, valid in cases.items():
+            entity = make_entity(kind=kind, meta=valid)
+            self.assertEqual(validate_metadata(entity, valid), [], kind)
+            for blank in ('', '   ', ' \t'):
+                errors = validate_metadata(entity, dict(valid, name=blank))
+                blanks = [e for e in errors if e.startswith("Field 'name'")]
+                self.assertEqual(len(blanks), 1, (kind, blank, errors))
+        entity = make_entity(kind='dataset', meta=self.DATASET)
+        self.assertEqual(validate_metadata(entity, dict(self.DATASET, name='  ')), [self.BLANK])
+
+    def test_a_name_with_text_and_a_missing_or_non_string_name_are_not_this_rules_concern(self):
+        entity = make_entity(kind='dataset', meta=self.DATASET)
+        self.assertEqual(validate_metadata(entity, dict(self.DATASET, name=' padded ')), [])
+        self.assertNotIn(self.BLANK, validate_metadata(entity, dict(self.DATASET, name=None)))
+        without = {k: v for k, v in self.DATASET.items() if k != 'name'}
+        self.assertNotIn(self.BLANK, validate_metadata(entity, without))
+
+    def test_a_team_reports_only_its_own_blank_name_error(self):
+        project = make_project()
+        team = make_team_in(project, 'Alpha')
+        for name in ('', '   '):
+            errors = validate_metadata(team, {'name': name, 'members': []})
+            self.assertNotIn(self.BLANK, errors)
+            self.assertEqual(len([e for e in errors if 'name' in e.lower()]), 1, errors)
+
+    def test_new_metadata_is_checked_too(self):
+        project = make_project()
+        _, errors = validate_new_metadata('task', project, {'name': '  ', 'label': 'L', 'status': 'PENDING'})
+        self.assertEqual(errors, [self.BLANK])
+        _, errors = validate_new_metadata('task', project, {'name': 'T', 'label': 'L', 'status': 'PENDING'})
+        self.assertEqual(errors, [])
+        _, errors = validate_new_metadata('team', project, {'name': ' ', 'members': []})
+        self.assertNotIn(self.BLANK, errors)
+
+    def test_apply_update_writes_nothing_for_a_blank_name(self):
+        entity = make_entity(kind='dataset', meta=self.DATASET)
+        result = apply_update(entity, dict(self.DATASET, name='  '))
+        self.assertEqual(result.reason, 'invalid')
+        self.assertEqual(result.errors, [self.BLANK])
+        self.assertEqual(stored_metadata(entity), self.DATASET)
 
 
 class ValidateRunMetadataTest(TestCase):

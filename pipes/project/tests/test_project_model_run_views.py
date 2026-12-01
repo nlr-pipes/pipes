@@ -134,7 +134,7 @@ class ProjectModelRunDetailRichDisplayTest(TestCase):
 
     def test_source_code_shows_the_real_schema_fields(self):
         html = self.html()
-        for label in ('location', 'branch', 'tag', 'image'):
+        for label in ('Location', 'Branch', 'Tag', 'Image'):
             self.assertIn(f'>{label}</td>', html, label)
 
     def test_sections_use_the_shared_component_and_no_field_is_repeated(self):

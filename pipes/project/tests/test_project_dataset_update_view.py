@@ -508,12 +508,22 @@ class ProjectDatasetUpdateReviewTest(DatasetUpdateTestBase):
         self.apply_post(review.context['proposed_json'])
         self.assertEqual(stored_metadata(self.dataset)['version'], '')
 
-    def test_blank_name_is_valid_per_schema_and_keeps_the_entity_name(self):
-        review = self.review_response(name='')
-        self.assertEqual(review.context['mode'], 'review')
-        self.apply_post(review.context['proposed_json'])
+    def test_blank_name_is_refused_and_nothing_is_written(self):
+        for blank in ('', '   '):
+            response = self.review_response(name=blank)
+            self.assertEqual(response.status_code, 200, blank)
+            self.assertEqual(response.context['mode'], 'edit', blank)
+            self.assertIn("Field 'name': must not be blank.", response.context['errors'], blank)
+            self.assertEqual(stored_metadata(self.dataset), self.meta, blank)
+            self.dataset.refresh_from_db()
+            self.assertEqual(self.dataset.name, 'Load Profile', blank)
+
+    def test_a_blank_name_posted_straight_to_apply_is_refused_too(self):
+        response = self.apply_post(json.dumps(valid_dataset_meta(name='  ')))
+        self.assertEqual(response.context['mode'], 'edit')
+        self.assertIn("Field 'name': must not be blank.", response.context['errors'])
+        self.assertEqual(stored_metadata(self.dataset), self.meta)
         self.dataset.refresh_from_db()
-        self.assertEqual(stored_metadata(self.dataset)['name'], '')
         self.assertEqual(self.dataset.name, 'Load Profile')
 
     def test_rerender_keeps_the_attempted_values_and_the_error(self):

@@ -172,17 +172,20 @@ def _join(prefix, name):
     return f'{prefix}.{name}' if prefix else name
 
 
-def _date_text(stored):
+def date_text(stored):
     """The text a date input shows: midnight timestamps collapse to the bare date, anything else is shown in full."""
     match = _MIDNIGHT_DATE.match(stored)
     return match.group(1) if match else stored
+
+
+_date_text = date_text
 
 
 def _display(widget, stored):
     if stored is _MISSING or stored is None:
         return ''
     if widget == 'date':
-        return _date_text(stored) if isinstance(stored, str) else ''
+        return date_text(stored) if isinstance(stored, str) else ''
     if widget in ('text', 'textarea', 'number'):
         return str(stored)
     if widget == 'select':
@@ -384,7 +387,7 @@ def _read_model(stored_dict, schema_class, post, prefix, visiting):
                 inner, _ = _unwrap_optional(info.annotation)
                 result[name] = _coerce_number(posted, inner)
             elif widget == 'date':
-                shown = _date_text(stored) if isinstance(stored, str) else None
+                shown = date_text(stored) if isinstance(stored, str) else None
                 posted = posted.strip()
                 result[name] = stored if posted == shown else posted
             elif widget == 'json':

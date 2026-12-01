@@ -7,14 +7,18 @@ pages and the pipeline panel show the same sections:
 * scalar fields (text, textarea, number, date, checkbox, select) go into the ``overview`` in schema order;
 * every other field becomes one section: ``group`` -> pairs (no count badge), ``rows`` -> table,
   ``list`` -> list, ``dict``/``json``/``readonly`` -> pairs, list or text from the stored value;
-* nothing is truncated, and a section with more than ``COLLAPSE_ABOVE`` items starts collapsed.
+* nothing is truncated, and a section with more than ``COLLAPSE_ABOVE`` items starts collapsed;
+* every label is derived from the field NAME (``scheduled_start`` -> ``Scheduled start``), never from
+  the schema title, so the display reads the same whatever title a schema author chose.
 
 The input is the list of dicts produced by ``entity_form.fields_to_dicts``.
 """
 
+import re
+
 from pipes.domain.helpers.entity_form import (
-    _date_text,
     build_entity_form_fields,
+    date_text,
     fields_to_dicts,
 )
 from pipes.domain.helpers.entity_update import schema_class_for, strip_ui_keys
@@ -28,10 +32,37 @@ def _is_empty(value):
     return value is None or (isinstance(value, str) and value == '')
 
 
+_URL = re.compile(r'https?://\S+', re.IGNORECASE)
+
+
+def humanize_name(name, fallback=''):
+    """``scheduled_start`` -> ``Scheduled start``: underscores become spaces, the first letter is upper-cased."""
+    text = str(name).replace('_', ' ').strip() if name else ''
+    return text[:1].upper() + text[1:] if text else fallback
+
+
+def _label(field):
+    return humanize_name(field.get('name'), field.get('label') or '')
+
+
+def link_target(text):
+    """``text`` trimmed when it is a single http(s) URL, else ``''``; no other scheme is ever linked."""
+    if not isinstance(text, str):
+        return ''
+    trimmed = text.strip()
+    return trimmed if _URL.fullmatch(trimmed) else ''
+
+
 def _text(value):
-    """``String(value)`` as JavaScript prints it: a whole-number float has no decimal point."""
+    """``String(value)`` as JavaScript prints a number, and readable text for a value a scalar field cannot hold."""
+    if isinstance(value, bool):
+        return 'Yes' if value else 'No'
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
+    if isinstance(value, (list, tuple)):
+        return ', '.join(_text(item) for item in value)
+    if isinstance(value, dict):
+        return ', '.join(f'{key}: {_text(item)}' for key, item in value.items())
     return str(value)
 
 
@@ -43,9 +74,12 @@ def format_scalar(field):
     display = field.get('display')
     if widget == 'checkbox':
         return 'Yes' if value else 'No'
+    if isinstance(value, (bool, list, tuple, dict)):
+        # Not what the schema allows: show it readably, not as the form's Python repr.
+        return _text(value)
     if widget == 'date':
         # A midnight timestamp reads as the bare date; any other text is shown whole.
-        return _date_text(value) if isinstance(value, str) else _text(value)
+        return date_text(value) if isinstance(value, str) else _text(value)
     return _text(value) if _is_empty(display) else str(display)
 
 
@@ -73,7 +107,7 @@ def _lines_or_empty(lines):
 
 
 def _labelled_line(field):
-    return f"{field.get('label')}: {_field_text(field)}"
+    return f'{_label(field)}: {_field_text(field)}'
 
 
 def _field_text(field):
@@ -96,7 +130,7 @@ def _group_pairs(children, prefix=''):
     """Flatten a group's children into pairs; a nested group is flattened as `Parent: Child`."""
     pairs = []
     for child in children or []:
-        label = f"{prefix}{child.get('label')}"
+        label = f'{prefix}{_label(child)}'
         if child.get('widget') == 'group':
             pairs.extend(_group_pairs(child.get('children'), f'{label}: '))
         else:
@@ -107,7 +141,7 @@ def _group_pairs(children, prefix=''):
 def _make_section(field, kind, count, **extra):
     return {
         'key': field.get('name'),
-        'label': field.get('label'),
+        'label': _label(field),
         'kind': kind,
         **extra,
         'count': count,
@@ -125,7 +159,7 @@ def _build_section(field):
         row_fields = field.get('rows') or []
         rows = [[_field_text(cell) for cell in row] for row in row_fields]
         header = field.get('children') or (row_fields[0] if row_fields else [])
-        return _make_section(field, 'table', len(rows), columns=[c.get('label') for c in header], rows=rows)
+        return _make_section(field, 'table', len(rows), columns=[_label(c) for c in header], rows=rows)
     if widget == 'list':
         items = _list_items(field.get('value'))
         return _make_section(field, 'list', len(items), items=items)
@@ -146,7 +180,7 @@ def build_view_sections(fields):
     sections = []
     for field in fields or []:
         if field.get('widget') in SCALAR_WIDGETS:
-            overview.append({'label': field.get('label'), 'text': format_scalar(field)})
+            overview.append({'label': _label(field), 'text': format_scalar(field)})
         else:
             sections.append(_build_section(field))
     return {'overview': overview, 'sections': sections}
