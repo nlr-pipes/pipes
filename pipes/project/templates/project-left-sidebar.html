@@ -33,7 +33,7 @@
   </h5>
   <ul class="nav nav-pills flex-column">
     <li class="nav-item mb-1">
-      <a href="{% url 'project_team_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_team_list' %}active{% endif %}" title="{{ kind_labels.team|default:'Teams' }}" data-bs-toggle="tooltip" data-bs-placement="right">
+      <a href="{% url 'project_team_list' entity.pk %}" class="nav-link {% if request.resolver_match.url_name == 'project_team_list' or request.resolver_match.url_name == 'project_team_detail' or request.resolver_match.url_name == 'project_team_update' %}active{% endif %}" title="{{ kind_labels.team|default:'Teams' }}" data-bs-toggle="tooltip" data-bs-placement="right">
         <i class="fa-solid fa-user-group"></i><span class="nav-label">{{ kind_labels.team|default:"Teams" }}</span>
       </a>
     </li>
