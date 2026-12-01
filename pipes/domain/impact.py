@@ -64,8 +64,9 @@ class FieldUpdatePolicy:
 
 
 class ImpactAnalyzer:
-    def __init__(self, entity, proposed_changes: dict):
+    def __init__(self, entity, proposed_changes: dict, stage: str | None = None):
         self.entity = entity
+        self.stage = stage
         self.proposed = proposed_changes
         current = entity.current_version
         self.merged = {**(current.metadata if current else {}), **proposed_changes}
@@ -75,12 +76,16 @@ class ImpactAnalyzer:
         from pipes.domain.utils import downstream, upstream
         from pipes.family.utils import get_update_policy_class
 
+        from pipes.domain.helpers.stage import entity_stage
+
         rows = []
         policy_cls = get_update_policy_class(self.entity.family)
         if policy_cls is None:
             return ImpactPlan(entity=self.entity, change_summary=self._build_change_summary(), impacts=[], can_apply=True)
         orchestrator = policy_cls()
+        stage = self.stage if self.stage is not None else entity_stage(self.entity)
         changed_policy = orchestrator.get_policy_for_kind(self.entity.kind)
+        changed_policy.stage = stage
 
         for child in downstream(self.entity).select_related():
             child_meta = child.current_version.metadata if child.current_version else {}
@@ -90,6 +95,7 @@ class ImpactAnalyzer:
 
         for parent in upstream(self.entity).select_related():
             entity_policy = orchestrator.get_policy_for_kind(self.entity.kind)
+            entity_policy.stage = stage
             rows.extend(
                 entity_policy.check_as_downstream(
                     self.entity,

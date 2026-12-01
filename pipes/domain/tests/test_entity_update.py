@@ -823,3 +823,100 @@ class PostApplyHookTest(TestCase):
         self.assertEqual(stored_metadata(self.project), original)
         self.project.refresh_from_db()
         self.assertEqual(self.project.name, 'P')
+
+
+class CompleteLockPlanTest(TestCase):
+    def setUp(self):
+        ensure_family('default')
+
+    def _complete(self, entity):
+        from django.utils import timezone
+        entity.completed_at = timezone.now()
+        entity.save(update_fields=['completed_at'])
+        return entity
+
+    def _model(self, **over):
+        meta = {'name': 'M', 'description': 'd', 'scheduled_start': '2026-01-01',
+                'scheduled_end': '2026-06-01'}
+        meta.update(over)
+        return make_entity(kind='model', meta=meta)
+
+    def test_complete_model_changed_date_conflicts_and_blocks_apply(self):
+        model = self._complete(self._model())
+        plan = plan_update(model, {**model.current_version.metadata, 'scheduled_end': '2026-07-01'})
+        conflicts = [r for r in plan.impacts if r.impact == 'conflict']
+        self.assertEqual([r.field for r in conflicts], ['scheduled_end'])
+        self.assertFalse(plan.can_apply)
+
+    def test_complete_model_changed_description_is_allowed(self):
+        model = self._complete(self._model())
+        plan = plan_update(model, {**model.current_version.metadata, 'description': 'new'})
+        self.assertEqual(plan.impacts, [])
+        self.assertTrue(plan.can_apply)
+
+    def test_complete_model_unchanged_metadata_is_allowed(self):
+        model = self._complete(self._model())
+        plan = plan_update(model, dict(model.current_version.metadata))
+        self.assertTrue(plan.can_apply)
+        self.assertEqual(plan.impacts, [])
+
+    def test_planning_model_changed_date_is_not_locked(self):
+        model = self._model()
+        plan = plan_update(model, {**model.current_version.metadata, 'scheduled_end': '2026-07-01'})
+        self.assertTrue(plan.can_apply)
+
+    def test_lock_row_keeps_policy_warnings_and_marks_unappliable(self):
+        project = self._complete(make_project())
+        run = make_entity(
+            kind='project_run',
+            meta={'name': 'R', 'scheduled_start': '2026-02-01', 'scheduled_end': '2026-12-01'},
+        )
+        EntityRelationship.objects.create(source=project, target=run, label='runs')
+        plan = plan_update(project, valid_project_meta(scheduled_end='2026-06-01'))
+        self.assertEqual({r.impact for r in plan.impacts}, {'warning', 'conflict'})
+        self.assertFalse(plan.can_apply)
+
+    def test_a_policy_conflict_is_not_overwritten_by_the_lock(self):
+        project = make_project()
+        plan = ImpactPlan(entity=project, can_apply=False)
+        with mock.patch.object(entity_update, 'ImpactAnalyzer') as analyzer:
+            analyzer.return_value.analyze.return_value = plan
+            result = plan_update(project, valid_project_meta(title='New'))
+        self.assertFalse(result.can_apply)
+
+    def test_apply_update_on_complete_entity_refuses_and_writes_nothing(self):
+        model = self._complete(self._model())
+        before = stored_metadata(model)
+        result = apply_update(model, {**before, 'scheduled_end': '2026-07-01'})
+        self.assertFalse(result.ok)
+        self.assertEqual(result.reason, 'conflict')
+        self.assertFalse(result.plan.can_apply)
+        self.assertEqual(stored_metadata(model), before)
+
+    def test_apply_update_on_complete_entity_allows_description(self):
+        project = self._complete(make_project())
+        result = apply_update(project, valid_project_meta(description='Updated'))
+        self.assertTrue(result.ok)
+        self.assertEqual(stored_metadata(project)['description'], 'Updated')
+
+    def test_task_success_with_changed_input_datasets_conflicts(self):
+        task = make_entity(kind='task', meta={'name': 'T', 'status': 'SUCCESS', 'input_datasets': []})
+        plan = plan_update(task, {'name': 'T', 'status': 'SUCCESS', 'input_datasets': ['a']})
+        self.assertFalse(plan.can_apply)
+        self.assertEqual([r.field for r in plan.impacts if r.impact == 'conflict'], ['input_datasets'])
+
+    def test_task_success_with_only_status_changed_is_allowed(self):
+        task = make_entity(kind='task', meta={'name': 'T', 'status': 'SUCCESS', 'input_datasets': []})
+        plan = plan_update(task, {'name': 'T', 'status': 'FAILURE', 'input_datasets': []})
+        self.assertTrue(plan.can_apply)
+        self.assertEqual(plan.impacts, [])
+
+    def test_task_success_with_status_and_other_field_is_blocked(self):
+        task = make_entity(kind='task', meta={'name': 'T', 'status': 'SUCCESS', 'input_datasets': []})
+        plan = plan_update(task, {'name': 'T', 'status': 'PENDING', 'input_datasets': ['a']})
+        self.assertFalse(plan.can_apply)
+
+    def test_ui_keys_do_not_trigger_the_lock(self):
+        model = self._complete(self._model())
+        plan = plan_changes(model, {'_entity_pk': 3, 'description': 'x'})
+        self.assertTrue(plan.can_apply)

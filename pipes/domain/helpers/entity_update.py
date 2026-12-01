@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.domain.impact import ImpactAnalyzer, ImpactPlan
+from pipes.domain.helpers.stage import complete_lock_rows, entity_stage
 from pipes.domain.helpers.model_rules import sync_model_team_link
 from pipes.domain.helpers.team_rules import normalise_team_metadata, team_name_errors
 from pipes.domain.models import Entity
@@ -245,8 +246,19 @@ def changed_keys(entity, proposed: dict) -> dict:
 
 
 def plan_changes(entity, changes: dict) -> ImpactPlan:
+    """Impact plan for `changes`, with the Complete lock (ADR 0037 §4) added as conflict rows.
+
+    The stage is the one the entity has before this change, read from `entity` as passed:
+    callers hand in a freshly loaded entity.
+    """
     changes = normalise_metadata(entity.kind, strip_ui_keys(changes))
-    return ImpactAnalyzer(entity, changes).analyze()
+    stage = entity_stage(entity)
+    plan = ImpactAnalyzer(entity, changes, stage=stage).analyze()
+    lock_rows = complete_lock_rows(entity, changes, stage=stage)
+    if lock_rows:
+        plan.impacts.extend(lock_rows)
+        plan.can_apply = False
+    return plan
 
 
 def plan_update(entity, proposed: dict) -> ImpactPlan:

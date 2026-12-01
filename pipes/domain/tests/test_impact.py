@@ -185,3 +185,43 @@ class ImpactAnalyzerWarningTest(TestCase):
         self.assertEqual(plan.impacts[0].impact, 'warning')
         self.assertEqual(plan.impacts[0].field, 'scheduled_end')
         self.assertTrue(plan.can_apply)
+
+
+class AnalyzerStageTest(TestCase):
+    def setUp(self):
+        from pipes.family.models import Family
+        Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
+        )
+        self.entity = Entity.objects.create(family='default', kind='model', name='M')
+        EntityVersion.objects.create(entity=self.entity, version=1, metadata={'name': 'M'}, is_current=True)
+
+    def _seen_stage(self, **kwargs):
+        from unittest import mock
+        from pipes.family.contrib.default.policies.DefaultUpdatePolicy import DefaultUpdatePolicy
+        seen = []
+        original = DefaultUpdatePolicy.get_policy_for_kind
+
+        def spy(orchestrator, kind):
+            policy = original(orchestrator, kind)
+            seen.append(policy)
+            return policy
+
+        with mock.patch.object(DefaultUpdatePolicy, 'get_policy_for_kind', spy):
+            ImpactAnalyzer(self.entity, {'description': 'x'}, **kwargs).analyze()
+        return seen[0].stage
+
+    def test_base_policy_defaults_to_planning(self):
+        from pipes.family.common.policies import BaseUpdatePolicy
+        self.assertEqual(BaseUpdatePolicy().stage, 'planning')
+
+    def test_analyzer_hands_the_derived_stage_to_the_policy(self):
+        self.assertEqual(self._seen_stage(), 'planning')
+        run = Entity.objects.create(family='default', kind='model_run', name='MR')
+        EntityRelationship.objects.create(source=self.entity, target=run, label='performs')
+        self.assertEqual(self._seen_stage(), 'in_progress')
+
+    def test_analyzer_hands_an_explicit_stage_to_the_policy(self):
+        self.assertEqual(self._seen_stage(stage='complete'), 'complete')

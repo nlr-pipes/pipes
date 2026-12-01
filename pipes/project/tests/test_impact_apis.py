@@ -470,3 +470,65 @@ class RunNodeEditMatchesFormTest(TestCase):
 
 def stored(entity):
     return EntityVersion.objects.get(entity=entity, is_current=True).metadata
+
+
+class CompleteLockApiTest(TestCase):
+    def setUp(self):
+        from django.utils import timezone
+        ensure_default_family()
+        self.user = User.objects.create_user(username='ed3', password='pass', email='ed3@x.com')
+        self.model = make_entity(
+            kind='model', name='M',
+            metadata={'name': 'M', 'description': 'd', 'scheduled_end': '2026-06-01'},
+        )
+        self.model.completed_at = timezone.now()
+        self.model.save(update_fields=['completed_at'])
+        bind_editor(self.user, self.model)
+        self.client.login(username='ed3', password='pass')
+
+    def _post(self, name, metadata):
+        return self.client.post(
+            reverse(name, args=[self.model.pk]),
+            data=json.dumps({'metadata': metadata} if name == 'api_pipeline_apply'
+                            else {'proposed_changes': metadata}),
+            content_type='application/json',
+        )
+
+    def test_apply_returns_the_conflict_for_a_locked_field(self):
+        meta = {**self.model.current_version.metadata, 'scheduled_end': '2026-09-01'}
+        resp = self._post('api_pipeline_apply', meta)
+        self.assertEqual(resp.status_code, 409)
+        data = resp.json()
+        self.assertFalse(data['can_apply'])
+        conflicts = [r for r in data['impacts'] if r['impact'] == 'conflict']
+        self.assertEqual(conflicts[0]['field'], 'scheduled_end')
+        self.assertIn('Reopen it first.', conflicts[0]['message'])
+        self.assertEqual(self.model.current_version.metadata['scheduled_end'], '2026-06-01')
+
+    def test_analyze_reports_the_conflict(self):
+        resp = self._post('api_pipeline_impact', {'scheduled_end': '2026-09-01'})
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(resp.json()['can_apply'])
+
+    def test_apply_allows_an_editable_field(self):
+        from django.utils import timezone
+        project = make_entity(
+            kind='project', name='Proj',
+            metadata={
+                'name': 'Proj', 'title': '', 'description': '',
+                'owner': {'first_name': 'Alice', 'last_name': 'Smith', 'email': 'alice@x.com', 'organization': 'NLR'},
+                'assumptions': [], 'requirements': [], 'scenarios': [],
+                'sensitivities': [], 'milestones': [],
+                'scheduled_start': '2026-01-01', 'scheduled_end': '2027-01-01',
+            },
+        )
+        project.completed_at = timezone.now()
+        project.save(update_fields=['completed_at'])
+        bind_editor(self.user, project)
+        meta = {**project.current_version.metadata, 'description': 'new'}
+        resp = self.client.post(
+            reverse('api_pipeline_apply', args=[project.pk]),
+            data=json.dumps({'metadata': meta}), content_type='application/json',
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(project.current_version.metadata['description'], 'new')

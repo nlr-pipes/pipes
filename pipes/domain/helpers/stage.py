@@ -9,6 +9,7 @@ stage: `entity_stage` returns None for them and `stages_for` omits them.
 """
 from typing import Iterable, Optional
 
+from pipes.domain.impact import ImpactRow
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
 from pipes.domain.utils import downstream
 
@@ -28,6 +29,18 @@ TASK_STATUS_STAGE = {
     'RUNNING': IN_PROGRESS,
     'FAILURE': IN_PROGRESS,
     'SUCCESS': COMPLETE,
+}
+
+# Fields that may still change while an entity is Complete: free text that does not
+# affect the graph, where the kind's schema has it, plus `status` for a task (the
+# reopen path, since a task is Complete exactly when its status is SUCCESS).
+COMPLETE_EDITABLE = {
+    'project': frozenset({'description'}),
+    'project_run': frozenset({'description'}),
+    'model': frozenset({'description', 'display_name'}),
+    'model_run': frozenset({'description', 'notes'}),
+    'dataset': frozenset({'description', 'display_name'}),
+    'task': frozenset({'description', 'notes', 'status'}),
 }
 
 STAGE_KINDS = frozenset({'project', 'project_run', 'model', 'model_run', 'dataset', 'task'})
@@ -132,3 +145,37 @@ def in_progress_descendants(entity: Entity) -> list:
     descendants = list(downstream(entity).order_by('pk'))
     stages = stages_for(descendants)
     return [e for e in descendants if stages.get(e.pk) == IN_PROGRESS]
+
+
+def complete_lock_rows(entity: Entity, changes: dict, stage: Optional[str] = None) -> list:
+    """One `conflict` row per changed field that a Complete entity does not allow.
+
+    `changes` holds only the metadata keys that differ from the current version, so a
+    submit that changes nothing in the metadata (a stage-only change) gives no rows.
+    `stage` is the entity's stage before the submit; it is derived when not given. An
+    entity that is not Complete, or whose kind has no stage, is never locked.
+    """
+    if not changes:
+        return []
+    if stage is None:
+        stage = entity_stage(entity)
+    if stage != COMPLETE:
+        return []
+    from pipes.family.utils import get_kind_label
+
+    allowed = COMPLETE_EDITABLE.get(entity.kind, frozenset())
+    label = get_kind_label(entity.family, entity.kind)
+    return [
+        ImpactRow(
+            entity_id=entity.pk,
+            entity_name=entity.name,
+            kind=entity.kind,
+            direction='upstream',
+            field=name,
+            current_value=None,
+            impact='conflict',
+            message=f'{name} cannot change while the {label} is Complete. Reopen it first.',
+        )
+        for name in changes
+        if name not in allowed
+    ]

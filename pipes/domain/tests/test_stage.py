@@ -4,9 +4,11 @@ from django.utils import timezone
 
 from pipes.domain.helpers.stage import (
     COMPLETE,
+    COMPLETE_EDITABLE,
     IN_PROGRESS,
     PLANNING,
     STAGE_LABELS,
+    complete_lock_rows,
     entity_stage,
     in_progress_descendants,
     stages_for,
@@ -337,3 +339,103 @@ class MigrationDefaultTest(TestCase):
             }
         self.assertTrue(cols['completed_at'])
         self.assertTrue(cols['completed_by_id'])
+
+
+class CompleteEditableTest(TestCase):
+    def test_allowlist_per_kind_follows_the_schemas(self):
+        self.assertEqual(COMPLETE_EDITABLE['project'], frozenset({'description'}))
+        self.assertEqual(COMPLETE_EDITABLE['project_run'], frozenset({'description'}))
+        self.assertEqual(COMPLETE_EDITABLE['model'], frozenset({'description', 'display_name'}))
+        self.assertEqual(COMPLETE_EDITABLE['model_run'], frozenset({'description', 'notes'}))
+        self.assertEqual(COMPLETE_EDITABLE['dataset'], frozenset({'description', 'display_name'}))
+        self.assertEqual(COMPLETE_EDITABLE['task'], frozenset({'description', 'notes', 'status'}))
+
+    def test_allowlist_names_only_schema_fields(self):
+        from pipes.domain.helpers.entity_update import VALIDATOR_MAP
+        for kind, names in COMPLETE_EDITABLE.items():
+            fields = set(VALIDATOR_MAP[kind].SCHEMA_CLASS.model_fields)
+            self.assertLessEqual(names, fields, kind)
+
+
+class CompleteLockRowsTest(TestCase):
+    def test_planning_entity_has_no_rows(self):
+        model = make('model')
+        self.assertEqual(complete_lock_rows(model, {'scheduled_end': '2027-01-01'}), [])
+
+    def test_in_progress_entity_has_no_rows(self):
+        model = make('model')
+        link(model, make('model_run', 'MR'), 'performs')
+        self.assertEqual(complete_lock_rows(model, {'scheduled_end': '2027-01-01'}), [])
+
+    def test_complete_entity_conflicts_on_a_field_outside_the_allowlist(self):
+        model = make('model', 'M', complete=True)
+        rows = complete_lock_rows(model, {'scheduled_end': '2027-01-01'})
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row.impact, 'conflict')
+        self.assertEqual(row.direction, 'upstream')
+        self.assertEqual(row.entity_id, model.pk)
+        self.assertEqual(row.entity_name, 'M')
+        self.assertEqual(row.kind, 'model')
+        self.assertEqual(row.field, 'scheduled_end')
+        self.assertEqual(
+            row.message,
+            'scheduled_end cannot change while the Model is Complete. Reopen it first.',
+        )
+
+    def test_message_uses_the_kind_label_of_a_multiword_kind(self):
+        run = make('project_run', 'R', complete=True)
+        rows = complete_lock_rows(run, {'scheduled_end': 'x'})
+        self.assertIn('while the Project Run is Complete', rows[0].message)
+
+    def test_allowlisted_fields_do_not_conflict(self):
+        model = make('model', complete=True)
+        rows = complete_lock_rows(model, {'description': 'd', 'display_name': 'n'})
+        self.assertEqual(rows, [])
+
+    def test_one_row_per_disallowed_field(self):
+        model = make('model', complete=True)
+        rows = complete_lock_rows(
+            model, {'description': 'd', 'scheduled_end': 'x', 'scheduled_start': 'y'},
+        )
+        self.assertEqual({r.field for r in rows}, {'scheduled_end', 'scheduled_start'})
+
+    def test_no_changes_is_a_stage_only_change_and_allowed(self):
+        model = make('model', complete=True)
+        self.assertEqual(complete_lock_rows(model, {}), [])
+
+    def test_description_is_not_editable_on_a_kind_whose_schema_lacks_notes(self):
+        project = make('project', complete=True)
+        rows = complete_lock_rows(project, {'notes': 'n'})
+        self.assertEqual([r.field for r in rows], ['notes'])
+
+    def test_task_success_is_locked(self):
+        task = make_task('SUCCESS')
+        rows = complete_lock_rows(task, {'input_datasets': ['a']})
+        self.assertEqual([r.field for r in rows], ['input_datasets'])
+        self.assertIn('while the Task is Complete', rows[0].message)
+
+    def test_task_success_status_alone_is_allowed(self):
+        task = make_task('SUCCESS')
+        self.assertEqual(complete_lock_rows(task, {'status': 'FAILURE'}), [])
+
+    def test_task_success_status_with_another_field_is_blocked(self):
+        task = make_task('SUCCESS')
+        rows = complete_lock_rows(task, {'status': 'PENDING', 'input_datasets': ['a']})
+        self.assertEqual([r.field for r in rows], ['input_datasets'])
+
+    def test_task_not_success_is_not_locked(self):
+        task = make_task('RUNNING')
+        self.assertEqual(complete_lock_rows(task, {'input_datasets': ['a']}), [])
+
+    def test_kind_without_a_stage_is_not_locked(self):
+        team = make('team', complete=True)
+        self.assertEqual(complete_lock_rows(team, {'name': 'x'}), [])
+
+    def test_explicit_stage_skips_the_lookup(self):
+        model = make('model')
+        from unittest import mock
+        with mock.patch('pipes.domain.helpers.stage.entity_stage') as derive:
+            rows = complete_lock_rows(model, {'scheduled_end': 'x'}, stage=COMPLETE)
+        derive.assert_not_called()
+        self.assertEqual(len(rows), 1)
