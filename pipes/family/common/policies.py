@@ -1,6 +1,14 @@
 from pipes.domain.helpers.stage import IN_PROGRESS
 from pipes.domain.impact import FieldUpdatePolicy, ImpactRow
 
+# The task fields that list dataset names (shared by the task and dataset policies).
+DATASET_LISTS = ('input_datasets', 'output_datasets')
+
+
+def list_names(value) -> list:
+    """The string items of a stored list; anything that is not a list gives no names."""
+    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+
 
 class BaseUpdatePolicy(FieldUpdatePolicy):
     """No-op base. Per-kind policies override only the methods they need.

@@ -1,6 +1,8 @@
 """Stage-aware update policies (ADR 0037 §4): every rule is a warning that fires only
 while the changed entity is In Progress and only when the field it watches changed."""
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
 from pipes.domain.impact import ImpactAnalyzer
 from pipes.domain.models import Entity, EntityRelationship, EntityVersion
@@ -102,8 +104,15 @@ class ModelRenameTest(TestCase):
 
 
 class DatasetRenameTest(TestCase):
+    """A dataset rename warns every task of the same model run that lists the old name,
+    whichever of the run's datasets the task is attached below."""
+
     def setUp(self):
+        self.model_run = make('model_run', 'MR')
         self.dataset = make('dataset', 'Old')
+        self.sibling = make('dataset', 'Sibling')
+        link(self.model_run, self.dataset, 'produced')
+        link(self.model_run, self.sibling, 'produced')
         self.reads = make('task', 'Reader', input_datasets=['Old'], output_datasets=[])
         self.writes = make('task', 'Writer', input_datasets=[], output_datasets=['Old', 'Keep'])
         self.both = make('task', 'Both', input_datasets=['Old'], output_datasets=['Old'])
@@ -111,12 +120,18 @@ class DatasetRenameTest(TestCase):
         for task in (self.reads, self.writes, self.both, self.unrelated):
             link(self.dataset, task, 'used')
 
-    def rows(self, stage, task, **changes):
+    def rows(self, stage, parent=None, **changes):
         policy = with_stage(DatasetUpdatePolicy, stage)
-        return policy.check_as_upstream(self.dataset, merged(self.dataset, **changes), task, meta(task))
+        return policy.check_as_downstream(
+            self.dataset, meta(self.dataset), parent or self.model_run,
+            merged(self.dataset, **changes),
+        )
+
+    def by_task(self, rows):
+        return {row.entity_name: row for row in rows}
 
     def test_rename_warns_a_task_listing_the_old_name(self):
-        (row,) = self.rows(IN_PROGRESS, self.reads, name='New')
+        row = self.by_task(self.rows(IN_PROGRESS, name='New'))['Reader']
         self.assertEqual(row.entity_id, self.reads.pk)
         self.assertEqual(row.kind, 'task')
         self.assertEqual(row.direction, 'downstream')
@@ -130,33 +145,78 @@ class DatasetRenameTest(TestCase):
         )
 
     def test_output_list(self):
-        (row,) = self.rows(IN_PROGRESS, self.writes, name='New')
+        row = self.by_task(self.rows(IN_PROGRESS, name='New'))['Writer']
         self.assertEqual(row.field, 'output_datasets')
         self.assertIn('in output_datasets', row.message)
 
     def test_task_listing_it_twice_is_one_row_naming_both_lists(self):
-        (row,) = self.rows(IN_PROGRESS, self.both, name='New')
-        self.assertEqual(row.field, 'input_datasets')
-        self.assertIn('in input_datasets and output_datasets', row.message)
+        rows = [r for r in self.rows(IN_PROGRESS, name='New') if r.entity_name == 'Both']
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].field, 'input_datasets')
+        self.assertIn('in input_datasets and output_datasets', rows[0].message)
 
     def test_unrelated_task_is_not_warned(self):
-        self.assertEqual(self.rows(IN_PROGRESS, self.unrelated, name='New'), [])
+        self.assertNotIn('Unrelated', self.by_task(self.rows(IN_PROGRESS, name='New')))
+
+    def test_task_below_a_sibling_dataset_is_warned(self):
+        elsewhere = make('task', 'Elsewhere', input_datasets=['Old'], output_datasets=[])
+        link(self.sibling, elsewhere, 'used')
+        self.assertIn('Elsewhere', self.by_task(self.rows(IN_PROGRESS, name='New')))
+
+    def test_task_of_another_model_run_is_not_warned(self):
+        other_run = make('model_run', 'MR2')
+        other_dataset = make('dataset', 'Other')
+        link(other_run, other_dataset, 'produced')
+        foreign = make('task', 'Foreign', input_datasets=['Old'], output_datasets=[])
+        link(other_dataset, foreign, 'used')
+        self.assertNotIn('Foreign', self.by_task(self.rows(IN_PROGRESS, name='New')))
+
+    def test_a_task_below_two_datasets_of_the_run_is_one_row(self):
+        link(self.sibling, self.reads, 'used')
+        rows = [r for r in self.rows(IN_PROGRESS, name='New') if r.entity_name == 'Reader']
+        self.assertEqual(len(rows), 1)
+
+    def test_a_pending_task_is_still_warned_by_name(self):
+        pending = make('task', 'Pending', status='PENDING', input_datasets=['Old'], output_datasets=[])
+        link(self.sibling, pending, 'used')
+        self.assertIn('Pending', self.by_task(self.rows(IN_PROGRESS, name='New')))
+
+    def test_string_valued_lists_do_not_match_as_a_substring(self):
+        stringy = make('task', 'Stringy', input_datasets='Old and more', output_datasets={'Old': 1})
+        link(self.dataset, stringy, 'used')
+        self.assertNotIn('Stringy', self.by_task(self.rows(IN_PROGRESS, name='New')))
 
     def test_only_in_progress(self):
-        self.assertEqual(self.rows(PLANNING, self.reads, name='New'), [])
-        self.assertEqual(self.rows(COMPLETE, self.reads, name='New'), [])
+        self.assertEqual(self.rows(PLANNING, name='New'), [])
+        self.assertEqual(self.rows(COMPLETE, name='New'), [])
 
     def test_only_when_the_name_changed(self):
-        self.assertEqual(self.rows(IN_PROGRESS, self.reads, description='x'), [])
-        self.assertEqual(self.rows(IN_PROGRESS, self.reads, name='Old'), [])
+        self.assertEqual(self.rows(IN_PROGRESS, description='x'), [])
+        self.assertEqual(self.rows(IN_PROGRESS, name='Old'), [])
 
-    def test_a_child_that_is_not_a_task_is_ignored(self):
-        other = make('dataset', 'D2', input_datasets=['Old'])
+    def test_only_the_model_run_ancestor_is_checked(self):
+        project_run = make('project_run', 'R')
+        self.assertEqual(self.rows(IN_PROGRESS, parent=project_run, name='New'), [])
+
+    def test_the_downstream_side_has_no_rows_of_its_own(self):
         policy = with_stage(DatasetUpdatePolicy, IN_PROGRESS)
         self.assertEqual(
-            policy.check_as_upstream(self.dataset, merged(self.dataset, name='New'), other, meta(other)),
+            policy.check_as_upstream(self.dataset, merged(self.dataset, name='New'), self.reads, meta(self.reads)),
             [],
         )
+
+    def test_query_count_is_bounded(self):
+        for index in range(5):
+            extra = make('dataset', f'X{index}')
+            link(self.model_run, extra, 'produced')
+            link(extra, make('task', f'XT{index}', input_datasets=['Old']), 'used')
+        policy = with_stage(DatasetUpdatePolicy, IN_PROGRESS)
+        current = meta(self.dataset)
+        proposed = {**current, 'name': 'New'}
+        with self.assertNumQueries(1):
+            policy.check_as_downstream(self.dataset, current, self.model_run, proposed)
+        with self.assertNumQueries(0):
+            policy.check_as_downstream(self.dataset, current, self.model_run, {**current, 'description': 'x'})
 
 
 class TaskDatasetListTest(TestCase):
@@ -285,3 +345,74 @@ class AnalyzerIntegrationTest(TestCase):
         link(dataset, task, 'used')
         plan = ImpactAnalyzer(task, {'input_datasets': ['D1', 'Missing']}).analyze()
         self.assertEqual([(r.entity_id, r.current_value) for r in plan.impacts], [(task.pk, 'Missing')])
+
+    def test_dataset_rename_through_the_analyzer(self):
+        model_run = make('model_run', 'MR')
+        dataset = make('dataset', 'Old')
+        sibling = make('dataset', 'Sibling')
+        link(model_run, dataset, 'produced')
+        link(model_run, sibling, 'produced')
+        below = make('task', 'Below', status='RUNNING', input_datasets=['Old'], output_datasets=[])
+        beside = make('task', 'Beside', status='RUNNING', input_datasets=[], output_datasets=['Old'])
+        pending = make('task', 'Pending', status='PENDING', input_datasets=['Old'], output_datasets=[])
+        unrelated = make('task', 'Unrelated', status='RUNNING', input_datasets=['Keep'], output_datasets=[])
+        link(dataset, below, 'used')
+        link(sibling, beside, 'used')
+        link(sibling, pending, 'used')
+        link(sibling, unrelated, 'used')
+        other_run = make('model_run', 'MR2')
+        other_dataset = make('dataset', 'Other')
+        link(other_run, other_dataset, 'produced')
+        foreign = make('task', 'Foreign', status='RUNNING', input_datasets=['Old'], output_datasets=[])
+        link(other_dataset, foreign, 'used')
+
+        plan = ImpactAnalyzer(dataset, {'name': 'New'}).analyze()
+
+        names = sorted(r.entity_name for r in plan.impacts)
+        self.assertEqual(names, ['Below', 'Beside', 'Pending'])
+        self.assertTrue(all(r.impact == 'warning' and r.direction == 'downstream' for r in plan.impacts))
+        self.assertTrue(plan.can_apply)
+
+    def test_dataset_rename_planning_negative_through_the_analyzer(self):
+        # A dataset whose stage is Complete (marked) raises no rename warnings.
+        model_run = make('model_run', 'MR')
+        dataset = make('dataset', 'Old')
+        link(model_run, dataset, 'produced')
+        task = make('task', 'T', status='RUNNING', input_datasets=['Old'], output_datasets=[])
+        link(dataset, task, 'used')
+        plan = ImpactAnalyzer(dataset, {'name': 'New'}, stage=COMPLETE).analyze()
+        self.assertEqual(plan.impacts, [])
+        plan = ImpactAnalyzer(dataset, {'name': 'New'}, stage=PLANNING).analyze()
+        self.assertEqual(plan.impacts, [])
+
+    def test_dataset_rename_query_count_does_not_grow_with_the_tasks(self):
+        def build(count):
+            model_run = make('model_run', f'MR{count}')
+            dataset = make('dataset', f'Old{count}')
+            link(model_run, dataset, 'produced')
+            for index in range(count):
+                side = make('dataset', f'S{count}-{index}')
+                link(model_run, side, 'produced')
+                task = make('task', f'T{count}-{index}', status='RUNNING',
+                            input_datasets=[f'Old{count}'], output_datasets=[])
+                link(side, task, 'used')
+            return dataset
+
+        small, large = build(1), build(6)
+        analyzer = ImpactAnalyzer(small, {'name': 'New'})
+        with CaptureQueriesContext(connection) as small_ctx:
+            analyzer.analyze()
+        analyzer = ImpactAnalyzer(large, {'name': 'New'})
+        with CaptureQueriesContext(connection) as large_ctx:
+            plan = analyzer.analyze()
+        self.assertEqual(len(plan.impacts), 6)
+        self.assertEqual(len(small_ctx), len(large_ctx))
+
+    def test_pending_task_list_edit_has_no_rows_through_the_analyzer(self):
+        model_run = make('model_run', 'MR')
+        dataset = make('dataset', 'D1')
+        task = make('task', 'T', status='PENDING', input_datasets=[], output_datasets=[])
+        link(model_run, dataset, 'produced')
+        link(dataset, task, 'used')
+        plan = ImpactAnalyzer(task, {'input_datasets': ['D1', 'Missing']}).analyze()
+        self.assertEqual(plan.impacts, [])

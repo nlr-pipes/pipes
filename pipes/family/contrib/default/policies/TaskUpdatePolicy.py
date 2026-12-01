@@ -1,8 +1,6 @@
 from pipes.domain.impact import ImpactRow
 from pipes.domain.models import Entity
-from pipes.family.common.policies import BaseUpdatePolicy
-
-DATASET_LISTS = ('input_datasets', 'output_datasets')
+from pipes.family.common.policies import DATASET_LISTS, BaseUpdatePolicy, list_names
 
 
 class TaskUpdatePolicy(BaseUpdatePolicy):
@@ -17,7 +15,7 @@ class TaskUpdatePolicy(BaseUpdatePolicy):
         if not self.in_progress or parent.kind != 'model_run':
             return []
         added = {
-            name: [n for n in _names(proposed.get(name)) if n not in _names(entity_metadata.get(name))]
+            name: [n for n in list_names(proposed.get(name)) if n not in list_names(entity_metadata.get(name))]
             for name in DATASET_LISTS
         }
         if not any(added.values()):
@@ -39,6 +37,3 @@ class TaskUpdatePolicy(BaseUpdatePolicy):
             if name not in known
         ]
 
-
-def _names(value) -> list:
-    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
