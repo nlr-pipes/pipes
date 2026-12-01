@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
+from django.utils.html import escapejs
 
 from pipes.domain.models import EntityRelationship
 from pipes.project.tests.test_project_run_update_view import valid_run_meta
@@ -59,13 +60,19 @@ class ProjectPipelineTemplateTest(PipelineTemplateTestBase):
         urls = re.search(r'const updateUrls = \{(.*?)\};', html, re.S)
         self.assertIsNotNone(urls)
         self.assertEqual(
-            re.findall(r'^\s*(\w+):', urls.group(1), re.M), ['project', 'project_run', 'team', 'model']
+            re.findall(r'^\s*(\w+):', urls.group(1), re.M), ['project', 'project_run', 'team', 'model', 'model_run']
         )
 
     def test_update_urls_map_has_a_model_entry_with_the_pk_placeholder(self):
         html = self.get_as(self.editor, self.url).content.decode()
         model_url = reverse('project_model_update', args=[self.project.pk, int(PK_PLACEHOLDER)])
         self.assertIn(f'model: "{model_url}".replace("{PK_PLACEHOLDER}", "__pk__")', html)
+
+    def test_update_urls_map_has_a_model_run_entry_with_the_pk_placeholder(self):
+        html = self.get_as(self.editor, self.url).content.decode()
+        # The template passes the URL through |escapejs, which writes the hyphen of "model-runs" as \u002D.
+        model_run_url = escapejs(reverse('project_model_run_update', args=[self.project.pk, int(PK_PLACEHOLDER)]))
+        self.assertIn(f'model_run: "{model_run_url}".replace("{PK_PLACEHOLDER}", "__pk__")', html)
 
     def test_entity_pk_still_defined(self):
         html = self.get_as(self.editor, self.url).content.decode()
@@ -93,13 +100,16 @@ class ProjectRunDetailTemplateTest(PipelineTemplateTestBase):
         self.assertEqual(args[2], 'runMeta')
         self.assertEqual(args[4], 'updateUrls')
 
-    def test_update_urls_map_has_exactly_the_run_and_model_entries(self):
+    def test_update_urls_map_has_exactly_the_run_model_and_model_run_entries(self):
         html = self.get_as(self.editor, self.url).content.decode()
         urls = re.search(r'const updateUrls = \{(.*?)\};', html, re.S)
         self.assertIsNotNone(urls)
-        self.assertEqual(re.findall(r'^\s*(\w+):', urls.group(1), re.M), ['project_run', 'model'])
+        self.assertEqual(re.findall(r'^\s*(\w+):', urls.group(1), re.M), ['project_run', 'model', 'model_run'])
         model_url = reverse('project_model_update', args=[self.project.pk, int(PK_PLACEHOLDER)])
         self.assertIn(f'model: "{model_url}".replace("{PK_PLACEHOLDER}", "__pk__")', html)
+        # The template passes the URL through |escapejs, which writes the hyphen of "model-runs" as \u002D.
+        model_run_url = escapejs(reverse('project_model_run_update', args=[self.project.pk, int(PK_PLACEHOLDER)]))
+        self.assertIn(f'model_run: "{model_run_url}".replace("{PK_PLACEHOLDER}", "__pk__")', html)
 
     def test_entity_pk_still_defined(self):
         html = self.get_as(self.editor, self.url).content.decode()

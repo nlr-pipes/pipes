@@ -173,9 +173,11 @@
     runMeta._entity_pk = {{ run_entity.pk }};
     {% url 'project_run_update' entity.pk run_entity.pk as run_update_url %}
     {% url 'project_model_update' entity.pk 987654321 as model_update_url %}
+    {% url 'project_model_run_update' entity.pk 987654321 as model_run_update_url %}
     const updateUrls = {
       project_run: "{{ run_update_url|escapejs }}",
-      model: "{{ model_update_url|escapejs }}".replace("987654321", "__pk__")
+      model: "{{ model_update_url|escapejs }}".replace("987654321", "__pk__"),
+      model_run: "{{ model_run_update_url|escapejs }}".replace("987654321", "__pk__")
     };
     // Keep the server-rendered header and the delete confirmation in step with an applied update.
     window.addEventListener('pipes:entity-updated', function (event) {
