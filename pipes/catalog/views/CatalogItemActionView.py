@@ -95,6 +95,7 @@ class CatalogItemActionView(LoginRequiredMixin, View):
             raise TransitionError(STALE_MESSAGE)
         comment = post.get('comment', '')
         agree = post.get('agree_publication_disclaimer') == '1'
+        confirm_changes = post.get('confirm_pending_changes') == '1'
         user = request.user
         kw = {'expected_status': expected_status}
 
@@ -126,7 +127,8 @@ class CatalogItemActionView(LoginRequiredMixin, View):
                 return lifecycle.return_to_required(fresh, user, comment, **kw)
             if action == 'curate':
                 return lifecycle.curate(
-                    fresh, user, comment, agree_publication_disclaimer=agree, **kw)
+                    fresh, user, comment, agree_publication_disclaimer=agree,
+                    confirm_pending_changes=confirm_changes, **kw)
             if action == 'withdraw':
                 return lifecycle.withdraw_curation(fresh, user, comment, **kw)
             if action == 'approve_public':
