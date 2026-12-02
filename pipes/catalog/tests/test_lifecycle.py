@@ -37,6 +37,13 @@ class LifecycleTests(TestCase):
         item = lifecycle.start_curation(item, self.user)
         return lifecycle.curate(item, self.user)
 
+    def test_catalog_item_has_pre_approval_fields_defaulting_empty(self):
+        item = self.added()
+        self.assertFalse(item.pre_approved_public)
+        self.assertEqual(item.pre_approved_fingerprint, '')
+        self.assertIsNone(item.pre_approved_by)
+        self.assertIsNone(item.pre_approved_at)
+
     def test_append_history_comment_with_newline_stays_one_line(self):
         item = self.added()
         before = len(item.note.splitlines())
