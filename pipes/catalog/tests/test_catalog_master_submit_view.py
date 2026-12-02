@@ -1,0 +1,73 @@
+from django.test import TestCase
+from django.urls import reverse
+
+from pipes.catalog.models import CatalogItem
+from pipes.catalog.tests.factories import bind, make_catalog, make_catalog_item, make_master, make_roles, make_user
+
+
+def submit_url(entity, kind='model'):
+    return reverse(f'mycatalog_{kind}_master_submit', kwargs={'entity_pk': entity.pk})
+
+
+class SubmitToCatalogTests(TestCase):
+    def setUp(self):
+        from pipes.family.models import Family
+        Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default', 'version': '1.0.0',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'})
+        make_roles()
+        self.owner = make_user('submit_owner')
+        self.viewer = make_user('submit_viewer')
+        self.master = make_master('submit_m1', owner=self.owner)
+        self.public_catalog = make_catalog('Public Cat', is_public=True)
+        self.private_catalog = make_catalog('Private Cat')
+        bind(self.owner, self.private_catalog, 'Viewer')
+
+    def test_editor_submits_to_public_catalog_creates_curation_required_item(self):
+        self.client.force_login(self.owner)
+        resp = self.client.post(submit_url(self.master), {'catalog_id': self.public_catalog.pk})
+        item = CatalogItem.objects.get(catalog=self.public_catalog, entity=self.master)
+        self.assertEqual(item.status, 'curation_required')
+        self.assertFalse(item.pre_approved_public)
+        self.assertRedirects(resp, reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
+
+    def test_editor_submits_to_private_catalog_with_only_viewer_access(self):
+        self.client.force_login(self.owner)
+        resp = self.client.post(submit_url(self.master), {'catalog_id': self.private_catalog.pk})
+        self.assertTrue(CatalogItem.objects.filter(catalog=self.private_catalog, entity=self.master).exists())
+
+    def test_submit_with_pre_approve_sets_pre_approved_fields(self):
+        self.client.force_login(self.owner)
+        self.client.post(submit_url(self.master),
+                         {'catalog_id': self.public_catalog.pk, 'pre_approve_public': '1'})
+        item = CatalogItem.objects.get(catalog=self.public_catalog, entity=self.master)
+        self.assertTrue(item.pre_approved_public)
+        self.assertEqual(item.pre_approved_by, self.owner)
+
+    def test_non_editor_forbidden(self):
+        viewer_only = make_user('viewer_only')
+        bind(viewer_only, self.master, 'Viewer')
+        self.client.force_login(viewer_only)
+        resp = self.client.post(submit_url(self.master), {'catalog_id': self.public_catalog.pk})
+        self.assertEqual(resp.status_code, 403)
+
+    def test_catalog_user_cannot_see_404s_and_creates_nothing(self):
+        self.client.force_login(self.owner)
+        resp = self.client.post(submit_url(self.master), {'catalog_id': self.private_catalog.pk + 999})
+        self.assertEqual(resp.status_code, 404)
+        self.assertFalse(CatalogItem.objects.filter(entity=self.master).exists())
+
+    def test_submit_to_catalog_already_holding_entity_shows_error(self):
+        make_catalog_item(self.public_catalog, self.master)
+        self.client.force_login(self.owner)
+        resp = self.client.post(submit_url(self.master), {'catalog_id': self.public_catalog.pk})
+        self.assertRedirects(resp, reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
+        self.assertEqual(CatalogItem.objects.filter(catalog=self.public_catalog, entity=self.master).count(), 1)
+
+    def test_retired_master_forbidden(self):
+        self.master.is_active = False
+        self.master.save()
+        self.client.force_login(self.owner)
+        resp = self.client.post(submit_url(self.master), {'catalog_id': self.public_catalog.pk})
+        self.assertEqual(resp.status_code, 403)
