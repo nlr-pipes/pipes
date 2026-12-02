@@ -71,3 +71,37 @@ class SubmitToCatalogTests(TestCase):
         self.client.force_login(self.owner)
         resp = self.client.post(submit_url(self.master), {'catalog_id': self.public_catalog.pk})
         self.assertEqual(resp.status_code, 403)
+
+    def test_master_page_offers_catalogs_not_already_holding_the_entity(self):
+        already_in = make_catalog('Already In', is_public=True)
+        make_catalog_item(already_in, self.master)
+        self.client.force_login(self.owner)
+        resp = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
+        names = [c.name for c in resp.context['eligible_catalogs']]
+        self.assertIn('Public Cat', names)
+        self.assertNotIn('Already In', names)
+        self.assertEqual(resp.context['submit_url'], submit_url(self.master))
+
+    def test_master_page_hides_submit_for_non_editor(self):
+        viewer_only = make_user('viewer_only2')
+        bind(viewer_only, self.master, 'Viewer')
+        bind(viewer_only, self.public_catalog, 'Viewer')
+        self.client.force_login(viewer_only)
+        resp = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
+        self.assertIsNone(resp.context['submit_url'])
+        self.assertFalse(resp.context['eligible_catalogs'])
+
+    def test_master_page_renders_submit_modal_with_eligible_catalog_option(self):
+        self.client.force_login(self.owner)
+        resp = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
+        self.assertContains(resp, 'Submit to Catalog')
+        self.assertContains(resp, 'Public Cat')
+
+    def test_master_page_hides_submit_for_retired_master(self):
+        self.master.is_active = False
+        self.master.save()
+        self.client.force_login(self.owner)
+        resp = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
+        self.assertIsNone(resp.context['submit_url'])
+        self.assertFalse(resp.context['eligible_catalogs'])
+        self.assertNotContains(resp, 'Submit to Catalog')
