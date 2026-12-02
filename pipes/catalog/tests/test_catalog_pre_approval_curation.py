@@ -91,3 +91,16 @@ class PreApprovalCurationActionTests(TestCase):
         item.save()
         resp = self.client.get(reverse('mycatalog_model_detail', kwargs={'pk': self.item.pk}))
         self.assertFalse(resp.context['pre_approval_unchanged'])
+
+    def test_pending_form_shows_auto_publish_note_when_unchanged(self):
+        resp = self.client.get(reverse('mycatalog_model_detail', kwargs={'pk': self.item.pk}))
+        self.assertContains(resp, 'become Approved Public automatically')
+        self.assertNotContains(resp, 'name="confirm_pending_changes"')
+
+    def test_pending_form_shows_confirmation_checkboxes_when_changed(self):
+        item = CatalogItem.objects.get(pk=self.item.pk)
+        item.pending_metadata = {**item.pending_metadata, 'description': 'edited'}
+        item.save()
+        resp = self.client.get(reverse('mycatalog_model_detail', kwargs={'pk': self.item.pk}))
+        self.assertContains(resp, 'name="confirm_pending_changes"')
+        self.assertContains(resp, 'name="agree_publication_disclaimer"')
