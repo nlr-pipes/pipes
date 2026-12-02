@@ -43,3 +43,4 @@ from .CatalogUngroupedNotifyCuratorsSendView import CatalogUngroupedNotifyCurato
 from .CatalogItemAddView import CatalogItemAddView
 from .CatalogItemRemoveView import CatalogItemRemoveView
 from .CatalogItemRestoreView import CatalogItemRestoreView
+from .CatalogItemMoveGroupView import CatalogItemMoveGroupView

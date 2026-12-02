@@ -35,9 +35,16 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
         catalog = get_object_or_404(get_visible_catalogs(request.user), pk=catalog_id)
         pre_approve_public = request.POST.get('pre_approve_public') == '1'
 
+        group = None
+        group_id = request.POST.get('group_id', '').strip()
+        if group_id:
+            if not group_id.isdecimal():
+                raise Http404
+            group = get_object_or_404(catalog.groups, pk=group_id)
+
         try:
             lifecycle.add_to_catalog(
-                catalog, entity, request.user, pre_approve_public=pre_approve_public)
+                catalog, entity, request.user, pre_approve_public=pre_approve_public, group=group)
         except TransitionError as exc:
             messages.error(request, exc.message)
             return redirect(reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}))

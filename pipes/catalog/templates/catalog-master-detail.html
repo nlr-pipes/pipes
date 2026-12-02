@@ -213,6 +213,11 @@
             <option value="{{ catalog.pk }}">{{ catalog.name }}{% if catalog.is_public %} (Public){% endif %}</option>
             {% endfor %}
           </select>
+          <label for="id_submit_group" class="form-label small mb-1">Group <span class="text-muted">(optional)</span></label>
+          <select name="group_id" id="id_submit_group" class="form-select form-select-sm mb-3" disabled>
+            <option value="">Choose a catalog first…</option>
+          </select>
+          {{ catalog_groups|json_script:"catalog-groups-data" }}
           <div class="curation-whats-next mb-2">
             <p class="mb-0">Optional: Pre-approve this record for public release. Read the Publication Disclaimers and tick the box below to agree to them. If a Curator curates it and makes no updates, it will automatically become Approved Public and will be visible to anyone if the catalog is marked as public.</p>
           </div>
@@ -230,5 +235,29 @@
     </div>
   </div>
 </div>
+<script>
+  (function () {
+    const dataEl = document.getElementById('catalog-groups-data');
+    const catalogSelect = document.getElementById('id_submit_catalog');
+    const groupSelect = document.getElementById('id_submit_group');
+    if (!dataEl || !catalogSelect || !groupSelect) return;
+    const groupsByCatalog = JSON.parse(dataEl.textContent);
+    catalogSelect.addEventListener('change', function () {
+      const groups = groupsByCatalog[catalogSelect.value] || [];
+      groupSelect.innerHTML = '';
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = catalogSelect.value ? 'No group (ungrouped)' : 'Choose a catalog first…';
+      groupSelect.appendChild(placeholder);
+      groups.forEach(function (group) {
+        const option = document.createElement('option');
+        option.value = group.pk;
+        option.textContent = group.name;
+        groupSelect.appendChild(option);
+      });
+      groupSelect.disabled = !catalogSelect.value;
+    });
+  })();
+</script>
 {% endif %}
 {% endblock content %}

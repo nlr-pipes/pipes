@@ -114,7 +114,7 @@ def pre_approval_unchanged(item):
             == item.pre_approved_fingerprint)
 
 
-def add_to_catalog(catalog, entity, user, pre_approve_public=False):
+def add_to_catalog(catalog, entity, user, pre_approve_public=False, group=None):
     if not entity.is_active:
         raise TransitionError('This item was retired by its owner and cannot be added to a catalog.')
     with transaction.atomic():
@@ -122,7 +122,7 @@ def add_to_catalog(catalog, entity, user, pre_approve_public=False):
             raise TransitionError('This item is already in the catalog.')
         metadata = _master_metadata(entity)
         item = CatalogItem(
-            catalog=catalog, entity=entity,
+            catalog=catalog, entity=entity, group=group,
             created_by=user, pending_metadata=metadata,
             pending_fingerprint=metadata_fingerprint(metadata),
             status=S.CURATION_REQUIRED,
@@ -256,6 +256,20 @@ def set_version_name(item, user, version_name):
     item.version_name = version_name
     append_history(item, user, f'Version name set to "{version_name}"' if version_name
                    else 'Version name cleared')
+
+
+@_locked
+def set_group(item, user, group):
+    """Move the item into `group` (None for ungrouped), within its own catalog
+    (the caller validates that). Touches only `group` — status, metadata and
+    approved_public are untouched, so curation and publication state survive
+    a move or a re-group exactly as they were (ADR 0029 §7)."""
+    if group == item.group:
+        raise TransitionError('The item is already in that group.')
+    old_label = item.group.name if item.group else 'Ungrouped'
+    new_label = group.name if group else 'Ungrouped'
+    item.group = group
+    append_history(item, user, f'Moved from {old_label} to {new_label}')
 
 
 @_locked

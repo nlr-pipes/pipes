@@ -36,7 +36,12 @@ agree to the disclaimers themselves.
 ## Non-goals
 
 - No catalog-group assignment at submission time (lands ungrouped; an Admin can move it into a
-  group later, as today).
+  group later, as today). **Amendment (post-implementation follow-up):** the submitter can now
+  optionally choose one of the target catalog's existing `CatalogGroup`s in the same modal — a
+  second `<select>`, disabled until a catalog is picked and repopulated by a small inline script
+  from a per-catalog group list the view already has to compute. An item submitted with no group
+  chosen still lands ungrouped exactly as before; this only adds the option, it doesn't change the
+  default. See ADR 0039 §5 for the final shape.
 - No new automatic email at submission. The existing manual "Send curation reminder" button
   already covers notifying curators of waiting items (ADR 0024); ADR 0029 §12 is explicit that
   there are no automatic emails.

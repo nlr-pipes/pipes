@@ -7,7 +7,7 @@ from pipes.catalog.helpers.fingerprint import metadata_fingerprint
 from pipes.catalog.helpers.lifecycle import TransitionError
 from pipes.catalog.models import CatalogItem, CatalogItemStatus
 from pipes.catalog.tests.factories import (
-    make_catalog, make_master, make_roles, make_user,
+    make_catalog, make_group, make_master, make_roles, make_user,
 )
 
 S = CatalogItemStatus
@@ -92,6 +92,71 @@ class LifecycleTests(_SetupMixin, TestCase):
         self.master.save()
         with self.assertRaises(TransitionError):
             self.added()
+
+    def test_add_to_catalog_with_group_sets_it(self):
+        group = make_group(self.catalog, 'Group A')
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, group=group)
+        self.assertEqual(item.group, group)
+
+    def test_add_to_catalog_without_group_leaves_it_unset(self):
+        item = self.added()
+        self.assertIsNone(item.group)
+
+    def test_set_group_moves_ungrouped_item_into_a_group(self):
+        group = make_group(self.catalog, 'Group A')
+        item = self.added()
+        item = lifecycle.set_group(item, self.user, group)
+        self.assertEqual(item.group, group)
+        self.assertIn('Moved from Ungrouped to Group A', self.last(item))
+
+    def test_set_group_moves_item_between_groups(self):
+        group_a = make_group(self.catalog, 'Group A')
+        group_b = make_group(self.catalog, 'Group B')
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, group=group_a)
+        item = lifecycle.set_group(item, self.user, group_b)
+        self.assertEqual(item.group, group_b)
+        self.assertIn('Moved from Group A to Group B', self.last(item))
+
+    def test_set_group_to_ungrouped_clears_it(self):
+        group = make_group(self.catalog, 'Group A')
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, group=group)
+        item = lifecycle.set_group(item, self.user, None)
+        self.assertIsNone(item.group)
+        self.assertIn('Moved from Group A to Ungrouped', self.last(item))
+
+    def test_set_group_to_same_group_raises(self):
+        group = make_group(self.catalog, 'Group A')
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, group=group)
+        with self.assertRaises(TransitionError):
+            lifecycle.set_group(item, self.user, group)
+
+    def test_set_group_refused_on_archived_item(self):
+        item = self.curated()
+        item = lifecycle.archive(item, self.user)
+        with self.assertRaises(TransitionError):
+            lifecycle.set_group(item, self.user, make_group(self.catalog, 'Group A'))
+
+    def test_set_group_does_not_change_status_or_public_approval(self):
+        """The whole point: moving groups must never reset curation or
+        publication state (a catalog Admin's own request)."""
+        group_a = make_group(self.catalog, 'Group A')
+        group_b = make_group(self.catalog, 'Group B')
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, group=group_a)
+        item = lifecycle.start_curation(item, self.user)
+        item = lifecycle.curate(item, self.user)
+        item = lifecycle.set_approved_public(item, self.user, True)
+        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertTrue(item.approved_public)
+        live_metadata_before = item.live_metadata
+        published_by_before = item.published_by
+
+        item = lifecycle.set_group(item, self.user, group_b)
+
+        self.assertEqual(item.group, group_b)
+        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertTrue(item.approved_public)
+        self.assertEqual(item.live_metadata, live_metadata_before)
+        self.assertEqual(item.published_by, published_by_before)
 
     def test_start_then_curate_releases_pending_as_live(self):
         item = lifecycle.start_curation(self.added(), self.user)

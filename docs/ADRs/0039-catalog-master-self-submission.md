@@ -1,7 +1,7 @@
 # ADR 0039 — Catalog Master Self-Submission with Public Pre-Approval
 
 **Date:** 2026-12-01
-**Updated:** 2026-12-01
+**Updated:** 2026-12-01, 2026-12-02
 **Status:** Accepted
 
 ---
@@ -143,12 +143,19 @@ eligible_catalogs = get_visible_catalogs(user).exclude(
 ).order_by('name')
 ```
 
-and a `submit_url`. The master page's Actions menu (ADR 0029 §9) gains a "Submit to Catalog" item
-next to "Edit master version", opening a modal with a `<select>` of `eligible_catalogs` and one
+a `submit_url`, and `catalog_groups` — a dict keyed by each eligible catalog's pk (as a string,
+since it is embedded as JSON) to that catalog's `CatalogGroup` list (`{'pk', 'name'}`), read by the
+modal's own inline script. The master page's Actions menu (ADR 0029 §9) gains a "Submit to
+Catalog" item next to "Edit master version", opening a modal with a `<select>` of
+`eligible_catalogs`, a second `<select>` for the submitter's optional choice of that catalog's
+`CatalogGroup` (disabled until a catalog is chosen, repopulated by the inline script from
+`catalog_groups` on every catalog change, since a group belongs to exactly one catalog), and one
 `pre_approve_public` checkbox that combines the public request and the disclaimer agreement in one
-tick, matching how `set_approved_public` already treats "agree" as the trigger (ADR 0023 §4).
-There is no group picker: a submitted item always lands ungrouped (`group=None`); a catalog Admin
-moves it into a group afterward, as for any other item.
+tick, matching how `set_approved_public` already treats "agree" as the trigger (ADR 0023 §4). The
+chosen `group_id`, when given, is looked up as `catalog.groups.get(pk=group_id)` — scoped to the
+already-resolved catalog, so a group belonging to a different catalog 404s exactly like an invalid
+`catalog_id` does, never trusting the posted id past that check. An item submitted with no group
+lands ungrouped (`group=None`), exactly as `CatalogItemAddView` produces by default.
 
 ### 6. The redirect target: a deliberate correction, not an oversight
 

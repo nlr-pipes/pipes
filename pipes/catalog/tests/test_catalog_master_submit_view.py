@@ -2,7 +2,9 @@ from django.test import TestCase
 from django.urls import reverse
 
 from pipes.catalog.models import CatalogItem
-from pipes.catalog.tests.factories import bind, make_catalog, make_catalog_item, make_master, make_roles, make_user
+from pipes.catalog.tests.factories import (
+    bind, make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
+)
 
 
 def submit_url(entity, kind='model'):
@@ -70,6 +72,45 @@ class SubmitToCatalogTests(TestCase):
         resp = self.client.post(submit_url(self.master), {'catalog_id': self.public_catalog.pk})
         self.assertRedirects(resp, reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
         self.assertEqual(CatalogItem.objects.filter(catalog=self.public_catalog, entity=self.master).count(), 1)
+
+    def test_submit_with_group_in_chosen_catalog_sets_it(self):
+        group = make_group(self.public_catalog, 'Group A')
+        self.client.force_login(self.owner)
+        self.client.post(submit_url(self.master),
+                         {'catalog_id': self.public_catalog.pk, 'group_id': group.pk})
+        item = CatalogItem.objects.get(catalog=self.public_catalog, entity=self.master)
+        self.assertEqual(item.group, group)
+
+    def test_submit_without_group_leaves_it_ungrouped(self):
+        make_group(self.public_catalog, 'Group A')
+        self.client.force_login(self.owner)
+        self.client.post(submit_url(self.master), {'catalog_id': self.public_catalog.pk})
+        item = CatalogItem.objects.get(catalog=self.public_catalog, entity=self.master)
+        self.assertIsNone(item.group)
+
+    def test_submit_with_group_from_a_different_catalog_404s_and_creates_nothing(self):
+        other_catalog = make_catalog('Other Cat', is_public=True)
+        group = make_group(other_catalog, 'Group A')
+        self.client.force_login(self.owner)
+        resp = self.client.post(submit_url(self.master),
+                                {'catalog_id': self.public_catalog.pk, 'group_id': group.pk})
+        self.assertEqual(resp.status_code, 404)
+        self.assertFalse(CatalogItem.objects.filter(entity=self.master).exists())
+
+    def test_submit_with_malformed_group_id_404s_and_creates_nothing(self):
+        self.client.force_login(self.owner)
+        resp = self.client.post(submit_url(self.master),
+                                {'catalog_id': self.public_catalog.pk, 'group_id': 'not-a-number'})
+        self.assertEqual(resp.status_code, 404)
+        self.assertFalse(CatalogItem.objects.filter(entity=self.master).exists())
+
+    def test_master_page_context_has_groups_per_eligible_catalog(self):
+        group = make_group(self.public_catalog, 'Group A')
+        self.client.force_login(self.owner)
+        resp = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
+        catalog_groups = resp.context['catalog_groups']
+        self.assertEqual(catalog_groups[str(self.public_catalog.pk)], [{'pk': group.pk, 'name': 'Group A'}])
+        self.assertEqual(catalog_groups[str(self.private_catalog.pk)], [])
 
     def test_retired_master_forbidden(self):
         self.master.is_active = False
