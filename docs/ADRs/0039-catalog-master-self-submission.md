@@ -170,25 +170,33 @@ catalog or the item gets a live copy.
 
 ## Consequences
 
-- **Permission relaxation.** Before this ADR, only a catalog Admin could put a master into a
-  catalog (ADR 0029 §7). Now any Editor+ owner of a master can also put it into a catalog they
-  merely view — including a private catalog where they hold no role above Viewer. This was a
-  deliberate request, not an incidental widening.
+- **Two independent routes into a catalog.** A master enters a catalog through `CatalogItemAddView`
+  (catalog Admin, picks any master they can see) or through `CatalogMasterSubmitToCatalogView`
+  (Editor+ owner of the master, picks any catalog in `get_visible_catalogs`, including a private
+  catalog where they hold no role above Viewer). Self-submission needs only Editor+ on the
+  master's own `Entity` (ADR 0029 §4) — no Admin role on the target catalog (ADR 0029 §7) — so an
+  owner never has to ask a catalog Admin to add it.
 - **The risk is bounded on both sides.** A self-submitted item starts at Curation Required, the
   same state `CatalogItemAddView` produces, and is visible to RBAC-bound viewers of that catalog
   only as status-only (ADR 0029 §8) until a Curator reviews it — the submitter gains no new
   visibility into the catalog by submitting, and no catalog gains content before a Curator sees it.
   And it can never become public without a disclaimer agreement tied to the exact published
   content: either the submitter's own (void the moment the content changes, §4) or the curator's
-  own fresh one (ADR 0023 §3), exactly as before this ADR.
+  own fresh one (ADR 0023 §3).
 - **Pre-approval visibility is scoped to the item's own curation page**, for this iteration — it
   surfaces nothing on the Manage page's card grid or curation overview, so a curator sees it only
   once they open the item. A queue-level badge (so a curator triaging several Curation Required
   items can see which will auto-publish before opening them) is a small additive change, deferred
   until it proves necessary.
-- **No new automatic email.** Submission uses the same manual "Send curation reminder" button
-  (ADR 0024) curators already have to learn about waiting items; there is still no automatic email
-  at submission or at auto-publish.
+- **No new email-sending code, but the existing trigger fires automatically on auto-publish.**
+  Submission itself sends no email: the manual "Send curation reminder" button (ADR 0024) is the
+  only mechanism for telling curators about waiting items, and nothing here adds another. The
+  existing approval-email trigger in `CatalogItemActionView.post()` (any `curate` action whose
+  result has `approved_public=True`) fires automatically on both new auto-publish outcomes (§3) the
+  moment a curator's ordinary Mark Version Curated click resolves the pre-approval — it already
+  keys off the result, not the path that produced it, so the unchanged and changed-and-confirmed
+  outcomes both send the same confirmation email `approve_public` sends today, with no new code to
+  trigger it.
 - **`CatalogItemAddView` is unchanged**, in behavior and permission. The two entry points to
   `add_to_catalog` coexist without either affecting the other.
 
