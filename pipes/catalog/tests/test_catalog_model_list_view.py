@@ -360,8 +360,8 @@ class CatalogModelListTemplateRenderTests(TestCase):
         UserResourceBinding.objects.create(user=user, content_type=ct, object_id=record.pk, role=self.contributor_role)
         self.client.force_login(user)
         response = self.client.get(reverse('mycatalog_model_list'))
-        self.assertContains(response, 'Model Configs')
-        self.assertContains(response, 'Model Ingested')
+        self.assertContains(response, 'Draft Configs')
+        self.assertContains(response, 'Submitted Configs')
         self.assertContains(response, 'Render Model')
 
     def test_parse_failed_config_shows_unable_to_parse_indicator(self):

@@ -6,7 +6,8 @@ from django.views import View
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
 from pipes.catalog.helpers.item_access import describe_item_access
 from pipes.catalog.helpers.lifecycle import (
-    blocked_actions, guidance_step_key, master_changed, stepper_steps, whats_next,
+    blocked_actions, guidance_step_key, master_changed, pre_approval_unchanged, stepper_steps,
+    whats_next,
 )
 from pipes.catalog.helpers.metadata_diff import metadata_changes
 from pipes.catalog.helpers.metadata_submission import no_schema_message
@@ -127,6 +128,8 @@ def build_item_context(user, item, kind, form_metadata=None):
         # Detects a concurrent edit of the pending copy's content (the source
         # fingerprint above only changes on pull-in).
         ctx['pending_content_fingerprint'] = metadata_fingerprint(item.pending_metadata)
+        if item.pre_approved_public:
+            ctx['pre_approval_unchanged'] = pre_approval_unchanged(item)
     if is_public_view:
         ctx['left_sidebar_hidden'] = True
         ctx['right_sidebar_hidden'] = True

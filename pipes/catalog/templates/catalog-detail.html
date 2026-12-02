@@ -223,7 +223,7 @@
           {% if gd.items %}
           <div class="catalog-card-grid" id="group-items-{{ gd.group.pk }}">
             {% for item in gd.items %}
-            {% include "partials/catalog-manage-item-card.html" with item=item assign_input_name=gd.assign_input_name show_remove=is_admin %}
+            {% include "partials/catalog-manage-item-card.html" with item=item assign_input_name=gd.assign_input_name show_remove=is_admin can_curate_section=gd.can_curate move_groups=catalog.groups.all %}
             {% endfor %}
           </div>
           {% else %}
@@ -295,7 +295,7 @@
         {% if ungrouped_items %}
         <div class="catalog-card-grid" id="ungrouped-items-list">
           {% for item in ungrouped_items %}
-          {% include "partials/catalog-manage-item-card.html" with item=item assign_input_name="ungrouped_items" show_remove=is_admin %}
+          {% include "partials/catalog-manage-item-card.html" with item=item assign_input_name="ungrouped_items" show_remove=is_admin can_curate_section=ungrouped_can_curate move_groups=catalog.groups.all %}
           {% endfor %}
         </div>
         {% else %}

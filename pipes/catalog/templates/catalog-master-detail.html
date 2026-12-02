@@ -61,6 +61,9 @@
         <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:200px;font-size:0.82rem;">
           {% if can_edit %}
           <li><a class="dropdown-item py-1" href="{{ edit_url }}"><i class="fa-solid fa-pen me-2 fa-sm"></i>Edit master version</a></li>
+          {% if eligible_catalogs %}
+          <li><button type="button" class="dropdown-item py-1" data-bs-toggle="modal" data-bs-target="#submit-to-catalog-modal"><i class="fa-solid fa-upload me-2 fa-sm"></i>Submit to Catalog</button></li>
+          {% endif %}
           {% endif %}
           {% if can_delete %}
           {% if can_edit %}<li><hr class="dropdown-divider"></li>{% endif %}
@@ -189,5 +192,72 @@
     </div>
   </div>
 </div>
+{% endif %}
+
+{% if can_edit and eligible_catalogs %}
+<div class="modal fade" id="submit-to-catalog-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{{ submit_url }}">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h6 class="modal-title fw-semibold"><i class="fa-solid fa-upload me-2"></i>Submit to Catalog</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body small">
+          <p class="mb-2">Add <strong>{{ display_name }}</strong> to a catalog you can see, as a new <strong>Curation Required</strong> item. A catalog Curator reviews it before anyone else sees it.</p>
+          <label for="id_submit_catalog" class="form-label small mb-1">Catalog</label>
+          <select name="catalog_id" id="id_submit_catalog" class="form-select form-select-sm mb-3" required>
+            <option value="">Choose a catalog…</option>
+            {% for catalog in eligible_catalogs %}
+            <option value="{{ catalog.pk }}">{{ catalog.name }}{% if catalog.is_public %} (Public){% endif %}</option>
+            {% endfor %}
+          </select>
+          <label for="id_submit_group" class="form-label small mb-1">Group <span class="text-muted">(optional)</span></label>
+          <select name="group_id" id="id_submit_group" class="form-select form-select-sm mb-3" disabled>
+            <option value="">Choose a catalog first…</option>
+          </select>
+          {{ catalog_groups|json_script:"catalog-groups-data" }}
+          <div class="curation-whats-next mb-2">
+            <p class="mb-0">Optional: Pre-approve this record for public release. Read the Publication Disclaimers and tick the box below to agree to them. If a Curator curates it and makes no updates, it will automatically become Approved Public and will be visible to anyone if the catalog is marked as public.</p>
+          </div>
+          {% include "partials/catalog-item-public-warning.html" %}
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="pre_approve_public" id="id_pre_approve_public" value="1">
+            <label class="form-check-label" for="id_pre_approve_public">I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a> and pre-approve this record for public release once it's curated.</label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn catalog-btn-primary btn-sm">Submit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    const dataEl = document.getElementById('catalog-groups-data');
+    const catalogSelect = document.getElementById('id_submit_catalog');
+    const groupSelect = document.getElementById('id_submit_group');
+    if (!dataEl || !catalogSelect || !groupSelect) return;
+    const groupsByCatalog = JSON.parse(dataEl.textContent);
+    catalogSelect.addEventListener('change', function () {
+      const groups = groupsByCatalog[catalogSelect.value] || [];
+      groupSelect.innerHTML = '';
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = catalogSelect.value ? 'No group (ungrouped)' : 'Choose a catalog first…';
+      groupSelect.appendChild(placeholder);
+      groups.forEach(function (group) {
+        const option = document.createElement('option');
+        option.value = group.pk;
+        option.textContent = group.name;
+        groupSelect.appendChild(option);
+      });
+      groupSelect.disabled = !catalogSelect.value;
+    });
+  })();
+</script>
 {% endif %}
 {% endblock content %}

@@ -6,6 +6,7 @@ from .CatalogItemDetailView import CatalogItemDetailView
 from .CatalogMasterDetailView import CatalogMasterDetailView
 from .CatalogMasterEditView import CatalogMasterEditView
 from .CatalogMasterDeleteView import CatalogMasterDeleteView
+from .CatalogMasterSubmitToCatalogView import CatalogMasterSubmitToCatalogView
 from .CatalogDatasetListView import CatalogDatasetListView
 
 from .CatalogAccessGroupAddView import CatalogAccessGroupAddView
@@ -42,3 +43,4 @@ from .CatalogUngroupedNotifyCuratorsSendView import CatalogUngroupedNotifyCurato
 from .CatalogItemAddView import CatalogItemAddView
 from .CatalogItemRemoveView import CatalogItemRemoveView
 from .CatalogItemRestoreView import CatalogItemRestoreView
+from .CatalogItemMoveGroupView import CatalogItemMoveGroupView

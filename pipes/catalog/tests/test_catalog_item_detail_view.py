@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
@@ -17,6 +19,13 @@ S = CatalogItemStatus
 def url(item, kind='catalog_model'):
     name = 'mycatalog_model_detail' if kind == 'catalog_model' else 'mycatalog_dataset_detail'
     return reverse(name, kwargs={'pk': item.pk})
+
+
+def sidebar_link_is_active(html, href):
+    """True if the left-sidebar `<a>` whose href is `href` carries the `active`
+    class, regardless of label text (which varies by family/kind)."""
+    match = re.search(rf'<a href="{re.escape(href)}" class="nav-link ([^"]*)"', html)
+    return bool(match) and 'active' in match.group(1).split()
 
 
 def new_master_version(entity, metadata):
@@ -222,6 +231,33 @@ class RoutingAndKindTests(CatalogItemDetailBase):
                                  approved_public=True)
         resp = self.client.get(url(item))
         self.assertEqual(resp.context['kind_label'], 'Tool')
+
+    def test_left_sidebar_highlights_catalogs_not_models(self):
+        # The item page's url_name ('mycatalog_model_detail') contains the substring
+        # 'catalog_model', which used to also light up the Configs section's Models
+        # link — it should only highlight Catalogs.
+        item = make_catalog_item(self.catalog, self.master)
+        self.client.force_login(self.admin)
+        html = self.client.get(url(item)).content.decode()
+        self.assertTrue(sidebar_link_is_active(html, reverse('catalog_list')))
+        self.assertFalse(sidebar_link_is_active(html, reverse('mycatalog_model_list')))
+
+    def test_left_sidebar_highlights_catalogs_not_datasets(self):
+        ds = make_master('d3', kind='catalog_dataset', owner=self.admin)
+        item = make_catalog_item(self.catalog, ds)
+        self.client.force_login(self.admin)
+        html = self.client.get(url(item, 'catalog_dataset')).content.decode()
+        self.assertTrue(sidebar_link_is_active(html, reverse('catalog_list')))
+        self.assertFalse(sidebar_link_is_active(html, reverse('mycatalog_dataset_list')))
+
+    def test_master_page_still_highlights_models_not_catalogs(self):
+        # Unaffected by the item-page fix: the master page is a different url_name
+        # ('mycatalog_model_master') and should keep highlighting Models.
+        self.client.force_login(self.admin)
+        html = self.client.get(
+            reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk})).content.decode()
+        self.assertTrue(sidebar_link_is_active(html, reverse('mycatalog_model_list')))
+        self.assertFalse(sidebar_link_is_active(html, reverse('catalog_list')))
 
 
 class HistoryVisibilityTests(CatalogItemDetailBase):

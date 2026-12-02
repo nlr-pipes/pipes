@@ -22,6 +22,22 @@
           I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a>, so this new version stays Approved Public. Leave it unchecked to release the version to logged-in viewers only.
         </label>
       </div>
+      {% elif item.pre_approved_public %}
+        {% if pre_approval_unchanged %}
+        <div class="alert alert-info small mb-3">
+          <i class="fa-solid fa-globe me-1"></i>This record was pre-approved for public by its submitter and hasn't changed. Marking it Version Curated will also become Approved Public automatically.
+        </div>
+        {% else %}
+        {% include "partials/catalog-item-public-warning.html" %}
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" name="confirm_pending_changes" id="id_confirm_pending_changes" value="1">
+          <label class="form-check-label small" for="id_confirm_pending_changes">I confirm the changes made during curation are minor, or that I have permission to publish these updates.</label>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_curate_preapproved" value="1">
+          <label class="form-check-label small" for="id_agree_curate_preapproved">I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a>, so this version becomes Approved Public. Leave either box unchecked to curate without making it public.</label>
+        </div>
+        {% endif %}
       {% endif %}
       <label for="id_comment" class="form-label small mb-1">Note for the history (optional)</label>
       <textarea name="comment" id="id_comment" class="form-control form-control-sm mb-1" rows="2" maxlength="500"

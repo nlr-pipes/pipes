@@ -52,6 +52,19 @@ class CatalogItem(models.Model):
         verbose_name='Published By',
     )
     published_at = models.DateTimeField(null=True, verbose_name='Published At')
+    # Pre-approval is set when a master is submitted to a catalog, and the
+    # fingerprint pins the content approved. These persist as the one exception
+    # to "pre-approval is never persisted" (ADR 0023).
+    pre_approved_public = models.BooleanField(default=False, verbose_name='Pre-Approved for Public')
+    pre_approved_fingerprint = models.CharField(max_length=64, blank=True, default='')
+    pre_approved_by = models.ForeignKey(
+        User,
+        null=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name='Pre-Approved By',
+    )
+    pre_approved_at = models.DateTimeField(null=True, verbose_name='Pre-Approved At')
 
     catalog = models.ForeignKey(
         'Catalog',

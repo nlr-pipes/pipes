@@ -4,7 +4,14 @@
   Context: `item` (annotated by CatalogDetailView: card_meta, card_name, detail_url,
   master_changed, kind_label), optional `assign_input_name` (the
   catalog-edit-form field that records the card's section), optional
-  `show_remove` and `show_restore` (catalog Admin only).
+  `show_remove` and `show_restore` (catalog Admin only). `is_admin` is read
+  from the parent context (no `only` on the including `{% include %}`).
+  `can_curate_section` (the item's own group's or the ungrouped section's
+  `can_curate` flag, computed once by CatalogDetailView) plus `is_admin`
+  gates the "move to group" control: a Curator or Admin at the item's
+  current scope can move it to a different group, or to ungrouped, without
+  affecting curation or publication status (ADR 0029 §7). `move_groups` is
+  the catalog's full CatalogGroup queryset, passed once by the caller.
   `item.card_meta` is the live copy, the pending copy only for a viewer who
   passes can_see_pending, or {} (name and stage only).
 {% endcomment %}
@@ -71,6 +78,22 @@
     <button type="submit" class="btn btn-sm btn-outline-primary py-0" style="font-size:0.75rem;"
             aria-label="Restore {{ item.entity.name }}">Restore</button>
   </form>
+  {% endif %}
+  {% if not item.archived %}
+  {% if is_admin or can_curate_section %}
+  {# Bottom-right, not top-right: the Remove/Restore control already sits there (show_remove can also be true). Archived items are excluded: lifecycle.set_group refuses them (every mutator but restore does). #}
+  <form method="post" action="{% url 'catalog_item_move_group' item.catalog_id item.pk %}" class="card-overlay-control-bottom">
+    {% csrf_token %}
+    <select name="group_id" class="form-select form-select-sm py-0" style="font-size:0.72rem;width:auto;"
+            onchange="this.form.submit()" title="Move to group"
+            aria-label="Move {{ item.entity.name }} to a different group">
+      <option value=""{% if not item.group_id %} selected{% endif %}>Ungrouped</option>
+      {% for g in move_groups %}
+      <option value="{{ g.pk }}"{% if item.group_id == g.pk %} selected{% endif %}>{{ g.name }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  {% endif %}
   {% endif %}
 </div>
 {% endwith %}

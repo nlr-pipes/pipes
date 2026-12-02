@@ -7,7 +7,7 @@ from pipes.catalog.helpers.fingerprint import metadata_fingerprint
 from pipes.catalog.helpers.lifecycle import TransitionError
 from pipes.catalog.models import CatalogItem, CatalogItemStatus
 from pipes.catalog.tests.factories import (
-    make_catalog, make_master, make_roles, make_user,
+    make_catalog, make_group, make_master, make_roles, make_user,
 )
 
 S = CatalogItemStatus
@@ -19,7 +19,7 @@ def assert_invariant(test, item):
     test.assertTrue(item.status != S.VERSION_CURATED or item.live_metadata is not None)
 
 
-class LifecycleTests(TestCase):
+class _SetupMixin:
     def setUp(self):
         make_roles()
         self.user = make_user('cara')
@@ -37,6 +37,23 @@ class LifecycleTests(TestCase):
         item = lifecycle.start_curation(item, self.user)
         return lifecycle.curate(item, self.user)
 
+    def last(self, item):
+        return item.note.splitlines()[-1]
+
+    def edit_master(self):
+        v = self.master.current_version
+        v.metadata = {**v.metadata, 'description': 'changed'}
+        v.save()
+
+
+class LifecycleTests(_SetupMixin, TestCase):
+    def test_catalog_item_has_pre_approval_fields_defaulting_empty(self):
+        item = self.added()
+        self.assertFalse(item.pre_approved_public)
+        self.assertEqual(item.pre_approved_fingerprint, '')
+        self.assertIsNone(item.pre_approved_by)
+        self.assertIsNone(item.pre_approved_at)
+
     def test_append_history_comment_with_newline_stays_one_line(self):
         item = self.added()
         before = len(item.note.splitlines())
@@ -45,14 +62,6 @@ class LifecycleTests(TestCase):
         lines = item.note.splitlines()
         self.assertEqual(len(lines), before + 1)
         self.assertIn('ok 2026-01-01 10:00 · Admin', lines[-1])
-
-    def last(self, item):
-        return item.note.splitlines()[-1]
-
-    def edit_master(self):
-        v = self.master.current_version
-        v.metadata = {**v.metadata, 'description': 'changed'}
-        v.save()
 
     def test_add_to_catalog_copies_master_into_pending(self):
         item = self.added()
@@ -83,6 +92,71 @@ class LifecycleTests(TestCase):
         self.master.save()
         with self.assertRaises(TransitionError):
             self.added()
+
+    def test_add_to_catalog_with_group_sets_it(self):
+        group = make_group(self.catalog, 'Group A')
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, group=group)
+        self.assertEqual(item.group, group)
+
+    def test_add_to_catalog_without_group_leaves_it_unset(self):
+        item = self.added()
+        self.assertIsNone(item.group)
+
+    def test_set_group_moves_ungrouped_item_into_a_group(self):
+        group = make_group(self.catalog, 'Group A')
+        item = self.added()
+        item = lifecycle.set_group(item, self.user, group)
+        self.assertEqual(item.group, group)
+        self.assertIn('Moved from Ungrouped to Group A', self.last(item))
+
+    def test_set_group_moves_item_between_groups(self):
+        group_a = make_group(self.catalog, 'Group A')
+        group_b = make_group(self.catalog, 'Group B')
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, group=group_a)
+        item = lifecycle.set_group(item, self.user, group_b)
+        self.assertEqual(item.group, group_b)
+        self.assertIn('Moved from Group A to Group B', self.last(item))
+
+    def test_set_group_to_ungrouped_clears_it(self):
+        group = make_group(self.catalog, 'Group A')
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, group=group)
+        item = lifecycle.set_group(item, self.user, None)
+        self.assertIsNone(item.group)
+        self.assertIn('Moved from Group A to Ungrouped', self.last(item))
+
+    def test_set_group_to_same_group_raises(self):
+        group = make_group(self.catalog, 'Group A')
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, group=group)
+        with self.assertRaises(TransitionError):
+            lifecycle.set_group(item, self.user, group)
+
+    def test_set_group_refused_on_archived_item(self):
+        item = self.curated()
+        item = lifecycle.archive(item, self.user)
+        with self.assertRaises(TransitionError):
+            lifecycle.set_group(item, self.user, make_group(self.catalog, 'Group A'))
+
+    def test_set_group_does_not_change_status_or_public_approval(self):
+        """The whole point: moving groups must never reset curation or
+        publication state (a catalog Admin's own request)."""
+        group_a = make_group(self.catalog, 'Group A')
+        group_b = make_group(self.catalog, 'Group B')
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, group=group_a)
+        item = lifecycle.start_curation(item, self.user)
+        item = lifecycle.curate(item, self.user)
+        item = lifecycle.set_approved_public(item, self.user, True)
+        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertTrue(item.approved_public)
+        live_metadata_before = item.live_metadata
+        published_by_before = item.published_by
+
+        item = lifecycle.set_group(item, self.user, group_b)
+
+        self.assertEqual(item.group, group_b)
+        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertTrue(item.approved_public)
+        self.assertEqual(item.live_metadata, live_metadata_before)
+        self.assertEqual(item.published_by, published_by_before)
 
     def test_start_then_curate_releases_pending_as_live(self):
         item = lifecycle.start_curation(self.added(), self.user)
@@ -426,6 +500,93 @@ class LifecycleTests(TestCase):
             lifecycle.clear_approved_public(item, self.user)
         self.assertEqual(cm.exception.message, 'This item is not approved for public.')
         self.assertEqual(CatalogItem.objects.get(pk=item.pk).note.splitlines(), lines)
+
+
+class PreApprovalTests(_SetupMixin, TestCase):
+    def test_add_with_pre_approve_sets_fields_and_history(self):
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, pre_approve_public=True)
+        self.assertTrue(item.pre_approved_public)
+        self.assertEqual(item.pre_approved_fingerprint, metadata_fingerprint(self.master_md))
+        self.assertEqual(item.pre_approved_by, self.user)
+        self.assertIsNotNone(item.pre_approved_at)
+        self.assertIn('Pre-approved for public', self.last(item))
+
+    def test_add_without_pre_approve_leaves_fields_empty(self):
+        item = self.added()
+        self.assertFalse(item.pre_approved_public)
+        self.assertIsNone(item.pre_approved_by)
+
+    def test_curate_unchanged_pre_approval_auto_publishes_attributed_to_submitter(self):
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, pre_approve_public=True)
+        item = lifecycle.start_curation(item, self.user)
+        item = lifecycle.curate(item, self.user)
+        self.assertTrue(item.approved_public)
+        self.assertEqual(item.published_by, self.user)  # the submitter, here also the curator
+        self.assertIsNotNone(item.published_at)
+        self.assertFalse(item.pre_approved_public)
+        self.assertEqual(item.pre_approved_fingerprint, '')
+        self.assertIsNone(item.pre_approved_by)
+        self.assertIsNone(item.pre_approved_at)
+        assert_invariant(self, item)
+
+    def test_curate_changed_pre_approval_without_confirmation_does_not_publish(self):
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, pre_approve_public=True)
+        item = lifecycle.start_curation(item, self.user)
+        item.pending_metadata = {**item.pending_metadata, 'description': 'curator edit'}
+        item.save()
+        item = lifecycle.curate(item, self.user)
+        self.assertFalse(item.approved_public)
+        self.assertFalse(item.pre_approved_public)
+        self.assertIn('Pre-approval not applied', self.last(item))
+
+    def test_curate_changed_pre_approval_with_both_confirmations_publishes_as_curator(self):
+        curator = make_user('other_curator')
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, pre_approve_public=True)
+        item = lifecycle.start_curation(item, self.user)
+        item.pending_metadata = {**item.pending_metadata, 'description': 'curator edit'}
+        item.save()
+        item = lifecycle.curate(item, curator, agree_publication_disclaimer=True, confirm_pending_changes=True)
+        self.assertTrue(item.approved_public)
+        self.assertEqual(item.published_by, curator)
+
+    def test_curate_changed_pre_approval_with_only_one_confirmation_does_not_publish(self):
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, pre_approve_public=True)
+        item = lifecycle.start_curation(item, self.user)
+        item.pending_metadata = {**item.pending_metadata, 'description': 'curator edit'}
+        item.save()
+        item = lifecycle.curate(item, self.user, confirm_pending_changes=True)  # no agree
+        self.assertFalse(item.approved_public)
+
+    def test_pull_in_before_first_curate_invalidates_pre_approval(self):
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, pre_approve_public=True)
+        item = lifecycle.start_curation(item, self.user)
+        self.edit_master()  # changes self.master.current_version.metadata
+        item = lifecycle.pull_in(item, self.user)
+        self.assertFalse(lifecycle.pre_approval_unchanged(item))
+        item = lifecycle.start_curation(item, self.user)
+        item = lifecycle.curate(item, self.user)
+        self.assertFalse(item.approved_public)
+
+    def test_pre_approval_unchanged_false_when_not_pre_approved(self):
+        item = self.added()
+        self.assertFalse(lifecycle.pre_approval_unchanged(item))
+
+    def test_pre_approval_survives_form_whitespace_normalization(self):
+        # A master description with trailing whitespace, exactly the kind of value
+        # a curation-form resubmission would strip on the way back in.
+        v = self.master.current_version
+        v.metadata = {**v.metadata, 'description': 'desc.  \n'}
+        v.save()
+        self.master_md = self.master.current_version.metadata
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, pre_approve_public=True)
+        item = lifecycle.start_curation(item, self.user)
+        # Simulate what the curation form's _read_field does to every text field
+        # on an unedited resubmission: strip whitespace, with no other change.
+        item.pending_metadata = {**item.pending_metadata, 'description': item.pending_metadata['description'].strip()}
+        item.save()
+        item = lifecycle.curate(item, self.user)
+        self.assertTrue(item.approved_public)
+        self.assertEqual(item.published_by, self.user)
 
 
 class UpdatedAtTests(TestCase):
