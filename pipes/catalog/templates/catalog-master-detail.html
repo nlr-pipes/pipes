@@ -213,9 +213,13 @@
             <option value="{{ catalog.pk }}">{{ catalog.name }}{% if catalog.is_public %} (Public){% endif %}</option>
             {% endfor %}
           </select>
+          <div class="curation-whats-next mb-2">
+            <p class="mb-0">Optional: Pre-approve this record for public release. Read the Publication Disclaimers and tick the box below to agree to them. If a Curator curates it and makes no updates, it will automatically become Approved Public and will be visible to anyone if the catalog is marked as public.</p>
+          </div>
+          {% include "partials/catalog-item-public-warning.html" %}
           <div class="form-check">
             <input class="form-check-input" type="checkbox" name="pre_approve_public" id="id_pre_approve_public" value="1">
-            <label class="form-check-label" for="id_pre_approve_public">Pre-approve this record for public once it's curated. I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a>.</label>
+            <label class="form-check-label" for="id_pre_approve_public">I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a> and pre-approve this record for public release once it's curated.</label>
           </div>
         </div>
         <div class="modal-footer">

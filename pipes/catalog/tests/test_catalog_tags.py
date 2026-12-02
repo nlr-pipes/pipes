@@ -59,7 +59,7 @@ class CurationPartialsTests(TestCase):
     def test_blocked_approve_public_reason_when_not_curated(self):
         blocked = lifecycle.blocked_actions(self.item, self.curator)
         self.assertIn(
-            {'action': 'approve_public', 'label': 'Approve Public',
+            {'action': 'approve_public', 'label': 'Approve for Public Release',
              'reason': 'Requires Version Curated'}, blocked)
         self.assertEqual(lifecycle.blocked_actions(self.item, self.viewer), [])
 

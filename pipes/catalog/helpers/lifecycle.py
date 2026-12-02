@@ -431,7 +431,7 @@ def whats_next(item, user):
             message = 'Optional: make this version public.'
             requirements = [
                 'Read the Publication Disclaimers and tick the box below to agree to them.',
-                'Click Approve Public. When the catalog is public, anyone on the internet can then see this version.',
+                'Click Approve for Public Release. When the catalog is public, anyone on the internet can then see this version.',
             ]
         return {'role': 'curator', 'message': message,
                 'requirements': requirements, 'waiting_on': []}
@@ -454,7 +454,7 @@ def blocked_actions(item, user):
         blocked.append({'action': 'curate', 'label': 'Mark Version Curated',
                         'reason': 'Requires In Curation'})
     if item.status != S.VERSION_CURATED:
-        blocked.append({'action': 'approve_public', 'label': 'Approve Public',
+        blocked.append({'action': 'approve_public', 'label': 'Approve for Public Release',
                         'reason': 'Requires Version Curated'})
     if not item.has_live:
         blocked.append({'action': 'withdraw_curation', 'label': 'Withdraw curation',
