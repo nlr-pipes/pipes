@@ -428,7 +428,9 @@ git commit -m "feat(catalog): show pre-approval state on the curation page"
 
 **Interfaces:**
 - Consumes: `user_can_edit_master` (`pipes.catalog.helpers.visibility`), `get_visible_catalogs` (`pipes.catalog.helpers.utils`), `lifecycle.add_to_catalog`, `lifecycle.TransitionError`.
-- Produces: URL names `mycatalog_model_master_submit` / `mycatalog_dataset_master_submit`, POST-only, kwargs `entity_pk`, `kind` (via urls.py, same pattern as `CatalogMasterDeleteView`). On success, redirects to the new `CatalogItem`'s detail page.
+- Produces: URL names `mycatalog_model_master_submit` / `mycatalog_dataset_master_submit`, POST-only, kwargs `entity_pk`, `kind` (via urls.py, same pattern as `CatalogMasterDeleteView`). On success, redirects back to the master page (see the amendment in Step 3 below — not the new `CatalogItem`'s detail page, which can 404 on a submitter with no RBAC binding on the target catalog).
+
+> **Amendment (made during Task 5 execution):** the original plan text below redirected to the new item's detail page on success. The implementer correctly caught that this 404s for a submitter who can only *see* the target catalog (public, or viewer-level) without an actual RBAC *binding* on it — ADR 0029 §8's status-only visibility rule (`status_visible_items`, `pipes/catalog/helpers/visibility.py`) requires a binding on the catalog/group/ungrouped scope for a live-copy-less item, not mere catalog visibility or entity ownership. Rather than loosen that shared, security-relevant visibility rule to accommodate this one redirect (out of scope for this task and not a decision to make unilaterally), the fix is to redirect to the master page on success too, which always renders for an Entity-bound submitter. The code and test below are corrected to reflect this.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -466,7 +468,11 @@ class SubmitToCatalogTests(TestCase):
         item = CatalogItem.objects.get(catalog=self.public_catalog, entity=self.master)
         self.assertEqual(item.status, 'curation_required')
         self.assertFalse(item.pre_approved_public)
-        self.assertRedirects(resp, reverse('mycatalog_model_detail', kwargs={'pk': item.pk}))
+        # Redirects to the master page, not the item page: a submitter with only
+        # catalog-visibility (not an RBAC binding) on a public catalog cannot see a
+        # brand-new, live-copy-less item under ADR 0029 §8's status-only visibility rule,
+        # so the item page would 404 on their own successful submission.
+        self.assertRedirects(resp, reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
 
     def test_editor_submits_to_private_catalog_with_only_viewer_access(self):
         self.client.force_login(self.owner)
@@ -569,10 +575,10 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
             request,
             f'Submitted to {catalog.name}.'
             + (' Pre-approved for public once curated.' if pre_approve_public else ''))
-        return redirect(reverse(DETAIL_URL_NAMES[kind], kwargs={'pk': item.pk}))
+        return redirect(reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}))
 ```
 
-Note `get_object_or_404(get_visible_catalogs(request.user), pk=...)` 404s both for a nonexistent pk and for a real catalog outside the user's visibility, matching this app's existing visibility-gated lookup style.
+Note `get_object_or_404(get_visible_catalogs(request.user), pk=...)` 404s both for a nonexistent pk and for a real catalog outside the user's visibility, matching this app's existing visibility-gated lookup style. Both success and error now redirect to the same place (the master page) — see the amendment above. `DETAIL_URL_NAMES` is accordingly unused and should not be added to the view at all (don't define it).
 
 - [ ] **Step 4: Register the view**
 

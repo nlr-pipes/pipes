@@ -159,9 +159,15 @@ at `catalog/models/master/<entity_pk>/submit/` and `catalog/datasets/master/<ent
 - Calls `lifecycle.add_to_catalog(catalog, entity, request.user, pre_approve_public=...)`;
   a `TransitionError` (retired entity, already in that catalog) becomes a `messages.error` and a
   redirect back to the master page.
-- On success, redirects straight to the new `CatalogItem`'s own page (not back to the master
-  page) — the submitter lands on exactly what they just created, with a success message noting
-  the pre-approval when requested.
+- On success, redirects back to the master page too, with a success message noting the catalog
+  and the pre-approval when requested — not to the new `CatalogItem`'s own page. A submitter with
+  no RBAC binding on the target catalog (the common case: they only had public-or-viewer
+  visibility, per the Goals above) cannot see a brand-new, live-copy-less item under ADR 0029 §8's
+  status-only visibility rule, which requires an actual binding on the catalog/group/ungrouped
+  scope, not just catalog visibility or entity ownership — redirecting there would 404 on the
+  submitter's own successful submission. The master page always renders for them (they're
+  Entity-bound), so that's the safe landing spot even though it means they don't see the new
+  catalog chip there either until they gain a role on that catalog or the item gets a live copy.
 
 ### Master page (`CatalogMasterDetailView` / `catalog-master-detail.html`)
 
