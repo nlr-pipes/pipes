@@ -35,7 +35,7 @@
             {{ filtered_count }} model{{ filtered_count|pluralize }} matching <strong>{{ active_type }}</strong>
             &mdash; <a href="{% url 'mycatalog_model_list' %}?view={{ view_mode }}">clear filter</a>
           {% else %}
-            {{ total_count }} {{ kind_labels_singular.catalog_model|default:"Model"|lower }}{{ total_count|pluralize }} ingested
+            {{ total_count }} {{ kind_labels_singular.catalog_model|default:"Model"|lower }}{{ total_count|pluralize }} submitted
           {% endif %}
         </p>
       </div>
@@ -93,7 +93,7 @@
 
     <div class="section-head">
       <i class="fa-solid fa-file-pen"></i>
-      <h2>{{ kind_labels_singular.catalog_model|default:"Model" }} Configs</h2>
+      <h2>Draft Configs</h2>
     </div>
     <hr class="divider">
     {% if configs_in_flight %}
@@ -131,12 +131,12 @@
       </table>
     </div>
     {% else %}
-    <p class="text-muted small mb-4">No draft or validated model configs.</p>
+    <p class="text-muted small mb-4">No draft configs.</p>
     {% endif %}
 
     <div class="section-head">
       <i class="fa-solid fa-boxes-stacked"></i>
-      <h2>{{ kind_labels_singular.catalog_model|default:"Model" }} Ingested</h2>
+      <h2>Submitted Configs</h2>
     </div>
     <hr class="divider">
 
