@@ -58,6 +58,12 @@ class SubmitToCatalogTests(TestCase):
         self.assertEqual(resp.status_code, 404)
         self.assertFalse(CatalogItem.objects.filter(entity=self.master).exists())
 
+    def test_malformed_catalog_id_404s_and_creates_nothing(self):
+        self.client.force_login(self.owner)
+        resp = self.client.post(submit_url(self.master), {'catalog_id': 'not-a-number'})
+        self.assertEqual(resp.status_code, 404)
+        self.assertFalse(CatalogItem.objects.filter(entity=self.master).exists())
+
     def test_submit_to_catalog_already_holding_entity_shows_error(self):
         make_catalog_item(self.public_catalog, self.master)
         self.client.force_login(self.owner)

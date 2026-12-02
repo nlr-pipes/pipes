@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views import View
@@ -28,8 +29,10 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
         entity = get_object_or_404(Entity, pk=entity_pk, kind=kind)
         if not user_can_edit_master(request.user, entity):
             raise PermissionDenied
-        catalog = get_object_or_404(get_visible_catalogs(request.user),
-                                    pk=request.POST.get('catalog_id'))
+        catalog_id = request.POST.get('catalog_id', '')
+        if not catalog_id.isdecimal():
+            raise Http404
+        catalog = get_object_or_404(get_visible_catalogs(request.user), pk=catalog_id)
         pre_approve_public = request.POST.get('pre_approve_public') == '1'
 
         try:

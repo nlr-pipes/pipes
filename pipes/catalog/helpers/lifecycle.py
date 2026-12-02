@@ -86,12 +86,32 @@ def _clear_public(item):
     item.published_at = None
 
 
+def _strip_text_leaves(value):
+    """Recursively strip every string leaf (dict values, list items, and the
+    value itself). Neutralizes the one-way whitespace normalisation the
+    curation form applies to every text/textarea field on submission
+    (pipes/family/helpers/metadata_form.py's `_read_field`), so a form
+    resubmission with no real edit can never look changed just because
+    leading/trailing whitespace was stripped."""
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, list):
+        return [_strip_text_leaves(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _strip_text_leaves(v) for k, v in value.items()}
+    return value
+
+
 def pre_approval_unchanged(item):
     """True when item.pre_approved_public is set and the pending copy still
-    matches exactly what the submitter agreed to publish."""
+    matches exactly what the submitter agreed to publish, modulo the
+    curation form's own whitespace normalisation (both sides are compared
+    after _strip_text_leaves, so a byte-identical resubmission through the
+    form never looks changed on its own)."""
     if not item.pre_approved_public:
         return False
-    return metadata_fingerprint(item.pending_metadata) == item.pre_approved_fingerprint
+    return (metadata_fingerprint(_strip_text_leaves(item.pending_metadata))
+            == item.pre_approved_fingerprint)
 
 
 def add_to_catalog(catalog, entity, user, pre_approve_public=False):
@@ -110,7 +130,7 @@ def add_to_catalog(catalog, entity, user, pre_approve_public=False):
         append_history(item, user, 'Added to catalog')
         if pre_approve_public:
             item.pre_approved_public = True
-            item.pre_approved_fingerprint = metadata_fingerprint(metadata)
+            item.pre_approved_fingerprint = metadata_fingerprint(_strip_text_leaves(metadata))
             item.pre_approved_by = user
             item.pre_approved_at = timezone.now()
             append_history(item, user, 'Pre-approved for public pending curation')
@@ -382,7 +402,10 @@ def whats_next(item, user):
             if item.pre_approved_public:
                 requirements.append(
                     'This submission was pre-approved for public. If it reaches Version Curated '
-                    'unchanged, it publishes automatically.')
+                    'unchanged, it publishes automatically.'
+                    if pre_approval_unchanged(item) else
+                    'This submission was pre-approved for public, but the record has changed since '
+                    'then. It will need the curator to confirm the changes during curation to stay public.')
         elif item.status == S.IN_CURATION:
             message = 'Your move: finish the review.'
             requirements = [

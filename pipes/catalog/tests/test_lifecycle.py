@@ -506,6 +506,23 @@ class PreApprovalTests(_SetupMixin, TestCase):
         item = self.added()
         self.assertFalse(lifecycle.pre_approval_unchanged(item))
 
+    def test_pre_approval_survives_form_whitespace_normalization(self):
+        # A master description with trailing whitespace, exactly the kind of value
+        # a curation-form resubmission would strip on the way back in.
+        v = self.master.current_version
+        v.metadata = {**v.metadata, 'description': 'desc.  \n'}
+        v.save()
+        self.master_md = self.master.current_version.metadata
+        item = lifecycle.add_to_catalog(self.catalog, self.master, self.user, pre_approve_public=True)
+        item = lifecycle.start_curation(item, self.user)
+        # Simulate what the curation form's _read_field does to every text field
+        # on an unedited resubmission: strip whitespace, with no other change.
+        item.pending_metadata = {**item.pending_metadata, 'description': item.pending_metadata['description'].strip()}
+        item.save()
+        item = lifecycle.curate(item, self.user)
+        self.assertTrue(item.approved_public)
+        self.assertEqual(item.published_by, self.user)
+
 
 class UpdatedAtTests(TestCase):
     def test_transition_bumps_updated_at(self):

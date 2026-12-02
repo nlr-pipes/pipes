@@ -1,7 +1,7 @@
 # ADR 0023 — Public Approval Flag with Terms Agreement Gate
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-12-01
+**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-12-01 (×2)
 **Status:** Accepted
 
 ---
@@ -47,9 +47,10 @@ Agreement is a POST-only checkbox, `agree_publication_disclaimer`, never persist
 `approve_public` action requires `status='version_curated'` AND the checkbox, else the action is
 refused with "Agree to the Publication Disclaimers to approve this item for public." and nothing is
 saved. The checkbox must be checked fresh on every approval, even by the same curator for the
-same item. The only durable trace is `published_by`/`published_at`. The checkbox's label links to
-the Publication Disclaimers page (`{% url 'publication_disclaimers' %}`, `target="_blank"`); there
-is no click tracking.
+same item — ADR 0039 defines one narrow, content-fingerprint-tied exception to this. The only
+durable trace is `published_by`/`published_at`. The checkbox's label links to the Publication
+Disclaimers page (`{% url 'publication_disclaimers' %}`, `target="_blank"`); there is no click
+tracking.
 
 ### 4. UI
 

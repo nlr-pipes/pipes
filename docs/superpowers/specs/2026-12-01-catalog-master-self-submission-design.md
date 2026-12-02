@@ -1,7 +1,7 @@
 # Design: Self-service catalog submission with public pre-approval
 
 **Date:** 2026-12-01
-**Status:** Draft, awaiting approval
+**Status:** Approved, implemented
 
 ## Intent and why
 
@@ -183,8 +183,9 @@ eligible_catalogs = get_visible_catalogs(user).exclude(
 New Actions-menu item, "Submit to Catalog" (`fa-upload`), next to "Edit master version", opening
 `#submit-to-catalog-modal`:
 
-- A `<select name="catalog_id">` of `eligible_catalogs` (empty-state message instead of the form
-  when there are none left).
+- A `<select name="catalog_id">` of `eligible_catalogs`. The "Submit to Catalog" Actions-menu item
+  and modal are both omitted entirely when `eligible_catalogs` is empty — there is no empty-state
+  message.
 - One checkbox, `pre_approve_public`, combining the request and the agreement in one tick —
   matching how `set_approved_public` already treats "agree" as the trigger: "Pre-approve this
   record for public once it's curated. I agree to the Publication Disclaimers." (same

@@ -1,7 +1,7 @@
 # ADR 0029 — Per-Catalog Item Versioning and a Visible Curation Workflow
 
 **Date:** 2026-11-20
-**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7), 2026-12-01
+**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7), 2026-12-01 (×2)
 **Status:** Accepted. This ADR supersedes the parts of ADRs 0012, 0016, 0019, 0020, 0023, 0024,
 0025, 0026 and 0028 listed in §14. Those ADRs describe the current system or point here.
 
@@ -145,7 +145,9 @@ it is, its pending changes are discarded (§3), or a catalog Admin removes the i
 
 - **Add to catalog** (catalog Admin, §7): creates `CatalogItem(catalog, entity)` with
   `pending_metadata` = a copy of the master's current metadata, its fingerprint, and status
-  Curation Required.
+  Curation Required. ADR 0039 adds a second, self-service entry point to the same
+  `add_to_catalog` call, gated on the master's own Editor+ access rather than catalog-Admin
+  status.
 - **Master edits** never change any catalog copy.
 - **"Master changed" notice** on the catalog item page and in the Manage page overview. It
   shows when the master's current fingerprint differs from the fingerprint of the copy under
@@ -246,7 +248,7 @@ shown to every viewer of the item page.
 |---|---|
 | Edit master metadata | `Entity` binding on X, Editor (level 3) or higher |
 | See master content | Any `Entity` binding on X |
-| Add X to a catalog | Catalog Admin (level 5 on the `Catalog`). The picker lists only masters the Admin can see (an `Entity` binding on X). |
+| Add X to a catalog | Catalog Admin (level 5 on the `Catalog`). The picker lists only masters the Admin can see (an `Entity` binding on X). ADR 0039 adds a second route for X's own Editor+ owner, independent of this row. |
 | Archive / restore / delete-from-catalog | Catalog Admin |
 | Edit pending copy, change status, set or clear Approved Public, pull in, discard | Curator or Admin at the item's scope: the catalog (every item), the item's `group`, or `CatalogUngroupedScope` when `group` is null. Matched by role name (`utils.CURATION_ROLE_NAMES`), so Editor and below never curate, and never by `Entity` bindings. A `CatalogGroup` Admin curates only that group's items and has no catalog-level Admin rights. |
 | See pending content | Everyone who can curate the item (as above), catalog Admins, superusers |
