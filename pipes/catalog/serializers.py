@@ -4,6 +4,17 @@ from pipes.catalog.helpers.visibility import can_see_pending, live_items
 from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
 
 
+def _absolute_logo_url(serializer, field_file) -> str | None:
+    """URL of a stored logo image, absolute when a request is in context."""
+    if not field_file:
+        return None
+    url = field_file.url
+    request = serializer.context.get('request')
+    if request is not None and url.startswith('/'):
+        return request.build_absolute_uri(url)
+    return url
+
+
 class CatalogGroupSerializer(serializers.ModelSerializer):
     class Meta:
         model = CatalogGroup
@@ -11,18 +22,32 @@ class CatalogGroupSerializer(serializers.ModelSerializer):
 
 
 class CatalogListSerializer(serializers.ModelSerializer):
+    logo = serializers.SerializerMethodField(
+        help_text='URL of the catalog logo image hosted by PIPES; null when none is set.')
+
     class Meta:
         model = Catalog
-        fields = ['id', 'name', 'description', 'is_public', 'created_at']
+        fields = ['id', 'name', 'description', 'is_public', 'created_at', 'logo']
+
+    def get_logo(self, obj) -> str | None:
+        """URL of the catalog logo image hosted by PIPES; null when none is set."""
+        return _absolute_logo_url(self, obj.logo)
 
 
 class CatalogDetailSerializer(serializers.ModelSerializer):
     groups = CatalogGroupSerializer(many=True, read_only=True)
     item_count = serializers.SerializerMethodField()
+    logo = serializers.SerializerMethodField(
+        help_text='URL of the catalog logo image hosted by PIPES; null when none is set.')
 
     class Meta:
         model = Catalog
-        fields = ['id', 'name', 'description', 'is_public', 'created_at', 'item_count', 'groups']
+        fields = ['id', 'name', 'description', 'is_public', 'created_at', 'logo',
+                  'item_count', 'groups']
+
+    def get_logo(self, obj) -> str | None:
+        """URL of the catalog logo image hosted by PIPES; null when none is set."""
+        return _absolute_logo_url(self, obj.logo)
 
     def get_item_count(self, obj) -> int:
         """Live copies the caller can see; status-only rows are not counted."""
@@ -45,11 +70,19 @@ class CatalogItemSlimSerializer(serializers.ModelSerializer):
     name = serializers.SerializerMethodField()
     description = serializers.SerializerMethodField()
     has_pending_update = serializers.SerializerMethodField()
+    logo = serializers.SerializerMethodField(
+        help_text='URL of the logo image stored and hosted by PIPES for this live copy; '
+                  'null without a live copy or logo. Not the metadata `logo_url` (the remote source).')
 
     class Meta:
         model = CatalogItem
         fields = ['id', 'catalog', 'kind', 'family', 'name', 'description', 'status',
-                  'approved_public', 'has_pending_update', 'created_at']
+                  'approved_public', 'has_pending_update', 'created_at', 'logo']
+
+    def get_logo(self, obj) -> str | None:
+        """URL of the logo image stored and hosted by PIPES for this live copy
+        (the pending logo is never exposed); not the metadata `logo_url`."""
+        return _absolute_logo_url(self, obj.live_logo)
 
     def get_name(self, obj) -> str:
         return (obj.live_metadata or {}).get('name') or obj.entity.name

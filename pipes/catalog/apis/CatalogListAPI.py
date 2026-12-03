@@ -26,4 +26,4 @@ class CatalogListAPI(APIView):
         family = request.query_params.get('family')
         if family:
             catalogs = catalogs.filter(catalog_items__entity__family=family).distinct()
-        return Response(CatalogListSerializer(catalogs, many=True).data)
+        return Response(CatalogListSerializer(catalogs, many=True, context={'request': request}).data)
