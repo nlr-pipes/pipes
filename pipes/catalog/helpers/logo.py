@@ -4,6 +4,7 @@ import http.client
 import io
 import ipaddress
 import socket
+import threading
 import uuid
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
@@ -18,6 +19,7 @@ MAX_LOGO_BYTES = 2 * 1024 * 1024
 MAX_LOGO_PIXELS = 16_000_000
 MAX_REDIRECTS = 3
 FETCH_TIMEOUT = 5
+FETCH_DEADLINE = 15
 _CHUNK = 64 * 1024
 
 _FORMATS = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp", "GIF": "gif"}
@@ -79,6 +81,37 @@ def _check_host(host, port):
             raise LogoError("The logo address is not a public address.")
 
 
+class _Deadline:
+    """Shuts down a connection's socket once `seconds` have passed.
+
+    `FETCH_TIMEOUT` limits each socket operation only; a host that trickles bytes would
+    otherwise hold the request open for as long as it likes. The blocked read then fails
+    (or ends early) and `expired` tells the caller why.
+    """
+
+    def __init__(self, conn, seconds):
+        self._conn = conn
+        self.expired = False
+        self._timer = threading.Timer(seconds, self._expire)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def _expire(self):
+        self.expired = True
+        sock = self._conn.sock
+        if sock is not None:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def cancel(self):
+        self._timer.cancel()
+
+
+_TOO_SLOW = "The logo download took too long."
+
+
 def _http_get(url):
     """The only network call. Checks scheme and address on every hop."""
     for _ in range(MAX_REDIRECTS + 1):
@@ -93,8 +126,12 @@ def _http_get(url):
         port = port or (443 if parts.scheme == "https" else 80)
         _check_host(parts.hostname, port)
         cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
-        conn = cls(parts.hostname, port, timeout=FETCH_TIMEOUT)
+        conn = None
+        deadline = None
         try:
+            conn = cls(parts.hostname, port, timeout=FETCH_TIMEOUT)
+            # One total deadline per hop, on top of the per-operation timeout.
+            deadline = _Deadline(conn, FETCH_DEADLINE)
             path = parts.path or "/"
             if parts.query:
                 path += "?" + parts.query
@@ -111,6 +148,8 @@ def _http_get(url):
             buf = bytearray()
             while True:
                 chunk = resp.read(_CHUNK)
+                if deadline.expired:
+                    raise LogoError(_TOO_SLOW)
                 if not chunk:
                     break
                 buf.extend(chunk)
@@ -119,13 +158,21 @@ def _http_get(url):
             return bytes(buf)
         except LogoError:
             raise
+        except http.client.InvalidURL:
+            raise LogoError("The logo URL is not valid.")
+        except (OSError, http.client.HTTPException):
+            # Before ValueError: ssl.SSLCertVerificationError is both an OSError and a ValueError.
+            if deadline is not None and deadline.expired:
+                raise LogoError(_TOO_SLOW)
+            raise LogoError("The logo could not be downloaded.")
         except ValueError:
             # e.g. UnicodeEncodeError from a non-ASCII path, or urljoin on a bad Location
             raise LogoError("The logo URL is not valid.")
-        except (OSError, http.client.HTTPException):
-            raise LogoError("The logo could not be downloaded.")
         finally:
-            conn.close()
+            if deadline is not None:
+                deadline.cancel()
+            if conn is not None:
+                conn.close()
     raise LogoError("The logo address redirected too many times.")
 
 

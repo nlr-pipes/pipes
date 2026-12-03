@@ -1,4 +1,9 @@
+import http.client
 import io
+import socket
+import ssl
+import threading
+import time
 from unittest import mock
 
 from django.test import SimpleTestCase
@@ -50,7 +55,17 @@ class ValidateTests(SimpleTestCase):
 
 class AddressTests(SimpleTestCase):
     def test_is_public_address(self):
-        for ip in ["127.0.0.1", "10.0.0.5", "192.168.1.1", "169.254.169.254", "::1", "fe80::1"]:
+        for ip in [
+            "127.0.0.1",
+            "10.0.0.5",
+            "192.168.1.1",
+            "169.254.169.254",
+            "::1",
+            "fe80::1",
+            "::ffff:127.0.0.1",
+            "0.0.0.0",
+            "224.0.0.1",
+        ]:
             self.assertFalse(is_public_address(ip), ip)
         self.assertTrue(is_public_address("8.8.8.8"))
 
@@ -119,6 +134,137 @@ class FetchTests(SimpleTestCase):
                 logo._http_get("http://example.com/a.png")
         self.assertTrue(all(n > 0 for n in reads))
         self.assertLessEqual(sum(reads), logo.MAX_LOGO_BYTES + 65536)
+
+
+    def test_http_get_refuses_mixed_public_and_private_resolution(self):
+        def gai(*a, **k):
+            return [(2, 1, 6, "", ("8.8.8.8", 80)), (2, 1, 6, "", ("10.0.0.5", 80))]
+
+        with mock.patch("socket.getaddrinfo", gai), mock.patch(
+            "http.client.HTTPConnection.connect"
+        ) as connect:
+            with self.assertRaises(LogoError) as cm:
+                logo._http_get("http://example.com/a.png")
+        self.assertEqual(cm.exception.message, "The logo address is not a public address.")
+        connect.assert_not_called()
+
+    def test_http_get_refuses_too_many_redirects(self):
+        redirect = mock.Mock()
+        redirect.status = 302
+        redirect.getheader = lambda name, default=None: (
+            "http://good.example/next" if name.lower() == "location" else default
+        )
+        with mock.patch("socket.getaddrinfo", _gai("8.8.8.8")), mock.patch(
+            "http.client.HTTPConnection.connect"
+        ), mock.patch("http.client.HTTPConnection.request") as request, mock.patch(
+            "http.client.HTTPConnection.getresponse", return_value=redirect
+        ):
+            with self.assertRaises(LogoError) as cm:
+                logo._http_get("http://good.example/a.png")
+        self.assertEqual(cm.exception.message, "The logo address redirected too many times.")
+        self.assertEqual(request.call_count, logo.MAX_REDIRECTS + 1)
+
+    def test_ssl_certificate_error_is_a_download_failure(self):
+        with mock.patch("socket.getaddrinfo", _gai("8.8.8.8")), mock.patch(
+            "http.client.HTTPSConnection.connect",
+            side_effect=ssl.SSLCertVerificationError(1, "certificate verify failed"),
+        ):
+            with self.assertRaises(LogoError) as cm:
+                logo._http_get("https://example.com/a.png")
+        self.assertEqual(cm.exception.message, "The logo could not be downloaded.")
+
+    def test_invalid_url_from_connection_is_not_valid(self):
+        with mock.patch("socket.getaddrinfo", _gai("8.8.8.8")), mock.patch(
+            "http.client.HTTPConnection.__init__", side_effect=http.client.InvalidURL("bad")
+        ):
+            with self.assertRaises(LogoError) as cm:
+                logo._http_get("http://example.com/a.png")
+        self.assertEqual(cm.exception.message, "The logo URL is not valid.")
+
+
+def _live_timers():
+    for t in threading.enumerate():
+        if isinstance(t, threading.Timer):
+            t.join(1)
+    return [t for t in threading.enumerate() if isinstance(t, threading.Timer) and t.is_alive()]
+
+
+class DeadlineTests(SimpleTestCase):
+    """A local socket pair stands in for the remote host; no real network."""
+
+    def setUp(self):
+        self.client_sock, self.server_sock = socket.socketpair()
+        self.stop = threading.Event()
+        self.addCleanup(self._cleanup)
+
+    def _cleanup(self):
+        self.stop.set()
+        for s in (self.client_sock, self.server_sock):
+            try:
+                s.close()
+            except OSError:
+                pass
+
+    def _connect(self):
+        client_sock = self.client_sock
+
+        def connect(conn):
+            client_sock.settimeout(conn.timeout)
+            conn.sock = client_sock
+
+        return mock.patch.object(http.client.HTTPConnection, "connect", connect)
+
+    def _serve(self, body_interval=None, body=b""):
+        server = self.server_sock
+
+        def run():
+            try:
+                server.recv(65536)  # the request
+                if body_interval is None:
+                    server.sendall(
+                        b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % len(body) + body
+                    )
+                    return
+                server.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2000000\r\n\r\n")
+                while not self.stop.wait(body_interval):
+                    server.sendall(b"x")
+            except OSError:
+                pass
+
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+        self.addCleanup(t.join, 2)
+
+    def test_trickling_host_is_cut_off_at_the_deadline(self):
+        self._serve(body_interval=0.05)
+        started = time.monotonic()
+        with mock.patch("socket.getaddrinfo", _gai("8.8.8.8")), self._connect(), mock.patch.object(
+            logo, "FETCH_DEADLINE", 0.3
+        ):
+            with self.assertRaises(LogoError) as cm:
+                logo._http_get("http://example.com/a.png")
+        elapsed = time.monotonic() - started
+        self.assertEqual(cm.exception.message, "The logo download took too long.")
+        self.assertLess(elapsed, 3)
+        self.assertEqual(_live_timers(), [])
+
+    def test_silent_host_is_cut_off_at_the_deadline(self):
+        self._serve(body_interval=60)
+        started = time.monotonic()
+        with mock.patch("socket.getaddrinfo", _gai("8.8.8.8")), self._connect(), mock.patch.object(
+            logo, "FETCH_DEADLINE", 0.3
+        ):
+            with self.assertRaises(LogoError) as cm:
+                logo._http_get("http://example.com/a.png")
+        self.assertEqual(cm.exception.message, "The logo download took too long.")
+        self.assertLess(time.monotonic() - started, 3)
+        self.assertEqual(_live_timers(), [])
+
+    def test_fast_download_cancels_the_timer(self):
+        self._serve(body=b"hello")
+        with mock.patch("socket.getaddrinfo", _gai("8.8.8.8")), self._connect():
+            self.assertEqual(logo._http_get("http://example.com/a.png"), b"hello")
+        self.assertEqual(_live_timers(), [])
 
 
 class MalformedUrlTests(SimpleTestCase):

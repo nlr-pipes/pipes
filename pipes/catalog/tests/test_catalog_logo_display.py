@@ -3,7 +3,9 @@ import io
 import tempfile
 
 from django.core.files.base import ContentFile
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from PIL import Image
 
@@ -80,9 +82,12 @@ class ItemPageTests(LogoDisplayBase):
     def test_listings_do_not_use_group_logo(self):
         self.logo(self.group)
         self.curated(group=self.group)
-        browse = self.get('catalog_browse', self.catalog.pk, user=self.viewer).content.decode()
-        self.assertNotIn(self.group.logo.url, browse)
-        self.assertIn('fa-cube', browse)
+        for view in ('grid', 'list'):
+            browse = self.get('catalog_browse', self.catalog.pk, user=self.viewer,
+                              query=f'?view={view}').content.decode()
+            # The group header shows the group logo once; the item row keeps the default icon.
+            self.assertEqual(browse.count(self.group.logo.url), 1, view)
+            self.assertIn('fa-cube', browse, view)
         listing = self.get('mycatalog_model_list', query='?view=grid').content.decode()
         self.assertNotIn(self.group.logo.url, listing)
 
@@ -132,8 +137,7 @@ class ItemPageTests(LogoDisplayBase):
         self.assertIn('id="logo-not-loaded"', html)
         self.assertIn('value="reload_logo"', html)
         self.logo(item, 'pending_logo')
-        html = self.get('mycatalog_model_detail', item.pk).content.decode() if False else \
-            self.client.get(reverse('mycatalog_model_detail', args=[item.pk])).content.decode()
+        html = self.client.get(reverse('mycatalog_model_detail', args=[item.pk])).content.decode()
         self.assertNotIn('id="logo-not-loaded"', html)
         self.assertNotIn('value="reload_logo"', html)
 
@@ -152,6 +156,39 @@ class ItemPageTests(LogoDisplayBase):
 
 
 class CatalogLogoTests(LogoDisplayBase):
+    def test_group_logo_in_browse_group_header(self):
+        self.logo(self.group)
+        self.curated(group=self.group)
+        for user in (self.viewer, None):
+            self.client.logout()
+            html = self.get('catalog_browse', self.catalog.pk, user=user).content.decode()
+            self.assertIn('catalog-group-logo', html)
+            self.assertIn(f'src="{self.group.logo.url}" alt="G1"', html)
+
+    def test_browse_group_logos_add_no_queries(self):
+        g2 = make_group(self.catalog, 'G2')
+        self.curated(group=self.group)
+        make_catalog_item(self.catalog, make_master('m2', owner=self.admin),
+                          status=S.VERSION_CURATED, approved_public=True, group=g2)
+        self.client.force_login(self.viewer)
+        url = reverse('catalog_browse', args=[self.catalog.pk])
+        self.client.get(url)
+        with CaptureQueriesContext(connection) as without:
+            self.client.get(url)
+        self.logo(self.group)
+        self.logo(g2)
+        with CaptureQueriesContext(connection) as with_logos:
+            html = self.client.get(url).content.decode()
+        self.assertEqual(html.count('catalog-group-logo'), 2)
+        self.assertEqual(len(with_logos), len(without))
+
+    def test_no_group_logo_in_browse_group_header_when_unset(self):
+        self.curated(group=self.group)
+        html = self.get('catalog_browse', self.catalog.pk, user=self.viewer).content.decode()
+        self.assertIn('G1', html)
+        self.assertNotIn('catalog-group-logo', html)
+        self.assertNotIn('catalog-logo-img', html)
+
     def test_catalog_logo_in_list_manage_and_browse_headers(self):
         self.logo(self.catalog)
         self.curated()

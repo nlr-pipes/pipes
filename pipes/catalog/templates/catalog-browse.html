@@ -192,7 +192,10 @@
   {% for gd in groups_with_items %}
   {% if gd.items %}
   <div class="mb-5 ps-3" style="border-left:3px solid #0079C2;">
-    <h6 class="fw-semibold mb-3" style="font-size:0.95rem;">{{ gd.group.name }}</h6>
+    <h6 class="fw-semibold mb-3 d-flex align-items-center gap-2" style="font-size:0.95rem;">
+      {% if gd.group.logo %}<span class="catalog-card-avatar catalog-group-logo">{% logo_or_icon gd.group.logo "" gd.group.name %}</span>{% endif %}
+      {{ gd.group.name }}
+    </h6>
 
     {% if view_mode == 'list' %}
     {% include "partials/browse-list-table.html" with items=gd.items %}

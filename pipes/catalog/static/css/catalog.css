@@ -1444,6 +1444,12 @@ input.manage-section-name:focus {
     object-fit: contain;
     background: #fff;
 }
+/* Group logo in a Browse group header: a smaller avatar beside the group name. */
+.catalog-card-avatar.catalog-group-logo {
+    width: 32px;
+    height: 32px;
+}
+
 .catalog-card-avatar:has(.catalog-logo-img),
 .catalog-list-panel-icon:has(.catalog-logo-img),
 .catalog-entry-avatar:has(.catalog-logo-img) {
