@@ -123,7 +123,7 @@ Page linked from user nav (alongside profile/logout).
 
 ## Service Accounts (`srv-*`)
 
-Service accounts are regular Django users with a `srv-` username prefix (e.g., `srv-ifac`, `srv-hero`). They can be created in Django's user system or in the Cognito user pool.
+Service accounts are regular Django users with a `srv-` username prefix (e.g., `srv-gsc`, `srv-hero`). They can be created in Django's user system or in the Cognito user pool.
 
 Provisioning flow:
 1. Admin creates the `srv-*` user with a dedicated email and password

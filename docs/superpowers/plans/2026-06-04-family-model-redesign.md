@@ -17,7 +17,7 @@
 - `pipes/family/admin.py` — register both `Family` and `FamilyKind`
 - `pipes/family/utils.py` — update imports + add `get_kind_label()`
 - `pipes/family/contrib/default/registry.json` — rename fields, add `kinds` array
-- `pipes/family/contrib/ifact/registry.json` — same
+- `pipes/family/contrib/gsc/registry.json` — same
 - `pipes/family/tests/test_sync_validators.py` → renamed to `test_sync_families.py`
 - `pipes/domain/views/EntityOverviewView.py` — update `_nav_items_for_family()`
 - `pipes/domain/views/EntityAttributeListView.py` — update import + context
@@ -145,7 +145,7 @@ git commit -m "feat(family): update admin for Family and FamilyKind"
 
 **Files:**
 - Modify: `pipes/family/contrib/default/registry.json`
-- Modify: `pipes/family/contrib/ifact/registry.json`
+- Modify: `pipes/family/contrib/gsc/registry.json`
 
 **Background:** Field `family` → `name`, `python_path` → `validator`, remove `is_builtin`, replace `entities` array with `kinds` array. Each kind entry has `kind`, `label`, `label_plural` — no `icon`, no `attrs`.
 
@@ -168,13 +168,13 @@ git commit -m "feat(family): update admin for Family and FamilyKind"
 }
 ```
 
-- [ ] **Step 2: Write ifact/registry.json**
+- [ ] **Step 2: Write gsc/registry.json**
 
 ```json
 {
-  "name": "ifact",
-  "display_name": "IFACT",
-  "validator": "pipes.family.contrib.ifact.validators.IfactValidator",
+  "name": "gsc",
+  "display_name": "GSC",
+  "validator": "pipes.family.contrib.gsc.validators.GscValidator",
   "version": "0.1.0",
   "kinds": [
     {"kind": "project",  "label": "Use Case", "label_plural": "Use Cases"},
@@ -187,7 +187,7 @@ git commit -m "feat(family): update admin for Family and FamilyKind"
 - [ ] **Step 3: Commit**
 
 ```bash
-git add pipes/family/contrib/default/registry.json pipes/family/contrib/ifact/registry.json
+git add pipes/family/contrib/default/registry.json pipes/family/contrib/gsc/registry.json
 git commit -m "feat(family): update registry.json — rename fields, replace entities with kinds"
 ```
 
@@ -226,15 +226,15 @@ class SyncFamiliesTest(TestCase):
         self.assertIn('phase', kinds)
         self.assertIn('model', kinds)
 
-    def test_sync_creates_ifact_family(self):
+    def test_sync_creates_gsc_family(self):
         call_command('sync_families')
-        family = Family.objects.filter(name='ifact').first()
+        family = Family.objects.filter(name='gsc').first()
         self.assertIsNotNone(family)
         self.assertFalse(family.display_name == '')
 
-    def test_sync_creates_ifact_kinds(self):
+    def test_sync_creates_gsc_kinds(self):
         call_command('sync_families')
-        kinds = list(FamilyKind.objects.filter(family='ifact').values_list('kind', flat=True))
+        kinds = list(FamilyKind.objects.filter(family='gsc').values_list('kind', flat=True))
         self.assertIn('project', kinds)
         self.assertIn('model', kinds)
 

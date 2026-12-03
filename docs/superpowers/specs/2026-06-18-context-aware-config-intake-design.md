@@ -64,7 +64,7 @@ When `anchor` and `kind` are present and valid, both the **create page** and the
 📎 Adding [Project Runs] to: Solar Integration Study  (Project)
 ```
 
-- Label uses `kind_labels.project_run` for the plural kind label (e.g. "Project Runs", "Scenarios" for ifac)
+- Label uses `kind_labels.project_run` for the plural kind label (e.g. "Project Runs", "Scenarios" for gsc)
 - Parent name from `anchor.current_version.metadata.name`
 - Parent kind label from `kind_labels_singular` for the anchor's kind
 - Banner is read from `record.anchor` and `record.view` on the update page — context is durable

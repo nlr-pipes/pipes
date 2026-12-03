@@ -345,28 +345,28 @@ class ProjectModelDetailActionsTest(TestCase):
         self.assertContains(response, 'modal-dialog modal-dialog-centered')
         self.assertContains(response, 'id="deleteModelModal"')
 
-    def test_edit_link_uses_the_ifac_kind_label(self):
+    def test_edit_link_uses_the_gsc_kind_label(self):
         call_command('sync_families', verbosity=0)
-        ifac_project = make_project()
-        ifac_project.family = 'ifac'
-        ifac_project.save()
-        ifac_model = make_model_entity('IfacModel')
-        ifac_model.family = 'ifac'
-        ifac_model.save()
-        EntityRelationship.objects.create(source=ifac_project, target=ifac_model, label='_contains')
+        gsc_project = make_project()
+        gsc_project.family = 'gsc'
+        gsc_project.save()
+        gsc_model = make_model_entity('GscModel')
+        gsc_model.family = 'gsc'
+        gsc_model.save()
+        EntityRelationship.objects.create(source=gsc_project, target=gsc_model, label='_contains')
         ct = ContentType.objects.get_for_model(Entity)
         UserResourceBinding.objects.create(
-            user=self.users['editor'], content_type=ct, object_id=ifac_project.pk, role=make_role('Editor', 3)
+            user=self.users['editor'], content_type=ct, object_id=gsc_project.pk, role=make_role('Editor', 3)
         )
         self.client.force_login(self.users['editor'])
         session = self.client.session
-        session['active_family'] = 'ifac'  # page labels follow the session's active family
+        session['active_family'] = 'gsc'  # page labels follow the session's active family
         session.save()
-        response = self.client.get(reverse('project_model_detail', args=[ifac_project.pk, ifac_model.pk]))
+        response = self.client.get(reverse('project_model_detail', args=[gsc_project.pk, gsc_model.pk]))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Edit Tool')
         self.assertContains(
-            response, f'href="{reverse("project_model_update", args=[ifac_project.pk, ifac_model.pk])}"'
+            response, f'href="{reverse("project_model_update", args=[gsc_project.pk, gsc_model.pk])}"'
         )
 
 

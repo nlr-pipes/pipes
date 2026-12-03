@@ -22,7 +22,7 @@ page in a drawer (ADR 0031).
 A schema-only validation path, which locates the schema by importing `pipes.family.contrib.<family>.schemas.<kind>` and
 name-matching a class, is the rationale for a shared module (§2):
 
-- **Validation would be inconsistent.** Under the IFAC family the `project` schema lives in `usecase.py`, so the import
+- **Validation would be inconsistent.** Under the GSC family the `project` schema lives in `usecase.py`, so the import
   fails and a schema-only path skips validation silently. The per-kind validator map of §2 validates the same way in
   every family.
 - **Rules written inline are copied.** Schema lookup, validation, impact planning, the version save and the
@@ -207,7 +207,7 @@ fingerprint no longer matches is refused with "This <kind label> changed since y
 try again."
 
 **UI conventions.** Apply goes through a centered Bootstrap modal, never `confirm()`. Corners are square. The page
-extends `base.html` with the project left sidebar. Labels use `kind_labels_singular`, so IFAC shows "Use Case",
+extends `base.html` with the project left sidebar. Labels use `kind_labels_singular`, so GSC shows "Use Case",
 "Scenario" and "Tool".
 
 ### 5. Entry points on the detail pages
@@ -219,13 +219,13 @@ Editor on the project) its "Project" section links to `project_run_update`; on `
 
 ### 6. Family handling
 
-The per-kind validators are the ones `DefaultValidator` delegates to; `IfacValidator` inherits them, so both families
-validate a kind with the same validator and schema. IFAC's `UseCaseSchema` is not used by any validator, so IFAC's
+The per-kind validators are the ones `DefaultValidator` delegates to; `GscValidator` inherits them, so both families
+validate a kind with the same validator and schema. GSC's `UseCaseSchema` is not used by any validator, so GSC's
 project form and apply path use `ProjectSchema`. Wiring a family-specific schema for a kind is a separate decision.
 
 Impact rules come from `get_update_policy_class(family)` (`pipes/family/utils.py`). A family whose own `policies`
-module does not exist falls back to the Default family's `DefaultUpdatePolicy`; IFAC has no policies module and
-inherits Default's kinds and validators, so IFAC edits get Default's impact rules. Any other import error raises.
+module does not exist falls back to the Default family's `DefaultUpdatePolicy`; GSC has no policies module and
+inherits Default's kinds and validators, so GSC edits get Default's impact rules. Any other import error raises.
 
 ### 7. Embed mode and UI-only keys
 
@@ -265,7 +265,7 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
   validation stay inside the API views, and server-side form errors are awkward. Rejected.
 - **Reuse the catalog form builder and field partial.** Rejected: project and catalog code stay separable, and the
   catalog builder is tied to catalog schemas, curation and its own submission wrapper.
-- **Validate through the family orchestrator (`DefaultValidator` / `IfacValidator`).** Rejected: it validates a whole
+- **Validate through the family orchestrator (`DefaultValidator` / `GscValidator`).** Rejected: it validates a whole
   config document, needs parent context for non-project kinds and has no per-kind lookup, so it does not fit one
   entity's metadata.
 - **Build all six kinds in one change.** Rejected: each kind has its own schema, nested shapes, URL and detail page.
@@ -279,7 +279,7 @@ No migration. Metadata stays JSON in place on the current `EntityVersion`.
 
 - Every enabled kind is validated and impact-planned by the same code, whether the form is opened from the detail page
   or from the pipeline drawer.
-- Under IFAC, an enabled kind is validated on apply instead of being skipped.
+- Under GSC, an enabled kind is validated on apply instead of being skipped.
 - The project and catalog apps each own their schema-driven form code, with a similar shape and no shared import. A
   change to how nested schema fields are described must be considered in both places.
 - Adding a kind is a bounded task: a validator-map entry, a view subclass, a route, an Actions entry, and tests.

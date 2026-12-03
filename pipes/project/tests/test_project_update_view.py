@@ -22,7 +22,7 @@ User = get_user_model()
 
 VALIDATORS = {
     'default': 'pipes.family.contrib.default.validators.DefaultValidator',
-    'ifac': 'pipes.family.contrib.ifac.validators.IfacValidator',
+    'gsc': 'pipes.family.contrib.gsc.validators.GscValidator',
 }
 
 STALE_MESSAGE = 'This project changed since you opened it. Reload and try again.'
@@ -81,7 +81,7 @@ def message_texts(response):
 class ProjectUpdateViewTest(TestCase):
     def setUp(self):
         ensure_family('default')
-        ensure_family('ifac')
+        ensure_family('gsc')
         self.meta = valid_project_meta()
         self.project = make_entity(meta=self.meta)
         self.editor = User.objects.create_user(username='ed', password='pass', email='ed@x.com')
@@ -291,9 +291,9 @@ class ProjectUpdateViewTest(TestCase):
 
     # -- families and escaping ---------------------------------------------
 
-    def test_ifac_project_form_renders_and_apply_validates(self):
+    def test_gsc_project_form_renders_and_apply_validates(self):
         meta = valid_project_meta(name='IP')
-        project = make_entity(family='ifac', meta=meta)
+        project = make_entity(family='gsc', meta=meta)
         bind(self.editor, project, 'Editor', 3)
         url = reverse('project_update', args=[project.pk])
         self.assertEqual(self.client.get(url).status_code, 200)

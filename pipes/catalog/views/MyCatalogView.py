@@ -17,7 +17,7 @@ def _with_display_names(items):
 
 class MyCatalogView(TemplateView):
     """Landing page. Counts and recents come from live copies only (ADR 0029 §10).
-    Opening it makes IFAC the active family (ADR 0011)."""
+    Opening it makes GSC the active family (ADR 0011)."""
     template_name = "mycatalog.html"
 
     def get(self, request, *args, **kwargs):

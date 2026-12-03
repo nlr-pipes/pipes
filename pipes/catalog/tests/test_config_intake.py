@@ -32,13 +32,13 @@ class ExtractModelNamesTests(TestCase):
         record = self._record('{"catalog_datasets": [{"name": "load-curve"}]}')
         self.assertEqual(extract_model_names(record, 'catalog_dataset').names, ['load-curve'])
 
-    def test_falls_back_to_ifac_tools_key_for_models(self):
-        record = self._record('{"tools": [{"name": "ifac-tool-1"}]}', family='ifac')
-        self.assertEqual(extract_model_names(record, 'catalog_model').names, ['ifac-tool-1'])
+    def test_falls_back_to_gsc_tools_key_for_models(self):
+        record = self._record('{"tools": [{"name": "gsc-tool-1"}]}', family='gsc')
+        self.assertEqual(extract_model_names(record, 'catalog_model').names, ['gsc-tool-1'])
 
-    def test_falls_back_to_ifac_datasets_key_for_datasets(self):
-        record = self._record('{"datasets": [{"name": "ifac-dataset-1"}]}', family='ifac')
-        self.assertEqual(extract_model_names(record, 'catalog_dataset').names, ['ifac-dataset-1'])
+    def test_falls_back_to_gsc_datasets_key_for_datasets(self):
+        record = self._record('{"datasets": [{"name": "gsc-dataset-1"}]}', family='gsc')
+        self.assertEqual(extract_model_names(record, 'catalog_dataset').names, ['gsc-dataset-1'])
 
     def test_unparseable_content_sets_parse_failed_and_falls_back_to_record_name(self):
         record = self._record('{not valid json', name='broken-draft')

@@ -17,7 +17,7 @@
 - Configs-in-Flight queryset visibility reuses `ConfigRecordListView.get_queryset`'s exact binding logic (`UserResourceBinding`/`GroupResourceBinding` directly on `ConfigRecord`, no entity/catalog fallback) — do not substitute `get_visible_catalog_items` for this section.
 - Filter by `is_catalog=True` and `context_kind='catalog_model'` (models page) / `context_kind='catalog_dataset'` (datasets page) — these are the literal values `ConfigRecordCreateView` stores for configs created via the catalog list's "+ New" button.
 - One row per model/dataset **inside** a config (extracted from raw parsed content), not one row per `ConfigRecord`; rows from the same config share one rowspan block for Config/Status/Family/Created By/Created/Action.
-- Model names: read `display_name or name` from each entry under `catalog_models` (models) / `catalog_datasets` (datasets) in `parse_config_content(record.data, record.format)` output; IFAC family may use `tools`/`datasets` keys as fallback before the default keys.
+- Model names: read `display_name or name` from each entry under `catalog_models` (models) / `catalog_datasets` (datasets) in `parse_config_content(record.data, record.format)` output; GSC family may use `tools`/`datasets` keys as fallback before the default keys.
 - Per-row parse failure must not break the page for other viewers: wrap extraction per-record in try/except; on a genuine parse failure (content doesn't parse, as opposed to a merely missing/empty models key), show one row with an "Unable to parse" indicator, falling back to `ConfigRecord.name`.
 - "Edit / Submit →" action is Contributor+ gated (`user.is_superuser or user_has_role_on_object(user, record, min_level=2)`) — hidden (not disabled) for Viewer-level users.
 - No pagination on either section.
@@ -31,14 +31,14 @@
 - A config with zero extractable model/dataset names (empty `catalog_models`/`catalog_datasets` list, or a key that parses to something other than a list) — must still render one row (falling back to `ConfigRecord.name`), not disappear or crash.
 - A `CatalogItem` whose `entity_version.metadata` is missing the `type`/`data_format` key entirely — Inventory row's type/format badge must render as a dash, not throw a `KeyError`/`AttributeError` (mirrors existing `meta.type|default:""` template behavior, but any new Python-side extraction must match).
 - A Viewer-level user who is binding-visible to a `ConfigRecord` but below Contributor — must see the row with no "Edit / Submit →" link, not a link that 403s on click, and not an absent row.
-- An IFAC-family config whose raw content uses `tools`/`datasets` keys instead of `catalog_models`/`catalog_datasets` — name extraction must still find the model/dataset entries, not silently show zero names.
+- An GSC-family config whose raw content uses `tools`/`datasets` keys instead of `catalog_models`/`catalog_datasets` — name extraction must still find the model/dataset entries, not silently show zero names.
 - Two configs with the same contained model name but different `ConfigRecord.pk` — must render as two independent rowspan blocks (not merged/deduplicated), since rowspan grouping is per-`ConfigRecord`, not per-name.
 
 ---
 
 ## File Structure
 
-- Create: `pipes/catalog/config_intake.py` — shared helpers: `extract_model_names(record) -> list[str]` (and dataset variant via a `kind` param), used by both list views. Lives in `catalog` (not `config`) since the catalog-key-fallback logic (`catalog_models`/`catalog_datasets` vs IFAC `tools`/`datasets`) is catalog-domain knowledge.
+- Create: `pipes/catalog/config_intake.py` — shared helpers: `extract_model_names(record) -> list[str]` (and dataset variant via a `kind` param), used by both list views. Lives in `catalog` (not `config`) since the catalog-key-fallback logic (`catalog_models`/`catalog_datasets` vs GSC `tools`/`datasets`) is catalog-domain knowledge.
 - Modify: `pipes/catalog/utils.py` — add `get_curation_chips(catalog_item) -> list[dict]` (catalog name, catalog pk, status, status_label).
 - Modify: `pipes/catalog/views/CatalogModelListView.py` — add `configs_in_flight` context var.
 - Modify: `pipes/catalog/views/CatalogDatasetListView.py` — same, dataset-flavored.
@@ -91,13 +91,13 @@ class ExtractModelNamesTests(TestCase):
         record = self._record('{"catalog_datasets": [{"name": "load-curve"}]}')
         self.assertEqual(extract_model_names(record, 'catalog_dataset').names, ['load-curve'])
 
-    def test_falls_back_to_ifac_tools_key_for_models(self):
-        record = self._record('{"tools": [{"name": "ifac-tool-1"}]}', family='ifac')
-        self.assertEqual(extract_model_names(record, 'catalog_model').names, ['ifac-tool-1'])
+    def test_falls_back_to_gsc_tools_key_for_models(self):
+        record = self._record('{"tools": [{"name": "gsc-tool-1"}]}', family='gsc')
+        self.assertEqual(extract_model_names(record, 'catalog_model').names, ['gsc-tool-1'])
 
-    def test_falls_back_to_ifac_datasets_key_for_datasets(self):
-        record = self._record('{"datasets": [{"name": "ifac-dataset-1"}]}', family='ifac')
-        self.assertEqual(extract_model_names(record, 'catalog_dataset').names, ['ifac-dataset-1'])
+    def test_falls_back_to_gsc_datasets_key_for_datasets(self):
+        record = self._record('{"datasets": [{"name": "gsc-dataset-1"}]}', family='gsc')
+        self.assertEqual(extract_model_names(record, 'catalog_dataset').names, ['gsc-dataset-1'])
 
     def test_unparseable_content_sets_parse_failed_and_falls_back_to_record_name(self):
         record = self._record('{not valid json', name='broken-draft')
@@ -147,7 +147,7 @@ from dataclasses import dataclass
 from pipes.config.parser import parse_config_content
 
 _DEFAULT_KEYS = {'catalog_model': 'catalog_models', 'catalog_dataset': 'catalog_datasets'}
-_IFAC_KEYS = {'catalog_model': 'tools', 'catalog_dataset': 'datasets'}
+_GSC_KEYS = {'catalog_model': 'tools', 'catalog_dataset': 'datasets'}
 
 
 @dataclass
@@ -164,7 +164,7 @@ def extract_model_names(record, kind) -> ExtractionResult:
     not for a legitimately empty/missing-key draft."""
 ```
 
-Approach: call `parse_config_content(record.data or '', record.format)` inside a try/except (the parser returns `(data, errors)` rather than raising for the formats it knows, but guard broadly since `record.data` can be anything for a DRAFT). If an exception is caught or `errors` is non-empty, return `ExtractionResult([record.name], parse_failed=True)`. Otherwise try `_DEFAULT_KEYS[kind]` first, then `_IFAC_KEYS[kind]` as fallback, taking the first key present in `data` whose value is a `list`. For each dict entry in that list, take `entry.get('display_name') or entry.get('name')`, keep it only if it's a truthy string; collect into a list. If the resulting list is empty (key missing, not a list, or no entry yielded a name), return `ExtractionResult([record.name], parse_failed=False)` — this is a legitimate empty-draft state, not a parse failure. Otherwise return `ExtractionResult(names, parse_failed=False)`.
+Approach: call `parse_config_content(record.data or '', record.format)` inside a try/except (the parser returns `(data, errors)` rather than raising for the formats it knows, but guard broadly since `record.data` can be anything for a DRAFT). If an exception is caught or `errors` is non-empty, return `ExtractionResult([record.name], parse_failed=True)`. Otherwise try `_DEFAULT_KEYS[kind]` first, then `_GSC_KEYS[kind]` as fallback, taking the first key present in `data` whose value is a `list`. For each dict entry in that list, take `entry.get('display_name') or entry.get('name')`, keep it only if it's a truthy string; collect into a list. If the resulting list is empty (key missing, not a list, or no entry yielded a name), return `ExtractionResult([record.name], parse_failed=False)` — this is a legitimate empty-draft state, not a parse failure. Otherwise return `ExtractionResult(names, parse_failed=False)`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 

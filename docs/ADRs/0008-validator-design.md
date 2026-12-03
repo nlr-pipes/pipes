@@ -231,6 +231,6 @@ in `pipes/domain/impact.py` — a DAG-walk impact analyzer separate from this va
   `validator.validated_data` and `validator.operation_mode`
 - `ConfigRecordCreateView` submit path creates one `Entity` + `EntityVersion` per kind
   present in `validated_data` (`project`, `project_run`, `model`, `team`)
-- `IfactValidator` does not extend `BaseValidator`
+- `GscValidator` does not extend `BaseValidator`
 - `BaseValidator.VALIDATE_PREFIX = '_validate_'`; all contrib family sub-validators
   follow the same `_validate_*` convention

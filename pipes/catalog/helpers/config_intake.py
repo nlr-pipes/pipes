@@ -4,7 +4,7 @@ from pipes.config.models import ConfigRecord
 from pipes.config.parser import parse_config_content
 
 _DEFAULT_KEYS = {'catalog_model': 'catalog_models', 'catalog_dataset': 'catalog_datasets'}
-_IFAC_KEYS = {'catalog_model': 'tools', 'catalog_dataset': 'datasets'}
+_GSC_KEYS = {'catalog_model': 'tools', 'catalog_dataset': 'datasets'}
 
 
 @dataclass
@@ -28,7 +28,7 @@ def extract_model_names(record: ConfigRecord, kind: str) -> ExtractionResult:
     if not isinstance(data, dict):
         return ExtractionResult([record.name], parse_failed=False)
 
-    keys = (_DEFAULT_KEYS[kind], _IFAC_KEYS[kind])
+    keys = (_DEFAULT_KEYS[kind], _GSC_KEYS[kind])
     entries = next((data[key] for key in keys if isinstance(data.get(key), list)), [])
 
     names = []

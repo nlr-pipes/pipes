@@ -271,14 +271,14 @@ class ProjectModelRunDetailActionsTest(TestCase):
         self.assertContains(response, 'modal-dialog modal-dialog-centered')
         self.assertContains(response, 'id="deleteRunModal"')
 
-    def test_edit_link_uses_the_ifac_kind_label(self):
+    def test_edit_link_uses_the_gsc_kind_label(self):
         call_command('sync_families', verbosity=0)
         for entity in (self.project, self.project_run, self.model, self.model_run):
-            entity.family = 'ifac'
+            entity.family = 'gsc'
             entity.save()
         self.client.force_login(self.users['editor'])
         session = self.client.session
-        session['active_family'] = 'ifac'  # page labels follow the session's active family
+        session['active_family'] = 'gsc'  # page labels follow the session's active family
         session.save()
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)

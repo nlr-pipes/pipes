@@ -384,10 +384,10 @@ class AccessRoleListViewTest(TestCase):
         self.assertIn('GEps', labels)
 
     def test_excludes_non_default_family_projects(self):
-        non_default = Entity.objects.create(family='ifac', kind='project', name='IfacProj', created_by=self.user)
+        non_default = Entity.objects.create(family='gsc', kind='project', name='GscProj', created_by=self.user)
         EntityVersion.objects.create(
             entity=non_default, version=1, is_current=True,
-            metadata={'name': 'IfacProj', 'title': '', 'description': '',
+            metadata={'name': 'GscProj', 'title': '', 'description': '',
                       'owner': {'first_name': '', 'last_name': '', 'email': '', 'organization': ''},
                       'scheduled_start': '2024-01-01', 'scheduled_end': '2024-12-31'},
         )

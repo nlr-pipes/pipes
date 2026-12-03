@@ -16,20 +16,20 @@ def _gdd(examples, **overrides):
     return base
 
 
-def ifac_metadata(name, type_val='Capacity Expansion', inputs=None, outputs=None):
+def gsc_metadata(name, type_val='Capacity Expansion', inputs=None, outputs=None):
     return {'name': name, 'type': type_val, 'inputs': inputs or [], 'outputs': outputs or []}
 
 
-def make_ifac_tool(catalog, name, status='version_curated', approved_public=True, pending=None,
+def make_gsc_tool(catalog, name, status='version_curated', approved_public=True, pending=None,
                    group=None, archived=False, **kw):
     """A catalog_model copy in `catalog` whose live (or pending, when status
-    is not version_curated) metadata is IFAC metadata."""
+    is not version_curated) metadata is GSC metadata."""
     Family.objects.get_or_create(
-        name='ifac', defaults={'display_name': 'IFAC', 'version': '0.1.0',
-                                'validator': 'pipes.family.contrib.ifac.validators.IfacValidator'},
+        name='gsc', defaults={'display_name': 'GSC', 'version': '0.1.0',
+                                'validator': 'pipes.family.contrib.gsc.validators.GscValidator'},
     )
-    metadata = ifac_metadata(name, **kw)
-    entity = make_master(name, family='ifac', metadata=metadata)
+    metadata = gsc_metadata(name, **kw)
+    entity = make_master(name, family='gsc', metadata=metadata)
     live = metadata if status != 'curation_required' else None
     return make_catalog_item(
         catalog, entity, status, live=live,
@@ -58,8 +58,8 @@ class CatalogExamplesViewTest(TestCase):
 
     def test_anonymous_sees_examples_from_approved_public_model_only(self):
         catalog = make_public_catalog()
-        make_ifac_tool(catalog, 'pub_tool', inputs=[{'general_data_description': _gdd([example('ex_pub')])}])
-        make_ifac_tool(catalog, 'unapproved_tool', approved_public=False,
+        make_gsc_tool(catalog, 'pub_tool', inputs=[{'general_data_description': _gdd([example('ex_pub')])}])
+        make_gsc_tool(catalog, 'unapproved_tool', approved_public=False,
                        inputs=[{'general_data_description': _gdd([example('ex_priv')])}])
         _, names = self.rows(catalog)
         self.assertIn('ex_pub', names)
@@ -68,7 +68,7 @@ class CatalogExamplesViewTest(TestCase):
     def test_bound_authenticated_user_sees_live_examples_in_private_catalog(self):
         catalog = make_catalog('Priv', is_public=False)
         bind(self.user, catalog, 'Viewer')
-        make_ifac_tool(catalog, 'bound_tool', approved_public=False,
+        make_gsc_tool(catalog, 'bound_tool', approved_public=False,
                        inputs=[{'general_data_description': _gdd([example('ex_live')])}])
         self.client.force_login(self.user)
         _, names = self.rows(catalog)
@@ -76,7 +76,7 @@ class CatalogExamplesViewTest(TestCase):
 
     def test_unbound_authenticated_user_sees_live_example_in_public_catalog(self):
         catalog = make_public_catalog('Open')
-        make_ifac_tool(catalog, 'open_tool', approved_public=False,
+        make_gsc_tool(catalog, 'open_tool', approved_public=False,
                        inputs=[{'general_data_description': _gdd([example('ex_open')])}])
         self.client.force_login(self.user)
         _, names = self.rows(catalog)
@@ -85,11 +85,11 @@ class CatalogExamplesViewTest(TestCase):
     def test_examples_ignore_pending_and_archived(self):
         catalog = make_public_catalog()
         live_gdd = [{'general_data_description': _gdd([example('ex_live')])}]
-        pending = ifac_metadata('t', inputs=[{'general_data_description': _gdd([example('ex_pending')])}])
-        make_ifac_tool(catalog, 'with_pending', status='in_curation', pending=pending, inputs=live_gdd)
-        make_ifac_tool(catalog, 'pending_only', status='curation_required',
+        pending = gsc_metadata('t', inputs=[{'general_data_description': _gdd([example('ex_pending')])}])
+        make_gsc_tool(catalog, 'with_pending', status='in_curation', pending=pending, inputs=live_gdd)
+        make_gsc_tool(catalog, 'pending_only', status='curation_required',
                        inputs=[{'general_data_description': _gdd([example('ex_pending_only')])}])
-        make_ifac_tool(catalog, 'archived_tool', archived=True,
+        make_gsc_tool(catalog, 'archived_tool', archived=True,
                        inputs=[{'general_data_description': _gdd([example('ex_archived')])}])
         for login in (None, self.user):
             if login:
@@ -102,7 +102,7 @@ class CatalogExamplesViewTest(TestCase):
     def test_status_only_item_contributes_no_rows_even_for_bound_viewer(self):
         catalog = make_catalog('Priv', is_public=False)
         bind(self.user, catalog, 'Viewer')
-        make_ifac_tool(catalog, 'pending_only', status='curation_required',
+        make_gsc_tool(catalog, 'pending_only', status='curation_required',
                        inputs=[{'general_data_description': _gdd([example('ex_hidden')])}])
         self.client.force_login(self.user)
         self.assertEqual(self.rows(catalog)[1], [])
@@ -110,25 +110,25 @@ class CatalogExamplesViewTest(TestCase):
     def test_examples_only_this_catalog(self):
         catalog_a = make_public_catalog('A')
         catalog_b = make_public_catalog('B')
-        make_ifac_tool(catalog_a, 'tool_a', inputs=[{'general_data_description': _gdd([example('ex_a')])}])
-        make_ifac_tool(catalog_b, 'tool_b', inputs=[{'general_data_description': _gdd([example('ex_b')])}])
+        make_gsc_tool(catalog_a, 'tool_a', inputs=[{'general_data_description': _gdd([example('ex_a')])}])
+        make_gsc_tool(catalog_b, 'tool_b', inputs=[{'general_data_description': _gdd([example('ex_b')])}])
         self.assertEqual(self.rows(catalog_a)[1], ['ex_a'])
         self.assertEqual(self.rows(catalog_b)[1], ['ex_b'])
 
     def test_item_not_in_this_catalog_contributes_no_rows(self):
         other = make_public_catalog('Other')
-        make_ifac_tool(other, 'other_tool', inputs=[{'general_data_description': _gdd([example('ex_other')])}])
+        make_gsc_tool(other, 'other_tool', inputs=[{'general_data_description': _gdd([example('ex_other')])}])
         empty = make_public_catalog('Empty')
         self.assertEqual(self.rows(empty)[1], [])
 
     def test_same_model_in_two_catalogs_uses_each_catalogs_own_live_copy(self):
         a, b = make_public_catalog('A'), make_public_catalog('B')
-        entity = make_master('shared', family='ifac', metadata=ifac_metadata('shared'))
-        Family.objects.get_or_create(name='ifac', defaults={
-            'display_name': 'IFAC', 'version': '0.1.0',
-            'validator': 'pipes.family.contrib.ifac.validators.IfacValidator'})
+        entity = make_master('shared', family='gsc', metadata=gsc_metadata('shared'))
+        Family.objects.get_or_create(name='gsc', defaults={
+            'display_name': 'GSC', 'version': '0.1.0',
+            'validator': 'pipes.family.contrib.gsc.validators.GscValidator'})
         for catalog, ex in ((a, 'ex_in_a'), (b, 'ex_in_b')):
-            meta = ifac_metadata('shared', inputs=[{'general_data_description': _gdd([example(ex)])}])
+            meta = gsc_metadata('shared', inputs=[{'general_data_description': _gdd([example(ex)])}])
             make_catalog_item(catalog, entity, 'version_curated', live=meta, approved_public=True)
         self.assertEqual(self.rows(a)[1], ['ex_in_a'])
         self.assertEqual(self.rows(b)[1], ['ex_in_b'])
@@ -143,21 +143,21 @@ class CatalogExamplesViewTest(TestCase):
 
     def test_direction_filter(self):
         catalog = make_public_catalog()
-        make_ifac_tool(
+        make_gsc_tool(
             catalog, 't1', inputs=[{'general_data_description': _gdd([example('ex_in')])}],
             outputs=[{'general_data_description': _gdd([example('ex_out')])}])
         self.assertEqual(self.rows(catalog, '?direction=output')[1], ['ex_out'])
 
     def test_q_search_matches_example_name(self):
         catalog = make_public_catalog()
-        make_ifac_tool(catalog, 't2', inputs=[{'general_data_description': _gdd(
+        make_gsc_tool(catalog, 't2', inputs=[{'general_data_description': _gdd(
             [example('solar_profile'), example('load_forecast')])}])
         self.assertEqual(self.rows(catalog, '?q=solar')[1], ['solar_profile'])
 
     def test_q_search_never_matches_pending_content(self):
         catalog = make_public_catalog()
-        pending = ifac_metadata('t', inputs=[{'general_data_description': _gdd([example('pendingword')])}])
-        make_ifac_tool(catalog, 't', status='in_curation', pending=pending,
+        pending = gsc_metadata('t', inputs=[{'general_data_description': _gdd([example('pendingword')])}])
+        make_gsc_tool(catalog, 't', status='in_curation', pending=pending,
                        inputs=[{'general_data_description': _gdd([example('livething')])}])
         self.assertEqual(self.rows(catalog, '?q=pendingword')[1], [])
         self.assertEqual(self.rows(catalog, '?q=livething')[1], ['livething'])
@@ -165,7 +165,7 @@ class CatalogExamplesViewTest(TestCase):
     def test_model_type_and_group_filters_and_options(self):
         catalog = make_public_catalog()
         group = make_group(catalog, 'Cost Models')
-        make_ifac_tool(catalog, 't3', type_val='Production Cost', group=group,
+        make_gsc_tool(catalog, 't3', type_val='Production Cost', group=group,
                        inputs=[{'general_data_description': _gdd([example('ex_grouped')])}])
         response, _ = self.rows(catalog)
         self.assertIn('Production Cost', response.context['model_type_options'])
@@ -176,7 +176,7 @@ class CatalogExamplesViewTest(TestCase):
     def test_ungrouped_items_get_ungrouped_facet(self):
         catalog = make_public_catalog()
         group = make_group(catalog, 'G')
-        make_ifac_tool(catalog, 'ungrouped_tool',
+        make_gsc_tool(catalog, 'ungrouped_tool',
                        inputs=[{'general_data_description': _gdd([example('ex_ung')])}])
         response, _ = self.rows(catalog)
         self.assertIn({'value': 'ungrouped', 'label': 'Other Items'}, response.context['group_options'])
@@ -185,7 +185,7 @@ class CatalogExamplesViewTest(TestCase):
 
     def test_every_live_row_is_detail_viewable_and_links_to_item_page(self):
         catalog = make_public_catalog()
-        item = make_ifac_tool(catalog, 'linked_tool',
+        item = make_gsc_tool(catalog, 'linked_tool',
                               inputs=[{'general_data_description': _gdd([example('ex_linked')])}])
         response, _ = self.rows(catalog)
         row = response.context['rows'][0]
@@ -196,7 +196,7 @@ class CatalogExamplesViewTest(TestCase):
         inherited = example('ex_gdd_flags')
         overridden = example('ex_own_flags', private=True, NDA=True)
         catalog = make_public_catalog()
-        make_ifac_tool(
+        make_gsc_tool(
             catalog, 'flagged_tool',
             inputs=[{'general_data_description': _gdd([inherited], private=True, NDA=True)}],
             outputs=[{'general_data_description': _gdd([overridden])}])
@@ -208,7 +208,7 @@ class CatalogExamplesViewTest(TestCase):
 
     def test_private_and_nda_tri_state_filters(self):
         catalog = make_public_catalog()
-        make_ifac_tool(catalog, 't', inputs=[{'general_data_description': _gdd(
+        make_gsc_tool(catalog, 't', inputs=[{'general_data_description': _gdd(
             [example('ex_priv', private=True), example('ex_open')])}])
         self.assertEqual(self.rows(catalog, '?private=yes')[1], ['ex_priv'])
         self.assertEqual(self.rows(catalog, '?private=no')[1], ['ex_open'])
@@ -217,8 +217,8 @@ class CatalogExamplesViewTest(TestCase):
         good = example('ex_good')
         stale = example('ex_stale', category=['Load', 'Solar'], provider=42)
         catalog = make_public_catalog()
-        make_ifac_tool(catalog, 'good_tool', inputs=[{'general_data_description': _gdd([good])}])
-        make_ifac_tool(catalog, 'stale_tool', type_val=['Capacity Expansion'],
+        make_gsc_tool(catalog, 'good_tool', inputs=[{'general_data_description': _gdd([good])}])
+        make_gsc_tool(catalog, 'stale_tool', type_val=['Capacity Expansion'],
                        inputs=[{'general_data_description': _gdd([stale])}])
         response, _ = self.rows(catalog)
         self.assertEqual(response.context['category_options'], ['Load'])
@@ -247,7 +247,7 @@ class CatalogExamplesRowDetailTests(TestCase):
         the x-show row."""
         example = {'name': 'ex_scope', 'version': '1.0', 'location': 'https://x/y.csv'}
         catalog = make_public_catalog()
-        make_ifac_tool(catalog, 't_scope', inputs=[{'general_data_description': _gdd([example])}])
+        make_gsc_tool(catalog, 't_scope', inputs=[{'general_data_description': _gdd([example])}])
         response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
         content = response.content.decode()
         show_pos = content.index('x-show="open"')

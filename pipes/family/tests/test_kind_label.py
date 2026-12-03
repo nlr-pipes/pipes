@@ -13,11 +13,11 @@ class GetKindLabelFallbackTest(TestCase):
         self.assertEqual(get_kind_label('default', 'team', plural=True), 'Teams')
 
     def test_missing_kind_singular_is_title_cased(self):
-        self.assertEqual(get_kind_label('ifac', 'team'), 'Team')
+        self.assertEqual(get_kind_label('gsc', 'team'), 'Team')
         self.assertEqual(get_kind_label('nofamily', 'project_run'), 'Project Run')
 
     def test_missing_kind_plural_appends_s(self):
-        self.assertEqual(get_kind_label('ifac', 'team', plural=True), 'Teams')
+        self.assertEqual(get_kind_label('gsc', 'team', plural=True), 'Teams')
         self.assertEqual(get_kind_label('nofamily', 'project_run', plural=True), 'Project Runs')
 
     def test_missing_kind_plural_keeps_a_trailing_s(self):

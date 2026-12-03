@@ -57,7 +57,7 @@ def get_catalog_schema_class(family, kind):
     a schema change in any family's validators/schemas picks up automatically,
     with no detail-page template change required. Resolution walks the same
     validator class each kind's own validate() dispatches to
-    (CATALOG_KIND_VALIDATORS on DefaultValidator/IfacValidator), not a
+    (CATALOG_KIND_VALIDATORS on DefaultValidator/GscValidator), not a
     separate lookup table, so it can never drift from what actually validated
     the metadata.
     """

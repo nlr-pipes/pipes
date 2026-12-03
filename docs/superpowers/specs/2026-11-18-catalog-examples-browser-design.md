@@ -2,7 +2,7 @@
 
 ## Intent & why
 
-Within one catalog, IFAC `catalog_model` entries (tools) each declare `inputs`/`outputs`,
+Within one catalog, GSC `catalog_model` entries (tools) each declare `inputs`/`outputs`,
 each of which may carry a `general_data_description` block, which may in turn list
 `examples` — real example datasets that have actually been used for that input/output.
 Today that data is only visible by opening one model's detail page at a time and reading
@@ -16,14 +16,14 @@ this already exists in this catalog, and which tool uses it" — so model/direct
 attribution is itself a useful signal, not just a filter.
 
 The user also wants the underlying mechanism to be reusable: future pages that flatten
-some other repeated block nested in a catalog schema (IFAC or any other family) should be
+some other repeated block nested in a catalog schema (GSC or any other family) should be
 buildable the same way, triggered by markers on the Pydantic schema rather than new
 hardcoded field-name logic per view.
 
 ## Goals
 
 - A new page, scoped to one `Catalog`, listing every example dataset nested under visible
-  IFAC `catalog_model` items' `inputs`/`outputs` → `general_data_description` → `examples`.
+  GSC `catalog_model` items' `inputs`/`outputs` → `general_data_description` → `examples`.
 - General text search, plus filters: direction (input/output), location type, category,
   provider, private, NDA (example-level), and model type + catalog group
   (model/catalog-level).
@@ -36,7 +36,7 @@ hardcoded field-name logic per view.
   searchable regardless of those flags.
 - A reusable, family-agnostic mechanism — driven by `json_schema_extra` markers on the
   schema plus one small per-family extractor function — so a second view over a different
-  nested block (in IFAC or another family) doesn't require touching the generic machinery.
+  nested block (in GSC or another family) doesn't require touching the generic machinery.
 
 ## Non-goals
 
@@ -54,9 +54,9 @@ hardcoded field-name logic per view.
 
 ## Anti-goals
 
-- The generic walker and the view itself must never hardcode IFAC field names
-  (`general_data_description`, `examples`, `category`, ...). Everything IFAC-specific
-  lives in one small extractor function, registered by the IFAC family itself — adding a
+- The generic walker and the view itself must never hardcode GSC field names
+  (`general_data_description`, `examples`, `category`, ...). Everything GSC-specific
+  lives in one small extractor function, registered by the GSC family itself — adding a
   second view for a different block should mean "add a marker, write one extractor,
   register it, write a thin view" and nothing else.
 
@@ -97,9 +97,9 @@ for the reuse-scouting use case this page serves.
 
 ## Design
 
-### 1. Schema changes (IFAC only)
+### 1. Schema changes (GSC only)
 
-`CatalogDatasetSchema` (`pipes/family/contrib/ifac/schemas/catalog_dataset.py`) is used both
+`CatalogDatasetSchema` (`pipes/family/contrib/gsc/schemas/catalog_dataset.py`) is used both
 as the standalone `catalog_dataset` entity schema and, today, as the item type of
 `GeneralDataDescription.examples`. The four override fields only make sense in the nested
 "example" context (there's no enclosing block to override when a dataset is its own
@@ -107,7 +107,7 @@ standalone catalog item) — so they go on a new subclass used only there, not o
 base class:
 
 ```python
-# pipes/family/contrib/ifac/schemas/catalog_tool.py (or catalog_dataset.py — builder's call)
+# pipes/family/contrib/gsc/schemas/catalog_tool.py (or catalog_dataset.py — builder's call)
 class ExampleDatasetSchema(CatalogDatasetSchema):
     category: str | None = Field(title="category", default=None,
         description="Category of this example, if it differs from the general data description's category.")
@@ -184,11 +184,11 @@ def get_collection_view_extractor(family, view_name):
     return extractors.get(view_name)
 ```
 
-`IfacValidator.COLLECTION_VIEW_EXTRACTORS = {'catalog_data_examples': extract_catalog_data_example_row}`.
+`GscValidator.COLLECTION_VIEW_EXTRACTORS = {'catalog_data_examples': extract_catalog_data_example_row}`.
 `DefaultValidator` declares none (or omits the attribute — `getattr(..., {})` covers that).
 
 `extract_catalog_data_example_row(example: dict, ancestors) -> dict`, defined alongside
-the IFAC family's own code (e.g. `pipes/family/contrib/ifac/collection_views.py`):
+the GSC family's own code (e.g. `pipes/family/contrib/gsc/collection_views.py`):
 
 - Finds the nearest ancestor frame whose `schema_class` is `GeneralDataDescription` → `gdd`.
 - Finds the root-level frame whose `field_name` is `'inputs'` or `'outputs'` → `direction`.
@@ -209,8 +209,8 @@ the IFAC family's own code (e.g. `pipes/family/contrib/ifac/collection_views.py`
   - `data_description_name` — `gdd.get('name')`, for row context/grouping.
   - `direction` — `'input'` or `'output'`.
 
-This is the only IFAC-specific code in the whole mechanism. A future view over a different
-block (IFAC or another family) means: mark that field, write one function shaped like this
+This is the only GSC-specific code in the whole mechanism. A future view over a different
+block (GSC or another family) means: mark that field, write one function shaped like this
 one, register it in that family's `COLLECTION_VIEW_EXTRACTORS`, and write its own thin view
 — `schema_collections.py` and the catalog view pattern below don't change.
 
@@ -250,7 +250,7 @@ curated/`approved_public` rule already applied to the model:
 - For each item: resolve `schema_class = get_catalog_schema_class(item.entity.family,
   'catalog_model')` and `extractor = get_collection_view_extractor(item.entity.family,
   'catalog_data_examples')`. If there's no extractor (e.g. default family), that item
-  contributes zero rows — no special-casing of "IFAC only" anywhere in the view. Otherwise
+  contributes zero rows — no special-casing of "GSC only" anywhere in the view. Otherwise
   call `walk_collection_view(schema_class, item.entity_version.metadata,
   'catalog_data_examples', extractor)` and tag each returned row with `model_item`,
   `model_name`, `model_type = metadata.get('type')`.

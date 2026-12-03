@@ -3,7 +3,7 @@
 Short design for two small, related changes to the already-shipped Catalog Examples
 Browser (ADR 0028): `pipes/catalog/views/CatalogExamplesView.py`,
 `pipes/catalog/templates/catalog-examples.html`,
-`pipes/family/contrib/ifac/collection_views.py`.
+`pipes/family/contrib/gsc/collection_views.py`.
 
 ## Intent & why
 
@@ -74,7 +74,7 @@ without inventing custom pattern-matching.
 
 ## Decided how
 
-### 1. `extract_catalog_data_example_row` (`pipes/family/contrib/ifac/collection_views.py`)
+### 1. `extract_catalog_data_example_row` (`pipes/family/contrib/gsc/collection_views.py`)
 
 Replace the location block:
 

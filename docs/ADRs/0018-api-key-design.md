@@ -71,7 +71,7 @@ Page linked from user navigation. `APIKeyModel` registered in Django Admin (read
 
 ## Service Accounts
 
-Service accounts are regular Django users with a `srv-` username prefix (e.g., `srv-ifac`, `srv-hero`). They can be provisioned in Django's user system or in the Cognito user pool.
+Service accounts are regular Django users with a `srv-` username prefix (e.g., `srv-gsc`, `srv-hero`). They can be provisioned in Django's user system or in the Cognito user pool.
 
 An admin logs into PIPES as the `srv-*` user, generates the API key via the web UI, and stores the raw key in the container secret system (env var, AWS Secrets Manager, Kubernetes secret). The service sends `Authorization: Token psk-...` on all API requests. No special code path — service accounts use the same `ApiKeyView` as human users.
 

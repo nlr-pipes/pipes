@@ -170,4 +170,4 @@ Key details:
 
 - Per-user DB persistence of active family (deferred — session is sufficient for now)
 - Applying family filter to Catalog, Config, or Diagram views (those don't currently filter by family)
-- Family-specific UI label overrides in templates (e.g. "Use Cases" instead of "Projects" for `ifac`) — separate feature
+- Family-specific UI label overrides in templates (e.g. "Use Cases" instead of "Projects" for `gsc`) — separate feature

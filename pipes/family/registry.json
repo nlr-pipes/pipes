@@ -17,9 +17,9 @@
     ]
   },
   {
-    "name": "ifac",
-    "display_name": "IFAC",
-    "validator": "pipes.family.contrib.ifac.validators.IfacValidator",
+    "name": "gsc",
+    "display_name": "GSC",
+    "validator": "pipes.family.contrib.gsc.validators.GscValidator",
     "version": "0.1.0",
     "kinds": [
       {"kind": "project",     "label": "Use Case", "label_plural": "Use Cases"},

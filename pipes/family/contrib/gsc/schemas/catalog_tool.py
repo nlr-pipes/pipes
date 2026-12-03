@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field, field_validator
 
 from pipes.family.contrib.default.schemas.catalog_model import CatalogModelSchema
-from pipes.family.contrib.ifac.schemas.catalog_dataset import CatalogDatasetSchema
+from pipes.family.contrib.gsc.schemas.catalog_dataset import CatalogDatasetSchema
 
 
 class SpatialDimensions(BaseModel):
@@ -503,14 +503,14 @@ class ConfigSchema(BaseModel):
 class ToolSchema(CatalogModelSchema):
     catalog_schema: str = Field(
         title="catalog_schema",
-        description="Catalog specsheet schema identifier. [Options: Default, IFAC]').",
+        description="Catalog specsheet schema identifier. [Options: Default, GSC]').",
         # TODO: add a check here for the acceptable options
     )
     schema_version: str = Field(
         title="schema_version",
         default=None,
         description="Schema version this specsheet was authored against (e.g. '1.0').",
-        # TODO: add default values based on schema; If IFAC, schema_version = 1.0 (for now)
+        # TODO: add default values based on schema; If GSC, schema_version = 1.0 (for now)
     )
     name: str = Field(
         title="name",
@@ -535,7 +535,7 @@ class ToolSchema(CatalogModelSchema):
     )
     use_cases: list[str] = Field(
         title="use_cases",
-        description="List of IFAC use cases the tool can be used for.",
+        description="List of GSC use cases the tool can be used for.",
     )
     tags: list[str] | None = Field(
         title="tags",
@@ -616,7 +616,7 @@ class ToolSchema(CatalogModelSchema):
         title="maturity",
         description="""
             Required tool maturity information for different aspects of the tool's
-            maturity for use in IFAC TA scoping.
+            maturity for use in GSC TA scoping.
         """,
     )
     teams: list[Teams] = Field(

@@ -494,27 +494,27 @@ class ProjectTaskUpdateReviewTest(TaskUpdateTestBase):
             self.assertEqual(stored_metadata(self.task), changed)
 
 
-class ProjectTaskUpdateIfacTest(TestCase):
+class ProjectTaskUpdateGscTest(TestCase):
     def setUp(self):
         call_command('sync_families', verbosity=0)
-        self.project = make_entity(family='ifac', meta=valid_project_meta(name='IP'))
-        self.run = make_entity(family='ifac', kind='project_run', meta={
+        self.project = make_entity(family='gsc', meta=valid_project_meta(name='IP'))
+        self.run = make_entity(family='gsc', kind='project_run', meta={
             'name': 'IR', 'scheduled_start': '2026-02-01', 'scheduled_end': '2026-12-01',
         })
         EntityRelationship.objects.create(source=self.project, target=self.run, label='runs')
-        self.model = make_model(self.run, family='ifac')
+        self.model = make_model(self.run, family='gsc')
         self.model_run = make_model_run(
-            self.model, valid_model_run_meta(name='IMR'), family='ifac'
+            self.model, valid_model_run_meta(name='IMR'), family='gsc'
         )
-        self.dataset = make_dataset(self.model_run, family='ifac')
+        self.dataset = make_dataset(self.model_run, family='gsc')
         self.meta = valid_task_meta(name='ITask')
-        self.task = make_task(self.dataset, self.meta, family='ifac')
+        self.task = make_task(self.dataset, self.meta, family='gsc')
         self.editor = User.objects.create_user(username='ed', password='pass')
         bind(self.editor, self.project, 'Editor', 3)
         self.client.force_login(self.editor)
         self.url = reverse('project_task_update', args=[self.project.pk, self.task.pk])
 
-    def test_ifac_task_renders_with_the_family_labels(self):
+    def test_gsc_task_renders_with_the_family_labels(self):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
         crumbs = response.context['breadcrumbs']
@@ -524,7 +524,7 @@ class ProjectTaskUpdateIfacTest(TestCase):
         self.assertEqual(response.context['label'], 'Task')
         self.assertRegex(response.content.decode(), r'<select[^>]*name="status"')
 
-    def test_ifac_task_validates_and_applies(self):
+    def test_gsc_task_validates_and_applies(self):
         bad = self.client.post(self.url, {
             'action': 'apply',
             'fingerprint': metadata_fingerprint(self.meta),

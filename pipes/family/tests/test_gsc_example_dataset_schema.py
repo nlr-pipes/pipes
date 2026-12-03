@@ -1,14 +1,14 @@
 from django.test import TestCase
-from pipes.family.contrib.ifac.schemas.catalog_tool import GeneralDataDescription
-from pipes.family.contrib.ifac.validators.CatalogToolValidator import CatalogToolValidator
+from pipes.family.contrib.gsc.schemas.catalog_tool import GeneralDataDescription
+from pipes.family.contrib.gsc.validators.CatalogToolValidator import CatalogToolValidator
 
 
 def _valid_tool_payload(extra_input=None):
     """A minimal fully-valid ToolSchema payload — mirrors
-    example-data/catalog-models/reeds_single_catalog_model_ifac.toml's
+    example-data/catalog-models/reeds_single_catalog_model_gsc.toml's
     required-field shape (ToolMaturity's bools, authors, requirements)."""
     payload = {
-        'catalog_schema': 'ifac_catalog_model', 'schema_version': '1.0',
+        'catalog_schema': 'gsc_catalog_model', 'schema_version': '1.0',
         'name': 'test_tool', 'display_name': 'Test Tool', 'type': 'Capacity Expansion',
         'description': ['desc'], 'use_cases': ['planning'], 'prime_organization': 'NLR',
         'authors': [{'first_name': 'A', 'last_name': 'B', 'email': 'a@b.com', 'organization': 'NLR'}],

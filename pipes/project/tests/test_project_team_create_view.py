@@ -107,8 +107,8 @@ class ProjectTeamCreateGetTest(TeamCreateTestBase):
         self.assertIn("addEventListener('submit'", body)
         self.assertIn('.disabled = true', body)
 
-    def test_ifac_breadcrumbs_use_the_plural_team_label(self):
-        project = make_entity(family='ifac', meta=valid_project_meta(name='IP'))
+    def test_gsc_breadcrumbs_use_the_plural_team_label(self):
+        project = make_entity(family='gsc', meta=valid_project_meta(name='IP'))
         bind(self.editor, project, 'Editor', 3)
         response = self.client.get(reverse('project_team_create', args=[project.pk]))
         self.assertEqual(response.status_code, 200)
@@ -239,14 +239,14 @@ class ProjectTeamCreatePostTest(TeamCreateTestBase):
         response = self.client.get(reverse('project_team_list', args=[self.project.pk]))
         self.assertEqual([t['name'] for t in response.context['teams']], ['Alpha'])
 
-    def test_ifac_project_creates_an_ifac_team(self):
-        project = make_entity(family='ifac', meta=valid_project_meta(name='IP'))
+    def test_gsc_project_creates_an_gsc_team(self):
+        project = make_entity(family='gsc', meta=valid_project_meta(name='IP'))
         bind(self.editor, project, 'Editor', 3)
         url = reverse('project_team_create', args=[project.pk])
         data = {'name': 'IT', 'action': 'create'}
         response = self.client.post(url, data)
         team = self.teams().get()
-        self.assertEqual((team.family, team.name), ('ifac', 'IT'))
+        self.assertEqual((team.family, team.name), ('gsc', 'IT'))
         self.assertRedirects(
             response,
             reverse('project_team_detail', args=[project.pk, team.pk]),

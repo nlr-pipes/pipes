@@ -1,13 +1,13 @@
-"""IFAC-specific `build_row` callbacks for `walk_collection_view`
+"""GSC-specific `build_row` callbacks for `walk_collection_view`
 (`pipes/family/helpers/schema_collections.py`).
 
-The walker itself is family-agnostic; this module is where IFAC's own
+The walker itself is family-agnostic; this module is where GSC's own
 field names and nesting shape (GeneralDataDescription, Input/Output,
 ExampleDatasetSchema overrides) are allowed to live.
 """
 from urllib.parse import urlparse
 
-from pipes.family.contrib.ifac.schemas.catalog_tool import GeneralDataDescription
+from pipes.family.contrib.gsc.schemas.catalog_tool import GeneralDataDescription
 
 
 def _is_url(value: str) -> bool:
