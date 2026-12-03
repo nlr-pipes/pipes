@@ -17,7 +17,7 @@ nodes and their `affiliated` edges. `downstream(project)` includes the teams thr
 
 `TeamSchema` (`pipes/family/contrib/default/schemas/team.py`) has `name`, an optional `description` and `members`, a list of
 `Person` (`email`, `first_name`, `last_name`, `organization`); `TeamValidator` validates it. `DefaultValidator` does not
-check team names against each other. The IFAC family inherits Default's team validator and policies and has no `team` kind
+check team names against each other. The GSC family inherits Default's team validator and policies and has no `team` kind
 label of its own, so its pages show "Team".
 
 Entity update (ADR 0030) and the pipeline panel's structured view and embedded drawer (ADR 0031) are enabled per kind
@@ -53,7 +53,7 @@ role check. A team is resolved as `downstream(project).filter(kind='team')`, exa
 a team of another project, or an entity of another kind, is a 404. On the create and update pages the 404 comes before
 the permission check; the delete view checks the Admin role on the project first and then resolves the team. On the
 update page the breadcrumbs run MyProject, Projects, the project, Teams, the team, then Update; on the create page they
-run MyProject, Projects, the project, Teams, then "New <team label>". The left sidebar is the project's. Under IFAC,
+run MyProject, Projects, the project, Teams, then "New <team label>". The left sidebar is the project's. Under GSC,
 which has no `team` kind label, `get_kind_label` falls back to the title-cased kind name and appends `s` (unless the
 name
 already ends in `s`) for the plural, so the crumb reads "Teams".
@@ -102,7 +102,7 @@ relationship to (any relationship from the team to the model, `affiliated` in pr
 "Model '<model name>' names this team as its modeling team ('<old name>'); renaming the team leaves that model
 unmatched." It reports no other impact and never a
 `conflict`, so a rename can always be applied. Model metadata is not edited by a rename; the warning tells the user which
-models name the old team. IFAC resolves the same policy through Default's `KIND_POLICY_MAP` (ADR 0030 §6).
+models name the old team. GSC resolves the same policy through Default's `KIND_POLICY_MAP` (ADR 0030 §6).
 
 ### 5. Create flow
 
@@ -226,7 +226,7 @@ No migration. Team metadata stays JSON on the current `EntityVersion`.
 - Deleting a team detaches its affiliated models and does not delete them; creating a team with an existing model's
   `modeling_team` name does not attach them.
 - Another child kind under a parent entity can reuse `EntityCreateBaseView` by supplying `parent_label`.
-- Teams under IFAC use the same validator, policy and pages, with the label "Team".
+- Teams under GSC use the same validator, policy and pages, with the label "Team".
 
 ---
 

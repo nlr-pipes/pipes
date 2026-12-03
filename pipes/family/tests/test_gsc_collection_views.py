@@ -2,8 +2,8 @@ from django.test import TestCase
 
 from pipes.family.models import Family
 from pipes.family.helpers.schema_collections import walk_collection_view
-from pipes.family.contrib.ifac.schemas.catalog_tool import ToolSchema
-from pipes.family.contrib.ifac.collection_views import extract_catalog_data_example_row
+from pipes.family.contrib.gsc.schemas.catalog_tool import ToolSchema
+from pipes.family.contrib.gsc.collection_views import extract_catalog_data_example_row
 from pipes.family.utils import get_collection_view_extractor
 
 VIEW = 'catalog_data_examples'
@@ -158,7 +158,7 @@ class ExtractCatalogDataExampleRowTest(TestCase):
         self.assertIsNone(extract_catalog_data_example_row(example, []))
 
     def test_missing_direction_ancestor_leaves_direction_unset(self):
-        from pipes.family.contrib.ifac.schemas.catalog_tool import GeneralDataDescription
+        from pipes.family.contrib.gsc.schemas.catalog_tool import GeneralDataDescription
         example = {'name': 'ex1', 'version': '1.0'}
         ancestors = [{'schema_class': GeneralDataDescription, 'field_name': 'general_data_description',
                       'value': _gdd([example])}]
@@ -171,19 +171,19 @@ class ExtractCatalogDataExampleRowTest(TestCase):
 class GetCollectionViewExtractorTest(TestCase):
     def setUp(self):
         Family.objects.get_or_create(
-            name='ifac', defaults={'display_name': 'IFAC', 'version': '0.1.0',
-                                    'validator': 'pipes.family.contrib.ifac.validators.IfacValidator'},
+            name='gsc', defaults={'display_name': 'GSC', 'version': '0.1.0',
+                                    'validator': 'pipes.family.contrib.gsc.validators.GscValidator'},
         )
         Family.objects.get_or_create(
             name='default', defaults={'display_name': 'Default', 'version': '0.1.0',
                                        'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
         )
 
-    def test_ifac_resolves_the_examples_extractor(self):
-        self.assertIs(get_collection_view_extractor('ifac', VIEW), extract_catalog_data_example_row)
+    def test_gsc_resolves_the_examples_extractor(self):
+        self.assertIs(get_collection_view_extractor('gsc', VIEW), extract_catalog_data_example_row)
 
     def test_default_family_has_no_extractor_for_this_view(self):
         self.assertIsNone(get_collection_view_extractor('default', VIEW))
 
     def test_unknown_view_name_returns_none(self):
-        self.assertIsNone(get_collection_view_extractor('ifac', 'not_a_real_view'))
+        self.assertIsNone(get_collection_view_extractor('gsc', 'not_a_real_view'))

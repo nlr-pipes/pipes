@@ -90,8 +90,8 @@ editable automatically; nothing in the form views or templates is keyed on a fie
   ever read-only for depth reasons; `visited` exists purely so a future cyclic schema can't hang
   the form instead of just not rendering one branch of it.
 - A field whose type is a plain `dict` with no fixed sub-schema (`other`; `requirements` under
-  the default family; a nested model's own `misc` field under IFAC, e.g.
-  `requirements.spatial.0.misc`; `config.model_options` under IFAC's `ConfigSchema`) is editable
+  the default family; a nested model's own `misc` field under GSC, e.g.
+  `requirements.spatial.0.misc`; `config.model_options` under GSC's `ConfigSchema`) is editable
   as repeatable key/value rows (`dict_group` widget, `build_metadata_form_fields`'s
   `_describe_dict_group`) — a flat key/value dict can't cycle, so it has no `visited` check at
   all. Each existing key whose value is a string (or unset) is a real editable row (key input +
@@ -111,9 +111,9 @@ editable automatically; nothing in the form views or templates is keyed on a fie
   `pipes/catalog/static/js/metadata-form.js`), so a previously-empty field like
   `config.model_options` can have its first key added directly, rather than dead-ending on a
   "No fields yet — add via a new config submission" message.
-- A field whose type is a list of nested models (`teams`, `expected_scenarios`, IFAC's
+- A field whose type is a list of nested models (`teams`, `expected_scenarios`, GSC's
   `inputs`/`outputs`, `requirements.spatial`/`requirements.temporal`/`requirements.environment`
-  under IFAC's `Requirements`, or `general_data_description.examples` three levels into
+  under GSC's `Requirements`, or `general_data_description.examples` three levels into
   `inputs`/`outputs`) is editable as repeatable rows (`list_group` widget), at whatever depth it's
   found — same unbounded, `visited`-guarded recursion as a single nested model. Each existing
   item is one row of child field descriptors, with an Add Row control and a client-side-cloned
@@ -137,7 +137,7 @@ editable automatically; nothing in the form views or templates is keyed on a fie
   match what the GET page had rendered and silently dropping the field on save. A genuinely new
   row (past the existing items, added via "Add Row") still falls back to deriving from the blank
   template, since it has no real value yet.
-- `description` is `str` under the default family but `list[str]` under IFAC's `ToolSchema`; when
+- `description` is `str` under the default family but `list[str]` under GSC's `ToolSchema`; when
   it's list-shaped it's editable as a one-paragraph-per-line textarea like any other list field,
   not specially disabled.
 

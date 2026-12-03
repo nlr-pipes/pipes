@@ -1,10 +1,10 @@
-# Single catalog model entry — IFAC family (ToolSchema)
+# Single catalog model entry — GSC family (ToolSchema)
 # Standalone — no project context required
-# Use with the IFAC active family selected; validates against ToolSchema,
+# Use with the GSC active family selected; validates against ToolSchema,
 # not the default family's lighter-weight CatalogModelSchema.
 
 [[catalog_models]]
-catalog_schema = "ifac_catalog_model"
+catalog_schema = "gsc_catalog_model"
 schema_version = "1.0"
 name = "reeds"
 display_name = "ReEDS Capacity Expansion Model"

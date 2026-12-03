@@ -42,7 +42,7 @@ from pipes.family.contrib.default.validators.TeamValidator import TeamValidator
 
 VALIDATORS = {
     'default': 'pipes.family.contrib.default.validators.DefaultValidator',
-    'ifac': 'pipes.family.contrib.ifac.validators.IfacValidator',
+    'gsc': 'pipes.family.contrib.gsc.validators.GscValidator',
 }
 
 
@@ -134,7 +134,7 @@ class ResolveValidatorTest(TestCase):
 class ValidateMetadataTest(TestCase):
     def setUp(self):
         ensure_family('default')
-        ensure_family('ifac')
+        ensure_family('gsc')
 
     def test_validate_metadata_valid_returns_empty_list(self):
         project = make_project()
@@ -148,19 +148,19 @@ class ValidateMetadataTest(TestCase):
         self.assertEqual(len(errors), 1)
         self.assertIn('Scheduled start date must be before scheduled end date', errors[0])
 
-    def test_validate_metadata_ifac_project_is_validated(self):
-        project = make_project(family='ifac')
+    def test_validate_metadata_gsc_project_is_validated(self):
+        project = make_project(family='gsc')
         self.assertTrue(validate_metadata(project, {'name': ''}))
 
     def test_validate_metadata_legacy_kind_uses_schema_only_check(self):
         catalog_model = make_entity(kind='catalog_model', meta={'name': 'C'})
         self.assertTrue(validate_metadata(catalog_model, {'name': ''}))
-        # No schema module for ifac/catalog_model: nothing to validate against.
-        ifac_catalog_model = make_entity(family='ifac', kind='catalog_model', meta={'name': 'C'})
-        self.assertEqual(validate_metadata(ifac_catalog_model, {'name': 'C'}), [])
+        # No schema module for gsc/catalog_model: nothing to validate against.
+        gsc_catalog_model = make_entity(family='gsc', kind='catalog_model', meta={'name': 'C'})
+        self.assertEqual(validate_metadata(gsc_catalog_model, {'name': 'C'}), [])
 
     def test_validate_metadata_model_run_is_validated_in_every_family(self):
-        for family in ('default', 'ifac'):
+        for family in ('default', 'gsc'):
             model_run = make_entity(family=family, kind='model_run', meta={'name': 'MR', 'version': 'v1'})
             self.assertTrue(validate_metadata(model_run, {'name': 'MR'}), family)
             self.assertTrue(validate_metadata(model_run, {'name': '', 'version': 'v1'}), family)
@@ -174,7 +174,7 @@ class ValidateMetadataTest(TestCase):
             },
             'source_code': {'location': 'l'},
         }
-        for family in ('default', 'ifac'):
+        for family in ('default', 'gsc'):
             dataset = make_entity(family=family, kind='dataset', meta=valid)
             self.assertTrue(validate_metadata(dataset, {'name': 'D'}), family)
             self.assertTrue(validate_metadata(dataset, dict(valid, version=None)), family)
@@ -184,7 +184,7 @@ class ValidateMetadataTest(TestCase):
 
     def test_validate_metadata_task_is_validated_in_every_family(self):
         valid = {'name': 'T', 'label': 'QAQC', 'status': 'RUNNING'}
-        for family in ('default', 'ifac'):
+        for family in ('default', 'gsc'):
             task = make_entity(family=family, kind='task', meta=valid)
             self.assertTrue(validate_metadata(task, {'name': 'T'}), family)
             self.assertTrue(validate_metadata(task, dict(valid, status='DONE')), family)
@@ -195,7 +195,7 @@ class ValidateMetadataTest(TestCase):
             self.assertEqual(validate_metadata(task, {'name': 'T', 'label': 'L'}), [], family)
 
     def test_validate_metadata_model_is_validated_in_every_family(self):
-        for family in ('default', 'ifac'):
+        for family in ('default', 'gsc'):
             model = make_entity(family=family, kind='model', meta={'name': 'M'})
             self.assertTrue(validate_metadata(model, {'name': ''}), family)
 
@@ -265,7 +265,7 @@ class BlankNameRuleTest(TestCase):
 class ValidateRunMetadataTest(TestCase):
     def setUp(self):
         ensure_family('default')
-        ensure_family('ifac')
+        ensure_family('gsc')
         self.run = make_run()
 
     def test_valid_run_has_no_errors(self):
@@ -281,8 +281,8 @@ class ValidateRunMetadataTest(TestCase):
     def test_empty_name_is_an_error(self):
         self.assertTrue(validate_metadata(self.run, {'name': ''}))
 
-    def test_ifac_run_is_validated(self):
-        run = make_run(family='ifac')
+    def test_gsc_run_is_validated(self):
+        run = make_run(family='gsc')
         self.assertTrue(validate_metadata(run, {'name': ''}))
 
     def test_apply_update_validates_a_run(self):
@@ -346,17 +346,17 @@ class PlanUpdateTest(TestCase):
         self.assertTrue(plan.can_apply)
         self.assertTrue(plan.needs_confirm)
 
-    def test_plan_update_ifac_project_uses_the_default_date_policies(self):
-        """IFAC has no policies module; it falls back to Default's, so downstream dates are checked."""
-        ensure_family('ifac')
-        project = make_project(family='ifac')
+    def test_plan_update_gsc_project_uses_the_default_date_policies(self):
+        """GSC has no policies module; it falls back to Default's, so downstream dates are checked."""
+        ensure_family('gsc')
+        project = make_project(family='gsc')
         run = make_entity(
-            family='ifac', kind='project_run',
+            family='gsc', kind='project_run',
             meta={'name': 'R', 'scheduled_start': '2026-03-01', 'scheduled_end': '2026-12-01'},
         )
         EntityRelationship.objects.create(source=project, target=run, label='runs')
-        model = make_entity(family='ifac', kind='model', meta={'name': 'M'})
-        model_run = make_entity(family='ifac', kind='model_run', meta={'name': 'MR'})
+        model = make_entity(family='gsc', kind='model', meta={'name': 'M'})
+        model_run = make_entity(family='gsc', kind='model_run', meta={'name': 'MR'})
         EntityRelationship.objects.create(source=run, target=model, label='requires')
         EntityRelationship.objects.create(source=model, target=model_run, label='performs')
         plan = plan_update(project, valid_project_meta(scheduled_end='2026-11-01'))

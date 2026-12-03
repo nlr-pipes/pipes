@@ -1,7 +1,7 @@
-# Multiple catalog dataset entries in a single config — IFAC family (ifac CatalogDatasetSchema)
+# Multiple catalog dataset entries in a single config — GSC family (gsc CatalogDatasetSchema)
 # Standalone — no project context required
-# Use with the IFAC active family selected; location uses system_type/storage_path
-# (IFAC DatasetLocation shape), not the default family's system/path shape.
+# Use with the GSC active family selected; location uses system_type/storage_path
+# (GSC DatasetLocation shape), not the default family's system/path shape.
 
 catalog_datasets:
 

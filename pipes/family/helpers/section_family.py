@@ -1,7 +1,7 @@
 """Per-section default family (ADR 0011).
 
 Opening a section's landing page sets the session's active family to that
-section's default: My Catalog (`/mycatalog/`) uses IFAC, My Project
+section's default: My Catalog (`/mycatalog/`) uses GSC, My Project
 (`/myproject/`) uses Default. The family switcher still works on those pages:
 `SetFamilyView` records the page it redirects back to, and the landing page
 skips its default on that one request.
@@ -13,7 +13,7 @@ from pipes.family.models import Family
 SESSION_KEY = 'active_family'
 SWITCHED_TO_KEY = 'family_switched_to'
 
-CATALOG_DEFAULT_FAMILY = 'ifac'
+CATALOG_DEFAULT_FAMILY = 'gsc'
 PROJECT_DEFAULT_FAMILY = 'default'
 
 

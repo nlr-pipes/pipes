@@ -55,10 +55,10 @@ pipes/
 │       │       ├── ProjectRunValidator.py
 │       │       ├── ModelValidator.py
 │       │       └── TeamValidator.py
-│       └── ifac/                # example contrib family
+│       └── gsc/                # example contrib family
 │           ├── schemas/
 │           └── validators/
-│               └── IfacValidator.py
+│               └── GscValidator.py
 ```
 
 Import paths:
@@ -135,9 +135,9 @@ The `name` value is stable and must not be renamed once deployed.
     ]
   },
   {
-    "name": "ifac",
-    "display_name": "IFAC",
-    "validator": "pipes.family.contrib.ifac.validators.IfacValidator",
+    "name": "gsc",
+    "display_name": "GSC",
+    "validator": "pipes.family.contrib.gsc.validators.GscValidator",
     "version": "0.1.0",
     "kinds": [
       {"kind": "project",        "label": "Use Case",  "label_plural": "Use Cases"},
@@ -252,5 +252,5 @@ the only kind currently supported for config intake.
 - `sync_families` runs at deploy time and is idempotent — safe to run multiple times.
 - Adding a new validator family requires: appending an entry to `pipes/family/registry.json`, creating a new subdirectory under `pipes/family/contrib/` with schemas and a validator class, and running `sync_families`. No changes to any other app.
 - The `kind` vocabulary for the default family: `project`, `project_run`, `model`, `model_run`, `dataset`, `task`, `team`.
-- The `kind` vocabulary for the ifac family: `project` (Use Case), `project_run` (Scenario), `model` (Tool), `model_run` (Tool Run), `dataset`.
+- The `kind` vocabulary for the gsc family: `project` (Use Case), `project_run` (Scenario), `model` (Tool), `model_run` (Tool Run), `dataset`.
 - `sync_families` reads a single `pipes/family/registry.json` array instead of scanning subdirectories for individual per-family files.

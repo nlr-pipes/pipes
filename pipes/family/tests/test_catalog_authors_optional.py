@@ -10,20 +10,20 @@ from pipes.family.contrib.default.validators.CatalogDatasetValidator import (
     CatalogDatasetValidator as DefaultDatasetValidator,
 )
 from pipes.family.contrib.default.validators.CatalogModelValidator import CatalogModelValidator
-from pipes.family.contrib.ifac.validators.CatalogDatasetValidator import (
-    CatalogDatasetValidator as IfacDatasetValidator,
+from pipes.family.contrib.gsc.validators.CatalogDatasetValidator import (
+    CatalogDatasetValidator as GscDatasetValidator,
 )
-from pipes.family.contrib.ifac.validators.CatalogToolValidator import CatalogToolValidator
+from pipes.family.contrib.gsc.validators.CatalogToolValidator import CatalogToolValidator
 from pipes.family.helpers.metadata_form import build_metadata_form_fields
 
 EXAMPLES = os.path.join(settings.BASE_DIR, 'example-data')
 
 CASES = [
     (CatalogModelValidator, 'catalog-models/reeds_single_catalog_model.toml', 'catalog_models'),
-    (CatalogToolValidator, 'catalog-models/reeds_single_catalog_model_ifac.toml', 'catalog_models'),
+    (CatalogToolValidator, 'catalog-models/reeds_single_catalog_model_gsc.toml', 'catalog_models'),
     (DefaultDatasetValidator, 'catalog-datasets/wecc_capacity_portfolio_single_catalog_dataset.toml',
      'catalog_datasets'),
-    (IfacDatasetValidator, 'catalog-datasets/wecc_capacity_portfolio_single_catalog_dataset_ifac.toml',
+    (GscDatasetValidator, 'catalog-datasets/wecc_capacity_portfolio_single_catalog_dataset_gsc.toml',
      'catalog_datasets'),
 ]
 

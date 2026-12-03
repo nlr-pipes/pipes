@@ -86,7 +86,35 @@ def _clear_public(item):
     item.published_at = None
 
 
-def add_to_catalog(catalog, entity, user):
+def _strip_text_leaves(value):
+    """Recursively strip every string leaf (dict values, list items, and the
+    value itself). Neutralizes the one-way whitespace normalisation the
+    curation form applies to every text/textarea field on submission
+    (pipes/family/helpers/metadata_form.py's `_read_field`), so a form
+    resubmission with no real edit can never look changed just because
+    leading/trailing whitespace was stripped."""
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, list):
+        return [_strip_text_leaves(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _strip_text_leaves(v) for k, v in value.items()}
+    return value
+
+
+def pre_approval_unchanged(item):
+    """True when item.pre_approved_public is set and the pending copy still
+    matches exactly what the submitter agreed to publish, modulo the
+    curation form's own whitespace normalisation (both sides are compared
+    after _strip_text_leaves, so a byte-identical resubmission through the
+    form never looks changed on its own)."""
+    if not item.pre_approved_public:
+        return False
+    return (metadata_fingerprint(_strip_text_leaves(item.pending_metadata))
+            == item.pre_approved_fingerprint)
+
+
+def add_to_catalog(catalog, entity, user, pre_approve_public=False, group=None):
     if not entity.is_active:
         raise TransitionError('This item was retired by its owner and cannot be added to a catalog.')
     with transaction.atomic():
@@ -94,12 +122,18 @@ def add_to_catalog(catalog, entity, user):
             raise TransitionError('This item is already in the catalog.')
         metadata = _master_metadata(entity)
         item = CatalogItem(
-            catalog=catalog, entity=entity,
+            catalog=catalog, entity=entity, group=group,
             created_by=user, pending_metadata=metadata,
             pending_fingerprint=metadata_fingerprint(metadata),
             status=S.CURATION_REQUIRED,
         )
         append_history(item, user, 'Added to catalog')
+        if pre_approve_public:
+            item.pre_approved_public = True
+            item.pre_approved_fingerprint = metadata_fingerprint(_strip_text_leaves(metadata))
+            item.pre_approved_by = user
+            item.pre_approved_at = timezone.now()
+            append_history(item, user, 'Pre-approved for public pending curation')
         try:
             # Savepoint so a concurrent duplicate add (unique catalog+entity)
             # leaves the outer transaction usable.
@@ -129,10 +163,11 @@ def return_to_required(item, user, comment=''):
 
 
 @_locked
-def curate(item, user, comment='', agree_publication_disclaimer=False):
+def curate(item, user, comment='', agree_publication_disclaimer=False, confirm_pending_changes=False):
     if item.status == S.CURATION_REQUIRED:
         raise TransitionError('Move it to In Curation first.')
     _require_status(item, S.IN_CURATION, 'Only items In Curation can be curated.')
+    unchanged = pre_approval_unchanged(item)
     item.live_metadata = item.pending_metadata
     item.live_fingerprint = item.pending_fingerprint
     item.pending_metadata = None
@@ -140,10 +175,30 @@ def curate(item, user, comment='', agree_publication_disclaimer=False):
     item.status = S.VERSION_CURATED
     item.curated_by = user
     item.curated_at = timezone.now()
-    if item.approved_public and not agree_publication_disclaimer:
+    pre_approval_not_applied = False
+    if item.pre_approved_public:
+        if unchanged:
+            item.approved_public = True
+            item.published_by = item.pre_approved_by
+            item.published_at = timezone.now()
+            append_history(item, user, 'Approved Public set (pre-approved at submission)')
+        elif confirm_pending_changes and agree_publication_disclaimer:
+            item.approved_public = True
+            item.published_by = user
+            item.published_at = timezone.now()
+            append_history(item, user, 'Approved Public set (changes confirmed publishable)')
+        else:
+            pre_approval_not_applied = True
+        item.pre_approved_public = False
+        item.pre_approved_fingerprint = ''
+        item.pre_approved_by = None
+        item.pre_approved_at = None
+    elif item.approved_public and not agree_publication_disclaimer:
         _clear_public(item)
         append_history(item, user, PUBLIC_CLEARED_ON_CURATE)
     append_history(item, user, 'In Curation → Version Curated', comment)
+    if pre_approval_not_applied:
+        append_history(item, user, 'Pre-approval not applied: record changed during curation')
 
 
 @_locked
@@ -201,6 +256,20 @@ def set_version_name(item, user, version_name):
     item.version_name = version_name
     append_history(item, user, f'Version name set to "{version_name}"' if version_name
                    else 'Version name cleared')
+
+
+@_locked
+def set_group(item, user, group):
+    """Move the item into `group` (None for ungrouped), within its own catalog
+    (the caller validates that). Touches only `group` — status, metadata and
+    approved_public are untouched, so curation and publication state survive
+    a move or a re-group exactly as they were (ADR 0029 §7)."""
+    if group == item.group:
+        raise TransitionError('The item is already in that group.')
+    old_label = item.group.name if item.group else 'Ungrouped'
+    new_label = group.name if group else 'Ungrouped'
+    item.group = group
+    append_history(item, user, f'Moved from {old_label} to {new_label}')
 
 
 @_locked
@@ -344,6 +413,13 @@ def whats_next(item, user):
                 'Click Start curation in the In Curation step. This tells other curators you are reviewing it.',
                 'Then check and correct the pending version in the form on this page.',
             ]
+            if item.pre_approved_public:
+                requirements.append(
+                    'This submission was pre-approved for public. If it reaches Version Curated '
+                    'unchanged, it publishes automatically.'
+                    if pre_approval_unchanged(item) else
+                    'This submission was pre-approved for public, but the record has changed since '
+                    'then. It will need the curator to confirm the changes during curation to stay public.')
         elif item.status == S.IN_CURATION:
             message = 'Your move: finish the review.'
             requirements = [
@@ -355,6 +431,13 @@ def whats_next(item, user):
                 requirements.append(
                     'This item is Approved Public. To keep it public, tick the Publication Disclaimers '
                     'box in the form before you mark it curated. Otherwise it goes back to logged-in viewers only.')
+            if item.pre_approved_public:
+                requirements.append(
+                    'This item was pre-approved for public by its submitter. Curating it unchanged will '
+                    'also make it public automatically.'
+                    if pre_approval_unchanged(item) else
+                    'This item was pre-approved for public, but you changed it during curation. Tick both '
+                    'boxes in the form to keep it public, or leave them unchecked to curate without publishing.')
         elif item.approved_public:
             message = 'Nothing to do. This version is curated and public.'
             requirements = []
@@ -362,7 +445,7 @@ def whats_next(item, user):
             message = 'Optional: make this version public.'
             requirements = [
                 'Read the Publication Disclaimers and tick the box below to agree to them.',
-                'Click Approve Public. When the catalog is public, anyone on the internet can then see this version.',
+                'Click Approve for Public Release. When the catalog is public, anyone on the internet can then see this version.',
             ]
         return {'role': 'curator', 'message': message,
                 'requirements': requirements, 'waiting_on': []}
@@ -385,7 +468,7 @@ def blocked_actions(item, user):
         blocked.append({'action': 'curate', 'label': 'Mark Version Curated',
                         'reason': 'Requires In Curation'})
     if item.status != S.VERSION_CURATED:
-        blocked.append({'action': 'approve_public', 'label': 'Approve Public',
+        blocked.append({'action': 'approve_public', 'label': 'Approve for Public Release',
                         'reason': 'Requires Version Curated'})
     if not item.has_live:
         blocked.append({'action': 'withdraw_curation', 'label': 'Withdraw curation',

@@ -2,5 +2,5 @@ from pipes.family.contrib.default.schemas.project import ProjectSchema
 
 
 class UseCaseSchema(ProjectSchema):
-    """Placeholder IFAC Use Case schema — extends ProjectSchema, update with IFAC-specific fields later."""
+    """Placeholder GSC Use Case schema — extends ProjectSchema, update with GSC-specific fields later."""
     pass

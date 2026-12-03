@@ -6,9 +6,11 @@
 {% endcomment %}
 <div class="card border-0 shadow-sm mb-3" id="curation-public-approval">
   <div class="card-header py-2 d-flex justify-content-between align-items-center k-public-header">
-    <span class="fw-semibold small"><i class="fa-solid fa-globe me-1"></i>Approved Public</span>
+    <span class="fw-semibold small"><i class="fa-solid fa-globe me-1"></i>Approval for Public Release</span>
     {% if item.approved_public %}
       <span class="k-status-badge k-public-state">Approved</span>
+    {% elif item.pre_approved_public %}
+      <span class="k-status-badge k-public-state">Pre-approved</span>
     {% else %}
       <span class="k-status-badge k-public-state">Not approved</span>
     {% endif %}
@@ -34,6 +36,12 @@
       </div>
     </details>
     {% endif %}
+    {% elif item.pre_approved_public %}
+    <p class="mb-2">This record was pre-approved for public release by its submitter. If it's curated with no changes, it will automatically become Approved Public and be visible to anyone once the catalog is marked as public.</p>
+    <dl class="curation-step-meta">
+      <dt>Pre-approved by</dt><dd>{% if item.pre_approved_by %}{{ item.pre_approved_by.get_full_name|default:item.pre_approved_by.email }}{% else %}—{% endif %}</dd>
+      <dt>Pre-approved at</dt><dd>{% if item.pre_approved_at %}<time data-localize="datetime" datetime="{{ item.pre_approved_at|date:'c' }}">{{ item.pre_approved_at|date:"Y-m-d H:i" }}</time>{% else %}—{% endif %}</dd>
+    </dl>
     {% else %}
     <p class="mb-2">Not approved. Only logged-in catalog viewers with access permissions can see the curated version.</p>
     {% endif %}
@@ -54,12 +62,12 @@
         </div>
         <button type="button" id="id_approve_public_btn" class="btn btn-public w-100" disabled
                 data-bs-toggle="modal" data-bs-target="#approve-public-modal">
-          <i class="fa-solid fa-globe me-1"></i>Approve Public
+          <i class="fa-solid fa-globe me-1"></i>Approve for Public Release
         </button>
         <div class="text-muted mt-1">You confirm once more before it is published.</div>
       </div>
       {% else %}
-      <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Requires Version Curated"><i class="fa-solid fa-globe me-1"></i>Approve Public</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Requires Version Curated"><i class="fa-solid fa-globe me-1"></i>Approve for Public Release</button>
       <div class="text-muted mt-1">Available after the version is curated.</div>
       {% endif %}
     {% endif %}

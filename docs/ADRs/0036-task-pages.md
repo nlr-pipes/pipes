@@ -26,7 +26,7 @@ off a model (`model -[performs]-> model_run`) and a model off a project run (`pr
 
 `TaskValidator` (`pipes/family/contrib/default/validators/TaskValidator.py`) validates the schema only. `TaskUpdatePolicy`
 is registered for `task` in `KIND_POLICY_MAP` and warns for a dataset name newly listed that the task's model run does not
-produce; the task's own rows come from the field rules of ADR 0038. The IFAC family inherits Default's
+produce; the task's own rows come from the field rules of ADR 0038. The GSC family inherits Default's
 schema, validator and policy.
 
 The task detail page (`project_task_detail`, `ProjectTaskDetailView`) resolves the task as
@@ -216,7 +216,7 @@ No migration. Task metadata stays JSON on the current `EntityVersion`, and an up
 - A task edit never changes a relationship, so the dataset link survives a rename, and an edited dataset name list does not
   follow any entity.
 - Tasks cannot be created in the UI.
-- A task under IFAC uses the same schema, validator, policy and pages.
+- A task under GSC uses the same schema, validator, policy and pages.
 
 ---
 

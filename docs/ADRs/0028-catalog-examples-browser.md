@@ -8,7 +8,7 @@
 
 ## Context
 
-Within one catalog, IFAC `catalog_model` entries (tools) each declare `inputs`/`outputs`,
+Within one catalog, GSC `catalog_model` entries (tools) each declare `inputs`/`outputs`,
 each of which may carry a `general_data_description` block, which may in turn list
 `examples` — real example datasets that have actually been used for that input/output.
 This data is visible only by opening one model's detail page at a time and reading
@@ -21,7 +21,7 @@ input/output, so they can reuse rather than recreate them. Model/direction attri
 each example is itself a useful signal for this use case, not merely a filter.
 
 The mechanism needed to answer this also needs to be reusable: a future page that flattens
-some other repeated block nested in a catalog schema (IFAC or any other family) should be
+some other repeated block nested in a catalog schema (GSC or any other family) should be
 buildable the same way, triggered by markers on the Pydantic schema rather than new
 hardcoded field-name logic per view.
 
@@ -80,21 +80,21 @@ declares no collection views (the default family, which has no
 `general_data_description`/`examples` concept) simply contributes an empty mapping rather
 than requiring a guard at every call site.
 
-`IfacValidator.COLLECTION_VIEW_EXTRACTORS` registers
+`GscValidator.COLLECTION_VIEW_EXTRACTORS` registers
 `{'catalog_data_examples': extract_catalog_data_example_row}`, with the function itself
-defined alongside the IFAC family's own code
-(`pipes/family/contrib/ifac/collection_views.py`). This function — reading the
+defined alongside the GSC family's own code
+(`pipes/family/contrib/gsc/collection_views.py`). This function — reading the
 `general_data_description`/`examples`/`category` field names, and the positional
 `inputs`/`outputs` distinction, directly — is the *only* place in the entire mechanism
-where IFAC-specific field names appear. Neither `schema_collections.py` nor the catalog
-view built on it ever hardcodes an IFAC field name; adding a second collection view (IFAC
+where GSC-specific field names appear. Neither `schema_collections.py` nor the catalog
+view built on it ever hardcodes an GSC field name; adding a second collection view (GSC
 or any other family) means marking a field, writing one extractor function shaped like
 this one, registering it in that family's `COLLECTION_VIEW_EXTRACTORS`, and writing a
 thin view — the generic walker and the dispatch pattern do not change.
 
 ### 4. `ExampleDatasetSchema` is a dedicated subclass, not an extension of `CatalogDatasetSchema`
 
-`CatalogDatasetSchema` (`pipes/family/contrib/ifac/schemas/catalog_dataset.py`) serves as
+`CatalogDatasetSchema` (`pipes/family/contrib/gsc/schemas/catalog_dataset.py`) serves as
 both the standalone `catalog_dataset` entity schema and the item type of
 `GeneralDataDescription.examples`. The four per-example override fields
 (`category`/`provider`/`private`/`NDA`, each optional, falling back to the enclosing
@@ -150,7 +150,7 @@ practice.
 
 ## Consequences
 
-- A second collection view, for a different nested block in IFAC or another family,
+- A second collection view, for a different nested block in GSC or another family,
   requires only: a `pipes_collection_view` marker on the relevant schema field, one
   extractor function shaped like `extract_catalog_data_example_row`, an entry in that
   family's `COLLECTION_VIEW_EXTRACTORS`, and a thin view calling `walk_collection_view`
@@ -159,8 +159,8 @@ practice.
 - `pipes/family/helpers/schema_collections.py` is a new module, alongside
   `schema_introspection.py`/`metadata_form.py`/`metadata_display.py`, reusing the same
   introspection primitives rather than duplicating them.
-- `pipes/family/contrib/ifac/collection_views.py` is a new module holding the one
-  IFAC-specific extractor function; it is the only place in the mechanism where
+- `pipes/family/contrib/gsc/collection_views.py` is a new module holding the one
+  GSC-specific extractor function; it is the only place in the mechanism where
   `general_data_description`/`examples`/`category`/`provider`/`private`/`NDA`/
   `inputs`/`outputs` field names appear in code driving this feature.
 - The item type of `GeneralDataDescription.examples` is `ExampleDatasetSchema`, a strict
@@ -168,6 +168,6 @@ practice.
   already-submitted metadata.
 - The default family's catalogs show an empty Examples page, since `DefaultValidator`
   declares no `COLLECTION_VIEW_EXTRACTORS` entry for `catalog_data_examples` — no
-  special-casing of "IFAC only" is needed anywhere in `CatalogExamplesView` itself.
+  special-casing of "GSC only" is needed anywhere in `CatalogExamplesView` itself.
 - Visibility for this page reuses, rather than introduces, RBAC semantics: the
   `live_items`/`get_visible_catalogs` helpers govern who sees which rows (ADR 0025, ADR 0029 §8).

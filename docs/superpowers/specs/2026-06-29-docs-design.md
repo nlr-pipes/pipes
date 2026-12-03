@@ -43,7 +43,7 @@ SCHEMA_REGISTRY = {
         {"name": "Assumption", "model": Assumption, "file": "project"},
         ...
     ],
-    "ifac": [
+    "gsc": [
         {"name": "Tool", "model": Tool, "file": "tool"},
         ...
     ],

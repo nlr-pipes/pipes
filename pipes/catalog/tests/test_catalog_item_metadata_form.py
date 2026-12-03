@@ -1,6 +1,6 @@
 """Schema-driven metadata form write path, exercised through the item action
 endpoint (`action=save` on the pending copy). Covers dict groups, list groups,
-nested IFAC groups, checkboxes and forged-marker hardening."""
+nested GSC groups, checkboxes and forged-marker hardening."""
 from django.test import TestCase
 from django.urls import reverse
 
@@ -13,7 +13,7 @@ from pipes.catalog.tests.factories import (
 S = CatalogItemStatus
 
 
-def ifac_maturity():
+def gsc_maturity():
     maturity = {k: True for k in [
         'software_license', 'publication_history', 'external_validation_documented',
         'application', 'external_validation_via_usage', 'input_output_interoperability',
@@ -33,9 +33,9 @@ class FormBase(TestCase):
             defaults={'display_name': 'Default', 'version': '1.0.0',
                       'validator': 'pipes.family.contrib.default.validators.DefaultValidator'})
         Family.objects.get_or_create(
-            name='ifac',
-            defaults={'display_name': 'IFAC', 'version': '0.1.0',
-                      'validator': 'pipes.family.contrib.ifac.validators.IfacValidator'})
+            name='gsc',
+            defaults={'display_name': 'GSC', 'version': '0.1.0',
+                      'validator': 'pipes.family.contrib.gsc.validators.GscValidator'})
         make_roles()
         self.admin = make_user('admin')
         self.curator = make_user('curator')
@@ -167,14 +167,14 @@ class DefaultFamilyFormTests(FormBase):
         self.assertNotIn('type', self.pending())
 
 
-class IfacFormTests(FormBase):
+class GscFormTests(FormBase):
     def setUp(self):
         super().setUp()
-        maturity = ifac_maturity()
+        maturity = gsc_maturity()
         self.teams = [{'organization': 'NLR', 'role': 'developer', 'contact': 'a@b.com'}]
-        self.make_item('ifac_model', 'ifac', {
-            'name': 'ifac_model', 'display_name': 'IFAC Model', 'type': 'Capacity Expansion',
-            'catalog_schema': 'ifac_catalog_model', 'schema_version': '1.0',
+        self.make_item('gsc_model', 'gsc', {
+            'name': 'gsc_model', 'display_name': 'GSC Model', 'type': 'Capacity Expansion',
+            'catalog_schema': 'gsc_catalog_model', 'schema_version': '1.0',
             'description': ['Paragraph one.'], 'use_cases': ['planning'],
             'prime_organization': 'NLR', 'maturity': maturity, 'teams': self.teams,
             'expected_scenarios': [{'name': 's1', 'description': 'd'}],
@@ -186,8 +186,8 @@ class IfacFormTests(FormBase):
 
     def base(self, **kw):
         post = {
-            'name': 'ifac_model', 'display_name': 'IFAC Model',
-            'catalog_schema': 'ifac_catalog_model', 'schema_version': '1.0',
+            'name': 'gsc_model', 'display_name': 'GSC Model',
+            'catalog_schema': 'gsc_catalog_model', 'schema_version': '1.0',
             'type': 'Capacity Expansion', 'description': 'Paragraph one.',
             'use_cases': 'planning', 'prime_organization': 'NLR',
             'maturity.publication_history': 'on',
@@ -367,13 +367,13 @@ class UnchangedSaveTests(FormBase):
     def setUp(self):
         super().setUp()
         from pipes.family.utils import get_catalog_schema_class
-        schema = get_catalog_schema_class('ifac', 'catalog_model')
+        schema = get_catalog_schema_class('gsc', 'catalog_model')
         self.metadata = schema(**{
-            'name': 'ifac_model', 'display_name': 'IFAC Model', 'type': 'Capacity Expansion',
-            'catalog_schema': 'ifac_catalog_model', 'schema_version': '1.0',
+            'name': 'gsc_model', 'display_name': 'GSC Model', 'type': 'Capacity Expansion',
+            'catalog_schema': 'gsc_catalog_model', 'schema_version': '1.0',
             'description': ['Paragraph one.'], 'prime_organization': 'NLR',
             'use_cases': ['planning'],
-            'maturity': ifac_maturity(),
+            'maturity': gsc_maturity(),
             'teams': [{'organization': 'NLR', 'role': 'developer', 'contact': 'a@b.com'}],
             'expected_scenarios': [{'name': 's1', 'description': 'd'}],
             'requirements': {
@@ -383,7 +383,7 @@ class UnchangedSaveTests(FormBase):
                          'organization': 'NLR'}],
         }).model_dump(mode='json')
         self.assertIsNone(self.metadata['expected_scenarios'][0]['years'])  # fixture sanity
-        self.make_item('ifac_model', 'ifac', self.metadata)
+        self.make_item('gsc_model', 'gsc', self.metadata)
 
     def test_unchanged_pending_form_save_keeps_metadata_identical(self):
         from pipes.catalog.tests.factories import rendered_form_data

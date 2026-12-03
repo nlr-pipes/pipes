@@ -27,7 +27,7 @@ off a model (`model -[performs]-> model_run`) and a model off a project run (`pr
 The schema has no `version_status` field; it appears only in the schema's docstring. `DatasetValidator`
 (`pipes/family/contrib/default/validators/DatasetValidator.py`) validates the schema only. `DatasetUpdatePolicy` is
 registered for `dataset` in `KIND_POLICY_MAP` and warns the tasks of the model run that list a renamed dataset; the
-dataset's own rows come from the field rules of ADR 0038. The IFAC family inherits Default's schema, validator and
+dataset's own rows come from the field rules of ADR 0038. The GSC family inherits Default's schema, validator and
 policy.
 
 The dataset detail page (`project_dataset_detail`, `ProjectDatasetDetailView`) resolves its entities by a chain of
@@ -191,7 +191,7 @@ No migration. Dataset metadata stays JSON on the current `EntityVersion`, and an
 - A dataset reachable through a model that several project runs require returns to the detail page under the lowest-pk
   project run; the dataset itself is the same entity under every run.
 - Datasets cannot be created in the UI.
-- A dataset under IFAC uses the same schema, validator, policy and pages.
+- A dataset under GSC uses the same schema, validator, policy and pages.
 
 ---
 

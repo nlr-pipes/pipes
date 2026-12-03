@@ -11,7 +11,7 @@ class ActiveFamilyContextProcessorTest(TestCase):
         self.factory = RequestFactory()
         self.user = User.objects.create_user(username='u1', password='pass')
         Family.objects.get_or_create(name='default', defaults={'display_name': 'Default', 'version': '1.0.0'})
-        Family.objects.get_or_create(name='ifac', defaults={'display_name': 'IFAC', 'version': '0.1.0'})
+        Family.objects.get_or_create(name='gsc', defaults={'display_name': 'GSC', 'version': '0.1.0'})
 
     def _make_request(self, session_family=None):
         request = self.factory.get('/')
@@ -27,9 +27,9 @@ class ActiveFamilyContextProcessorTest(TestCase):
         self.assertEqual(ctx['active_family'].name, 'default')
 
     def test_returns_selected_family_from_session(self):
-        request = self._make_request(session_family='ifac')
+        request = self._make_request(session_family='gsc')
         ctx = active_family_context(request)
-        self.assertEqual(ctx['active_family'].name, 'ifac')
+        self.assertEqual(ctx['active_family'].name, 'gsc')
 
     def test_falls_back_to_default_on_stale_session_value(self):
         request = self._make_request(session_family='nonexistent')
@@ -41,7 +41,7 @@ class ActiveFamilyContextProcessorTest(TestCase):
         ctx = active_family_context(request)
         names = list(ctx['all_families'].values_list('name', flat=True))
         self.assertIn('default', names)
-        self.assertIn('ifac', names)
+        self.assertIn('gsc', names)
 
     def test_returns_empty_for_unauthenticated(self):
         from django.contrib.auth.models import AnonymousUser

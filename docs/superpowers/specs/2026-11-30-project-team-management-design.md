@@ -51,7 +51,7 @@ detail page, and the pipeline team node shown and edited with the structured vie
   `TeamValidator` validates it; `DefaultValidator` does not check name uniqueness across teams.
 - `team` is not in `KIND_POLICY_MAP` (`pipes/family/contrib/default/policies/DefaultUpdatePolicy.py`), so
   `BaseUpdatePolicy` applies (no impact rows). `team` is not in `VALIDATOR_MAP`, so `supports_update(team)` is false
-  today. The IFAC family has no `team` kind label (falls back to "Team"), no policies package (falls back to Default's)
+  today. The GSC family has no `team` kind label (falls back to "Team"), no policies package (falls back to Default's)
   and inherits Default's validators.
 - `EntityRelationship` rows must be deleted before an entity (PROTECT); other delete views do this explicitly.
 - Other delete views (`ProjectDeleteView`, run/model/dataset) require Admin (level 5) on the project; the update flow

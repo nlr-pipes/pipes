@@ -31,7 +31,7 @@ Inputs the spec implies but a happy-path test would miss; each has a test in the
 1. An **untouched submit** (optional keys absent or `null`, dates stored as `2024-01-01T00:00:00`, extra metadata keys not in the schema) must produce metadata equal to the stored one and an empty change list — Task 3, Task 4.
 2. **Unparsable or blank input** (`scheduled_end='not-a-date'`, blank `name`, end before start) re-renders the form with the user's attempted values and error text, never a 500 and never a write — Task 3, Task 4.
 3. **Stale form**: the metadata changes (e.g. via the pipeline panel) between page load and Review/Apply → refused, nothing written — Task 4.
-4. **IFAC project** (`family='ifac'`): the form renders, and apply now validates instead of silently skipping — Task 2, Task 4.
+4. **GSC project** (`family='gsc'`): the form renders, and apply now validates instead of silently skipping — Task 2, Task 4.
 5. **Markup in values** (`<script>` in a description) is escaped, and unknown stored keys survive a save — Task 3, Task 4.
 
 ---
@@ -56,11 +56,11 @@ Inputs the spec implies but a happy-path test would miss; each has a test in the
   - `plan_update(entity, proposed: dict) -> ImpactPlan` — `plan_changes(entity, changed_keys(...))`.
   - `apply_update(entity, proposed: dict) -> ApplyResult`
 
-- [ ] **Step 1: Write the failing tests** in `test_entity_update.py`. Helpers: `valid_project_meta(**over)` returns a full valid `ProjectSchema` dict (name, title, description, owner `{email, first_name, last_name}`, `scheduled_start='2026-01-01'`, `scheduled_end='2027-01-01'`, empty lists); `make_project(family='default', meta=None)` creates `Entity`+current `EntityVersion`; `ensure_family(name)` creates the `Family` row (`default` → `DefaultValidator`, `ifac` → `pipes.family.contrib.ifac.validators.IfacValidator`). Tests:
+- [ ] **Step 1: Write the failing tests** in `test_entity_update.py`. Helpers: `valid_project_meta(**over)` returns a full valid `ProjectSchema` dict (name, title, description, owner `{email, first_name, last_name}`, `scheduled_start='2026-01-01'`, `scheduled_end='2027-01-01'`, empty lists); `make_project(family='default', meta=None)` creates `Entity`+current `EntityVersion`; `ensure_family(name)` creates the `Family` row (`default` → `DefaultValidator`, `gsc` → `pipes.family.contrib.gsc.validators.GscValidator`). Tests:
   - `test_resolve_validator_maps_project_only`: `resolve_validator(project) is ProjectValidator`; for a `model` entity it is `None`.
   - `test_validate_metadata_valid_returns_empty_list`.
   - `test_validate_metadata_end_before_start`: one error contains `'Scheduled start date must be before scheduled end date'`.
-  - `test_validate_metadata_ifac_project_is_validated`: family `ifac`, `{'name': ''}` → non-empty errors (regression for the silent skip).
+  - `test_validate_metadata_gsc_project_is_validated`: family `gsc`, `{'name': ''}` → non-empty errors (regression for the silent skip).
   - `test_validate_metadata_legacy_kind_uses_schema_only_check`: a `model` entity in family `default` with `{'name': ''}` → non-empty errors (legacy path); with no schema module for the family/kind → `[]`.
   - `test_plan_update_identical_metadata_has_no_changes`: `plan.change_summary == []`, `plan.impacts == []`, `plan.can_apply`.
   - `test_plan_update_shrinking_end_warns_for_downstream_run`: add a `project_run` entity (`scheduled_start='2026-02-01'`, `scheduled_end='2026-12-01'`) linked by `EntityRelationship(source=project, target=run, label='runs')`; proposed `scheduled_end='2026-06-01'` → one impact row with `kind == 'project_run'`, `impact == 'warning'`, `plan.can_apply is True`.
@@ -98,12 +98,12 @@ git commit -m "feat(project): shared entity_update module (validate, plan, apply
 - Consumes: `plan_changes`, `apply_update`, `ApplyResult` from Task 1.
 - Produces: unchanged HTTP contract.
 
-- [ ] **Step 1: Write the failing test** in `test_impact_apis.py`: `ImpactApplyAPITest.test_apply_returns_422_for_invalid_ifac_project` — create `Family` `ifac` (validator `IfacValidator`), an `ifac` project entity bound to the user as Editor, POST `{'metadata': {'name': ''}}` → 422 and `resp.json()['errors']` non-empty. Also change the existing 409 test's patch target from `pipes.project.apis.ImpactApplyAPI.ImpactAnalyzer` to `pipes.project.helpers.entity_update.ImpactAnalyzer` (the symbol moves; nothing else in the test changes).
+- [ ] **Step 1: Write the failing test** in `test_impact_apis.py`: `ImpactApplyAPITest.test_apply_returns_422_for_invalid_gsc_project` — create `Family` `gsc` (validator `GscValidator`), an `gsc` project entity bound to the user as Editor, POST `{'metadata': {'name': ''}}` → 422 and `resp.json()['errors']` non-empty. Also change the existing 409 test's patch target from `pipes.project.apis.ImpactApplyAPI.ImpactAnalyzer` to `pipes.project.helpers.entity_update.ImpactAnalyzer` (the symbol moves; nothing else in the test changes).
 
 - [ ] **Step 2: Run to verify failure**
 
 Run: `docker compose exec app python manage.py test pipes.project.tests.test_impact_apis --settings pipes.settings.local`
-Expected: the new IFAC test FAILS (200 instead of 422) and the 409 test FAILS (patch target missing in the unchanged API).
+Expected: the new GSC test FAILS (200 instead of 422) and the 409 test FAILS (patch target missing in the unchanged API).
 
 - [ ] **Step 3: Implement.** `ImpactAnalyzeAPI.post`: keep auth/permission/400 handling, replace the analyzer call with `plan_changes(entity, proposed_changes)` and return `plan.to_dict()`. `ImpactApplyAPI.post`: keep permission (403), no-current-version (404) and non-dict `metadata` (400) checks in the same order, then `result = apply_update(entity, proposed_metadata)`; `reason == 'conflict'` → 409 with `result.plan.to_dict()`; `'invalid'` → 422 `{'errors': result.errors}`; `'no_version'` → 404 `{'error': 'No current version found.'}`; ok → the existing success JSON (`entity_id`, `entity_name`, `metadata`). Remove the now-unused imports (`importlib`, `ImpactAnalyzer`).
 
@@ -196,7 +196,7 @@ Expected: ERROR `ModuleNotFoundError: pipes.project.helpers.entity_form`.
   - `test_apply_refused_on_conflict`: patch `pipes.project.helpers.entity_update.ImpactAnalyzer` to `can_apply=False` → 200, mode `review`, DB unchanged.
   - `test_back_to_edit_keeps_attempted_values`: `action=edit` with `proposed_json` → mode `edit` and the changed description in the body.
   - `test_unknown_action_is_400`.
-  - `test_ifac_project_form_renders_and_apply_validates`: family `ifac` project → GET 200; apply with `proposed_json` `{"name": ""}` → mode `edit`, errors non-empty (Review Focus 4).
+  - `test_gsc_project_form_renders_and_apply_validates`: family `gsc` project → GET 200; apply with `proposed_json` `{"name": ""}` → mode `edit`, errors non-empty (Review Focus 4).
   - `test_markup_is_escaped_and_unknown_keys_survive`: stored `description='<script>x</script>'` and `custom={'a': 1}` → GET body contains `&lt;script&gt;` and not `<script>x</script>`; after an unchanged-field edit + apply, `custom` is still `{'a': 1}` (Review Focus 5).
 
 - [ ] **Step 2: Run to verify failure**
@@ -276,5 +276,5 @@ Expected: all PASS, no new failures against `develop`.
 
 ## Self-review notes
 
-- Spec coverage: shared module (Task 1), API wrappers incl. IFAC regression (2), field builder/reader incl. round-trip and date handling (3), view/flow/fingerprint/permissions (4), repeatable rows (5), overview entry and Editor gating (6), ADR/CLAUDE.md/ADR 0015 docs (7). Spec statement "existing `test_impact_apis.py` keeps passing unchanged" is refined: only the `ImpactAnalyzer` patch target in one test moves with the symbol (Task 2).
+- Spec coverage: shared module (Task 1), API wrappers incl. GSC regression (2), field builder/reader incl. round-trip and date handling (3), view/flow/fingerprint/permissions (4), repeatable rows (5), overview entry and Editor gating (6), ADR/CLAUDE.md/ADR 0015 docs (7). Spec statement "existing `test_impact_apis.py` keeps passing unchanged" is refined: only the `ImpactAnalyzer` patch target in one test moves with the symbol (Task 2).
 - Plan calls beyond the spec (flag at handoff): review mode carries `proposed_json` instead of re-rendering fields; no-change review stays on the edit page with an info message; unknown schema/`Any` shapes render read-only; annotation inspection is written fresh rather than reusing `pipes/family/helpers/schema_introspection.py`.

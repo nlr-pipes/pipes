@@ -5,7 +5,7 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import collaborators_context, user_has_role_on_object
-from pipes.catalog.helpers.utils import build_catalog_item_record_info
+from pipes.catalog.helpers.utils import build_catalog_item_record_info, get_visible_catalogs
 from pipes.catalog.helpers.visibility import (
     archived_items, catalog_chips, user_can_edit_master, user_can_see_master,
 )
@@ -21,6 +21,11 @@ URL_NAMES = {
     'catalog_dataset': ('mycatalog_dataset_list', 'mycatalog_dataset_master_edit',
                         'mycatalog_dataset_master_delete', 'mycatalog_dataset_config_record_update',
                         'mycatalog_dataset_detail'),
+}
+
+SUBMIT_URL_NAMES = {
+    'catalog_model': 'mycatalog_model_master_submit',
+    'catalog_dataset': 'mycatalog_dataset_master_submit',
 }
 
 
@@ -69,13 +74,30 @@ class CatalogMasterDetailView(LoginRequiredMixin, View):
             chip['url'] = reverse(detail_name, kwargs={'pk': chip['item_id']})
         version = entity.current_version
         meta = (version.metadata if version is not None else {}) or {}
+        can_edit = user_can_edit_master(user, entity)
+        if can_edit:
+            submit_url = reverse(SUBMIT_URL_NAMES[kind], kwargs={'entity_pk': entity.pk})
+            eligible_catalogs = get_visible_catalogs(user).exclude(
+                pk__in=CatalogItem.objects.filter(entity=entity).values('catalog_id')
+            ).order_by('name')
+            # Keyed by string pk (JSON object keys are always strings), read by the
+            # Submit to Catalog modal's JS to repopulate the group <select> when the
+            # chosen catalog changes — a group belongs to exactly one catalog.
+            catalog_groups = {
+                str(catalog.pk): [{'pk': g.pk, 'name': g.name} for g in catalog.groups.all()]
+                for catalog in eligible_catalogs
+            }
+        else:
+            submit_url = None
+            eligible_catalogs = Catalog.objects.none()
+            catalog_groups = {}
         ctx = {
             'entity': entity,
             'kind': kind,
             'master_version': version,
             'chips': chips,
             'can_see_content': can_see_content,
-            'can_edit': user_can_edit_master(user, entity),
+            'can_edit': can_edit,
             'master_retired': not entity.is_active,
             'list_url_name': list_url_name,
             'kind_label': get_kind_label(entity.family, kind),
@@ -84,6 +106,9 @@ class CatalogMasterDetailView(LoginRequiredMixin, View):
             if can_see_content else entity.name,
             'edit_url': reverse(edit_name, kwargs={'entity_pk': entity.pk}),
             'delete_url': reverse(delete_name, kwargs={'entity_pk': entity.pk}),
+            'submit_url': submit_url,
+            'eligible_catalogs': eligible_catalogs,
+            'catalog_groups': catalog_groups,
         }
         if can_see_content:
             schema_class = get_catalog_schema_class(entity.family, kind)

@@ -497,23 +497,23 @@ class ProjectModelRunUpdateDeepAncestryTest(ModelRunUpdateTestBase):
         self.assertIn(f'/models/{self.model.pk}/', response['Location'])
 
 
-class ProjectModelRunUpdateIfacTest(TestCase):
+class ProjectModelRunUpdateGscTest(TestCase):
     def setUp(self):
         call_command('sync_families', verbosity=0)
-        self.project = make_entity(family='ifac', meta=valid_project_meta(name='IP'))
-        self.run = make_entity(family='ifac', kind='project_run', meta={
+        self.project = make_entity(family='gsc', meta=valid_project_meta(name='IP'))
+        self.run = make_entity(family='gsc', kind='project_run', meta={
             'name': 'IR', 'scheduled_start': '2026-02-01', 'scheduled_end': '2026-12-01',
         })
         EntityRelationship.objects.create(source=self.project, target=self.run, label='runs')
-        self.model = make_model(self.run, family='ifac')
+        self.model = make_model(self.run, family='gsc')
         self.meta = valid_model_run_meta(name='IMR')
-        self.model_run = make_model_run(self.model, self.meta, family='ifac')
+        self.model_run = make_model_run(self.model, self.meta, family='gsc')
         self.editor = User.objects.create_user(username='ed', password='pass')
         bind(self.editor, self.project, 'Editor', 3)
         self.client.force_login(self.editor)
         self.url = reverse('project_model_run_update', args=[self.project.pk, self.model_run.pk])
 
-    def test_ifac_model_run_renders_with_the_tool_run_label(self):
+    def test_gsc_model_run_renders_with_the_tool_run_label(self):
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 200)
         crumbs = response.context['breadcrumbs']
@@ -523,7 +523,7 @@ class ProjectModelRunUpdateIfacTest(TestCase):
         self.assertEqual(crumbs[-1], ('Update', None))
         self.assertEqual(response.context['label'], 'Tool Run')
 
-    def test_ifac_model_run_validates_and_applies(self):
+    def test_gsc_model_run_validates_and_applies(self):
         bad = self.client.post(self.url, {
             'action': 'apply',
             'fingerprint': metadata_fingerprint(self.meta),

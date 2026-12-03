@@ -8,7 +8,7 @@
 
 ## Context
 
-`Family` is a first-class concept in PIPES that controls schemas, validators, and UI element display. Each `Entity` belongs to a family (e.g. `default`, `ifac`), and views like `ProjectListView` use the family to filter entities, resolve kind labels, and dispatch validators.
+`Family` is a first-class concept in PIPES that controls schemas, validators, and UI element display. Each `Entity` belongs to a family (e.g. `default`, `gsc`), and views like `ProjectListView` use the family to filter entities, resolve kind labels, and dispatch validators.
 
 Before this ADR, the active family was hardcoded as a URL kwarg (`kwargs={'family': 'default'}`) in `pipes/family/urls.py`. Users had no way to switch family context, and all project work was silently scoped to `default`. As PIPES grows to support multiple contrib families, users need to select and maintain an active family as a global PIPES state.
 
@@ -28,7 +28,7 @@ Each section landing page sets the active family when it is opened (`pipes/famil
 
 | Page | View | Family set on open |
 |---|---|---|
-| `/mycatalog/` | `MyCatalogView` | `ifac` (`CATALOG_DEFAULT_FAMILY`) |
+| `/mycatalog/` | `MyCatalogView` | `gsc` (`CATALOG_DEFAULT_FAMILY`) |
 | `/myproject/` | `MyProjectView` | `default` (`PROJECT_DEFAULT_FAMILY`) |
 
 The default is applied on every GET of the landing page, before the view reads the session, so the page and its labels render in that family. Other pages in a section keep whatever family is active. The family selector still works on a landing page: `SetFamilyView` stores the path it redirects to in `session['family_switched_to']` (`mark_family_switched`), and the landing page skips its default when that stored path is its own, consuming the value. Opening the landing page again applies the default. Anonymous visitors are skipped, and a family that isn't registered leaves the session unchanged.
@@ -40,7 +40,7 @@ The default is applied on every GET of the landing page, before the view reads t
 - Reads `request.session.get('active_family', 'default')`
 - Resolves the active `Family` via a safe three-level fallback: session name → `default` → any family → returns `{}` if no families exist
 - Queries `Family.objects.all().order_by('display_name')` for the dropdown list
-- Builds `kind_labels` — a dict mapping each `FamilyKind.kind` to its `label_plural` (e.g. `{'project': 'Projects', 'model': 'Models', ...}` for `default`; `{'project': 'Use Cases', 'model': 'Tools', ...}` for `ifac`)
+- Builds `kind_labels` — a dict mapping each `FamilyKind.kind` to its `label_plural` (e.g. `{'project': 'Projects', 'model': 'Models', ...}` for `default`; `{'project': 'Use Cases', 'model': 'Tools', ...}` for `gsc`)
 - Builds `kind_labels_singular` — a dict mapping each `FamilyKind.kind` to its `label` (singular form, e.g. `{'project': 'Project', 'model': 'Model', ...}`)
 - Injects `active_family` (a `Family` instance), `all_families` (queryset), `kind_labels` (dict), and `kind_labels_singular` (dict) into the template context
 
@@ -107,4 +107,4 @@ Registered in `pipes/family/urls.py`.
 - The active family persists for the duration of the browser session (Django's default session backend).
 - Adding a new contrib family (via `sync_families`) makes it immediately available in the selector without code changes.
 - Family is not per-device persistent — it resets to `default` on new sessions. Per-user DB persistence is deferred.
-- Opening My Catalog always switches to IFAC and opening My Project always switches to Default, so a family chosen in one section does not carry over when the user enters the other section through its landing page.
+- Opening My Catalog always switches to GSC and opening My Project always switches to Default, so a family chosen in one section does not carry over when the user enters the other section through its landing page.

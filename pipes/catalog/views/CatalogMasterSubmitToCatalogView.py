@@ -1,0 +1,56 @@
+from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
+from django.views import View
+
+from pipes.catalog.helpers import lifecycle
+from pipes.catalog.helpers.lifecycle import TransitionError
+from pipes.catalog.helpers.utils import get_visible_catalogs
+from pipes.catalog.helpers.visibility import user_can_edit_master
+from pipes.domain.models import Entity
+
+MASTER_URL_NAMES = {
+    'catalog_model': 'mycatalog_model_master',
+    'catalog_dataset': 'mycatalog_dataset_master',
+}
+
+
+class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
+    """An Editor+ owner submits their own master into any catalog visible to
+    them (public, or any RBAC-bound private catalog) — self-service, distinct
+    from the catalog-Admin-only CatalogItemAddView (ADR 0039)."""
+
+    http_method_names = ['post', 'options']
+
+    def post(self, request, entity_pk, kind, *args, **kwargs):
+        entity = get_object_or_404(Entity, pk=entity_pk, kind=kind)
+        if not user_can_edit_master(request.user, entity):
+            raise PermissionDenied
+        catalog_id = request.POST.get('catalog_id', '')
+        if not catalog_id.isdecimal():
+            raise Http404
+        catalog = get_object_or_404(get_visible_catalogs(request.user), pk=catalog_id)
+        pre_approve_public = request.POST.get('pre_approve_public') == '1'
+
+        group = None
+        group_id = request.POST.get('group_id', '').strip()
+        if group_id:
+            if not group_id.isdecimal():
+                raise Http404
+            group = get_object_or_404(catalog.groups, pk=group_id)
+
+        try:
+            lifecycle.add_to_catalog(
+                catalog, entity, request.user, pre_approve_public=pre_approve_public, group=group)
+        except TransitionError as exc:
+            messages.error(request, exc.message)
+            return redirect(reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}))
+
+        messages.success(
+            request,
+            f'Submitted to {catalog.name}.'
+            + (' Pre-approved for public once curated.' if pre_approve_public else ''))
+        return redirect(reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}))

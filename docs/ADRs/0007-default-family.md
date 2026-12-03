@@ -317,7 +317,7 @@ showing runs from sibling models). `ProjectModelListView` includes a `#model_run
 fetched in bulk via `EntityRelationship.objects.filter(label='performs')` aggregation.
 
 All project/run/team/model listing tables include a leading "Kind" column using
-`kind_labels_singular` for family-aware display (e.g. "Run" / "Scenario" for ifac).
+`kind_labels_singular` for family-aware display (e.g. "Run" / "Scenario" for gsc).
 
 **Entity relationship hierarchy:**
 ```

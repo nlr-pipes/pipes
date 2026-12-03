@@ -27,8 +27,8 @@ written fresh for projects.
   shows (ADR 0015), then **Apply**. A plan with a `conflict` cannot be applied.
 - One shared server-side module owns schema resolution, validation, impact analysis and the save. Both API endpoints
   and the new view call it. The pipeline panel's behaviour does not change.
-- Works for both families: the `project` kind shows as "Use Case" under IFAC. Both families validate it with
-  `ProjectValidator`/`ProjectSchema` today (IFAC inherits it), and the form follows that. Labels come from
+- Works for both families: the `project` kind shows as "Use Case" under GSC. Both families validate it with
+  `ProjectValidator`/`ProjectSchema` today (GSC inherits it), and the form follows that. Labels come from
   `kind_labels_singular`.
 
 ## Non-goals
@@ -53,13 +53,13 @@ written fresh for projects.
 - **Impact core is project-domain code, not catalog code:** `pipes/domain/impact.py` (`ImpactAnalyzer`, `ImpactPlan`),
   per-family policies (`pipes/family/contrib/<family>/policies/`), `get_update_policy_class(family)`. These are reused.
 - **Existing apply path validates inconsistently.** `ImpactApplyAPI` finds the schema by importing
-  `pipes.family.contrib.<family>.schemas.<kind>` and name-matching a class. IFAC has no `schemas/project.py` (its
-  schema is `usecase.py`), so for IFAC the import fails and validation is silently skipped. The shared module
-  validates the `project` kind with `ProjectValidator`, so IFAC projects are validated too.
-- **Validators.** `get_validator_class(family)` returns the orchestrator (`DefaultValidator`/`IfacValidator`), which
-  validates a whole config document and has no per-kind lookup. The per-kind `ProjectValidator` (Default; IFAC
+  `pipes.family.contrib.<family>.schemas.<kind>` and name-matching a class. GSC has no `schemas/project.py` (its
+  schema is `usecase.py`), so for GSC the import fails and validation is silently skipped. The shared module
+  validates the `project` kind with `ProjectValidator`, so GSC projects are validated too.
+- **Validators.** `get_validator_class(family)` returns the orchestrator (`DefaultValidator`/`GscValidator`), which
+  validates a whole config document and has no per-kind lookup. The per-kind `ProjectValidator` (Default; GSC
   inherits it) has `SCHEMA_CLASS = ProjectSchema` and checks `scheduled_start < scheduled_end`. It is the unit the
-  edit path validates a single project's metadata with. IFAC's `UseCaseSchema` is a placeholder that no validator
+  edit path validates a single project's metadata with. GSC's `UseCaseSchema` is a placeholder that no validator
   uses; wiring it in is out of scope.
 - **Intake and edit differ by design.** Intake (`_validate_run_dates_within_project`) rejects runs outside the
   project's dates. The edit path follows ADR 0015: those cases are impact **warnings**, not rejections, and
@@ -113,7 +113,7 @@ Single entry points, both taking an `Entity` and a full proposed `metadata` dict
 
 `ImpactAnalyzeAPI` and `ImpactApplyAPI` keep their URLs, auth, request/response JSON and status codes (`400`, `403`,
 `404`, `409`, `422`), and delegate to this module. The one intended behaviour change: `project` entities in every
-family, IFAC included, are validated with `ProjectValidator` instead of being silently skipped.
+family, GSC included, are validated with `ProjectValidator` instead of being silently skipped.
 
 ### 2. Overview form — new view, own field builder, own template
 
@@ -161,14 +161,14 @@ Danger Zone block inside `{% if is_admin %}`.
 
 ### 5. Tests (Django `TestCase`/`APITestCase`, per-view modules under `pipes/project/tests/`)
 
-- Shared module: validate/plan/apply for Default and IFAC projects; IFAC is validated (regression for the silent
+- Shared module: validate/plan/apply for Default and GSC projects; GSC is validated (regression for the silent
   skip); conflict refuses apply; name sync; no-op change produces an empty change list.
 - API wrappers: existing `test_impact_apis.py` keeps passing unchanged.
 - `ProjectUpdateView`: permission matrix (viewer/contributor denied, editor/admin/superuser allowed), GET renders
   every schema field incl. nested rows, review with a date shrink shows the downstream warnings, validation error
   re-renders with attempted values, apply persists + redirects, stale fingerprint refused, untouched submit yields no
   changes.
-- Field builder/reader: round-trip identity on a sample project metadata for Default and IFAC schemas.
+- Field builder/reader: round-trip identity on a sample project metadata for Default and GSC schemas.
 - Overview: Update link present and enabled for editors; absent for viewers/contributors.
 
 ## Decisions by the user
@@ -185,14 +185,14 @@ Danger Zone block inside `{% if is_admin %}`.
 - Only the `project` kind gets a form now; the shared module is kind-generic.
 - Dedicated URL `project/<pk>/update/` (not an in-place edit on the overview).
 - Stale-form fingerprint included; new ADR number 0030.
-- Validation for `project` uses `ProjectValidator`, which makes IFAC validated on apply. Other kinds keep today's
+- Validation for `project` uses `ProjectValidator`, which makes GSC validated on apply. Other kinds keep today's
   schema-only check, moved into the shared module unchanged.
 - The edit path keeps ADR 0015's warnings-only impact rule, so unlike intake it does not reject a project whose new
   dates leave existing runs outside the range; it warns. The conflict-blocks-Apply path is tested with a stubbed plan
   because no real project change produces a `conflict` today.
 - Apply stores the raw proposed dict (same as the panel). Date inputs show the first 10 characters and write back the
   original stored string when the date is unchanged, so an untouched submit changes nothing.
-- IFAC's `UseCaseSchema` stays unwired (out of scope); the IFAC form uses `ProjectSchema`, same as intake.
+- GSC's `UseCaseSchema` stays unwired (out of scope); the GSC form uses `ProjectSchema`, same as intake.
 
 ## Left to the builder
 

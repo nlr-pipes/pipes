@@ -8,7 +8,7 @@
 
 ## Context
 
-A model is an entity of kind `model` (ADR 0007; "Tool" under IFAC). Config intake (`pipes/config/apis/ConfigSubmitAPI.py`)
+A model is an entity of kind `model` (ADR 0007; "Tool" under GSC). Config intake (`pipes/config/apis/ConfigSubmitAPI.py`)
 creates it under a project run (`project_run -[requires]-> model`) and links the team that `ModelSchema.modeling_team`
 names, matched by exact name (`team -[affiliated]-> model`). A model performs model runs (`model -[performs]-> model_run`)
 and hands data to other models (`model -[handoff]-> model`, per project run). `downstream(project)` reaches the model
@@ -21,7 +21,7 @@ through its project runs.
 (`pipes/family/contrib/default/validators/ModelValidator.py`) validates the schema and requires `scheduled_start` to be
 before `scheduled_end`. `ModelUpdatePolicy` is registered for `model` in `KIND_POLICY_MAP` and warns the project runs whose
 `topology` names a renamed model; the model's own rows (field types, dates) come from the field rules of ADR 0038. The
-IFAC family inherits Default's schema, validator and policy.
+GSC family inherits Default's schema, validator and policy.
 
 The model detail page (`project_model_detail`, `ProjectModelDetailView`) lists the model's team and model runs and
 confirms Delete in a centered Bootstrap modal. Entity update (ADR 0030) is enabled per kind by an entry in
@@ -56,7 +56,7 @@ an entity of another kind, is a 404; the 404 comes before the permission check. 
 3)` (ADR 0030 §2): a superuser, or a user with Editor on the model or on any project that owns it. Viewer and Contributor
 receive `PermissionDenied`. Apply and Cancel return to `project_model_detail`. The breadcrumbs run MyProject, Projects,
 the project, Models, the model, then Update. The left sidebar is the project's (`get_sidebar_entity` returns the
-project) and its Models item is active on `project_model_update`. Kind labels come from the family, so IFAC shows "Tool"
+project) and its Models item is active on `project_model_update`. Kind labels come from the family, so GSC shows "Tool"
 and "Tools".
 
 `VALIDATOR_MAP` has the entry `'model': ModelValidator`. The form builder renders `ModelSchema`: `assumptions` and
@@ -250,7 +250,7 @@ No migration. Model metadata stays JSON on the current `EntityVersion`; the only
   before the edit; the next change of `modeling_team` resolves it.
 - A blank name is refused on every update page, so a name saved through it agrees with the metadata name.
 - Models cannot be created in the UI.
-- A model under IFAC uses the same schema, validator, policy and pages, with the label "Tool".
+- A model under GSC uses the same schema, validator, policy and pages, with the label "Tool".
 
 ---
 

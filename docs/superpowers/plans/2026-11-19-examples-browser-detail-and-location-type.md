@@ -4,7 +4,7 @@
 
 **Goal:** Reclassify `location_type` into a fixed 3-value taxonomy (Location Object / Link / String, plus the existing "Not specified") with real URL detection, and let a user expand an Examples-table row in place to see the fields not already shown in a column.
 
-**Architecture:** The location reclassification is a pure data change inside `extract_catalog_data_example_row` (already the single IFAC-specific extraction point) — no view or walker change. Row expansion is a template-only Alpine.js toggle over data already present in each row dict; no new URL, view, or backend call.
+**Architecture:** The location reclassification is a pure data change inside `extract_catalog_data_example_row` (already the single GSC-specific extraction point) — no view or walker change. Row expansion is a template-only Alpine.js toggle over data already present in each row dict; no new URL, view, or backend call.
 
 **Tech Stack:** Python (Pydantic-adjacent dict logic), Django templates, Alpine.js (already loaded app-wide).
 
@@ -32,8 +32,8 @@
 
 ## File Structure
 
-- `pipes/family/contrib/ifac/collection_views.py` — modify: replace the location-classification block in `extract_catalog_data_example_row`.
-- `pipes/family/tests/test_ifac_collection_views.py` — modify: update/add location-type tests.
+- `pipes/family/contrib/gsc/collection_views.py` — modify: replace the location-classification block in `extract_catalog_data_example_row`.
+- `pipes/family/tests/test_gsc_collection_views.py` — modify: update/add location-type tests.
 - `pipes/catalog/templates/catalog-examples.html` — modify: `nested_value` for `location_display`, Alpine row-expansion section.
 - `pipes/catalog/tests/test_catalog_examples_view.py` — modify: add row-expansion and link-rendering tests.
 
@@ -42,15 +42,15 @@
 ### Task 1: Location type classification
 
 **Files:**
-- Modify: `pipes/family/contrib/ifac/collection_views.py:40-49`
-- Test: `pipes/family/tests/test_ifac_collection_views.py`
+- Modify: `pipes/family/contrib/gsc/collection_views.py:40-49`
+- Test: `pipes/family/tests/test_gsc_collection_views.py`
 
 **Interfaces:**
 - Produces: `extract_catalog_data_example_row`'s returned row dict now has `row['location_type']` drawn from `{'Location Object', 'Link', 'String', 'Not specified'}` and `row['location_display']` built as described below. No signature change — same function, same callers (Task 3/5 of the original plan, unaffected).
 
 - [ ] **Step 1: Update the existing location tests and add new ones**
 
-In `pipes/family/tests/test_ifac_collection_views.py`, change the existing three tests
+In `pipes/family/tests/test_gsc_collection_views.py`, change the existing three tests
 (`test_location_type_from_structured_location`, `test_location_type_for_bare_string_location`,
 `test_location_type_when_missing`) and add two more:
 
@@ -99,10 +99,10 @@ URL/non-URL tests above — same fixture value, now split into the case it actua
 
 - [ ] **Step 2: Run tests to verify the new/changed ones fail**
 
-Run: `docker compose exec app python manage.py test pipes.family.tests.test_ifac_collection_views --settings pipes.settings.local`
+Run: `docker compose exec app python manage.py test pipes.family.tests.test_gsc_collection_views --settings pipes.settings.local`
 Expected: FAIL (old code still returns `'S3'`/`'Unstructured (string)'`, not the new values)
 
-- [ ] **Step 3: Implement in `pipes/family/contrib/ifac/collection_views.py`**
+- [ ] **Step 3: Implement in `pipes/family/contrib/gsc/collection_views.py`**
 
 Add `from urllib.parse import urlparse` to the imports. Replace the existing location
 block (currently lines 40-49) with:
@@ -132,13 +132,13 @@ Define `_is_url` as a module-level private helper (next to `extract_catalog_data
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `docker compose exec app python manage.py test pipes.family.tests.test_ifac_collection_views --settings pipes.settings.local`
+Run: `docker compose exec app python manage.py test pipes.family.tests.test_gsc_collection_views --settings pipes.settings.local`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add pipes/family/contrib/ifac/collection_views.py pipes/family/tests/test_ifac_collection_views.py
+git add pipes/family/contrib/gsc/collection_views.py pipes/family/tests/test_gsc_collection_views.py
 git commit -m "feat: reclassify example location_type into Location Object/Link/String"
 ```
 
@@ -156,7 +156,7 @@ git commit -m "feat: reclassify example location_type into Location Object/Link/
 - [ ] **Step 1: Write the failing tests**
 
 Append to `pipes/catalog/tests/test_catalog_examples_view.py` (reuse the module's existing
-`make_role`/`make_ifac_tool`/`make_public_catalog`/`_gdd` helpers — read the top of the
+`make_role`/`make_gsc_tool`/`make_public_catalog`/`_gdd` helpers — read the top of the
 file first to confirm their exact current signatures before using them):
 
 ```python
@@ -164,7 +164,7 @@ class CatalogExamplesRowDetailTests(TestCase):
     def test_link_location_renders_as_anchor(self):
         example = {'name': 'ex_link', 'version': '1.0',
                    'location': 'https://oedi-data-lake.s3.amazonaws.com/ATB/electricity/csv/2024/v3.0.0/ATBe.csv'}
-        _, _, item = make_ifac_tool('t_link', inputs=[{'general_data_description': _gdd([example])}])
+        _, _, item = make_gsc_tool('t_link', inputs=[{'general_data_description': _gdd([example])}])
         catalog = make_public_catalog([item])
         response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
         self.assertContains(
@@ -174,7 +174,7 @@ class CatalogExamplesRowDetailTests(TestCase):
 
     def test_plain_string_location_does_not_render_as_anchor(self):
         example = {'name': 'ex_string', 'version': '1.0', 'location': 'shared drive, folder 3'}
-        _, _, item = make_ifac_tool('t_string', inputs=[{'general_data_description': _gdd([example])}])
+        _, _, item = make_gsc_tool('t_string', inputs=[{'general_data_description': _gdd([example])}])
         catalog = make_public_catalog([item])
         response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
         self.assertContains(response, 'shared drive, folder 3')
@@ -187,7 +187,7 @@ class CatalogExamplesRowDetailTests(TestCase):
             'resource_url': 'https://x/resource', 'model_years': [2030, 2040],
             'weather_years': [2012], 'units': ['MW'], 'scenarios': ['high_solar'],
         }
-        _, _, item = make_ifac_tool('t_full', inputs=[{'general_data_description': _gdd([example])}])
+        _, _, item = make_gsc_tool('t_full', inputs=[{'general_data_description': _gdd([example])}])
         catalog = make_public_catalog([item])
         response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
         self.assertContains(response, 'A full description.')
@@ -204,7 +204,7 @@ class CatalogExamplesRowDetailTests(TestCase):
         example = {'name': 'ex_linked_model', 'version': '1.0', 'location': 'https://x/y.csv'}
         admin_role = make_role('Admin', 5)
         admin = User.objects.create_user(username='row_admin', password='pass')
-        entity, _, item = make_ifac_tool(
+        entity, _, item = make_gsc_tool(
             't_linked', user=admin, inputs=[{'general_data_description': _gdd([example])}],
         )
         catalog = make_public_catalog([item])
@@ -227,7 +227,7 @@ class CatalogExamplesRowDetailTests(TestCase):
         """Review Focus: an all-empty extra-field set renders nothing extra,
         not a wall of placeholders."""
         example = {'name': 'ex_bare', 'version': '1.0', 'location': 'https://x/y.csv'}
-        _, _, item = make_ifac_tool('t_bare', inputs=[{'general_data_description': _gdd([example])}])
+        _, _, item = make_gsc_tool('t_bare', inputs=[{'general_data_description': _gdd([example])}])
         catalog = make_public_catalog([item])
         response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
         self.assertEqual(response.status_code, 200)

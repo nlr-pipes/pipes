@@ -10,13 +10,13 @@
 
 PIPES defines domain concepts as a generic entity graph, making the application
 concept-agnostic at the storage layer. All domain concepts — whether from the `default`
-family or a contributed family (e.g. `ifac`) — are rows in `Entity`, `EntityVersion`, and
+family or a contributed family (e.g. `gsc`) — are rows in `Entity`, `EntityVersion`, and
 `EntityRelationship`. Both `config` and `diagram` interact with these tables as their
 shared source of domain truth.
 
 Key design goals:
 
-1. **Family-agnostic storage.** Teams using a different vocabulary (e.g. IFAC: "Use Case",
+1. **Family-agnostic storage.** Teams using a different vocabulary (e.g. GSC: "Use Case",
    "Tool", "Dataset") use the same domain tables with a different `family` value on `Entity`.
    No forking or name-mapping required.
 
@@ -55,13 +55,13 @@ diagram app logic that happens to read domain models, not domain logic itself.
 class Entity(models.Model):
     family  = CharField(max_length=100)
     # Validator family that owns this entity's schema and validation logic.
-    # e.g. "default", "ifac"
+    # e.g. "default", "gsc"
     # Must match a directory under pipes/family/contrib/<family>/
 
     kind    = CharField(max_length=100)
     # Concept name within the family.
     # e.g. "project", "project_run", "model" (default family)
-    # e.g. "use_case", "tool", "dataset" (ifac family)
+    # e.g. "use_case", "tool", "dataset" (gsc family)
 
     name    = CharField(max_length=255)
     # Denormalised from EntityVersion.metadata["name"].
@@ -239,7 +239,7 @@ ConfigRecord (read)            DiagramRecord (read)
 
 **Write path — Config → Domain:**
 1. `ConfigRecord` stores raw TOML/JSON/YAML text (audit + re-validation).
-   `ConfigRecord.family` is selected by the user in the UI at creation time (e.g. `"default"`, `"ifac"`)
+   `ConfigRecord.family` is selected by the user in the UI at creation time (e.g. `"default"`, `"gsc"`)
    and stored on the record. It determines which family's schema and validator are used on submit.
    This mirrors `DiagramRecord.family`.
 2. Submit is only allowed when `ConfigRecord.status` is not `submitted` — re-submission of an already-submitted config is rejected. Update via config is deferred to a future ADR.
@@ -335,7 +335,7 @@ ReactFlow state including node positions, edge styles, and viewport.
 class DiagramRecord(models.Model):
     name     = CharField(max_length=255)
     family   = CharField(max_length=100)
-    # Required. The validator family this diagram belongs to. e.g. "default", "ifac".
+    # Required. The validator family this diagram belongs to. e.g. "default", "gsc".
     # No default — must be set explicitly on creation.
 
     entities = ManyToManyField("domain.Entity", blank=True)
@@ -438,8 +438,8 @@ pipes/family/contrib/default/
 from pipes.family.contrib.default.schemas.project import ProjectSchema
 from pipes.family.contrib.default.schemas.project_run import ProjectRunSchema
 
-# entity.family="ifac", entity.kind="use_case"
-from pipes.family.contrib.ifac.schemas.usecase import UseCaseSchema
+# entity.family="gsc", entity.kind="use_case"
+from pipes.family.contrib.gsc.schemas.usecase import UseCaseSchema
 ```
 
 The `Family.validator` field on the `Family` DB model stores the Python dotted path to the
@@ -450,12 +450,12 @@ An `EntityVersion` always records which `schema_version` was used, so historical
 can be re-validated against the exact schema they were created with even after newer versions
 have been introduced.
 
-### 8. Concept Mapping (Default ↔ IFAC Example)
+### 8. Concept Mapping (Default ↔ GSC Example)
 
 Different families use different names for equivalent concepts. The mapping is
 documentation, not enforced by PIPES:
 
-| PIPES Default | IFAC | Role in graph |
+| PIPES Default | GSC | Role in graph |
 |---|---|---|
 | `project` | `use_case` | Root entity |
 | `project_run` | — | Phase/stage of a project |
@@ -466,7 +466,7 @@ documentation, not enforced by PIPES:
 | `team` | — | Modeling team affiliated with a model |
 | `person` | — | Individual person *(planned)* |
 
-IFAC entities have `family="ifac"` and `kind="use_case"`, `"tool"`, etc.
+GSC entities have `family="gsc"` and `kind="use_case"`, `"tool"`, etc.
 They coexist in the same tables as default entities with no conflict.
 
 ### 9. Catalog — Per-Catalog Copies of an Entity
