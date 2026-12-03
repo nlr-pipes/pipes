@@ -88,8 +88,15 @@ class ItemPageTests(LogoDisplayBase):
 
     def test_status_only_row_shows_default_icon(self):
         item = make_catalog_item(self.catalog, self.master, status=S.CURATION_REQUIRED)
-        html = self.get('mycatalog_model_detail', item.pk, user=self.viewer).content.decode()
-        self.assertNotIn('catalog-logo-img', html)
+        self.logo(item)  # stored file, but no live copy: the guard must hide it
+        self.assertFalse(item.has_live)
+        page = self.get('mycatalog_model_detail', item.pk, user=self.viewer).content.decode()
+        self.assertNotIn('catalog-logo-img', page)
+        self.assertNotIn(item.logo.url, page)
+        browse = self.get('catalog_browse', self.catalog.pk, user=self.viewer).content.decode()
+        self.assertNotIn('catalog-logo-img', browse)
+        self.assertNotIn(item.logo.url, browse)
+        self.assertIn('fa-cube', browse)
 
     def test_anonymous_sees_logo_only_for_live_approved_item(self):
         item = self.curated()
