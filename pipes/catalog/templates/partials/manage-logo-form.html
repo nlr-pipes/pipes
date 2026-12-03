@@ -1,0 +1,22 @@
+{% load catalog_tags %}
+{% comment %}
+  Logo form for the catalog or one group (ADR 0040 §3). Posts to catalog_logo;
+  a separate form, never nested in catalog-edit-form. Context: target ("catalog" or
+  "group:<pk>"), logo, label, form_id, logo_action (URL), csrf_token. Rendered for catalog Admins only.
+{% endcomment %}
+<form method="post" action="{{ logo_action }}" enctype="multipart/form-data" id="{{ form_id }}"
+      class="d-flex gap-2 align-items-center flex-wrap small mb-3 manage-logo-form">
+  {% csrf_token %}
+  <input type="hidden" name="target" value="{{ target }}">
+  <div class="catalog-card-avatar flex-shrink-0">{% logo_or_icon logo "fa-image" label %}</div>
+  <span class="fw-semibold">{{ label }}</span>
+  <input type="file" name="logo_file" accept="image/*" class="form-control form-control-sm w-auto" aria-label="{{ label }} file">
+  <input type="url" name="logo_url" class="form-control form-control-sm w-auto" placeholder="or image URL" aria-label="{{ label }} URL">
+  {% if logo %}
+  <div class="form-check mb-0">
+    <input class="form-check-input" type="checkbox" name="remove" value="1" id="{{ form_id }}-remove">
+    <label class="form-check-label" for="{{ form_id }}-remove">Remove</label>
+  </div>
+  {% endif %}
+  <button type="submit" class="btn btn-sm btn-outline-primary">Save logo</button>
+</form>

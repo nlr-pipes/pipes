@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load catalog_tags %}
 {% load static %}
 
 {% block title %}Catalog | PIPES{% endblock title %}
@@ -159,7 +160,7 @@
                   {% for entry in recent_catalog_models %}
                     <div class="catalog-entry-item">
                       <div class="catalog-entry-avatar avatar-model">
-                        <i class="fa-solid fa-cube"></i>
+                        {% logo_or_icon entry.live_logo "fa-cube" entry.display_name %}
                       </div>
                       <div class="flex-grow-1">
                         <div class="d-flex align-items-center gap-2">
@@ -214,7 +215,7 @@
                   {% for entry in recent_catalog_datasets %}
                     <div class="catalog-entry-item">
                       <div class="catalog-entry-avatar avatar-dataset">
-                        <i class="fa-solid fa-database"></i>
+                        {% logo_or_icon entry.live_logo "fa-database" entry.display_name %}
                       </div>
                       <div class="flex-grow-1">
                         <div class="d-flex align-items-center gap-2">

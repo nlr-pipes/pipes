@@ -25,12 +25,13 @@
 {% endblock left_sidebar %}
 
 {% block content %}
+{% url 'catalog_logo' catalog.pk as logo_post_url %}
 <div class="container-fluid px-4 my-4 catalog-manage">
 
   {# Header #}
   <div class="d-flex align-items-start gap-3 mb-4 flex-wrap flex-md-nowrap">
     <div class="catalog-card-avatar flex-shrink-0">
-      <i class="fa-solid fa-layer-group"></i>
+      {% logo_or_icon catalog.logo "fa-layer-group" catalog.name %}
     </div>
     <div class="flex-grow-1" style="min-width:0;">
       <div class="d-flex align-items-center gap-2 mb-1">
@@ -148,6 +149,10 @@
       </form>
       {% endif %}
 
+      {% if is_admin %}
+      {% include "partials/manage-logo-form.html" with target="catalog" logo=catalog.logo label="Catalog logo" form_id="catalog-logo-form" logo_action=logo_post_url csrf_token=csrf_token only %}
+      {% endif %}
+
       {# Catalog-wide collaborators: Admins and plain viewers only #}
       {% if is_admin or is_viewer_only %}
       {% include "partials/manage-access-bar.html" with key="catalog-wide" title="Catalog-level Collaborators" empty_text="No access group attached" intro="People granted access to view or edit this catalog." readonly_note="Only Admins can manage collaborators." group_bindings=group_bindings user_groups=user_groups is_admin=is_admin collab_add_url=collab_add_url collab_create_url=collab_create_url roles=roles modal_key=modal_key csrf_token=csrf_token only %}
@@ -220,6 +225,13 @@
           {% endif %}
         </div>
         <div class="manage-section-body">
+          {% if is_admin %}
+          {% with gpk=gd.group.pk|stringformat:"s" %}{% with gtarget="group:"|add:gpk gform="group-logo-form-"|add:gpk %}
+          {% include "partials/manage-logo-form.html" with target=gtarget logo=gd.group.logo label="Group logo" form_id=gform logo_action=logo_post_url csrf_token=csrf_token only %}
+          {% endwith %}{% endwith %}
+          {% elif gd.group.logo %}
+          <div class="catalog-card-avatar mb-2">{% logo_or_icon gd.group.logo "" gd.group.name %}</div>
+          {% endif %}
           {% if gd.items %}
           <div class="catalog-card-grid" id="group-items-{{ gd.group.pk }}">
             {% for item in gd.items %}

@@ -48,6 +48,7 @@
   </div>
 
   <div class="mb-4">
+    {% if shown_logo %}<div class="catalog-card-avatar mb-2">{% logo_or_icon shown_logo "" display_name %}</div>{% endif %}
     <h4 class="mb-0 fw-semibold"><span class="text-muted fw-normal">[{{ kind_label }}]</span> {{ display_name }}</h4>
     {% if meta.description %}
     <div class="catalog-browse-desc-banner mt-2">
@@ -73,7 +74,7 @@
   <div class="d-flex justify-content-between align-items-center mb-3 gap-3">
     <div class="d-flex align-items-center gap-3" style="min-width:0;flex:1 1 auto;">
       <div class="catalog-card-avatar flex-shrink-0{% if kind == 'catalog_dataset' %} catalog-dataset-card{% endif %}">
-        <i class="fa-solid {% if kind == 'catalog_dataset' %}fa-database{% else %}fa-cube{% endif %}"></i>
+        {% if kind == 'catalog_dataset' %}{% logo_or_icon shown_logo "fa-database" display_name %}{% else %}{% logo_or_icon shown_logo "fa-cube" display_name %}{% endif %}
       </div>
       <h4 class="mb-0 fw-semibold catalog-item-title" style="min-width:0;"><span class="text-muted fw-normal">[{{ kind_label }}]</span> {{ display_name }}</h4>
     </div>

@@ -20,7 +20,7 @@
   <a href="{{ item.detail_url }}" class="catalog-model-card"
      {% if meta.description %}title="{{ meta.description|to_display_text }}"{% endif %}>
     <div class="catalog-card-avatar">
-      <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %}"></i>
+      {% if item.entity.kind == 'catalog_model' %}{% logo_or_icon item.live_logo "fa-cube" item.card_name %}{% else %}{% logo_or_icon item.live_logo "fa-database" item.card_name %}{% endif %}
     </div>
     <div>
       <div class="catalog-card-name">{{ item.card_name }}</div>

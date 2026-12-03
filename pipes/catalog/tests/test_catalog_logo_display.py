@@ -1,0 +1,186 @@
+"""Logo display with default-icon fallback, and the logo controls (ADR 0040 §5, §7)."""
+import io
+import tempfile
+
+from django.core.files.base import ContentFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from PIL import Image
+
+from pipes.catalog.models import CatalogItemStatus
+from pipes.catalog.tests.factories import (
+    bind, default_metadata, make_catalog, make_catalog_item, make_group, make_master,
+    make_roles, make_user,
+)
+
+S = CatalogItemStatus
+
+
+def png():
+    buf = io.BytesIO()
+    Image.new('RGB', (4, 4), 'red').save(buf, 'PNG')
+    return ContentFile(buf.getvalue())
+
+
+class LogoDisplayBase(TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        override = override_settings(MEDIA_ROOT=tmp.name)
+        override.enable()
+        self.addCleanup(override.disable)
+        from pipes.family.models import Family
+        Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default', 'version': '1.0.0',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'})
+        make_roles()
+        self.admin = make_user('admin')
+        self.curator = make_user('curator')
+        self.viewer = make_user('viewer')
+        self.catalog = make_catalog('Cat', is_public=True, admin=self.admin)
+        bind(self.curator, self.catalog, 'Curator')
+        bind(self.viewer, self.catalog, 'Viewer')
+        self.group = make_group(self.catalog, 'G1')
+        self.master = make_master('m1', owner=self.admin)
+
+    def logo(self, obj, field='logo'):
+        getattr(obj, field).save('l.png', png(), save=True)
+
+    def curated(self, **kw):
+        return make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED,
+                                 approved_public=True, **kw)
+
+    def get(self, name, *args, user=None, query=''):
+        if user is not None:
+            self.client.force_login(user)
+        return self.client.get(reverse(name, args=args) + query)
+
+
+class ItemPageTests(LogoDisplayBase):
+    def test_item_logo_shown(self):
+        item = self.curated()
+        self.logo(item)
+        html = self.get('mycatalog_model_detail', item.pk, user=self.viewer).content.decode()
+        self.assertIn('class="catalog-logo-img"', html)
+        self.assertIn(item.logo.url, html)
+
+    def test_group_logo_fallback_on_item_page(self):
+        self.logo(self.group)
+        item = self.curated(group=self.group)
+        html = self.get('mycatalog_model_detail', item.pk, user=self.viewer).content.decode()
+        self.assertIn(self.group.logo.url, html)
+
+    def test_default_icon_when_no_logos(self):
+        item = self.curated()
+        html = self.get('mycatalog_model_detail', item.pk, user=self.viewer).content.decode()
+        self.assertNotIn('catalog-logo-img', html)
+        self.assertIn('fa-cube', html)
+
+    def test_listings_do_not_use_group_logo(self):
+        self.logo(self.group)
+        self.curated(group=self.group)
+        browse = self.get('catalog_browse', self.catalog.pk, user=self.viewer).content.decode()
+        self.assertNotIn(self.group.logo.url, browse)
+        self.assertIn('fa-cube', browse)
+        listing = self.get('mycatalog_model_list', query='?view=grid').content.decode()
+        self.assertNotIn(self.group.logo.url, listing)
+
+    def test_status_only_row_shows_default_icon(self):
+        item = make_catalog_item(self.catalog, self.master, status=S.CURATION_REQUIRED)
+        html = self.get('mycatalog_model_detail', item.pk, user=self.viewer).content.decode()
+        self.assertNotIn('catalog-logo-img', html)
+
+    def test_anonymous_sees_logo_only_for_live_approved_item(self):
+        item = self.curated()
+        self.logo(item)
+        anon = self.get('mycatalog_model_detail', item.pk).content.decode()
+        self.assertIn(item.logo.url, anon)
+        listing = self.get('mycatalog_model_list', query='?view=grid').content.decode()
+        self.assertIn(item.logo.url, listing)
+        item.approved_public = False
+        item.save()
+        self.assertEqual(self.get('mycatalog_model_detail', item.pk).status_code, 404)
+        self.assertNotIn(item.logo.url, self.get('mycatalog_model_list', query='?view=grid').content.decode())
+
+    def test_anonymous_never_sees_pending_logo(self):
+        item = self.curated(pending=default_metadata('m1'))
+        self.logo(item, 'pending_logo')
+        anon = self.get('mycatalog_model_detail', item.pk).content.decode()
+        self.assertNotIn(item.pending_logo.url, anon)
+
+    def test_pending_logo_shown_on_pending_tab_to_curator_only(self):
+        item = self.curated(pending=default_metadata('m1'))
+        self.logo(item, 'pending_logo')
+        curator = self.get('mycatalog_model_detail', item.pk, user=self.curator).content.decode()
+        self.assertIn(item.pending_logo.url, curator)
+        viewer = self.get('mycatalog_model_detail', item.pk, user=self.viewer).content.decode()
+        self.assertNotIn(item.pending_logo.url, viewer)
+
+    def test_logo_not_loaded_notice_with_reload_button(self):
+        meta = default_metadata('m1')
+        meta['logo_url'] = 'https://example.com/l.png'
+        item = make_catalog_item(self.catalog, self.master, status=S.IN_CURATION, pending=meta)
+        html = self.get('mycatalog_model_detail', item.pk, user=self.curator).content.decode()
+        self.assertIn('id="logo-not-loaded"', html)
+        self.assertIn('value="reload_logo"', html)
+        self.logo(item, 'pending_logo')
+        html = self.get('mycatalog_model_detail', item.pk).content.decode() if False else \
+            self.client.get(reverse('mycatalog_model_detail', args=[item.pk])).content.decode()
+        self.assertNotIn('id="logo-not-loaded"', html)
+        self.assertNotIn('value="reload_logo"', html)
+
+    def test_upload_control_only_in_curation_for_curators(self):
+        item = make_catalog_item(self.catalog, self.master, status=S.IN_CURATION,
+                                 pending=default_metadata('m1'))
+        html = self.get('mycatalog_model_detail', item.pk, user=self.curator).content.decode()
+        self.assertIn('value="upload_logo"', html)
+        self.assertIn('enctype="multipart/form-data"', html)
+        html = self.get('mycatalog_model_detail', item.pk, user=self.viewer).content.decode()
+        self.assertNotIn('upload_logo', html)
+        item.status = S.CURATION_REQUIRED
+        item.save()
+        html = self.get('mycatalog_model_detail', item.pk, user=self.curator).content.decode()
+        self.assertNotIn('upload_logo', html)
+
+
+class CatalogLogoTests(LogoDisplayBase):
+    def test_catalog_logo_in_list_manage_and_browse_headers(self):
+        self.logo(self.catalog)
+        self.curated()
+        url = self.catalog.logo.url
+        for name, args in (('catalog_list', ()), ('catalog_detail', (self.catalog.pk,)),
+                           ('catalog_browse', (self.catalog.pk,))):
+            html = self.get(name, *args, user=self.admin).content.decode()
+            self.assertIn(url, html, name)
+
+    def test_group_and_catalog_logo_forms_for_admin_only(self):
+        self.curated(group=self.group)
+        html = self.get('catalog_detail', self.catalog.pk, user=self.admin).content.decode()
+        post_url = reverse('catalog_logo', args=[self.catalog.pk])
+        self.assertIn(f'action="{post_url}"', html)
+        self.assertIn('enctype="multipart/form-data"', html)
+        self.assertIn('value="catalog"', html)
+        self.assertIn(f'value="group:{self.group.pk}"', html)
+        self.logo(self.catalog)
+        html = self.get('catalog_detail', self.catalog.pk, user=self.admin).content.decode()
+        self.assertIn('name="remove" value="1"', html)
+        html = self.get('catalog_detail', self.catalog.pk, user=self.viewer).content.decode()
+        self.assertNotIn(post_url, html)
+
+
+class MasterPageTests(LogoDisplayBase):
+    def setUp(self):
+        super().setUp()
+        meta = default_metadata('m1')
+        meta['logo_url'] = 'https://example.com/master-logo.png'
+        self.master = make_master('m2', owner=self.admin, metadata=meta)
+
+    def test_master_page_shows_logo_url_as_text(self):
+        html = self.get('mycatalog_model_master', self.master.pk, user=self.admin).content.decode()
+        self.assertIn('https://example.com/master-logo.png', html)
+        self.assertNotIn('catalog-logo-img', html)
+
+    def test_master_edit_form_has_logo_field(self):
+        html = self.get('mycatalog_model_master_edit', self.master.pk, user=self.admin).content.decode()
+        self.assertIn('name="logo_url"', html)

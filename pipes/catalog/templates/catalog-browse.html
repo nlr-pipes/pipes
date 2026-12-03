@@ -40,7 +40,7 @@
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
       <div class="d-flex align-items-center gap-3" style="min-width:0;flex:1 1 auto;">
         <div class="catalog-card-avatar flex-shrink-0">
-          <i class="fa-solid fa-layer-group"></i>
+          {% logo_or_icon catalog.logo "fa-layer-group" catalog.name %}
         </div>
         <h4 class="mb-0 fw-semibold text-truncate">{{ catalog.name }}</h4>
         {% if catalog.is_public %}
@@ -205,7 +205,7 @@
          class="catalog-model-card"
          {% if item.card_description %}title="{{ item.card_description|to_display_text }}"{% endif %}>
         <div class="catalog-card-avatar">
-          <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %}"></i>
+          {% if item.entity.kind == 'catalog_model' %}{% logo_or_icon item.live_logo "fa-cube" item.display_name %}{% else %}{% logo_or_icon item.live_logo "fa-database" item.display_name %}{% endif %}
         </div>
         <div>
           <div class="catalog-card-name">{{ item.display_name }}</div>
@@ -257,7 +257,7 @@
          class="catalog-model-card"
          {% if item.card_description %}title="{{ item.card_description|to_display_text }}"{% endif %}>
         <div class="catalog-card-avatar">
-          <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %}"></i>
+          {% if item.entity.kind == 'catalog_model' %}{% logo_or_icon item.live_logo "fa-cube" item.display_name %}{% else %}{% logo_or_icon item.live_logo "fa-database" item.display_name %}{% endif %}
         </div>
         <div>
           <div class="catalog-card-name">{{ item.display_name }}</div>

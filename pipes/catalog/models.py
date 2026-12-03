@@ -118,6 +118,11 @@ class CatalogItem(models.Model):
     def has_pending(self):
         return self.pending_metadata is not None
 
+    @property
+    def live_logo(self):
+        """The logo viewers see: this copy's logo, but only while a live copy exists."""
+        return self.logo if self.has_live and self.logo else None
+
     # `status` is the curation state of the copy under review: the pending copy
     # when there is one, else the live copy (always Version Curated). The two
     # properties below split it for display (ADR 0029 §2).

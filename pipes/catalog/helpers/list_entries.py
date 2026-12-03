@@ -42,9 +42,12 @@ def _logged_in_entries(user, kind):
         set(entity_ids) if user.is_superuser else bound_entity_ids(user, entity_ids)
     )
     live_by_entity = {}
+    logo_by_entity = {}
     for it in live_items(user, kind).filter(entity_id__in=entity_ids).select_related('catalog') \
             .order_by('catalog__name', 'pk'):
-        live_by_entity.setdefault(it.entity_id, it.live_metadata)
+        if it.entity_id not in live_by_entity:
+            live_by_entity[it.entity_id] = it.live_metadata
+            logo_by_entity[it.entity_id] = it.logo or None
 
     for entity in entities:
         chips = chips_by_entity.get(entity.pk, [])
@@ -60,6 +63,7 @@ def _logged_in_entries(user, kind):
         entity.meta = meta
         entity.display_name = meta.get('display_name') or meta.get('name') or entity.name
         entity.chips = chips
+        entity.logo = logo_by_entity.get(entity.pk)
         entity.approved_public = any(c['approved_public'] for c in chips)
     return entities
 

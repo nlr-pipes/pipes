@@ -1434,3 +1434,20 @@ input.manage-section-name:focus {
     color: #212529;
 }
 .catalog-item-metadata-subtitle { font-weight: 400; color: #495057; }
+
+/* Logo image inside an avatar / icon tile: fit the box without cropping. */
+.catalog-logo-img {
+    max-width: 100%;
+    max-height: 100%;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #fff;
+}
+.catalog-card-avatar:has(.catalog-logo-img),
+.catalog-list-panel-icon:has(.catalog-logo-img),
+.catalog-entry-avatar:has(.catalog-logo-img) {
+    background: #fff;
+    border: 1px solid #dee2e6;
+    overflow: hidden;
+}
