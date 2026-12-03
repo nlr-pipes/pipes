@@ -150,15 +150,22 @@ def prepare_logo(url):
         return LogoResult(url, error=exc.message)
 
 
-def _trimmed(metadata):
+def trimmed_logo_url(metadata):
+    """The metadata's `logo_url`, trimmed; '' when absent or not a string."""
     value = (metadata or {}).get("logo_url")
     return value.strip() if isinstance(value, str) else ""
 
 
+def master_logo_url(entity):
+    """The trimmed `logo_url` of a master's current version ('' without one)."""
+    version = entity.current_version
+    return trimmed_logo_url(version.metadata if version else None)
+
+
 def prepare_logo_if_changed(old_metadata, new_metadata):
-    if _trimmed(old_metadata) == _trimmed(new_metadata):
+    if trimmed_logo_url(old_metadata) == trimmed_logo_url(new_metadata):
         return None
-    return prepare_logo(_trimmed(new_metadata))
+    return prepare_logo(trimmed_logo_url(new_metadata))
 
 
 def logo_storage():
