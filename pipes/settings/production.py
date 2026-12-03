@@ -16,6 +16,15 @@ STATIC_ROOT = "/static"
 AWS_STORAGE_BUCKET_NAME = os.environ.get("AWS_STORAGE_BUCKET_NAME")
 AWS_S3_FILE_OVERWRITE = False
 STORAGES["default"]["BACKEND"] = "storages.backends.s3boto3.S3Boto3Storage"
+# Catalog logos: unsigned, non-expiring URLs (public-read policy on the prefix).
+STORAGES["catalog_logos"] = {
+    "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
+    "OPTIONS": {
+        "location": "catalog-logos",
+        "querystring_auth": False,
+        "file_overwrite": False,
+    },
+}
 
 # Email
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL")

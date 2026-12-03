@@ -1,0 +1,170 @@
+"""Download, validate and store catalog logos (ADR 0040)."""
+
+import http.client
+import io
+import ipaddress
+import socket
+import uuid
+from dataclasses import dataclass
+from urllib.parse import urljoin, urlsplit
+
+from django.core.files.base import ContentFile
+from django.core.files.storage import storages
+from django.db import transaction
+
+from PIL import Image
+
+MAX_LOGO_BYTES = 2 * 1024 * 1024
+MAX_LOGO_PIXELS = 16_000_000
+MAX_REDIRECTS = 3
+FETCH_TIMEOUT = 5
+_CHUNK = 64 * 1024
+
+_FORMATS = {"PNG": "png", "JPEG": "jpg", "WEBP": "webp", "GIF": "gif"}
+
+
+class LogoError(Exception):
+    def __init__(self, message):
+        super().__init__(message)
+        self.message = message
+
+
+def validate_logo_bytes(data):
+    """Verify the bytes are a PNG/JPEG/WebP/GIF within the pixel cap; return a re-encoded file."""
+    try:
+        probe = Image.open(io.BytesIO(data))
+        fmt = probe.format
+        if fmt not in _FORMATS:
+            raise LogoError("The logo must be a PNG, JPEG, WebP or GIF image.")
+        width, height = probe.size
+        if width * height > MAX_LOGO_PIXELS:
+            raise LogoError("The logo image is too large in pixels.")
+        probe.verify()
+        img = Image.open(io.BytesIO(data))
+        img.load()
+    except LogoError:
+        raise
+    except Exception:
+        raise LogoError("The logo is not a valid image.")
+    out = io.BytesIO()
+    try:
+        if fmt == "JPEG":
+            img.convert("RGB").save(out, "JPEG")
+        else:
+            img.save(out, fmt)
+    except Exception:
+        raise LogoError("The logo could not be processed.")
+    return ContentFile(out.getvalue(), name=f"logo.{_FORMATS[fmt]}")
+
+
+def is_public_address(ip):
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return addr.is_global and not addr.is_multicast
+
+
+def _check_host(host, port):
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError:
+        raise LogoError("The logo address could not be resolved.")
+    if not infos:
+        raise LogoError("The logo address could not be resolved.")
+    for info in infos:
+        if not is_public_address(info[4][0]):
+            raise LogoError("The logo address is not a public address.")
+
+
+def _http_get(url):
+    """The only network call. Checks scheme and address on every hop."""
+    for _ in range(MAX_REDIRECTS + 1):
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise LogoError("The logo URL must start with http:// or https://.")
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+        _check_host(parts.hostname, port)
+        cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+        conn = cls(parts.hostname, port, timeout=FETCH_TIMEOUT)
+        try:
+            path = parts.path or "/"
+            if parts.query:
+                path += "?" + parts.query
+            conn.request("GET", path, headers={"User-Agent": "PIPES-logo-fetch", "Accept": "image/*"})
+            resp = conn.getresponse()
+            if resp.status in (301, 302, 303, 307, 308):
+                location = resp.getheader("Location")
+                if not location:
+                    raise LogoError("The logo address redirected without a target.")
+                url = urljoin(url, location)
+                continue
+            if resp.status != 200:
+                raise LogoError("The logo could not be downloaded.")
+            buf = bytearray()
+            while True:
+                chunk = resp.read(_CHUNK)
+                if not chunk:
+                    break
+                buf.extend(chunk)
+                if len(buf) > MAX_LOGO_BYTES:
+                    raise LogoError("The logo file is larger than 2 MB.")
+            return bytes(buf)
+        except LogoError:
+            raise
+        except (OSError, http.client.HTTPException):
+            raise LogoError("The logo could not be downloaded.")
+        finally:
+            conn.close()
+    raise LogoError("The logo address redirected too many times.")
+
+
+def fetch_logo(url):
+    data = _http_get(url)
+    if len(data) > MAX_LOGO_BYTES:
+        raise LogoError("The logo file is larger than 2 MB.")
+    return validate_logo_bytes(data)
+
+
+@dataclass
+class LogoResult:
+    url: str
+    file: ContentFile | None = None
+    error: str | None = None
+
+
+def prepare_logo(url):
+    url = (url or "").strip()
+    if not url:
+        return LogoResult("")
+    try:
+        return LogoResult(url, file=fetch_logo(url))
+    except LogoError as exc:
+        return LogoResult(url, error=exc.message)
+
+
+def _trimmed(metadata):
+    value = (metadata or {}).get("logo_url")
+    return value.strip() if isinstance(value, str) else ""
+
+
+def prepare_logo_if_changed(old_metadata, new_metadata):
+    if _trimmed(old_metadata) == _trimmed(new_metadata):
+        return None
+    return prepare_logo(_trimmed(new_metadata))
+
+
+def logo_storage():
+    return storages["catalog_logos"]
+
+
+def logo_upload_to(instance, filename):
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "png"
+    pk = instance.pk if getattr(instance, "pk", None) else "new"
+    return f"{instance._meta.model_name}/{pk}/{uuid.uuid4().hex}.{ext}"
+
+
+def delete_stored(name):
+    if not name:
+        return
+    transaction.on_commit(lambda: logo_storage().delete(name))

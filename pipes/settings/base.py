@@ -205,6 +205,9 @@ STORAGES = {
     "staticfiles": {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
     },
+    "catalog_logos": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
 }
 
 # Django sets a maximum of 1000 fields per form by default, but particularly complex page models
