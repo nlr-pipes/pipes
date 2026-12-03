@@ -2,10 +2,10 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from pipes.family.common.schemas import Author, SourceCode, TemporalInfo, SpatialInfo
+from pipes.family.common.schemas import Author, SourceCode, TemporalInfo, SpatialInfo, LogoMixin
 
 
-class CatalogDatasetSchema(BaseModel):
+class CatalogDatasetSchema(LogoMixin):
     """Schema for a standalone catalog dataset entry."""
 
     name: str = Field(
