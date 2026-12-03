@@ -121,6 +121,28 @@ class FetchTests(SimpleTestCase):
         self.assertLessEqual(sum(reads), logo.MAX_LOGO_BYTES + 65536)
 
 
+class MalformedUrlTests(SimpleTestCase):
+    URLS = [
+        "http://x.com:abc/",
+        "http://x.com:99999/",
+        "http://" + "a" * 64 + ".com/",
+        "http://a..b/",
+        "http://[::1/",
+    ]
+
+    def test_fetch_logo_raises_logo_error(self):
+        for u in self.URLS:
+            with self.subTest(u=u), self.assertRaises(LogoError):
+                logo.fetch_logo(u)
+
+    def test_prepare_logo_captures_error(self):
+        for u in self.URLS:
+            with self.subTest(u=u):
+                r = prepare_logo(u)
+                self.assertTrue(r.error)
+                self.assertIsNone(r.file)
+
+
 class PrepareTests(SimpleTestCase):
     def test_prepare_logo_blank_is_cleared(self):
         self.assertEqual(prepare_logo(""), LogoResult("", None, None))

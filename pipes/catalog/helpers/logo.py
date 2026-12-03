@@ -68,6 +68,8 @@ def is_public_address(ip):
 def _check_host(host, port):
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except ValueError:
+        raise LogoError("The logo URL is not valid.")
     except OSError:
         raise LogoError("The logo address could not be resolved.")
     if not infos:
@@ -80,10 +82,15 @@ def _check_host(host, port):
 def _http_get(url):
     """The only network call. Checks scheme and address on every hop."""
     for _ in range(MAX_REDIRECTS + 1):
-        parts = urlsplit(url)
-        if parts.scheme not in ("http", "https") or not parts.hostname:
+        try:
+            parts = urlsplit(url)
+            hostname = parts.hostname
+            port = parts.port
+        except ValueError:
+            raise LogoError("The logo URL is not valid.")
+        if parts.scheme not in ("http", "https") or not hostname:
             raise LogoError("The logo URL must start with http:// or https://.")
-        port = parts.port or (443 if parts.scheme == "https" else 80)
+        port = port or (443 if parts.scheme == "https" else 80)
         _check_host(parts.hostname, port)
         cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
         conn = cls(parts.hostname, port, timeout=FETCH_TIMEOUT)
