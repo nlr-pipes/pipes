@@ -54,7 +54,7 @@ item logo images. Locally it is `FileSystemStorage`. In production it is `S3Boto
 `location="catalog-logos"`, `querystring_auth=False` and `file_overwrite=False`, so its URLs are
 unsigned and never expire (an uploaded item logo's URL is stored in metadata). The
 `catalog-logos/` prefix of the bucket therefore needs a public-read bucket policy; the rest of
-the bucket stays private. No new environment variable.
+the bucket stays private. The logos need no environment variable of their own.
 
 **Package:** `django-storages[s3]` is already declared in `requirements/base.txt`.
 

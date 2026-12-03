@@ -470,10 +470,10 @@ review. The chips mark such an update with "Update pending".
 ### 11. REST API (ADR 0019)
 
 The same five read-only URLs. Each item in a response is one `CatalogItem` (a catalog copy):
-- New `catalog` field.
+- A `catalog` field.
 - `metadata` is always the live copy, or `null` for a status-only row.
 - `status` is `curation_required | in_curation | version_curated`.
-- New `approved_public` and `has_pending_update` fields, and `logo` (the absolute URL of the hosted live logo, or `null`; `pending_logo` is never returned).
+- `approved_public` and `has_pending_update` fields, and `logo` (the absolute URL of the hosted live logo, or `null`; `pending_logo` is never returned).
 - `note` (history, which includes curator names and comments) is returned only to a caller who
   passes `can_see_pending` for that item (§6); it is `null` for everyone else, including
   anonymous callers, plain bound Viewers and logged-in viewers of a public catalog.

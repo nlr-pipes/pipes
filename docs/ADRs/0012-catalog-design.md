@@ -61,7 +61,7 @@ On creation, the creating user receives an `Admin` `UserResourceBinding` on the 
 
 `Catalog.logo` and `CatalogGroup.logo` are optional images set by a catalog Admin through
 `CatalogLogoView` (`POST /catalogs/<pk>/logo/`); they are not curated (ADR 0040). `CatalogItem`
-adds `logo` and `pending_logo`.
+has `logo` and `pending_logo`.
 
 #### `CatalogGroup`
 

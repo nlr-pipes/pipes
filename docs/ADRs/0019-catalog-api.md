@@ -72,7 +72,7 @@ Each item is one per-catalog `CatalogItem` copy (ADR 0029). The same entity in t
   "approved_public": false,
   "has_pending_update": true,
   "created_at": "2026-01-15T10:30:00Z",
-  "logo": "https://pipes.example.org/media/model/42/abc123.png"
+  "logo": "https://<bucket>.s3.amazonaws.com/catalog-logos/catalogitem/42/<hex>.png"
 }
 ```
 `logo` is the absolute URL of the logo image PIPES hosts for the live copy, or `null` (no live copy or no logo); the pending logo is never returned. It is not the metadata `logo_url`, which is the remote source URL (ADR 0040).

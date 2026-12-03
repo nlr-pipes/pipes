@@ -20,9 +20,12 @@ Static files (CSS, JavaScript) are **not** stored here. The reverse proxy serves
 ## Set up an S3 bucket
 
 1. Create a bucket, e.g. `example-pipes-media`, in the region closest to your app hosts.
-2. Keep **Block Public Access** on for the bucket as a whole. PIPES serves files through
-   time-limited signed URLs, except catalog logos: they live under the `catalog-logos/` prefix
-   and use unsigned, non-expiring URLs, so that one prefix needs public read (see below).
+2. Set **Block Public Access** for this bucket (and for the account, if it is set there): turn
+   **off** `BlockPublicPolicy` and `RestrictPublicBuckets`, keep `BlockPublicAcls` and
+   `IgnorePublicAcls` **on**. These settings apply to a whole bucket or account, never to a
+   prefix. PIPES serves files through time-limited signed URLs, except catalog logos: they live
+   under the `catalog-logos/` prefix and use unsigned, non-expiring URLs, so a bucket policy
+   grants public read on that prefix only (see below) and everything else stays private.
 3. Turn on **versioning**, so that deleted or overwritten files can be recovered.
 4. Optionally turn on default encryption (SSE-S3 or SSE-KMS) and lifecycle rules for old
    versions.
@@ -54,9 +57,12 @@ AWS):
 ### Public read for catalog logos
 
 Catalog, group and item logo images are stored under the `catalog-logos/` prefix and linked
-without a signature, so anonymous visitors of a public catalog can load them. Allow public read
-on that prefix only (and, if Block Public Access is on, relax only the bucket-policy setting for
-it):
+without a signature, so anonymous visitors of a public catalog can load them. Block Public
+Access settings apply to the whole bucket (and the account), not to a prefix: on this bucket, and
+on the account if it is set there, turn off `BlockPublicPolicy` and `RestrictPublicBuckets` (with
+`RestrictPublicBuckets` on, anonymous reads are refused even with the policy below), and keep
+`BlockPublicAcls` and `IgnorePublicAcls` on. Then add this bucket policy, which allows only
+`s3:GetObject` and only on the `catalog-logos/` prefix:
 
 ```json
 {
@@ -72,7 +78,8 @@ it):
 }
 ```
 
-Everything else in the bucket stays private. There is no extra environment variable.
+The policy is scoped to `catalog-logos/*`, so everything else in the bucket stays private. There
+is no extra environment variable.
 
 ---
 

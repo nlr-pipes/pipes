@@ -1,4 +1,4 @@
-"""CatalogLogoView: catalog and group logo upload, URL, remove (ADR 0040 §3)."""
+"""CatalogLogoView: catalog and group logo upload, URL, remove (ADR 0040 §5)."""
 import io
 import tempfile
 from unittest import mock

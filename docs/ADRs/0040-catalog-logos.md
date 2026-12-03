@@ -23,8 +23,8 @@ Two properties of the existing design shape the answer:
   a Curator curates (ADR 0029 §2), and a public copy is reviewed content (ADR 0023). A logo on a
   public item is therefore content that goes through curation, like the rest of the item.
 
-The storage layer is `FileSystemStorage` locally and S3 in production (ADR 0014). No model has
-an image field and Pillow is not a dependency.
+The storage layer is `FileSystemStorage` locally and S3 in production (ADR 0014). The logos are
+`ImageField`s on the catalog models (§1), and Pillow reads and re-encodes the images (§3).
 
 ---
 
@@ -45,13 +45,14 @@ pages and the API read `live_logo`, never `logo` directly.
 An `ImageField` stores a file path in the database. The files live in the `catalog_logos` storage
 alias (`STORAGES["catalog_logos"]`: `FileSystemStorage` locally, S3 under the `catalog-logos/`
 prefix in production, ADR 0014). Nothing is stored as binary in the database. Upload paths are
-`<kind>/<pk>/<random>.<ext>` inside that storage (`logo_upload_to`). The migration is additive and nullable, so deployed
+`<model>/<pk>/<random>.<ext>` inside that storage (`logo_upload_to`), where `<model>` is the
+lower-case model name (`catalog`, `cataloggroup`, `catalogitem`). The migration is additive and nullable, so deployed
 rows are untouched (no logo until one is set).
 
 ### 2. The `logo_url` metadata field
 
 Every catalog schema of every family (default `catalog_model` / `catalog_dataset`; GSC
-`catalog_tool` / `catalog_dataset`) gets an optional `logo_url: Optional[str]` holding an `http` or
+`catalog_tool` / `catalog_dataset`) has an optional `logo_url: Optional[str]` holding an `http` or
 `https` URL (length-limited, validated in the schema). It is the field a config author fills in
 and a master editor changes. It is ordinary metadata: it appears in the schema-driven master edit
 form as a text box, in the master and item detail pages, in `metadata_changes` (Changes tab) and in
@@ -69,7 +70,9 @@ module holds `validate_logo_bytes` (upload and download share the checks and the
 `LogoResult` holding either the finished file or the failure reason), `logo_storage`,
 `logo_upload_to` and `delete_stored`.
 
-- Only `http`/`https`. Timeout of a few seconds, a response size cap (2 MB), at most 3 redirects.
+- Only `http`/`https`. A per-operation socket timeout of 5 seconds and a total deadline of 15
+  seconds per hop (`FETCH_DEADLINE`: a timer shuts the connection's socket down when it passes,
+  "The logo download took too long."), a response size cap (2 MB), at most 3 redirects.
 - Every hop's resolved address must be public: loopback, private, link-local and metadata-service
   addresses are refused (SSRF guard), re-checked after each redirect.
 - Accepted types: PNG, JPEG, WebP, GIF, verified by opening the bytes with Pillow, never by the
@@ -77,7 +80,7 @@ module holds `validate_logo_bytes` (upload and download share the checks and the
   our origin). Pixel-size cap to refuse decompression bombs.
 - The image is re-encoded by Pillow before saving, which drops embedded payloads and metadata.
 
-`Pillow` is added to `requirements/base.txt`.
+`Pillow` is in `requirements/base.txt`.
 
 ### 4. Where a download happens
 
@@ -85,7 +88,7 @@ The server downloads a URL only in a request by a signed-in user acting on an it
 at ingestion and never while rendering a page. The download runs in the view
 (`prepare_logo` / `prepare_logo_if_changed`), before the lifecycle call takes its
 `select_for_update` row lock, and the lifecycle function receives the finished `LogoResult` through
-its `logo=` argument. A lifecycle function never performs network I/O.
+its `logo=` argument. A lifecycle function never downloads a remote URL.
 
 | Action | Effect on logos |
 |--------|-----------------|
@@ -122,16 +125,16 @@ item then shows the default icon.
 
 A logo is part of the metadata that `pre_approval_unchanged` compares, so a changed or uploaded
 logo during curation means the submitter's public pre-approval no longer applies (ADR 0039). Approving
-public still requires the Publication Disclaimers (ADR 0023), which now cover the logo image.
+public still requires the Publication Disclaimers (ADR 0023), which cover the logo image.
 
 ### 7. Display precedence
 
 | Surface | Shows |
 |---------|-------|
 | Item page | The item's logo; else its group's logo; else the default kind icon. |
-| Item listings (Browse cards, Manage cards, inventory lists, examples) | The item's logo; else the default kind icon. No group fallback. |
-| Catalog (list cards, Manage header, Browse header, sidebar entries) | The catalog's logo; else the default catalog icon. |
-| Group (Manage and Browse group headers) | The group's logo; else none (the group has no default icon today). |
+| Item listings (Browse cards, Manage cards, inventory lists) | The item's logo; else the default kind icon. No group fallback. |
+| Catalog (list cards, Manage header, Browse header) | The catalog's logo; else the default catalog icon. |
+| Group (Manage and Browse group headers) | The group's logo; else none (the group has no default icon). |
 
 A viewer sees the live `logo` only. `pending_logo` is shown only on the pending tab to viewers who
 can see pending content (`can_see_pending`). A status-only row (no live copy) shows the default icon.
@@ -148,7 +151,7 @@ bucket needs a public-read policy; the rest of the bucket stays private (ADR 001
 
 ### 8. API
 
-Catalog list, catalog detail, item list and item detail serializers add `logo`: the absolute URL
+Catalog list, catalog detail, item list and item detail serializers carry `logo`: the absolute URL
 of the image PIPES hosts (the catalog's logo, or the item's `live_logo`) or `null`. `pending_logo`
 is never returned. The group endpoint is disabled and carries no logo. The metadata `logo_url`
 (inside `metadata`) is the remote source URL and is a different thing from `logo`.
@@ -186,15 +189,15 @@ catalog items show an optional `logo_url`.
 
 ## Consequences
 
-- One new dependency (Pillow) and one new helper (`fetch_logo`) with its own SSRF and size tests.
+- A Pillow dependency and the `fetch_logo` helper, with its own SSRF, size and deadline tests.
 - Two nullable files per item and one per catalog and group. Replacing, withdrawing, discarding
   and deleting must delete the unused file, or storage accumulates orphans.
 - A logo change on a master reaches a catalog only through the existing master-changed notice, pull-in
   and curation.
 - On deploy, no existing page changes until someone sets a logo.
 - The `catalog-logos/` prefix of the production bucket is publicly readable and its URLs never
-  expire. No new environment variable is needed.
+  expire. The logos need no environment variable of their own.
 - A stored file written inside a transaction that later rolls back stays orphaned.
 - DNS rebinding between the address check and the connect is accepted as a residual risk.
-- Downloads run in the request, one after another, with a per-socket timeout and no overall
-  deadline, so adding many masters whose logo URLs are slow can be slow.
+- Downloads run in the request, one after another, so adding many masters whose logo URLs are
+  slow can take up to the deadline for each of them.

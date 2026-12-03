@@ -15,7 +15,7 @@ from pipes.catalog.models import Catalog, CatalogGroup
 
 class CatalogLogoView(LoginRequiredMixin, View):
     """Catalog Admin sets, replaces or removes the logo of the catalog or of one
-    of its groups (ADR 0040 §3). `target` is `catalog` or `group:<pk>`.
+    of its groups (ADR 0040 §5). `target` is `catalog` or `group:<pk>`.
     Precedence: `remove`, then an uploaded `logo_file`, then `logo_url`. The
     image is downloaded and validated before anything is written; a refused
     logo leaves the current one in place."""

@@ -88,7 +88,7 @@ class CatalogItemActionView(LoginRequiredMixin, View):
         action = request.POST.get('action', '')
         try:
             # Downloads and upload checks run here, before _apply takes the row lock,
-            # so no network I/O ever happens while the row is locked (ADR 0040 §4).
+            # so no remote URL is ever downloaded while the row is locked (ADR 0040 §4).
             logo = self._prefetch_logo(request, item, action)
             result, logo = self._apply(request, item, action, logo)
         except _FormError as exc:
