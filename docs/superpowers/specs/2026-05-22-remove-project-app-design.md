@@ -69,9 +69,9 @@ entity kind the family produces, with an optional `attrs` list for metadata sub-
 
 ```json
 {
-  "family": "ifact",
-  "display_name": "IFACT",
-  "python_path": "pipes.registry.ifact.validators.IfactValidator",
+  "family": "gsc",
+  "display_name": "GSC",
+  "python_path": "pipes.registry.gsc.validators.GscValidator",
   "is_builtin": false,
   "version": "0.1.0",
   "entities": [
@@ -359,7 +359,7 @@ Once all callers are updated:
 | `pipes/domain/migrations/0007_entity_is_active_is_public.py` | Create |
 | `pipes/domain/admin.py` | Modify — add `is_active`, `is_public` to EntityAdmin |
 | `pipes/registry/default/registry.json` | Modify — add `entities` array |
-| `pipes/registry/ifact/registry.json` | Modify — add `entities` array |
+| `pipes/registry/gsc/registry.json` | Modify — add `entities` array |
 | `pipes/registry/models.py` | Modify — add `entities = JSONField(default=list)` to `ValidatorEntry` |
 | `pipes/registry/migrations/...` | Create — add `entities` field |
 | `pipes/registry/management/commands/sync_validators.py` | Modify — write `entities` from JSON |

@@ -171,7 +171,7 @@ class DefaultUpdatePolicy:
 `get_update_policy_class('default')` returns `DefaultUpdatePolicy`. Adding a new kind
 requires only a new policy file and one entry in `KIND_POLICY_MAP`. Adding a new family
 requires a new `<Family>UpdatePolicy` orchestrator registered in `pipes/family/utils.py`. A family without its own
-`policies` module (IFAC) uses `DefaultUpdatePolicy`, because it inherits the Default family's kinds and validators;
+`policies` module (GSC) uses `DefaultUpdatePolicy`, because it inherits the Default family's kinds and validators;
 an import error other than a missing `policies` module raises.
 
 ---

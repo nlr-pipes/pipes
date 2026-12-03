@@ -76,7 +76,7 @@ git commit -m "feat(domain): add is_active and is_public fields to Entity"
 - Modify: `pipes/registry/models.py`
 - Create: `pipes/registry/migrations/0001_initial.py`
 - Modify: `pipes/registry/default/registry.json`
-- Modify: `pipes/registry/ifact/registry.json`
+- Modify: `pipes/registry/gsc/registry.json`
 - Create: `pipes/registry/management/__init__.py`
 - Create: `pipes/registry/management/commands/__init__.py`
 - Create: `pipes/registry/management/commands/sync_validators.py`
@@ -109,9 +109,9 @@ class SyncValidatorsTest(TestCase):
         kinds = [e['kind'] for e in entry.entities]
         self.assertIn('project', kinds)
 
-    def test_sync_creates_ifact_entry(self):
+    def test_sync_creates_gsc_entry(self):
         call_command('sync_validators')
-        entry = ValidatorEntry.objects.filter(family='ifact').first()
+        entry = ValidatorEntry.objects.filter(family='gsc').first()
         self.assertIsNotNone(entry)
         self.assertFalse(entry.is_builtin)
         kinds = [e['kind'] for e in entry.entities]
@@ -232,15 +232,15 @@ Write `pipes/registry/default/registry.json`:
 }
 ```
 
-- [ ] **Step 8: Write `registry.json` for `ifact` family**
+- [ ] **Step 8: Write `registry.json` for `gsc` family**
 
-Write `pipes/registry/ifact/registry.json`:
+Write `pipes/registry/gsc/registry.json`:
 
 ```json
 {
-  "family": "ifact",
-  "display_name": "IFACT",
-  "python_path": "pipes.registry.ifact.validators.IfactValidator",
+  "family": "gsc",
+  "display_name": "GSC",
+  "python_path": "pipes.registry.gsc.validators.GscValidator",
   "is_builtin": false,
   "version": "0.1.0",
   "entities": [
@@ -311,7 +311,7 @@ Expected: all 3 tests pass.
 ```bash
 git add pipes/registry/models.py pipes/registry/migrations/ pipes/registry/admin.py \
         pipes/registry/management/ pipes/registry/tests/ \
-        pipes/registry/default/registry.json pipes/registry/ifact/registry.json \
+        pipes/registry/default/registry.json pipes/registry/gsc/registry.json \
         pipes/settings/base.py
 git commit -m "feat(registry): add ValidatorEntry model, registry.json files, sync_validators command"
 ```

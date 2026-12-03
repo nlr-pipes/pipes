@@ -14,7 +14,7 @@ This table is an index, not a summary — read the linked ADR for details before
 | 0008 | `docs/ADRs/0008-validator-design.md` | Validator design — `DefaultValidator` orchestrator + per-kind sub-validators, two-layer (Pydantic + domain rule) validation |
 | 0009 | `docs/ADRs/0009-pipeline-viewer.md` | Pipeline viewer — canonical `DiagramRecord` per project/project_run, elkjs layout, per-kind ReactFlow nodes |
 | 0010 | `docs/ADRs/0010-project-run-viewer.md` | Project run viewer — `ModelHandoff`/`ModelTopology` schemas, handoff edges, shared `src/common/` viewer components |
-| 0011 | `docs/ADRs/0011-family-context.md` | Session-backed active family + `active_family_context` processor driving family-aware UI labels app-wide; My Catalog opens on IFAC, My Project on Default |
+| 0011 | `docs/ADRs/0011-family-context.md` | Session-backed active family + `active_family_context` processor driving family-aware UI labels app-wide; My Catalog opens on GSC, My Project on Default |
 | 0012 | `docs/ADRs/0012-catalog-design.md` | Catalog design — `Catalog`/`CatalogGroup`/`CatalogItem`, visibility (public/private), RBAC targets |
 | 0013 | `docs/ADRs/0013-docs-design.md` | Docs system — Wagtail page types, schema auto-discovery, `ViewSideDocBinding` |
 | 0014 | `docs/ADRs/0014-s3-media-storage.md` | S3 media storage in production; local dev keeps `FileSystemStorage` |
@@ -31,7 +31,7 @@ This table is an index, not a summary — read the linked ADR for details before
 | 0025 | `docs/ADRs/0025-anonymous-public-catalog-access.md` | Anonymous visitors can browse public catalogs and view live, approved-for-public items |
 | 0026 | `docs/ADRs/0026-catalog-config-inventory-merge.md` | Catalog model/dataset list pages combine Configs-in-Flight + Inventory sections; `catalog_config_record_*` list route replaced by per-kind config create/update/delete routes; idempotent resubmit |
 | 0027 | `docs/ADRs/0027-access-invitation.md` | `AccessInvitation` model — invite a user by email to an `AccessGroup` (or, superuser-only, with no group) before they have a PIPES account; resolves into `GroupMembership`(s) on registration across both auth backends |
-| 0028 | `docs/ADRs/0028-catalog-examples-browser.md` | Catalog Examples Browser — schema-marker-driven generic collection views, starting with IFAC example datasets |
+| 0028 | `docs/ADRs/0028-catalog-examples-browser.md` | Catalog Examples Browser — schema-marker-driven generic collection views, starting with GSC example datasets |
 | 0029 | `docs/ADRs/0029-catalog-item-versioning-and-curation-workflow.md` | Per-catalog `CatalogItem` with live/pending metadata copies of an in-place-edited master; status stored on the item; lifecycle Version Initialized → Curation Required → In Curation → Version Curated (+ Approved Public); one edit page per object; visible stepper/overview; data-preserving migration |
 | 0030 | `docs/ADRs/0030-project-update-all.md` | Entity update for project, project run, model, model run, dataset, task — shared `entity_update` module (validate/impact-plan/apply) behind both the pipeline panel APIs and per-kind schema-driven update forms; rolled out one kind at a time starting with project; Editor level 3; project code independent of catalog |
 | 0031 | `docs/ADRs/0031-pipeline-panel-embedded-update.md` | Pipeline node panel — structured view from the update form's field tree (`GET /api/entity/<pk>/fields/`) and an embedded update drawer (iframe `?embed=1`, same-origin framing and postMessage contract); `_`-prefixed metadata keys never persisted |

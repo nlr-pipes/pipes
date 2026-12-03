@@ -15,10 +15,10 @@ class GetUpdatePolicyClassTest(TestCase):
 
     def test_family_without_policies_module_falls_back_to_default_policy(self):
         Family.objects.create(
-            name='ifac', display_name='IFAC',
-            validator='pipes.family.contrib.ifac.validators.IfacValidator',
+            name='gsc', display_name='GSC',
+            validator='pipes.family.contrib.gsc.validators.GscValidator',
         )
-        self.assertIs(get_update_policy_class('ifac'), DefaultUpdatePolicy)
+        self.assertIs(get_update_policy_class('gsc'), DefaultUpdatePolicy)
 
     def test_family_without_validator_returns_none(self):
         Family.objects.create(name='bare', display_name='Bare', validator='')

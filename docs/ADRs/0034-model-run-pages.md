@@ -18,7 +18,7 @@ relationship of its own to a project run: the model that performs it is the only
 and `image`), `config` (dict) and `env_deps` (dict). The schema has no `datasets` field: the datasets of a run are its
 `produced` relationships. `ModelRunValidator` (`pipes/family/contrib/default/validators/ModelRunValidator.py`) validates
 the schema only. `ModelRunUpdatePolicy` is registered for `model_run` in `KIND_POLICY_MAP` and adds no rule beyond the
-base policy; the model run's rows come from the field rules of ADR 0038. The IFAC family inherits Default's schema, validator and policy.
+base policy; the model run's rows come from the field rules of ADR 0038. The GSC family inherits Default's schema, validator and policy.
 
 The model run detail page (`project_model_run_detail`, `ProjectModelRunDetailView`) shows the run's metadata, lists its
 datasets and confirms Delete in a centered Bootstrap modal. The delete view (`project_model_run_delete`) cascades through
@@ -152,7 +152,7 @@ No migration. Model run metadata stays JSON on the current `EntityVersion`, and 
 - A model run edit never changes a relationship, so a dataset link survives a rename of the run.
 - A model run with no `performs` edge in the project cannot be edited from the update page or opened from its detail page.
 - Model runs cannot be created in the UI.
-- A model run under IFAC uses the same schema, validator, policy and pages.
+- A model run under GSC uses the same schema, validator, policy and pages.
 
 ---
 

@@ -1,7 +1,7 @@
-# Single catalog dataset entry — IFAC family (ifac CatalogDatasetSchema)
+# Single catalog dataset entry — GSC family (gsc CatalogDatasetSchema)
 # Standalone — no project context required
-# Use with the IFAC active family selected; location uses system_type/storage_path
-# (IFAC DatasetLocation shape), not the default family's system/path shape.
+# Use with the GSC active family selected; location uses system_type/storage_path
+# (GSC DatasetLocation shape), not the default family's system/path shape.
 
 [[catalog_datasets]]
 name = "wecc_capacity_portfolio_2030"

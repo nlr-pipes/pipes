@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add a page, scoped to one `Catalog`, that lists every example dataset nested inside visible IFAC `catalog_model` items' `inputs`/`outputs` → `general_data_description` → `examples`, with search and filters — built on a reusable, schema-marker-driven mechanism so a future view over a different nested block (any family) doesn't require touching the generic machinery.
+**Goal:** Add a page, scoped to one `Catalog`, that lists every example dataset nested inside visible GSC `catalog_model` items' `inputs`/`outputs` → `general_data_description` → `examples`, with search and filters — built on a reusable, schema-marker-driven mechanism so a future view over a different nested block (any family) doesn't require touching the generic machinery.
 
-**Architecture:** A `json_schema_extra` marker on the one IFAC schema field that holds the collection (`GeneralDataDescription.examples`) is read by a new, family-agnostic walker (`schema_collections.py`) that recurses through a `CatalogItem`'s raw `EntityVersion.metadata` dict, guided purely by the schema class's own field declarations (never re-validating the stored data). Each family registers its own small extractor function — keyed by view name, on its validator class, resolved the same way `CATALOG_KIND_VALIDATORS` already is — that turns a matched collection item plus its ancestor chain into a display row. `CatalogExamplesView` calls the walker once per visible `catalog_model` item in the catalog and renders the flattened, filtered result.
+**Architecture:** A `json_schema_extra` marker on the one GSC schema field that holds the collection (`GeneralDataDescription.examples`) is read by a new, family-agnostic walker (`schema_collections.py`) that recurses through a `CatalogItem`'s raw `EntityVersion.metadata` dict, guided purely by the schema class's own field declarations (never re-validating the stored data). Each family registers its own small extractor function — keyed by view name, on its validator class, resolved the same way `CATALOG_KIND_VALIDATORS` already is — that turns a matched collection item plus its ancestor chain into a display row. `CatalogExamplesView` calls the walker once per visible `catalog_model` item in the catalog and renders the flattened, filtered result.
 
 **Tech Stack:** Django views/templates, Pydantic v2 schemas, Django TestCase.
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - No new DB model, migration, or sync job — extraction happens live on each request (design "Approaches").
-- The walker and the view must never hardcode IFAC field names (`general_data_description`, `examples`, `category`, `provider`, `private`, `NDA`) — all of that lives only in `pipes/family/contrib/ifac/collection_views.py`.
+- The walker and the view must never hardcode GSC field names (`general_data_description`, `examples`, `category`, `provider`, `private`, `NDA`) — all of that lives only in `pipes/family/contrib/gsc/collection_views.py`.
 - Operate on the raw metadata `dict`, guided by the schema class's `model_fields` declarations — never re-validate stored metadata through Pydantic on read (same convention as `metadata_display.py`).
 - The page is anonymous-reachable; anonymous visitors see only examples belonging to `curated`-and-`approved_public` models in public catalogs (same rule as `CatalogBrowseView`/`CatalogModelListView`). `private`/`NDA` describe the described dataset, not a metadata-visibility restriction — no extra gating beyond the model's own public-approval state.
 - `require_binding_for_uncurated=True` on `get_visible_catalog_items` cannot be combined with `catalog=` — scope to the catalog by filtering the returned queryset afterward (`.filter(catalogs=catalog)`), exactly as `CatalogModelListView`'s existing Inventory section does catalog-agnostically.
@@ -32,10 +32,10 @@
 
 ## File Structure
 
-- `pipes/family/contrib/ifac/schemas/catalog_tool.py` — modify: add `ExampleDatasetSchema`, change `GeneralDataDescription.examples`'s item type and add the collection-view marker.
+- `pipes/family/contrib/gsc/schemas/catalog_tool.py` — modify: add `ExampleDatasetSchema`, change `GeneralDataDescription.examples`'s item type and add the collection-view marker.
 - `pipes/family/helpers/schema_collections.py` — create: generic, family-agnostic `walk_collection_view`.
-- `pipes/family/contrib/ifac/collection_views.py` — create: IFAC's `extract_catalog_data_example_row`, the only IFAC-specific code in the mechanism.
-- `pipes/family/contrib/ifac/validators/IfacValidator.py` — modify: register the extractor in `COLLECTION_VIEW_EXTRACTORS`.
+- `pipes/family/contrib/gsc/collection_views.py` — create: GSC's `extract_catalog_data_example_row`, the only GSC-specific code in the mechanism.
+- `pipes/family/contrib/gsc/validators/GscValidator.py` — modify: register the extractor in `COLLECTION_VIEW_EXTRACTORS`.
 - `pipes/family/utils.py` — modify: add `get_collection_view_extractor`.
 - `pipes/catalog/views/CatalogExamplesView.py` — create: the view.
 - `pipes/catalog/views/__init__.py`, `pipes/catalog/urls.py` — modify: wire up the new view.
@@ -60,7 +60,7 @@
 Follow the format of `docs/ADRs/0026-catalog-config-inventory-merge.md` (`# ADR 0028 — Catalog Examples Browser`, `**Date:** 2026-11-18`, `**Status:** Accepted`, `## Context`, `## Decision`, `## Consequences`). Cover, each as its own numbered `## Decision` subsection, drawn from the design doc's "Design" section 1–7:
 1. The `json_schema_extra={"pipes_collection_view": "<view_name>"}` marker convention and why it names a view rather than declaring context fields (design §1/Approaches).
 2. The generic walker (`schema_collections.py:walk_collection_view`) and its ancestor-frame contract.
-3. The per-family extractor-registration pattern (`COLLECTION_VIEW_EXTRACTORS` on each family's validator class, resolved via `family/utils.py:get_collection_view_extractor`), and that this is the *only* place IFAC-specific field names appear.
+3. The per-family extractor-registration pattern (`COLLECTION_VIEW_EXTRACTORS` on each family's validator class, resolved via `family/utils.py:get_collection_view_extractor`), and that this is the *only* place GSC-specific field names appear.
 4. `ExampleDatasetSchema` as a dedicated subclass (not adding fields to the shared `CatalogDatasetSchema`), and why.
 5. `CatalogExamplesView`'s visibility rule (Inventory-style binding visibility, scoped post-hoc to one catalog) and the `detail_viewable` guard.
 6. The anonymous-access rule and that `private`/`NDA` describe the dataset, not a metadata-access restriction.
@@ -68,11 +68,11 @@ Follow the format of `docs/ADRs/0026-catalog-config-inventory-merge.md` (`# ADR 
 
 - [ ] **Step 2: Add the ADR's row to `docs/claude/04-adrs-table.md`**
 
-One row: `| 0028 | `docs/ADRs/0028-catalog-examples-browser.md` | Catalog Examples Browser — schema-marker-driven generic collection views, starting with IFAC example datasets |`.
+One row: `| 0028 | `docs/ADRs/0028-catalog-examples-browser.md` | Catalog Examples Browser — schema-marker-driven generic collection views, starting with GSC example datasets |`.
 
 - [ ] **Step 3: Update the catalog section of `docs/claude/02-project-modules.md`**
 
-Add a short paragraph after the existing `catalog` app description (or as its own bullet) noting: `CatalogExamplesView` (`/catalogs/<pk>/examples/`, `catalog_examples`) lists example datasets nested in IFAC `catalog_model` items' `inputs`/`outputs` → `general_data_description` → `examples`, built on the generic `pipes/family/helpers/schema_collections.py` walker and per-family `COLLECTION_VIEW_EXTRACTORS`; reference ADR 0028.
+Add a short paragraph after the existing `catalog` app description (or as its own bullet) noting: `CatalogExamplesView` (`/catalogs/<pk>/examples/`, `catalog_examples`) lists example datasets nested in GSC `catalog_model` items' `inputs`/`outputs` → `general_data_description` → `examples`, built on the generic `pipes/family/helpers/schema_collections.py` walker and per-family `COLLECTION_VIEW_EXTRACTORS`; reference ADR 0028.
 
 - [ ] **Step 4: Commit**
 
@@ -83,30 +83,30 @@ git commit -m "docs: add ADR 0028 for the catalog examples browser"
 
 ---
 
-### Task 2: IFAC schema — `ExampleDatasetSchema` and the collection-view marker
+### Task 2: GSC schema — `ExampleDatasetSchema` and the collection-view marker
 
 **Files:**
-- Modify: `pipes/family/contrib/ifac/schemas/catalog_tool.py`
-- Test: `pipes/family/tests/test_ifac_example_dataset_schema.py`
+- Modify: `pipes/family/contrib/gsc/schemas/catalog_tool.py`
+- Test: `pipes/family/tests/test_gsc_example_dataset_schema.py`
 
 **Interfaces:**
-- Produces: `ExampleDatasetSchema` (in `pipes/family/contrib/ifac/schemas/catalog_tool.py`), a subclass of `CatalogDatasetSchema` adding `category: str | None`, `provider: str | None`, `private: bool | None`, `NDA: bool | None` (all `default=None`). `GeneralDataDescription.examples: list[ExampleDatasetSchema] | None`, with `json_schema_extra={"pipes_collection_view": "catalog_data_examples"}`. Later tasks read `GeneralDataDescription.model_fields['examples'].json_schema_extra` and validate full payloads through `CatalogToolValidator` (`pipes/family/contrib/ifac/validators/CatalogToolValidator.py`, unchanged — `SCHEMA_CLASS = ToolSchema`).
+- Produces: `ExampleDatasetSchema` (in `pipes/family/contrib/gsc/schemas/catalog_tool.py`), a subclass of `CatalogDatasetSchema` adding `category: str | None`, `provider: str | None`, `private: bool | None`, `NDA: bool | None` (all `default=None`). `GeneralDataDescription.examples: list[ExampleDatasetSchema] | None`, with `json_schema_extra={"pipes_collection_view": "catalog_data_examples"}`. Later tasks read `GeneralDataDescription.model_fields['examples'].json_schema_extra` and validate full payloads through `CatalogToolValidator` (`pipes/family/contrib/gsc/validators/CatalogToolValidator.py`, unchanged — `SCHEMA_CLASS = ToolSchema`).
 
 - [ ] **Step 1: Write the failing tests**
 
 ```python
-# pipes/family/tests/test_ifac_example_dataset_schema.py
+# pipes/family/tests/test_gsc_example_dataset_schema.py
 from django.test import TestCase
-from pipes.family.contrib.ifac.schemas.catalog_tool import GeneralDataDescription
-from pipes.family.contrib.ifac.validators.CatalogToolValidator import CatalogToolValidator
+from pipes.family.contrib.gsc.schemas.catalog_tool import GeneralDataDescription
+from pipes.family.contrib.gsc.validators.CatalogToolValidator import CatalogToolValidator
 
 
 def _valid_tool_payload(extra_input=None):
     """A minimal fully-valid ToolSchema payload — mirrors
-    example-data/catalog-models/reeds_single_catalog_model_ifac.toml's
+    example-data/catalog-models/reeds_single_catalog_model_gsc.toml's
     required-field shape (ToolMaturity's bools, authors, requirements)."""
     payload = {
-        'catalog_schema': 'ifac_catalog_model', 'schema_version': '1.0',
+        'catalog_schema': 'gsc_catalog_model', 'schema_version': '1.0',
         'name': 'test_tool', 'display_name': 'Test Tool', 'type': 'Capacity Expansion',
         'description': ['desc'], 'use_cases': ['planning'], 'prime_organization': 'NLR',
         'authors': [{'first_name': 'A', 'last_name': 'B', 'email': 'a@b.com', 'organization': 'NLR'}],
@@ -173,10 +173,10 @@ class ExamplesCollectionMarkerTest(TestCase):
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `docker compose exec app python manage.py test pipes.family.tests.test_ifac_example_dataset_schema --settings pipes.settings.local`
+Run: `docker compose exec app python manage.py test pipes.family.tests.test_gsc_example_dataset_schema --settings pipes.settings.local`
 Expected: FAIL (`ExampleDatasetSchema`/marker don't exist yet; `category`/`provider`/`private`/`NDA` aren't recognized fields, so `ex.category` etc. raise `AttributeError`, and `json_schema_extra` is `None`).
 
-- [ ] **Step 3: Implement in `pipes/family/contrib/ifac/schemas/catalog_tool.py`**
+- [ ] **Step 3: Implement in `pipes/family/contrib/gsc/schemas/catalog_tool.py`**
 
 Immediately before `class GeneralDataDescription(BaseModel):` (currently line 89), add:
 
@@ -205,14 +205,14 @@ Change the existing `examples` field (currently lines 163–167) to:
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `docker compose exec app python manage.py test pipes.family.tests.test_ifac_example_dataset_schema --settings pipes.settings.local`
+Run: `docker compose exec app python manage.py test pipes.family.tests.test_gsc_example_dataset_schema --settings pipes.settings.local`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add pipes/family/contrib/ifac/schemas/catalog_tool.py pipes/family/tests/test_ifac_example_dataset_schema.py
-git commit -m "feat: add example-level dataset overrides and collection-view marker to IFAC schema"
+git add pipes/family/contrib/gsc/schemas/catalog_tool.py pipes/family/tests/test_gsc_example_dataset_schema.py
+git commit -m "feat: add example-level dataset overrides and collection-view marker to GSC schema"
 ```
 
 ---
@@ -227,7 +227,7 @@ git commit -m "feat: add example-level dataset overrides and collection-view mar
 - Consumes: `pipes/family/helpers/schema_introspection.py`'s `extract_base_model_classes`, `is_list_annotation`, `list_item_annotation`, `non_none_union_args` (all already defined, unchanged).
 - Produces: `walk_collection_view(schema_class: type[BaseModel], meta: dict, view_name: str, build_row: Callable[[dict, list[dict]], dict | None]) -> list[dict]`. Each ancestor frame is `{'field_name': str, 'value': dict, 'schema_class': type[BaseModel]}`. `build_row` receives `(item: dict, ancestors: list[dict])` and returns a row `dict` to keep or `None` to skip. This is the only symbol Task 4/5 import from this module.
 
-This task is deliberately tested with synthetic schemas, not IFAC's — nothing here may know about `examples`/`general_data_description`/IFAC.
+This task is deliberately tested with synthetic schemas, not GSC's — nothing here may know about `examples`/`general_data_description`/GSC.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -343,28 +343,28 @@ git commit -m "feat: add generic schema-marker-driven collection walker"
 
 ---
 
-### Task 4: IFAC extractor and per-family registry resolution
+### Task 4: GSC extractor and per-family registry resolution
 
 **Files:**
-- Create: `pipes/family/contrib/ifac/collection_views.py`
-- Modify: `pipes/family/contrib/ifac/validators/IfacValidator.py`
+- Create: `pipes/family/contrib/gsc/collection_views.py`
+- Modify: `pipes/family/contrib/gsc/validators/GscValidator.py`
 - Modify: `pipes/family/utils.py`
-- Test: `pipes/family/tests/test_ifac_collection_views.py`
+- Test: `pipes/family/tests/test_gsc_collection_views.py`
 
 **Interfaces:**
-- Consumes: `walk_collection_view` (Task 3, `pipes/family/helpers/schema_collections.py`); `get_validator_class` (existing, `pipes/family/utils.py`); `pipes.family.contrib.ifac.schemas.catalog_tool.ToolSchema` / `GeneralDataDescription`.
-- Produces: `extract_catalog_data_example_row(example: dict, ancestors: list[dict]) -> dict`, exported from `pipes/family/contrib/ifac/collection_views.py`. `IfacValidator.COLLECTION_VIEW_EXTRACTORS = {'catalog_data_examples': extract_catalog_data_example_row}`. `pipes/family/utils.py:get_collection_view_extractor(family: str, view_name: str) -> Callable | None`. Task 5 calls `get_collection_view_extractor(item.entity.family, 'catalog_data_examples')` and, when not `None`, `walk_collection_view(schema_class, item.entity_version.metadata, 'catalog_data_examples', extractor)`.
+- Consumes: `walk_collection_view` (Task 3, `pipes/family/helpers/schema_collections.py`); `get_validator_class` (existing, `pipes/family/utils.py`); `pipes.family.contrib.gsc.schemas.catalog_tool.ToolSchema` / `GeneralDataDescription`.
+- Produces: `extract_catalog_data_example_row(example: dict, ancestors: list[dict]) -> dict`, exported from `pipes/family/contrib/gsc/collection_views.py`. `GscValidator.COLLECTION_VIEW_EXTRACTORS = {'catalog_data_examples': extract_catalog_data_example_row}`. `pipes/family/utils.py:get_collection_view_extractor(family: str, view_name: str) -> Callable | None`. Task 5 calls `get_collection_view_extractor(item.entity.family, 'catalog_data_examples')` and, when not `None`, `walk_collection_view(schema_class, item.entity_version.metadata, 'catalog_data_examples', extractor)`.
 - Row dict keys produced by `extract_catalog_data_example_row`: `name`, `display_name`, `description`, `version`, `data_format`, `resource_url`, `model_years`, `weather_years`, `units`, `scenarios`, `location_type`, `location_display`, `category`, `provider`, `private`, `NDA`, `data_description_name`, `direction` (`'input'`/`'output'`).
 
 - [ ] **Step 1: Write the failing tests**
 
 ```python
-# pipes/family/tests/test_ifac_collection_views.py
+# pipes/family/tests/test_gsc_collection_views.py
 from django.test import TestCase
 from pipes.family.models import Family
 from pipes.family.helpers.schema_collections import walk_collection_view
-from pipes.family.contrib.ifac.schemas.catalog_tool import ToolSchema
-from pipes.family.contrib.ifac.collection_views import extract_catalog_data_example_row
+from pipes.family.contrib.gsc.schemas.catalog_tool import ToolSchema
+from pipes.family.contrib.gsc.collection_views import extract_catalog_data_example_row
 from pipes.family.utils import get_collection_view_extractor
 
 VIEW = 'catalog_data_examples'
@@ -444,30 +444,30 @@ class ExtractCatalogDataExampleRowTest(TestCase):
 class GetCollectionViewExtractorTest(TestCase):
     def setUp(self):
         Family.objects.get_or_create(
-            name='ifac', defaults={'display_name': 'IFAC', 'version': '0.1.0',
-                                    'validator': 'pipes.family.contrib.ifac.validators.IfacValidator'},
+            name='gsc', defaults={'display_name': 'GSC', 'version': '0.1.0',
+                                    'validator': 'pipes.family.contrib.gsc.validators.GscValidator'},
         )
         Family.objects.get_or_create(
             name='default', defaults={'display_name': 'Default', 'version': '0.1.0',
                                        'validator': 'pipes.family.contrib.default.validators.DefaultValidator.DefaultValidator'},
         )
 
-    def test_ifac_resolves_the_examples_extractor(self):
-        self.assertIs(get_collection_view_extractor('ifac', VIEW), extract_catalog_data_example_row)
+    def test_gsc_resolves_the_examples_extractor(self):
+        self.assertIs(get_collection_view_extractor('gsc', VIEW), extract_catalog_data_example_row)
 
     def test_default_family_has_no_extractor_for_this_view(self):
         self.assertIsNone(get_collection_view_extractor('default', VIEW))
 
     def test_unknown_view_name_returns_none(self):
-        self.assertIsNone(get_collection_view_extractor('ifac', 'not_a_real_view'))
+        self.assertIsNone(get_collection_view_extractor('gsc', 'not_a_real_view'))
 ```
 
 Confirm the `default` family's validator import path in the second `get_or_create` against `pipes/family/registry.json` before running — use whatever dotted path that registry already uses for `default`, for consistency with production data.
 
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `docker compose exec app python manage.py test pipes.family.tests.test_ifac_collection_views --settings pipes.settings.local`
-Expected: FAIL (`ModuleNotFoundError: pipes.family.contrib.ifac.collection_views`; `get_collection_view_extractor` doesn't exist)
+Run: `docker compose exec app python manage.py test pipes.family.tests.test_gsc_collection_views --settings pipes.settings.local`
+Expected: FAIL (`ModuleNotFoundError: pipes.family.contrib.gsc.collection_views`; `get_collection_view_extractor` doesn't exist)
 
 - [ ] **Step 3: Implement**
 
@@ -483,17 +483,17 @@ def get_collection_view_extractor(family, view_name):
     return extractors.get(view_name)
 ```
 
-`pipes/family/contrib/ifac/validators/IfacValidator.py` — add the import and class attribute:
+`pipes/family/contrib/gsc/validators/GscValidator.py` — add the import and class attribute:
 
 ```python
-from pipes.family.contrib.ifac.collection_views import extract_catalog_data_example_row
+from pipes.family.contrib.gsc.collection_views import extract_catalog_data_example_row
 # ...
-class IfacValidator(DefaultValidator):
+class GscValidator(DefaultValidator):
     CATALOG_KIND_VALIDATORS = {...}  # unchanged
     COLLECTION_VIEW_EXTRACTORS = {'catalog_data_examples': extract_catalog_data_example_row}
 ```
 
-`pipes/family/contrib/ifac/collection_views.py` — new module:
+`pipes/family/contrib/gsc/collection_views.py` — new module:
 
 ```python
 def extract_catalog_data_example_row(example: dict, ancestors: list) -> dict:
@@ -533,14 +533,14 @@ Match `f['schema_class'].__name__ == 'GeneralDataDescription'` (rather than impo
 
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `docker compose exec app python manage.py test pipes.family.tests.test_ifac_collection_views --settings pipes.settings.local`
+Run: `docker compose exec app python manage.py test pipes.family.tests.test_gsc_collection_views --settings pipes.settings.local`
 Expected: PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add pipes/family/contrib/ifac/collection_views.py pipes/family/contrib/ifac/validators/IfacValidator.py pipes/family/utils.py pipes/family/tests/test_ifac_collection_views.py
-git commit -m "feat: add IFAC examples extractor and per-family collection-view registry"
+git add pipes/family/contrib/gsc/collection_views.py pipes/family/contrib/gsc/validators/GscValidator.py pipes/family/utils.py pipes/family/tests/test_gsc_collection_views.py
+git commit -m "feat: add GSC examples extractor and per-family collection-view registry"
 ```
 
 ---
@@ -585,10 +585,10 @@ def _gdd(examples, **overrides):
     return base
 
 
-def make_ifac_tool(name, user=None, type_val='Capacity Expansion', inputs=None, outputs=None, family='ifac'):
+def make_gsc_tool(name, user=None, type_val='Capacity Expansion', inputs=None, outputs=None, family='gsc'):
     Family.objects.get_or_create(
-        name='ifac', defaults={'display_name': 'IFAC', 'version': '0.1.0',
-                                'validator': 'pipes.family.contrib.ifac.validators.IfacValidator'},
+        name='gsc', defaults={'display_name': 'GSC', 'version': '0.1.0',
+                                'validator': 'pipes.family.contrib.gsc.validators.GscValidator'},
     )
     e = Entity.objects.create(family=family, kind='catalog_model', name=name, created_by=user)
     ev = EntityVersion.objects.create(
@@ -618,11 +618,11 @@ class CatalogExamplesViewTest(TestCase):
 
     def test_anonymous_sees_examples_from_approved_public_model_only(self):
         example = {'name': 'ex_pub', 'version': '1.0', 'location': 'https://x/y.csv'}
-        _, _, pub_item = make_ifac_tool('pub_tool', inputs=[{'general_data_description': _gdd([example])}])
+        _, _, pub_item = make_gsc_tool('pub_tool', inputs=[{'general_data_description': _gdd([example])}])
         catalog = make_public_catalog([pub_item])
 
         example2 = {'name': 'ex_priv', 'version': '1.0', 'location': 'https://x/y.csv'}
-        _, _, unapproved_item = make_ifac_tool('unapproved_tool', inputs=[{'general_data_description': _gdd([example2])}])
+        _, _, unapproved_item = make_gsc_tool('unapproved_tool', inputs=[{'general_data_description': _gdd([example2])}])
         catalog.items.add(unapproved_item)
         CatalogCurationItem.objects.update_or_create(
             catalog=catalog, item=unapproved_item, defaults={'status': CatalogCurationItem.Status.CURATED},
@@ -635,7 +635,7 @@ class CatalogExamplesViewTest(TestCase):
 
     def test_bound_authenticated_user_sees_uncurated_examples(self):
         example = {'name': 'ex_uncurated', 'version': '1.0', 'location': 'https://x/y.csv'}
-        entity, _, item = make_ifac_tool(
+        entity, _, item = make_gsc_tool(
             'bound_tool', user=self.user, inputs=[{'general_data_description': _gdd([example])}],
         )
         catalog = Catalog.objects.create(name='Priv', is_public=False)
@@ -650,7 +650,7 @@ class CatalogExamplesViewTest(TestCase):
 
     def test_unbound_authenticated_user_does_not_see_uncurated_examples_in_public_catalog(self):
         example = {'name': 'ex_hidden', 'version': '1.0', 'location': 'https://x/y.csv'}
-        _, _, item = make_ifac_tool('open_tool', inputs=[{'general_data_description': _gdd([example])}])
+        _, _, item = make_gsc_tool('open_tool', inputs=[{'general_data_description': _gdd([example])}])
         catalog = Catalog.objects.create(name='Open', is_public=True)
         catalog.items.add(item)  # uncurated by default
 
@@ -661,7 +661,7 @@ class CatalogExamplesViewTest(TestCase):
 
     def test_item_not_in_this_catalog_contributes_no_rows(self):
         example = {'name': 'ex_other_catalog', 'version': '1.0', 'location': 'https://x/y.csv'}
-        _, _, item = make_ifac_tool('other_tool', inputs=[{'general_data_description': _gdd([example])}])
+        _, _, item = make_gsc_tool('other_tool', inputs=[{'general_data_description': _gdd([example])}])
         make_public_catalog([item])  # visible, but in a DIFFERENT catalog
         empty_catalog = Catalog.objects.create(name='Empty', is_public=True)
 
@@ -685,7 +685,7 @@ class CatalogExamplesViewTest(TestCase):
     def test_direction_filter(self):
         in_ex = {'name': 'ex_in', 'version': '1.0', 'location': 'https://x/y.csv'}
         out_ex = {'name': 'ex_out', 'version': '1.0', 'location': 'https://x/y.csv'}
-        _, _, item = make_ifac_tool(
+        _, _, item = make_gsc_tool(
             't1', inputs=[{'general_data_description': _gdd([in_ex])}],
             outputs=[{'general_data_description': _gdd([out_ex])}],
         )
@@ -698,7 +698,7 @@ class CatalogExamplesViewTest(TestCase):
     def test_q_search_matches_example_name(self):
         ex1 = {'name': 'solar_profile', 'version': '1.0', 'location': 'https://x/y.csv'}
         ex2 = {'name': 'load_forecast', 'version': '1.0', 'location': 'https://x/y.csv'}
-        _, _, item = make_ifac_tool('t2', inputs=[{'general_data_description': _gdd([ex1, ex2])}])
+        _, _, item = make_gsc_tool('t2', inputs=[{'general_data_description': _gdd([ex1, ex2])}])
         catalog = make_public_catalog([item])
 
         response = self.client.get(reverse('catalog_examples', args=[catalog.pk]) + '?q=solar')
@@ -707,7 +707,7 @@ class CatalogExamplesViewTest(TestCase):
 
     def test_model_type_and_group_filters_and_options(self):
         ex = {'name': 'ex_grouped', 'version': '1.0', 'location': 'https://x/y.csv'}
-        _, _, item = make_ifac_tool(
+        _, _, item = make_gsc_tool(
             't3', type_val='Production Cost', inputs=[{'general_data_description': _gdd([ex])}],
         )
         catalog = make_public_catalog([item])
@@ -732,7 +732,7 @@ class CatalogExamplesViewTest(TestCase):
         example = {'name': 'ex_gated', 'version': '1.0', 'location': 'https://x/y.csv'}
         contributor_role = make_role('Contributor', 2)
         contributor = User.objects.create_user(username='contrib', password='pass')
-        entity, _, item = make_ifac_tool(
+        entity, _, item = make_gsc_tool(
             'gated_tool', user=contributor, inputs=[{'general_data_description': _gdd([example])}],
         )
         catalog = Catalog.objects.create(name='Gated', is_public=False)
@@ -846,7 +846,7 @@ Expected: PASS
 
 ```bash
 git add pipes/catalog/views/CatalogExamplesView.py pipes/catalog/views/__init__.py pipes/catalog/urls.py pipes/catalog/templates/catalog-examples.html pipes/catalog/tests/test_catalog_examples_view.py
-git commit -m "feat: add CatalogExamplesView listing IFAC example datasets per catalog"
+git commit -m "feat: add CatalogExamplesView listing GSC example datasets per catalog"
 ```
 
 ---

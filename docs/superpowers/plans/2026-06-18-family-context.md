@@ -12,7 +12,7 @@
 
 - Run tests with: `docker compose exec app python manage.py test <test-path> --settings pipes.settings.local`
 - No new JS bundles — use Alpine.js and Bootstrap already loaded in `base.html`
-- Family `name` field is the session key value (e.g. `'default'`, `'ifac'`)
+- Family `name` field is the session key value (e.g. `'default'`, `'gsc'`)
 - `kind` for `ProjectListView` is always `'project'` — only `family` moves to session
 - Do not use `.venv` or pyenv — tests run in Docker
 
@@ -47,7 +47,7 @@ class ActiveFamilyContextProcessorTest(TestCase):
         self.factory = RequestFactory()
         self.user = User.objects.create_user(username='u1', password='pass')
         Family.objects.get_or_create(name='default', defaults={'display_name': 'Default', 'version': '1.0.0'})
-        Family.objects.get_or_create(name='ifac', defaults={'display_name': 'IFAC', 'version': '0.1.0'})
+        Family.objects.get_or_create(name='gsc', defaults={'display_name': 'GSC', 'version': '0.1.0'})
 
     def _make_request(self, session_family=None):
         request = self.factory.get('/')
@@ -63,9 +63,9 @@ class ActiveFamilyContextProcessorTest(TestCase):
         self.assertEqual(ctx['active_family'].name, 'default')
 
     def test_returns_selected_family_from_session(self):
-        request = self._make_request(session_family='ifac')
+        request = self._make_request(session_family='gsc')
         ctx = active_family_context(request)
-        self.assertEqual(ctx['active_family'].name, 'ifac')
+        self.assertEqual(ctx['active_family'].name, 'gsc')
 
     def test_falls_back_to_default_on_stale_session_value(self):
         request = self._make_request(session_family='nonexistent')
@@ -77,7 +77,7 @@ class ActiveFamilyContextProcessorTest(TestCase):
         ctx = active_family_context(request)
         names = list(ctx['all_families'].values_list('name', flat=True))
         self.assertIn('default', names)
-        self.assertIn('ifac', names)
+        self.assertIn('gsc', names)
 
     def test_returns_empty_for_unauthenticated(self):
         from django.contrib.auth.models import AnonymousUser
@@ -177,27 +177,27 @@ class SetFamilyViewTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='u1', password='pass')
         Family.objects.get_or_create(name='default', defaults={'display_name': 'Default', 'version': '1.0.0'})
-        Family.objects.get_or_create(name='ifac', defaults={'display_name': 'IFAC', 'version': '0.1.0'})
+        Family.objects.get_or_create(name='gsc', defaults={'display_name': 'GSC', 'version': '0.1.0'})
         self.url = reverse('set_family')
 
     def test_unauthenticated_redirects_to_login(self):
-        response = self.client.post(self.url, {'family': 'ifac'})
+        response = self.client.post(self.url, {'family': 'gsc'})
         self.assertEqual(response.status_code, 302)
         self.assertIn('login', response['Location'])
 
     def test_sets_valid_family_in_session(self):
         self.client.login(username='u1', password='pass')
-        self.client.post(self.url, {'family': 'ifac'}, HTTP_REFERER='/myproject/')
-        self.assertEqual(self.client.session['active_family'], 'ifac')
+        self.client.post(self.url, {'family': 'gsc'}, HTTP_REFERER='/myproject/')
+        self.assertEqual(self.client.session['active_family'], 'gsc')
 
     def test_redirects_to_referer(self):
         self.client.login(username='u1', password='pass')
-        response = self.client.post(self.url, {'family': 'ifac'}, HTTP_REFERER='/myproject/projects/')
+        response = self.client.post(self.url, {'family': 'gsc'}, HTTP_REFERER='/myproject/projects/')
         self.assertRedirects(response, '/myproject/projects/', fetch_redirect_response=False)
 
     def test_redirects_to_root_when_no_referer(self):
         self.client.login(username='u1', password='pass')
-        response = self.client.post(self.url, {'family': 'ifac'})
+        response = self.client.post(self.url, {'family': 'gsc'})
         self.assertRedirects(response, '/', fetch_redirect_response=False)
 
     def test_ignores_invalid_family_name(self):

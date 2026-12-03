@@ -29,7 +29,7 @@ inventory (ADR 0029 §9 specifies the inventory content).
 `CatalogModelListView`/`CatalogDatasetListView` (`pipes/catalog/views/`) each render two
 sections on the same page (`catalog-model-list.html`/`catalog-dataset-list.html`). The
 section headings use the active family's singular kind label (`kind_labels_singular`, e.g.
-"Model" or IFAC's "Tool"): "<Label> Configs" for Configs in Flight and "<Label> Ingested"
+"Model" or GSC's "Tool"): "<Label> Configs" for Configs in Flight and "<Label> Ingested"
 for Inventory, so the model page reads "Model Configs" / "Model Ingested" and the dataset
 page "Dataset Configs" / "Dataset Ingested".
 
@@ -59,7 +59,7 @@ page "Dataset Configs" / "Dataset Ingested".
 `pipes/catalog/helpers/config_intake.py:extract_model_names(record, kind)` best-effort-parses a
 `ConfigRecord`'s raw, unvalidated `data` using the record's own declared `format`
 (`parse_config_content`), then looks for a `catalog_models`/`catalog_datasets` list (default
-family) or a `tools`/`datasets` list (`ifac` family) and pulls each entry's `display_name`
+family) or a `tools`/`datasets` list (`gsc` family) and pulls each entry's `display_name`
 or `name`. It returns an `ExtractionResult(names, parse_failed)` with two distinct failure
 semantics:
 

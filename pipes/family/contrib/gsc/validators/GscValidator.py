@@ -2,14 +2,14 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from pipes.family.contrib.default.validators.DefaultValidator import DefaultValidator
-from pipes.family.contrib.ifac.validators.CatalogToolValidator import CatalogToolValidator
-from pipes.family.contrib.ifac.validators.CatalogDatasetValidator import CatalogDatasetValidator
-from pipes.family.contrib.ifac.collection_views import extract_catalog_data_example_row
+from pipes.family.contrib.gsc.validators.CatalogToolValidator import CatalogToolValidator
+from pipes.family.contrib.gsc.validators.CatalogDatasetValidator import CatalogDatasetValidator
+from pipes.family.contrib.gsc.collection_views import extract_catalog_data_example_row
 
 
-class IfacValidator(DefaultValidator):
+class GscValidator(DefaultValidator):
 
-    # Overrides DefaultValidator.CATALOG_KIND_VALIDATORS: ifac validates the
+    # Overrides DefaultValidator.CATALOG_KIND_VALIDATORS: gsc validates the
     # same two catalog kinds against its own, stricter schemas.
     CATALOG_KIND_VALIDATORS = {
         'catalog_model': CatalogToolValidator,
@@ -19,7 +19,7 @@ class IfacValidator(DefaultValidator):
     # Registers this family's `build_row` callback for each
     # `pipes_collection_view` marker name; resolved by
     # `pipes/family/utils.py:get_collection_view_extractor` so view code
-    # never hardcodes "ifac".
+    # never hardcodes "gsc".
     COLLECTION_VIEW_EXTRACTORS = {
         'catalog_data_examples': extract_catalog_data_example_row,
     }

@@ -69,7 +69,7 @@ CodeMirror's syntax highlighting mode accordingly.
 ### 3. Family Selection
 
 `ConfigRecord.family` is selected by the user in the UI when creating a new `ConfigRecord`
-(e.g. `"default"`, `"ifac"`). It is stored on the record and determines which family's
+(e.g. `"default"`, `"gsc"`). It is stored on the record and determines which family's
 schema and validator are used when the config is saved and submitted. This field mirrors
 `DiagramRecord.family`.
 

@@ -124,8 +124,8 @@ Catalog schemas live in `pipes/family/contrib/default/schemas/`:
 
 Both use `extra="allow"` via `ConfigDict(protected_namespaces=())`.
 
-The `ifac` family validates the same two kinds against its own, stricter schemas in
-`pipes/family/contrib/ifac/schemas/` instead — `tool.py` → `ToolSchema` (extends
+The `gsc` family validates the same two kinds against its own, stricter schemas in
+`pipes/family/contrib/gsc/schemas/` instead — `tool.py` → `ToolSchema` (extends
 `CatalogModelSchema`; requires `use_cases`, a 15-field boolean `maturity` block, `teams`,
 `expected_scenarios`, structured `requirements`) for `catalog_model`, and
 `catalog_dataset.py` → `CatalogDatasetSchema` (its `location` is `DatasetLocation | str` —
@@ -134,9 +134,9 @@ plain string — not the default family's free-form `location` dict) for `catalo
 `DatasetLocation.access_info` defaults to `""`. A config's
 active family — not the `catalog_schema` value inside the config content — determines
 which of these runs; `catalog_schema` is informational only.
-See `example-data/catalog-models/*_ifac.toml` and
-`example-data/catalog-datasets/*_ifac.{toml,yaml}` for examples that validate under `ifac`
-(the non-`_ifac` files in those directories validate under `default` only).
+See `example-data/catalog-models/*_gsc.toml` and
+`example-data/catalog-datasets/*_gsc.{toml,yaml}` for examples that validate under `gsc`
+(the non-`_gsc` files in those directories validate under `default` only).
 
 ---
 
@@ -152,10 +152,10 @@ No context required — catalog validation is purely per-item Pydantic validatio
 keys are `catalog_models` (array) and `catalog_datasets` (array). At least one item required;
 validation is fail-fast per item.
 
-The `ifac` family's `IfacValidator` dispatches the same two kinds to its own sub-validators —
+The `gsc` family's `GscValidator` dispatches the same two kinds to its own sub-validators —
 `CatalogToolValidator` (`SCHEMA_CLASS = ToolSchema`) and `CatalogDatasetValidator`
-(`SCHEMA_CLASS = ifac.schemas.catalog_dataset.CatalogDatasetSchema`) — in
-`pipes/family/contrib/ifac/validators/`, under the same `catalog_models` / `catalog_datasets`
+(`SCHEMA_CLASS = gsc.schemas.catalog_dataset.CatalogDatasetSchema`) — in
+`pipes/family/contrib/gsc/validators/`, under the same `catalog_models` / `catalog_datasets`
 data keys.
 
 ---
@@ -367,7 +367,7 @@ shows the status stepper, "What's next" guidance, live and pending copies, the m
 notice, and History (ADR 0029 §9). Metadata renders in a `k-detail-table` built
 **schema-driven**: section layout is derived at request time from whichever Pydantic schema class
 actually validated the item's metadata (`CatalogModelSchema` under `default`, `ToolSchema` under
-`ifac`), not hardcoded per field name. `CatalogMasterDetailView`
+`gsc`), not hardcoded per field name. `CatalogMasterDetailView`
 (`/catalog/models/master/<entity_pk>/`) shows the master's content and the "Versions" table (the master first, then one row per catalog copy: version name, catalog, last updated).
 Breadcrumbs: Catalog / Models / Model[pk] and Catalog / Datasets / Dataset[pk].
 
@@ -376,7 +376,7 @@ Breadcrumbs: Catalog / Models / Model[pk] and Catalog / Datasets / Dataset[pk].
 - `schema_class` is resolved per-request via `pipes.family.utils.get_catalog_schema_class(family,
   kind)`, which reads `CATALOG_KIND_VALIDATORS` on the family's own validator class
   (`DefaultValidator.CATALOG_KIND_VALIDATORS = {'catalog_model': CatalogModelValidator,
-  'catalog_dataset': CatalogDatasetValidator}`; `IfacValidator` overrides it to
+  'catalog_dataset': CatalogDatasetValidator}`; `GscValidator` overrides it to
   `{'catalog_model': CatalogToolValidator, 'catalog_dataset': CatalogDatasetValidator}`) and returns
   that sub-validator's `SCHEMA_CLASS`. This is the exact class that validated the metadata, so
   the detail page can never drift from what submission actually accepted.
@@ -392,15 +392,15 @@ Breadcrumbs: Catalog / Models / Model[pk] and Catalog / Datasets / Dataset[pk].
   since it was created — `get_catalog_schema_class` catches `Family.DoesNotExist` and returns
   `None`), the same function falls back to classifying each key already present in the metadata
   dict by its *runtime value's* shape, so the page still renders every value it actually has.
-- A field whose nested-model annotation is a union with `str` (e.g. IFAC's
+- A field whose nested-model annotation is a union with `str` (e.g. GSC's
   `location: DatasetLocation | str`) renders as a `<dl>`-style row list when the stored value is
   a dict, or as a single block when it validated as the plain-string branch — both paths go
   through the existing recursive `nested_value` filter.
 - `{{ meta.description }}` is rendered through `|to_display_text` (list pages) or an `|is_list`
   branch that loops and renders one `<p>` per paragraph (detail page headers — excluded from the
   schema-driven table since it's shown there), because `catalog_model.description` is `str`
-  under `default` but `list[str]` under IFAC's `ToolSchema` — printing it directly would show a
-  raw Python list repr for IFAC entries.
+  under `default` but `list[str]` under GSC's `ToolSchema` — printing it directly would show a
+  raw Python list repr for GSC entries.
 
 **Back button pattern:** `<a href="#" onclick="history.length > 1 ? history.back() : location.href='<fallback>'; return false;">`. Returns user to whichever page they came from (catalog browse, model/dataset listing, catalog detail, etc.) without requiring any linking page to pass a `?back=` param.
 
@@ -483,7 +483,7 @@ item picker and the remove dialogs, which are separate forms.
 
 **Group section layout:** Each group is its own bordered container (`.manage-section`) under the Grouped Items heading. Its header bar holds the group name (an inline-editable input for Admin, auto-saved on blur), the item count, and, for Admin, **Add Items** (opens the item picker for that group) and **Remove Group**, both borderless buttons that show a border on hover or focus. The body is the item card grid, or a one-line empty message. The section's "Group-level Access" bar sits at the bottom (ADR 0022 §1). After the last group, Admins see a dashed "new group" container of the same shape (`#add-group-row`): a name input, "0 items", and **Add Catalog Group** (Enter also adds), which saves and reloads so the new group gets its own container. The Ungrouped Items heading is followed by one container of the same shape ("Items not in any group", with its count, Add Items, and an "Ungrouped-level Access" bar). Item cards use the Browse card size and the Browse status badges (`partials/browse-status-badges.html`): curation status above Approved Public, or "–" when not approved; Pending update, Master changed, Archived and Master retired markers sit on a row below.
 
-**Left column section names:** "Ungrouped Items" (items with no group) and one section per group. Item cards show name, kind, stage badge and description. The Kind label renders the family-aware singular label (`kind_labels_singular.catalog_model` / `kind_labels_singular.catalog_dataset`, e.g. IFAC's "Tool" for `catalog_model`) rather than the hardcoded kind name — same convention in the item-picker modal.
+**Left column section names:** "Ungrouped Items" (items with no group) and one section per group. Item cards show name, kind, stage badge and description. The Kind label renders the family-aware singular label (`kind_labels_singular.catalog_model` / `kind_labels_singular.catalog_dataset`, e.g. GSC's "Tool" for `catalog_model`) rather than the hardcoded kind name — same convention in the item-picker modal.
 
 **Collaborators:** the catalog-wide access bar inside Catalog Info, rendered by `partials/manage-access-bar.html` around `partials/curation-section-access.html` (`modal_key="catalog-wide"`, ADR 0022 §1). `CatalogDetailView.get()` calls `collaborators_context(request, catalog)` and merges the result into the page context.
 
@@ -606,7 +606,7 @@ served by `CatalogLegacyRedirectView`.
 - Visibility rules live in `pipes/catalog/helpers/visibility.py` (ADR 0029 §8)
 - An entity in no catalog is a master only, visible to `Entity`-bound users and superusers
 - `CatalogGroup` is an RBAC target via `GroupResourceBinding`; group-level bindings grant curation rights over the items whose `group` it is
-- `catalog_model` and `catalog_dataset` kinds registered in `registry.json` for both `default` and `ifac` families; run `sync_families` at deploy time
+- `catalog_model` and `catalog_dataset` kinds registered in `registry.json` for both `default` and `gsc` families; run `sync_families` at deploy time
 - `ConfigSubmitAPI` rejects a `catalog` field
 - All catalog templates use `kind_labels.catalog_model` / `kind_labels.catalog_dataset` for family-aware labels
 - `catalog.css` independent stylesheet; includes `.k-detail-table` rules

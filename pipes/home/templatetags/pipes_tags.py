@@ -106,14 +106,14 @@ def pretty_key(key):
 @register.filter(name='is_list')
 def is_list(value):
     """True if value is a list/tuple — lets a template branch on a field whose shape
-    varies by family (e.g. catalog_model.description is str under default, list[str] under ifac)."""
+    varies by family (e.g. catalog_model.description is str under default, list[str] under gsc)."""
     return isinstance(value, (list, tuple))
 
 
 @register.filter(name='to_display_text')
 def to_display_text(value):
     """Collapse a str-or-list-of-str metadata field (e.g. catalog_model.description,
-    str under default family / list[str] under ifac) into a single display string."""
+    str under default family / list[str] under gsc) into a single display string."""
     if isinstance(value, (list, tuple)):
         return ' '.join(str(v) for v in value if v)
     return value

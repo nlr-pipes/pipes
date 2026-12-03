@@ -1,10 +1,10 @@
-# Multiple catalog model entries in a single config — IFAC family (ToolSchema)
+# Multiple catalog model entries in a single config — GSC family (ToolSchema)
 # Standalone — no project context required
-# Use with the IFAC active family selected; validates against ToolSchema,
+# Use with the GSC active family selected; validates against ToolSchema,
 # not the default family's lighter-weight CatalogModelSchema.
 
 [[catalog_models]]
-catalog_schema = "ifac_catalog_model"
+catalog_schema = "gsc_catalog_model"
 schema_version = "1.0"
 name = "dsgrid"
 display_name = "dsgrid Demand-Side Grid Model"
@@ -64,7 +64,7 @@ years = [2025, 2030, 2035]
 
 
 [[catalog_models]]
-catalog_schema = "ifac_catalog_model"
+catalog_schema = "gsc_catalog_model"
 schema_version = "1.0"
 name = "plexos"
 display_name = "PLEXOS Production Cost Model"
@@ -124,7 +124,7 @@ years = [2025, 2030]
 
 
 [[catalog_models]]
-catalog_schema = "ifac_catalog_model"
+catalog_schema = "gsc_catalog_model"
 schema_version = "1.0"
 name = "tempo"
 display_name = "TEMPO Transportation Energy Model"

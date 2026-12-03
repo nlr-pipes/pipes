@@ -115,10 +115,10 @@ pipes/
 │   │   ├── contrib/
 │   ├── registry.json       # single registry listing ALL families as a JSON array
 │   │   │   ├── default/        # PIPES built-in family: schemas/, validators/, policies/ (per-kind update policies with the graph rules that need another entity, incl. TeamUpdatePolicy.py: warns about models naming a renamed team; field_rules/ — __init__.py the engine (`FieldType`, `Context`, `evaluate`, `complete_editable`), project.py, project_run.py, model.py, model_run.py, dataset.py, task.py with each kind's field types and named exceptions; ADR 0038)
-│   │   │   └── ifac/           # IFAC contrib family: schemas/, validators/, collection_views.py
+│   │   │   └── gsc/           # GSC contrib family: schemas/, validators/, collection_views.py
 │   │   ├── management/commands/  # sync_families
 │   │   ├── templates/partials/ # partial templates
-│   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_date_range.py, test_default_validator.py, test_field_rules_engine.py, test_field_rules_{project,project_run,model,model_run,dataset,task}.py, test_field_types.py, test_ifac_collection_views.py, test_ifac_example_dataset_schema.py, test_schema_collections.py, test_section_family.py, test_set_family_view.py, test_stage_policies.py, test_sync_families.py, test_update_policy_class.py
+│   │   ├── tests/              # test_base_validator.py, test_context_processor.py, test_date_range.py, test_default_validator.py, test_field_rules_engine.py, test_field_rules_{project,project_run,model,model_run,dataset,task}.py, test_field_types.py, test_gsc_collection_views.py, test_gsc_example_dataset_schema.py, test_schema_collections.py, test_section_family.py, test_set_family_view.py, test_stage_policies.py, test_sync_families.py, test_update_policy_class.py
 │   │   ├── views/              # SetFamilyView only
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind), get_collection_view_extractor(family, view_name)
 │   ├── home/                   # Landing/home page; HomeView, PlatformTermsView (`/platform-terms/`), AssistantTermsView (`/assistant-terms/`), PublicationDisclaimerView (`/publication-disclaimers/`, name `publication_disclaimers`); the three legal pages are standalone templates (`platform-terms.html`, `assistant-terms.html`, `publication-disclaimers.html`) linked from the footer
@@ -154,7 +154,7 @@ pipes/
 │   ├── package.json            # @xyflow/react, React 19, Webpack 5, elkjs
 │   └── webpack.config.js       # Entry: reactflow, projectPipeline, projectRunPipeline
 │
-├── example-data/               # Sample configs by entity kind (projects, runs, models, datasets, tasks, catalog items); catalog items have default-family and `_ifac`-suffixed variants
+├── example-data/               # Sample configs by entity kind (projects, runs, models, datasets, tasks, catalog items); catalog items have default-family and `_gsc`-suffixed variants
 ├── scripts/                    # Utility scripts (e.g. cleanup_migrations.py)
 │
 └── static/                     # Project-level static files

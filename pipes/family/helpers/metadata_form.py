@@ -23,7 +23,7 @@ of editing "primary descriptive fields" rather than full structured content):
     practice every nested field, at every depth, is editable.
   - A field whose type is a plain `dict` (no fixed sub-schema — e.g.
     `other`, a model's/dataset's `location`/`schema_info` under the default
-    family, or a nested model's own `misc` field under IFAC) is editable as
+    family, or a nested model's own `misc` field under GSC) is editable as
     repeatable key/value rows (`dict_group` widget). Each existing key
     whose value is a string (or unset) is fully editable, key and value
     both, and a new key can always be added via Add Row — new values are
@@ -31,18 +31,18 @@ of editing "primary descriptive fields" rather than full structured content):
     existing value is something else (bool, number, list, nested dict) is
     shown read-only (its real value, JSON-encoded, round-trips through a
     hidden input) — not editable as text, but still removable like any row.
-  - A field whose type is `Model | str` (e.g. IFAC's dataset `location`) is
+  - A field whose type is `Model | str` (e.g. GSC's dataset `location`) is
     edited as the structured group when the stored value is a dict, or as
     plain text when it validated as the string branch.
   - A field whose type is a list of nested models (e.g. `teams`,
-    `expected_scenarios`, `requirements.spatial` under IFAC's
+    `expected_scenarios`, `requirements.spatial` under GSC's
     `Requirements`, or `general_data_description.examples` three levels
     into `inputs`) is editable as a repeatable set of rows — one mini-form
     per item, each row exposing that item model's own fields, recursively,
     same unbounded-but-cycle-safe rule as a single nested model — with Add
     Row / Remove Row.
   - `description` is `str` under the default family but `list[str]` under
-    IFAC's `ToolSchema`; when it's list-shaped it's editable as a
+    GSC's `ToolSchema`; when it's list-shaped it's editable as a
     one-paragraph-per-line list field like any other list, not disabled.
 
 Every field descriptor carries a `post_name` — its fully-qualified dotted
@@ -370,7 +370,7 @@ def _read_field(descriptor, post_data, existing_value):
         })
         # Same minimal-diff rule as every other widget: a field with no
         # existing value and no rows submitted creates no new key (e.g. an
-        # optional list-of-models field like IFAC's `inputs`/`outputs` that
+        # optional list-of-models field like GSC's `inputs`/`outputs` that
         # was never set must not become `[]` just because the form rendered
         # its (empty) Add Row control).
         if not indices and not had_key:

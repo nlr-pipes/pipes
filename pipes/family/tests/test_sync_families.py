@@ -19,15 +19,15 @@ class SyncFamiliesTest(TestCase):
         self.assertIn('project_run', kinds)
         self.assertIn('model', kinds)
 
-    def test_sync_creates_ifac_family(self):
+    def test_sync_creates_gsc_family(self):
         call_command('sync_families')
-        family = Family.objects.filter(name='ifac').first()
+        family = Family.objects.filter(name='gsc').first()
         self.assertIsNotNone(family)
-        self.assertEqual(family.display_name, 'IFAC')
+        self.assertEqual(family.display_name, 'GSC')
 
-    def test_sync_creates_ifac_kinds(self):
+    def test_sync_creates_gsc_kinds(self):
         call_command('sync_families')
-        kinds = list(FamilyKind.objects.filter(family='ifac').values_list('kind', flat=True))
+        kinds = list(FamilyKind.objects.filter(family='gsc').values_list('kind', flat=True))
         self.assertIn('project', kinds)
         self.assertIn('model', kinds)
 

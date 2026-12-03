@@ -143,15 +143,15 @@ class EntityFieldsAPITest(EntityFieldsFixtureMixin, TestCase):
         self.client.login(username='e', password='pass')
         self.assertTrue(self.client.get(self.url(team.pk)).json()['can_edit'])
 
-    def test_team_of_an_ifac_project_is_served(self):
+    def test_team_of_an_gsc_project_is_served(self):
         Family.objects.get_or_create(
-            name='ifac',
+            name='gsc',
             defaults={
-                'display_name': 'IFAC',
-                'validator': 'pipes.family.contrib.ifac.validators.IfacValidator',
+                'display_name': 'GSC',
+                'validator': 'pipes.family.contrib.gsc.validators.GscValidator',
             },
         )
-        team = self.make_team(family='ifac', name='IT')
+        team = self.make_team(family='gsc', name='IT')
         self.client.login(username='v', password='pass')
         resp = self.client.get(self.url(team.pk))
         self.assertEqual(resp.status_code, 200)
@@ -197,9 +197,9 @@ class EntityFieldsAPITest(EntityFieldsFixtureMixin, TestCase):
         self.client.login(username='e', password='pass')
         self.assertTrue(self.client.get(self.url(model.pk)).json()['can_edit'])
 
-    def test_model_of_an_ifac_project_is_served_as_a_tool(self):
+    def test_model_of_an_gsc_project_is_served_as_a_tool(self):
         call_command('sync_families', verbosity=0)
-        model = self.make_model(family='ifac')
+        model = self.make_model(family='gsc')
         self.client.login(username='v', password='pass')
         resp = self.client.get(self.url(model.pk))
         self.assertEqual(resp.status_code, 200)
@@ -244,9 +244,9 @@ class EntityFieldsAPITest(EntityFieldsFixtureMixin, TestCase):
         self.client.login(username='e', password='pass')
         self.assertTrue(self.client.get(self.url(model_run.pk)).json()['can_edit'])
 
-    def test_model_run_of_an_ifac_project_is_served_as_a_tool_run(self):
+    def test_model_run_of_an_gsc_project_is_served_as_a_tool_run(self):
         call_command('sync_families', verbosity=0)
-        model_run = self.make_model_run(family='ifac')
+        model_run = self.make_model_run(family='gsc')
         self.client.login(username='v', password='pass')
         resp = self.client.get(self.url(model_run.pk))
         self.assertEqual(resp.status_code, 200)

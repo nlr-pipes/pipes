@@ -300,9 +300,9 @@ class ProjectRunUpdateReviewTest(RunUpdateTestBase):
             self.assertIn(STALE_MESSAGE, message_texts(response))
             self.assertEqual(stored_metadata(self.run), changed)
 
-    def test_ifac_run_renders_and_validates(self):
+    def test_gsc_run_renders_and_validates(self):
         meta = valid_run_meta(name='IR')
-        run = make_entity(family='ifac', kind='project_run', meta=meta)
+        run = make_entity(family='gsc', kind='project_run', meta=meta)
         EntityRelationship.objects.create(source=self.project, target=run, label='runs')
         url = reverse('project_run_update', args=[self.project.pk, run.pk])
         self.assertEqual(self.client.get(url).status_code, 200)

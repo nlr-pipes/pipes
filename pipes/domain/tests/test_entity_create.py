@@ -20,7 +20,7 @@ def make_project(family='default'):
 class CreateEntityFromMetadataTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username='u', password='pass')
-        self.project = make_project(family='ifac')
+        self.project = make_project(family='gsc')
         self.meta = {'name': 'Alpha', 'description': 'd', 'members': []}
 
     def create(self):
@@ -30,7 +30,7 @@ class CreateEntityFromMetadataTest(TestCase):
         team = self.create()
         self.assertEqual(
             (team.family, team.kind, team.name, team.created_by),
-            ('ifac', 'team', 'Alpha', self.user),
+            ('gsc', 'team', 'Alpha', self.user),
         )
 
     def test_creates_version_one_as_current(self):

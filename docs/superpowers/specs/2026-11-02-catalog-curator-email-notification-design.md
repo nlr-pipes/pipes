@@ -184,7 +184,7 @@ qualifying items listed underneath as plain lines:
   Curate: <full absolute URL to catalog_item_curate>
 ```
 
-`<kind label>` is the family-aware label (e.g. IFAC's "Tool" for
+`<kind label>` is the family-aware label (e.g. GSC's "Tool" for
 `catalog_model`), resolved via `get_kind_label(family, kind)`
 (`pipes/family/utils.py`) rather than the raw `item.entity.kind` slug —
 every other UI surface in this codebase renders kind through that
