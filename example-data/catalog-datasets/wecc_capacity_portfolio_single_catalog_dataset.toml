@@ -3,6 +3,7 @@
 
 [[catalog_datasets]]
 name = "wecc_capacity_portfolio_2030"
+logo_url = "https://example.com/logo.png"
 display_name = "WECC Capacity Portfolio 2030 — High Solar Scenario"
 description = "Optimized generation and storage capacity portfolio for WECC in 2030 under the high solar penetration scenario. Produced by ReEDS capacity expansion runs. Includes installed capacity by technology type, balancing area, and ownership category."
 version = "2.1.0"
