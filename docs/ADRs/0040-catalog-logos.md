@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-03
 **Updated:** 2026-12-03
-**Status:** Proposed
+**Status:** Accepted
 
 ---
 
@@ -39,9 +39,13 @@ an image field and Pillow is not a dependency.
 | `CatalogItem` | `logo` | The live copy's stored image. |
 | `CatalogItem` | `pending_logo` | The pending copy's stored image. |
 
-An `ImageField` stores a file path in the database. The file lives in the default storage
-(ADR 0014). Nothing is stored as binary in the database. Upload paths are
-`catalog-logos/<kind>/<pk>/<random>.<ext>`. The migration is additive and nullable, so deployed
+`CatalogItem.live_logo` returns `logo` only while a live copy exists (`live_metadata` is set); the
+pages and the API read `live_logo`, never `logo` directly.
+
+An `ImageField` stores a file path in the database. The files live in the `catalog_logos` storage
+alias (`STORAGES["catalog_logos"]`: `FileSystemStorage` locally, S3 under the `catalog-logos/`
+prefix in production, ADR 0014). Nothing is stored as binary in the database. Upload paths are
+`<kind>/<pk>/<random>.<ext>` inside that storage (`logo_upload_to`). The migration is additive and nullable, so deployed
 rows are untouched (no logo until one is set).
 
 ### 2. The `logo_url` metadata field
@@ -59,7 +63,11 @@ who changes the URL sees the new value in the edit form and on the detail page.
 ### 3. Downloading a logo URL
 
 `pipes/catalog/helpers/logo.py:fetch_logo(url)` downloads and validates an image, and returns a
-file ready to save to an `ImageField` or raises `LogoError` with a user-readable reason.
+file ready to save to an `ImageField` or raises `LogoError` with a user-readable reason. The same
+module holds `validate_logo_bytes` (upload and download share the checks and the re-encode),
+`prepare_logo` and `prepare_logo_if_changed` (the view-side wrappers that turn a URL or file into a
+`LogoResult` holding either the finished file or the failure reason), `logo_storage`,
+`logo_upload_to` and `delete_stored`.
 
 - Only `http`/`https`. Timeout of a few seconds, a response size cap (2 MB), at most 3 redirects.
 - Every hop's resolved address must be public: loopback, private, link-local and metadata-service
@@ -74,15 +82,16 @@ file ready to save to an `ImageField` or raises `LogoError` with a user-readable
 ### 4. Where a download happens
 
 The server downloads a URL only in a request by a signed-in user acting on an item, never
-at ingestion and never while rendering a page. The download runs in the view, before the
-lifecycle call takes its `select_for_update` row lock, and the lifecycle function receives the
-finished file. A lifecycle function never performs network I/O.
+at ingestion and never while rendering a page. The download runs in the view
+(`prepare_logo` / `prepare_logo_if_changed`), before the lifecycle call takes its
+`select_for_update` row lock, and the lifecycle function receives the finished `LogoResult` through
+its `logo=` argument. A lifecycle function never performs network I/O.
 
 | Action | Effect on logos |
 |--------|-----------------|
-| `add_to_catalog` | Fetches the master's `logo_url` into `pending_logo`. |
-| `pull_in` | Replaces `pending_logo` from the master's current `logo_url` (the old file is deleted). |
-| `update_pending_metadata` (curation form save) | When `pending_metadata["logo_url"]` differs from its value before the save, fetches the new URL into `pending_logo`; a cleared URL deletes `pending_logo`. An unchanged URL downloads nothing. |
+| `add_to_catalog(..., logo=)` | Fetches the master's `logo_url` into `pending_logo`. |
+| `pull_in(..., logo=)` | Replaces `pending_logo` from the master's current `logo_url` (the old file is deleted). |
+| `update_pending_metadata(..., logo=)` (curation form save) | When `pending_metadata["logo_url"]` differs from its value before the save, fetches the new URL into `pending_logo`; a cleared URL deletes `pending_logo`. An unchanged URL downloads nothing. |
 | `curate` | Moves `pending_logo` to `logo` together with the metadata (the previous `logo` file is deleted). No download. |
 | `withdraw_curation` | Moves `logo` back to `pending_logo` when the live copy becomes the pending one, as the metadata does. |
 | `discard_pending` | Deletes `pending_logo`. |
@@ -90,19 +99,24 @@ finished file. A lifecycle function never performs network I/O.
 
 A download failure never blocks add, pull-in or a save. The item keeps its metadata, `pending_logo`
 stays empty, and the history line records "Logo could not be loaded: <reason>". The page shows a
-notice next to the pending logo URL. A curator with the item in In Curation retries with a
-`reload_logo` action on `CatalogItemActionView`. Curating is not blocked by a missing image; the
+notice next to the pending logo URL. A curator with the item in In Curation retries with the
+`reload_logo` action on `CatalogItemActionView` (lifecycle `reload_logo`), offered only while
+`pending_logo` is empty and `pending_metadata` has a `logo_url`. Curating is not blocked by a missing image; the
 item then shows the default icon.
 
 ### 5. Upload from the user's device
 
-- **Catalog and group:** the edit forms (`CatalogUpdateView`, the group form) accept either an
-  uploaded file or a URL (downloaded as in §3). A "Remove logo" checkbox clears it.
-- **Item:** the curate page accepts an uploaded file (Curator or Admin at the item's scope,
-  In Curation only, the same gate as editing pending metadata). The file is validated and
-  re-encoded as in §3, saved to `pending_logo`, and its stable URL is written to
-  `pending_metadata["logo_url"]`, so the metadata and the image agree and the content fingerprint
-  changes. The master has no upload.
+- **Catalog and group:** `CatalogLogoView` (`catalog_logo`, `POST /catalogs/<pk>/logo/`, catalog
+  Admin only) is a dedicated endpoint, with forms on the Manage page (not the catalog edit form).
+  Fields: `target` (`catalog` or `group:<pk>`, the group must belong to the catalog), `logo_file`,
+  `logo_url` and `remove=1`. An uploaded file or a URL (downloaded as in §3) replaces the logo; the
+  previous file is deleted; `remove` clears it.
+- **Item:** the item page's `upload_logo` action on `CatalogItemActionView` (multipart `logo_file`;
+  Curator or Admin at the item's scope, In Curation only, the same gate as editing pending
+  metadata). The file is validated and re-encoded as in §3 and saved to `pending_logo` through
+  lifecycle `set_pending_logo_upload`, and its stable, unsigned URL (the `catalog_logos` alias uses
+  no signing and no expiry) is written to `pending_metadata["logo_url"]`, so the metadata and the
+  image agree and the content fingerprint changes. The master has no upload.
 
 ### 6. Pre-approval and publication
 
@@ -125,13 +139,19 @@ Anonymous visitors see item logos only for live, approved items of a public cata
 and group logos of a public catalog. A `Catalog` or `CatalogGroup` logo is not curated; it is visible
 to anyone who can see the catalog.
 
-Serving uses `ImageField.url`. With S3 the bucket's read access must work for anonymous
-pages, or the URL must be a signed URL generated per render.
+An anonymous item header shows a logo only when one is present (no default icon there). Images are
+rendered with the `.catalog-logo-img` class (`pipes/catalog/static/css/catalog.css`).
+
+Serving uses `ImageField.url` of the `catalog_logos` storage. In production that storage returns
+unsigned, non-expiring URLs (`querystring_auth=False`), so the `catalog-logos/` prefix of the
+bucket needs a public-read policy; the rest of the bucket stays private (ADR 0014).
 
 ### 8. API
 
-Catalog, item list and item detail serializers add `logo` (the URL of the live stored image or `null`). Group
-serializers add the same only if the group endpoint is enabled. Pending images are never returned.
+Catalog list, catalog detail, item list and item detail serializers add `logo`: the absolute URL
+of the image PIPES hosts (the catalog's logo, or the item's `live_logo`) or `null`. `pending_logo`
+is never returned. The group endpoint is disabled and carries no logo. The metadata `logo_url`
+(inside `metadata`) is the remote source URL and is a different thing from `logo`.
 
 ### 9. Config intake
 
@@ -172,20 +192,9 @@ catalog items show an optional `logo_url`.
 - A logo change on a master reaches a catalog only through the existing master-changed notice, pull-in
   and curation.
 - On deploy, no existing page changes until someone sets a logo.
-
----
-
-## Open points for the plan
-
-- A stable, non-expiring URL for an uploaded item logo that is written into `pending_metadata["logo_url"]`
-  (under S3, avoid a signed URL with an expiry in metadata).
-- The exact public read configuration for logos in the production bucket.
-- Where the upload and "Reload logo" controls sit in the curate page.
-
----
-
-## Docs to update on implementation
-
-ADR 0029 (item fields, lifecycle table, pages), ADR 0012 (models), ADR 0019 (serializers),
-ADR 0014 (logo upload paths), `docs/claude/02-project-modules.md`, the CLAUDE.md structure tree,
-`docs/claude/04-adrs-table.md` and the catalog schema docs.
+- The `catalog-logos/` prefix of the production bucket is publicly readable and its URLs never
+  expire. No new environment variable is needed.
+- A stored file written inside a transaction that later rolls back stays orphaned.
+- DNS rebinding between the address check and the connect is accepted as a residual risk.
+- Downloads run in the request, one after another, with a per-socket timeout and no overall
+  deadline, so adding many masters whose logo URLs are slow can be slow.

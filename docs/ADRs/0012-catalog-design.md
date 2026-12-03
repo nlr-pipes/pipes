@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23 (×2), 2026-11-24
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23 (×2), 2026-11-24, 2026-12-03
 **Status:** Accepted
 
 ---
@@ -48,6 +48,7 @@ class Catalog(models.Model):
     name        = CharField(max_length=256)
     description = TextField(blank=True)
     is_public   = BooleanField(default=False)
+    logo        = ImageField(storage=logo_storage, upload_to=logo_upload_to, null=True, blank=True)
     created_by  = ForeignKey(User, null=True, on_delete=SET_NULL)
     created_at  = DateTimeField(auto_now_add=True)
 ```
@@ -57,6 +58,10 @@ class Catalog(models.Model):
 this `Catalog` object.
 
 On creation, the creating user receives an `Admin` `UserResourceBinding` on the `Catalog`.
+
+`Catalog.logo` and `CatalogGroup.logo` are optional images set by a catalog Admin through
+`CatalogLogoView` (`POST /catalogs/<pk>/logo/`); they are not curated (ADR 0040). `CatalogItem`
+adds `logo` and `pending_logo`.
 
 #### `CatalogGroup`
 
@@ -70,6 +75,7 @@ class CatalogGroup(models.Model):
     name        = CharField(max_length=256)
     description = TextField(blank=True)
     order       = PositiveIntegerField(default=0)
+    logo        = ImageField(storage=logo_storage, upload_to=logo_upload_to, null=True, blank=True)
 ```
 
 A `CatalogGroup` is scoped to exactly one `Catalog`. A `CatalogItem` has at most one `group`

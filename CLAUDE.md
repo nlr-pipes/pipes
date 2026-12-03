@@ -81,12 +81,13 @@ pipes/
 │   │   ├── tests/              # test_backends.py, test_tools.py, test_consumer.py
 │   │   ├── tools/              # project.py, catalog.py, docs.py, config.py
 │   │   └── urls.py             # HTTP URL patterns
-│   ├── catalog/                # Catalog/CatalogGroup/CatalogUngroupedScope/CatalogItem models (one CatalogItem per catalog+entity, with live/pending metadata); visibility, curation lifecycle, collaborator mgmt; per-catalog Examples browser (see ADRs 0012, 0016, 0019-0029)
+│   ├── catalog/                # Catalog/CatalogGroup/CatalogUngroupedScope/CatalogItem models (one CatalogItem per catalog+entity, with live/pending metadata); visibility, curation lifecycle, collaborator mgmt; per-catalog Examples browser (see ADRs 0012, 0016, 0019-0029, 0040; logos in the `catalog_logos` storage alias, Pillow)
 │   │   ├── apis/               # Read-only catalog REST endpoints (ADR 0019)
-│   │   ├── helpers/            # visibility.py, lifecycle.py, item_access.py, fingerprint.py, metadata_diff.py, metadata_submission.py, list_entries.py, utils.py, notify.py, public_approval_email.py, config_intake.py — see §8
+│   │   ├── helpers/            # visibility.py, lifecycle.py, item_access.py, fingerprint.py, metadata_diff.py, metadata_submission.py, list_entries.py, utils.py, notify.py, public_approval_email.py, config_intake.py, logo.py (logo download/validation, `catalog_logos` storage helpers) — see §8
 │   │   ├── migrations/helpers/ # per_catalog_items.py — one-time split used by migration 0003
-│   │   ├── views/              # Catalog*/CatalogItemDetailView, CatalogItemActionView, CatalogItemAddView/RemoveView/RestoreView/MoveGroupView, CatalogMaster{Detail,Edit,Delete,SubmitToCatalog}View, CatalogLegacyRedirectView, list/browse/examples/manage views
-│   │   └── serializers.py      # DRF serializers for catalog API
+│   │   ├── views/              # Catalog*/CatalogItemDetailView, CatalogItemActionView, CatalogItemAddView/RemoveView/RestoreView/MoveGroupView, CatalogLogoView (catalog/group logos, ADR 0040), CatalogMaster{Detail,Edit,Delete,SubmitToCatalog}View, CatalogLegacyRedirectView, list/browse/examples/manage views
+│   │   ├── static/css/         # catalog.css (incl. `.catalog-logo-img`)
+│   │   └── serializers.py      # DRF serializers for catalog API (incl. `logo`)
 │   ├── comments/               # Generic Comment model; CommentPanelMixin + base Add/Edit/Delete views, shared across config/catalog
 │   │   ├── migrations/         # 0001_initial, 0002_comment_updated_at
 │   │   ├── static/css/         # comments.css

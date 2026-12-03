@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Created:** 2026-07-07
-**Updated:** 2026-07-07
+**Updated:** 2026-07-07, 2026-12-03
 
 ---
 
@@ -48,6 +48,13 @@ container runs with an appropriate IAM role.
 | Variable | Description |
 |----------|-------------|
 | `AWS_STORAGE_BUCKET_NAME` | S3 bucket name for media files |
+
+**Catalog logos (ADR 0040):** a second alias, `STORAGES["catalog_logos"]`, holds catalog, group and
+item logo images. Locally it is `FileSystemStorage`. In production it is `S3Boto3Storage` with
+`location="catalog-logos"`, `querystring_auth=False` and `file_overwrite=False`, so its URLs are
+unsigned and never expire (an uploaded item logo's URL is stored in metadata). The
+`catalog-logos/` prefix of the bucket therefore needs a public-read bucket policy; the rest of
+the bucket stays private. No new environment variable.
 
 **Package:** `django-storages[s3]` is already declared in `requirements/base.txt`.
 

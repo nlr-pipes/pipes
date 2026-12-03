@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Created:** 2026-08-07
-**Updated:** 2026-08-17, 2026-10-30, 2026-11-22
+**Updated:** 2026-08-17, 2026-10-30, 2026-11-22, 2026-12-03
 
 ---
 
@@ -71,9 +71,11 @@ Each item is one per-catalog `CatalogItem` copy (ADR 0029). The same entity in t
   "status": "version_curated",
   "approved_public": false,
   "has_pending_update": true,
-  "created_at": "2026-01-15T10:30:00Z"
+  "created_at": "2026-01-15T10:30:00Z",
+  "logo": "https://pipes.example.org/media/model/42/abc123.png"
 }
 ```
+`logo` is the absolute URL of the logo image PIPES hosts for the live copy, or `null` (no live copy or no logo); the pending logo is never returned. It is not the metadata `logo_url`, which is the remote source URL (ADR 0040).
 `name` and `description` come from the live copy, falling back to the entity name and `""` for a status-only row. `has_pending_update` is true when the row has both a live and a pending copy. Pending content is never returned.
 
 **Full item (detail endpoint, or list with `?full=true`):** the slim fields plus `note` (the append-only history log, which names curators and holds comments; returned only to a caller who passes `can_see_pending` for that item — a Curator at the item's scope, a catalog Admin, or a superuser — and `null` for everyone else, including anonymous callers, plain bound Viewers and logged-in viewers of a public catalog, matching the web UI showing History only to the same viewers; ADR 0029 §6), `group` (group summary or `null`) and `metadata` (the live copy, `null` for a status-only row).
@@ -85,9 +87,11 @@ Each item is one per-catalog `CatalogItem` copy (ADR 0029). The same entity in t
   "name": "Main Catalog",
   "description": "Primary model and dataset registry.",
   "is_public": true,
-  "created_at": "2026-01-01T00:00:00Z"
+  "created_at": "2026-01-01T00:00:00Z",
+  "logo": null
 }
 ```
+The catalog list and detail responses carry `logo` (absolute URL of the catalog logo or `null`).
 
 **Catalog detail (`GET /api/catalogs/<pk>/`)** returns catalog fields, `item_count` (live copies the caller can see; status-only rows are not counted) and a flat `groups` list.
 
