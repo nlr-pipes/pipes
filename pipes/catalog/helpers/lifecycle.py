@@ -5,12 +5,14 @@ Every mutator runs in a transaction, re-reads the row with a lock, appends one
 history line, saves, and returns the fresh instance.
 """
 import copy
+from collections.abc import Callable
 from functools import wraps
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
+from pipes.catalog.helpers.logo import LogoResult, delete_stored
 from pipes.catalog.helpers.visibility import (
     is_catalog_admin, user_can_curate_item, user_can_see_master,
 )
@@ -102,6 +104,44 @@ def _strip_text_leaves(value):
     return value
 
 
+def _delete_unless_kept(item, name):
+    """Delete stored file `name` after commit unless either logo slot still holds it."""
+    if name and name not in (item.logo.name, item.pending_logo.name):
+        delete_stored(name)
+
+
+def _apply_logo_result(item, user, logo):
+    """Set pending_logo from a finished LogoResult (ADR 0040 §4). None changes nothing.
+
+    A file replaces pending_logo, a blank URL clears it, and an error clears the
+    now-mismatched file and records the reason. Never downloads anything."""
+    if logo is None:
+        return
+    old = item.pending_logo.name
+    if logo.file is not None:
+        item.pending_logo.save(logo.file.name or 'logo.png', logo.file, save=False)
+    else:
+        item.pending_logo = None
+        if logo.error:
+            append_history(item, user, f'Logo could not be loaded: {logo.error}')
+    _delete_unless_kept(item, old)
+
+
+def _move_logo(item, src, dst):
+    """Move the stored file name from field `src` to field `dst` (no copy, no
+    re-upload); the file `dst` held before is deleted after commit."""
+    displaced = getattr(item, dst).name
+    setattr(item, dst, getattr(item, src).name or None)
+    setattr(item, src, None)
+    _delete_unless_kept(item, displaced)
+
+
+def _drop_logo(item, field):
+    name = getattr(item, field).name
+    setattr(item, field, None)
+    _delete_unless_kept(item, name)
+
+
 def pre_approval_unchanged(item):
     """True when item.pre_approved_public is set and the pending copy still
     matches exactly what the submitter agreed to publish, modulo the
@@ -114,7 +154,8 @@ def pre_approval_unchanged(item):
             == item.pre_approved_fingerprint)
 
 
-def add_to_catalog(catalog, entity, user, pre_approve_public=False, group=None):
+def add_to_catalog(catalog, entity, user, pre_approve_public=False, group=None,
+                   logo: LogoResult | None = None):
     if not entity.is_active:
         raise TransitionError('This item was retired by its owner and cannot be added to a catalog.')
     with transaction.atomic():
@@ -141,6 +182,11 @@ def add_to_catalog(catalog, entity, user, pre_approve_public=False, group=None):
                 item.save()
         except IntegrityError:
             raise TransitionError('This item is already in the catalog.')
+        if logo is not None:
+            # Stored only once the row exists, so the duplicate-add path above
+            # never writes a file (and the upload path gets the real pk).
+            _apply_logo_result(item, user, logo)
+            item.save(update_fields=['pending_logo', 'note'])
         return item
 
 
@@ -168,6 +214,7 @@ def curate(item, user, comment='', agree_publication_disclaimer=False, confirm_p
         raise TransitionError('Move it to In Curation first.')
     _require_status(item, S.IN_CURATION, 'Only items In Curation can be curated.')
     unchanged = pre_approval_unchanged(item)
+    _move_logo(item, 'pending_logo', 'logo')
     item.live_metadata = item.pending_metadata
     item.live_fingerprint = item.pending_fingerprint
     item.pending_metadata = None
@@ -208,8 +255,10 @@ def withdraw_curation(item, user, comment=''):
     was_public = item.approved_public
     _clear_public(item)
     if item.has_pending:
+        _drop_logo(item, 'logo')
         action = f'Curated version withdrawn (pending stays {S(item.status).label})'
     else:
+        _move_logo(item, 'logo', 'pending_logo')
         # The withdrawn version goes back to the start of review: a Curator starts
         # curation again before anyone can edit it.
         item.pending_metadata = item.live_metadata
@@ -272,14 +321,45 @@ def set_group(item, user, group):
     append_history(item, user, f'Moved from {old_label} to {new_label}')
 
 
-@_locked
-def update_pending_metadata(item, metadata, user):
-    """Replace the pending copy's content. The fingerprint tracks the master source and is untouched."""
+def _require_editable_pending(item):
     if not item.has_pending:
         raise TransitionError('There is no pending version to edit.')
     if item.status != S.IN_CURATION:
         raise TransitionError(START_FIRST_MESSAGE)
+
+
+@_locked
+def update_pending_metadata(item, metadata, user, logo: LogoResult | None = None):
+    """Replace the pending copy's content. The fingerprint tracks the master source and is untouched.
+
+    `logo` is the finished download of a changed `logo_url` (None: leave pending_logo alone)."""
+    _require_editable_pending(item)
     item.pending_metadata = metadata
+    _apply_logo_result(item, user, logo)
+
+
+@_locked
+def reload_logo(item, user, logo: LogoResult):
+    """Retry the pending copy's logo download (ADR 0040 §4); the view downloads first."""
+    _require_editable_pending(item)
+    url = (item.pending_metadata or {}).get('logo_url')
+    if not (isinstance(url, str) and url.strip()):
+        raise TransitionError('The pending version has no logo URL to load.')
+    _apply_logo_result(item, user, logo)
+    if logo.file is not None:
+        append_history(item, user, 'Logo reloaded')
+
+
+@_locked
+def set_pending_logo_upload(item, user, file, build_url: Callable[[str], str]):
+    """Store an uploaded, validated logo as pending_logo and point the pending
+    copy's `logo_url` at it, so metadata and image agree (ADR 0040 §5).
+    `build_url` maps the stored file's `.url` to the absolute URL to record."""
+    _require_editable_pending(item)
+    _apply_logo_result(item, user, LogoResult('', file=file))
+    item.pending_metadata = {**item.pending_metadata,
+                             'logo_url': build_url(item.pending_logo.url)}
+    append_history(item, user, 'Logo uploaded')
 
 
 def master_changed(item, master_fingerprint=None):
@@ -301,7 +381,7 @@ def master_changed(item, master_fingerprint=None):
 
 
 @_locked
-def pull_in(item, user):
+def pull_in(item, user, logo: LogoResult | None = None):
     entity = item.entity
     if not entity.is_active:
         raise TransitionError('The master was retired, so there is nothing to pull in.')
@@ -312,6 +392,7 @@ def pull_in(item, user):
     item.status = S.CURATION_REQUIRED
     item.dismissed_fingerprint = ''
     append_history(item, user, 'Pulled in master update' + (' (replaced pending)' if replaced else ''))
+    _apply_logo_result(item, user, logo)
 
 
 @_locked
@@ -323,6 +404,7 @@ def discard_pending(item, user, comment):
     if not (comment or '').strip():
         raise TransitionError('Add a note explaining why the pending changes are discarded.')
     item.dismissed_fingerprint = item.pending_fingerprint
+    _drop_logo(item, 'pending_logo')
     item.pending_metadata = None
     item.pending_fingerprint = ''
     item.status = S.VERSION_CURATED
