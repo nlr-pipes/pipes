@@ -119,6 +119,9 @@ def _http_get(url):
             return bytes(buf)
         except LogoError:
             raise
+        except ValueError:
+            # e.g. UnicodeEncodeError from a non-ASCII path, or urljoin on a bad Location
+            raise LogoError("The logo URL is not valid.")
         except (OSError, http.client.HTTPException):
             raise LogoError("The logo could not be downloaded.")
         finally:

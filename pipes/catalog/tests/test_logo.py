@@ -143,6 +143,45 @@ class MalformedUrlTests(SimpleTestCase):
                 self.assertIsNone(r.file)
 
 
+class ValueErrorMappingTests(SimpleTestCase):
+    def _patched(self, getresponse=None):
+        stack = [
+            mock.patch("socket.getaddrinfo", _gai("8.8.8.8")),
+            mock.patch("socket.create_connection", side_effect=AssertionError("no network")),
+            mock.patch("http.client.HTTPConnection.connect"),
+        ]
+        if getresponse is not None:
+            stack.append(mock.patch("http.client.HTTPConnection.request"))
+            stack.append(mock.patch("http.client.HTTPConnection.getresponse", return_value=getresponse))
+        return stack
+
+    def _run(self, stack, fn):
+        from contextlib import ExitStack
+
+        with ExitStack() as es:
+            for p in stack:
+                es.enter_context(p)
+            return fn()
+
+    def test_non_ascii_path_fetch_logo_raises_logo_error(self):
+        with self.assertRaises(LogoError) as cm:
+            self._run(self._patched(), lambda: logo.fetch_logo("http://example.com/logo_\u00e9.png"))
+        self.assertEqual(cm.exception.message, "The logo URL is not valid.")
+
+    def test_non_ascii_path_prepare_logo_captures_error(self):
+        r = self._run(self._patched(), lambda: prepare_logo("http://example.com/logo_\u00e9.png"))
+        self.assertEqual(r.error, "The logo URL is not valid.")
+        self.assertIsNone(r.file)
+
+    def test_malformed_redirect_location_raises_logo_error(self):
+        redirect = mock.Mock()
+        redirect.status = 302
+        redirect.getheader = lambda name, default=None: "http://[::1/x" if name.lower() == "location" else default
+        with self.assertRaises(LogoError) as cm:
+            self._run(self._patched(redirect), lambda: logo._http_get("http://good.example/a.png"))
+        self.assertEqual(cm.exception.message, "The logo URL is not valid.")
+
+
 class PrepareTests(SimpleTestCase):
     def test_prepare_logo_blank_is_cleared(self):
         self.assertEqual(prepare_logo(""), LogoResult("", None, None))
