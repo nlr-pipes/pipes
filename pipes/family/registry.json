@@ -20,7 +20,7 @@
     "name": "gsc",
     "display_name": "GSC",
     "validator": "pipes.family.contrib.gsc.validators.GscValidator",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "kinds": [
       {"kind": "project",     "label": "Use Case", "label_plural": "Use Cases"},
       {"kind": "project_run", "label": "Scenario", "label_plural": "Scenarios"},
