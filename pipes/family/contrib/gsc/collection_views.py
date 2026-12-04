@@ -29,32 +29,40 @@ _ALREADY_SHOWN_EXAMPLE_FIELDS = frozenset({
 
 def extract_catalog_data_example_row(example: dict, ancestors: list) -> dict | None:
     """Build one display row for a single entry under a
-    `GeneralDataDescription.examples` list.
+    `GeneralDataDescription.examples` list, OR for a standalone
+    `catalog_dataset`'s own metadata walked as a collection-view root
+    (`CatalogDatasetSchema`'s class-level marker, `schema_collections.py`).
 
     `ancestors` is the chain of frames (root -> ... -> immediate parent)
     `walk_collection_view` passed down on the way to the matched `examples`
-    field; it does not include a frame for `examples` itself.
+    field; it does not include a frame for `examples` itself. It is always
+    `[]` for a standalone dataset, since that call has no enclosing field.
 
-    Returns None (row skipped) when no GeneralDataDescription ancestor is
-    found — a malformed/future shape must degrade, never 500 the page.
+    A missing GeneralDataDescription ancestor means "this is a standalone
+    dataset, not a nested example" — never a malformed shape to skip, since
+    `ancestors == []` is exactly what a root call always passes.
     """
     gdd = next(
         (f['value'] for f in reversed(ancestors) if f['schema_class'] is GeneralDataDescription),
         None,
     )
-    if not isinstance(gdd, dict):
-        return None
-
-    # Direction is purely positional: whichever root-level field (`inputs`
-    # or `outputs`) the ancestor chain passed through on the way down —
-    # never a value read off the example or the general_data_description.
-    # Left as None (row still shown, matches no direction facet) if neither
-    # field is in the chain.
-    direction_frame = next((f for f in ancestors if f['field_name'] in ('inputs', 'outputs')), None)
-    if direction_frame is None:
-        direction = None
+    if isinstance(gdd, dict):
+        # Direction is purely positional: whichever root-level field (`inputs`
+        # or `outputs`) the ancestor chain passed through on the way down —
+        # never a value read off the example or the general_data_description.
+        # Left as None (row still shown, matches no direction facet) if neither
+        # field is in the chain.
+        direction_frame = next((f for f in ancestors if f['field_name'] in ('inputs', 'outputs')), None)
+        if direction_frame is None:
+            direction = None
+        else:
+            direction = 'input' if direction_frame['field_name'] == 'inputs' else 'output'
     else:
-        direction = 'input' if direction_frame['field_name'] == 'inputs' else 'output'
+        # Standalone dataset: no enclosing general_data_description to read a
+        # name from or to fall back to for category/provider/private/NDA —
+        # `_override` below reads straight off `example` for every one of them.
+        gdd = {}
+        direction = 'dataset'
 
     location = example.get('location')
     if isinstance(location, dict):

@@ -150,12 +150,23 @@ class ExtractCatalogDataExampleRowTest(TestCase):
         meta = _meta(inputs=[{'general_data_description': _gdd([example])}])
         self.assertEqual(self._rows(meta)[0]['extra_fields'], {})
 
-    def test_missing_gdd_ancestor_returns_none_instead_of_raising(self):
-        """A malformed/future ancestor chain must skip the row, never raise."""
+    def test_missing_gdd_ancestor_is_treated_as_a_standalone_dataset(self):
+        """No GeneralDataDescription ancestor means 'this is a standalone
+        dataset's own metadata, walked as a collection-view root' (the
+        class-level marker on CatalogDatasetSchema, schema_collections.py)
+        — never a malformed shape to skip. An empty ancestors list (an
+        actual root call) and a chain that simply never passes through a
+        GeneralDataDescription both take this path identically."""
         example = {'name': 'ex1', 'version': '1.0'}
+        row = extract_catalog_data_example_row(example, [])
+        self.assertIsNotNone(row)
+        self.assertEqual(row['direction'], 'dataset')
+        self.assertIsNone(row['data_description_name'])
+
         ancestors = [{'schema_class': ToolSchema, 'field_name': 'inputs', 'value': {}}]
-        self.assertIsNone(extract_catalog_data_example_row(example, ancestors))
-        self.assertIsNone(extract_catalog_data_example_row(example, []))
+        row2 = extract_catalog_data_example_row(example, ancestors)
+        self.assertIsNotNone(row2)
+        self.assertEqual(row2['direction'], 'dataset')
 
     def test_missing_direction_ancestor_leaves_direction_unset(self):
         from pipes.family.contrib.gsc.schemas.catalog_tool import GeneralDataDescription
@@ -166,6 +177,56 @@ class ExtractCatalogDataExampleRowTest(TestCase):
         self.assertIsNotNone(row)
         self.assertIsNone(row['direction'])
         self.assertEqual(row['category'], 'Load')
+
+
+class StandaloneDatasetRootTest(TestCase):
+    """A standalone catalog_dataset's own metadata, walked exactly the way
+    CatalogExamplesView walks it: `walk_collection_view(CatalogDatasetSchema,
+    item.live_metadata, VIEW, extract_catalog_data_example_row)`. Proves the
+    class-level marker (CatalogDatasetSchema.model_config) and the extractor's
+    standalone branch work together end to end, not just in isolation."""
+
+    def _rows(self, meta):
+        from pipes.family.contrib.gsc.schemas.catalog_dataset import CatalogDatasetSchema
+        return walk_collection_view(CatalogDatasetSchema, meta, VIEW, extract_catalog_data_example_row)
+
+    def test_standalone_dataset_produces_exactly_one_row(self):
+        meta = {'name': 'ds1', 'version': '1.0', 'location': 'https://x/y.csv'}
+        rows = self._rows(meta)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['name'], 'ds1')
+        self.assertEqual(rows[0]['direction'], 'dataset')
+
+    def test_standalone_dataset_reads_category_provider_private_nda_from_itself(self):
+        # CatalogDatasetSchema has no category/provider/private/NDA fields of its
+        # own (only ExampleDatasetSchema, its nested-example subclass, adds them),
+        # so a standalone dataset's metadata simply won't carry these keys — the
+        # extractor's _override reads straight off `example` with no gdd to fall
+        # back to, and must not raise when they're absent.
+        meta = {'name': 'ds1', 'version': '1.0'}
+        row = self._rows(meta)[0]
+        self.assertIsNone(row['category'])
+        self.assertIsNone(row['provider'])
+        self.assertIsNone(row['private'])
+        self.assertIsNone(row['NDA'])
+
+    def test_standalone_dataset_other_fields_flow_through_extra_fields(self):
+        meta = {
+            'name': 'ds1', 'version': '1.0', 'hash_value': 'abc123',
+            'temporal_info': {'extent': '2026-2050', 'fidelity': 'annual'},
+        }
+        row = self._rows(meta)[0]
+        self.assertEqual(row['extra_fields']['hash_value'], 'abc123')
+        self.assertEqual(row['extra_fields']['temporal_info'], {'extent': '2026-2050', 'fidelity': 'annual'})
+
+    def test_empty_standalone_dataset_metadata_produces_no_error(self):
+        self.assertEqual(self._rows({}), [{
+            'name': None, 'display_name': None, 'description': None, 'version': None,
+            'data_format': None, 'resource_url': None, 'model_years': [], 'weather_years': [],
+            'units': [], 'scenarios': [], 'location_type': 'Not specified', 'location_display': '',
+            'category': None, 'provider': None, 'private': None, 'NDA': None,
+            'data_description_name': None, 'direction': 'dataset', 'extra_fields': {},
+        }])
 
 
 class GetCollectionViewExtractorTest(TestCase):

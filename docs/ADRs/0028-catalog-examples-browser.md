@@ -1,7 +1,7 @@
 # ADR 0028 — Catalog Examples Browser
 
 **Date:** 2026-11-18
-**Updated:** 2026-11-18, 2026-11-22
+**Updated:** 2026-11-18, 2026-11-22, 2026-12-03
 **Status:** Accepted
 
 ---
@@ -34,7 +34,11 @@ hardcoded field-name logic per view.
 A list field that should be flattened into a browsable collection view is marked with a
 `json_schema_extra` key, `pipes_collection_view`, naming the view it feeds — e.g.
 `GeneralDataDescription.examples` carries
-`json_schema_extra={"pipes_collection_view": "catalog_data_examples"}`. The marker names
+`json_schema_extra={"pipes_collection_view": "catalog_data_examples"}`. The same key also
+works at the whole-schema level, via `model_config = ConfigDict(json_schema_extra={...})`:
+a schema class marked this way says "a record validated by me is, as a whole, one item of
+that view," the class-level counterpart to a field marking one of its own lists (§8). The
+marker names
 *which view* a list feeds, not what context that view needs from its surroundings: the
 context-assembly logic (which ancestor block holds the enclosing data, which top-level
 block the item descends from, override-with-fallback rules between an item and its
@@ -49,7 +53,13 @@ rather than spread across marker syntax.
 `walk_collection_view(schema_class, meta, view_name, build_row)` recursively walks a raw
 metadata dict guided by `schema_class`'s own field declarations — never by the shape of
 the dict's runtime values alone — looking for list fields whose
-`Field(json_schema_extra={"pipes_collection_view": view_name})` matches `view_name`. It
+`Field(json_schema_extra={"pipes_collection_view": view_name})` matches `view_name`. Before
+it starts walking, it also checks whether the root `schema_class` itself carries that same
+marker in its own `model_config`, and if so, `build_row`s the entire `meta` dict as one
+item (§8) — checked only at the root, never while recursing into nested fields, so a
+schema that inherits the marker from a class-marked parent (an "item" subclass extending a
+"standalone record" class, say) is never double-counted when it shows up nested inside
+something else's list. It
 reuses the existing schema-introspection primitives (`extract_base_model_classes`,
 `is_list_annotation`, `list_item_annotation`, `non_none_union_args`) that already back
 `metadata_display.py`/`metadata_form.py`, so it operates on the same "raw dict shaped by
@@ -109,7 +119,7 @@ is backward compatible with every already-submitted example.
 
 ### 5. `CatalogExamplesView` visibility: live copies in this catalog
 
-`CatalogExamplesView` (`GET /catalogs/<pk>/examples/`, `catalog_examples`) resolves its
+`CatalogExamplesView` (`GET /catalogs/<pk>/datasets/`, `catalog_examples`) resolves its
 catalog via `get_visible_catalogs(request.user)` — the same gate `CatalogBrowseView`
 uses — and 404s if the catalog isn't visible. It walks the `catalog_model` copies returned by
 `live_items(user, 'catalog_model', catalog=catalog)`
@@ -146,6 +156,40 @@ consistent with the existing `CatalogModelListView`/`CatalogBrowseView` pages, w
 do not paginate; this is revisited only if performance proves this to be a problem in
 practice.
 
+### 8. Standalone `catalog_dataset` items join the same view, via a class-level marker
+
+A catalog's own standalone `catalog_dataset` items — not nested inside any tool's
+`inputs`/`outputs` — appear in Examples too, one row each, because GSC's
+`CatalogDatasetSchema` (`pipes/family/contrib/gsc/schemas/catalog_dataset.py`) is exactly
+the class `ExampleDatasetSchema` extends (ADR 0028 §4): a standalone dataset's own
+metadata already has every field an "example" needs. `CatalogDatasetSchema.model_config`
+carries `json_schema_extra={"pipes_collection_view": "catalog_data_examples"}`, so
+`walk_collection_view(CatalogDatasetSchema, item.live_metadata, "catalog_data_examples",
+extract_catalog_data_example_row)` — the exact same call shape `CatalogExamplesView`
+already made for `catalog_model` items — produces one row per standalone dataset, with no
+new per-kind code in the walker or the view beyond iterating a second `live_items(user,
+'catalog_dataset', catalog=catalog)` call alongside the existing `catalog_model` one.
+
+`extract_catalog_data_example_row` (`pipes/family/contrib/gsc/collection_views.py`)
+branches on whether it found an enclosing `GeneralDataDescription` in `ancestors`: when it
+didn't — always true for this root-level call, since a root call's `ancestors` is `[]` —
+the row is a standalone dataset, not a nested example. `direction` becomes the literal
+string `'dataset'` (a third value alongside `'input'`/`'output'`), and every field that
+would otherwise fall back to the enclosing `general_data_description` (`category`,
+`provider`, `private`, `NDA`) reads straight off the dataset's own metadata instead, which
+simply doesn't have those four fields — they resolve to `None`, same as an unset override
+on a nested example. The Examples page's "Direction" filter gains a third checkbox,
+"Datasets", and its badge a third color; the table's "Model" column is renamed "Source"
+and links through `row.detail_url_name` (`mycatalog_model_detail` or
+`mycatalog_dataset_detail`, keyed off `item.entity.kind`) rather than a `catalog_model`-only
+hardcoded URL name.
+
+Visibility, search and every other facet are unaffected: a dataset row is subject to the
+exact same `live_items(user, 'catalog_dataset', catalog=catalog)` visibility rule §5
+already established for models, and flows through the same group/category/provider/
+private/NDA filtering and `q` search as any other row, because it is, by this point, just
+another row in the same list.
+
 ---
 
 ## Consequences
@@ -171,3 +215,11 @@ practice.
   special-casing of "GSC only" is needed anywhere in `CatalogExamplesView` itself.
 - Visibility for this page reuses, rather than introduces, RBAC semantics: the
   `live_items`/`get_visible_catalogs` helpers govern who sees which rows (ADR 0025, ADR 0029 §8).
+- A top-level entity kind joining an existing collection view (§8) requires only: a
+  `model_config` marker on its own schema class, a branch in the relevant extractor for
+  "no enclosing context found," and one more `live_items(user, <kind>, catalog=catalog)`
+  call in the view — `schema_collections.py`'s walker does not change, and no new view or
+  URL is introduced. The one rule a future reuse must respect: the class-level marker is
+  read only at a walk's root, so a schema that both carries the marker itself and is
+  subclassed by some other field's item type (as `CatalogDatasetSchema` is, by
+  `ExampleDatasetSchema`) never double-counts the subclass's nested instances.
