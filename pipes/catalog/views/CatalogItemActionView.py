@@ -11,7 +11,7 @@ from pipes.catalog.helpers import lifecycle
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
 from pipes.catalog.helpers.lifecycle import STALE_MESSAGE, TransitionError
 from pipes.catalog.helpers.logo import (
-    master_logo_url, prepare_logo, prepare_logo_if_changed, trimmed_logo_url,
+    master_logo_url, prepare_logo, prepare_logo_if_changed, prepare_master_logo, trimmed_logo_url,
 )
 from pipes.catalog.helpers.metadata_submission import (
     MetadataFormError, apply_and_validate_metadata,
@@ -103,7 +103,7 @@ class CatalogItemActionView(LoginRequiredMixin, View):
         """The LogoResult the action will store, from an unlocked read of the item.
         None when the action stores no logo. `_apply` re-checks it under the lock."""
         if action == 'pull_in':
-            return prepare_logo(master_logo_url(item.entity))
+            return prepare_master_logo(item.entity)
         if not _pending_editable(item):
             return None  # the locked step refuses the action without a download
         if action == 'reload_logo':

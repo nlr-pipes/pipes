@@ -85,7 +85,7 @@ pipes/
 │   │   ├── apis/               # Read-only catalog REST endpoints (ADR 0019)
 │   │   ├── helpers/            # visibility.py, lifecycle.py, item_access.py, fingerprint.py, metadata_diff.py, metadata_submission.py, list_entries.py, utils.py, notify.py, public_approval_email.py, config_intake.py, logo.py (logo download/validation, `catalog_logos` storage helpers) — see §8
 │   │   ├── migrations/helpers/ # per_catalog_items.py — one-time split used by migration 0003
-│   │   ├── views/              # Catalog*/CatalogItemDetailView, CatalogItemActionView, CatalogItemLogoView (direct item logo edit, ADR 0040), CatalogItemAddView/RemoveView/RestoreView/MoveGroupView, CatalogLogoView (catalog/group logos, ADR 0040), CatalogMaster{Detail,Edit,Delete,SubmitToCatalog}View, CatalogLegacyRedirectView, list/browse/examples/manage views
+│   │   ├── views/              # Catalog*/CatalogItemDetailView, CatalogItemActionView, CatalogItemLogoView (direct item logo edit, ADR 0040), CatalogMasterLogoView (master logo, ADR 0040), CatalogItemAddView/RemoveView/RestoreView/MoveGroupView, CatalogLogoView (catalog/group logos, ADR 0040), CatalogMaster{Detail,Edit,Delete,SubmitToCatalog}View, CatalogLegacyRedirectView, list/browse/examples/manage views
 │   │   ├── static/css/         # catalog.css (incl. `.catalog-logo-img`)
 │   │   └── serializers.py      # DRF serializers for catalog API (incl. `logo`)
 │   ├── comments/               # Generic Comment model; CommentPanelMixin + base Add/Edit/Delete views, shared across config/catalog
@@ -95,6 +95,7 @@ pipes/
 │   │   ├── templates/comments/ # _panel.html — shared panel partial
 │   │   ├── tests/              # test_comment_edit.py — edit + IDOR regression tests
 │   │   └── views.py            # CommentPanelMixin, CommentAddBaseView, CommentEditBaseView, CommentDeleteBaseView
+│   ├── common/                 # Shared helpers with no app dependency: helpers/storage.py (`catalog_logos` storage, `logo_upload_to`, `delete_stored`)
 │   ├── config/                 # ConfigRecord model; TOML/JSON/YAML intake; state machine (DRAFT→VALIDATED→SUBMITTED)
 │   │   ├── apis/               # REST: ConfigSubmitAPI, ConfigValidateAPI
 │   │   ├── templatetags/       # config_tags.py — kind_label filter
@@ -236,3 +237,5 @@ DO NOT use any other virtual environment like `.venv`, or ones created from `pye
 Non-model, non-view helper modules (utility functions, schema-driven form/display logic, email senders, notification resolvers, etc.) live in a `helpers/` subpackage within their app — e.g. `pipes/catalog/helpers/`, `pipes/family/helpers/` — never as loose, arbitrarily-named files directly under the app directory (`pipes/<app>/utils.py`, `pipes/<app>/notify.py`, etc.). `models.py`, `views/`, `apis/`, `urls.py`, `admin.py`, `signals.py`, `serializers.py`, and `templatetags/` keep their conventional Django locations; everything else that doesn't fit one of those roles goes in `helpers/`.
 
 Code used only by a one-time data migration lives in `pipes/<app>/migrations/helpers/` (e.g. `pipes/catalog/migrations/helpers/per_catalog_items.py`), never in the app's `helpers/`. Short `RunPython` functions stay in the migration file itself. Django's migration loader ignores sub-packages, so `migrations/helpers/` is never mistaken for a migration.
+
+Code shared among apps goes in `pipes/common/` (`pipes/common/helpers/` for helper modules), never in one app that the others then import from (e.g. `domain` must not import from `catalog`).

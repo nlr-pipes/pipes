@@ -1552,3 +1552,51 @@ input.manage-section-name:focus {
     white-space: nowrap;
 }
 .catalog-card-move-row .form-select { flex: 1 1 auto; min-width: 0; font-size: 0.8rem; }
+
+/* Sortable list headers (Models / Datasets lists). */
+.list-sort-link { color: inherit; text-decoration: none; white-space: nowrap; }
+.list-sort-link:hover { color: #0079C2; }
+.list-sort-link.active { color: #0079C2; }
+.list-sort-link .fa-arrows-up-down { opacity: 0.3; }
+.list-sort-link:hover .fa-arrows-up-down { opacity: 0.7; }
+
+/* Pagination on the Models / Datasets lists: larger buttons in the site blue. */
+.list-pagination { gap: 0.25rem; }
+.list-pagination .page-link {
+    min-width: 2.5rem;
+    padding: 0.5rem 0.85rem;
+    font-size: 1rem;
+    text-align: center;
+    color: #0079C2;
+    border: 1px solid #0079C2;
+    border-radius: 0;
+    background: #fff;
+}
+.list-pagination .page-link:hover { background: #e6f2fa; color: #005f99; border-color: #0079C2; }
+.list-pagination .page-link:focus { box-shadow: 0 0 0 0.2rem rgba(0, 121, 194, 0.25); }
+.list-pagination .page-item.active .page-link { background: #0079C2; border-color: #0079C2; color: #fff; }
+.list-pagination .page-item.disabled .page-link { color: #8fb9d3; border-color: #b3d4e8; background: #fff; }
+
+/* Browse / public catalog cards: a fixed-height logo header above the title, so every card's
+   title and body start at the same height whether it has a logo or the default icon. */
+.catalog-browse-card { --catalog-card-min-height: 23rem; }
+.catalog-card-logo-header {
+    height: 6.5rem;
+    margin: -1.25rem -1.25rem 0;
+    padding: 0.75rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start; /* default icon sits at the left */
+    background: #f8f9fa;
+    border-bottom: 1px solid #e9ecef;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+.catalog-card-logo-header .catalog-card-avatar:has(.catalog-logo-img) {
+    height: 100%;
+    max-width: 100%;
+    border: 0;
+    padding: 0;
+    background: transparent;
+}
+.catalog-card-logo-header:has(.catalog-logo-img) { justify-content: center; }

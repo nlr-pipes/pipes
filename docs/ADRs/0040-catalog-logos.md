@@ -1,7 +1,7 @@
 # ADR 0040 — Catalog, Group and Item Logos
 
 **Date:** 2026-12-03
-**Updated:** 2026-12-03
+**Updated:** 2026-12-04
 **Status:** Accepted
 
 ---
@@ -38,6 +38,7 @@ The storage layer is `FileSystemStorage` locally and S3 in production (ADR 0014)
 | `CatalogGroup` | `logo` | Same. Set by a catalog Admin. |
 | `CatalogItem` | `logo` | The live copy's stored image. |
 | `CatalogItem` | `pending_logo` | The pending copy's stored image. |
+| `EntityVersion` | `logo` (nullable `ImageField`, beside `metadata`) | The master's stored image, held on its current version and reflecting `logo_url`. Set by an Editor of the master. |
 
 `CatalogItem.live_logo` returns `logo` only while a live copy exists (`live_metadata` is set); the
 pages and the API read `live_logo`, never `logo` directly.
@@ -58,8 +59,11 @@ and a master editor changes. It is ordinary metadata: it appears in the schema-d
 form as a text box, in the master and item detail pages, in `metadata_changes` (Changes tab) and in
 fingerprints.
 
-The master has no image field and no upload. The master pages show the URL as text only. A user
-who changes the URL sees the new value in the edit form and on the detail page.
+The master's JSON cannot hold an image, so its stored image is the nullable `EntityVersion.logo`
+field beside `metadata` (§1, §5); the storage helpers it uses live in `pipes/common/helpers/storage.py`, so
+`domain` does not depend on `catalog`. The master page shows that image and edits it directly. Setting
+a logo through the master page writes `logo_url` (the URL given, or the hosted address of an uploaded
+file) and stores the image; removing it clears both.
 
 ### 3. Downloading a logo URL
 
@@ -96,8 +100,8 @@ its `logo=` argument. A lifecycle function never downloads a remote URL.
 
 | Action | Effect on logos |
 |--------|-----------------|
-| `add_to_catalog(..., logo=)` | Fetches the master's `logo_url` into `pending_logo`. |
-| `pull_in(..., logo=)` | Replaces `pending_logo` from the master's current `logo_url` (the old file is deleted). |
+| `add_to_catalog(..., logo=)` | Takes the master's logo into `pending_logo`: its stored image when it is the master's current logo, else a download of `logo_url`. |
+| `pull_in(..., logo=)` | Replaces `pending_logo` the same way (the old file is deleted). |
 | `update_pending_metadata(..., logo=)` (curation form save) | When `pending_metadata["logo_url"]` differs from its value before the save, fetches the new URL into `pending_logo`; a cleared URL deletes `pending_logo`. An unchanged URL downloads nothing. |
 | `curate` | Moves `pending_logo` to `logo` together with the metadata (the previous `logo` file is deleted). No download. |
 | `withdraw_curation` | Moves `logo` back to `pending_logo` when the live copy becomes the pending one, as the metadata does. |
@@ -127,7 +131,16 @@ item then shows the default icon.
   `pending_logo` too, so the next curation keeps it. `set_logo(None)` removes both. Only the images
   change: status, metadata and fingerprints are untouched, so `pending_metadata["logo_url"]` is not
   rewritten and a pre-approval is not affected. A later curation save that changes `logo_url`, or a
-  pull-in of the master, replaces `pending_logo` from that URL as in §4. The master has no upload.
+  pull-in of the master, replaces `pending_logo` from that URL as in §4.
+- **Master:** `CatalogMasterLogoView` (`mycatalog_model_master_logo` / `mycatalog_dataset_master_logo`,
+  `POST /catalog/{models,datasets}/master/<entity_pk>/logo/`, Editor or above on the master, not
+  retired) takes the same `logo_file`, `logo_url` and `remove=1` fields. It validates or downloads the
+  image as in §3 before any write, then stores it in `EntityVersion.logo` and updates `logo_url` in the
+  current version in place (no new `EntityVersion`; `updated_by` is the user). A catalog copy is not
+  changed: it learns of the new logo through the master-changed notice, pull-in and curation. The
+  master page shows the logo above Team, Authors & Contacts to users who can see its content, with
+  the same Upload file / Image URL block as the item page for those who can edit it. Deleting a master
+  that no copy holds deletes its version logo files; a retired master keeps it.
 
 ### 6. Pre-approval and publication
 
@@ -187,10 +200,10 @@ catalog items show an optional `logo_url`.
 
 ## Non-goals
 
-- Upload on the master edit page, and an image field on `Entity` / `EntityVersion`.
+- An image field on `Entity` / `EntityVersion`, and an upload control inside the master edit form
+  (the master page has its own Logo block).
 - Image cropping or resizing UI, or several sizes. One stored image; the page scales it with CSS.
 - Logos on projects, models, datasets, tasks or other non-catalog entities.
-- Showing the master's logo as a picture on master pages.
 - Refreshing a stored image when a remote URL's content changes with the URL text unchanged.
 
 ---

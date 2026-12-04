@@ -10,6 +10,7 @@ from .views import (
     CatalogDetailView,
     CatalogItemLogoView,
     CatalogLogoView,
+    CatalogMasterLogoView,
     CatalogUpdateView,
     CatalogAccessGroupAddView,
     CatalogAccessGroupRevokeView,
@@ -228,6 +229,7 @@ urlpatterns = [
     path('catalog/models/master/<int:entity_pk>/', CatalogMasterDetailView.as_view(), {'kind': 'catalog_model'}, name='mycatalog_model_master'),
     path('catalog/models/master/<int:entity_pk>/edit/', CatalogMasterEditView.as_view(), {'kind': 'catalog_model'}, name='mycatalog_model_master_edit'),
     path('catalog/models/master/<int:entity_pk>/delete/', CatalogMasterDeleteView.as_view(), {'kind': 'catalog_model'}, name='mycatalog_model_master_delete'),
+    path('catalog/models/master/<int:entity_pk>/logo/', CatalogMasterLogoView.as_view(), {'kind': 'catalog_model'}, name='mycatalog_model_master_logo'),
     path('catalog/models/master/<int:entity_pk>/submit/', CatalogMasterSubmitToCatalogView.as_view(), {'kind': 'catalog_model'}, name='mycatalog_model_master_submit'),
     path('catalog/datasets/', CatalogDatasetListView.as_view(), name='mycatalog_dataset_list'),
     path('catalog/datasets/<int:pk>/', CatalogItemDetailView.as_view(), {'kind': 'catalog_dataset'}, name='mycatalog_dataset_detail'),
@@ -235,6 +237,7 @@ urlpatterns = [
     path('catalog/datasets/master/<int:entity_pk>/', CatalogMasterDetailView.as_view(), {'kind': 'catalog_dataset'}, name='mycatalog_dataset_master'),
     path('catalog/datasets/master/<int:entity_pk>/edit/', CatalogMasterEditView.as_view(), {'kind': 'catalog_dataset'}, name='mycatalog_dataset_master_edit'),
     path('catalog/datasets/master/<int:entity_pk>/delete/', CatalogMasterDeleteView.as_view(), {'kind': 'catalog_dataset'}, name='mycatalog_dataset_master_delete'),
+    path('catalog/datasets/master/<int:entity_pk>/logo/', CatalogMasterLogoView.as_view(), {'kind': 'catalog_dataset'}, name='mycatalog_dataset_master_logo'),
     path('catalog/datasets/master/<int:entity_pk>/submit/', CatalogMasterSubmitToCatalogView.as_view(), {'kind': 'catalog_dataset'}, name='mycatalog_dataset_master_submit'),
 
     # Catalog comment views

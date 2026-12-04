@@ -1,0 +1,4 @@
+{% comment %}A sortable column header: the label links to the sort and an arrow shows the current direction. Context: link (from sort_links), label.{% endcomment %}
+<th{% if link.active %} aria-sort="{% if link.direction == 'asc' %}ascending{% else %}descending{% endif %}"{% endif %}>
+  <a href="{{ link.url }}" class="list-sort-link{% if link.active %} active{% endif %}">{{ label }}<i class="fa-solid {% if link.active %}{% if link.direction == 'asc' %}fa-arrow-up{% else %}fa-arrow-down{% endif %}{% else %}fa-arrows-up-down{% endif %} ms-1 fa-xs" aria-hidden="true"></i></a>
+</th>

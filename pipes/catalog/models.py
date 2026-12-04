@@ -2,7 +2,7 @@ from django.contrib.auth.models import User
 from django.contrib.contenttypes.fields import GenericRelation
 from django.core.exceptions import ValidationError
 from django.db import models
-from pipes.catalog.helpers.logo import logo_storage, logo_upload_to
+from pipes.common.helpers.storage import logo_storage, logo_upload_to
 from pipes.comments.models import Comment
 
 

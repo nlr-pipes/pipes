@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     "pipes.catalog",
     "pipes.config",
     "pipes.comments",
+    "pipes.common",
     "pipes.docs",
     "pipes.diagram",
     "pipes.domain",

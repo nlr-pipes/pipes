@@ -2,7 +2,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
-from pipes.catalog.helpers.logo import delete_stored
+from pipes.common.helpers.storage import delete_stored
 from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem
 
 

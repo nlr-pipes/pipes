@@ -1,0 +1,20 @@
+{% load catalog_tags %}
+{% comment %}
+  The master's logo on the master page (ADR 0040 §5), above Team, Authors & Contacts. Everyone who
+  can see the content sees the image; an Editor also gets the Upload file / Image URL block, the
+  same as the item page. Posts to the master logo view. Context: master_logo, can_edit_logo, logo_post_url.
+{% endcomment %}
+{% if can_edit_logo %}
+<div class="catalog-ledger mb-4" id="master-logo-edit">
+  <div class="catalog-ledger-head">Logo</div>
+  <div class="p-3">
+    {% include "partials/manage-logo-fields.html" with logo=master_logo label="Master logo" form_id="master-logo-form" only %}
+    {% include "partials/manage-logo-form.html" with target="master" form_id="master-logo-form" logo_action=logo_post_url csrf_token=csrf_token only %}
+  </div>
+</div>
+{% elif master_logo %}
+<div class="catalog-ledger mb-4" id="master-logo-view">
+  <div class="catalog-ledger-head">Logo</div>
+  <div class="p-3"><div class="catalog-card-avatar">{% logo_or_icon master_logo "" display_name %}</div></div>
+</div>
+{% endif %}

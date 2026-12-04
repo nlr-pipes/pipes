@@ -205,10 +205,12 @@
       {% with meta=item.meta %}
       {% with type_val=meta.type|default:"" %}
       <a href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}"
-         class="catalog-model-card"
+         class="catalog-model-card catalog-browse-card"
          {% if item.card_description %}title="{{ item.card_description|to_display_text }}"{% endif %}>
-        <div class="catalog-card-avatar">
-          {% if item.entity.kind == 'catalog_model' %}{% logo_or_icon item.live_logo "fa-cube" item.display_name %}{% else %}{% logo_or_icon item.live_logo "fa-database" item.display_name %}{% endif %}
+        <div class="catalog-card-logo-header">
+          <div class="catalog-card-avatar">
+            {% if item.entity.kind == 'catalog_model' %}{% logo_or_icon item.live_logo "fa-cube" item.display_name %}{% else %}{% logo_or_icon item.live_logo "fa-database" item.display_name %}{% endif %}
+          </div>
         </div>
         <div>
           <div class="catalog-card-name">{{ item.display_name }}</div>
@@ -257,10 +259,12 @@
       {% with meta=item.meta %}
       {% with type_val=meta.type|default:"" %}
       <a href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}"
-         class="catalog-model-card"
+         class="catalog-model-card catalog-browse-card"
          {% if item.card_description %}title="{{ item.card_description|to_display_text }}"{% endif %}>
-        <div class="catalog-card-avatar">
-          {% if item.entity.kind == 'catalog_model' %}{% logo_or_icon item.live_logo "fa-cube" item.display_name %}{% else %}{% logo_or_icon item.live_logo "fa-database" item.display_name %}{% endif %}
+        <div class="catalog-card-logo-header">
+          <div class="catalog-card-avatar">
+            {% if item.entity.kind == 'catalog_model' %}{% logo_or_icon item.live_logo "fa-cube" item.display_name %}{% else %}{% logo_or_icon item.live_logo "fa-database" item.display_name %}{% endif %}
+          </div>
         </div>
         <div>
           <div class="catalog-card-name">{{ item.display_name }}</div>

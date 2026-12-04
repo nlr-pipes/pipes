@@ -5,6 +5,7 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.utils import collaborators_context, user_has_role_on_object
+from pipes.catalog.helpers.logo import current_master_logo
 from pipes.catalog.helpers.utils import build_catalog_item_record_info, get_visible_catalogs
 from pipes.catalog.helpers.visibility import (
     archived_items, catalog_chips, user_can_edit_master, user_can_see_master,
@@ -21,6 +22,11 @@ URL_NAMES = {
     'catalog_dataset': ('mycatalog_dataset_list', 'mycatalog_dataset_master_edit',
                         'mycatalog_dataset_master_delete', 'mycatalog_dataset_config_record_update',
                         'mycatalog_dataset_detail'),
+}
+
+LOGO_URL_NAMES = {
+    'catalog_model': 'mycatalog_model_master_logo',
+    'catalog_dataset': 'mycatalog_dataset_master_logo',
 }
 
 SUBMIT_URL_NAMES = {
@@ -109,10 +115,13 @@ class CatalogMasterDetailView(LoginRequiredMixin, View):
             'submit_url': submit_url,
             'eligible_catalogs': eligible_catalogs,
             'catalog_groups': catalog_groups,
+            'logo_post_url': reverse(LOGO_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}),
         }
         if can_see_content:
             schema_class = get_catalog_schema_class(entity.family, kind)
             ctx['meta'] = meta
+            ctx['master_logo'] = current_master_logo(entity)
+            ctx['can_edit_logo'] = can_edit
             ctx['sections'] = build_metadata_sections(meta, schema_class)
             ctx['team_contact_sections'] = build_team_contact_sections(meta, schema_class)
             # A retired master has nothing left to delete; its copies keep it.

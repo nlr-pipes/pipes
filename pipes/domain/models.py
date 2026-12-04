@@ -1,6 +1,8 @@
 from django.contrib.auth.models import User
 from django.db import models
 
+from pipes.common.helpers.storage import logo_storage, logo_upload_to
+
 
 class Entity(models.Model):
     family = models.CharField(verbose_name='Family', max_length=100)
@@ -71,6 +73,9 @@ class EntityVersion(models.Model):
         max_length=20, default='v1', verbose_name='Schema Version'
     )
     metadata = models.JSONField(verbose_name='Metadata', default=dict)
+    # The image behind metadata['logo_url'] (catalog kinds only; ADR 0040).
+    logo = models.ImageField(
+        storage=logo_storage, upload_to=logo_upload_to, null=True, blank=True, max_length=255)
     is_current = models.BooleanField(default=True, verbose_name='Is Current')
     note = models.TextField(blank=True, verbose_name='Note')
 

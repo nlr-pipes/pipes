@@ -11,7 +11,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
-from pipes.catalog.helpers.logo import LogoResult, delete_stored
+from pipes.catalog.helpers.logo import LogoResult
+from pipes.common.helpers.storage import delete_stored
 from pipes.catalog.helpers.visibility import (
     is_catalog_admin, user_can_curate_item, user_can_see_master,
 )

@@ -6,9 +6,10 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.views import View
 
-from pipes.catalog.helpers.logo import LogoError, delete_stored, new_logo_file
+from pipes.catalog.helpers.logo import LogoError, new_logo_file
 from pipes.catalog.helpers.visibility import is_catalog_admin
 from pipes.catalog.models import Catalog, CatalogGroup
+from pipes.common.helpers.storage import delete_stored
 
 
 class CatalogLogoView(LoginRequiredMixin, View):

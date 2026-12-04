@@ -1,7 +1,7 @@
 # ADR 0029 — Per-Catalog Item Versioning and a Visible Curation Workflow
 
 **Date:** 2026-11-20
-**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7), 2026-12-01 (×2), 2026-12-02, 2026-12-03
+**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7), 2026-12-01 (×2), 2026-12-02, 2026-12-03, 2026-12-04
 **Status:** Accepted. This ADR supersedes the parts of ADRs 0012, 0016, 0019, 0020, 0023, 0024,
 0025, 0026 and 0028 listed in §14. Those ADRs describe the current system or point here.
 
@@ -149,12 +149,14 @@ it is, its pending changes are discarded (§3), or a catalog Admin removes the i
   Curation Required. ADR 0039 adds a second, self-service entry point to the same
   `add_to_catalog` call, gated on the master's own Editor+ access rather than catalog-Admin
   status.
-- **Logos** (ADR 0040) move with the metadata. Add to catalog and pull in download the master's
-  `logo_url` into `pending_logo` (the view downloads before the row lock; a failure leaves
+- **Logos** (ADR 0040) move with the metadata. Add to catalog and pull in take the master's logo
+  into `pending_logo` (its stored image when current, else a download of `logo_url`; the view reads
+  or downloads before the row lock; a failure leaves
   `pending_logo` empty and is written to the history), a curation save re-downloads only when the
   pending `logo_url` changed, curate moves `pending_logo` to `logo`, withdraw moves it back and
   discard deletes it. `reload_logo` is a `CatalogItemActionView` action; setting or removing the
-  logo directly is `CatalogItemLogoView` (`catalog_item_logo`), at any status.
+  logo directly is `CatalogItemLogoView` (`catalog_item_logo`), at any status; the master's own logo
+  is set from the master page by `CatalogMasterLogoView` and changes no copy.
 - **Master edits** never change any catalog copy.
 - **"Master changed" notice** on the catalog item page and in the Manage page overview. It
   shows when the master's current fingerprint differs from the fingerprint of the copy under

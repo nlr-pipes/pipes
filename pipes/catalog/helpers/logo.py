@@ -3,6 +3,7 @@
 import http.client
 import io
 import ipaddress
+import os
 import socket
 import ssl
 import re
@@ -18,6 +19,9 @@ from django.db import transaction
 
 import defusedxml.ElementTree as defused_et
 from PIL import Image
+
+from pipes.common.helpers.storage import delete_stored, logo_storage, logo_upload_to  # noqa: F401 (re-exported)
+from pipes.domain.models import EntityVersion
 
 MAX_LOGO_BYTES = 2 * 1024 * 1024
 MAX_LOGO_PIXELS = 16_000_000
@@ -339,17 +343,63 @@ def new_logo_file(post, files):
     return result.file
 
 
-def logo_storage():
-    return storages["catalog_logos"]
+# --- The logo of a catalog master (ADR 0040 §1, §5) ---
+# `EntityVersion.metadata["logo_url"]` names the logo and `EntityVersion.logo` holds the image made
+# from it; the view that sets a logo writes both together and removing it clears both.
 
 
-def logo_upload_to(instance, filename):
-    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "png"
-    pk = instance.pk if getattr(instance, "pk", None) else "new"
-    return f"{instance._meta.model_name}/{pk}/{uuid.uuid4().hex}.{ext}"
+def current_master_logo(entity):
+    """The master's stored image (an ImageFieldFile), or None."""
+    version = entity.current_version
+    return version.logo if version is not None and version.logo else None
 
 
-def delete_stored(name):
-    if not name:
-        return
-    transaction.on_commit(lambda: logo_storage().delete(name))
+def prepare_master_logo(entity):
+    """The LogoResult a catalog copy takes from the master: its stored image when it has one,
+    else a download of `logo_url` (ADR 0040 §4). Runs before any lock."""
+    url = master_logo_url(entity)
+    stored = current_master_logo(entity)
+    if stored is not None:
+        try:
+            with stored.open('rb') as handle:
+                return LogoResult(url, file=ContentFile(handle.read(), name=os.path.basename(stored.name)))
+        except OSError:
+            pass  # the file is gone: fall back to the URL
+    return prepare_logo(url)
+
+
+def set_master_logo(entity, user, file, url=None, build_url=None):
+    """Store `file` on the current version and write its address into `logo_url`.
+
+    `url` is the address the image was downloaded from; for an upload it is None and `build_url`
+    maps the stored file's `.url` to its absolute hosted address. The version is edited in place:
+    no new `EntityVersion`."""
+    with transaction.atomic():
+        version = (EntityVersion.objects.select_for_update()
+                   .filter(entity=entity, is_current=True).first())
+        old_name = version.logo.name if version.logo else ''
+        version.logo.save(file.name or 'logo.png', file, save=False)
+        address = url if url is not None else build_url(version.logo.url)
+        version.metadata = {**(version.metadata or {}), 'logo_url': address}
+        version.updated_by = user
+        version.save()
+        if old_name and old_name != version.logo.name:
+            delete_stored(old_name)
+    return version
+
+
+def remove_master_logo(entity, user):
+    """Delete the stored image and clear `logo_url`. False when it had neither."""
+    with transaction.atomic():
+        version = (EntityVersion.objects.select_for_update()
+                   .filter(entity=entity, is_current=True).first())
+        had_url = bool((version.metadata or {}).get('logo_url'))
+        if not version.logo and not had_url:
+            return False
+        name = version.logo.name if version.logo else ''
+        version.logo = None
+        version.metadata = {k: v for k, v in (version.metadata or {}).items() if k != 'logo_url'}
+        version.updated_by = user
+        version.save()
+        delete_stored(name)
+    return True

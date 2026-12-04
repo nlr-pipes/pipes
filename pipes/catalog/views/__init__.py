@@ -28,6 +28,7 @@ from .CatalogDetailView import CatalogDetailView
 
 from .CatalogItemLogoView import CatalogItemLogoView
 from .CatalogLogoView import CatalogLogoView
+from .CatalogMasterLogoView import CatalogMasterLogoView
 from .CatalogUpdateView import CatalogUpdateView
 from .CatalogDeleteView import CatalogDeleteView
 from .CatalogBrowseView import CatalogBrowseView

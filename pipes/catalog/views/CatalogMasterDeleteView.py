@@ -9,6 +9,7 @@ from django.views import View
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.helpers.lifecycle import append_history
 from pipes.catalog.models import CatalogItem
+from pipes.common.helpers.storage import delete_stored
 from pipes.domain.models import Entity
 
 LIST_URL_NAMES = {
@@ -46,6 +47,9 @@ class CatalogMasterDeleteView(LoginRequiredMixin, View):
                     'Retired. 1 catalog still holds a copy.' if count == 1
                     else f'Retired. {count} catalogs still hold a copy.')
             else:
+                for version in entity.versions.all():
+                    if version.logo:
+                        delete_stored(version.logo.name)
                 entity.versions.all().delete()
                 entity.delete()
                 messages.success(request, 'The master was deleted.')

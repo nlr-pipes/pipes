@@ -8,7 +8,7 @@ from django.views import View
 
 from pipes.catalog.helpers import lifecycle
 from pipes.catalog.helpers.lifecycle import TransitionError
-from pipes.catalog.helpers.logo import master_logo_url, prepare_logo
+from pipes.catalog.helpers.logo import prepare_master_logo
 from pipes.catalog.helpers.visibility import is_catalog_admin, user_can_see_master
 from pipes.catalog.models import Catalog
 from pipes.domain.models import Entity
@@ -47,7 +47,7 @@ class CatalogItemAddView(LoginRequiredMixin, View):
             raise Http404
 
         # Download every master's logo before the transaction (ADR 0040 §4).
-        logos = {pk_: prepare_logo(master_logo_url(entities[pk_])) for pk_ in ids}
+        logos = {pk_: prepare_master_logo(entities[pk_]) for pk_ in ids}
         try:
             with transaction.atomic():
                 for pk_ in ids:
