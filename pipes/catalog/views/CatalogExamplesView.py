@@ -12,6 +12,11 @@ from pipes.family.utils import get_catalog_schema_class, get_collection_view_ext
 UNGROUPED_FILTER_VALUE = 'ungrouped'
 COLLECTION_VIEW_NAME = 'catalog_data_examples'
 TRI_STATE_VALUES = ('yes', 'no')
+SOURCE_KINDS = ('catalog_model', 'catalog_dataset')
+DETAIL_URL_NAMES = {
+    'catalog_model': 'mycatalog_model_detail',
+    'catalog_dataset': 'mycatalog_dataset_detail',
+}
 
 # Row keys whose values are joined into the `q` search haystack. Excludes the
 # non-text bookkeeping keys added by this view (model_item, group_ids,
@@ -27,14 +32,16 @@ _SEARCHABLE_KEYS = (
 class CatalogExamplesView(View):
     """Examples page for one catalog: one row per example dataset declared
     under any visible catalog_model's `pipes_collection_view ==
-    'catalog_data_examples'` field (ADR 0028).
+    'catalog_data_examples'` field, PLUS one row per visible standalone
+    catalog_dataset item (its own metadata walked as a collection-view root
+    — `CatalogDatasetSchema`'s class-level marker, ADR 0028 §8).
 
     Anonymous-reachable for public catalogs, same as CatalogBrowseView.
-    Rows come from this catalog's own live copies (`live_items(user,
-    'catalog_model', catalog=catalog)`, ADR 0029 §8/§10): anonymous visitors
-    get approved-public copies, everyone else the copies they can see. Only
-    `live_metadata` is walked, so pending, archived and status-only items
-    never contribute rows.
+    Rows come from this catalog's own live copies of both kinds
+    (`live_items(user, kind, catalog=catalog)` for `kind` in `SOURCE_KINDS`,
+    ADR 0029 §8/§10): anonymous visitors get approved-public copies,
+    everyone else the copies they can see. Only `live_metadata` is walked,
+    so pending, archived and status-only items never contribute rows.
     """
 
     def get(self, request, pk):
@@ -44,9 +51,11 @@ class CatalogExamplesView(View):
         # Live copies only (ADR 0029 §10): pending content, archived rows and rows
         # without a live copy never contribute examples. Every live row is viewable
         # by construction, so each row links through to its item page.
-        items = list(
-            live_items(request.user, 'catalog_model', catalog=catalog).select_related('entity')
-        )
+        items = [
+            item
+            for kind in SOURCE_KINDS
+            for item in live_items(request.user, kind, catalog=catalog).select_related('entity')
+        ]
         items.sort(key=lambda i: ((i.live_metadata.get('name') or '').lower(), i.pk))
 
         # Group membership within THIS catalog only, same grouped/ungrouped split
@@ -58,20 +67,21 @@ class CatalogExamplesView(View):
             for item in items
         }
 
-        # Per-family resolution, cached — both lookups load the family validator.
+        # Per (family, kind) resolution, cached — both lookups load the family validator.
         family_cache = {}
 
-        def _family_view(family):
-            if family not in family_cache:
-                family_cache[family] = (
-                    get_catalog_schema_class(family, 'catalog_model'),
+        def _family_view(family, kind):
+            key = (family, kind)
+            if key not in family_cache:
+                family_cache[key] = (
+                    get_catalog_schema_class(family, kind),
                     get_collection_view_extractor(family, COLLECTION_VIEW_NAME),
                 )
-            return family_cache[family]
+            return family_cache[key]
 
         rows = []
         for item in items:
-            schema_class, extractor = _family_view(item.entity.family)
+            schema_class, extractor = _family_view(item.entity.family, item.entity.kind)
             if schema_class is None or extractor is None:
                 # e.g. default family — no extractor registered, zero rows.
                 continue
@@ -89,6 +99,7 @@ class CatalogExamplesView(View):
                     'model_type': meta.get('type'),
                     'group_ids': item_group_ids.get(item.pk, set()),
                     'detail_viewable': True,
+                    'detail_url_name': DETAIL_URL_NAMES[item.entity.kind],
                 })
                 rows.append(row)
 
@@ -202,7 +213,7 @@ class CatalogExamplesView(View):
 
         active_filters = []
         for v in sorted(selected_directions):
-            label = {'input': 'Input', 'output': 'Output'}.get(v, v)
+            label = {'input': 'Input', 'output': 'Output', 'dataset': 'Dataset'}.get(v, v)
             active_filters.append({'label': label, 'remove_qs': _qs(drop=('direction', v))})
         for v in sorted(selected_location_types):
             active_filters.append({'label': v, 'remove_qs': _qs(drop=('location_type', v))})

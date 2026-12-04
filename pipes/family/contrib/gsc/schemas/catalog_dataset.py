@@ -193,4 +193,13 @@ class CatalogDatasetSchema(CatalogDatasetSchema):
         default="",
         description="The resource URL for this dataset",
     )
-    model_config = ConfigDict(protected_namespaces=())
+    # A standalone catalog_dataset's own metadata is, as a whole, one item of the
+    # Examples view (ADR 0028 §8) — the schema-level counterpart to
+    # GeneralDataDescription.examples' field-level marker. See
+    # schema_collections.py's module docstring for why this is safe despite
+    # ExampleDatasetSchema subclassing this exact class (model_config
+    # inheritance): the marker is only ever read at a walk's root call.
+    model_config = ConfigDict(
+        protected_namespaces=(),
+        json_schema_extra={"pipes_collection_view": "catalog_data_examples"},
+    )
