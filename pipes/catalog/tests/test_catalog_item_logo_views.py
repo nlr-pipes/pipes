@@ -289,7 +289,9 @@ class ItemLogoViewTests(LogoViewBase):
         before = self.reload(item).logo.name
         with patch(HTTP_GET, side_effect=LogoError('The logo could not be downloaded.')):
             resp = self.post_logo(item, logo_url=NEW_URL)
-        self.assertIn(('error', 'The logo could not be downloaded.'), self.messages_of(resp))
+        self.assertIn(
+            ('error', 'The logo could not be downloaded. Download the image and use Upload file instead.'),
+            self.messages_of(resp))
         self.assertEqual(self.reload(item).logo.name, before)
 
     def test_rejects_non_image_and_over_size_and_empty_form(self):

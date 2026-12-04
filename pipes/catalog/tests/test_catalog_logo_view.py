@@ -130,6 +130,19 @@ class CatalogLogoViewTests(TestCase):
         self.catalog.refresh_from_db()
         self.assertFalse(self.catalog.logo)
 
+    def test_certificate_error_url_is_an_error_that_suggests_uploading_a_file(self):
+        import ssl
+        old = self.set_existing(self.catalog)
+        with mock.patch('socket.getaddrinfo', return_value=[(2, 1, 6, '', ('8.8.8.8', 443))]), \
+                mock.patch('http.client.HTTPSConnection.connect',
+                           side_effect=ssl.SSLCertVerificationError(1, 'certificate verify failed')):
+            resp = self.post({'target': 'catalog', 'logo_url': 'https://inl.example/logo.png'})
+        errors = [m.message for m in resp.wsgi_request._messages if m.level_tag == 'error']
+        self.assertEqual(errors, ["The logo site's security certificate could not be verified. "
+                                  "Download the image and use Upload file instead."])
+        self.catalog.refresh_from_db()
+        self.assertEqual(self.catalog.logo.name, old)
+
     def test_private_host_url_rejected(self):
         old = self.set_existing(self.catalog)
         with mock.patch('socket.getaddrinfo', return_value=[(2, 1, 6, '', ('10.0.0.5', 80))]), \

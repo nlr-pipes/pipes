@@ -335,7 +335,7 @@ def new_logo_file(post, files):
         raise LogoError('Choose an image file or enter a logo URL.')
     result = prepare_logo(url)
     if result.error:
-        raise LogoError(result.error)
+        raise LogoError(f"{result.error} Download the image and use Upload file instead.")
     return result.file
 
 
