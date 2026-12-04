@@ -26,6 +26,7 @@ from .CatalogUngroupedCollaboratorMemberView import CatalogUngroupedCollaborator
 from .CatalogUngroupedCollaboratorInvitationView import CatalogUngroupedCollaboratorInvitationView
 from .CatalogDetailView import CatalogDetailView
 
+from .CatalogItemLogoView import CatalogItemLogoView
 from .CatalogLogoView import CatalogLogoView
 from .CatalogUpdateView import CatalogUpdateView
 from .CatalogDeleteView import CatalogDeleteView

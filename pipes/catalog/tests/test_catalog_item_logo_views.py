@@ -17,6 +17,7 @@ from django.urls import reverse
 from PIL import Image
 
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
+from pipes.catalog.helpers import lifecycle
 from pipes.catalog.helpers.lifecycle import START_FIRST_MESSAGE
 from pipes.catalog.helpers.logo import MAX_LOGO_BYTES, LogoError
 from pipes.catalog.models import CatalogItem, CatalogItemStatus
@@ -248,69 +249,126 @@ class SaveTests(LogoViewBase):
         self.assertFalse(item.pending_logo)
 
 
-class UploadTests(LogoViewBase):
-    def upload(self, item, content, name='logo.png', user=None):
-        return self.post_on_commit(
-            item, 'upload_logo', user=user,
-            logo_file=SimpleUploadedFile(name, content, content_type='image/png'))
+class ItemLogoViewTests(LogoViewBase):
+    """`catalog_item_logo`: a direct logo edit at any status, outside the curation form."""
 
-    def test_upload_logo_stores_file_and_writes_metadata_url(self):
-        item = self.in_curation()
-        with patch(HTTP_GET) as get:
-            resp = self.upload(item, png_bytes())
+    def post_logo(self, item, user=None, file_bytes=None, **data):
+        self.client.force_login(user or self.curator)
+        if file_bytes is not None:
+            data['logo_file'] = SimpleUploadedFile('logo.png', file_bytes, content_type='image/png')
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(reverse('catalog_item_logo', kwargs={'pk': item.pk}), data)
+
+    def required(self):
+        return make_catalog_item(self.catalog, self.master)
+
+    def test_upload_file_at_curation_required_stores_logo_without_touching_status_or_metadata(self):
+        item = self.required()
+        before = (item.status, item.pending_metadata, item.pending_fingerprint)
+        resp = self.post_logo(item, file_bytes=png_bytes())
         self.assertEqual(resp.status_code, 302)
-        get.assert_not_called()
         item = self.reload(item)
         self.assertTrue(item.pending_logo)
-        self.assertTrue(self.exists(item.pending_logo.name))
-        self.assertEqual(item.pending_metadata['logo_url'],
-                         f'http://testserver{item.pending_logo.url}')
-        self.assertIn('Logo uploaded', item.note)
+        self.assertTrue(item.logo)
+        self.assertTrue(self.exists(item.logo.name))
+        self.assertEqual((item.status, item.pending_metadata, item.pending_fingerprint), before)
+        self.assertIn('Logo set', item.note)
         self.assertIn(('success', 'The logo was saved.'), self.messages_of(resp))
 
-    def test_upload_rejects_non_image(self):
+    def test_url_is_downloaded_and_stored(self):
         item = self.in_curation()
-        resp = self.upload(item, b'not an image at all', name='logo.txt')
-        self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'The logo is not a valid image.')
+        with patch(HTTP_GET, return_value=png_bytes()) as get:
+            resp = self.post_logo(item, logo_url=NEW_URL)
+        self.assertEqual(resp.status_code, 302)
+        get.assert_called_once_with(NEW_URL)
+        self.assertTrue(self.reload(item).logo)
+
+    def test_failed_url_keeps_current_logo_and_shows_error(self):
+        item = self.in_curation()
+        self.post_logo(item, file_bytes=png_bytes('red'))
+        before = self.reload(item).logo.name
+        with patch(HTTP_GET, side_effect=LogoError('The logo could not be downloaded.')):
+            resp = self.post_logo(item, logo_url=NEW_URL)
+        self.assertIn(('error', 'The logo could not be downloaded.'), self.messages_of(resp))
+        self.assertEqual(self.reload(item).logo.name, before)
+
+    def test_rejects_non_image_and_over_size_and_empty_form(self):
+        item = self.in_curation()
+        for kwargs, text in (
+            ({'file_bytes': b'not an image at all'}, 'The logo is not a valid image.'),
+            ({'file_bytes': b'\0' * (MAX_LOGO_BYTES + 1)}, 'The logo file is larger than 2 MB.'),
+            ({}, 'Choose an image file or enter a logo URL.'),
+        ):
+            resp = self.post_logo(item, **kwargs)
+            self.assertIn(('error', text), self.messages_of(resp))
+        self.assertFalse(self.reload(item).logo)
+
+    def test_replacing_deletes_the_old_file(self):
+        item = self.in_curation()
+        self.post_logo(item, file_bytes=png_bytes('red'))
+        old = self.reload(item).logo.name
+        self.post_logo(item, file_bytes=png_bytes('green'))
+        new = self.reload(item).logo.name
+        self.assertNotEqual(old, new)
+        self.assertFalse(self.exists(old))
+        self.assertTrue(self.exists(new))
+
+    def test_remove_clears_both_slots_and_files(self):
+        item = self.in_curation()
+        self.post_logo(item, file_bytes=png_bytes())
+        names = [self.reload(item).logo.name, self.reload(item).pending_logo.name]
+        resp = self.post_logo(item, remove='1')
         item = self.reload(item)
+        self.assertFalse(item.logo)
         self.assertFalse(item.pending_logo)
-        self.assertEqual(item.pending_metadata['logo_url'], LOGO_URL)
+        for name in names:
+            self.assertFalse(self.exists(name))
+        self.assertIn('Logo removed', item.note)
+        self.assertIn(('success', 'The logo was removed.'), self.messages_of(resp))
 
-    def test_upload_rejects_over_size(self):
+    def test_remove_with_no_logo_is_refused(self):
+        resp = self.post_logo(self.required(), remove='1')
+        self.assertIn(('error', 'This item has no logo to remove.'), self.messages_of(resp))
+
+    def curate(self, item):
+        with self.captureOnCommitCallbacks(execute=True):
+            return lifecycle.curate(item, self.curator)
+
+    def test_logo_survives_curation(self):
         item = self.in_curation()
-        resp = self.upload(item, b'\0' * (MAX_LOGO_BYTES + 1))
-        self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'The logo file is larger than 2 MB.')
-        self.assertFalse(self.reload(item).pending_logo)
+        self.post_logo(item, file_bytes=png_bytes())
+        self.curate(self.reload(item))
+        item = self.reload(item)
+        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertTrue(item.logo)
+        self.assertTrue(self.exists(item.logo.name))
 
-    def test_upload_without_file_is_refused(self):
+    def test_curated_item_without_pending_gets_the_live_logo(self):
+        item = self.in_curation()
+        self.curate(item)
+        self.post_logo(item, file_bytes=png_bytes())
+        item = self.reload(item)
+        self.assertTrue(item.logo)
+        self.assertFalse(item.pending_logo)
+        self.assertTrue(item.live_logo)
+
+    def test_requires_curator_scope(self):
+        item = self.required()
+        self.assertEqual(self.post_logo(item, user=self.stranger, file_bytes=png_bytes()).status_code, 403)
+        self.assertFalse(self.reload(item).logo)
+
+    def test_archived_item_is_refused(self):
+        item = self.required()
+        item.archived = True
+        item.save()
+        resp = self.post_logo(item, file_bytes=png_bytes())
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(self.reload(item).logo)
+
+    def test_old_upload_action_is_gone(self):
         item = self.in_curation()
         resp = self.post_on_commit(item, 'upload_logo')
-        self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'Choose an image file to upload.')
-
-    def test_upload_requires_curator_and_in_curation(self):
-        item = self.in_curation()
-        resp = self.upload(item, png_bytes(), user=self.stranger)
-        self.assertEqual(resp.status_code, 403)
-        self.assertFalse(self.reload(item).pending_logo)
-
-        required = make_catalog_item(
-            self.catalog, make_master('m2', owner=self.admin, metadata=logo_metadata('m2')))
-        resp = self.upload(required, png_bytes())
-        self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, START_FIRST_MESSAGE)
-        self.assertFalse(self.reload(required).pending_logo)
-
-    def test_upload_with_stale_content_fingerprint_is_refused(self):
-        item = self.in_curation()
-        resp = self.post_on_commit(
-            item, 'upload_logo', pending_content_fingerprint='stale',
-            logo_file=SimpleUploadedFile('logo.png', png_bytes(), content_type='image/png'))
-        self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'This item changed since you opened it.')
-        self.assertFalse(self.reload(item).pending_logo)
+        self.assertNotEqual(resp.status_code, 302)
 
 
 class ReloadTests(LogoViewBase):

@@ -5,7 +5,6 @@ Every mutator runs in a transaction, re-reads the row with a lock, appends one
 history line, saves, and returns the fresh instance.
 """
 import copy
-from collections.abc import Callable
 from functools import wraps
 
 from django.db import IntegrityError, transaction
@@ -351,15 +350,27 @@ def reload_logo(item, user, logo: LogoResult):
 
 
 @_locked
-def set_pending_logo_upload(item, user, file, build_url: Callable[[str], str]):
-    """Store an uploaded, validated logo as pending_logo and point the pending
-    copy's `logo_url` at it, so metadata and image agree (ADR 0040 §5).
-    `build_url` maps the stored file's `.url` to the absolute URL to record."""
-    _require_editable_pending(item)
-    _apply_logo_result(item, user, LogoResult('', file=file))
-    item.pending_metadata = {**item.pending_metadata,
-                             'logo_url': build_url(item.pending_logo.url)}
-    append_history(item, user, 'Logo uploaded')
+def set_logo(item, user, file):
+    """Set (`file`) or remove (None) the item's logo directly, at any status (ADR 0040 §5).
+
+    Touches only the image: curation state and metadata are untouched. A pending copy gets
+    the same image, so the next curation keeps it unless that version names a different
+    `logo_url`. The view validates the file before the row lock."""
+    old = (item.logo.name, item.pending_logo.name)
+    if file is None:
+        if not item.logo and not item.pending_logo:
+            raise TransitionError('This item has no logo to remove.')
+        item.logo = None
+        if item.has_pending:
+            item.pending_logo = None
+        append_history(item, user, 'Logo removed')
+    else:
+        item.logo.save(file.name or 'logo.png', file, save=False)
+        if item.has_pending:
+            item.pending_logo.save(file.name or 'logo.png', file, save=False)
+        append_history(item, user, 'Logo set')
+    for name in old:
+        _delete_unless_kept(item, name)
 
 
 def master_changed(item, master_fingerprint=None):

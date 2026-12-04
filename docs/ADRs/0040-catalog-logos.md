@@ -75,10 +75,14 @@ module holds `validate_logo_bytes` (upload and download share the checks and the
   "The logo download took too long."), a response size cap (2 MB), at most 3 redirects.
 - Every hop's resolved address must be public: loopback, private, link-local and metadata-service
   addresses are refused (SSRF guard), re-checked after each redirect.
-- Accepted types: PNG, JPEG, WebP, GIF, verified by opening the bytes with Pillow, never by the
-  `Content-Type` header or the extension alone. SVG is refused (script risk when served from
-  our origin). Pixel-size cap to refuse decompression bombs.
-- The image is re-encoded by Pillow before saving, which drops embedded payloads and metadata.
+- Accepted types: SVG, PNG, JPEG, WebP, GIF, decided from the bytes, never by the `Content-Type`
+  header or the extension alone. A raster is opened with Pillow, with a pixel-size cap to refuse
+  decompression bombs, and re-encoded before saving, which drops embedded payloads and metadata.
+- An SVG is rebuilt from an allowlist (`sanitize_svg`, parsed with `defusedxml`, which refuses DTDs
+  and entities): only drawing elements and their attributes survive. Scripts, `foreignObject`,
+  `image`, event handlers, links, `data:` values, external references and `@import` are dropped; only
+  `#fragment` references and `url(#id)` remain. It is stored as `.svg`, so a logo served from our
+  own origin cannot run script. A document that is not a well-formed `<svg>` root is refused.
 
 `Pillow` is in `requirements/base.txt`.
 
@@ -114,12 +118,16 @@ item then shows the default icon.
   Fields: `target` (`catalog` or `group:<pk>`, the group must belong to the catalog), `logo_file`,
   `logo_url` and `remove=1`. An uploaded file or a URL (downloaded as in §3) replaces the logo; the
   previous file is deleted; `remove` clears it.
-- **Item:** the item page's `upload_logo` action on `CatalogItemActionView` (multipart `logo_file`;
-  Curator or Admin at the item's scope, In Curation only, the same gate as editing pending
-  metadata). The file is validated and re-encoded as in §3 and saved to `pending_logo` through
-  lifecycle `set_pending_logo_upload`, and its stable, unsigned URL (the `catalog_logos` alias uses
-  no signing and no expiry) is written to `pending_metadata["logo_url"]`, so the metadata and the
-  image agree and the content fingerprint changes. The master has no upload.
+- **Item:** `CatalogItemLogoView` (`catalog_item_logo`, `POST /catalog/items/<pk>/logo/`, Curator or
+  Admin at the item's scope, not archived) edits the logo directly, at any status and outside the
+  curation form. The item page shows a Logo block above Team, Authors & Contacts with the same
+  preview and Image URL / Upload file tabs as the catalog's. Fields: `logo_file`, `logo_url`, `remove=1`
+  (precedence remove > file > URL). The view validates or downloads the image as in §3 before the row
+  lock, then lifecycle `set_logo` stores it in `logo` and, when a pending copy exists, in
+  `pending_logo` too, so the next curation keeps it. `set_logo(None)` removes both. Only the images
+  change: status, metadata and fingerprints are untouched, so `pending_metadata["logo_url"]` is not
+  rewritten and a pre-approval is not affected. A later curation save that changes `logo_url`, or a
+  pull-in of the master, replaces `pending_logo` from that URL as in §4. The master has no upload.
 
 ### 6. Pre-approval and publication
 
@@ -180,7 +188,7 @@ catalog items show an optional `logo_url`.
 ## Non-goals
 
 - Upload on the master edit page, and an image field on `Entity` / `EntityVersion`.
-- SVG logos, image cropping or resizing UI, or several sizes. One stored image; the page scales it with CSS.
+- Image cropping or resizing UI, or several sizes. One stored image; the page scales it with CSS.
 - Logos on projects, models, datasets, tasks or other non-catalog entities.
 - Showing the master's logo as a picture on master pages.
 - Refreshing a stored image when a remote URL's content changes with the URL text unchanged.

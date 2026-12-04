@@ -31,9 +31,38 @@ class ValidateTests(SimpleTestCase):
     def test_validate_png_returns_png_file(self):
         self.assertTrue(validate_logo_bytes(_img()).name.endswith(".png"))
 
-    def test_validate_rejects_svg_text(self):
+    def test_validate_accepts_svg_and_stores_it_as_svg(self):
+        f = validate_logo_bytes(b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4"/></svg>')
+        self.assertEqual(f.name, 'logo.svg')
+        self.assertIn(b'<rect', f.read())
+
+    def test_svg_with_xml_prolog_and_comment_is_accepted(self):
+        f = validate_logo_bytes(b'<?xml version="1.0"?><!-- c --><svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>')
+        self.assertIn(b'<circle', f.read())
+
+    def test_svg_is_sanitised(self):
+        evil = (b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" onload="a()">'
+                b'<script>alert(1)</script><foreignObject><div>x</div></foreignObject>'
+                b'<a xlink:href="javascript:alert(1)"><rect id="gone" onclick="x()"/></a>'
+                b'<use xlink:href="http://evil/a.svg#x"/>'
+                b'<rect id="kept" fill="url(http://evil/x)" style="fill:url(http://e/a)"/>'
+                b'<image href="http://evil/p.png"/>'
+                b'<style>@import url(http://e/x.css); .a{fill:url(#g)}</style></svg>')
+        out = validate_logo_bytes(evil).read().decode()
+        for bad in ('script', 'foreignObject', 'onload', 'onclick', 'javascript', 'evil', '@import',
+                    'http://e', '<image', '<a '):
+            self.assertNotIn(bad, out)
+        self.assertIn('url(#g)', out)
+
+    def test_svg_with_doctype_or_entities_is_refused(self):
         with self.assertRaises(LogoError):
-            validate_logo_bytes(b'<svg xmlns="http://www.w3.org/2000/svg"></svg>')
+            validate_logo_bytes(b'<!DOCTYPE svg [<!ENTITY a "b">]><svg xmlns="http://www.w3.org/2000/svg">&a;</svg>')
+
+    def test_broken_or_non_svg_xml_is_refused(self):
+        for bad in (b'<svg xmlns="http://www.w3.org/2000/svg"', b'<html><svg></svg></html>',
+                    b'<svg><rect/></svg>'):
+            with self.assertRaises(LogoError):
+                validate_logo_bytes(bad)
 
     def test_validate_rejects_html(self):
         with self.assertRaises(LogoError):
@@ -171,7 +200,7 @@ class FetchTests(SimpleTestCase):
         ):
             with self.assertRaises(LogoError) as cm:
                 logo._http_get("https://example.com/a.png")
-        self.assertEqual(cm.exception.message, "The logo could not be downloaded.")
+        self.assertEqual(cm.exception.message, "The logo site's security certificate could not be verified.")
 
     def test_invalid_url_from_connection_is_not_valid(self):
         with mock.patch("socket.getaddrinfo", _gai("8.8.8.8")), mock.patch(

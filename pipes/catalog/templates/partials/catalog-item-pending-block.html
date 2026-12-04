@@ -1,7 +1,7 @@
 {% load catalog_tags %}
 {% comment %}`hide_heading`: the page title already names the pending version (pending-only layout).{% endcomment %}
 {% if not hide_heading %}<h6 class="fw-semibold mb-2">Pending version <span class="text-muted fw-normal small">(under review, not visible to viewers)</span></h6>{% endif %}
-{% if pending_logo or logo_load_failed or can_upload_logo %}
+{% if pending_logo or logo_load_failed %}
 <div class="card mb-3" id="pending-logo-card">
   <div class="card-body">
     <h6 class="fw-semibold mb-2"><i class="fa-regular fa-image me-1" aria-hidden="true"></i>Logo</h6>
@@ -23,18 +23,6 @@
       </form>
       {% endif %}
     </div>
-    {% endif %}
-    {% if can_upload_logo %}
-    <form method="post" action="{% url 'catalog_item_action' item.pk %}" enctype="multipart/form-data" id="upload-logo-form" class="d-flex gap-2 align-items-center flex-wrap">
-      {% csrf_token %}
-      <input type="hidden" name="expected_status" value="{{ item.status }}">
-      <input type="hidden" name="pending_fingerprint" value="{{ item.pending_fingerprint }}">
-      <input type="hidden" name="pending_content_fingerprint" value="{{ pending_content_fingerprint }}">
-      <input type="file" name="logo_file" accept="image/*" class="form-control form-control-sm w-auto" aria-label="Logo file" required>
-      <button type="submit" name="action" value="upload_logo" class="btn btn-sm btn-outline-primary">
-        <i class="fa-solid fa-upload me-1"></i>Upload logo
-      </button>
-    </form>
     {% endif %}
   </div>
 </div>

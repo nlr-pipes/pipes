@@ -254,40 +254,58 @@ class LifecycleLogoTests(TestCase):
         self.assertFalse(self.exists(old))
         self.assertIn('Logo could not be loaded: still down', item.note.splitlines()[-1])
 
-    # ---- set_pending_logo_upload ----
+    # ---- set_logo ----
 
-    def test_set_pending_logo_upload_sets_file_and_metadata_url_and_changes_content_fingerprint(self):
-        item = self.in_curation(logo=fetched())
+    def test_set_logo_replaces_both_slots_at_any_status(self):
+        item = self.add(logo=fetched())  # Curation Required, never started
         old = self.fresh(item).pending_logo.name
-        before = metadata_fingerprint(item.pending_metadata)
-        source_fp = item.pending_fingerprint
-        item = self.fresh(self.run_(lifecycle.set_pending_logo_upload, item, self.user,
-                                    png_file('green'), build_url))
+        item = self.fresh(self.run_(lifecycle.set_logo, item, self.user, png_file('green')))
+        self.assertTrue(item.logo)
+        self.assertEqual(item.logo.name != old, True)
         self.assertTrue(item.pending_logo)
-        self.assertNotEqual(item.pending_logo.name, old)
+        self.assertTrue(self.exists(item.logo.name))
         self.assertTrue(self.exists(item.pending_logo.name))
         self.assertFalse(self.exists(old))
-        self.assertEqual(item.pending_metadata['logo_url'], build_url(item.pending_logo.url))
-        self.assertNotEqual(metadata_fingerprint(item.pending_metadata), before)
-        self.assertEqual(item.pending_fingerprint, source_fp)
-        self.assertIn('Logo uploaded', item.note.splitlines()[-1])
+        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertIn('Logo set', item.note.splitlines()[-1])
 
-    def test_upload_refused_when_not_in_curation(self):
+    def test_set_logo_leaves_metadata_and_fingerprints_alone(self):
+        item = self.add(logo=fetched())
+        before = (item.pending_metadata, item.pending_fingerprint)
+        item = self.fresh(self.run_(lifecycle.set_logo, item, self.user, png_file('green')))
+        self.assertEqual((item.pending_metadata, item.pending_fingerprint), before)
+
+    def test_set_logo_on_curated_item_without_pending_sets_live_only(self):
+        item = self.curated(logo=fetched())
+        item = self.fresh(self.run_(lifecycle.set_logo, item, self.user, png_file('green')))
+        self.assertTrue(item.live_logo)
+        self.assertFalse(item.pending_logo)
+        self.assertEqual(item.status, S.VERSION_CURATED)
+
+    def test_set_logo_none_removes_everything(self):
+        item = self.in_curation(logo=fetched())
+        item = self.fresh(self.run_(lifecycle.set_logo, item, self.user, png_file()))
+        names = [item.logo.name, item.pending_logo.name]
+        item = self.fresh(self.run_(lifecycle.set_logo, item, self.user, None))
+        self.assertFalse(item.logo)
+        self.assertFalse(item.pending_logo)
+        self.assertFalse(any(self.exists(n) for n in names))
+        self.assertIn('Logo removed', item.note.splitlines()[-1])
+
+    def test_set_logo_none_without_a_logo_is_refused(self):
         item = self.add()
         with self.assertRaises(TransitionError):
-            self.run_(lifecycle.set_pending_logo_upload, item, self.user, png_file(), build_url)
-        item = self.fresh(item)
-        self.assertFalse(item.pending_logo)
-        self.assertEqual(item.pending_metadata['logo_url'], LOGO_URL)
-        stored = [f for _, _, files in os.walk(self.tmp.name) for f in files]
-        self.assertEqual(stored, [])
+            self.run_(lifecycle.set_logo, item, self.user, None)
 
-    def test_upload_makes_pre_approval_not_apply(self):
-        item = self.in_curation(logo=fetched(), pre_approve_public=True)
-        self.assertTrue(lifecycle.pre_approval_unchanged(self.fresh(item)))
-        item = self.run_(lifecycle.set_pending_logo_upload, item, self.user, png_file('green'), build_url)
-        self.assertFalse(lifecycle.pre_approval_unchanged(self.fresh(item)))
+    def test_set_logo_refused_on_archived_item(self):
+        item = self.add()
+        item = self.run_(lifecycle.archive, item, self.user)
+        with self.assertRaises(TransitionError):
+            self.run_(lifecycle.set_logo, item, self.user, png_file())
+
+    def test_set_logo_then_curate_keeps_it_live(self):
+        item = self.in_curation(logo=fetched())
+        item = self.run_(lifecycle.set_logo, item, self.user, png_file('green'))
         item = self.fresh(self.run_(lifecycle.curate, item, self.user))
-        self.assertFalse(item.approved_public)
-        self.assertIn('Pre-approval not applied: record changed during curation', item.note)
-        self.assertNotIn('Approved Public set', item.note)
+        self.assertTrue(item.logo)
+        self.assertTrue(self.exists(item.logo.name))

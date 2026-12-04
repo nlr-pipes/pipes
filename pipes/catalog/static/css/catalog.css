@@ -914,6 +914,16 @@ a.catalog-list-panel:hover {
     color: #0a3622;
 }
 
+/* A catalog logo on the list page sits directly on the panel: no tile, background or border. */
+.catalog-list-panel .catalog-list-panel-icon:has(.catalog-logo-img) {
+    --logo-tile: 88px;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    border-radius: 0;
+    overflow: visible;
+}
+
 .catalog-list-panel-name {
     font-size: 1.15rem;
     font-weight: 700;
@@ -1435,25 +1445,110 @@ input.manage-section-name:focus {
 }
 .catalog-item-metadata-subtitle { font-weight: 400; color: #495057; }
 
-/* Logo image inside an avatar / icon tile: fit the box without cropping. */
+/* Logo image inside an avatar / icon tile. The tile keeps the icon's height and takes the
+   logo's own proportions (a wide logo gets a wide tile, up to 3x its height; a square or tall
+   one stays square), so the logo is never squeezed into the icon's square. */
 .catalog-logo-img {
-    max-width: 100%;
-    max-height: 100%;
-    width: 100%;
+    display: block;
     height: 100%;
+    width: auto;
+    max-width: 100%;
     object-fit: contain;
-    background: #fff;
 }
-/* Group logo in a Browse group header: a smaller avatar beside the group name. */
-.catalog-card-avatar.catalog-group-logo {
-    width: 32px;
-    height: 32px;
-}
-
 .catalog-card-avatar:has(.catalog-logo-img),
 .catalog-list-panel-icon:has(.catalog-logo-img),
 .catalog-entry-avatar:has(.catalog-logo-img) {
+    width: auto;
+    height: var(--logo-tile, 56px);
+    min-width: var(--logo-tile, 56px);
+    max-width: calc(var(--logo-tile, 56px) * 3);
+    padding: 4px;
+    box-sizing: border-box;
     background: #fff;
     border: 1px solid #dee2e6;
     overflow: hidden;
 }
+.catalog-card-avatar:has(.catalog-logo-img) { --logo-tile: 72px; }
+.catalog-card-avatar.catalog-group-logo:has(.catalog-logo-img) { --logo-tile: 96px; }
+/* Group logo in a Browse group header: a smaller avatar beside the group name. */
+.catalog-card-avatar.catalog-group-logo {
+    height: 96px;
+}
+
+/* Logo field on the Manage page: a square preview tile beside the upload controls. */
+.manage-logo-tile {
+    min-width: 80px;
+    max-width: 240px;
+    height: 80px;
+    padding: 4px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f8f9fa;
+    border: 1px dashed #adb5bd;
+    overflow: hidden;
+}
+.manage-logo-tile.has-logo {
+    background: #fff;
+    border: 1px solid #dee2e6;
+}
+.manage-logo-tile .catalog-logo-img {
+    height: 100%;
+    width: auto;
+}
+
+.manage-logo-tabs { border-bottom: 1px solid #dee2e6; gap: 1.25rem; }
+.manage-logo-tab { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  padding: 0 0 .35rem; font-size: .875rem; color: #6c757d; cursor: pointer; }
+.manage-logo-tab:hover { color: #212529; }
+.manage-logo-tab.active { color: #0d6efd; border-bottom-color: #0d6efd; font-weight: 600; }
+.manage-logo-drop { display: block; border: 1px dashed #adb5bd; background: #f8f9fa; text-align: center;
+  padding: .6rem .75rem; font-size: .875rem; color: #6c757d; cursor: pointer; margin: 0; }
+.manage-logo-drop:hover { border-color: #0d6efd; background: #f1f6ff; }
+.manage-logo-upload { color: #0d6efd; text-decoration: underline; }
+.manage-logo-field:focus-within .manage-logo-file + * { outline: none; }
+
+/* Group logo block on the Manage page: a rule separates it from the group's items below. */
+.manage-group-logo { padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px solid #dee2e6; }
+
+/* A group's logo is a notch larger than its items' logos (72px). */
+.manage-section-body .manage-logo-tile { min-width: 96px; max-width: 288px; height: 96px; }
+
+/* The catalog's own logo on its Browse and Manage pages is larger than a group's (96px) and an item's (72px). */
+.catalog-card-avatar.catalog-page-logo:has(.catalog-logo-img) { --logo-tile: 120px; }
+
+/* Manage item card: the wrapper is the bordered box; the card body sits on top and an optional
+   footer row (move to group) follows, split from it by a rule. */
+.catalog-manage .catalog-model-card-wrap {
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid #dee2e6;
+    transition: border-color 0.15s ease;
+}
+.catalog-manage .catalog-model-card-wrap:hover { border-color: #0079C2; }
+.catalog-manage .catalog-model-card-wrap > .catalog-model-card {
+    border: 0;
+    flex: 1 1 auto;
+    height: auto;
+}
+.catalog-card-move-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0.55rem 1.25rem;
+    border-top: 1px solid #dee2e6;
+    background: #f8f9fa;
+}
+.catalog-card-move-label {
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6c757d;
+    white-space: nowrap;
+}
+.catalog-card-move-row .form-select { flex: 1 1 auto; min-width: 0; font-size: 0.8rem; }

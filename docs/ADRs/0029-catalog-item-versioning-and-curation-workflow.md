@@ -153,7 +153,8 @@ it is, its pending changes are discarded (§3), or a catalog Admin removes the i
   `logo_url` into `pending_logo` (the view downloads before the row lock; a failure leaves
   `pending_logo` empty and is written to the history), a curation save re-downloads only when the
   pending `logo_url` changed, curate moves `pending_logo` to `logo`, withdraw moves it back and
-  discard deletes it. `upload_logo` and `reload_logo` are `CatalogItemActionView` actions.
+  discard deletes it. `reload_logo` is a `CatalogItemActionView` action; setting or removing the
+  logo directly is `CatalogItemLogoView` (`catalog_item_logo`), at any status.
 - **Master edits** never change any catalog copy.
 - **"Master changed" notice** on the catalog item page and in the Manage page overview. It
   shows when the master's current fingerprint differs from the fingerprint of the copy under

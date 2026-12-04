@@ -141,18 +141,24 @@ class ItemPageTests(LogoDisplayBase):
         self.assertNotIn('id="logo-not-loaded"', html)
         self.assertNotIn('value="reload_logo"', html)
 
-    def test_upload_control_only_in_curation_for_curators(self):
+    def test_logo_edit_is_on_the_item_page_at_any_status_above_team_contacts(self):
+        for status in (S.CURATION_REQUIRED, S.IN_CURATION):
+            item = make_catalog_item(self.catalog, self.master, status=status,
+                                     pending=default_metadata('m1'))
+            html = self.get('mycatalog_model_detail', item.pk, user=self.curator).content.decode()
+            self.assertIn('id="item-logo-edit"', html)
+            self.assertIn('id="item-logo-form"', html)
+            self.assertIn('enctype="multipart/form-data"', html)
+            self.assertIn(reverse('catalog_item_logo', args=[item.pk]), html)
+            self.assertNotIn('upload_logo', html)
+            self.assertNotIn('upload-logo-form', html)
+            item.delete()
+
+    def test_logo_edit_hidden_from_viewers(self):
         item = make_catalog_item(self.catalog, self.master, status=S.IN_CURATION,
                                  pending=default_metadata('m1'))
-        html = self.get('mycatalog_model_detail', item.pk, user=self.curator).content.decode()
-        self.assertIn('value="upload_logo"', html)
-        self.assertIn('enctype="multipart/form-data"', html)
         html = self.get('mycatalog_model_detail', item.pk, user=self.viewer).content.decode()
-        self.assertNotIn('upload_logo', html)
-        item.status = S.CURATION_REQUIRED
-        item.save()
-        html = self.get('mycatalog_model_detail', item.pk, user=self.curator).content.decode()
-        self.assertNotIn('upload_logo', html)
+        self.assertNotIn('item-logo-edit', html)
 
 
 class CatalogLogoTests(LogoDisplayBase):
@@ -211,6 +217,43 @@ class CatalogLogoTests(LogoDisplayBase):
         self.assertIn('name="remove" value="1"', html)
         html = self.get('catalog_detail', self.catalog.pk, user=self.viewer).content.decode()
         self.assertNotIn(post_url, html)
+
+    def test_catalog_logo_row_sits_under_description_with_one_source_at_a_time(self):
+        html = self.get('catalog_detail', self.catalog.pk, user=self.admin).content.decode()
+        description = html.index('id="catalog-description-input"')
+        logo_row = html.index('>Logo</td>')
+        visibility = html.index('>Visibility</td>')
+        self.assertLess(description, logo_row)
+        self.assertLess(logo_row, visibility)
+        self.assertNotIn('fa-image', html)
+        # Controls sit in the info table but post to their own form (never nested in catalog-edit-form).
+        self.assertIn('name="logo_file"', html)
+        self.assertIn('form="catalog-logo-form"', html)
+        self.assertIn('id="catalog-logo-form"', html)
+        # Two tabs: Upload file (default, left) and Image URL.
+        self.assertIn('data-logo-tab="url"', html)
+        self.assertIn('data-logo-tab="file"', html)
+        self.assertIn('https://example.com/logo.png', html)
+        self.assertIn('>Save</button>', html)
+        self.assertIn('choose a file', html)
+        # Upload file is the default tab (left); the URL input is disabled until its tab opens.
+        self.assertLess(html.index('data-logo-tab="file"'), html.index('data-logo-tab="url"'))
+        url_input = html[html.index('name="logo_url"') - 80: html.index('name="logo_url"') + 300]
+        self.assertIn('disabled', url_input)
+
+    def test_remove_logo_button_only_when_a_logo_is_set(self):
+        html = self.get('catalog_detail', self.catalog.pk, user=self.admin).content.decode()
+        self.assertNotIn('name="remove" value="1"', html)
+        self.assertNotIn('Remove logo', html)
+        self.logo(self.catalog)
+        html = self.get('catalog_detail', self.catalog.pk, user=self.admin).content.decode()
+        self.assertIn('Remove logo', html)
+        self.assertIn('name="remove" value="1"', html)
+
+    def test_logo_row_not_shown_to_non_admins(self):
+        html = self.get('catalog_detail', self.catalog.pk, user=self.viewer).content.decode()
+        self.assertNotIn('>Logo</td>', html)
+        self.assertNotIn('name="logo_file"', html)
 
 
 class MasterPageTests(LogoDisplayBase):

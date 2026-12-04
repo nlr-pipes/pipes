@@ -12,6 +12,7 @@
 
 {% block extra_scripts %}
   <script src="{% static 'js/metadata-form.js' %}"></script>
+  <script src="{% static 'js/logo-field.js' %}"></script>
 {% endblock extra_scripts %}
 
 {% block sub_nav %}
@@ -60,7 +61,8 @@
   {% include "partials/catalog-item-publication-status.html" %}
 
   {% include "partials/catalog-item-metadata-table.html" with sections=live_sections %}
-  {% include "partials/catalog-item-team-contacts.html" %}
+  {% include "partials/catalog-item-team-contacts.html" %}{% include "partials/catalog-item-logo-edit.html" %}
+      {% include "partials/catalog-item-team-contacts.html" %}
 
   <div class="text-center mb-2">
     <a href="{% url 'catalog_browse' catalog.pk %}" class="btn btn-sm btn-outline-secondary">
@@ -222,11 +224,13 @@
 
       {% if live_sections is not None and pending_sections is not None %}
       <h5 class="catalog-item-section-head"><i class="fa-solid fa-table-list me-1" aria-hidden="true"></i>Metadata</h5>
+      {% include "partials/catalog-item-logo-edit.html" %}
       {% include "partials/catalog-item-team-contacts.html" %}
       {% include "partials/catalog-item-version-tabs.html" %}
       {% include "partials/catalog-item-live-actions.html" %}
       {% elif live_sections is not None %}
       <h5 class="catalog-item-section-head"><i class="fa-solid fa-table-list me-1" aria-hidden="true"></i>Metadata</h5>
+      {% include "partials/catalog-item-logo-edit.html" %}
       {% include "partials/catalog-item-team-contacts.html" %}
       {% include "partials/catalog-item-metadata-table.html" with sections=live_sections %}
       {% include "partials/catalog-item-live-actions.html" %}
@@ -235,6 +239,7 @@
       <h5 class="catalog-item-section-head"><i class="fa-solid fa-table-list me-1" aria-hidden="true"></i>Metadata
         <span class="catalog-item-metadata-subtitle">&ndash; Pending version <span class="text-muted">(under review, not visible to viewers)</span></span>
       </h5>
+      {% include "partials/catalog-item-logo-edit.html" %}
       {% include "partials/catalog-item-team-contacts.html" %}
       {% include "partials/catalog-item-pending-block.html" with hide_heading=True %}
       {% endif %}

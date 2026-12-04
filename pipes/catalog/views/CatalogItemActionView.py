@@ -1,5 +1,3 @@
-from urllib.parse import urlsplit
-
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
@@ -13,8 +11,7 @@ from pipes.catalog.helpers import lifecycle
 from pipes.catalog.helpers.fingerprint import metadata_fingerprint
 from pipes.catalog.helpers.lifecycle import STALE_MESSAGE, TransitionError
 from pipes.catalog.helpers.logo import (
-    MAX_LOGO_BYTES, LogoError, LogoResult, master_logo_url, prepare_logo,
-    prepare_logo_if_changed, trimmed_logo_url, validate_logo_bytes,
+    master_logo_url, prepare_logo, prepare_logo_if_changed, trimmed_logo_url,
 )
 from pipes.catalog.helpers.metadata_submission import (
     MetadataFormError, apply_and_validate_metadata,
@@ -34,10 +31,10 @@ DETAIL_URL_NAMES = {
 FORM_ACTIONS = {'save', 'return', 'curate'}
 
 # Actions that edit the pending copy: refused unless it exists and is In Curation.
-PENDING_EDIT_ACTIONS = {'save', 'upload_logo', 'reload_logo'}
+PENDING_EDIT_ACTIONS = {'save', 'reload_logo'}
 
 # Non-form actions refused when the pending content changed since the page was opened.
-CONTENT_CHECKED_ACTIONS = {'start', 'discard', 'upload_logo', 'reload_logo'}
+CONTENT_CHECKED_ACTIONS = {'start', 'discard', 'reload_logo'}
 
 SUCCESS_MESSAGES = {
     'save': 'Your changes were saved.',
@@ -50,7 +47,6 @@ SUCCESS_MESSAGES = {
     'pull_in': "Pulled in the master's latest version.",
     'discard': 'Pending changes were discarded.',
     'set_version_name': 'The version name was saved.',
-    'upload_logo': 'The logo was saved.',
     'reload_logo': 'The logo was reloaded.',
 }
 
@@ -112,8 +108,6 @@ class CatalogItemActionView(LoginRequiredMixin, View):
             return None  # the locked step refuses the action without a download
         if action == 'reload_logo':
             return prepare_logo(trimmed_logo_url(item.pending_metadata))
-        if action == 'upload_logo':
-            return LogoResult('', file=self._uploaded_logo(request))
         if action in FORM_ACTIONS:
             try:
                 new_metadata = self._validated_metadata(item, request.POST)
@@ -121,23 +115,6 @@ class CatalogItemActionView(LoginRequiredMixin, View):
                 return None  # the locked step reports the form error
             return prepare_logo_if_changed(item.pending_metadata, new_metadata)
         return None
-
-    def _uploaded_logo(self, request):
-        upload = request.FILES.get('logo_file')
-        if upload is None:
-            raise TransitionError('Choose an image file to upload.')
-        if upload.size > MAX_LOGO_BYTES:
-            raise TransitionError('The logo file is larger than 2 MB.')
-        try:
-            return validate_logo_bytes(upload.read())
-        except LogoError as exc:
-            raise TransitionError(exc.message)
-
-    @staticmethod
-    def _absolute_url_builder(request):
-        def build_url(url):
-            return url if urlsplit(url).scheme else request.build_absolute_uri(url)
-        return build_url
 
     def _rerender(self, request, item, error, attempted=None):
         item = CatalogItem.objects.select_related('entity', 'catalog', 'group').get(pk=item.pk)
@@ -179,7 +156,7 @@ class CatalogItemActionView(LoginRequiredMixin, View):
                     raise TransitionError('There is no pending version to edit.')
                 if fresh.status != CatalogItemStatus.IN_CURATION:
                     raise TransitionError(lifecycle.START_FIRST_MESSAGE)
-            if action in ('reload_logo', 'upload_logo') and logo is None:
+            if action == 'reload_logo' and logo is None:
                 raise TransitionError(STALE_MESSAGE)  # became editable after the unlocked read
             if action == 'reload_logo' and logo.url != trimmed_logo_url(fresh.pending_metadata):
                 raise TransitionError(STALE_MESSAGE)
@@ -197,10 +174,6 @@ class CatalogItemActionView(LoginRequiredMixin, View):
 
             if action == 'save':
                 return CatalogItem.objects.get(pk=item.pk), logo
-            if action == 'upload_logo':
-                result = lifecycle.set_pending_logo_upload(
-                    fresh, user, logo.file, self._absolute_url_builder(request), **kw)
-                return result, None
             if action == 'reload_logo':
                 return lifecycle.reload_logo(fresh, user, logo, **kw), logo
             if action == 'pull_in':

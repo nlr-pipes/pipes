@@ -4,7 +4,10 @@ import http.client
 import io
 import ipaddress
 import socket
+import ssl
+import re
 import threading
+import xml.etree.ElementTree as ET
 import uuid
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
@@ -13,6 +16,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import storages
 from django.db import transaction
 
+import defusedxml.ElementTree as defused_et
 from PIL import Image
 
 MAX_LOGO_BYTES = 2 * 1024 * 1024
@@ -31,13 +35,111 @@ class LogoError(Exception):
         self.message = message
 
 
+_SVG_NS = "http://www.w3.org/2000/svg"
+_XLINK_NS = "http://www.w3.org/1999/xlink"
+_SVG_ELEMENTS = frozenset("""
+svg g defs title desc path rect circle ellipse line polyline polygon text tspan textPath
+linearGradient radialGradient stop clipPath mask pattern use symbol marker style
+filter feGaussianBlur feOffset feBlend feColorMatrix feFlood feComposite feMerge feMergeNode
+feDropShadow feMorphology feComponentTransfer feFuncR feFuncG feFuncB feFuncA
+""".split())
+_MAX_SVG_NODES = 50_000
+_CSS_URL = re.compile(r"url\(\s*(['\"]?)\s*([^)'\"]*)\1\s*\)", re.I)
+
+
+def _safe_css(css):
+    """The CSS text with `@import` removed and every url() other than a #fragment dropped;
+    None when it holds something scripted."""
+    low = css.lower()
+    if "expression(" in low or "javascript:" in low or "behavior:" in low or "-moz-binding" in low:
+        return None
+    css = re.sub(r"@import[^;]*;?", "", css, flags=re.I)
+    return _CSS_URL.sub(lambda m: m.group(0) if m.group(2).startswith("#") else "none", css)
+
+
+def _safe_value(value):
+    low = value.lower()
+    if "javascript:" in low or "data:" in low or "<" in value:
+        return None
+    if _CSS_URL.search(value):
+        return None if any(not m.group(2).startswith("#") for m in _CSS_URL.finditer(value)) else value
+    return value
+
+
+def sanitize_svg(data):
+    """An allowlist rebuild of an SVG: only known drawing elements and attributes survive.
+    Scripts, foreign objects, event handlers, external references and entities are dropped
+    (defusedxml refuses DTDs and entity tricks). Raises LogoError when it is not a usable SVG."""
+    try:
+        root = defused_et.fromstring(data, forbid_dtd=True)
+    except Exception:
+        raise LogoError("The logo is not a valid image.")
+    if root.tag != f"{{{_SVG_NS}}}svg":
+        raise LogoError("The logo is not a valid image.")
+    count = 0
+
+    def clean(el):
+        nonlocal count
+        count += 1
+        if count > _MAX_SVG_NODES:
+            raise LogoError("The logo image is too large in pixels.")
+        ns, _, local = el.tag[1:].partition("}") if el.tag.startswith("{") else ("", "", el.tag)
+        out = ET.Element(f"{{{_SVG_NS}}}{local}")
+        for key, value in el.attrib.items():
+            kns, _, kname = key[1:].partition("}") if key.startswith("{") else ("", "", key)
+            if kns not in ("", _XLINK_NS) and not (kns == "http://www.w3.org/XML/1998/namespace"):
+                continue
+            if kname.lower().startswith("on") or kname.lower() == "src":
+                continue
+            if kname == "href":
+                if not value.startswith("#"):
+                    continue
+            elif kname == "style":
+                value = _safe_css(value)
+                if value is None:
+                    continue
+            else:
+                value = _safe_value(value)
+                if value is None:
+                    continue
+            out.set(f"{{{kns}}}{kname}" if kns else kname, value)
+        if local == "style":
+            css = _safe_css("".join(el.itertext()))
+            out.text = css or ""
+        elif local in ("title", "desc", "text", "tspan", "textPath"):
+            out.text = el.text
+        if local != "style":
+            for child in el:
+                if not isinstance(child.tag, str) or not child.tag.startswith(f"{{{_SVG_NS}}}"):
+                    continue
+                if child.tag[len(_SVG_NS) + 2:] in _SVG_ELEMENTS:
+                    sub_el = clean(child)
+                    sub_el.tail = child.tail if local in ("text", "tspan", "textPath") else None
+                    out.append(sub_el)
+        return out
+
+    ET.register_namespace("", _SVG_NS)
+    ET.register_namespace("xlink", _XLINK_NS)
+    cleaned = clean(root)
+    body = ET.tostring(cleaned, encoding="unicode")
+    return ContentFile(body.encode("utf-8"), name="logo.svg")
+
+
+def _looks_like_svg(data):
+    head = data[:4096].lstrip(b"\xef\xbb\xbf \t\r\n").lower()
+    return head.startswith((b"<?xml", b"<svg", b"<!--", b"<!doctype svg")) and b"<svg" in data[:65536].lower()
+
+
 def validate_logo_bytes(data):
-    """Verify the bytes are a PNG/JPEG/WebP/GIF within the pixel cap; return a re-encoded file."""
+    """Verify the bytes are an SVG (sanitised) or a PNG/JPEG/WebP/GIF within the pixel cap;
+    return the file to store (rasters are re-encoded)."""
+    if _looks_like_svg(data):
+        return sanitize_svg(data)
     try:
         probe = Image.open(io.BytesIO(data))
         fmt = probe.format
         if fmt not in _FORMATS:
-            raise LogoError("The logo must be a PNG, JPEG, WebP or GIF image.")
+            raise LogoError("The logo must be an SVG, PNG, JPEG, WebP or GIF image.")
         width, height = probe.size
         if width * height > MAX_LOGO_PIXELS:
             raise LogoError("The logo image is too large in pixels.")
@@ -160,6 +262,8 @@ def _http_get(url):
             raise
         except http.client.InvalidURL:
             raise LogoError("The logo URL is not valid.")
+        except ssl.SSLCertVerificationError:
+            raise LogoError("The logo site's security certificate could not be verified.")
         except (OSError, http.client.HTTPException):
             # Before ValueError: ssl.SSLCertVerificationError is both an OSError and a ValueError.
             if deadline is not None and deadline.expired:
@@ -216,6 +320,23 @@ def prepare_logo_if_changed(old_metadata, new_metadata):
     if trimmed_logo_url(old_metadata) == trimmed_logo_url(new_metadata):
         return None
     return prepare_logo(trimmed_logo_url(new_metadata))
+
+
+def new_logo_file(post, files):
+    """The validated image file from a logo form: an uploaded `logo_file`, else the
+    downloaded `logo_url`. Raises LogoError. Never writes anything."""
+    upload = files.get('logo_file')
+    if upload is not None:
+        if upload.size > MAX_LOGO_BYTES:
+            raise LogoError('The logo file is larger than 2 MB.')
+        return validate_logo_bytes(upload.read())
+    url = (post.get('logo_url') or '').strip()
+    if not url:
+        raise LogoError('Choose an image file or enter a logo URL.')
+    result = prepare_logo(url)
+    if result.error:
+        raise LogoError(result.error)
+    return result.file
 
 
 def logo_storage():
