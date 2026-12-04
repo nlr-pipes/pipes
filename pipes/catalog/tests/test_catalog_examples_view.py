@@ -38,6 +38,29 @@ def make_gsc_tool(catalog, name, status='version_curated', approved_public=True,
     )
 
 
+def gsc_dataset_metadata(name, **extra):
+    return {'name': name, 'version': '1.0', 'location': 'https://x/y.csv', **extra}
+
+
+def make_gsc_dataset(catalog, name, status='version_curated', approved_public=True, pending=None,
+                     group=None, archived=False, **kw):
+    """A standalone catalog_dataset copy in `catalog` — its own metadata is
+    walked as a collection-view root (no nested examples), parallel to
+    make_gsc_tool."""
+    Family.objects.get_or_create(
+        name='gsc', defaults={'display_name': 'GSC', 'version': '0.1.0',
+                                'validator': 'pipes.family.contrib.gsc.validators.GscValidator'},
+    )
+    metadata = gsc_dataset_metadata(name, **kw)
+    entity = make_master(name, kind='catalog_dataset', family='gsc', metadata=metadata)
+    live = metadata if status != 'curation_required' else None
+    return make_catalog_item(
+        catalog, entity, status, live=live,
+        pending=pending if pending is not None else (None if live else metadata),
+        approved_public=approved_public, group=group, archived=archived,
+    )
+
+
 def make_public_catalog(name='Public'):
     return make_catalog(name, is_public=True)
 
@@ -232,6 +255,68 @@ class CatalogExamplesViewTest(TestCase):
         catalog = make_catalog('Hidden', is_public=False)
         response = self.client.get(reverse('catalog_examples', args=[catalog.pk]))
         self.assertEqual(response.status_code, 404)
+
+    def test_standalone_dataset_appears_as_a_dataset_direction_row(self):
+        catalog = make_public_catalog()
+        make_gsc_dataset(catalog, 'ds_standalone')
+        response, names = self.rows(catalog)
+        self.assertEqual(names, ['ds_standalone'])
+        self.assertEqual(response.context['rows'][0]['direction'], 'dataset')
+
+    def test_standalone_dataset_and_tool_examples_coexist(self):
+        catalog = make_public_catalog()
+        make_gsc_tool(catalog, 'tool1', inputs=[{'general_data_description': _gdd([example('ex_from_tool')])}])
+        make_gsc_dataset(catalog, 'ds_from_dataset')
+        _, names = self.rows(catalog)
+        self.assertEqual(sorted(names), ['ds_from_dataset', 'ex_from_tool'])
+
+    def test_direction_filter_dataset_option_isolates_standalone_datasets(self):
+        catalog = make_public_catalog()
+        make_gsc_tool(catalog, 'tool1', inputs=[{'general_data_description': _gdd([example('ex_from_tool')])}])
+        make_gsc_dataset(catalog, 'ds_from_dataset')
+        self.assertEqual(self.rows(catalog, '?direction=dataset')[1], ['ds_from_dataset'])
+        # Filtering by 'input' excludes the dataset row, keeping the actual input example.
+        self.assertEqual(self.rows(catalog, '?direction=input')[1], ['ex_from_tool'])
+
+    def test_standalone_dataset_links_to_its_own_dataset_detail_page(self):
+        catalog = make_public_catalog()
+        item = make_gsc_dataset(catalog, 'ds_linked')
+        response, _ = self.rows(catalog)
+        row = response.context['rows'][0]
+        self.assertTrue(row['detail_viewable'])
+        self.assertEqual(row['detail_url_name'], 'mycatalog_dataset_detail')
+        self.assertContains(response, reverse('mycatalog_dataset_detail', args=[item.pk]))
+        self.assertNotContains(response, reverse('mycatalog_model_detail', args=[item.pk]))
+
+    def test_standalone_dataset_respects_the_same_visibility_rules_as_tools(self):
+        catalog = make_public_catalog()
+        make_gsc_dataset(catalog, 'ds_approved', approved_public=True)
+        make_gsc_dataset(catalog, 'ds_unapproved', approved_public=False)
+        make_gsc_dataset(catalog, 'ds_archived', archived=True)
+        make_gsc_dataset(catalog, 'ds_pending_only', status='curation_required')
+        # Anonymous: only the approved-public one.
+        self.assertEqual(self.rows(catalog)[1], ['ds_approved'])
+        # Logged in, unbound: live copies regardless of public approval, never
+        # pending-only or archived.
+        self.client.force_login(self.user)
+        self.assertEqual(sorted(self.rows(catalog)[1]), ['ds_approved', 'ds_unapproved'])
+
+    def test_standalone_dataset_honors_group_filter(self):
+        catalog = make_public_catalog()
+        group = make_group(catalog, 'Datasets Group')
+        make_gsc_dataset(catalog, 'ds_grouped', group=group)
+        make_gsc_dataset(catalog, 'ds_ungrouped')
+        self.assertEqual(self.rows(catalog, f'?group={group.pk}')[1], ['ds_grouped'])
+        self.assertEqual(self.rows(catalog, '?group=ungrouped')[1], ['ds_ungrouped'])
+
+    def test_standalone_dataset_has_no_model_type_and_is_excluded_by_that_facet(self):
+        catalog = make_public_catalog()
+        make_gsc_tool(catalog, 'tool1', type_val='Production Cost',
+                      inputs=[{'general_data_description': _gdd([example('ex_typed')])}])
+        make_gsc_dataset(catalog, 'ds_untyped')
+        response, _ = self.rows(catalog)
+        self.assertEqual(response.context['model_type_options'], ['Production Cost'])
+        self.assertEqual(self.rows(catalog, '?model_type=Production+Cost')[1], ['ex_typed'])
 
 
 class CatalogExamplesRowDetailTests(TestCase):

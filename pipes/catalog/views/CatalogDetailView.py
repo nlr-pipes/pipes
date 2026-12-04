@@ -317,6 +317,10 @@ class CatalogDetailView(LoginRequiredMixin, View):
             'is_curator': is_curator,
             'is_viewer_only': is_viewer_only,
             'groups_with_items': groups_with_items,
+            # Pre-fetched once, reused by every item card's "Move to group" <select>
+            # (catalog-manage-item-card.html) — passing `catalog.groups.all` straight
+            # through `{% include %}` instead would re-run that query once per card.
+            'all_groups': groups,
             'ungrouped_items': ungrouped_items,
             'ungrouped_displayed': ungrouped_displayed,
             'ungrouped_can_curate': ungrouped_can_curate,

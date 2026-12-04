@@ -1,6 +1,6 @@
 # pipes/family/tests/test_schema_collections.py
 from django.test import TestCase
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from pipes.family.helpers.schema_collections import walk_collection_view
 
 
@@ -22,6 +22,25 @@ class Branch(BaseModel):
 class Root(BaseModel):
     branches: list[Branch] | None = None
     unrelated: dict | None = None
+
+
+class RootMarked(BaseModel):
+    """A schema whose own metadata, as a whole, is one item of 'test_view' —
+    the class-level counterpart to Middle.leaves' field-level marker."""
+    model_config = ConfigDict(json_schema_extra={'pipes_collection_view': 'test_view'})
+    label: str
+
+
+class RootMarkedSub(RootMarked):
+    """Subclasses RootMarked without its own model_config, so it inherits the
+    same marker — exercises that inheriting the marker is harmless as long as
+    nothing calls walk_collection_view on it directly (it's only ever reached
+    by recursion here, never as a root)."""
+    extra: str | None = None
+
+
+class HoldsNestedSub(BaseModel):
+    nested: list[RootMarkedSub] | None = None
 
 
 class WalkCollectionViewTest(TestCase):
@@ -77,3 +96,37 @@ class WalkCollectionViewTest(TestCase):
 
     def test_empty_metadata_produces_no_rows(self):
         self.assertEqual(walk_collection_view(Root, {}, 'test_view', lambda i, a: i), [])
+
+    def test_root_class_marker_produces_one_row_for_the_whole_record(self):
+        meta = {'label': 'root-item'}
+        rows = walk_collection_view(RootMarked, meta, 'test_view', lambda item, ancestors: item)
+        self.assertEqual(rows, [meta])
+
+    def test_root_class_marker_passes_empty_ancestors(self):
+        captured = []
+        walk_collection_view(
+            RootMarked, {'label': 'x'}, 'test_view', lambda item, ancestors: captured.append(ancestors))
+        self.assertEqual(captured, [[]])
+
+    def test_root_class_marker_for_a_different_view_name_produces_nothing(self):
+        rows = walk_collection_view(RootMarked, {'label': 'x'}, 'other_view', lambda i, a: i)
+        self.assertEqual(rows, [])
+
+    def test_inherited_root_marker_is_not_double_counted_when_nested(self):
+        """RootMarkedSub inherits RootMarked's class-level marker via
+        model_config, but it is only ever reached here by recursion into
+        HoldsNestedSub.nested, never as a fresh root call — so it must
+        produce no extra row from the inherited marker, only whatever a
+        field-level marker would separately collect (none here)."""
+        meta = {'nested': [{'label': 'a', 'extra': 'x'}, {'label': 'b'}]}
+        rows = walk_collection_view(HoldsNestedSub, meta, 'test_view', lambda item, ancestors: item)
+        self.assertEqual(rows, [])
+
+    def test_root_class_marker_on_a_subclass_still_works_as_a_fresh_root_call(self):
+        """The inherited marker is harmless when nested (above), but still
+        fires normally when RootMarkedSub itself is the root of a fresh call
+        — e.g. a standalone entity validated against a schema that happens
+        to subclass another collection-view root."""
+        meta = {'label': 'a', 'extra': 'x'}
+        rows = walk_collection_view(RootMarkedSub, meta, 'test_view', lambda item, ancestors: item)
+        self.assertEqual(rows, [meta])
