@@ -1,13 +1,8 @@
 {% load catalog_tags %}
 {% comment %}`hide_heading`: the page title already names the pending version (pending-only layout).{% endcomment %}
 {% if not hide_heading %}<h6 class="fw-semibold mb-2">Pending version <span class="text-muted fw-normal small">(under review, not visible to viewers)</span></h6>{% endif %}
-{% if pending_logo or logo_load_failed %}
-<div class="card mb-3" id="pending-logo-card">
-  <div class="card-body">
-    <h6 class="fw-semibold mb-2"><i class="fa-regular fa-image me-1" aria-hidden="true"></i>Logo</h6>
-    {% if pending_logo %}
-    <div class="catalog-card-avatar mb-2" id="pending-logo-preview">{% logo_or_icon pending_logo "fa-cube" "Pending logo" %}</div>
-    {% endif %}
+{% if logo_load_failed %}
+<div class="mb-3" id="pending-logo-card">
     {% if logo_load_failed %}
     <div class="alert alert-warning small py-2" role="status" id="logo-not-loaded">
       <i class="fa-solid fa-triangle-exclamation me-1"></i>The logo could not be loaded from the logo URL in this version.
@@ -24,7 +19,6 @@
       {% endif %}
     </div>
     {% endif %}
-  </div>
 </div>
 {% endif %}
 {% if identity_fields or metadata_fields %}
