@@ -286,6 +286,12 @@ LOGGING = {
             "formatter": "django_dev",
         },
     },
+    # Anything logged at WARNING or above by any logger reaches the console, so an error
+    # from a library or a logger without its own entry below is never silent.
+    "root": {
+        "handlers": ["console"],
+        "level": "WARNING",
+    },
     "loggers": {
         # An unhandled exception in a view (HTTP 500) is logged here with its traceback.
         # Django's default config sends it to the console only when DEBUG is on, so

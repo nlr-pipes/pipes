@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
@@ -10,6 +12,8 @@ from pipes.catalog.helpers.lifecycle import TransitionError
 from pipes.catalog.helpers.logo import LogoError, new_logo_file
 from pipes.catalog.helpers.visibility import user_can_curate_item
 from pipes.catalog.models import CatalogItem
+
+logger = logging.getLogger(__name__)
 
 DETAIL_URL_NAMES = {
     'catalog_model': 'mycatalog_model_detail',
@@ -39,5 +43,9 @@ class CatalogItemLogoView(LoginRequiredMixin, View):
         except (LogoError, TransitionError) as exc:
             messages.error(request, exc.message)
             return back
+        except Exception:
+            # Storage or database failure: log it with the traceback and let Django answer 500.
+            logger.exception('Saving the logo of catalog item %s failed', item.pk)
+            raise
         messages.success(request, message)
         return back

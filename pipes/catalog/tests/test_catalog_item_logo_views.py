@@ -275,6 +275,17 @@ class ItemLogoViewTests(LogoViewBase):
         self.assertIn('Logo set', item.note)
         self.assertIn(('success', 'The logo was saved.'), self.messages_of(resp))
 
+    def test_storage_failure_is_logged_with_its_traceback_and_answers_500(self):
+        item = self.required()
+        self.client.raise_request_exception = False
+        with patch('pipes.catalog.views.CatalogItemLogoView.lifecycle.set_logo',
+                   side_effect=OSError('bucket not writable')):
+            with self.assertLogs('pipes.catalog.views.CatalogItemLogoView', 'ERROR') as logs:
+                resp = self.post_logo(item, file_bytes=png_bytes())
+        self.assertEqual(resp.status_code, 500)
+        self.assertIn(f'catalog item {item.pk} failed', logs.output[0])
+        self.assertIn('bucket not writable', logs.output[0])
+
     def test_url_is_downloaded_and_stored(self):
         item = self.in_curation()
         with patch(HTTP_GET, return_value=png_bytes()) as get:
