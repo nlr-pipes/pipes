@@ -287,6 +287,14 @@ LOGGING = {
         },
     },
     "loggers": {
+        # An unhandled exception in a view (HTTP 500) is logged here with its traceback.
+        # Django's default config sends it to the console only when DEBUG is on, so
+        # without this a deployed 500 leaves no trace beyond the server's access line.
+        "django.request": {
+            "handlers": ["console"],
+            "level": "ERROR",
+            "propagate": False,
+        },
         "pipes.accounts": {
             "handlers": ["console"],
             "level": "INFO",
