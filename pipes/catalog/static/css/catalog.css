@@ -1587,7 +1587,7 @@ input.manage-section-name:focus {
     display: flex;
     align-items: center;
     justify-content: flex-start; /* default icon sits at the left */
-    background: #f8f9fa;
+    background: #fff;
     border-bottom: 1px solid #e9ecef;
     flex-shrink: 0;
     overflow: hidden;
