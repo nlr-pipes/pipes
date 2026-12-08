@@ -40,8 +40,8 @@
 }
 
 .catalog-feature-tag-private {
-    background: #e2e6ea;
-    color: #3d4349;
+    background: #e9dcf5;
+    color: #4a2a6b;
 }
 
 .catalog-feature-tag-public {
@@ -304,18 +304,6 @@
     .catalog-workflow-connector {
         font-size: 1.1rem;
     }
-}
-
-/* Public badge */
-.catalog-public-badge {
-    font-size: 0.7rem;
-    padding: 0.15rem 0.45rem;
-    border-radius: 4px;
-    background: #d1e7dd;
-    color: #0a3622;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
 
 /* Add Catalog Entry option cards */
@@ -871,7 +859,7 @@ hr.divider {
 .catalog-panel-list {
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: 2.25rem;
 }
 
 .catalog-list-panel {
@@ -896,39 +884,47 @@ a.catalog-list-panel:hover {
     background: #f9fafb;
 }
 
-.catalog-list-panel-icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 8px;
-    background: #eaf4fb;
-    color: #0079C2;
+/* Catalog logo in a list panel: a fixed-height, auto-width tile (the same shape as the Browse
+   page's header), or a light-blue icon tile when the catalog has no logo. */
+.catalog-list-panel-logo {
+    flex: 0 0 auto;
+    height: 88px;
+    max-width: 16rem;
+    padding: 6px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.1rem;
-    flex-shrink: 0;
+    background: #fff;
+    border: 1px solid #dee2e6;
+    overflow: hidden;
 }
-
-.catalog-list-panel.is-public .catalog-list-panel-icon {
-    background: #d1e7dd;
-    color: #0a3622;
+.catalog-list-panel-logo .catalog-logo-img {
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
 }
-
-/* A catalog logo on the list page sits directly on the panel: no tile, background or border. */
-.catalog-list-panel .catalog-list-panel-icon:has(.catalog-logo-img) {
-    --logo-tile: 88px;
-    background: transparent;
-    border: 0;
-    padding: 0;
-    border-radius: 0;
-    overflow: visible;
+.catalog-list-panel-logo-icon {
+    width: 88px;
+    background: #e8f2fa;
+    border-color: #b9d6ec;
+    color: #0079C2;
+    font-size: 2rem;
+}
+.catalog-list-panel-text { min-width: 0; }
+.catalog-list-panel-count {
+    margin-top: 0.25rem;
+    font-size: 0.9rem;
+    color: #6c757d;
 }
 
 .catalog-list-panel-name {
-    font-size: 1.15rem;
-    font-weight: 700;
+    font-size: 1.6rem;
+    font-weight: 600;
+    line-height: 1.2;
     color: #212529;
     text-decoration: none;
+    overflow-wrap: anywhere;
 }
 
 .catalog-list-panel-name:hover {
@@ -953,6 +949,8 @@ a.catalog-list-panel-top:focus-visible .catalog-list-panel-name {
     text-decoration: underline;
 }
 
+/* The one Public / Private badge (partials/catalog-visibility-badge.html): green globe for
+   Public, purple lock for Private, the same on every page. */
 .catalog-visibility-pill {
     display: inline-flex;
     align-items: center;
@@ -963,6 +961,7 @@ a.catalog-list-panel-top:focus-visible .catalog-list-panel-name {
     padding: 0.25rem 0.7rem;
     border-radius: 999px;
     white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .catalog-visibility-pill.public {
@@ -971,8 +970,8 @@ a.catalog-list-panel-top:focus-visible .catalog-list-panel-name {
 }
 
 .catalog-visibility-pill.private {
-    background: #e2e6ea;
-    color: #3d4349;
+    background: #e9dcf5;
+    color: #4a2a6b;
 }
 
 .catalog-list-panel-desc {
@@ -1370,17 +1369,6 @@ input.manage-section-name:focus {
 .manage-ghost-btn.is-danger:focus-visible { color: #dc3545; }
 
 /* Catalog visibility status pill (Catalog Info row and the visibility modal) */
-.catalog-visibility-status {
-    display: inline-flex;
-    align-items: center;
-    font-size: 0.8rem;
-    font-weight: 600;
-    padding: 0.25rem 0.7rem;
-    border-radius: 999px;
-    white-space: nowrap;
-}
-.catalog-visibility-status.is-public { background: #f3e8fb; color: #6c3483; border: 1px solid #d7b8ea; }
-.catalog-visibility-status.is-private { background: #e9ecef; color: #343a40; border: 1px solid #ced4da; }
 .catalog-visibility-change { display: flex; align-items: flex-end; gap: 1rem; margin-bottom: 1rem; }
 
 /* Collapsible access bar (partials/manage-access-bar.html) */
@@ -1456,7 +1444,6 @@ input.manage-section-name:focus {
     object-fit: contain;
 }
 .catalog-card-avatar:has(.catalog-logo-img),
-.catalog-list-panel-icon:has(.catalog-logo-img),
 .catalog-entry-avatar:has(.catalog-logo-img) {
     width: auto;
     height: var(--logo-tile, 56px);
@@ -1544,13 +1531,11 @@ input.manage-section-name:focus {
 }
 .catalog-card-move-label {
     margin: 0;
-    font-size: 0.72rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font-size: 0.95rem;
     color: #6c757d;
-    white-space: nowrap;
+    line-height: 1;
 }
+.catalog-card-move-btn { flex: 0 0 auto; font-size: 0.8rem; padding: 0.2rem 0.9rem; }
 .catalog-card-move-row .form-select { flex: 1 1 auto; min-width: 0; font-size: 0.8rem; }
 
 /* Sortable list headers (Models / Datasets lists). */
@@ -1600,3 +1585,114 @@ input.manage-section-name:focus {
     background: transparent;
 }
 .catalog-card-logo-header:has(.catalog-logo-img) { justify-content: center; }
+
+/* Browse group header: a banner with the logo in a fixed-height, auto-width tile on the left and the group
+   name, large, beside it with an item count underneath. */
+.catalog-browse-group-banner {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+    background: #f4f8fb;
+    border: 1px solid #dbe7f1;
+    border-left: 4px solid #0079C2;
+}
+.catalog-browse-group-logo {
+    flex: 0 0 auto;
+    height: 88px;
+    width: auto;
+    max-width: 16rem; /* a very wide logo scales down instead of crowding the name */
+    padding: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+    border: 1px solid #dee2e6;
+    overflow: hidden;
+}
+.catalog-browse-group-logo .catalog-logo-img {
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+}
+.catalog-browse-group-text { min-width: 0; }
+.catalog-browse-group-name {
+    font-size: 1.6rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: #212529;
+    overflow-wrap: anywhere;
+}
+.catalog-browse-group-count {
+    margin-top: 0.25rem;
+    font-size: 0.9rem;
+    color: #6c757d;
+}
+
+/* Browse "Ungrouped Items" banner: the group banner in neutral grey with a dashed edge and a folder
+   icon in place of a logo, so it reads as "not in a group". */
+.catalog-browse-ungrouped-banner {
+    background: #f8f9fa;
+    border: 1px dashed #adb5bd;
+    border-left: 4px solid #adb5bd;
+}
+.catalog-browse-ungrouped-icon {
+    width: 88px;
+    background: transparent;
+    border: 1px dashed #ced4da;
+    color: #868e96;
+    font-size: 2rem;
+}
+.catalog-browse-ungrouped-banner .catalog-browse-group-name { color: #495057; }
+
+/* A group without a logo shows a default icon tile, the same size as the logo tile and the
+   ungrouped tile, so every banner has the same height. */
+.catalog-browse-group-icon {
+    width: 88px;
+    background: #e8f2fa;
+    border-color: #b9d6ec;
+    color: #0079C2;
+    font-size: 2rem;
+}
+
+/* Browse page header: the catalog logo in a fixed-height, auto-width tile (the same shape as a group
+   banner's), then the name, large, with its badge and the item total underneath. */
+.catalog-browse-head {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+}
+.catalog-browse-head-logo {
+    flex: 0 0 auto;
+    height: 104px;
+    max-width: 18rem;
+    padding: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+    border: 1px solid #dee2e6;
+    overflow: hidden;
+}
+.catalog-browse-head-logo .catalog-logo-img {
+    height: 100%;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+}
+.catalog-browse-head-icon {
+    width: 104px;
+    background: #e8f2fa;
+    border-color: #b9d6ec;
+    color: #0079C2;
+    font-size: 2.25rem;
+}
+.catalog-browse-head-text { min-width: 0; }
+.catalog-browse-head-name {
+    font-size: 1.9rem;
+    font-weight: 600;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}

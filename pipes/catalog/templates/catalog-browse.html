@@ -38,16 +38,19 @@
   {# Page header #}
   <div class="mb-4">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-      <div class="d-flex align-items-center gap-3" style="min-width:0;flex:1 1 auto;">
-        <div class="catalog-card-avatar catalog-page-logo flex-shrink-0">
+      <div class="catalog-browse-head" style="min-width:0;flex:1 1 auto;">
+        <div class="catalog-browse-head-logo{% if not catalog.logo %} catalog-browse-head-icon{% endif %}">
           {% logo_or_icon catalog.logo "fa-layer-group" catalog.name %}
         </div>
-        <h4 class="mb-0 fw-semibold text-truncate">{{ catalog.name }}</h4>
-        {% if catalog.is_public %}
-          <span class="catalog-public-badge flex-shrink-0">Public</span>
-        {% else %}
-          <span class="badge bg-secondary flex-shrink-0" style="font-size:0.7rem;">Private</span>
-        {% endif %}
+        <div class="catalog-browse-head-text">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <h3 class="catalog-browse-head-name mb-0">{{ catalog.name }}</h3>
+{% include "partials/catalog-visibility-badge.html" with public=catalog.is_public %}
+          </div>
+          <div class="catalog-browse-group-count">
+            {% if shown_items != total_items %}{{ shown_items }} of {{ total_items }} item{{ total_items|pluralize }} shown{% else %}{{ total_items }} item{{ total_items|pluralize }}{% endif %}
+          </div>
+        </div>
       </div>
       <div class="d-flex align-items-center gap-2 flex-wrap catalog-toolbar" style="flex:0 0 auto;">
       {% if has_items or q or has_active_filters %}
@@ -191,11 +194,15 @@
 
   {% for gd in groups_with_items %}
   {% if gd.items %}
-  <div class="mb-5 ps-3" style="border-left:3px solid #0079C2;">
-    <h6 class="fw-semibold mb-3 d-flex {% if gd.group.logo %}align-items-end{% else %}align-items-center{% endif %} gap-2" style="font-size:0.95rem;">
-      {% if gd.group.logo %}<span class="catalog-card-avatar catalog-group-logo">{% logo_or_icon gd.group.logo "" gd.group.name %}</span>{% endif %}
-      <span{% if gd.group.logo %} class="pb-1"{% endif %}>{{ gd.group.name }}</span>
-    </h6>
+  <div class="mb-5">
+    <div class="catalog-browse-group-banner">
+      {% if gd.group.logo %}<div class="catalog-browse-group-logo catalog-group-logo">{% logo_or_icon gd.group.logo "" gd.group.name %}</div>
+      {% else %}<div class="catalog-browse-group-logo catalog-browse-group-icon" aria-hidden="true"><i class="fa-solid fa-layer-group"></i></div>{% endif %}
+      <div class="catalog-browse-group-text">
+        <h5 class="catalog-browse-group-name mb-0">{{ gd.group.name }}</h5>
+        <div class="catalog-browse-group-count">{{ gd.items|length }} item{{ gd.items|length|pluralize }}</div>
+      </div>
+    </div>
 
     {% if view_mode == 'list' %}
     {% include "partials/browse-list-table.html" with items=gd.items %}
@@ -248,8 +255,14 @@
   {% endfor %}
 
   {% if ungrouped_items %}
-  <div class="mb-5 ps-3" style="border-left:3px solid #dee2e6;">
-    <h6 class="fw-semibold mb-3 text-muted" style="font-size:0.95rem;">Other Items</h6>
+  <div class="mb-5">
+    <div class="catalog-browse-group-banner catalog-browse-ungrouped-banner">
+      <div class="catalog-browse-group-logo catalog-browse-ungrouped-icon" aria-hidden="true"><i class="fa-regular fa-folder-open"></i></div>
+      <div class="catalog-browse-group-text">
+        <h5 class="catalog-browse-group-name mb-0">Ungrouped Items</h5>
+        <div class="catalog-browse-group-count">{{ ungrouped_items|length }} item{{ ungrouped_items|length|pluralize }} not in a group</div>
+      </div>
+    </div>
 
     {% if view_mode == 'list' %}
     {% include "partials/browse-list-table.html" with items=ungrouped_items %}

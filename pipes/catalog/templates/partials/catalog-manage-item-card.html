@@ -81,18 +81,18 @@
   {% endif %}
   {% if not item.archived %}
   {% if is_admin or can_curate_section %}
-  {# A footer row under the card body, split by a rule (the form cannot sit inside the card's link). Archived items are excluded: lifecycle.set_group refuses them (every mutator but restore does). #}
+  {# A footer row under the card body, split by a rule (the form cannot sit inside the card's link). The move happens only when Move is clicked, never on change. Archived items are excluded: lifecycle.set_group refuses them (every mutator but restore does). #}
   <form method="post" action="{% url 'catalog_item_move_group' item.catalog_id item.pk %}" class="catalog-card-move-row">
     {% csrf_token %}
-    <label class="catalog-card-move-label" for="move-group-{{ item.pk }}"><i class="fa-solid fa-folder-open fa-sm me-1" aria-hidden="true"></i>Group</label>
+    <label class="catalog-card-move-label" for="move-group-{{ item.pk }}" title="Move to group"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span class="visually-hidden">Move to group</span></label>
     <select name="group_id" id="move-group-{{ item.pk }}" class="form-select form-select-sm"
-            onchange="this.form.submit()" title="Move to group"
             aria-label="Move {{ item.entity.name }} to a different group">
       <option value=""{% if not item.group_id %} selected{% endif %}>Ungrouped</option>
       {% for g in move_groups %}
       <option value="{{ g.pk }}"{% if item.group_id == g.pk %} selected{% endif %}>{{ g.name }}</option>
       {% endfor %}
     </select>
+    <button type="submit" class="btn btn-sm btn-outline-primary catalog-card-move-btn">Move</button>
   </form>
   {% endif %}
   {% endif %}

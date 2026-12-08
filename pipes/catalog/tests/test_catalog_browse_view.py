@@ -56,6 +56,21 @@ class CatalogBrowseViewTests(BrowseBase):
             self.assertIn(key, resp.context)
         self.assertTrue(resp.context['right_sidebar_hidden'])
 
+    def test_header_shows_the_item_total_under_the_catalog_name(self):
+        self.client.force_login(self.owner)
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.context['total_items'], 2)
+        self.assertEqual(resp.context['shown_items'], 2)
+        html = resp.content.decode()
+        self.assertIn('catalog-browse-head-name', html)
+        self.assertIn('>\n            2 items\n          <', html)
+
+    def test_header_says_how_many_items_a_search_shows(self):
+        self.client.force_login(self.owner)
+        resp = self.client.get(self.url, {'q': 'ModelA'})
+        self.assertEqual((resp.context['shown_items'], resp.context['total_items']), (1, 2))
+        self.assertIn('1 of 2 items shown', resp.content.decode())
+
     def test_sections_group_items_by_group_id(self):
         self.client.force_login(self.owner)
         gw, ungrouped = self.sections(self.client.get(self.url))

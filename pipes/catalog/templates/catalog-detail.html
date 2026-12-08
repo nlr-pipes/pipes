@@ -30,19 +30,22 @@
 
   {# Header #}
   <div class="d-flex align-items-start gap-3 mb-4 flex-wrap flex-md-nowrap">
-    <div class="catalog-card-avatar catalog-page-logo flex-shrink-0">
-      {% logo_or_icon catalog.logo "fa-layer-group" catalog.name %}
-    </div>
-    <div class="flex-grow-1" style="min-width:0;">
-      <div class="d-flex align-items-center gap-2 mb-1">
-        <h4 class="mb-0 fw-semibold">{{ catalog.name }}</h4>
-        <span class="catalog-visibility-status {% if catalog.is_public %}is-public{% else %}is-private{% endif %}">
-          <i class="fa-solid {% if catalog.is_public %}fa-globe{% else %}fa-lock{% endif %} fa-sm me-1" aria-hidden="true"></i>{% if catalog.is_public %}Public{% else %}Private{% endif %}
-        </span>
+    <div class="catalog-browse-head flex-grow-1" style="min-width:0;">
+      <div class="catalog-browse-head-logo{% if not catalog.logo %} catalog-browse-head-icon{% endif %}">
+        {% logo_or_icon catalog.logo "fa-layer-group" catalog.name %}
       </div>
-      {% if catalog.description %}
-        <p class="text-muted small mb-0 catalog-manage-description" title="{{ catalog.description }}">{{ catalog.description }}</p>
-      {% endif %}
+      <div class="catalog-browse-head-text">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h3 class="catalog-browse-head-name mb-0">{{ catalog.name }}</h3>
+          {% include "partials/catalog-visibility-badge.html" with public=catalog.is_public %}
+        </div>
+        <div class="catalog-browse-group-count">
+          {{ total_items }} item{{ total_items|pluralize }}{% if archived_total %} &middot; {{ archived_total }} archived{% endif %}
+        </div>
+        {% if catalog.description %}
+          <p class="text-muted small mb-0 mt-1 catalog-manage-description" title="{{ catalog.description }}">{{ catalog.description }}</p>
+        {% endif %}
+      </div>
     </div>
     <div class="d-flex align-items-start gap-2 flex-shrink-0 catalog-toolbar">
       <a href="{% url 'catalog_browse' catalog.pk %}" class="btn catalog-btn-primary">
@@ -124,9 +127,7 @@
           <td class="text-muted">Visibility</td>
           <td>
             <div class="d-flex align-items-center gap-2 flex-wrap">
-              <span class="catalog-visibility-status {% if catalog.is_public %}is-public{% else %}is-private{% endif %}">
-                <i class="fa-solid {% if catalog.is_public %}fa-globe{% else %}fa-lock{% endif %} fa-sm me-1" aria-hidden="true"></i>{% if catalog.is_public %}Public{% else %}Private{% endif %}
-              </span>
+              {% include "partials/catalog-visibility-badge.html" with public=catalog.is_public %}
               <span class="small text-muted">{% if catalog.is_public %}Anyone, including visitors who are not logged in, can see its approved-for-public items.{% else %}Only people in its access groups can see it.{% endif %}</span>
               {% if is_admin %}
               <button type="button" class="btn btn-sm manage-ghost-btn ms-auto"
@@ -394,16 +395,12 @@
           <div class="catalog-visibility-change">
             <div class="catalog-visibility-change-step">
               <span class="small text-muted d-block mb-1">Now</span>
-              <span class="catalog-visibility-status {% if catalog.is_public %}is-public{% else %}is-private{% endif %}">
-                <i class="fa-solid {% if catalog.is_public %}fa-globe{% else %}fa-lock{% endif %} fa-sm me-1" aria-hidden="true"></i>{% if catalog.is_public %}Public{% else %}Private{% endif %}
-              </span>
+              {% include "partials/catalog-visibility-badge.html" with public=catalog.is_public %}
             </div>
             <i class="fa-solid fa-arrow-right text-muted" aria-hidden="true"></i>
             <div class="catalog-visibility-change-step">
               <span class="small text-muted d-block mb-1">After</span>
-              <span class="catalog-visibility-status {% if catalog.is_public %}is-private{% else %}is-public{% endif %}">
-                <i class="fa-solid {% if catalog.is_public %}fa-lock{% else %}fa-globe{% endif %} fa-sm me-1" aria-hidden="true"></i>{% if catalog.is_public %}Private{% else %}Public{% endif %}
-              </span>
+              {% if catalog.is_public %}{% include "partials/catalog-visibility-badge.html" with public=False %}{% else %}{% include "partials/catalog-visibility-badge.html" with public=True %}{% endif %}
             </div>
           </div>
           {% if catalog.is_public %}

@@ -1,0 +1,5 @@
+{% comment %}
+  The one Public / Private badge for a catalog (green globe / purple lock), used on every page
+  that shows a catalog's visibility. Context: `public` (bool).
+{% endcomment %}
+<span class="catalog-visibility-pill {% if public %}public{% else %}private{% endif %}"><i class="fa-solid {% if public %}fa-globe{% else %}fa-lock{% endif %}" aria-hidden="true"></i>{% if public %}Public{% else %}Private{% endif %}</span>
