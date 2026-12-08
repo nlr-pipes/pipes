@@ -1,0 +1,15 @@
+{% comment %}
+  Direct logo edit on the item page (ADR 0040 §5): the same preview + Image URL / Upload file
+  field as the catalog's, shown to a Curator or Admin at any status, above Team, Authors &
+  Contacts. Posts to catalog_item_logo, outside the curation form.
+{% endcomment %}
+{% if can_edit_logo %}
+<div class="catalog-ledger mb-4" id="item-logo-edit">
+  <div class="catalog-ledger-head">Logo</div>
+  <div class="p-3">
+    {% include "partials/manage-logo-fields.html" with logo=edit_logo label="Item logo" form_id="item-logo-form" only %}
+    {% url 'catalog_item_logo' item.pk as logo_post_url %}
+    {% include "partials/manage-logo-form.html" with target="item" form_id="item-logo-form" logo_action=logo_post_url csrf_token=csrf_token only %}
+  </div>
+</div>
+{% endif %}

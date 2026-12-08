@@ -1,7 +1,7 @@
 # ADR 0026 — Catalog Config/Inventory Merge
 
 **Date:** 2026-11-05
-**Updated:** 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23
+**Updated:** 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23, 2026-12-04
 **Status:** Accepted
 
 ---
@@ -53,6 +53,16 @@ page "Dataset Configs" / "Dataset Ingested".
   "Catalogs & Curation Status" column. The name links to the master page, or straight to the
   catalog copy when the viewer is not bound to the entity and exactly one copy is visible
   (ADR 0029 §9).
+  The rows are sorted by a column and split into pages on the server (no JavaScript library):
+  the default order is newest first (`Created`, descending), and the query parameters `sort`
+  (`name`, `type` — the Type/Format column —, `version` (datasets), `public`, `created`) and
+  `dir` (`asc`/`desc`) choose another; an unknown value falls back to the default. Ties break
+  on name. Clicking a column header (`partials/list-sort-th.html`) sorts by it, and a second
+  click flips the direction. `helpers/list_entries.py` holds `parse_sort`, `sort_entries`,
+  `sort_links` and `paginate`: 25 rows per page (`PAGE_SIZE`), `page` clamped to a valid
+  number, and the pagination links (`partials/list-pagination.html`) carry the search, filter,
+  view and sort parameters. The heading count and the filter pills use the whole list, and a
+  "Showing x–y of n" line sits above the table. Both the list and the grid view page the same way.
 
 ### 2. Model/dataset name extraction: parse failure vs. empty draft
 

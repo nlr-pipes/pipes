@@ -5,6 +5,7 @@
 catalog_schema = "default_catalog_model"
 schema_version = "1.0"
 name = "reeds"
+logo_url = "https://example.com/logo.png"
 display_name = "ReEDS Capacity Expansion Model"
 type = "Capacity Expansion"
 description = "Regional Energy Deployment System (ReEDS) is a long-term capacity expansion model for the deployment of electric power technologies across the contiguous United States. It determines the least-cost mix of generation, storage, and transmission capacity to meet electricity demand under policy and resource constraints."

@@ -23,3 +23,8 @@ langchain-openai==1.4.1
 channels==4.3.2
 websockets==15.0.1
 uvicorn==0.51.0
+Pillow==11.3.0
+defusedxml==0.7.1
+
+# Transitive (langchain -> langsmith); pinned so the build never falls back to compiling the sdist (no gcc in the builder image)
+zstandard==0.25.0

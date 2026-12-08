@@ -42,3 +42,9 @@ def status_badge_class(value):
 def history_lines(note):
     """Non-empty history lines, newest first."""
     return [ln for ln in reversed((note or '').splitlines()) if ln.strip()]
+
+
+@register.inclusion_tag('partials/logo-or-icon.html')
+def logo_or_icon(logo, icon_class, alt=''):
+    """A logo image when `logo` is set, else the default Font Awesome icon."""
+    return {'logo': logo or None, 'icon_class': icon_class, 'alt': alt}

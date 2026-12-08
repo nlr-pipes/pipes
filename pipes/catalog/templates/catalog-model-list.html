@@ -43,25 +43,26 @@
       <form method="get">
         {% if active_type %}<input type="hidden" name="type" value="{{ active_type }}">{% endif %}
         <input type="hidden" name="view" value="{{ view_mode }}">
+        <input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ direction }}">
         <div class="input-group input-group-sm" style="width:clamp(180px,30vw,400px);">
           <input type="text" name="q" class="form-control" placeholder="Search name, type, description, metadata…" value="{{ q }}">
           <button class="btn catalog-btn-secondary" type="submit" title="Search" aria-label="Search">
             <i class="fa-solid fa-magnifying-glass"></i>
           </button>
           {% if q %}
-            <a href="{% url 'mycatalog_model_list' %}?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}view={{ view_mode }}" class="btn catalog-btn-secondary">Clear</a>
+            <a href="{% url 'mycatalog_model_list' %}?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}view={{ view_mode }}&sort={{ sort }}&dir={{ direction }}" class="btn catalog-btn-secondary">Clear</a>
           {% endif %}
         </div>
       </form>
       {% endif %}
       <div class="d-flex align-items-center gap-2">
         <div class="btn-group" role="group" aria-label="View mode">
-          <a href="?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}view=list"
+          <a href="?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}sort={{ sort }}&dir={{ direction }}&view=list"
              class="btn catalog-btn-secondary{% if view_mode == 'list' %} active{% endif %}"
              title="List view">
             <i class="fa-solid fa-list"></i>
           </a>
-          <a href="?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}view=grid"
+          <a href="?{% if active_type %}type={{ active_type|urlencode }}&{% endif %}{% if q %}q={{ q|urlencode }}&{% endif %}sort={{ sort }}&dir={{ direction }}&view=grid"
              class="btn catalog-btn-secondary{% if view_mode == 'grid' %} active{% endif %}"
              title="Grid view">
             <i class="fa-solid fa-table-cells"></i>
@@ -78,12 +79,12 @@
     {% if all_types %}
     <div class="catalog-filter-bar mb-4">
       <span class="catalog-filter-bar-label">Filter by Type</span>
-      <a href="{% url 'mycatalog_model_list' %}?view={{ view_mode }}"
+      <a href="{% url 'mycatalog_model_list' %}?view={{ view_mode }}&sort={{ sort }}&dir={{ direction }}"
          class="catalog-filter-pill {% if not active_type %}active{% endif %}">
         All
       </a>
       {% for type_val in all_types %}
-        <a href="{% url 'mycatalog_model_list' %}?type={{ type_val|urlencode }}&view={{ view_mode }}"
+        <a href="{% url 'mycatalog_model_list' %}?type={{ type_val|urlencode }}&view={{ view_mode }}&sort={{ sort }}&dir={{ direction }}"
            class="catalog-filter-pill {% if active_type == type_val %}active{% endif %}">
           {{ type_val }}
         </a>
@@ -142,17 +143,19 @@
 
     {% if entries %}
 
+      <p class="text-muted small mb-2">Showing {{ page.first }}&ndash;{{ page.last }} of {{ page.total }}</p>
+
       {% if view_mode == 'list' %}
       {# List view #}
       <div class="table-responsive">
         <table class="table k-table">
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Type</th>
-              <th>Public</th>
+              {% include "partials/list-sort-th.html" with link=sort_links.name label="Name" %}
+              {% include "partials/list-sort-th.html" with link=sort_links.type label="Type" %}
+              {% include "partials/list-sort-th.html" with link=sort_links.public label="Public" %}
               <th>Catalogs &amp; Curation Status</th>
-              <th>Created</th>
+              {% include "partials/list-sort-th.html" with link=sort_links.created label="Created" %}
             </tr>
           </thead>
           <tbody>
@@ -217,7 +220,7 @@
           <div class="catalog-model-card">
           {% endif %}
             <div class="catalog-card-avatar">
-              <i class="fa-solid fa-cube"></i>
+              {% logo_or_icon entry.logo "fa-cube" entry.display_name %}
             </div>
             <div>
               <div class="catalog-card-name">
@@ -245,6 +248,8 @@
         {% endfor %}
       </div>
       {% endif %}
+
+      {% include "partials/list-pagination.html" %}
 
     {% else %}
       <div class="catalog-empty-state">

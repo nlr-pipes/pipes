@@ -8,6 +8,7 @@ from django.views import View
 
 from pipes.catalog.helpers import lifecycle
 from pipes.catalog.helpers.lifecycle import TransitionError
+from pipes.catalog.helpers.logo import prepare_master_logo
 from pipes.catalog.helpers.visibility import is_catalog_admin, user_can_see_master
 from pipes.catalog.models import Catalog
 from pipes.domain.models import Entity
@@ -45,10 +46,13 @@ class CatalogItemAddView(LoginRequiredMixin, View):
         if not all(user_can_see_master(request.user, e) for e in entities.values()):
             raise Http404
 
+        # Download every master's logo before the transaction (ADR 0040 §4).
+        logos = {pk_: prepare_master_logo(entities[pk_]) for pk_ in ids}
         try:
             with transaction.atomic():
                 for pk_ in ids:
-                    item = lifecycle.add_to_catalog(catalog, entities[pk_], request.user)
+                    item = lifecycle.add_to_catalog(
+                        catalog, entities[pk_], request.user, logo=logos[pk_])
                     if group is not None:
                         item.group = group
                         item.save(update_fields=['group'])
@@ -58,4 +62,7 @@ class CatalogItemAddView(LoginRequiredMixin, View):
             count = len(ids)
             messages.success(
                 request, f'Added {count} item{"s" if count != 1 else ""} to {catalog.name}.')
+            for pk_ in ids:
+                if logos[pk_].error:
+                    messages.warning(request, f'Logo could not be loaded: {logos[pk_].error}')
         return redirect('catalog_detail', pk=catalog.pk)

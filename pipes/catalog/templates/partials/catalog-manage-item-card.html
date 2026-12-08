@@ -20,7 +20,7 @@
   <a href="{{ item.detail_url }}" class="catalog-model-card"
      {% if meta.description %}title="{{ meta.description|to_display_text }}"{% endif %}>
     <div class="catalog-card-avatar">
-      <i class="fa-solid {% if item.entity.kind == 'catalog_model' %}fa-cube{% else %}fa-database{% endif %}"></i>
+      {% if item.entity.kind == 'catalog_model' %}{% logo_or_icon item.live_logo "fa-cube" item.card_name %}{% else %}{% logo_or_icon item.live_logo "fa-database" item.card_name %}{% endif %}
     </div>
     <div>
       <div class="catalog-card-name">{{ item.card_name }}</div>
@@ -81,17 +81,18 @@
   {% endif %}
   {% if not item.archived %}
   {% if is_admin or can_curate_section %}
-  {# Bottom-right, not top-right: the Remove/Restore control already sits there (show_remove can also be true). Archived items are excluded: lifecycle.set_group refuses them (every mutator but restore does). #}
-  <form method="post" action="{% url 'catalog_item_move_group' item.catalog_id item.pk %}" class="card-overlay-control-bottom">
+  {# A footer row under the card body, split by a rule (the form cannot sit inside the card's link). The move happens only when Move is clicked, never on change. Archived items are excluded: lifecycle.set_group refuses them (every mutator but restore does). #}
+  <form method="post" action="{% url 'catalog_item_move_group' item.catalog_id item.pk %}" class="catalog-card-move-row">
     {% csrf_token %}
-    <select name="group_id" class="form-select form-select-sm py-0" style="font-size:0.72rem;width:auto;"
-            onchange="this.form.submit()" title="Move to group"
+    <label class="catalog-card-move-label" for="move-group-{{ item.pk }}" title="Move to group"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span class="visually-hidden">Move to group</span></label>
+    <select name="group_id" id="move-group-{{ item.pk }}" class="form-select form-select-sm"
             aria-label="Move {{ item.entity.name }} to a different group">
       <option value=""{% if not item.group_id %} selected{% endif %}>Ungrouped</option>
       {% for g in move_groups %}
       <option value="{{ g.pk }}"{% if item.group_id == g.pk %} selected{% endif %}>{{ g.name }}</option>
       {% endfor %}
     </select>
+    <button type="submit" class="btn btn-sm btn-outline-primary catalog-card-move-btn">Move</button>
   </form>
   {% endif %}
   {% endif %}

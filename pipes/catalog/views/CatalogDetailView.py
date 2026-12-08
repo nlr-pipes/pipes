@@ -263,7 +263,9 @@ class CatalogDetailView(LoginRequiredMixin, View):
             for i in archived_rows
             if _section_key(i) in section_keys
         ]
-        overview = _overview([i for _, items in sections for i in items], archived)
+        section_rows = [i for _, items in sections for i in items]
+        overview = _overview(section_rows, archived)
+        total_items = len(section_rows)
 
         section_filter = request.GET.get('section')
         if section_filter != 'all' and section_filter not in section_keys:
@@ -327,6 +329,8 @@ class CatalogDetailView(LoginRequiredMixin, View):
             'archived': archived_shown,
             'can_see_archived': can_see_archived,
             'overview': overview,
+            'total_items': total_items,
+            'archived_total': len(archived),
             'stage_tiles': stage_tiles,
             'master_changed_url': _query(stage='master_changed', section=section_filter),
             'status_filter': stage,

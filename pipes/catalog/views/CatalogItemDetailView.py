@@ -98,7 +98,23 @@ def build_item_context(user, item, kind, form_metadata=None):
             reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk})
             if user.is_authenticated and user_can_see_master(user, entity) else None),
     }
+    live_logo = item.live_logo
+    group_logo = item.group.logo if item.group_id and item.group.logo else None
+    ctx['logo'] = live_logo
+    ctx['group_logo'] = group_logo
+    ctx['shown_logo'] = live_logo or group_logo
+    # The logo is edited directly, at any status, by a Curator or Admin (ADR 0040 §5).
+    ctx['can_edit_logo'] = bool(can_curate and not item.archived)
+    ctx['edit_logo'] = item.logo or item.pending_logo or None
     if see_pending:
+        ctx['pending_logo'] = item.pending_logo or None
+        # The pending copy names a logo URL but no image was stored (download failed).
+        ctx['logo_load_failed'] = bool(
+            not item.pending_logo and pending is not None
+            and str(pending.get('logo_url') or '').strip())
+        ctx['can_reload_logo'] = bool(
+            can_curate and not item.archived and ctx['logo_load_failed']
+            and item.status == CatalogItemStatus.IN_CURATION)
         ctx['pending_sections'] = (
             build_metadata_sections(pending, schema_class) if pending is not None else None)
         changed = master_changed(item)

@@ -1,7 +1,7 @@
 # ADR 0029 — Per-Catalog Item Versioning and a Visible Curation Workflow
 
 **Date:** 2026-11-20
-**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7), 2026-12-01 (×2), 2026-12-02
+**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7), 2026-12-01 (×2), 2026-12-02, 2026-12-03, 2026-12-04
 **Status:** Accepted. This ADR supersedes the parts of ADRs 0012, 0016, 0019, 0020, 0023, 0024,
 0025, 0026 and 0028 listed in §14. Those ADRs describe the current system or point here.
 
@@ -73,6 +73,7 @@ field. `Entity.is_active=False` marks a retired master (§5).
 | `approved_public` | Bool | Applies to the live copy in this catalog only. |
 | `published_by` / `published_at` | FK User / DateTime, null | Stamped when `approved_public` turns True, cleared when it turns False. |
 | `version_name` | Char(100), blank | A curator-set name for this catalog's version of the item, e.g. "2026.1". Set through `lifecycle.set_version_name`, which records it in the history. |
+| `logo` / `pending_logo` | Image, null | The live and pending copies' stored logo images, kept in the `catalog_logos` storage (ADR 0040). `live_logo` returns `logo` only while a live copy exists. |
 | `archived` | Bool | §5. A flag, independent of `status`. |
 | `archived_by` / `archived_at` | FK User / DateTime, null | |
 | `created_by` / `created_at` | existing fields | Mean "added to this catalog by/at." |
@@ -148,6 +149,14 @@ it is, its pending changes are discarded (§3), or a catalog Admin removes the i
   Curation Required. ADR 0039 adds a second, self-service entry point to the same
   `add_to_catalog` call, gated on the master's own Editor+ access rather than catalog-Admin
   status.
+- **Logos** (ADR 0040) move with the metadata. Add to catalog and pull in take the master's logo
+  into `pending_logo` (its stored image when current, else a download of `logo_url`; the view reads
+  or downloads before the row lock; a failure leaves
+  `pending_logo` empty and is written to the history), a curation save re-downloads only when the
+  pending `logo_url` changed, curate moves `pending_logo` to `logo`, withdraw moves it back and
+  discard deletes it. `reload_logo` is a `CatalogItemActionView` action; setting or removing the
+  logo directly is `CatalogItemLogoView` (`catalog_item_logo`), at any status; the master's own logo
+  is set from the master page by `CatalogMasterLogoView` and changes no copy.
 - **Master edits** never change any catalog copy.
 - **"Master changed" notice** on the catalog item page and in the Manage page overview. It
   shows when the master's current fingerprint differs from the fingerprint of the copy under
@@ -283,6 +292,12 @@ X's name and the list of catalog copies they can see, each linking to that copy.
 Visibility is expressed as explicit live/pending/archived conditions on `CatalogItem`.
 
 ### 9. Pages and URLs
+
+**Logos** (ADR 0040): the item page header shows the item's logo, else its group's logo, else the
+default icon; listings show the item's logo else the default icon; the anonymous item header shows
+a logo only when present. Catalog and group logos appear in the list, Manage and Browse headers and
+are set on the Manage page through `catalog_logo` (`POST /catalogs/<pk>/logo/`, catalog Admin).
+Master pages show `logo_url` as text only.
 
 Every confirmation on the catalog pages is a centered Bootstrap modal
 (`modal-dialog-centered`): a question, a short list of consequences, Cancel and the action
@@ -458,10 +473,10 @@ review. The chips mark such an update with "Update pending".
 ### 11. REST API (ADR 0019)
 
 The same five read-only URLs. Each item in a response is one `CatalogItem` (a catalog copy):
-- New `catalog` field.
+- A `catalog` field.
 - `metadata` is always the live copy, or `null` for a status-only row.
 - `status` is `curation_required | in_curation | version_curated`.
-- New `approved_public` and `has_pending_update` fields.
+- `approved_public` and `has_pending_update` fields, and `logo` (the absolute URL of the hosted live logo, or `null`; `pending_logo` is never returned).
 - `note` (history, which includes curator names and comments) is returned only to a caller who
   passes `can_see_pending` for that item (§6); it is `null` for everyone else, including
   anonymous callers, plain bound Viewers and logged-in viewers of a public catalog.

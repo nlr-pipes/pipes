@@ -20,8 +20,9 @@ Static files (CSS, JavaScript) are **not** stored here. The reverse proxy serves
 ## Set up an S3 bucket
 
 1. Create a bucket, e.g. `example-pipes-media`, in the region closest to your app hosts.
-2. Keep **Block Public Access** on. PIPES serves files through time-limited signed URLs, so the
-   bucket never needs to be public.
+2. Keep **Block all public access** **on**, for the bucket and the account. The bucket never needs
+   public access: PIPES serves files through time-limited signed URLs, except catalog logos, which
+   the app itself reads from the bucket and serves at `/logos/<name>` (see below).
 3. Turn on **versioning**, so that deleted or overwritten files can be recovered.
 4. Optionally turn on default encryption (SSE-S3 or SSE-KMS) and lifecycle rules for old
    versions.
@@ -49,6 +50,15 @@ AWS):
   ]
 }
 ```
+
+### Catalog logos
+
+Catalog, group and item logo images are stored under the `catalog-logos/` prefix. The bucket stays
+private: PIPES reads each object with its own credentials and serves it at
+`/logos/<catalog-logos key>` (`pipes.common.views.LogoFileView`, no login, so anonymous visitors of a
+public catalog see logos). The address is permanent and unsigned, and every logo view passes through
+the app. The access policy above (`s3:GetObject` and `s3:PutObject` on the bucket) already covers it;
+there is no bucket policy to add and no extra environment variable.
 
 ---
 

@@ -1,0 +1,38 @@
+{% load catalog_tags %}
+{% comment %}
+  Logo controls for the catalog or one group (ADR 0040 §5). A preview tile and two
+  alternative sources in tabs: "Upload file" (default; a drop area that
+  submits as soon as a file is chosen or dropped) and "Image URL". Every control carries
+  form="{{ form_id }}" (see partials/manage-logo-form.html). Context: logo, label, form_id.
+  Wired by the `.manage-logo-field` script in catalog-detail.html.
+{% endcomment %}
+<div class="manage-logo-field d-flex align-items-start gap-3">
+  <div class="manage-logo-tile flex-shrink-0{% if logo %} has-logo{% endif %}">
+    {% if logo %}{% logo_or_icon logo "" label %}{% else %}<span class="small text-muted">No logo</span>{% endif %}
+  </div>
+  <div class="flex-grow-1" style="min-width:0; max-width:34rem;">
+    <div class="manage-logo-tabs d-flex align-items-end" role="tablist">
+      <button type="button" role="tab" class="manage-logo-tab active" data-logo-tab="file" aria-selected="true">Upload file</button>
+      <button type="button" role="tab" class="manage-logo-tab" data-logo-tab="url" aria-selected="false">Image URL</button>
+      {% if logo %}
+      <button type="submit" name="remove" value="1" class="btn btn-link btn-sm text-danger p-0 ms-auto mb-1"
+              form="{{ form_id }}" formnovalidate>Remove logo</button>
+      {% endif %}
+    </div>
+    <div class="manage-logo-panel pt-2" data-logo-panel="file">
+      <label class="manage-logo-drop" for="{{ form_id }}-file">
+        Drop an image here, or <span class="manage-logo-upload">choose a file</span>
+      </label>
+      <input type="file" id="{{ form_id }}-file" name="logo_file" accept="image/*,.svg"
+             class="visually-hidden manage-logo-file" aria-label="{{ label }} file" form="{{ form_id }}">
+    </div>
+    <div class="manage-logo-panel pt-2 d-none" data-logo-panel="url">
+      <div class="input-group input-group-sm">
+        <input type="url" name="logo_url" class="form-control" placeholder="https://example.com/logo.png"
+               aria-label="{{ label }} URL" form="{{ form_id }}" disabled>
+        <button type="submit" class="btn btn-primary" form="{{ form_id }}">Save</button>
+      </div>
+    </div>
+    <div class="form-text mt-1">SVG, PNG, JPEG, WebP or GIF, up to 2 MB.</div>
+  </div>
+</div>

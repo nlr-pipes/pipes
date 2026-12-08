@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     "pipes.catalog",
     "pipes.config",
     "pipes.comments",
+    "pipes.common",
     "pipes.docs",
     "pipes.diagram",
     "pipes.domain",
@@ -205,6 +206,9 @@ STORAGES = {
     "staticfiles": {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
     },
+    "catalog_logos": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
 }
 
 # Django sets a maximum of 1000 fields per form by default, but particularly complex page models
@@ -282,7 +286,21 @@ LOGGING = {
             "formatter": "django_dev",
         },
     },
+    # Anything logged at WARNING or above by any logger reaches the console, so an error
+    # from a library or a logger without its own entry below is never silent.
+    "root": {
+        "handlers": ["console"],
+        "level": "WARNING",
+    },
     "loggers": {
+        # An unhandled exception in a view (HTTP 500) is logged here with its traceback.
+        # Django's default config sends it to the console only when DEBUG is on, so
+        # without this a deployed 500 leaves no trace beyond the server's access line.
+        "django.request": {
+            "handlers": ["console"],
+            "level": "ERROR",
+            "propagate": False,
+        },
         "pipes.accounts": {
             "handlers": ["console"],
             "level": "INFO",

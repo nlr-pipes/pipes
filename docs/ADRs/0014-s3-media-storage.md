@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Created:** 2026-07-07
-**Updated:** 2026-07-07
+**Updated:** 2026-07-07, 2026-12-03, 2026-12-08
 
 ---
 
@@ -48,6 +48,14 @@ container runs with an appropriate IAM role.
 | Variable | Description |
 |----------|-------------|
 | `AWS_STORAGE_BUCKET_NAME` | S3 bucket name for media files |
+
+**Catalog logos (ADR 0040):** a second alias, `STORAGES["catalog_logos"]`, holds catalog, group and
+item logo images. Locally it is `FileSystemStorage`. In production it is
+`pipes.common.helpers.storage.AppServedS3Storage` (an `S3Boto3Storage`) with
+`location="catalog-logos"` and `file_overwrite=False`. Its `url()` returns the app address
+`/logos/<name>` (`logo_file`, `pipes.common.views.LogoFileView`), which reads the object with the
+app's credentials, so the URLs are unsigned and never expire (an uploaded item logo's URL is stored in
+metadata) while the whole bucket stays private. The logos need no environment variable of their own.
 
 **Package:** `django-storages[s3]` is already declared in `requirements/base.txt`.
 

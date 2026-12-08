@@ -42,9 +42,12 @@ def _logged_in_entries(user, kind):
         set(entity_ids) if user.is_superuser else bound_entity_ids(user, entity_ids)
     )
     live_by_entity = {}
+    logo_by_entity = {}
     for it in live_items(user, kind).filter(entity_id__in=entity_ids).select_related('catalog') \
             .order_by('catalog__name', 'pk'):
-        live_by_entity.setdefault(it.entity_id, it.live_metadata)
+        if it.entity_id not in live_by_entity:
+            live_by_entity[it.entity_id] = it.live_metadata
+            logo_by_entity[it.entity_id] = it.logo or None
 
     for entity in entities:
         chips = chips_by_entity.get(entity.pk, [])
@@ -60,13 +63,103 @@ def _logged_in_entries(user, kind):
         entity.meta = meta
         entity.display_name = meta.get('display_name') or meta.get('name') or entity.name
         entity.chips = chips
+        entity.logo = logo_by_entity.get(entity.pk)
         entity.approved_public = any(c['approved_public'] for c in chips)
     return entities
 
 
-def build_list_entries(user, kind, filter_key, active_filter, q):
+PAGE_SIZE = 25
+DEFAULT_SORT = ('created', 'desc')
+
+
+def _sort_keys(filter_key):
+    """Sortable columns: name, the page's filter column, version, public, created."""
+    def text(value):
+        return str(value or '').lower()
+    return {
+        'name': lambda e: text(e.display_name),
+        'type': lambda e: text(e.meta.get(filter_key)),
+        'version': lambda e: text(e.meta.get('version')),
+        'public': lambda e: bool(getattr(e, 'approved_public', False)),
+        'created': lambda e: e.created_at,
+    }
+
+
+def parse_sort(params):
+    """(sort, direction) from the query string; anything unknown falls back to newest first."""
+    sort = params.get('sort', '')
+    direction = params.get('dir', '')
+    if sort not in ('name', 'type', 'version', 'public', 'created') or direction not in ('asc', 'desc'):
+        return DEFAULT_SORT
+    return sort, direction
+
+
+def sort_entries(entries, filter_key, sort, direction):
+    """Sort by the chosen column; ties break on name so the order is stable."""
+    key = _sort_keys(filter_key)[sort]
+    by_name = sorted(entries, key=lambda e: (e.display_name or '').lower())
+    return sorted(by_name, key=key, reverse=(direction == 'desc'))
+
+
+def sort_links(params, sort, direction, keys):
+    """Per sortable column: the link that sorts by it (a second click flips the direction) and
+    the arrow state. `params` is the current query as a dict; the page number is dropped."""
+    from urllib.parse import urlencode
+    base = {k: v for k, v in params.items() if k not in ('sort', 'dir', 'page') and v}
+    links = {}
+    for key in keys:
+        is_current = key == sort
+        next_dir = ('asc' if direction == 'desc' else 'desc') if is_current else (
+            'desc' if key in ('created', 'public') else 'asc')
+        links[key] = {
+            'url': '?' + urlencode({**base, 'sort': key, 'dir': next_dir}),
+            'active': is_current,
+            'direction': direction if is_current else '',
+        }
+    return links
+
+
+def paginate(entries, params, page_param='page'):
+    """One page of `entries` plus the links the pagination partial renders.
+    A bad or out-of-range page number gives the nearest valid page."""
+    from urllib.parse import urlencode
+    total = len(entries)
+    pages = max(1, -(-total // PAGE_SIZE))
+    try:
+        number = int(params.get(page_param, 1))
+    except (TypeError, ValueError):
+        number = 1
+    number = min(max(number, 1), pages)
+    base = {k: v for k, v in params.items() if k != page_param and v}
+
+    def url(n):
+        return '?' + urlencode({**base, page_param: n})
+
+    shown = [n for n in range(1, pages + 1) if n in (1, pages) or abs(n - number) <= 2]
+    links, last = [], 0
+    for n in shown:
+        if n - last > 1:
+            links.append({'gap': True})
+        links.append({'number': n, 'url': url(n), 'current': n == number})
+        last = n
+    start = (number - 1) * PAGE_SIZE
+    return {
+        'items': entries[start:start + PAGE_SIZE],
+        'number': number,
+        'pages': pages,
+        'total': total,
+        'first': start + 1 if total else 0,
+        'last': min(start + PAGE_SIZE, total),
+        'links': links,
+        'prev_url': url(number - 1) if number > 1 else '',
+        'next_url': url(number + 1) if number < pages else '',
+    }
+
+
+def build_list_entries(user, kind, filter_key, active_filter, q, sort=None, direction=None):
     """Return (entries, all_filter_values, total_count). `filter_key` is the
-    metadata key behind the page's filter pills ('type' or 'data_format')."""
+    metadata key behind the page's filter pills ('type' or 'data_format').
+    Entries are sorted by `sort`/`direction` (default: newest first)."""
     entries = (
         _logged_in_entries(user, kind) if user.is_authenticated
         else _anonymous_entries(user, kind)
@@ -78,5 +171,6 @@ def build_list_entries(user, kind, filter_key, active_filter, q):
     if q:
         q_lower = q.lower()
         entries = [e for e in entries if q_lower in str(e.meta).lower()]
-    entries = sorted(entries, key=lambda e: (e.display_name or '').lower())
+    sort, direction = (sort, direction) if sort and direction else DEFAULT_SORT
+    entries = sort_entries(entries, filter_key, sort, direction)
     return entries, all_values, total_count

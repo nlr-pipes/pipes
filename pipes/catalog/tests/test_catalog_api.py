@@ -40,7 +40,7 @@ class SerializerTests(ApiBase):
         slim = CatalogItemSlimSerializer(item).data
         self.assertEqual(set(slim), {
             'id', 'catalog', 'kind', 'family', 'name', 'description', 'status',
-            'approved_public', 'has_pending_update', 'created_at'})
+            'approved_public', 'has_pending_update', 'created_at', 'logo'})
         self.assertEqual(slim['catalog'], {'id': self.catalog.pk, 'name': 'Cat A'})
         self.assertTrue(slim['has_pending_update'])
         full = CatalogItemFullSerializer(item).data
@@ -236,6 +236,68 @@ class ItemDetailApiTests(ApiBase):
         self.assertEqual(self.client.get(f'{ITEMS}{status_only.pk}/').status_code, 404)
 
 
+class LogoApiTests(ApiBase):
+    def _with_logo(self, item, name='catalogitem/1/live.png', pending=None):
+        item.logo.name = name
+        if pending:
+            item.pending_logo.name = pending
+        item.save()
+        return item
+
+    def test_item_logo_present_for_live_item(self):
+        item = self._with_logo(make_catalog_item(
+            self.catalog, make_master('A', owner=self.admin), status=CURATED, live=meta('A')))
+        self.client.force_authenticate(self.viewer)
+        logo = self.client.get(f'{ITEMS}{item.pk}/').json()['logo']
+        self.assertTrue(logo.startswith('http'))
+        self.assertTrue(logo.endswith('catalogitem/1/live.png'))
+
+    def test_item_logo_null_without_logo(self):
+        item = make_catalog_item(self.catalog, make_master('A', owner=self.admin),
+                                 status=CURATED, live=meta('A'))
+        self.client.force_authenticate(self.viewer)
+        self.assertIsNone(self.client.get(f'{ITEMS}{item.pk}/').json()['logo'])
+
+    def test_status_only_row_has_null_logo(self):
+        item = self._with_logo(make_catalog_item(
+            self.catalog, make_master('P', owner=self.admin), status=REQUIRED))
+        self.client.force_authenticate(self.viewer)
+        data = self.client.get(f'{ITEMS}{item.pk}/').json()
+        self.assertIsNone(data['metadata'])
+        self.assertIsNone(data['logo'])
+
+    def test_pending_logo_never_in_response(self):
+        item = self._with_logo(make_catalog_item(
+            self.catalog, make_master('A', owner=self.admin), status=CURATED,
+            live=meta('A'), pending=meta('A2')), pending='catalogitem/1/PENDINGFILE.png')
+        self.client.force_authenticate(self.admin)
+        for url in (f'{ITEMS}{item.pk}/', ITEMS, f'/api/catalogs/{self.catalog.pk}/items/'):
+            self.assertNotIn('PENDINGFILE', self.client.get(url).content.decode())
+
+    def test_catalog_list_and_detail_include_logo(self):
+        self.catalog.logo.name = 'catalog/1/c.png'
+        self.catalog.save()
+        self.client.force_authenticate(self.viewer)
+        listed = self.client.get('/api/catalogs/').json()
+        self.assertTrue(listed[0]['logo'].endswith('catalog/1/c.png'))
+        self.assertTrue(listed[0]['logo'].startswith('http'))
+        detail = self.client.get(f'/api/catalogs/{self.catalog.pk}/').json()
+        self.assertTrue(detail['logo'].endswith('catalog/1/c.png'))
+
+    def test_anonymous_item_detail_logo_for_approved_item(self):
+        item = self._with_logo(make_catalog_item(
+            self.catalog, make_master('A', owner=self.admin), status=CURATED,
+            live=meta('A'), approved_public=True))
+        resp = self.client.get(f'{ITEMS}{item.pk}/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.json()['logo'].endswith('catalogitem/1/live.png'))
+
+    def test_serializer_without_request_gives_storage_url(self):
+        item = self._with_logo(make_catalog_item(
+            self.catalog, make_master('A', owner=self.admin), status=CURATED, live=meta('A')))
+        self.assertTrue(CatalogItemSlimSerializer(item).data['logo'].endswith('live.png'))
+
+
 class AccessTierTests(ApiBase):
     def setUp(self):
         super().setUp()
@@ -263,7 +325,7 @@ class AccessTierTests(ApiBase):
         self.client.force_authenticate(bound)
         self.assertIn('Priv', names())
         row = self.client.get('/api/catalogs/').json()[0]
-        self.assertEqual(set(row), {'id', 'name', 'description', 'is_public', 'created_at'})
+        self.assertEqual(set(row), {'id', 'name', 'description', 'is_public', 'created_at', 'logo'})
 
     def test_anonymous_item_detail(self):
         self.assertEqual(self.client.get(f'{ITEMS}{self.approved.pk}/').status_code, 200)

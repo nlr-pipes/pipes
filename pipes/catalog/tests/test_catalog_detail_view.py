@@ -199,6 +199,14 @@ class OverviewTests(ManageBase):
             pending=master.current_version.metadata)
         self.archived = self.item('archived-item', status=S.VERSION_CURATED, archived=True)
 
+    def test_header_total_counts_the_viewers_items_and_archived_separately(self):
+        ctx = self.get(self.admin).context
+        self.assertEqual((ctx['total_items'], ctx['archived_total']), (5, 1))
+        html = self.get(self.admin).content.decode()
+        self.assertIn('catalog-browse-head-name', html)
+        self.assertIn('5 items', html)
+        self.assertIn('1 archived', html)
+
     def test_overview_counts_match_viewer_visibility(self):
         self.assertEqual(self.get(self.admin).context['overview'], {
             'curation_required': 1, 'in_curation': 2, 'version_curated': 3,

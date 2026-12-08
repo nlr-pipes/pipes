@@ -1,0 +1,27 @@
+{% comment %}
+  Page links for the Models / Datasets lists (helpers/list_entries.py:paginate). Context: `page`.
+  Shown only when there is more than one page; the range text is always shown above the list.
+{% endcomment %}
+{% if page.pages > 1 %}
+<nav aria-label="Pagination" class="d-flex justify-content-center mt-3 pb-3">
+  <ul class="pagination list-pagination mb-0">
+    <li class="page-item{% if not page.prev_url %} disabled{% endif %}">
+      {% if page.prev_url %}<a class="page-link" href="{{ page.prev_url }}" aria-label="Previous page"><i class="fa-solid fa-chevron-left"></i></a>
+      {% else %}<span class="page-link"><i class="fa-solid fa-chevron-left"></i></span>{% endif %}
+    </li>
+    {% for link in page.links %}
+      {% if link.gap %}
+      <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+      {% elif link.current %}
+      <li class="page-item active" aria-current="page"><span class="page-link">{{ link.number }}</span></li>
+      {% else %}
+      <li class="page-item"><a class="page-link" href="{{ link.url }}">{{ link.number }}</a></li>
+      {% endif %}
+    {% endfor %}
+    <li class="page-item{% if not page.next_url %} disabled{% endif %}">
+      {% if page.next_url %}<a class="page-link" href="{{ page.next_url }}" aria-label="Next page"><i class="fa-solid fa-chevron-right"></i></a>
+      {% else %}<span class="page-link"><i class="fa-solid fa-chevron-right"></i></span>{% endif %}
+    </li>
+  </ul>
+</nav>
+{% endif %}

@@ -12,6 +12,7 @@
 
 {% block extra_scripts %}
   <script src="{% static 'js/metadata-form.js' %}"></script>
+  <script src="{% static 'js/logo-field.js' %}"></script>
 {% endblock extra_scripts %}
 
 {% block sub_nav %}
@@ -48,6 +49,7 @@
   </div>
 
   <div class="mb-4">
+    {% if shown_logo %}<div class="catalog-card-avatar mb-2">{% logo_or_icon shown_logo "" display_name %}</div>{% endif %}
     <h4 class="mb-0 fw-semibold"><span class="text-muted fw-normal">[{{ kind_label }}]</span> {{ display_name }}</h4>
     {% if meta.description %}
     <div class="catalog-browse-desc-banner mt-2">
@@ -59,7 +61,8 @@
   {% include "partials/catalog-item-publication-status.html" %}
 
   {% include "partials/catalog-item-metadata-table.html" with sections=live_sections %}
-  {% include "partials/catalog-item-team-contacts.html" %}
+  {% include "partials/catalog-item-team-contacts.html" %}{% include "partials/catalog-item-logo-edit.html" %}
+      {% include "partials/catalog-item-team-contacts.html" %}
 
   <div class="text-center mb-2">
     <a href="{% url 'catalog_browse' catalog.pk %}" class="btn btn-sm btn-outline-secondary">
@@ -73,7 +76,7 @@
   <div class="d-flex justify-content-between align-items-center mb-3 gap-3">
     <div class="d-flex align-items-center gap-3" style="min-width:0;flex:1 1 auto;">
       <div class="catalog-card-avatar flex-shrink-0{% if kind == 'catalog_dataset' %} catalog-dataset-card{% endif %}">
-        <i class="fa-solid {% if kind == 'catalog_dataset' %}fa-database{% else %}fa-cube{% endif %}"></i>
+        {% if kind == 'catalog_dataset' %}{% logo_or_icon shown_logo "fa-database" display_name %}{% else %}{% logo_or_icon shown_logo "fa-cube" display_name %}{% endif %}
       </div>
       <h4 class="mb-0 fw-semibold catalog-item-title" style="min-width:0;"><span class="text-muted fw-normal">[{{ kind_label }}]</span> {{ display_name }}</h4>
     </div>
@@ -221,11 +224,13 @@
 
       {% if live_sections is not None and pending_sections is not None %}
       <h5 class="catalog-item-section-head"><i class="fa-solid fa-table-list me-1" aria-hidden="true"></i>Metadata</h5>
+      {% include "partials/catalog-item-logo-edit.html" %}
       {% include "partials/catalog-item-team-contacts.html" %}
       {% include "partials/catalog-item-version-tabs.html" %}
       {% include "partials/catalog-item-live-actions.html" %}
       {% elif live_sections is not None %}
       <h5 class="catalog-item-section-head"><i class="fa-solid fa-table-list me-1" aria-hidden="true"></i>Metadata</h5>
+      {% include "partials/catalog-item-logo-edit.html" %}
       {% include "partials/catalog-item-team-contacts.html" %}
       {% include "partials/catalog-item-metadata-table.html" with sections=live_sections %}
       {% include "partials/catalog-item-live-actions.html" %}
@@ -234,6 +239,7 @@
       <h5 class="catalog-item-section-head"><i class="fa-solid fa-table-list me-1" aria-hidden="true"></i>Metadata
         <span class="catalog-item-metadata-subtitle">&ndash; Pending version <span class="text-muted">(under review, not visible to viewers)</span></span>
       </h5>
+      {% include "partials/catalog-item-logo-edit.html" %}
       {% include "partials/catalog-item-team-contacts.html" %}
       {% include "partials/catalog-item-pending-block.html" with hide_heading=True %}
       {% endif %}

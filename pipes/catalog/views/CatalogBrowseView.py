@@ -71,6 +71,7 @@ class CatalogBrowseView(View):
         # Facet options are computed from the full (unfiltered-by-facet) item set so the
         # dropdown always offers every available choice, regardless of current selection.
         all_items = [i for gd in groups_with_items for i in gd['items']] + ungrouped_items
+        total_items = len(all_items)
         all_types = sorted({
             i.meta.get('type') for i in all_items
             if i.meta.get('type')
@@ -118,6 +119,7 @@ class CatalogBrowseView(View):
             else []
         )
 
+        shown_items = sum(len(gd['items']) for gd in groups_with_items) + len(ungrouped_items)
         has_search_results = any(gd['items'] for gd in groups_with_items) or bool(ungrouped_items)
         active_filter_count = len(selected_kinds) + len(selected_types) + len(selected_groups)
         has_active_filters = active_filter_count > 0
@@ -150,6 +152,8 @@ class CatalogBrowseView(View):
             'groups_with_items': groups_with_items,
             'ungrouped_items': ungrouped_items,
             'has_items': has_items,
+            'total_items': total_items,
+            'shown_items': shown_items,
             'has_search_results': has_search_results,
             'is_admin': is_admin,
             'is_curator': is_curator,

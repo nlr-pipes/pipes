@@ -113,3 +113,12 @@ class MoveGroupTests(TestCase):
         self.client.force_login(self.curator)
         resp = self.client.get(reverse('catalog_detail', kwargs={'pk': self.catalog.pk}))
         self.assertContains(resp, self.move_url())
+
+    def test_move_control_has_a_move_button_and_never_submits_on_change(self):
+        self.client.force_login(self.admin)
+        html = self.client.get(reverse('catalog_detail', kwargs={'pk': self.catalog.pk})).content.decode()
+        row = html[html.index('class="catalog-card-move-row"'):]
+        row = row[:row.index('</form>')]
+        self.assertIn('catalog-card-move-btn', row)
+        self.assertIn('>Move</button>', row)
+        self.assertNotIn('onchange', row)

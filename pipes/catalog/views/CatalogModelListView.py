@@ -5,7 +5,9 @@ from django.views.generic import TemplateView
 from pipes.access.models import GroupMembership, GroupResourceBinding, UserResourceBinding
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.helpers.config_intake import extract_model_names
-from pipes.catalog.helpers.list_entries import build_list_entries
+from pipes.catalog.helpers.list_entries import (
+    build_list_entries, paginate, parse_sort, sort_links,
+)
 from pipes.config.models import ConfigRecord
 
 
@@ -49,10 +51,19 @@ class CatalogModelListView(TemplateView):
             view_mode = 'list'
         q = self.request.GET.get('q', '').strip()
 
+        sort, direction = parse_sort(self.request.GET)
         entries, all_types, total_count = build_list_entries(
-            user, 'catalog_model', 'type', active_type, q)
+            user, 'catalog_model', 'type', active_type, q, sort, direction)
+        params = {'type': active_type or '', 'q': q, 'view': view_mode,
+                  'sort': self.request.GET.get('sort', ''), 'dir': self.request.GET.get('dir', ''),
+                  'page': self.request.GET.get('page', '')}
+        page = paginate(entries, params)
 
-        context['entries'] = entries
+        context['entries'] = page['items']
+        context['page'] = page
+        context['sort'] = sort
+        context['direction'] = direction
+        context['sort_links'] = sort_links(params, sort, direction, ('name', 'type', 'version', 'public', 'created'))
         context['all_types'] = all_types
         context['active_type'] = active_type
         context['total_count'] = total_count

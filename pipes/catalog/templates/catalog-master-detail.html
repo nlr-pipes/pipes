@@ -10,6 +10,10 @@
   <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
 {% endblock extra_styles %}
 
+{% block extra_scripts %}
+  <script src="{% static 'js/logo-field.js' %}"></script>
+{% endblock extra_scripts %}
+
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
@@ -135,6 +139,7 @@
 
       {% if can_see_content %}
         <h5 class="fw-semibold mb-3">Metadata</h5>
+        {% include "partials/catalog-master-logo.html" %}
         {% include "partials/catalog-item-team-contacts.html" %}
         {% include "partials/catalog-item-header-block.html" with m=meta hide_name=True %}
         {% include "partials/catalog-item-metadata-table.html" %}

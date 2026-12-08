@@ -16,6 +16,15 @@ STATIC_ROOT = "/static"
 AWS_STORAGE_BUCKET_NAME = os.environ.get("AWS_STORAGE_BUCKET_NAME")
 AWS_S3_FILE_OVERWRITE = False
 STORAGES["default"]["BACKEND"] = "storages.backends.s3boto3.S3Boto3Storage"
+# Catalog logos: the bucket stays private; the app reads each object and serves it at /logos/<name>
+# (pipes.common.views.LogoFileView), so the URLs are permanent and unsigned.
+STORAGES["catalog_logos"] = {
+    "BACKEND": "pipes.common.helpers.storage.AppServedS3Storage",
+    "OPTIONS": {
+        "location": "catalog-logos",
+        "file_overwrite": False,
+    },
+}
 
 # Email
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL")

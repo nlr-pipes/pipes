@@ -54,7 +54,7 @@ format.
 | `POSTGRES_DB` | `pipes` | [Database](./database.md) |
 | `POSTGRES_USER` | `pipes` | [Database](./database.md) |
 | `POSTGRES_PASSWORD` | *(secret)* | [Database](./database.md) |
-| `AWS_STORAGE_BUCKET_NAME` | `example-pipes-media` | [Storage](./storage.md) |
+| `AWS_STORAGE_BUCKET_NAME` | `example-pipes-media` | [Storage](./storage.md). Catalog logos use the same bucket under `catalog-logos/`, kept private and served by the app (no extra variable). |
 | `AWS_DEFAULT_REGION` | `us-east-1` | [Storage](./storage.md) |
 | `DEFAULT_FROM_EMAIL` | `PIPES <pipes@example.org>` | [Email](./email.md) |
 | `AWS_SES_REGION_NAME` | `us-east-1` | [Email](./email.md). Defaults to `us-west-2`. |

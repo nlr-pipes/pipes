@@ -2,6 +2,7 @@ from django.contrib.auth.models import User
 from django.contrib.contenttypes.fields import GenericRelation
 from django.core.exceptions import ValidationError
 from django.db import models
+from pipes.common.helpers.storage import logo_storage, logo_upload_to
 from pipes.comments.models import Comment
 
 
@@ -117,6 +118,11 @@ class CatalogItem(models.Model):
     def has_pending(self):
         return self.pending_metadata is not None
 
+    @property
+    def live_logo(self):
+        """The logo viewers see: this copy's logo, but only while a live copy exists."""
+        return self.logo if self.has_live and self.logo else None
+
     # `status` is the curation state of the copy under review: the pending copy
     # when there is one, else the live copy (always Version Curated). The two
     # properties below split it for display (ADR 0029 §2).
@@ -136,6 +142,9 @@ class CatalogItem(models.Model):
         super().clean()
         if self.group_id and self.group.catalog_id != self.catalog_id:
             raise ValidationError('Group must belong to the same catalog as the item.')
+
+    logo = models.ImageField(storage=logo_storage, upload_to=logo_upload_to, null=True, blank=True, max_length=255)
+    pending_logo = models.ImageField(storage=logo_storage, upload_to=logo_upload_to, null=True, blank=True, max_length=255)
 
     class Meta:
         verbose_name = 'Catalog Item'
@@ -168,6 +177,7 @@ class Catalog(models.Model):
         verbose_name='Updated By',
     )
     updated_at = models.DateTimeField(auto_now=True, verbose_name='Updated At')
+    logo = models.ImageField(storage=logo_storage, upload_to=logo_upload_to, null=True, blank=True, max_length=255)
 
     # Cascade-delete comments when catalog is deleted
     comments = GenericRelation(Comment)
@@ -192,6 +202,7 @@ class CatalogGroup(models.Model):
     name = models.CharField(max_length=256, verbose_name='Name')
     description = models.TextField(blank=True, verbose_name='Description')
     order = models.PositiveIntegerField(default=0, verbose_name='Order')
+    logo = models.ImageField(storage=logo_storage, upload_to=logo_upload_to, null=True, blank=True, max_length=255)
 
     class Meta:
         verbose_name = 'Catalog Group'

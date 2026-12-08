@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load catalog_tags %}
 {% load static %}
 
 {% block title %}Catalogs | PIPES{% endblock %}
@@ -36,13 +37,16 @@
     {% for cat in catalogs %}
     <a href="{% url 'catalog_browse' cat.pk %}" class="catalog-list-panel is-public text-decoration-none d-block">
       <div class="catalog-list-panel-top">
-        <div class="catalog-list-panel-icon">
-          <i class="fa-solid fa-layer-group"></i>
+        <div class="catalog-list-panel-logo{% if not cat.logo %} catalog-list-panel-logo-icon{% endif %}">
+          {% logo_or_icon cat.logo "fa-layer-group" cat.name %}
         </div>
-        <div class="flex-grow-1">
-          <span class="catalog-list-panel-name">{{ cat.name }}</span>
+        <div class="catalog-list-panel-text flex-grow-1">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="catalog-list-panel-name">{{ cat.name }}</span>
+            {% include "partials/catalog-visibility-badge.html" with public=True %}
+          </div>
+          <div class="catalog-list-panel-count">{{ cat.total_items }} item{{ cat.total_items|pluralize }} &middot; {{ cat.total_groups }} group{{ cat.total_groups|pluralize }}</div>
         </div>
-        <span class="catalog-visibility-pill public"><i class="fa-solid fa-globe"></i>Public</span>
       </div>
 
       <p class="catalog-list-panel-desc">{{ cat.description|default:"No description provided." }}</p>
@@ -108,17 +112,16 @@
       {% for cat in catalogs %}
       <div class="catalog-list-panel {% if cat.is_public %}is-public{% else %}is-private{% endif %}">
         <a href="{% url 'catalog_browse' cat.pk %}" class="catalog-list-panel-top">
-          <div class="catalog-list-panel-icon">
-            <i class="fa-solid fa-layer-group"></i>
+          <div class="catalog-list-panel-logo{% if not cat.logo %} catalog-list-panel-logo-icon{% endif %}">
+            {% logo_or_icon cat.logo "fa-layer-group" cat.name %}
           </div>
-          <div class="flex-grow-1">
-            <span class="catalog-list-panel-name">{{ cat.name }}</span>
+          <div class="catalog-list-panel-text flex-grow-1">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <span class="catalog-list-panel-name">{{ cat.name }}</span>
+              {% include "partials/catalog-visibility-badge.html" with public=cat.is_public %}
+            </div>
+            <div class="catalog-list-panel-count">{{ cat.total_items }} item{{ cat.total_items|pluralize }} &middot; {{ cat.total_groups }} group{{ cat.total_groups|pluralize }}</div>
           </div>
-          {% if cat.is_public %}
-            <span class="catalog-visibility-pill public"><i class="fa-solid fa-globe"></i>Public</span>
-          {% else %}
-            <span class="catalog-visibility-pill private"><i class="fa-solid fa-lock"></i>Private</span>
-          {% endif %}
         </a>
 
         <p class="catalog-list-panel-desc">{{ cat.description|default:"No description provided." }}</p>

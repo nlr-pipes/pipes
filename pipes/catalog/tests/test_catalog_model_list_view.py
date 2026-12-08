@@ -145,11 +145,12 @@ class CatalogModelListViewTest(TestCase):
         self.assertEqual(response.context['total_count'], 2)
         self.assertEqual(response.context['filtered_count'], 1)
 
-    def test_entries_sorted_alphabetically(self):
+    def test_entries_sorted_alphabetically_when_asked(self):
         for n in ('zebra', 'Apple', 'mango'):
             make_catalog_item(self.P, self.master(n), 'version_curated', live=meta(n))
         self.client.force_login(self.stranger)
-        self.assertEqual(self.names(self.client.get(self.url)), ['Apple', 'mango', 'zebra'])
+        self.assertEqual(self.names(self.client.get(self.url + '?sort=name&dir=asc')),
+                         ['Apple', 'mango', 'zebra'])
 
     def test_status_only_copy_hidden_from_unbound_visible_to_bound(self):
         e = self.master('Alpha')
@@ -200,6 +201,77 @@ class CatalogModelListViewTest(TestCase):
             self.assertEqual(response.context['view_mode'], mode)
             self.assertContains(response, reverse('mycatalog_model_detail', args=[item.pk]))
         self.assertEqual(self.client.get(self.url + '?view=bogus').context['view_mode'], 'list')
+
+    # ---- default order, sortable columns and pagination ----
+
+    def test_default_order_is_newest_first(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        now = timezone.now()
+        for age, n in ((3, 'oldest'), (1, 'newest'), (2, 'middle')):
+            e = self.master(n)
+            type(e).objects.filter(pk=e.pk).update(created_at=now - timedelta(days=age))
+            make_catalog_item(self.P, e, 'version_curated', live=meta(n))
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.names(self.client.get(self.url)), ['newest', 'middle', 'oldest'])
+        self.assertEqual(self.names(self.client.get(self.url + '?sort=created&dir=asc')),
+                         ['oldest', 'middle', 'newest'])
+
+    def test_sort_by_name_and_direction(self):
+        for n in ('zebra', 'Apple', 'mango'):
+            make_catalog_item(self.P, self.master(n), 'version_curated', live=meta(n))
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.names(self.client.get(self.url + '?sort=name&dir=desc')),
+                         ['zebra', 'mango', 'Apple'])
+
+    def test_unknown_sort_falls_back_to_newest_first(self):
+        for n in ('a1', 'b2'):
+            make_catalog_item(self.P, self.master(n), 'version_curated', live=meta(n))
+        self.client.force_login(self.stranger)
+        resp = self.client.get(self.url + '?sort=__class__&dir=sideways')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual((resp.context['sort'], resp.context['direction']), ('created', 'desc'))
+
+    def test_header_links_flip_direction_and_keep_the_filters(self):
+        make_catalog_item(self.P, self.master('a1'), 'version_curated', live=meta('a1'))
+        self.client.force_login(self.stranger)
+        resp = self.client.get(self.url + '?sort=name&dir=asc&q=a1')
+        link = resp.context['sort_links']['name']
+        self.assertTrue(link['active'])
+        self.assertIn('sort=name', link['url'])
+        self.assertIn('dir=desc', link['url'])
+        self.assertIn('q=a1', link['url'])
+        self.assertNotIn('page=', link['url'])
+        self.assertContains(resp, 'aria-sort="ascending"')
+
+    def test_pagination_splits_a_long_list_and_clamps_bad_pages(self):
+        from pipes.catalog.helpers.list_entries import PAGE_SIZE
+        total = PAGE_SIZE + 5
+        for i in range(total):
+            n = f'item{i:03d}'
+            make_catalog_item(self.P, self.master(n), 'version_curated', live=meta(n))
+        self.client.force_login(self.stranger)
+        first = self.client.get(self.url + '?sort=name&dir=asc')
+        self.assertEqual(len(first.context['entries']), PAGE_SIZE)
+        self.assertEqual(first.context['page']['pages'], 2)
+        self.assertEqual(first.context['page']['total'], total)
+        self.assertEqual(first.context['total_count'], total)
+        self.assertContains(first, f'Showing 1&ndash;{PAGE_SIZE} of {total}')
+        second = self.client.get(self.url + '?sort=name&dir=asc&page=2')
+        self.assertEqual(len(second.context['entries']), 5)
+        self.assertEqual(self.names(second)[0], f'item{PAGE_SIZE:03d}')
+        self.assertIn('sort=name', first.context['page']['next_url'])
+        for bad in ('0', '-3', '999', 'abc', ''):
+            resp = self.client.get(self.url + '?page=' + bad)
+            self.assertEqual(resp.status_code, 200, bad)
+        self.assertEqual(self.client.get(self.url + '?page=999').context['page']['number'], 2)
+
+    def test_single_page_shows_no_page_links(self):
+        make_catalog_item(self.P, self.master('only'), 'version_curated', live=meta('only'))
+        self.client.force_login(self.stranger)
+        resp = self.client.get(self.url)
+        self.assertNotContains(resp, 'aria-label="Pagination"')
+        self.assertContains(resp, 'Showing 1&ndash;1 of 1')
 
 
 class CatalogModelListConfigsInFlightTests(TestCase):
@@ -376,5 +448,3 @@ class CatalogModelListTemplateRenderTests(TestCase):
         self.client.force_login(user)
         response = self.client.get(reverse('mycatalog_model_list'))
         self.assertContains(response, 'Unable to parse')
-
-

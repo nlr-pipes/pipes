@@ -1,6 +1,31 @@
-from pydantic import BaseModel, Field, EmailStr
+from typing import Optional
 
-__all__ = ["Person", "Author", "SourceCode"]
+from pydantic import BaseModel, Field, EmailStr, field_validator
+
+__all__ = ["Person", "Author", "SourceCode", "LogoMixin"]
+
+
+class LogoMixin(BaseModel):
+    """Optional logo URL shared by the catalog model and dataset schemas."""
+    logo_url: Optional[str] = Field(
+        default=None,
+        max_length=2048,
+        description="URL of a logo image (http or https).",
+    )
+
+    @field_validator("logo_url", mode="before")
+    @classmethod
+    def _blank_logo_url_is_none(cls, value):
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("logo_url")
+    @classmethod
+    def _logo_url_is_http(cls, value):
+        if value is not None and not value.startswith(("http://", "https://")):
+            raise ValueError("must start with http:// or https://")
+        return value
 
 
 class Person(BaseModel):

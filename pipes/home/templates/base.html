@@ -183,8 +183,13 @@
           {% if messages %}
           <div class="{% if not request.user.is_authenticated %}container {% endif %}px-3 pt-3">
             {% for message in messages %}
+            {% if message.level_tag == 'error' %}
+            <div class="alert alert-danger alert-dismissible fade show small d-flex align-items-center py-3" role="alert">
+              <i class="fa-solid fa-circle-exclamation me-2"></i>{{ message }}
+            {% else %}
             <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show small d-flex align-items-center py-3" role="alert">
               <i class="fa-solid fa-circle-check me-2"></i>{{ message }}
+            {% endif %}
               <button type="button" class="btn-close btn-close-sm ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             {% endfor %}

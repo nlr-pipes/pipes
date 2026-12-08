@@ -8,6 +8,7 @@ from django.views import View
 
 from pipes.catalog.helpers import lifecycle
 from pipes.catalog.helpers.lifecycle import TransitionError
+from pipes.catalog.helpers.logo import prepare_master_logo
 from pipes.catalog.helpers.utils import get_visible_catalogs
 from pipes.catalog.helpers.visibility import user_can_edit_master
 from pipes.domain.models import Entity
@@ -42,9 +43,11 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
                 raise Http404
             group = get_object_or_404(catalog.groups, pk=group_id)
 
+        logo = prepare_master_logo(entity)  # downloaded before any transaction (ADR 0040 §4)
         try:
             lifecycle.add_to_catalog(
-                catalog, entity, request.user, pre_approve_public=pre_approve_public, group=group)
+                catalog, entity, request.user, pre_approve_public=pre_approve_public, group=group,
+                logo=logo)
         except TransitionError as exc:
             messages.error(request, exc.message)
             return redirect(reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}))
@@ -53,4 +56,6 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
             request,
             f'Submitted to {catalog.name}.'
             + (' Pre-approved for public once curated.' if pre_approve_public else ''))
+        if logo.error:
+            messages.warning(request, f'Logo could not be loaded: {logo.error}')
         return redirect(reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}))

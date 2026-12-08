@@ -1,5 +1,26 @@
+{% load catalog_tags %}
 {% comment %}`hide_heading`: the page title already names the pending version (pending-only layout).{% endcomment %}
 {% if not hide_heading %}<h6 class="fw-semibold mb-2">Pending version <span class="text-muted fw-normal small">(under review, not visible to viewers)</span></h6>{% endif %}
+{% if logo_load_failed %}
+<div class="mb-3" id="pending-logo-card">
+    {% if logo_load_failed %}
+    <div class="alert alert-warning small py-2" role="status" id="logo-not-loaded">
+      <i class="fa-solid fa-triangle-exclamation me-1"></i>The logo could not be loaded from the logo URL in this version.
+      {% if can_reload_logo %}
+      <form method="post" action="{% url 'catalog_item_action' item.pk %}" class="d-inline ms-2" id="reload-logo-form">
+        {% csrf_token %}
+        <input type="hidden" name="expected_status" value="{{ item.status }}">
+        <input type="hidden" name="pending_fingerprint" value="{{ item.pending_fingerprint }}">
+        <input type="hidden" name="pending_content_fingerprint" value="{{ pending_content_fingerprint }}">
+        <button type="submit" name="action" value="reload_logo" class="btn btn-sm btn-outline-secondary">
+          <i class="fa-solid fa-rotate me-1"></i>Reload logo
+        </button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endif %}
 {% if identity_fields or metadata_fields %}
 <form method="post" action="{% url 'catalog_item_action' item.pk %}" id="curation-form">
   {% csrf_token %}

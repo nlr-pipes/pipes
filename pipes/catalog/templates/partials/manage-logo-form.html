@@ -1,0 +1,11 @@
+{% comment %}
+  The (empty) form a logo field posts to (ADR 0040 §5): partials/manage-logo-fields.html
+  binds its controls to it with the `form` attribute, so the fields can sit inside the
+  Catalog Info table without nesting a <form> in catalog-edit-form. Posts to catalog_logo.
+  Context: target ("catalog" or "group:<pk>"), form_id, logo_action (URL), csrf_token.
+  Rendered for catalog Admins only.
+{% endcomment %}
+<form method="post" action="{{ logo_action }}" enctype="multipart/form-data" id="{{ form_id }}" class="manage-logo-form">
+  {% csrf_token %}
+  <input type="hidden" name="target" value="{{ target }}">
+</form>
