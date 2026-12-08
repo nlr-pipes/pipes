@@ -95,7 +95,7 @@ pipes/
 │   │   ├── templates/comments/ # _panel.html — shared panel partial
 │   │   ├── tests/              # test_comment_edit.py — edit + IDOR regression tests
 │   │   └── views.py            # CommentPanelMixin, CommentAddBaseView, CommentEditBaseView, CommentDeleteBaseView
-│   ├── common/                 # Shared helpers with no app dependency: helpers/storage.py (`catalog_logos` storage, `logo_upload_to`, `delete_stored`)
+│   ├── common/                 # Shared code with no app dependency: helpers/storage.py (`catalog_logos` storage, `logo_upload_to`, `delete_stored`, `AppServedS3Storage`), views/LogoFileView.py (serves logos at `/logos/<name>`), urls.py
 │   ├── config/                 # ConfigRecord model; TOML/JSON/YAML intake; state machine (DRAFT→VALIDATED→SUBMITTED)
 │   │   ├── apis/               # REST: ConfigSubmitAPI, ConfigValidateAPI
 │   │   ├── templatetags/       # config_tags.py — kind_label filter

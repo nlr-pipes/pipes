@@ -3,6 +3,8 @@ import uuid
 
 from django.core.files.storage import storages
 from django.db import transaction
+from django.urls import reverse
+from storages.backends.s3boto3 import S3Boto3Storage
 
 
 def logo_storage():
@@ -20,3 +22,13 @@ def delete_stored(name):
     if not name:
         return
     transaction.on_commit(lambda: logo_storage().delete(name))
+
+
+class AppServedS3Storage(S3Boto3Storage):
+    """Stores files in S3 but links to them through `LogoFileView` (`logo_file`).
+
+    The bucket needs no public access and the URL is permanent and unsigned: the app reads the
+    object with its own credentials when the URL is requested."""
+
+    def url(self, name, *args, **kwargs):
+        return reverse('logo_file', kwargs={'name': name})

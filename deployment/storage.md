@@ -20,12 +20,9 @@ Static files (CSS, JavaScript) are **not** stored here. The reverse proxy serves
 ## Set up an S3 bucket
 
 1. Create a bucket, e.g. `example-pipes-media`, in the region closest to your app hosts.
-2. Set **Block Public Access** for this bucket (and for the account, if it is set there): turn
-   **off** `BlockPublicPolicy` and `RestrictPublicBuckets`, keep `BlockPublicAcls` and
-   `IgnorePublicAcls` **on**. These settings apply to a whole bucket or account, never to a
-   prefix. PIPES serves files through time-limited signed URLs, except catalog logos: they live
-   under the `catalog-logos/` prefix and use unsigned, non-expiring URLs, so a bucket policy
-   grants public read on that prefix only (see below) and everything else stays private.
+2. Keep **Block all public access** **on**, for the bucket and the account. The bucket never needs
+   public access: PIPES serves files through time-limited signed URLs, except catalog logos, which
+   the app itself reads from the bucket and serves at `/logos/<name>` (see below).
 3. Turn on **versioning**, so that deleted or overwritten files can be recovered.
 4. Optionally turn on default encryption (SSE-S3 or SSE-KMS) and lifecycle rules for old
    versions.
@@ -54,32 +51,14 @@ AWS):
 }
 ```
 
-### Public read for catalog logos
+### Catalog logos
 
-Catalog, group and item logo images are stored under the `catalog-logos/` prefix and linked
-without a signature, so anonymous visitors of a public catalog can load them. Block Public
-Access settings apply to the whole bucket (and the account), not to a prefix: on this bucket, and
-on the account if it is set there, turn off `BlockPublicPolicy` and `RestrictPublicBuckets` (with
-`RestrictPublicBuckets` on, anonymous reads are refused even with the policy below), and keep
-`BlockPublicAcls` and `IgnorePublicAcls` on. Then add this bucket policy, which allows only
-`s3:GetObject` and only on the `catalog-logos/` prefix:
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Principal": "*",
-      "Action": "s3:GetObject",
-      "Resource": "arn:aws:s3:::example-pipes-media/catalog-logos/*"
-    }
-  ]
-}
-```
-
-The policy is scoped to `catalog-logos/*`, so everything else in the bucket stays private. There
-is no extra environment variable.
+Catalog, group and item logo images are stored under the `catalog-logos/` prefix. The bucket stays
+private: PIPES reads each object with its own credentials and serves it at
+`/logos/<catalog-logos key>` (`pipes.common.views.LogoFileView`, no login, so anonymous visitors of a
+public catalog see logos). The address is permanent and unsigned, and every logo view passes through
+the app. The access policy above (`s3:GetObject` and `s3:PutObject` on the bucket) already covers it;
+there is no bucket policy to add and no extra environment variable.
 
 ---
 

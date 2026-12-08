@@ -1,7 +1,7 @@
 # ADR 0040 — Catalog, Group and Item Logos
 
 **Date:** 2026-12-03
-**Updated:** 2026-12-04
+**Updated:** 2026-12-04, 2026-12-08
 **Status:** Accepted
 
 ---
@@ -166,9 +166,13 @@ to anyone who can see the catalog.
 An anonymous item header shows a logo only when one is present (no default icon there). Images are
 rendered with the `.catalog-logo-img` class (`pipes/catalog/static/css/catalog.css`).
 
-Serving uses `ImageField.url` of the `catalog_logos` storage. In production that storage returns
-unsigned, non-expiring URLs (`querystring_auth=False`), so the `catalog-logos/` prefix of the
-bucket needs a public-read policy; the rest of the bucket stays private (ADR 0014).
+Serving uses `ImageField.url` of the `catalog_logos` storage. In production that storage
+(`AppServedS3Storage`) returns the app address `/logos/<name>`, served without login by
+`pipes.common.views.LogoFileView`: it accepts only the names `logo_upload_to` generates
+(`<model>/<pk>/<32 hex>.<png|jpg|webp|gif|svg>`, else 404), reads the object from the private bucket,
+and answers with the image content type, `X-Content-Type-Options: nosniff`, a one-year immutable
+`Cache-Control` (each upload has its own name) and, for SVG, a sandbox `Content-Security-Policy`.
+The URLs never expire and the bucket needs no public access (ADR 0014).
 
 ### 8. API
 
@@ -216,8 +220,9 @@ catalog items show an optional `logo_url`.
 - A logo change on a master reaches a catalog only through the existing master-changed notice, pull-in
   and curation.
 - On deploy, no existing page changes until someone sets a logo.
-- The `catalog-logos/` prefix of the production bucket is publicly readable and its URLs never
-  expire. The logos need no environment variable of their own.
+- The production bucket stays private and the logo URLs never expire; every logo view passes through
+  the app, and the unguessable file name is the only access check. The logos need no environment
+  variable of their own.
 - A stored file written inside a transaction that later rolls back stays orphaned.
 - DNS rebinding between the address check and the connect is accepted as a residual risk.
 - Downloads run in the request, one after another, so adding many masters whose logo URLs are
