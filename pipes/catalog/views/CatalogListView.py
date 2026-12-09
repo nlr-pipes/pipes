@@ -2,7 +2,7 @@ from django.db.models import Count
 from django.views.generic import TemplateView
 
 from pipes.catalog.helpers.utils import get_visible_catalogs
-from pipes.catalog.helpers.visibility import live_items
+from pipes.catalog.helpers.visibility import status_visible_items
 from pipes.catalog.models import CatalogItem
 
 
@@ -27,8 +27,10 @@ class CatalogListView(TemplateView):
             .select_related('created_by')
         )
 
-        # One grouped query for every catalog's live-item count (live copies only, ADR 0029 §10).
-        live_pks = live_items(user).values('pk')
+        # One grouped query for every catalog's item count. Same visibility set as the
+        # Browse page (live copies plus status-only rows for RBAC-bound viewers), so the
+        # number on a catalog card matches the Browse total for the same viewer.
+        live_pks = status_visible_items(user).values('pk')
         counts = dict(
             CatalogItem.objects.filter(pk__in=live_pks)
             .values_list('catalog_id').annotate(n=Count('pk')).order_by()

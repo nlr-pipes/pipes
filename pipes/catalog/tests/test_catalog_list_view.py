@@ -52,13 +52,22 @@ class CatalogListViewTest(TestCase):
         self.client.force_login(self.user)
         self.assertEqual(self.ctx(self.client.get(self.url), 'Counted').total_items, 2)
 
-    def test_status_only_rows_not_counted_even_for_bound_viewer(self):
+    def test_status_only_rows_counted_for_bound_viewer_matching_browse(self):
         cat = make_catalog('Bound', is_public=False)
         bind(self.user, cat, 'Viewer')
         self.item(cat, 'live', live=live_meta('live'))
         self.item(cat, 'pending-only', status='curation_required', pending=live_meta('p'))
         self.client.force_login(self.user)
-        self.assertEqual(self.ctx(self.client.get(self.url), 'Bound').total_items, 1)
+        self.assertEqual(self.ctx(self.client.get(self.url), 'Bound').total_items, 2)
+        browse = self.client.get(reverse('catalog_browse', args=[cat.pk]))
+        self.assertEqual(browse.context['total_items'], 2)
+
+    def test_status_only_rows_not_counted_for_unbound_viewer(self):
+        cat = make_catalog('Open', is_public=True)
+        self.item(cat, 'live', live=live_meta('live'))
+        self.item(cat, 'pending-only', status='curation_required', pending=live_meta('p'))
+        self.client.force_login(self.user)
+        self.assertEqual(self.ctx(self.client.get(self.url), 'Open').total_items, 1)
 
     def test_counts_are_per_catalog(self):
         a = make_catalog('A', is_public=True)
