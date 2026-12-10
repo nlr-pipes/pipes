@@ -289,7 +289,7 @@ class ProjectDatasetUpdateGetTest(DatasetUpdateTestBase):
     def test_breadcrumbs(self):
         response = self.client.get(self.url)
         self.assertEqual(response.context['breadcrumbs'], [
-            ('MyProject', reverse('myproject')),
+            ('Project Space', reverse('project_space')),
             ('Projects', reverse('project_list')),
             (f'Project[{self.project.pk}]', reverse('project_overview', args=[self.project.pk])),
             ('Datasets', reverse('project_dataset_list', args=[self.project.pk])),

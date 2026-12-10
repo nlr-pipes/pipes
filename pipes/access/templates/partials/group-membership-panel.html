@@ -4,6 +4,7 @@
     <tr>
       <th scope="col">Email</th>
       <th scope="col">Name</th>
+      <th scope="col">Organization</th>
       <th scope="col">Role</th>
       <th scope="col">Since</th>
       <th scope="col"></th>
@@ -14,6 +15,7 @@
     <tr>
       <td>{{ membership.user.email|default:"—" }}</td>
       <td>{{ membership.user.get_full_name|default:"—" }}</td>
+      <td>{{ membership.user.profile.organization.name|default:"—" }}</td>
       <td>
         {% if is_admin and membership.role_update_url %}
         <form hx-post="{{ membership.role_update_url }}"
@@ -59,59 +61,35 @@
 {% endif %}
 
 {% if is_admin and member_add_url %}
-<div x-data="{ userId: '', selectedName: '' }" @user-selected-{{ group.pk }}.window="userId = $event.detail.id; selectedName = $event.detail.name">
-  <div class="d-flex gap-2 align-items-start flex-wrap">
-    <div class="position-relative flex-grow-1" style="min-width:220px;">
-      <input type="text" class="form-control form-control-sm"
-             placeholder="Search by email…"
-             name="q"
-             onfocus="window._activeCollabMemberGroup = {{ group.pk }};"
-             hx-get="{% url 'access_user_search' %}"
-             hx-trigger="input changed delay:300ms"
-             hx-target="#user-search-results-{{ group.pk }}">
-      <div id="user-search-results-{{ group.pk }}" class="position-absolute w-100" style="z-index:100;top:100%;"></div>
-    </div>
-    <form hx-post="{{ member_add_url }}"
-          hx-target="{% if render_mode == 'inline' %}closest .access-area{% else %}closest .collaborators-panel{% endif %}"
-          hx-swap="outerHTML"
-          class="d-flex gap-2 align-items-start">
-      {% csrf_token %}
-      {% if render_mode == "inline" %}<input type="hidden" name="_render" value="inline">{% endif %}
-      <input type="hidden" name="user_id" x-bind:value="userId">
-      <select name="role_id" class="form-select form-select-sm" style="width:auto;">
-        {% for role in roles %}
-        <option value="{{ role.pk }}">{{ role.name }}</option>
-        {% endfor %}
-      </select>
-      <button type="submit" class="btn btn-sm"
-              style="background-color:#0079C2;color:#fff;"
-              x-bind:disabled="!userId">
-        <i class="fa-solid fa-plus me-1"></i>Add
-      </button>
-    </form>
+<form hx-post="{{ member_add_url }}"
+      hx-target="{% if render_mode == 'inline' %}closest .access-area{% else %}closest .collaborators-panel{% endif %}"
+      hx-swap="outerHTML"
+      class="d-flex gap-2 align-items-start flex-wrap">
+  {% csrf_token %}
+  {% if render_mode == "inline" %}<input type="hidden" name="_render" value="inline">{% endif %}
+  <div class="position-relative flex-grow-1 member-email-wrap" style="min-width:220px;">
+    <input type="email" class="form-control form-control-sm" name="email" required
+           placeholder="Email address of an existing user" autocomplete="off"
+           {% if request.user.is_superuser %}
+           hx-get="{% url 'access_user_search' %}"
+           hx-trigger="input changed delay:300ms"
+           hx-target="next .member-search-results"
+           hx-swap="innerHTML"
+           {% endif %}>
+    <div class="member-search-results position-absolute w-100" style="z-index:100;top:100%;"></div>
   </div>
-  <div class="mt-1">
-    <small class="text-muted" x-show="!selectedName">Type an email, then click a result to select.</small>
-    <small class="text-success" x-show="selectedName">
-      <i class="fa-solid fa-check me-1"></i>Selected: <span x-text="selectedName"></span>
-    </small>
-  </div>
+  <select name="role_id" class="form-select form-select-sm" style="width:auto;">
+    {% for role in roles %}
+    <option value="{{ role.pk }}">{{ role.name }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="btn btn-sm" style="background-color:#0079C2;color:#fff;">
+    <i class="fa-solid fa-plus me-1"></i>Add
+  </button>
+</form>
+<div class="mt-1">
+  <small class="text-muted">Enter the exact email address of an existing user.{% if request.user.is_superuser %} As a superuser you can also type to search.{% endif %}</small>
 </div>
-<script>
-  // Shared dispatcher — access-user-search-results.html calls window.selectCollabUser(id, name)
-  // if defined. Several group-membership panels can be on screen at once (one per group
-  // binding), so we route the selection to whichever search box was last focused, tracked
-  // via window._activeCollabMemberGroup (set on focus of each panel's own search input).
-  if (typeof window.selectCollabUser !== 'function') {
-    window.selectCollabUser = function (id, name) {
-      var gid = window._activeCollabMemberGroup;
-      if (!gid) return;
-      window.dispatchEvent(new CustomEvent('user-selected-' + gid, { detail: { id: id, name: name } }));
-      var resultsEl = document.getElementById('user-search-results-' + gid);
-      if (resultsEl) resultsEl.innerHTML = '';
-    };
-  }
-</script>
 {% endif %}
 
 {% if invitations is not None %}

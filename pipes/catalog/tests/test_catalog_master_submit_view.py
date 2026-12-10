@@ -25,6 +25,7 @@ class SubmitToCatalogTests(TestCase):
         self.public_catalog = make_catalog('Public Cat', is_public=True)
         self.private_catalog = make_catalog('Private Cat')
         bind(self.owner, self.private_catalog, 'Viewer')
+        bind(self.owner, self.public_catalog, 'Viewer')
 
     def test_editor_submits_to_public_catalog_creates_curation_required_item(self):
         self.client.force_login(self.owner)
@@ -42,7 +43,8 @@ class SubmitToCatalogTests(TestCase):
     def test_submit_with_pre_approve_sets_pre_approved_fields(self):
         self.client.force_login(self.owner)
         self.client.post(submit_url(self.master),
-                         {'catalog_id': self.public_catalog.pk, 'pre_approve_public': '1'})
+                         {'catalog_id': self.public_catalog.pk, 'pre_approve_public': '1',
+                          'agree_publication_disclaimer': '1'})
         item = CatalogItem.objects.get(catalog=self.public_catalog, entity=self.master)
         self.assertTrue(item.pre_approved_public)
         self.assertEqual(item.pre_approved_by, self.owner)
@@ -141,7 +143,7 @@ class SubmitToCatalogTests(TestCase):
     def test_master_page_renders_submit_modal_with_eligible_catalog_option(self):
         self.client.force_login(self.owner)
         resp = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
-        self.assertContains(resp, 'Submit to Catalog')
+        self.assertContains(resp, 'Publish to Catalog')
         self.assertContains(resp, 'Public Cat')
 
     def test_master_page_hides_submit_for_retired_master(self):
@@ -151,4 +153,46 @@ class SubmitToCatalogTests(TestCase):
         resp = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
         self.assertIsNone(resp.context['submit_url'])
         self.assertFalse(resp.context['eligible_catalogs'])
-        self.assertNotContains(resp, 'Submit to Catalog')
+        self.assertNotContains(resp, 'Publish to Catalog')
+
+    def test_public_catalog_without_a_role_is_refused_and_not_offered(self):
+        unbound = make_catalog('Unbound Public', is_public=True)
+        self.client.force_login(self.owner)
+        resp = self.client.post(submit_url(self.master), {'catalog_id': unbound.pk})
+        self.assertEqual(resp.status_code, 404)
+        self.assertFalse(CatalogItem.objects.filter(catalog=unbound).exists())
+        page = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
+        self.assertNotIn('Unbound Public', [c.name for c in page.context['eligible_catalogs']])
+        self.assertNotContains(page, 'Unbound Public')
+
+    def test_pre_approval_is_ignored_for_a_private_catalog(self):
+        self.client.force_login(self.owner)
+        self.client.post(submit_url(self.master),
+                         {'catalog_id': self.private_catalog.pk, 'pre_approve_public': '1',
+                          'agree_publication_disclaimer': '1'})
+        item = CatalogItem.objects.get(catalog=self.private_catalog, entity=self.master)
+        self.assertFalse(item.pre_approved_public)
+
+    def test_pre_approve_radio_zero_does_not_pre_approve(self):
+        self.client.force_login(self.owner)
+        self.client.post(submit_url(self.master),
+                         {'catalog_id': self.public_catalog.pk, 'pre_approve_public': '0'})
+        item = CatalogItem.objects.get(catalog=self.public_catalog, entity=self.master)
+        self.assertFalse(item.pre_approved_public)
+
+    def test_superuser_is_offered_every_catalog(self):
+        admin = make_user('submit_super')
+        admin.is_superuser = True
+        admin.save()
+        other = make_catalog('Other Private')
+        self.client.force_login(admin)
+        page = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
+        names = [c.name for c in page.context['eligible_catalogs']]
+        self.assertIn('Other Private', names)
+
+    def test_pre_approve_without_agreement_is_refused_and_creates_nothing(self):
+        self.client.force_login(self.owner)
+        resp = self.client.post(submit_url(self.master),
+                                {'catalog_id': self.public_catalog.pk, 'pre_approve_public': '1'})
+        self.assertRedirects(resp, reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
+        self.assertFalse(CatalogItem.objects.filter(entity=self.master).exists())

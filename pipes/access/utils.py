@@ -31,6 +31,10 @@ def get_user_role_on_object(user, obj):
 
 
 def user_has_role_on_object(user, obj, min_level):
+    """True if `user` holds at least `min_level` on `obj`. A superuser holds every
+    level on every object, so no caller needs its own superuser check."""
+    if getattr(user, 'is_superuser', False) and getattr(user, 'is_active', True):
+        return True
     role = get_user_role_on_object(user, obj)
     return role is not None and role.level >= min_level
 
@@ -258,16 +262,28 @@ def create_and_bind_group(user, resource, name, description=None):
     return group
 
 
-def add_group_member(group, user_id, role_id):
-    """Add a user to `group` with the given role. Returns an error string, or None on success."""
+def resolve_user_by_email(email):
+    """Return (user, error) for an exact, case-insensitive email match of an active
+    user. Membership is added by typing a known address, never by browsing users."""
     from django.contrib.auth.models import User
 
-    if not user_id or not role_id:
-        return 'Please select a user and a role.'
-    try:
-        user = User.objects.get(pk=user_id)
-    except User.DoesNotExist:
-        return 'User not found.'
+    email = (email or '').strip()
+    if not email:
+        return None, 'Please enter the email address of the user to add.'
+    matches = list(User.objects.filter(email__iexact=email, is_active=True)[:2])
+    if len(matches) != 1:
+        return None, 'No active user was found with that email address.'
+    return matches[0], None
+
+
+def add_group_member(group, email, role_id):
+    """Add the user with this exact email to `group` with the given role.
+    Returns an error string, or None on success."""
+    if not role_id:
+        return 'Please select a role.'
+    user, error = resolve_user_by_email(email)
+    if error:
+        return error
     try:
         role = AccessRole.objects.get(pk=role_id)
     except AccessRole.DoesNotExist:

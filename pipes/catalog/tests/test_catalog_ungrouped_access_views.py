@@ -42,8 +42,8 @@ def bind_user_as_admin(user, catalog):
 class CatalogUngroupedAccessGroupAddViewTest(TestCase):
 
     def setUp(self):
-        self.admin = User.objects.create_user(username='uadmin', password='pass')
-        self.other = User.objects.create_user(username='uother', password='pass')
+        self.admin = User.objects.create_user(username='uadmin', email='uadmin@example.com', password='pass')
+        self.other = User.objects.create_user(username='uother', email='uother@example.com', password='pass')
         self.catalog = make_catalog('Cat', user=self.admin)
         bind_user_as_admin(self.admin, self.catalog)
         self.group = AccessGroup.objects.create(name='MyGroup')
@@ -81,7 +81,7 @@ class CatalogUngroupedAccessGroupAddViewTest(TestCase):
 class CatalogUngroupedAccessGroupRevokeViewTest(TestCase):
 
     def setUp(self):
-        self.admin = User.objects.create_user(username='uadmin2', password='pass')
+        self.admin = User.objects.create_user(username='uadmin2', email='uadmin2@example.com', password='pass')
         self.catalog = make_catalog('Cat2', user=self.admin)
         bind_user_as_admin(self.admin, self.catalog)
         self.scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
@@ -141,7 +141,7 @@ class CatalogUngroupedAccessGroupRevokeViewTest(TestCase):
 class CatalogUngroupedCollaboratorCreateViewTest(TestCase):
 
     def setUp(self):
-        self.admin = User.objects.create_user(username='uadmin3', password='pass')
+        self.admin = User.objects.create_user(username='uadmin3', email='uadmin3@example.com', password='pass')
         self.catalog = make_catalog('Cat3', user=self.admin)
         bind_user_as_admin(self.admin, self.catalog)
         self.url = reverse('catalog_ungrouped_access_group_create', args=[self.catalog.pk])
@@ -160,8 +160,8 @@ class CatalogUngroupedCollaboratorCreateViewTest(TestCase):
 class CatalogUngroupedCollaboratorMemberViewTest(TestCase):
 
     def setUp(self):
-        self.admin = User.objects.create_user(username='uadmin4', password='pass')
-        self.member = User.objects.create_user(username='umember', password='pass')
+        self.admin = User.objects.create_user(username='uadmin4', email='uadmin4@example.com', password='pass')
+        self.member = User.objects.create_user(username='umember', email='umember@example.com', password='pass')
         self.catalog = make_catalog('Cat4', user=self.admin)
         bind_user_as_admin(self.admin, self.catalog)
         self.scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
@@ -174,7 +174,7 @@ class CatalogUngroupedCollaboratorMemberViewTest(TestCase):
     def test_admin_can_add_member_without_being_group_member(self):
         self.assertFalse(GroupMembership.objects.filter(group=self.group, user=self.admin).exists())
         self.client.force_login(self.admin)
-        self.client.post(self.add_url, {'user_id': self.member.pk, 'role_id': self.contributor_role.pk})
+        self.client.post(self.add_url, {'email': self.member.email, 'role_id': self.contributor_role.pk})
         self.assertTrue(
             GroupMembership.objects.filter(group=self.group, user=self.member, role=self.contributor_role).exists()
         )

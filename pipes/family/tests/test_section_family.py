@@ -18,33 +18,33 @@ class SectionFamilyDefaultTests(TestCase):
         return self.client.session.get('active_family')
 
     def test_mycatalog_opens_on_gsc(self):
-        self.client.get(reverse('myproject'))
+        self.client.get(reverse('project_space'))
         self.assertEqual(self.family(), 'default')
-        r = self.client.get(reverse('mycatalog'))
+        r = self.client.get(reverse('catalog_space'))
         self.assertEqual(self.family(), 'gsc')
         self.assertEqual(r.context['active_family'].name, 'gsc')
 
     def test_myproject_opens_on_default(self):
-        self.client.get(reverse('mycatalog'))
-        self.client.get(reverse('myproject'))
+        self.client.get(reverse('catalog_space'))
+        self.client.get(reverse('project_space'))
         self.assertEqual(self.family(), 'default')
 
     def test_switch_on_landing_page_is_kept_for_that_redirect(self):
         r = self.client.post(reverse('set_family'), {'family': 'default'},
-                             HTTP_REFERER='/mycatalog/', follow=True)
+                             HTTP_REFERER='/catalog-space/', follow=True)
         self.assertEqual(r.context['active_family'].name, 'default')
         # Opening the page again applies its default once more.
-        self.client.get(reverse('mycatalog'))
+        self.client.get(reverse('catalog_space'))
         self.assertEqual(self.family(), 'gsc')
 
     def test_switch_elsewhere_does_not_block_the_landing_default(self):
         self.client.post(reverse('set_family'), {'family': 'default'},
                          HTTP_REFERER='/catalog/models/')
-        self.client.get(reverse('mycatalog'))
+        self.client.get(reverse('catalog_space'))
         self.assertEqual(self.family(), 'gsc')
 
     def test_missing_family_leaves_session_alone(self):
         Family.objects.filter(name='gsc').delete()
-        self.client.get(reverse('myproject'))
-        self.client.get(reverse('mycatalog'))
+        self.client.get(reverse('project_space'))
+        self.client.get(reverse('catalog_space'))
         self.assertEqual(self.family(), 'default')

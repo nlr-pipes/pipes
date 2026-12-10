@@ -1,8 +1,8 @@
 """Per-section default family (ADR 0011).
 
 Opening a section's landing page sets the session's active family to that
-section's default: My Catalog (`/mycatalog/`) uses GSC, My Project
-(`/myproject/`) uses Default. The family switcher still works on those pages:
+section's default: My Catalog (`/catalog-space/`) uses GSC, My Project
+(`/project-space/`) uses Default. The family switcher still works on those pages:
 `SetFamilyView` records the page it redirects back to, and the landing page
 skips its default on that one request.
 """

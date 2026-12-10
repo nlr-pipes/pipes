@@ -24,8 +24,8 @@ def make_group(name, owner, role):
 class AccessGroupListViewTest(TestCase):
     def setUp(self):
         self.admin_role = make_role('Admin', 5)
-        self.user = User.objects.create_user(username='owner', password='pass')
-        self.other = User.objects.create_user(username='other', password='pass')
+        self.user = User.objects.create_user(username='owner', email='owner@example.com', password='pass')
+        self.other = User.objects.create_user(username='other', email='other@example.com', password='pass')
 
     def test_unauthenticated_redirects(self):
         self.assertEqual(self.client.get(reverse('access_group_list')).status_code, 302)
@@ -42,7 +42,7 @@ class AccessGroupListViewTest(TestCase):
 class AccessGroupCreateViewTest(TestCase):
     def setUp(self):
         make_role('Admin', 5)
-        self.user = User.objects.create_user(username='owner', password='pass')
+        self.user = User.objects.create_user(username='owner', email='owner@example.com', password='pass')
 
     def test_get_renders_form(self):
         self.client.force_login(self.user)
@@ -69,9 +69,9 @@ class AccessGroupDetailViewTest(TestCase):
         self.viewer_role = make_role('Viewer', 1)
         self.editor_role = make_role('Editor', 3)
         self.admin_role = make_role('Admin', 5)
-        self.owner = User.objects.create_user(username='owner', password='pass')
-        self.member = User.objects.create_user(username='member', password='pass')
-        self.outsider = User.objects.create_user(username='outsider', password='pass')
+        self.owner = User.objects.create_user(username='owner', email='owner@example.com', password='pass')
+        self.member = User.objects.create_user(username='member', email='member@example.com', password='pass')
+        self.outsider = User.objects.create_user(username='outsider', email='outsider@example.com', password='pass')
         self.group = make_group('GRP', self.owner, self.admin_role)
 
     def test_owner_can_view(self):
@@ -82,11 +82,23 @@ class AccessGroupDetailViewTest(TestCase):
         self.client.force_login(self.outsider)
         self.assertEqual(self.client.get(reverse('access_group_detail', args=[self.group.pk])).status_code, 403)
 
+    def test_member_table_shows_organization_and_plain_email_add_form(self):
+        from pipes.accounts.models import Organization, UserProfile
+        org = Organization.objects.create(name='Acme Energy')
+        UserProfile.objects.create(user=self.owner, organization=org)
+        self.client.force_login(self.owner)
+        resp = self.client.get(reverse('access_group_detail', args=[self.group.pk]))
+        self.assertContains(resp, 'Organization')
+        self.assertContains(resp, 'Acme Energy')
+        self.assertContains(resp, 'name="email"')
+        self.assertNotContains(resp, 'Search by email')
+        self.assertNotContains(resp, reverse('access_user_search'))
+
     def test_add_member_creates_group_membership_with_role(self):
         self.client.force_login(self.owner)
         resp = self.client.post(
             reverse('access_group_member_add', args=[self.group.pk]),
-            {'user_id': self.member.pk, 'role_id': self.viewer_role.pk},
+            {'email': self.member.email, 'role_id': self.viewer_role.pk},
             HTTP_HX_REQUEST='true',
         )
         self.assertEqual(resp.status_code, 200)
@@ -98,7 +110,7 @@ class AccessGroupDetailViewTest(TestCase):
         self.client.force_login(self.owner)
         resp = self.client.post(
             reverse('access_group_member_add', args=[self.group.pk]),
-            {'user_id': self.member.pk},
+            {'email': self.member.email},
             HTTP_HX_REQUEST='true',
         )
         self.assertEqual(resp.status_code, 200)
@@ -132,7 +144,7 @@ class AccessGroupDetailViewTest(TestCase):
         self.client.force_login(self.outsider)
         resp = self.client.post(
             reverse('access_group_member_add', args=[self.group.pk]),
-            {'user_id': self.member.pk, 'role_id': self.viewer_role.pk},
+            {'email': self.member.email, 'role_id': self.viewer_role.pk},
             HTTP_HX_REQUEST='true',
         )
         self.assertEqual(resp.status_code, 403)
@@ -140,7 +152,7 @@ class AccessGroupDetailViewTest(TestCase):
     def test_unauthenticated_cannot_add_member(self):
         resp = self.client.post(
             reverse('access_group_member_add', args=[self.group.pk]),
-            {'user_id': self.member.pk, 'role_id': self.viewer_role.pk},
+            {'email': self.member.email, 'role_id': self.viewer_role.pk},
         )
         self.assertEqual(resp.status_code, 302)
         self.assertIn('/account/login/', resp['Location'])
@@ -149,8 +161,8 @@ class AccessGroupDetailViewTest(TestCase):
 class AccessGroupDeleteViewTest(TestCase):
     def setUp(self):
         self.admin_role = make_role('Admin', 5)
-        self.owner = User.objects.create_user(username='owner2', password='pass')
-        self.other = User.objects.create_user(username='other2', password='pass')
+        self.owner = User.objects.create_user(username='owner2', email='owner2@example.com', password='pass')
+        self.other = User.objects.create_user(username='other2', email='other2@example.com', password='pass')
         self.group = make_group('GRP2', self.owner, self.admin_role)
 
     def test_owner_can_delete_unbound_group(self):
@@ -229,9 +241,9 @@ class AccessGroupUpdateViewTest(TestCase):
     def setUp(self):
         self.admin_role = make_role('Admin', 5)
         self.viewer_role = make_role('Viewer', 1)
-        self.owner = User.objects.create_user(username='owner3', password='pass')
-        self.viewer_member = User.objects.create_user(username='viewer_member', password='pass')
-        self.outsider = User.objects.create_user(username='outsider3', password='pass')
+        self.owner = User.objects.create_user(username='owner3', email='owner3@example.com', password='pass')
+        self.viewer_member = User.objects.create_user(username='viewer_member', email='viewer_member@example.com', password='pass')
+        self.outsider = User.objects.create_user(username='outsider3', email='outsider3@example.com', password='pass')
         self.group = make_group('GRP3', self.owner, self.admin_role)
         GroupMembership.objects.create(user=self.viewer_member, group=self.group, role=self.viewer_role)
 
@@ -301,8 +313,8 @@ class AccessRoleListViewTest(TestCase):
         self.viewer_role = make_role('Viewer', 1)
         self.editor_role = make_role('Editor', 3)
         self.admin_role = make_role('Admin', 5)
-        self.user = User.objects.create_user(username='ruser', password='pass')
-        self.other = User.objects.create_user(username='rother', password='pass')
+        self.user = User.objects.create_user(username='ruser', email='ruser@example.com', password='pass')
+        self.other = User.objects.create_user(username='rother', email='rother@example.com', password='pass')
         self.client.force_login(self.user)
 
     def _project_ct(self):
@@ -406,7 +418,7 @@ class AccessRoleListViewCatalogUngroupedTest(TestCase):
 
         self.curator_role = make_role('Curator', 4)
         self.admin_role = make_role('Admin', 5)
-        self.user = User.objects.create_user(username='cruser', password='pass')
+        self.user = User.objects.create_user(username='cruser', email='cruser@example.com', password='pass')
         self.catalog = Catalog.objects.create(name='Cat Roles UG')
         self.scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
         self.group = make_group('UGRolesGroup', self.user, self.curator_role)

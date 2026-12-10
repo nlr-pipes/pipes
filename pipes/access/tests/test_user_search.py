@@ -8,7 +8,7 @@ from django.urls import reverse
 class UserSearchViewTest(TestCase):
 
     def setUp(self):
-        self.searcher = User.objects.create_user(username='searcher', password='pass')
+        self.searcher = User.objects.create_superuser(username='searcher', email='searcher@example.com', password='pass')
         User.objects.create_user(username='alice', email='alice@example.com', password='pass')
         User.objects.create_user(username='alicia', email='alicia@example.com', password='pass')
         User.objects.create_user(username='bob', email='bob@example.com', password='pass')
@@ -69,3 +69,8 @@ class UserSearchViewTest(TestCase):
         response = self.client.get(self._url('pending'))
         data = json.loads(response.content)
         self.assertEqual(data, [])
+
+    def test_non_superuser_is_refused(self):
+        regular = User.objects.create_user(username='regular', email='regular@example.com', password='pass')
+        self.client.force_login(regular)
+        self.assertEqual(self.client.get(self._url('alice')).status_code, 403)

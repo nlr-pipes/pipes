@@ -1,7 +1,7 @@
 # ADR 0003 — Authorization (Identity & Access Control)
 
 **Date:** 2026-05-08
-**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31, 2026-11-01, 2026-11-06, 2026-11-23, 2026-11-30, 2026-12-01
+**Updated:** 2026-05-15, 2026-06-11, 2026-06-30, 2026-07-02, 2026-07-07, 2026-10-21, 2026-10-31, 2026-11-01, 2026-11-06, 2026-11-23, 2026-11-30, 2026-12-01, 2026-12-09
 **Status:** Accepted
 
 ---
@@ -292,7 +292,7 @@ The `access-left-sidebar.html` sidebar is used by all access pages and provides 
 - **My Groups** (`access_group_list`) — active on list, detail, and create pages
 - **My Project Roles** (`access_role_list`)
 
-#### My Groups Listing (`/access/groups/`, `/myproject/groups/`)
+#### My Groups Listing (`/access/groups/`, `/project-space/groups/`)
 
 The listing shows **all groups the requesting user is a member of**. The table is a flat
 rowspan layout: Group (merged across all its member rows) | Member Name+Org | Role | Manage button.
@@ -306,8 +306,8 @@ see the group in the list but the detail page is read-only.
 
 The group detail page's Actions dropdown (Admin/level-5 members only, same gate as
 add/remove member) has an **Edit Group** item above the Danger Zone, linking to
-`/access/groups/<pk>/edit/` (section-aware: `/myproject/groups/<pk>/edit/`,
-`/mycatalog/groups/<pk>/edit/`). A plain name/description form (same shape as
+`/access/groups/<pk>/edit/` (section-aware: `/project-space/groups/<pk>/edit/`,
+`/catalog-space/groups/<pk>/edit/`). A plain name/description form (same shape as
 `access-group-create.html`) — saves and redirects back to the detail page; a blank name
 re-renders the form with an error, same validation as group creation.
 
@@ -339,20 +339,20 @@ partial description under **GroupResourceBinding** above for the full mechanics,
 the design rationale (including the last-admin-safety check that blocks an edit which would leave
 any bound resource with zero Admins).
 
-#### My Roles (`/access/roles/`, `/myproject/roles/`, `/mycatalog/roles/`)
+#### My Roles (`/access/roles/`, `/project-space/roles/`, `/catalog-space/roles/`)
 
 `AccessRoleListView` is section-aware via `_section_from_request`. When accessed from the
-catalog section (`/mycatalog/roles/`), it renders catalog-specific roles; otherwise it shows
+catalog section (`/catalog-space/roles/`), it renders catalog-specific roles; otherwise it shows
 project roles.
 
-**Project roles** (`/myproject/roles/`): shows all projects the requesting user has access to —
+**Project roles** (`/project-space/roles/`): shows all projects the requesting user has access to —
 via direct `UserResourceBinding` or via `GroupResourceBinding` through a group they belong to.
 Table columns: Project (merged `rowspan`) | Access Group (linked or "Direct" badge) | Description | My Role (color-coded badge).
 Description shows the access group's own description when the row is group-based; "Direct resource binding" when the row is a direct `UserResourceBinding`.
 Context key: `project_groups` — list of `{project, rowspan, rows[{group, group_label, role, role_description}]}`.
 Only the active session family's project entities are shown.
 
-**Catalog roles** (`/mycatalog/roles/`): shows one card per `Catalog` the user has any binding on.
+**Catalog roles** (`/catalog-space/roles/`): shows one card per `Catalog` the user has any binding on.
 Superusers see all catalogs with an implicit Admin role.
 Each card has a flat table with five columns: Catalog | Catalog Group | Access Group | Description | My Role.
 Description shows the access group's own description when group-based; "Direct resource binding" for direct bindings.
@@ -409,3 +409,15 @@ All access pages use `Settings` as the root breadcrumb (links to `access_group_l
 - Collaborator panel (ConfigRecord) removes the direct-user add form. Shows only group bindings.
   Group binding rows show member count instead of role badge.
 - ADR 0001 entity table updated: `AccessRole` description revised, `GroupMembership` added.
+
+
+### Superuser bypass and member management (2026-12-09)
+
+`user_has_role_on_object` returns `True` for an active superuser at every level, so no call site
+needs its own superuser branch (the entity access views rely on it). Adding a member to an
+`AccessGroup` takes the user's exact email (`add_group_member(group, email, role_id)`,
+case-insensitive, active users only); `UserSearchView` (`access_user_search`) answers superusers
+only (403 otherwise), so ordinary users cannot browse the user list. Every member table
+(group detail, the catalog collaborator panels, the project access groups and roles pages, the
+Settings group list and the read-only collaborators table) has an Organization column from
+`UserProfile.organization`.

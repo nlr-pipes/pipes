@@ -275,7 +275,7 @@ before any mirroring happens.
 
 `CatalogView` (anonymous access allowed for public catalogs):
 
-`MyCatalogView` (`mycatalog`, anonymous access allowed for public catalogs):
+`MyCatalogView` (`catalog_space`, anonymous access allowed for public catalogs):
 
 **Context passed to template:**
 
@@ -508,7 +508,7 @@ assignment of existing items (`CatalogItem.group`). It never adds or removes ite
 ## URL Structure
 
 ```
-GET       /mycatalog/                          → MyCatalogView (landing page)            (mycatalog)
+GET       /catalog-space/                        → MyCatalogView (landing page)            (catalog_space)
 GET       /catalogs/                           → CatalogListView                         (catalog_list)
 GET/POST  /catalogs/create/                    → CatalogCreateView                       (catalog_create)
 GET       /catalogs/<pk>/                      → CatalogDetailView                       (catalog_detail)

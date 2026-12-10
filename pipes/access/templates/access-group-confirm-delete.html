@@ -6,9 +6,9 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       {% if section == 'myproject' %}
-        <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'project_space' %}">Project Space</a></li>
       {% elif section == 'mycatalog' %}
-        <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'catalog_space' %}">Catalog Space</a></li>
       {% endif %}
       <li class="breadcrumb-item"><a href="{{ group_list_url }}">Access Groups</a></li>
       <li class="breadcrumb-item"><a href="{{ group_detail_url }}">{{ group.name }}</a></li>

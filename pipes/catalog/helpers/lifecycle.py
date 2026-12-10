@@ -519,7 +519,7 @@ def whats_next(item, user):
             requirements = [
                 'Check every field of the pending version in the form, and fix anything wrong.',
                 'Click Save changes in the form to keep your edits without releasing them.',
-                'Click Mark Version Curated in the Version Curated step to release this version to logged-in catalog viewers with access permissions.',
+                'Click Publish Curated Version in the Version Curated step to release this version to logged-in catalog viewers with access permissions.',
             ]
             if item.approved_public:
                 requirements.append(
@@ -559,7 +559,7 @@ def blocked_actions(item, user):
         return []
     blocked = []
     if item.status == S.CURATION_REQUIRED:
-        blocked.append({'action': 'curate', 'label': 'Mark Version Curated',
+        blocked.append({'action': 'curate', 'label': 'Publish Curated Version',
                         'reason': 'Requires In Curation'})
     if item.status != S.VERSION_CURATED:
         blocked.append({'action': 'approve_public', 'label': 'Approve for Public Release',

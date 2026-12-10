@@ -1,7 +1,7 @@
 # ADR 0021 — Unified Collaborator Management for Catalog and CatalogGroup
 
 **Date:** 2026-10-31
-**Updated:** 2026-11-01, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24
+**Updated:** 2026-11-01, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24, 2026-12-09
 **Status:** Accepted
 
 ---
@@ -243,7 +243,7 @@ promoting or cleaning up. Curators are assigned through ordinary group bindings 
   building; sections reuse the Catalog's/CatalogGroup's existing Collaborators panel
   wiring; "Ungrouped Items" has no panel.
 - `pipes/access/utils.py` gains: `create_and_attach_group(creator, resource, name,
-  description)`; `add_group_member(group, user_id, role_id)`,
+  description)`; `add_group_member(group, email, role_id)` (the user is the active account whose email matches exactly, case-insensitively, via `resolve_user_by_email`; there is no user search for ordinary users),
   `remove_group_member(group, user_id)`, `update_group_member_role(group, user_id,
   role_id)` (each returning an error string or `None`); a last-admin-safety check that
   generalizes `last_admin_check` to exclude one specific membership across every resource

@@ -78,7 +78,7 @@
             {% if step.key == 'version_curated' and item.status == 'in_curation' %}
             <div class="d-flex flex-wrap gap-2 mt-2">
               <button type="submit" form="curation-form" name="action" value="curate" class="btn btn-sm btn-success">
-                <i class="fa-solid fa-check me-1"></i>Mark Version Curated
+                <i class="fa-solid fa-check me-1"></i>Publish Curated Version
               </button>
               <button type="submit" form="curation-form" name="action" value="return" class="btn btn-sm btn-outline-secondary">Back to Curation Required</button>
             </div>
@@ -100,7 +100,7 @@
           </details>
           {% endif %}
           {% if can_act and step.key == 'version_curated' and item.status == 'curation_required' %}
-          <button type="button" class="btn btn-sm btn-outline-secondary mt-2" disabled title="Requires In Curation">Mark Version Curated</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary mt-2" disabled title="Requires In Curation">Publish Curated Version</button>
           <div class="small text-muted mt-1">Available after curation starts.</div>
           {% endif %}
         </div>

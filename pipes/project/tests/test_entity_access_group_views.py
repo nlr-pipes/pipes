@@ -205,3 +205,49 @@ class EntityToConfigRecordMirrorTest(TestCase):
         self.assertFalse(GroupResourceBinding.objects.filter(
             group=self.group, content_type=ct_record, object_id=record.pk
         ).exists())
+
+
+class EntityAccessGroupSuperuserTest(TestCase):
+    """A superuser manages an entity's collaborators without holding any binding."""
+
+    def setUp(self):
+        self.admin_role = make_role('Admin', 5)
+        self.owner = User.objects.create_user(username='owner', password='pass')
+        self.superuser = User.objects.create_superuser(username='root', email='root@example.com', password='pass')
+        self.entity = make_entity(self.owner)
+        ct = ContentType.objects.get_for_model(Entity)
+        UserResourceBinding.objects.create(
+            user=self.owner, content_type=ct, object_id=self.entity.pk, role=self.admin_role
+        )
+        self.group = AccessGroup.objects.create(name='Team S')
+        self.other_group = AccessGroup.objects.create(name='Team T')
+        GroupResourceBinding.objects.create(group=self.other_group, content_type=ct, object_id=self.entity.pk)
+        GroupMembership.objects.create(user=self.owner, group=self.other_group, role=self.admin_role)
+        self.client.force_login(self.superuser)
+
+    def test_superuser_can_attach_group(self):
+        url = reverse('entity_access_group_add', kwargs={'pk': self.entity.pk})
+        response = self.client.post(url, {'group_id': self.group.pk})
+        self.assertEqual(response.status_code, 200)
+        ct = ContentType.objects.get_for_model(Entity)
+        self.assertTrue(GroupResourceBinding.objects.filter(
+            group=self.group, content_type=ct, object_id=self.entity.pk).exists())
+
+    def test_superuser_can_revoke_group(self):
+        ct = ContentType.objects.get_for_model(Entity)
+        GroupResourceBinding.objects.create(group=self.group, content_type=ct, object_id=self.entity.pk)
+        url = reverse('entity_access_group_revoke', kwargs={'pk': self.entity.pk, 'gid': self.group.pk})
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(GroupResourceBinding.objects.filter(
+            group=self.group, content_type=ct, object_id=self.entity.pk).exists())
+
+    def test_user_has_role_on_object_is_true_for_superuser_at_every_level(self):
+        from pipes.access.utils import user_has_role_on_object
+        self.assertTrue(user_has_role_on_object(self.superuser, self.entity, min_level=5))
+
+    def test_inactive_superuser_gets_no_bypass(self):
+        from pipes.access.utils import user_has_role_on_object
+        self.superuser.is_active = False
+        self.superuser.save()
+        self.assertFalse(user_has_role_on_object(self.superuser, self.entity, min_level=1))

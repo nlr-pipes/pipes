@@ -61,10 +61,10 @@
       <nav class="navbar navbar-light bg-light">
         <div class="container-fluid">
           <div class="navbar-nav me-auto flex-row">
-            <a href="{% url 'myproject' %}" class="nav-link px-2 small"><i class="fa-solid fa-laptop-file me-1"></i>Project</a>
-            <a href="{% url 'mycatalog' %}" class="nav-link px-2 small"><i class="fa-solid fa-layer-group me-1"></i>Catalog</a>
+            <a href="{% url 'project_space' %}" class="nav-link px-2 small nav-small-caps"><i class="fa-solid fa-laptop-file me-1"></i>Project Space</a>
+            <a href="{% url 'catalog_space' %}" class="nav-link px-2 small nav-small-caps"><i class="fa-solid fa-layer-group me-1"></i>Catalog Space</a>
             <span class="px-2 mt-1">|</span>
-            <a href="/docs/" class="nav-link px-2 small"><i class="fa-solid fa-book me-1"></i>Documentation</a>
+            <a href="/docs/" class="nav-link px-2 small nav-small-caps"><i class="fa-solid fa-book me-1"></i>Documentation</a>
           </div>
           <div class="navbar-nav ms-auto flex-row">
             <a href="{% url 'account_detail' %}" class="nav-link px-2 small"><i class="fa-solid fa-user me-1"></i> {{ request.user.get_full_name|default:request.user.email }}{% if request.user.is_superuser %} <small class="text-muted">(Superuser)</small>{% endif %}</a>
@@ -147,7 +147,7 @@
           <div class="collapse navbar-collapse" id="top-nav">
             <div class="navbar-nav me-auto">
               <a href="{% url 'home' %}" class="nav-link"><i class="fa-solid fa-house me-1"></i>Home</a>
-              <a href="{% url 'catalog_list' %}" class="nav-link"><i class="fa-solid fa-layer-group me-1"></i>Catalog</a>
+              <a href="{% url 'catalog_list' %}" class="nav-link"><i class="fa-solid fa-layer-group me-1"></i>Catalog Space</a>
               <a href="/docs/" class="nav-link"><i class="fa-solid fa-book me-1"></i>Documentation</a>
             </div>
             <div class="navbar-nav ms-auto">

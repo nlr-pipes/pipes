@@ -116,7 +116,7 @@ class AccessGroupListView(LoginRequiredMixin, ListView):
         all_memberships_by_group = {}
         for m in GroupMembership.objects.filter(
             group_id__in=group_ids
-        ).select_related('user', 'role').order_by('user__email'):
+        ).select_related('user', 'user__profile__organization', 'role').order_by('user__email'):
             all_memberships_by_group.setdefault(m.group_id, []).append(m)
 
         for group in ctx['access_groups']:

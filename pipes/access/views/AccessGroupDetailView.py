@@ -10,7 +10,7 @@ from pipes.access.helpers.invitations import (
 )
 from pipes.access.helpers.notify import send_invitation_email
 from pipes.access.models import AccessGroup, AccessInvitation, AccessRole, GroupMembership
-from pipes.access.utils import user_level_in_group
+from pipes.access.utils import add_group_member, user_level_in_group
 from pipes.access.views.AccessGroupListView import (
     _section_from_request, _group_list_url, _group_delete_url, _group_update_url,
 )
@@ -25,7 +25,7 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
 
     def _base_ctx(self, request, group, level):
         section = _section_from_request(request)
-        members = group.memberships.select_related('user', 'role').order_by('user__email')
+        members = group.memberships.select_related('user', 'user__profile__organization', 'role').order_by('user__email')
         roles = AccessRole.objects.all().order_by('level')
         invitations = list(group.invitations.select_related('role', 'invited_by').order_by('-created_at'))
         for invitation in invitations:
@@ -55,22 +55,7 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
         group, level = self._get_group_and_level(request, pk)
         if level < 5:
             return HttpResponseForbidden()
-        user_id = request.POST.get('user_id')
-        role_id = request.POST.get('role_id')
-        add_error = None
-        if user_id and role_id:
-            try:
-                user = User.objects.get(pk=user_id)
-                role = AccessRole.objects.get(pk=role_id)
-                _, created = GroupMembership.objects.get_or_create(
-                    user=user, group=group, defaults={'role': role}
-                )
-                if not created:
-                    add_error = f'{user.email} is already a member of this group.'
-            except (User.DoesNotExist, AccessRole.DoesNotExist):
-                add_error = 'Invalid user or role.'
-        else:
-            add_error = 'A role must be selected.'
+        add_error = add_group_member(group, request.POST.get('email', ''), request.POST.get('role_id'))
         ctx = self._base_ctx(request, group, level)
         if add_error:
             ctx['error'] = add_error

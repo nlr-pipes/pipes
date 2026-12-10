@@ -51,7 +51,7 @@ class ProjectModelRunUpdateView(EntityUpdateBaseView):
         model = self.model
         project_label = get_kind_label(project.family, project.kind)
         return [
-            ('MyProject', reverse('myproject')),
+            ('Project Space', reverse('project_space')),
             (get_kind_label(project.family, project.kind, plural=True), reverse('project_list')),
             (f'{project_label}[{project.pk}]', reverse('project_overview', args=[project.pk])),
             (

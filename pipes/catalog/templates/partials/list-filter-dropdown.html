@@ -1,0 +1,21 @@
+{# Filter dropdown for the catalog model/dataset lists. Params: label, param, values, active, base_url, q, view_mode, sort, direction. #}
+<div class="catalog-filter-bar mb-4">
+  <span class="catalog-filter-bar-label">Filter by {{ label }}</span>
+  <div class="dropdown">
+    <button class="btn btn-sm catalog-btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+      {% if active %}{{ active }}{% else %}All{% endif %}
+    </button>
+    <ul class="dropdown-menu catalog-filter-menu">
+      <li>
+        <a class="dropdown-item{% if not active %} active{% endif %}"
+           href="{{ base_url }}?{% if q %}q={{ q|urlencode }}&{% endif %}view={{ view_mode }}&sort={{ sort }}&dir={{ direction }}">All</a>
+      </li>
+      {% for val in values %}
+      <li>
+        <a class="dropdown-item{% if active == val %} active{% endif %}"
+           href="{{ base_url }}?{{ param }}={{ val|urlencode }}&{% if q %}q={{ q|urlencode }}&{% endif %}view={{ view_mode }}&sort={{ sort }}&dir={{ direction }}">{{ val }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>

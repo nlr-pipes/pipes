@@ -1,7 +1,7 @@
 # ADR 0029 — Per-Catalog Item Versioning and a Visible Curation Workflow
 
 **Date:** 2026-11-20
-**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7), 2026-12-01 (×2), 2026-12-02, 2026-12-03, 2026-12-04
+**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7), 2026-12-01 (×2), 2026-12-02, 2026-12-03, 2026-12-04, 2026-12-09
 **Status:** Accepted. This ADR supersedes the parts of ADRs 0012, 0016, 0019, 0020, 0023, 0024,
 0025, 0026 and 0028 listed in §14. Those ADRs describe the current system or point here.
 
@@ -184,7 +184,7 @@ it is, its pending changes are discarded (§3), or a catalog Admin removes the i
   directly or through a group). Catalog roles grant nothing on the master.
 - **Pending copy**: edited in place on the catalog item page by a Curator at the item's scope,
   only while the item is In Curation. Before that it is read only, and Start curation never
-  reads form fields. Save changes, Mark Version Curated and Back to Curation Required apply the
+  reads form fields. Save changes, Publish Curated Version and Back to Curation Required apply the
   form's edits in the same POST. `lifecycle.update_pending_metadata` and the action endpoint
   both refuse an edit in any other status ("Start curation before you edit the pending
   version."). The live copy is never edited directly. It changes only through Version Curated.
@@ -368,7 +368,7 @@ and the Approved Public card.
   curation** in the In Curation step (its own small form, since the pending version is read
   only until then, with a "Read only until curation starts" note above it), and **Mark
   Version Curated** and **Back to Curation Required** in the Version Curated step. Before
-  curation starts, Mark Version Curated is shown disabled with "Available after curation
+  curation starts, Publish Curated Version is shown disabled with "Available after curation
   starts". The In Curation buttons submit the pending form through the HTML `form` attribute,
   so they also save edits made there. The pending form ends with the optional note for the
   history and a **Save changes** button, which keeps edits without changing the status.
@@ -436,7 +436,7 @@ and Archived, plus a "N items have master changes waiting" line.
   update counts under Version Curated and under its pending stage, and both filters show it.
 - A section filter is included.
 - Item cards stack, in the Browse badge style: `display_status`, then "Pending update ·
-  <status>" when `pending_update_status` is set, then Approved Public (or "–"). "Master
+  <status>" when `pending_update_status` is set, then Approved Public (or a purple "Not Public"). "Master
   changed", Archived and Master retired markers sit on a row below.
 - Browse and Manage list each section's items in the same order
   (`helpers/utils.py:item_sort_key`: the live copy's display name, else the entity name, then
@@ -587,3 +587,15 @@ and changes nothing, since a shared item can't be rebuilt faithfully from per-ca
 - Breaking changes: API `status` values and one row per catalog copy, rejection of the
   `ConfigSubmitAPI` `catalog` field. The `edit` and `curate` URLs serve redirects only
   (`CatalogLegacyRedirectView`, §9); neither renders an edit page.
+
+
+### Browse filters, publication badge and breadcrumbs (2026-12-09)
+
+`CatalogBrowseView`'s Filters dropdown has Kind, Type, Curation status (the displayed status;
+offered only when the visible items hold more than one) and Visibility (Approved Public /
+Not Public, query `visibility=public|not_public`; offered to every logged-in viewer, never to
+an anonymous one). An item that is not Approved Public shows a purple lock "Not Public" badge
+(`k-status-private`) wherever the Approved Public badge can appear. The curate action's button
+reads "Publish Curated Version". Breadcrumbs run Catalog Space / Catalogs / `<catalog>` / `<page>`
+for catalog-scoped pages (item, browse, manage, examples); master and list pages run Catalog
+Space / Models or Datasets / ...

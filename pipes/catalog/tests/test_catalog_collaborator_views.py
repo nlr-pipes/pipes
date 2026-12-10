@@ -36,8 +36,8 @@ class CatalogCollaboratorCreateViewTest(TestCase):
     def setUp(self):
         self.admin_role = make_role('Admin', 5)
         self.viewer_role = make_role('Viewer', 1)
-        self.user = User.objects.create_user(username='admin', password='pass')
-        self.other = User.objects.create_user(username='other', password='pass')
+        self.user = User.objects.create_user(username='admin', email='admin@example.com', password='pass')
+        self.other = User.objects.create_user(username='other', email='other@example.com', password='pass')
         self.catalog = make_catalog('Cat', user=self.user)
         bind_user_as_admin(self.user, self.catalog)
         self.url = reverse('catalog_access_group_create', args=[self.catalog.pk])
@@ -81,9 +81,9 @@ class CatalogCollaboratorMemberViewTest(TestCase):
         self.admin_role = make_role('Admin', 5)
         self.contributor_role = make_role('Contributor', 2)
         self.viewer_role = make_role('Viewer', 1)
-        self.catalog_admin = User.objects.create_user(username='catadmin', password='pass')
-        self.other = User.objects.create_user(username='other', password='pass')
-        self.member_user = User.objects.create_user(username='member', password='pass')
+        self.catalog_admin = User.objects.create_user(username='catadmin', email='catadmin@example.com', password='pass')
+        self.other = User.objects.create_user(username='other', email='other@example.com', password='pass')
+        self.member_user = User.objects.create_user(username='member', email='member@example.com', password='pass')
         self.catalog = make_catalog('Cat', user=self.catalog_admin)
         bind_user_as_admin(self.catalog_admin, self.catalog)
 
@@ -116,7 +116,7 @@ class CatalogCollaboratorMemberViewTest(TestCase):
         )
         self.client.force_login(self.catalog_admin)
         response = self.client.post(
-            self.add_url, {'user_id': self.member_user.pk, 'role_id': self.contributor_role.pk}
+            self.add_url, {'email': self.member_user.email, 'role_id': self.contributor_role.pk}
         )
         self.assertEqual(response.status_code, 200)
         self.assertTrue(
@@ -128,7 +128,7 @@ class CatalogCollaboratorMemberViewTest(TestCase):
     def test_add_member_success(self):
         self.client.force_login(self.catalog_admin)
         self.client.post(
-            self.add_url, {'user_id': self.member_user.pk, 'role_id': self.viewer_role.pk}
+            self.add_url, {'email': self.member_user.email, 'role_id': self.viewer_role.pk}
         )
         self.assertTrue(
             GroupMembership.objects.filter(
@@ -207,7 +207,7 @@ class CatalogCollaboratorMemberViewTest(TestCase):
         self.client.force_login(self.other)
 
         response = self.client.post(
-            self.add_url, {'user_id': self.other.pk, 'role_id': self.viewer_role.pk}
+            self.add_url, {'email': self.other.email, 'role_id': self.viewer_role.pk}
         )
         self.assertEqual(response.status_code, 403)
 
@@ -253,8 +253,8 @@ class CatalogCollaboratorMemberViewCrossResourceTest(TestCase):
     def setUp(self):
         self.admin_role = make_role('Admin', 5)
         self.viewer_role = make_role('Viewer', 1)
-        self.catalog_a_admin = User.objects.create_user(username='catAadmin', password='pass')
-        self.victim_user = User.objects.create_user(username='victim', password='pass')
+        self.catalog_a_admin = User.objects.create_user(username='catAadmin', email='catAadmin@example.com', password='pass')
+        self.victim_user = User.objects.create_user(username='victim', email='victim@example.com', password='pass')
 
         self.catalog_a = make_catalog('Catalog A', user=self.catalog_a_admin)
         bind_user_as_admin(self.catalog_a_admin, self.catalog_a)
@@ -287,7 +287,7 @@ class CatalogCollaboratorMemberViewCrossResourceTest(TestCase):
         self.client.force_login(self.catalog_a_admin)
         response = self.client.post(
             self.add_url,
-            {'user_id': self.catalog_a_admin.pk, 'role_id': self.admin_role.pk},
+            {'email': self.catalog_a_admin.email, 'role_id': self.admin_role.pk},
         )
         self.assertEqual(response.status_code, 403)
         self.assertFalse(
@@ -334,8 +334,8 @@ class CatalogGroupEscalationTest(TestCase):
     def setUp(self):
         self.admin_role = make_role('Admin', 5)
         self.viewer_role = make_role('Viewer', 1)
-        self.attacker = User.objects.create_user(username='attacker', password='pass')
-        self.victim_admin = User.objects.create_user(username='victimadmin', password='pass')
+        self.attacker = User.objects.create_user(username='attacker', email='attacker@example.com', password='pass')
+        self.victim_admin = User.objects.create_user(username='victimadmin', email='victimadmin@example.com', password='pass')
 
         self.attacker_catalog = make_catalog('Attacker Catalog', user=self.attacker)
         bind_user_as_admin(self.attacker, self.attacker_catalog)
@@ -449,14 +449,14 @@ class CatalogGroupEscalationTest(TestCase):
             group=self.victim_group, content_type=self._catalog_ct(),
             object_id=self.attacker_catalog.pk,
         )
-        member = User.objects.create_user(username='newbie', password='pass')
+        member = User.objects.create_user(username='newbie', email='newbie@example.com', password='pass')
         self.client.force_login(self.attacker)
         response = self.client.post(
             reverse(
                 'catalog_access_group_member_add',
                 args=[self.attacker_catalog.pk, self.victim_group.pk],
             ),
-            {'user_id': member.pk, 'role_id': self.viewer_role.pk},
+            {'email': member.email, 'role_id': self.viewer_role.pk},
         )
         self.assertEqual(response.status_code, 200)
         self.assertTrue(
@@ -469,8 +469,8 @@ class CatalogGroupCollaboratorCreateViewTest(TestCase):
     def setUp(self):
         self.admin_role = make_role('Admin', 5)
         self.viewer_role = make_role('Viewer', 1)
-        self.user = User.objects.create_user(username='admin', password='pass')
-        self.other = User.objects.create_user(username='other', password='pass')
+        self.user = User.objects.create_user(username='admin', email='admin@example.com', password='pass')
+        self.other = User.objects.create_user(username='other', email='other@example.com', password='pass')
         self.catalog = make_catalog('Cat', user=self.user)
         self.catalog_group = make_catalog_group(self.catalog, 'Group A')
         bind_user_as_admin(self.user, self.catalog)
@@ -527,7 +527,7 @@ class CatalogGroupCollaboratorCreateViewInlineRenderingTest(TestCase):
     def setUp(self):
         self.admin_role = make_role('Admin', 5)
         self.viewer_role = make_role('Viewer', 1)
-        self.user = User.objects.create_user(username='admin', password='pass')
+        self.user = User.objects.create_user(username='admin', email='admin@example.com', password='pass')
         self.catalog = make_catalog('Cat', user=self.user)
         self.catalog_group = make_catalog_group(self.catalog, 'Group A')
         bind_user_as_admin(self.user, self.catalog)
@@ -568,9 +568,9 @@ class CatalogGroupCollaboratorMemberViewTest(TestCase):
         self.admin_role = make_role('Admin', 5)
         self.contributor_role = make_role('Contributor', 2)
         self.viewer_role = make_role('Viewer', 1)
-        self.catalog_admin = User.objects.create_user(username='catadmin', password='pass')
-        self.other = User.objects.create_user(username='other', password='pass')
-        self.member_user = User.objects.create_user(username='member', password='pass')
+        self.catalog_admin = User.objects.create_user(username='catadmin', email='catadmin@example.com', password='pass')
+        self.other = User.objects.create_user(username='other', email='other@example.com', password='pass')
+        self.member_user = User.objects.create_user(username='member', email='member@example.com', password='pass')
         self.catalog = make_catalog('Cat', user=self.catalog_admin)
         self.catalog_group = make_catalog_group(self.catalog, 'Group A')
         bind_user_as_admin(self.catalog_admin, self.catalog)
@@ -607,7 +607,7 @@ class CatalogGroupCollaboratorMemberViewTest(TestCase):
         )
         self.client.force_login(self.catalog_admin)
         response = self.client.post(
-            self.add_url, {'user_id': self.member_user.pk, 'role_id': self.contributor_role.pk}
+            self.add_url, {'email': self.member_user.email, 'role_id': self.contributor_role.pk}
         )
         self.assertEqual(response.status_code, 200)
         self.assertTrue(
@@ -619,7 +619,7 @@ class CatalogGroupCollaboratorMemberViewTest(TestCase):
     def test_add_member_success(self):
         self.client.force_login(self.catalog_admin)
         self.client.post(
-            self.add_url, {'user_id': self.member_user.pk, 'role_id': self.viewer_role.pk}
+            self.add_url, {'email': self.member_user.email, 'role_id': self.viewer_role.pk}
         )
         self.assertTrue(
             GroupMembership.objects.filter(
@@ -699,7 +699,7 @@ class CatalogGroupCollaboratorMemberViewTest(TestCase):
         self.client.force_login(self.other)
 
         response = self.client.post(
-            self.add_url, {'user_id': self.other.pk, 'role_id': self.viewer_role.pk}
+            self.add_url, {'email': self.other.email, 'role_id': self.viewer_role.pk}
         )
         self.assertEqual(response.status_code, 403)
 
@@ -806,8 +806,8 @@ class CatalogGroupCollaboratorMemberViewCrossResourceTest(TestCase):
     def setUp(self):
         self.admin_role = make_role('Admin', 5)
         self.viewer_role = make_role('Viewer', 1)
-        self.catalog_a_admin = User.objects.create_user(username='catAadmin', password='pass')
-        self.victim_user = User.objects.create_user(username='victim', password='pass')
+        self.catalog_a_admin = User.objects.create_user(username='catAadmin', email='catAadmin@example.com', password='pass')
+        self.victim_user = User.objects.create_user(username='victim', email='victim@example.com', password='pass')
 
         self.catalog_a = make_catalog('Catalog A', user=self.catalog_a_admin)
         bind_user_as_admin(self.catalog_a_admin, self.catalog_a)
@@ -844,7 +844,7 @@ class CatalogGroupCollaboratorMemberViewCrossResourceTest(TestCase):
         self.client.force_login(self.catalog_a_admin)
         response = self.client.post(
             self.add_url,
-            {'user_id': self.catalog_a_admin.pk, 'role_id': self.admin_role.pk},
+            {'email': self.catalog_a_admin.email, 'role_id': self.admin_role.pk},
         )
         self.assertEqual(response.status_code, 403)
         self.assertFalse(
@@ -883,8 +883,8 @@ class CollaboratorPanelErrorRerenderTest(TestCase):
     def setUp(self):
         self.admin_role = make_role('Admin', 5)
         self.viewer_role = make_role('Viewer', 1)
-        self.catalog_admin = User.objects.create_user(username='catadmin', password='pass')
-        self.member_user = User.objects.create_user(username='member', password='pass')
+        self.catalog_admin = User.objects.create_user(username='catadmin', email='catadmin@example.com', password='pass')
+        self.member_user = User.objects.create_user(username='member', email='member@example.com', password='pass')
         self.catalog = make_catalog('Cat', user=self.catalog_admin)
         bind_user_as_admin(self.catalog_admin, self.catalog)
         self.catalog_group = make_catalog_group(self.catalog, 'Group A')
@@ -901,7 +901,8 @@ class CollaboratorPanelErrorRerenderTest(TestCase):
         self.assertIn('Unbind group', content)
         self.assertIn('<select name="role_id"', content)
         self.assertIn('title="Remove member"', content)
-        self.assertIn('Search by email', content)
+        self.assertIn('name="email"', content)
+        self.assertNotIn('Search by email', content)
 
     def test_catalog_member_view_error_keeps_full_panel(self):
         GroupResourceBinding.objects.create(
@@ -911,7 +912,7 @@ class CollaboratorPanelErrorRerenderTest(TestCase):
         self.client.force_login(self.catalog_admin)
         response = self.client.post(
             reverse('catalog_access_group_member_add', args=[self.catalog.pk, self.group.pk]),
-            {'user_id': self.member_user.pk, 'role_id': self.viewer_role.pk},
+            {'email': self.member_user.email, 'role_id': self.viewer_role.pk},
         )
         self.assertContains(response, 'already a member')
         self._assert_full_admin_panel(
@@ -933,7 +934,7 @@ class CollaboratorPanelErrorRerenderTest(TestCase):
                 'catalog_group_access_group_member_add',
                 args=[self.catalog.pk, self.catalog_group.pk, self.group.pk],
             ),
-            {'user_id': self.member_user.pk, 'role_id': self.viewer_role.pk},
+            {'email': self.member_user.email, 'role_id': self.viewer_role.pk},
         )
         self.assertContains(response, 'already a member')
         self._assert_full_admin_panel(

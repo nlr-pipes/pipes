@@ -2,7 +2,7 @@
 {% load catalog_tags %}
 {% load static %}
 
-{% block title %}Catalog | PIPES{% endblock title %}
+{% block title %}Catalog Space | PIPES{% endblock title %}
 
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
@@ -11,7 +11,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
+      <li class="breadcrumb-item active" aria-current="page"><a href="{% url 'catalog_space' %}">Catalog Space</a></li>
     </ol>
   </nav>
 {% endblock sub_nav %}
@@ -26,7 +26,7 @@
     {# Hero #}
     <div class="catalog-hero m-3">
       <div class="hero-content">
-        <h1 class="hero-title">Catalog</h1>
+        <h1 class="hero-title">Catalog Space</h1>
         <div class="catalog-feature-tags">
           <span class="catalog-feature-tag catalog-feature-tag-private"><i class="fa-solid fa-lock"></i>Private</span>
           <span class="catalog-feature-tag catalog-feature-tag-public"><i class="fa-solid fa-globe"></i>Public</span>

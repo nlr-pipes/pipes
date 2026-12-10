@@ -17,7 +17,7 @@ class ProjectUpdateView(EntityUpdateBaseView):
 
     def get_breadcrumbs(self, entity):
         return [
-            ('MyProject', reverse('myproject')),
+            ('Project Space', reverse('project_space')),
             (get_kind_label(entity.family, entity.kind, plural=True), reverse('project_list')),
             (f'{self.label}[{entity.pk}]', reverse('project_overview', args=[entity.pk])),
             ('Update', None),

@@ -192,7 +192,7 @@ class ProjectModelUpdateGetTest(ModelUpdateTestBase):
     def test_breadcrumbs(self):
         response = self.client.get(self.url)
         self.assertEqual(response.context['breadcrumbs'], [
-            ('MyProject', reverse('myproject')),
+            ('Project Space', reverse('project_space')),
             ('Projects', reverse('project_list')),
             (f'Project[{self.project.pk}]', reverse('project_overview', args=[self.project.pk])),
             ('Models', reverse('project_model_list', args=[self.project.pk])),

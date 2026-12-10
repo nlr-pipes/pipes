@@ -15,7 +15,7 @@ class CatalogViewTest(TestCase):
 
     def setUp(self):
         make_roles()
-        self.url = reverse('mycatalog')
+        self.url = reverse('catalog_space')
         self.user = make_user('u1')
         self.admin = make_user('admin')
         self.P = make_catalog('Pub', is_public=True, admin=self.admin)
@@ -90,7 +90,7 @@ class RecentsNameFallbackTests(TestCase):
                                   live={}, approved_public=True)
         ds = make_catalog_item(self.P, make_master('EntityDatasetName', kind='catalog_dataset'),
                                'version_curated', live={}, approved_public=True)
-        response = self.client.get(reverse('mycatalog'))
+        response = self.client.get(reverse('catalog_space'))
         html = response.content.decode()
         self.assertRegex(
             html, r'href="%s"[^>]*>\s*EntityModelName\s*</a>'
@@ -103,6 +103,6 @@ class RecentsNameFallbackTests(TestCase):
         make_catalog_item(self.P, make_master('ent'), 'version_curated',
                           live={'name': 'plain', 'display_name': 'Pretty Name'},
                           approved_public=True)
-        response = self.client.get(reverse('mycatalog'))
+        response = self.client.get(reverse('catalog_space'))
         self.assertEqual(response.context['recent_catalog_models'][0].display_name, 'Pretty Name')
         self.assertContains(response, 'Pretty Name')

@@ -20,13 +20,13 @@ class SetFamilyViewTest(TestCase):
 
     def test_sets_valid_family_in_session(self):
         self.client.login(username='u1', password='pass')
-        self.client.post(self.url, {'family': 'gsc'}, HTTP_REFERER='/myproject/')
+        self.client.post(self.url, {'family': 'gsc'}, HTTP_REFERER='/project-space/')
         self.assertEqual(self.client.session['active_family'], 'gsc')
 
     def test_redirects_to_referer(self):
         self.client.login(username='u1', password='pass')
-        response = self.client.post(self.url, {'family': 'gsc'}, HTTP_REFERER='/myproject/projects/')
-        self.assertRedirects(response, '/myproject/projects/', fetch_redirect_response=False)
+        response = self.client.post(self.url, {'family': 'gsc'}, HTTP_REFERER='/project-space/projects/')
+        self.assertRedirects(response, '/project-space/projects/', fetch_redirect_response=False)
 
     def test_redirects_to_root_when_no_referer(self):
         self.client.login(username='u1', password='pass')
@@ -35,7 +35,7 @@ class SetFamilyViewTest(TestCase):
 
     def test_ignores_invalid_family_name(self):
         self.client.login(username='u1', password='pass')
-        self.client.post(self.url, {'family': 'nonexistent'}, HTTP_REFERER='/myproject/')
+        self.client.post(self.url, {'family': 'nonexistent'}, HTTP_REFERER='/project-space/')
         self.assertNotIn('active_family', self.client.session)
 
     def test_get_not_allowed(self):

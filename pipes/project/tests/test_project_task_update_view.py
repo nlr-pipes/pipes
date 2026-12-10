@@ -254,7 +254,7 @@ class ProjectTaskUpdateGetTest(TaskUpdateTestBase):
         response = self.client.get(self.url)
         self.assertEqual(response.context['cancel_url'], self.detail_url)
         self.assertEqual(response.context['breadcrumbs'], [
-            ('MyProject', reverse('myproject')),
+            ('Project Space', reverse('project_space')),
             ('Projects', reverse('project_list')),
             (f'Project[{self.project.pk}]', reverse('project_overview', args=[self.project.pk])),
             ('Tasks', reverse('project_task_list', args=[self.project.pk])),

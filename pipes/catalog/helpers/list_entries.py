@@ -164,7 +164,8 @@ def build_list_entries(user, kind, filter_key, active_filter, q, sort=None, dire
         _logged_in_entries(user, kind) if user.is_authenticated
         else _anonymous_entries(user, kind)
     )
-    all_values = sorted({e.meta.get(filter_key) for e in entries if e.meta.get(filter_key)})
+    all_values = sorted({e.meta.get(filter_key) for e in entries if e.meta.get(filter_key)},
+                        key=lambda v: (str(v).lower(), str(v)))
     total_count = len(entries)
     if active_filter:
         entries = [e for e in entries if e.meta.get(filter_key) == active_filter]

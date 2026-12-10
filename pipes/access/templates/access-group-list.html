@@ -12,9 +12,9 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       {% if section == 'myproject' %}
-        <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'project_space' %}">Project Space</a></li>
       {% elif section == 'mycatalog' %}
-        <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'catalog_space' %}">Catalog Space</a></li>
       {% endif %}
       <li class="breadcrumb-item active" aria-current="page">Access Groups</li>
     </ol>
@@ -55,10 +55,11 @@
   <div class="table-responsive">
     <table class="table k-table" style="table-layout:fixed;width:100%;">
       <colgroup>
-        <col style="width:20%">
-        <col style="width:32%">
-        <col style="width:22%">
         <col style="width:16%">
+        <col style="width:26%">
+        <col style="width:18%">
+        <col style="width:18%">
+        <col style="width:12%">
         <col style="width:10%">
       </colgroup>
       <thead>
@@ -66,6 +67,7 @@
           <th scope="col">Group</th>
           <th scope="col">Member</th>
           <th scope="col">Name</th>
+          <th scope="col">Organization</th>
           <th scope="col">Role</th>
           <th scope="col"></th>
         </tr>
@@ -88,6 +90,7 @@
                   —
                 {% endif %}
               </td>
+              <td class="small text-truncate">{{ m.user.profile.organization.name|default:"—" }}</td>
               <td>
                 {% if m.role.name == 'Admin' %}
                   <span class="badge rounded-pill" style="background:#0079C2;color:#fff;">{{ m.role.name }}</span>
@@ -113,7 +116,7 @@
           {% else %}
           <tr {% if forloop.counter|divisibleby:2 %}class="group-stripe"{% endif %}>
             <td class="fw-medium"><a href="{% url group_detail_url_name group.pk %}">{{ group.name }}</a></td>
-            <td colspan="3" class="text-muted small">No members.</td>
+            <td colspan="4" class="text-muted small">No members.</td>
             <td class="text-end pe-3">
               {% if group.pk in manageable_group_ids %}
               <a href="{% url group_detail_url_name group.pk %}" class="btn btn-sm" style="background-color:#0079C2;color:#fff;" title="Manage">

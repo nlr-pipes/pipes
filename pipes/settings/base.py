@@ -314,7 +314,7 @@ LOGGING = {
 
 # Authentication settings
 LOGIN_URL = "/account/login/"
-LOGIN_REDIRECT_URL = "/myproject/"
+LOGIN_REDIRECT_URL = "/project-space/"
 LOGOUT_REDIRECT_URL = "/"
 
 

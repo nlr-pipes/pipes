@@ -8,7 +8,7 @@ class LoginView(DjangoLoginView):
     redirect_authenticated_user = True
 
     def get_success_url(self):
-        return self.get_redirect_url() or '/myproject/'
+        return self.get_redirect_url() or '/project-space/'
 
     def form_valid(self, form):
         messages.success(self.request, 'You have successfully logged in.')

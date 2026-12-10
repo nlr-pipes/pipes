@@ -151,14 +151,14 @@ The authenticated top nav bar (inside `base.html`) has two groups:
 
 | Side | Links |
 |------|-------|
-| Left | MyProject · Catalog · **Settings** · \| · Documentation |
+| Left | Project Space · Catalog Space · **Settings** · \| · Documentation (small caps) |
 | Right | User name (account detail) · Logout |
 
 **Settings** (`fa-gear`) links to `access_group_list` and is the entry point to the access management section. Each section of the app has its own left sidebar template:
 
 | Section | Sidebar template |
 |---------|-----------------|
-| MyProject (projects, sources) | `myproject-left-sidebar.html` |
+| Project Space (projects, configs; `/project-space/`) | `myproject-left-sidebar.html` |
 | Project sub-pages (overview, pipeline, timeline, etc.) | `project-left-sidebar.html` — static template; no nav_items context variable |
 | Settings (access groups, roles) | `access-left-sidebar.html` |
 
@@ -178,6 +178,8 @@ Pre-login pages use Bootstrap's `.container`; post-login pages (and `.main-conte
 | Orange      | `#EE9521` |
 | Light gray  | `#D1D5D8` |
 | Dark gray   | `#626D72` |
+
+**Section titles:** the blue left-sidebar section titles and the top-nav links use small caps (`font-variant: small-caps`; capital first letters, smaller capitals for the rest).
 
 **Button size rule:** default Bootstrap size (no `btn-sm`) for primary/destructive/navigation buttons on headers and forms; `btn-sm` only for compact in-table/icon-only controls.
 
