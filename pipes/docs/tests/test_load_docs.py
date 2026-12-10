@@ -8,7 +8,7 @@ from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 from wagtail.models import Page, Site
 
-from pipes.docs.markdown_import import heading_anchors, heading_slug, inline, parse_blocks, resolve_doc_links
+from pipes.docs.helpers.markdown_import import heading_anchors, heading_slug, inline, parse_blocks, resolve_doc_links
 from pipes.docs.templatetags.docs_tags import heading_anchors as heading_anchors_filter
 from pipes.docs.models import DocsMenu, DocsMenuItem, FullDoc, HomeDoc, SchemaDoc, SideDoc, ViewSideDocBinding
 

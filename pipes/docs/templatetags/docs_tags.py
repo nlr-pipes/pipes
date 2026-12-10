@@ -3,7 +3,7 @@ import re
 from django import template
 from django.utils.safestring import mark_safe
 
-from pipes.docs.markdown_import import SlugCounter, heading_slug
+from pipes.docs.helpers.markdown_import import SlugCounter, heading_slug
 
 register = template.Library()
 

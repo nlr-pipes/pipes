@@ -105,7 +105,7 @@ pipes/
 │   ├── diagram/                # DiagramRecord model + ReactFlow editor view
 │   │   ├── templates/          # diagram-create.html
 │   │   └── views/              # DiagramRecordCreateView
-│   ├── docs/                   # Wagtail CMS docs (served at /docs/); HomeDoc/FullDoc/SideDoc/SchemaDoc page types; registry.py auto-discovers Pydantic schemas
+│   ├── docs/                   # Wagtail CMS docs (served at /docs/); HomeDoc/FullDoc/SideDoc/SchemaDoc page types; registry.py auto-discovers Pydantic schemas; helpers/markdown_import.py parses the Markdown user docs
 │   ├── domain/                 # Entity, EntityVersion, EntityRelationship models + domain DB layer
 │   │   ├── apis/               # EntityFieldsAPI.py (GET /api/entity/<pk>/fields/, field descriptors for the pipeline panel)
 │   │   ├── helpers/            # entity_update.py (shared validate/plan/apply, VALIDATOR_MAP, EXTRA_VALIDATORS, NORMALISERS, POST_APPLY_HOOKS, user_can_update, supports_update, strip_ui_keys, validate_new_metadata, form_fingerprint, `apply_update(complete=, confirm_warnings=)`), stage.py (entity stage: `entity_stage`, `stages_for`, `stage_context`, Complete mark; ADR 0037), entity_create.py (create_entity_from_metadata), entity_form.py (schema-driven update form builder/reader, widgets incl. `select` for enum fields, field_to_dict/fields_to_dicts, `LOCKED_FORM_FIELDS` read-only model run fields), team_rules.py (team name rule, name normaliser, team_has_members), model_rules.py (sync_model_team_link post-apply hook), entity_view.py (read-only display view model shared by the model, model run, dataset and task detail pages)

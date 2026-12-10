@@ -8,7 +8,7 @@ from django.urls import get_resolver
 from django.utils.text import slugify
 from wagtail.models import Page, Site
 
-from pipes.docs.markdown_import import discover, heading_anchors, resolve_doc_links
+from pipes.docs.helpers.markdown_import import discover, heading_anchors, resolve_doc_links
 from pipes.docs.models import (
     DocsMenu, DocsMenuItem, FullDoc, HomeDoc, SchemaDoc, SideDoc, ViewSideDocBinding,
 )
