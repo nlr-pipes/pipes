@@ -222,7 +222,7 @@
         <div class="modal-body">
           <p class="publish-intro mb-4">
             <i class="fa-solid fa-circle-info"></i>
-            <span>This adds <strong>{{ display_name }}</strong> to a catalog you have access to, as a <strong>Curation Required</strong> item. A catalog Curator reviews it before it goes live. Choose where it goes, then decide whether to pre-approve it for public release.</span>
+            <span><strong>Submitting starts a curation review.</strong> Your config will be published to the catalog automatically once curation is complete. Choose the catalog and the visibility it should have when it is published.</span>
           </p>
 
           <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
@@ -248,35 +248,35 @@
             </template>
           </select>
 
-          <div class="publish-step-title"><span class="publish-step-num">3</span>Release</div>
+          <div class="publish-step-title"><span class="publish-step-num">3</span>Visibility</div>
           <div class="publish-release">
             <div class="publish-note" x-show="!cat">
-              <i class="fa-solid fa-circle-info me-2"></i>Choose a catalog to see its public release options.
+              <i class="fa-solid fa-circle-info me-2"></i>Choose a catalog to see its visibility options.
             </div>
 
             {# Private catalog: nothing to decide about public release #}
             <template x-if="cat && !cat.is_public">
               <div class="publish-note">
-                <i class="fa-solid fa-lock me-2"></i>This catalog is <strong>private</strong>. The item is visible only to people with access to this catalog, and it cannot be released to the public from here.
+                <i class="fa-solid fa-lock me-2"></i>This catalog is <strong>private</strong>, so the item is published as <strong>Private</strong>: visible only to people with access to this catalog. It cannot be made public from here.
               </div>
             </template>
 
             {# Public catalog: pre-approve or not #}
             <template x-if="cat && cat.is_public">
               <div>
-                <div class="d-grid gap-2 mb-3" role="radiogroup" aria-label="Public release">
+                <div class="d-grid gap-2 mb-3" role="radiogroup" aria-label="Visibility">
                   <label class="publish-choice" :class="{ 'is-selected': preApprove === '0' }">
                     <input class="form-check-input mt-1" type="radio" name="pre_approve_public" value="0" x-model="preApprove" @change="agreed = false">
                     <span>
-                      <span class="fw-semibold d-block">Do not pre-approve</span>
-                      <span class="text-muted small">A Curator reviews the record first. Public release is decided later, after curation.</span>
+                      <span class="fw-semibold d-block"><i class="fa-solid fa-lock me-1"></i>Private</span>
+                      <span class="text-muted small">Catalog access required. Only people with access to this catalog can see it. The curator can make it public later based on request.</span>
                     </span>
                   </label>
                   <label class="publish-choice" :class="{ 'is-selected': preApprove === '1' }">
                     <input class="form-check-input mt-1" type="radio" name="pre_approve_public" value="1" x-model="preApprove">
                     <span>
-                      <span class="fw-semibold d-block">Pre-approve for public release</span>
-                      <span class="text-muted small">If a Curator curates the record without changing it, it becomes Approved Public automatically and is visible to anyone.</span>
+                      <span class="fw-semibold d-block"><i class="fa-solid fa-globe me-1"></i>Public</span>
+                      <span class="text-muted small">Everyone on the internet. Published as public once curation is complete. If the record is changed after curation, re-curation would be needed.</span>
                     </span>
                   </label>
                 </div>
@@ -285,7 +285,7 @@
                   <div class="publish-note">
                     <div class="form-check mb-0">
                       <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_publication_disclaimer" value="1" x-model="agreed">
-                      <label class="form-check-label" for="id_agree_publication_disclaimer">I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a> and pre-approve this record for public release once it is curated. Any change made during curation cancels the pre-approval.</label>
+                      <label class="form-check-label" for="id_agree_publication_disclaimer">I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a> and want this record to be public once it is curated. Any change made during curation cancels this and keeps it private.</label>
                     </div>
                   </div>
                 </div>
@@ -296,7 +296,7 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
           <button type="submit" class="btn btn-primary" :disabled="!canSubmit">
-            <i class="fa-solid fa-paper-plane me-1"></i>Submit
+            <i class="fa-solid fa-paper-plane me-1"></i>Submit for Publication to Catalog
           </button>
         </div>
       </form>
