@@ -19,7 +19,7 @@
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'catalog_space' %}">Catalog Space</a></li>
       <li class="breadcrumb-item"><a href="{% url list_url_name %}">{{ kind_label_plural }}</a></li>
-      <li class="breadcrumb-item active" aria-current="page">Master[{{ entity.pk }}]</li>
+      <li class="breadcrumb-item active" aria-current="page">Master [{{ display_name|truncatechars:40 }}]</li>
     </ol>
   </nav>
 {% endblock sub_nav %}
@@ -119,7 +119,7 @@
                 <td>
                   <a href="{{ chip.url }}" class="text-decoration-none fw-medium">{{ chip.catalog_name }}</a>
                   <span class="badge rounded-pill ms-2 {{ chip.status|status_badge_class }}">{{ chip.status_label }}</span>
-                  {% if chip.approved_public %}<span class="badge rounded-pill badge-public ms-1">Approved Public</span>{% endif %}
+                  {% if chip.approved_public %}<span class="badge rounded-pill badge-public ms-1">Public</span>{% endif %}
                   {% if chip.archived %}<span class="badge rounded-pill bg-secondary ms-1">Archived</span>{% endif %}
                   {% if chip.has_pending_update %}<span class="badge rounded-pill bg-info text-dark ms-1">Update pending</span>{% endif %}
                 </td>

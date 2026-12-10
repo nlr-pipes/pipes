@@ -121,7 +121,7 @@ class ProjectTeamCreateGetTest(TeamCreateTestBase):
         self.assertEqual(response.context['breadcrumbs'], [
             ('Project Space', reverse('project_space')),
             ('Projects', reverse('project_list')),
-            (f'Project[{self.project.pk}]', reverse('project_overview', args=[self.project.pk])),
+            (f'Project [{self.project.name}]', reverse('project_overview', args=[self.project.pk])),
             ('Teams', reverse('project_team_list', args=[self.project.pk])),
             ('New Team', None),
         ])

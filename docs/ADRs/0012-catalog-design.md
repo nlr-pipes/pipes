@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23 (×2), 2026-11-24, 2026-12-03, 2026-12-09
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23 (×2), 2026-11-24, 2026-12-03, 2026-12-09, 2026-12-10
 **Status:** Accepted
 
 ---
@@ -292,7 +292,7 @@ before any mirroring happens.
 
 ### 9. Catalog Detail Page
 
-A `Catalog` detail page (`/catalogs/<pk>/`) renders items organized by `CatalogGroup`:
+A `Catalog` Manage page (`/catalogs/<pk>/manage/`) renders items organized by `CatalogGroup`:
 
 ```
 [Catalog: NLR Energy Models]
@@ -337,7 +337,7 @@ copy's live metadata otherwise.
 
 ---
 
-### 11. CatalogBrowseView (`/catalogs/<pk>/browse/`)
+### 11. CatalogBrowseView (`/catalogs/<pk>/`)
 
 `CatalogBrowseView` — anonymous-reachable for public catalogs (ADR 0025), visibility gate via
 `get_visible_catalogs(request.user)`. Template: `catalog-browse.html`. Both right sidebar and
@@ -450,7 +450,7 @@ catalog public goes through a separate catalog publishing workflow (not yet defi
 success: creates `Catalog`, creates `UserResourceBinding(user, catalog, role=Admin)` for creator,
 redirects to `catalog_detail/<pk>/`. Breadcrumb: `Catalogs / New Catalog`.
 
-### 17. CatalogDetailView (`/catalogs/<pk>/`)
+### 17. CatalogDetailView (`/catalogs/<pk>/manage/`)
 
 Visible to users who can see the catalog via `get_visible_catalogs()`.
 Single-column layout of flat blocks (square corners, no shadows, no hover lift), each a heading
@@ -512,8 +512,8 @@ assignment of existing items (`CatalogItem.group`). It never adds or removes ite
 GET       /catalog-space/                        → MyCatalogView (landing page)            (catalog_space)
 GET       /catalogs/                           → CatalogListView                         (catalog_list)
 GET/POST  /catalogs/create/                    → CatalogCreateView                       (catalog_create)
-GET       /catalogs/<pk>/                      → CatalogDetailView                       (catalog_detail)
-GET       /catalogs/<pk>/browse/              → CatalogBrowseView                       (catalog_browse)
+GET       /catalogs/<pk>/                      → CatalogBrowseView                       (catalog_browse)
+GET       /catalogs/<pk>/manage/               → CatalogDetailView                       (catalog_detail)
 POST      /catalogs/<pk>/delete/              → CatalogDeleteView                       (catalog_delete)
 POST      /catalogs/<pk>/update/               → CatalogUpdateView                       (catalog_update)
 POST      /catalogs/<pk>/access/add/                        → CatalogAccessGroupAddView               (catalog_access_group_add)

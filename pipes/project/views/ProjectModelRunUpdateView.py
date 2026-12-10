@@ -53,15 +53,15 @@ class ProjectModelRunUpdateView(EntityUpdateBaseView):
         return [
             ('Project Space', reverse('project_space')),
             (get_kind_label(project.family, project.kind, plural=True), reverse('project_list')),
-            (f'{project_label}[{project.pk}]', reverse('project_overview', args=[project.pk])),
+            (f'{project_label} [{project.name}]', reverse('project_overview', args=[project.pk])),
             (
                 get_kind_label(model.family, model.kind, plural=True),
                 reverse('project_model_list', args=[project.pk]),
             ),
             (
-                f'{get_kind_label(model.family, model.kind)}[{model.pk}]',
+                f'{get_kind_label(model.family, model.kind)} [{model.name}]',
                 reverse('project_model_detail', args=[project.pk, model.pk]),
             ),
-            (f'{self.label}[{entity.pk}]', self._detail_url(entity)),
+            (f'{self.label} [{entity.name}]', self._detail_url(entity)),
             ('Update', None),
         ]

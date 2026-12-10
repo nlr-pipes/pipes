@@ -19,8 +19,10 @@
 <div class="catalog-model-card-wrap item-row" data-item-pk="{{ item.pk }}">
   <a href="{{ item.detail_url }}" class="catalog-model-card"
      {% if meta.description %}title="{{ meta.description|to_display_text }}"{% endif %}>
-    <div class="catalog-card-avatar">
-      {% if item.entity.kind == 'catalog_model' %}{% logo_or_icon item.live_logo "fa-cube" item.card_name %}{% else %}{% logo_or_icon item.live_logo "fa-database" item.card_name %}{% endif %}
+    <div class="catalog-card-logo-header">
+      <div class="catalog-card-avatar">
+        {% if item.entity.kind == 'catalog_model' %}{% logo_or_icon item.card_logo "fa-cube" item.card_name %}{% else %}{% logo_or_icon item.card_logo "fa-database" item.card_name %}{% endif %}
+      </div>
     </div>
     <div>
       <div class="catalog-card-name">{{ item.card_name }}</div>

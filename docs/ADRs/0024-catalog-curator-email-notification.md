@@ -8,7 +8,7 @@
 
 ## Context
 
-The per-catalog Manage page (`/catalogs/<pk>/`, `CatalogDetailView`/`catalog-detail.html`,
+The per-catalog Manage page (`/catalogs/<pk>/manage/`, `CatalogDetailView`/`catalog-detail.html`,
 ADR 0020 as amended by ADR 0021/0022/0023/0029) lets an Admin and scoped Curators see which
 items still need attention, but there is no way to proactively tell a curator their items
 are waiting — a curator only finds out by visiting the page. For a catalog with many

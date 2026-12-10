@@ -8,7 +8,7 @@
 
 ## Context
 
-The per-catalog Manage page (`/catalogs/<pk>/`, `CatalogDetailView`/`catalog-detail.html`,
+The per-catalog Manage page (`/catalogs/<pk>/manage/`, `CatalogDetailView`/`catalog-detail.html`,
 ADR 0020 §5 as amended by ADR 0021 §2) shows one section per `CatalogGroup` plus a
 trailing "Ungrouped Items" section. Each `CatalogGroup` section's
 collaborator/curator management lives behind a "Manage Collaborators" button that opens a

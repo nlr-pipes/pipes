@@ -335,14 +335,15 @@ class BreadcrumbTests(CatalogItemDetailBase):
         nav = nav[:nav.index('</nav>')]
         return [re.sub(r'<[^>]+>|\\s+', ' ', li).strip() for li in re.findall(r'<li[^>]*>(.*?)</li>', nav, re.S)]
 
-    def test_admin_path_includes_the_catalog_linked_to_its_manage_page(self):
+    def test_admin_path_links_the_catalog_to_its_browse_page(self):
         item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED,
                                  live=default_metadata('m1'))
         self.client.force_login(self.admin)
         resp = self.client.get(url(item))
-        self.assertEqual(self.crumbs(resp)[:4],
-                         ['Catalog Space', 'Catalogs', 'Cat', f'Tool[{item.pk}]'])
-        self.assertContains(resp, f'href="{reverse("catalog_detail", args=[self.catalog.pk])}"')
+        crumbs = self.crumbs(resp)
+        self.assertEqual(crumbs[:3], ['Catalog Space', 'Catalogs', 'Catalog [Cat]'])
+        self.assertEqual(crumbs[3], 'Tool [m1]')
+        self.assertContains(resp, f'href="{reverse("catalog_browse", args=[self.catalog.pk])}"')
 
     def test_non_admin_path_links_the_catalog_to_its_browse_page(self):
         item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED,
@@ -351,5 +352,5 @@ class BreadcrumbTests(CatalogItemDetailBase):
         bind(viewer, self.catalog, 'Viewer')
         self.client.force_login(viewer)
         resp = self.client.get(url(item))
-        self.assertEqual(self.crumbs(resp)[:3], ['Catalog Space', 'Catalogs', 'Cat'])
+        self.assertEqual(self.crumbs(resp)[:3], ['Catalog Space', 'Catalogs', 'Catalog [Cat]'])
         self.assertContains(resp, f'href="{reverse("catalog_browse", args=[self.catalog.pk])}"')

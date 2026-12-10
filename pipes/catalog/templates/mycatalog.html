@@ -161,7 +161,7 @@
                         </div>
                         <div class="catalog-entry-meta d-flex gap-3 mt-1">
                           <span><i class="fa-solid {% if catalog.is_public %}fa-globe{% else %}fa-lock{% endif %}"></i> {% if catalog.is_public %}Public{% else %}Private{% endif %}</span>
-                          <span><i class="fa-regular fa-clock"></i> {{ catalog.created_at|timesince }} ago</span>
+                          <span><i class="fa-regular fa-clock"></i> Updated {{ catalog.updated_at|timesince }} ago</span>
                         </div>
                       </div>
                     </div>
@@ -211,7 +211,7 @@
                           {% endif %}
                           <span>
                             <i class="fa-regular fa-clock"></i>
-                            {{ entry.created_at|timesince }} ago
+                            Updated {{ entry.updated_at|timesince }} ago
                           </span>
                         </div>
                       </div>
@@ -272,7 +272,7 @@
                           {% endif %}
                           <span>
                             <i class="fa-regular fa-clock"></i>
-                            {{ entry.created_at|timesince }} ago
+                            Updated {{ entry.updated_at|timesince }} ago
                           </span>
                         </div>
                       </div>

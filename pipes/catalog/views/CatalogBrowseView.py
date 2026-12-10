@@ -47,8 +47,12 @@ class CatalogBrowseView(View):
             row.display_name = row.meta.get('display_name') or row.meta.get('name') or row.entity.name
             if row.is_status_only and sees_pending(row):
                 row.card_description = (row.pending_metadata or {}).get('description')
+                # Not curated yet: show the pending logo to the viewers who may see pending content.
+                row.card_logo = row.pending_logo or None
             else:
                 row.card_description = row.meta.get('description')
+            if not (row.is_status_only and sees_pending(row)):
+                row.card_logo = row.live_logo
         rows.sort(key=item_sort_key)
 
         rows_by_group = {}

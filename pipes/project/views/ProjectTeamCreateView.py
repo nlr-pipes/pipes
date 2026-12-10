@@ -25,7 +25,7 @@ class ProjectTeamCreateView(EntityCreateBaseView):
         return [
             ('Project Space', reverse('project_space')),
             (get_kind_label(parent.family, parent.kind, plural=True), reverse('project_list')),
-            (f'{project_label}[{parent.pk}]', reverse('project_overview', args=[parent.pk])),
+            (f'{project_label} [{parent.name}]', reverse('project_overview', args=[parent.pk])),
             (
                 get_kind_label(parent.family, self.kind, plural=True),
                 reverse('project_team_list', args=[parent.pk]),

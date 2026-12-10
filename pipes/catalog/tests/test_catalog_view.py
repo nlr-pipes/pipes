@@ -49,6 +49,39 @@ class CatalogViewTest(TestCase):
             self.assertEqual(self.recent_pks(response), [live.pk])
             self.assertEqual(self.recent_pks(response, 'recent_catalog_datasets'), [ds.pk])
 
+    def test_superuser_counts_include_masters_without_live_copy(self):
+        make_catalog_item(self.P, make_master('cur'), 'version_curated',
+                          live=live_meta('cur'), approved_public=True)
+        make_catalog_item(self.P, make_master('todo'), 'curation_required',
+                          pending=live_meta('todo'))
+        make_master('loose-ds', kind='catalog_dataset')
+        su = make_user('root')
+        su.is_superuser = True
+        su.save()
+        self.client.force_login(su)
+        response = self.client.get(self.url)
+        self.assertEqual(response.context['total_models'], 2)
+        self.assertEqual(response.context['total_datasets'], 1)
+
+    def test_recent_catalogs_put_the_latest_changed_first(self):
+        self.Q.name = 'Priv renamed'
+        self.Q.save()
+        self.client.force_login(self.admin)
+        response = self.client.get(self.url)
+        self.assertEqual(response.context['recent_catalogs'][0].pk, self.Q.pk)
+        self.P.save()
+        response = self.client.get(self.url)
+        self.assertEqual(response.context['recent_catalogs'][0].pk, self.P.pk)
+
+    def test_recent_items_put_the_latest_changed_first(self):
+        first = make_catalog_item(self.P, make_master('first'), 'version_curated',
+                                  live=live_meta('first'), approved_public=True)
+        second = make_catalog_item(self.P, make_master('second'), 'version_curated',
+                                   live=live_meta('second'), approved_public=True)
+        self.assertEqual(self.recent_pks(self.client.get(self.url)), [second.pk, first.pk])
+        first.save()
+        self.assertEqual(self.recent_pks(self.client.get(self.url)), [first.pk, second.pk])
+
     def test_recents_show_live_metadata_never_pending(self):
         make_catalog_item(self.P, make_master('m'), 'in_curation', live=live_meta('LiveName'),
                           pending=live_meta('PendingName'), approved_public=True)

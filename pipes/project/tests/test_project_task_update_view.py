@@ -256,9 +256,9 @@ class ProjectTaskUpdateGetTest(TaskUpdateTestBase):
         self.assertEqual(response.context['breadcrumbs'], [
             ('Project Space', reverse('project_space')),
             ('Projects', reverse('project_list')),
-            (f'Project[{self.project.pk}]', reverse('project_overview', args=[self.project.pk])),
+            (f'Project [{self.project.name}]', reverse('project_overview', args=[self.project.pk])),
             ('Tasks', reverse('project_task_list', args=[self.project.pk])),
-            (f'Task[{self.task.pk}]', self.detail_url),
+            (f'Task [{self.task.name}]', self.detail_url),
             ('Update', None),
         ])
 
@@ -519,7 +519,7 @@ class ProjectTaskUpdateGscTest(TestCase):
         self.assertEqual(response.status_code, 200)
         crumbs = response.context['breadcrumbs']
         self.assertEqual(crumbs[-3], ('Tasks', reverse('project_task_list', args=[self.project.pk])))
-        self.assertEqual(crumbs[-2][0], f'Task[{self.task.pk}]')
+        self.assertEqual(crumbs[-2][0], f'Task [{self.task.name}]')
         self.assertEqual(crumbs[-1], ('Update', None))
         self.assertEqual(response.context['label'], 'Task')
         self.assertRegex(response.content.decode(), r'<select[^>]*name="status"')

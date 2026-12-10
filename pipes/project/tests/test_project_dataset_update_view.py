@@ -291,9 +291,9 @@ class ProjectDatasetUpdateGetTest(DatasetUpdateTestBase):
         self.assertEqual(response.context['breadcrumbs'], [
             ('Project Space', reverse('project_space')),
             ('Projects', reverse('project_list')),
-            (f'Project[{self.project.pk}]', reverse('project_overview', args=[self.project.pk])),
+            (f'Project [{self.project.name}]', reverse('project_overview', args=[self.project.pk])),
             ('Datasets', reverse('project_dataset_list', args=[self.project.pk])),
-            (f'Dataset[{self.dataset.pk}]', self.detail_url),
+            (f'Dataset [{self.dataset.name}]', self.detail_url),
             ('Update', None),
         ])
 
@@ -784,7 +784,7 @@ class ProjectDatasetUpdateGscTest(TestCase):
         self.assertEqual(response.status_code, 200)
         crumbs = response.context['breadcrumbs']
         self.assertEqual(crumbs[-3], ('Datasets', reverse('project_dataset_list', args=[self.project.pk])))
-        self.assertEqual(crumbs[-2][0], f'Dataset[{self.dataset.pk}]')
+        self.assertEqual(crumbs[-2][0], f'Dataset [{self.dataset.name}]')
         self.assertEqual(crumbs[-1], ('Update', None))
         self.assertEqual(response.context['label'], 'Dataset')
 
