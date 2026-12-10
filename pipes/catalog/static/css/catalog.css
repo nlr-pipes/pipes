@@ -146,12 +146,22 @@
     background: #f9fafb;
     text-decoration: none;
     color: inherit;
+    position: relative;
+    border-left: 3px solid transparent;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .catalog-entry-item:hover {
-    background: #e9ecef;
+    background: #e6f2fa;
+    border-left-color: #0079C2;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
     color: inherit;
     text-decoration: none;
+}
+
+.catalog-entry-item:hover .catalog-entry-name {
+    color: #0079C2;
+    text-decoration: underline !important;
 }
 
 .catalog-entry-avatar {
@@ -306,7 +316,23 @@
     }
 }
 
-/* Add Catalog Entry option cards */
+/* Add Catalog Item option cards */
+.catalog-option-card {
+    position: relative;
+    border-top: 3px solid transparent !important;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.catalog-option-card:hover {
+    transform: translateY(-3px);
+    border-top-color: #0079C2 !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15) !important;
+}
+
+.catalog-option-card:hover .catalog-action-link {
+    text-decoration: underline !important;
+}
+
 .catalog-option-icon {
     width: 64px;
     height: 64px;

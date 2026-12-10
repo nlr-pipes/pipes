@@ -157,7 +157,7 @@
                       </div>
                       <div class="flex-grow-1">
                         <div class="d-flex align-items-center gap-2">
-                          <a href="{% url 'catalog_browse' catalog.pk %}" class="catalog-entry-name text-decoration-none">{{ catalog.name }}</a>
+                          <a href="{% url 'catalog_browse' catalog.pk %}" class="catalog-entry-name text-decoration-none stretched-link">{{ catalog.name }}</a>
                         </div>
                         <div class="catalog-entry-meta d-flex gap-3 mt-1">
                           <span><i class="fa-solid {% if catalog.is_public %}fa-globe{% else %}fa-lock{% endif %}"></i> {% if catalog.is_public %}Public{% else %}Private{% endif %}</span>
@@ -198,7 +198,7 @@
                       </div>
                       <div class="flex-grow-1">
                         <div class="d-flex align-items-center gap-2">
-                          <a href="{% url 'mycatalog_model_detail' entry.pk %}" class="catalog-entry-name text-decoration-none">
+                          <a href="{% url 'mycatalog_model_detail' entry.pk %}" class="catalog-entry-name text-decoration-none stretched-link">
                             {{ entry.display_name }}
                           </a>
                         </div>
@@ -253,7 +253,7 @@
                       </div>
                       <div class="flex-grow-1">
                         <div class="d-flex align-items-center gap-2">
-                          <a href="{% url 'mycatalog_dataset_detail' entry.pk %}" class="catalog-entry-name text-decoration-none">
+                          <a href="{% url 'mycatalog_dataset_detail' entry.pk %}" class="catalog-entry-name text-decoration-none stretched-link">
                             {{ entry.display_name }}
                           </a>
                         </div>
@@ -293,19 +293,19 @@
       </div>
     </section>
 
-    {# Add Catalog Entry #}
+    {# Add Catalog Item #}
     <section class="my-5 m-3">
       <div class="mb-4">
         <h2 class="catalog-section-title">
           <i class="fa-solid fa-circle-plus"></i>
-          <span>Add Catalog Entry</span>
+          <span>Add Catalog Item</span>
         </h2>
         <p class="text-muted">Submit a catalog {{ kind_labels_singular.catalog_model|default:"model" }} or {{ kind_labels_singular.catalog_dataset|default:"dataset" }} directly from a config file.</p>
       </div>
 
       <div class="row g-4">
         <div class="col-lg-6">
-          <div class="card h-100 shadow-sm border-0">
+          <div class="card h-100 shadow-sm border-0 catalog-option-card">
             <div class="card-body p-4">
               <a href="{% url 'mycatalog_model_config_record_create' %}?kind=catalog_model" class="text-decoration-none">
                 <div class="catalog-option-icon mb-4">
@@ -321,7 +321,7 @@
                 Define one or more catalog {{ kind_labels.catalog_model|default:"models" }} in a TOML, JSON, or YAML config file and submit them directly to the catalog.
               </p>
               <div class="pt-3 border-top">
-                <a href="{% url 'mycatalog_model_config_record_create' %}?kind=catalog_model" class="catalog-action-link text-primary fw-semibold text-decoration-none">
+                <a href="{% url 'mycatalog_model_config_record_create' %}?kind=catalog_model" class="catalog-action-link stretched-link text-primary fw-semibold text-decoration-none">
                   <i class="fa-solid fa-upload"></i>
                   Add Catalog {{ kind_labels_singular.catalog_model|default:"Model" }}
                   <i class="fa-solid fa-arrow-right"></i>
@@ -332,7 +332,7 @@
         </div>
 
         <div class="col-lg-6">
-          <div class="card h-100 shadow-sm border-0">
+          <div class="card h-100 shadow-sm border-0 catalog-option-card">
             <div class="card-body p-4">
               <a href="{% url 'mycatalog_dataset_config_record_create' %}?kind=catalog_dataset" class="text-decoration-none">
                 <div class="catalog-option-icon catalog-option-icon-dataset mb-4">
@@ -348,7 +348,7 @@
                 Define one or more catalog {{ kind_labels.catalog_dataset|default:"datasets" }} in a TOML, JSON, or YAML config file and submit them directly to the catalog.
               </p>
               <div class="pt-3 border-top">
-                <a href="{% url 'mycatalog_dataset_config_record_create' %}?kind=catalog_dataset" class="catalog-action-link text-primary fw-semibold text-decoration-none">
+                <a href="{% url 'mycatalog_dataset_config_record_create' %}?kind=catalog_dataset" class="catalog-action-link stretched-link text-primary fw-semibold text-decoration-none">
                   <i class="fa-solid fa-upload"></i>
                   Add Catalog {{ kind_labels_singular.catalog_dataset|default:"Dataset" }}
                   <i class="fa-solid fa-arrow-right"></i>
