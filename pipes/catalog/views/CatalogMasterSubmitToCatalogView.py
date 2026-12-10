@@ -9,7 +9,7 @@ from django.views import View
 from pipes.catalog.helpers import lifecycle
 from pipes.catalog.helpers.lifecycle import TransitionError
 from pipes.catalog.helpers.logo import prepare_master_logo
-from pipes.catalog.helpers.utils import get_visible_catalogs
+from pipes.catalog.helpers.utils import get_submittable_catalogs
 from pipes.catalog.helpers.visibility import user_can_edit_master
 from pipes.domain.models import Entity
 
@@ -20,8 +20,8 @@ MASTER_URL_NAMES = {
 
 
 class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
-    """An Editor+ owner submits their own master into any catalog visible to
-    them (public, or any RBAC-bound private catalog) — self-service, distinct
+    """An Editor+ owner publishes their own master into any catalog they hold
+    a role on — self-service, distinct
     from the catalog-Admin-only CatalogItemAddView (ADR 0039)."""
 
     http_method_names = ['post', 'options']
@@ -33,8 +33,14 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
         catalog_id = request.POST.get('catalog_id', '')
         if not catalog_id.isdecimal():
             raise Http404
-        catalog = get_object_or_404(get_visible_catalogs(request.user), pk=catalog_id)
-        pre_approve_public = request.POST.get('pre_approve_public') == '1'
+        catalog = get_object_or_404(get_submittable_catalogs(request.user), pk=catalog_id)
+        # Pre-approval only exists for a public catalog; a private one ignores it.
+        pre_approve_public = catalog.is_public and request.POST.get('pre_approve_public') == '1'
+        if pre_approve_public and request.POST.get('agree_publication_disclaimer') != '1':
+            # Pre-approval is the submitter's agreement to the Publication Disclaimers (ADR 0023, 0039).
+            messages.error(
+                request, 'Tick the Publication Disclaimers agreement to pre-approve for public release.')
+            return redirect(reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}))
 
         group = None
         group_id = request.POST.get('group_id', '').strip()
@@ -54,7 +60,7 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
 
         messages.success(
             request,
-            f'Submitted to {catalog.name}.'
+            f'Published to {catalog.name}.'
             + (' Pre-approved for public once curated.' if pre_approve_public else ''))
         if logo.error:
             messages.warning(request, f'Logo could not be loaded: {logo.error}')

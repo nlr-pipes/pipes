@@ -10,7 +10,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'project_space' %}">Project Space</a></li>
       <li class="breadcrumb-item"><a href="{{ list_url }}">{{ kind_labels.project|default:"Projects" }}</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
       <li class="breadcrumb-item active" aria-current="page">Access Roles</li>
@@ -34,10 +34,11 @@
   <div class="table-responsive">
     <table class="table k-table" style="table-layout:fixed;width:100%;">
       <colgroup>
-        <col style="width:30%">
-        <col style="width:25%">
-        <col style="width:15%">
-        <col style="width:30%">
+        <col style="width:26%">
+        <col style="width:20%">
+        <col style="width:12%">
+        <col style="width:20%">
+        <col style="width:22%">
       </colgroup>
       <thead>
         <tr>
@@ -45,6 +46,7 @@
           <th scope="col">Access Group</th>
           <th scope="col">Role</th>
           <th scope="col">Name</th>
+          <th scope="col">Organization</th>
         </tr>
       </thead>
       <tbody>
@@ -76,6 +78,7 @@
               —
             {% endif %}
           </td>
+          <td class="small text-truncate" {% if forloop.counter0|divisibleby:2 %}{% else %}style="background-color:#f8f9fa!important"{% endif %}>{{ row.user.profile.organization.name|default:"—" }}</td>
         </tr>
         {% endfor %}
       </tbody>

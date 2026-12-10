@@ -120,6 +120,12 @@ header .rounded.logo-img {
   font-weight: 600;
 }
 
+/* Small caps: capital first letters, lowercase shown as smaller capitals */
+.navbar .nav-link.nav-small-caps {
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+}
+
 /* Navigation link hover effects */
 .navbar .nav-link {
   transition: all 0.3s ease;
@@ -569,6 +575,8 @@ footer.gov-site-footer hr {
   font-size: 0.95rem;
   font-weight: 400;
   color: #0079C2;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
   white-space: nowrap;
   overflow: hidden;
   opacity: 1;

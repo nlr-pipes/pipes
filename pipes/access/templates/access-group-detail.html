@@ -6,9 +6,9 @@
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
       {% if section == 'myproject' %}
-        <li class="breadcrumb-item"><a href="{% url 'myproject' %}">MyProject</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'project_space' %}">Project Space</a></li>
       {% elif section == 'mycatalog' %}
-        <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'catalog_space' %}">Catalog Space</a></li>
       {% endif %}
 
       <li class="breadcrumb-item"><a href="{{ group_list_url }}">Access Groups</a></li>
@@ -73,42 +73,35 @@
     </div>
 
     {% if can_manage %}
-    <div class="mt-4" x-data="{ userId: '', selectedName: '' }" @user-selected.window="userId = $event.detail.id; selectedName = $event.detail.name">
+    <div class="mt-4">
       <h6 class="fw-semibold mb-2 small text-secondary"><i class="fa-solid fa-user-plus me-2"></i>Add Member</h6>
-      <div class="d-flex gap-2 align-items-start flex-wrap">
-        <div class="position-relative" style="width:360px;">
-          <input type="text" class="form-control"
-                 placeholder="Search by email…"
-                 name="q"
+      <form hx-post="{% url 'access_group_member_add' group.pk %}"
+            hx-target="#members-list"
+            hx-swap="innerHTML"
+            class="d-flex gap-2 align-items-start flex-wrap">
+        {% csrf_token %}
+        <div class="position-relative member-email-wrap" style="width:360px;">
+          <input type="email" class="form-control" name="email" required
+                 placeholder="Email address of an existing user" autocomplete="off"
+                 {% if request.user.is_superuser %}
                  hx-get="{% url 'access_user_search' %}"
                  hx-trigger="input changed delay:300ms"
-                 hx-target="#user-search-results"
-                 hx-include="[name='q']">
-          <div id="user-search-results" class="position-absolute w-100" style="z-index:100;top:100%;"></div>
+                 hx-target="next .member-search-results"
+           hx-swap="innerHTML"
+                 {% endif %}>
+          <div class="member-search-results position-absolute w-100" style="z-index:100;top:100%;"></div>
         </div>
-        <form hx-post="{% url 'access_group_member_add' group.pk %}"
-              hx-target="#members-list"
-              hx-swap="innerHTML"
-              class="d-flex gap-2 align-items-start">
-          {% csrf_token %}
-          <input type="hidden" name="user_id" id="selected-user-id" x-bind:value="userId">
-          <select name="role_id" class="form-select" style="width:auto;">
-            {% for role in roles %}
-            <option value="{{ role.pk }}">{{ role.name }}</option>
-            {% endfor %}
-          </select>
-          <button type="submit" class="btn"
-                  style="background-color:#0079C2;color:#fff;"
-                  x-bind:disabled="!userId">
-            <i class="fa-solid fa-plus me-1"></i>Add
-          </button>
-        </form>
-      </div>
+        <select name="role_id" class="form-select" style="width:auto;">
+          {% for role in roles %}
+          <option value="{{ role.pk }}">{{ role.name }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn" style="background-color:#0079C2;color:#fff;">
+          <i class="fa-solid fa-plus me-1"></i>Add
+        </button>
+      </form>
       <div class="mt-1">
-        <small class="text-muted" x-show="!selectedName">Type an email, then click a result to select and add.</small>
-        <small class="text-success" x-show="selectedName">
-          <i class="fa-solid fa-check me-1"></i>Selected: <span x-text="selectedName"></span>
-        </small>
+        <small class="text-muted">Enter the exact email address of an existing user.{% if request.user.is_superuser %} As a superuser you can also type to search.{% endif %}</small>
       </div>
     </div>
     {% endif %}
@@ -129,14 +122,6 @@
   </section>
 
 </div>
-
-<script>
-  function selectUser(id, name) {
-    document.getElementById('selected-user-id').value = id;
-    window.dispatchEvent(new CustomEvent('user-selected', { detail: { id: id, name: name } }));
-    document.getElementById('user-search-results').innerHTML = '';
-  }
-</script>
 
 {% if can_manage %}
 <div class="modal fade" id="deleteGroupModal" tabindex="-1" aria-labelledby="deleteGroupModalLabel" aria-hidden="true">

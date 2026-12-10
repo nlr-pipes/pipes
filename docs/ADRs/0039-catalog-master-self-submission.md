@@ -1,7 +1,7 @@
 # ADR 0039 — Catalog Master Self-Submission with Public Pre-Approval
 
 **Date:** 2026-12-01
-**Updated:** 2026-12-01, 2026-12-02
+**Updated:** 2026-12-01, 2026-12-02, 2026-12-09
 **Status:** Accepted
 
 ---
@@ -42,11 +42,14 @@ Its permission model is independent of catalog-Admin status, and distinct from
 - `user_can_edit_master(request.user, entity)` — Editor+ on the `Entity` (ADR 0029 §4), the same
   gate "Edit master version" already uses; it returns `False` for a retired (`is_active=False`)
   master, so a retired master offers no Submit action, matching Edit.
-- The target catalog must resolve inside `get_visible_catalogs(request.user)`
-  (ADR 0029 §8) — public, or any catalog, group or ungrouped scope the user holds an RBAC binding
-  on — looked up with `get_object_or_404(get_visible_catalogs(request.user),
-  pk=request.POST['catalog_id'])`, so a catalog outside the user's visibility 404s exactly like
-  other visibility-gated lookups in this app, never trusting the posted id past that check.
+- The target catalog must resolve inside `get_submittable_catalogs(request.user)`
+  (`pipes/catalog/helpers/utils.py`): a catalog the user holds a role on (a binding on the
+  `Catalog`, one of its `CatalogGroup`s or its `CatalogUngroupedScope`), or every catalog for a
+  superuser. A catalog that is only public does not qualify. It is looked up with
+  `get_object_or_404(get_submittable_catalogs(request.user), pk=request.POST['catalog_id'])`, so a
+  catalog outside that set 404s, never trusting the posted id past that check.
+- `pre_approve_public` applies only to a public catalog: the view ignores it for a private one.
+  For a public one it also requires `agree_publication_disclaimer=1` in the same POST (ADR 0023 §3).
 
 Both views call the same `lifecycle.add_to_catalog(catalog, entity, user, ...)` (ADR 0029 §3) and
 produce the same outcome, a `CatalogItem` at Curation Required. `CatalogItemAddView` is unchanged:
@@ -67,7 +70,7 @@ the master page, not the new `CatalogItem`'s own page — see §4.
 |---|---|---|
 | `pre_approved_public` | Bool, default `False` | An unresolved pre-approval made at submission. Cleared at the item's first `curate()` call, whatever the outcome. |
 | `pre_approved_fingerprint` | Char(64), blank | Fingerprint of the exact metadata the submitter agreed to publish — the pending copy's fingerprint at submission time (`metadata_fingerprint`, ADR 0029 §1). |
-| `pre_approved_by` | FK `User`, null, `SET_NULL` | The submitter who agreed to the Publication Disclaimers, carried forward so an unchanged auto-publish attributes `published_by` to the person who made that judgment, not to whichever curator happens to click Mark Version Curated, possibly much later. |
+| `pre_approved_by` | FK `User`, null, `SET_NULL` | The submitter who agreed to the Publication Disclaimers, carried forward so an unchanged auto-publish attributes `published_by` to the person who made that judgment, not to whichever curator happens to click Publish Curated Version, possibly much later. |
 | `pre_approved_at` | DateTime, null | When the submitter agreed. |
 
 `add_to_catalog(catalog, entity, user, pre_approve_public=False)` sets all four, plus a second
@@ -138,24 +141,38 @@ status='version_curated'`, keeps holding unchanged: `pre_approved_public` only e
 version" uses, so a retired master computes neither):
 
 ```python
-eligible_catalogs = get_visible_catalogs(user).exclude(
+eligible_catalogs = get_submittable_catalogs(user).exclude(
     pk__in=CatalogItem.objects.filter(entity=entity).values('catalog_id')
 ).order_by('name')
 ```
 
-a `submit_url`, and `catalog_groups` — a dict keyed by each eligible catalog's pk (as a string,
-since it is embedded as JSON) to that catalog's `CatalogGroup` list (`{'pk', 'name'}`), read by the
-modal's own inline script. The master page's Actions menu (ADR 0029 §9) gains a "Submit to
-Catalog" item next to "Edit master version", opening a modal with a `<select>` of
-`eligible_catalogs`, a second `<select>` for the submitter's optional choice of that catalog's
-`CatalogGroup` (disabled until a catalog is chosen, repopulated by the inline script from
-`catalog_groups` on every catalog change, since a group belongs to exactly one catalog), and one
-`pre_approve_public` checkbox that combines the public request and the disclaimer agreement in one
-tick, matching how `set_approved_public` already treats "agree" as the trigger (ADR 0023 §4). The
-chosen `group_id`, when given, is looked up as `catalog.groups.get(pk=group_id)` — scoped to the
-already-resolved catalog, so a group belonging to a different catalog 404s exactly like an invalid
-`catalog_id` does, never trusting the posted id past that check. An item submitted with no group
-lands ungrouped (`group=None`), exactly as `CatalogItemAddView` produces by default.
+a `submit_url`, `catalog_groups` (each eligible catalog's pk as a string to its `CatalogGroup`
+list, `{'pk', 'name'}`) and `publish_catalogs` (a list of `{'pk', 'name', 'is_public',
+'description', 'groups'}`, embedded with `json_script`). `eligible_catalogs` comes from
+`get_submittable_catalogs(user)` minus the catalogs that already hold the entity. The master page's
+Actions menu (ADR 0029 §9) has a "Publish to Catalog" item next to "Edit master version", opening
+a large, scrollable modal driven by Alpine.js:
+
+1. **Catalog** — a `<select>` of the eligible catalogs, each option labelled with its name
+   and Public or Private, so a long list scrolls inside the dropdown. A Private or Public badge
+   beside the step title shows the chosen catalog's visibility.
+2. **Group (optional)** — always shown; a `<select>` of the chosen catalog's `CatalogGroup`s,
+   disabled until a catalog is chosen, ungrouped by default, reset when the catalog changes.
+3. **Release** — always shown (a hint before a catalog is chosen; a note for a private
+   catalog); for a public catalog, two radios named `pre_approve_public`:
+   "Do not pre-approve" (`0`, default) and "Pre-approve for public release" (`1`). Choosing
+   pre-approve shows the organisation/licence warning and an `agree_publication_disclaimer`
+   checkbox for the Publication Disclaimers; the Submit button stays disabled until it is ticked,
+   and the view refuses a pre-approval posted without it (nothing is created). A private catalog posts no `pre_approve_public`
+   field.
+
+A short, muted intro line with an info icon states what the dialog does.
+
+The blue submit button reads "Submit" with a paper-plane icon and stays disabled until a catalog is chosen. The chosen
+`group_id`, when given, is looked up as `catalog.groups.get(pk=group_id)`, scoped to the
+already-resolved catalog, so a group belonging to a different catalog 404s like an invalid
+`catalog_id`. An item published with no group lands ungrouped (`group=None`), as
+`CatalogItemAddView` produces by default.
 
 ### 6. The redirect target: a deliberate correction, not an oversight
 
@@ -179,8 +196,8 @@ catalog or the item gets a live copy.
 
 - **Two independent routes into a catalog.** A master enters a catalog through `CatalogItemAddView`
   (catalog Admin, picks any master they can see) or through `CatalogMasterSubmitToCatalogView`
-  (Editor+ owner of the master, picks any catalog in `get_visible_catalogs`, including a private
-  catalog where they hold no role above Viewer). Self-submission needs only Editor+ on the
+  (Editor+ owner of the master, picks any catalog in `get_submittable_catalogs`, that is, one they hold a
+  role on, even Viewer). Self-submission needs only Editor+ on the
   master's own `Entity` (ADR 0029 §4) — no Admin role on the target catalog (ADR 0029 §7) — so an
   owner never has to ask a catalog Admin to add it.
 - **The risk is bounded on both sides.** A self-submitted item starts at Curation Required, the
@@ -200,7 +217,7 @@ catalog or the item gets a live copy.
   only mechanism for telling curators about waiting items, and nothing here adds another. The
   existing approval-email trigger in `CatalogItemActionView.post()` (any `curate` action whose
   result has `approved_public=True`) fires automatically on both new auto-publish outcomes (§3) the
-  moment a curator's ordinary Mark Version Curated click resolves the pre-approval — it already
+  moment a curator's ordinary Publish Curated Version click resolves the pre-approval — it already
   keys off the result, not the path that produced it, so the unchanged and changed-and-confirmed
   outcomes both send the same confirmation email `approve_public` sends today, with no new code to
   trigger it.

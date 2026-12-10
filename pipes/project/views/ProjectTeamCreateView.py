@@ -23,7 +23,7 @@ class ProjectTeamCreateView(EntityCreateBaseView):
     def get_breadcrumbs(self, parent):
         project_label = get_kind_label(parent.family, parent.kind)
         return [
-            ('MyProject', reverse('myproject')),
+            ('Project Space', reverse('project_space')),
             (get_kind_label(parent.family, parent.kind, plural=True), reverse('project_list')),
             (f'{project_label}[{parent.pk}]', reverse('project_overview', args=[parent.pk])),
             (

@@ -6,7 +6,7 @@ from django.views import View
 
 from pipes.access.utils import collaborators_context, user_has_role_on_object
 from pipes.catalog.helpers.logo import current_master_logo
-from pipes.catalog.helpers.utils import build_catalog_item_record_info, get_visible_catalogs
+from pipes.catalog.helpers.utils import build_catalog_item_record_info, get_submittable_catalogs
 from pipes.catalog.helpers.visibility import (
     archived_items, catalog_chips, user_can_edit_master, user_can_see_master,
 )
@@ -83,7 +83,7 @@ class CatalogMasterDetailView(LoginRequiredMixin, View):
         can_edit = user_can_edit_master(user, entity)
         if can_edit:
             submit_url = reverse(SUBMIT_URL_NAMES[kind], kwargs={'entity_pk': entity.pk})
-            eligible_catalogs = get_visible_catalogs(user).exclude(
+            eligible_catalogs = get_submittable_catalogs(user).exclude(
                 pk__in=CatalogItem.objects.filter(entity=entity).values('catalog_id')
             ).order_by('name')
             # Keyed by string pk (JSON object keys are always strings), read by the
@@ -93,10 +93,17 @@ class CatalogMasterDetailView(LoginRequiredMixin, View):
                 str(catalog.pk): [{'pk': g.pk, 'name': g.name} for g in catalog.groups.all()]
                 for catalog in eligible_catalogs
             }
+            publish_catalogs = [
+                {'pk': c.pk, 'name': c.name, 'is_public': c.is_public,
+                 'description': c.description,
+                 'groups': catalog_groups[str(c.pk)]}
+                for c in eligible_catalogs
+            ]
         else:
             submit_url = None
             eligible_catalogs = Catalog.objects.none()
             catalog_groups = {}
+            publish_catalogs = []
         ctx = {
             'entity': entity,
             'kind': kind,
@@ -115,6 +122,7 @@ class CatalogMasterDetailView(LoginRequiredMixin, View):
             'submit_url': submit_url,
             'eligible_catalogs': eligible_catalogs,
             'catalog_groups': catalog_groups,
+            'publish_catalogs': publish_catalogs,
             'logo_post_url': reverse(LOGO_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}),
         }
         if can_see_content:

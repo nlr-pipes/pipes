@@ -14,6 +14,7 @@
         <tr>
           <th scope="col">Group</th>
           <th scope="col">Name</th>
+          <th scope="col">Organization</th>
           <th scope="col">Role</th>
         </tr>
       </thead>
@@ -29,8 +30,8 @@
             <td>
               <div>{{ row.user.get_full_name|default:row.user.email }}</div>
               <div class="text-muted" style="font-size:0.7rem;">{{ row.user.email }}</div>
-              <div class="text-muted" style="font-size:0.7rem;">Org: {{ row.user.profile.organization.name|default:"—" }}</div>
             </td>
+            <td>{{ row.user.profile.organization.name|default:"—" }}</td>
             <td>
               {% with rn=row.role.name %}
               <span class="badge rounded-pill" style="font-size:0.65rem;background-color:{% if rn == 'Owner' or rn == 'Admin' %}#0079C2{% elif rn == 'Editor' %}#7DA544{% elif rn == 'Contributor' %}#00A3E4{% else %}#626D72{% endif %};">

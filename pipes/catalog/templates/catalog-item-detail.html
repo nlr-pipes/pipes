@@ -18,8 +18,15 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
-      <li class="breadcrumb-item"><a href="{% url list_url_name %}">{{ kind_label_plural }}</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'catalog_space' %}">Catalog Space</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'catalog_list' %}">Catalogs</a></li>
+      <li class="breadcrumb-item">
+        {% if is_admin %}
+          <a href="{% url 'catalog_detail' catalog.pk %}">{{ catalog.name }}</a>
+        {% else %}
+          <a href="{% url 'catalog_browse' catalog.pk %}">{{ catalog.name }}</a>
+        {% endif %}
+      </li>
       <li class="breadcrumb-item active" aria-current="page">{{ kind_label }}[{{ item.pk }}]</li>
     </ol>
   </nav>

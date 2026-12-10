@@ -130,7 +130,8 @@ class CatalogBrowseStatusAndSearchTests(BrowseBase):
         self.assertEqual(ungrouped[0].meta, {})
         self.assertContains(resp, 'Curation Required')
         self.assertNotContains(resp, 'Status only')
-        self.assertContains(resp, 'title="Not approved for public"')
+        self.assertContains(resp, 'k-status-private')
+        self.assertContains(resp, 'Not Public')
         self.assertContains(resp, 'PendingOnly')  # master name, never pending metadata
         self.assertNotContains(resp, 'PendingOnlyName')
         self.assertNotContains(resp, 'PENDINGBODYTEXT')
@@ -182,6 +183,55 @@ class CatalogBrowseStatusAndSearchTests(BrowseBase):
         self.assertEqual([i.display_name for i in self.sections(resp)[1]], ['B'])
         resp = self.client.get(self.url + '?type=PendingType')
         self.assertEqual(self.sections(resp)[1], [])
+
+    def test_status_filter_uses_the_displayed_status(self):
+        self.add('Live', live=meta('Live'))
+        self.add('Waiting', status='curation_required', pending=meta('Waiting'))
+        self.add('Working', status='in_curation', pending=meta('Working'))
+        # An update under review on a live copy still displays as Version Curated.
+        self.add('Updating', status='in_curation', live=meta('Updating'), pending=meta('Updating'))
+        self.client.force_login(self.owner)
+        resp = self.client.get(self.url)
+        self.assertEqual([o['value'] for o in resp.context['status_options']],
+                         ['curation_required', 'in_curation', 'version_curated'])
+        resp = self.client.get(self.url + '?status=version_curated')
+        self.assertEqual(sorted(i.display_name for i in self.sections(resp)[1]), ['Live', 'Updating'])
+        resp = self.client.get(self.url + '?status=curation_required&status=in_curation')
+        self.assertEqual(sorted(i.display_name for i in self.sections(resp)[1]), ['Waiting', 'Working'])
+        self.assertEqual(resp.context['active_filter_count'], 2)
+
+    def test_visibility_filter_and_not_public_badge(self):
+        self.add('Pub', live=meta('Pub'), approved_public=True)
+        self.add('Priv', live=meta('Priv'))
+        self.client.force_login(self.owner)
+        resp = self.client.get(self.url)
+        self.assertEqual([o['value'] for o in resp.context['visibility_options']], ['public', 'not_public'])
+        self.assertContains(resp, 'Not Public')
+        self.assertContains(resp, 'Approved Public')
+        resp = self.client.get(self.url + '?visibility=not_public')
+        self.assertEqual([i.display_name for i in self.sections(resp)[1]], ['Priv'])
+        resp = self.client.get(self.url + '?visibility=public')
+        self.assertEqual([i.display_name for i in self.sections(resp)[1]], ['Pub'])
+        self.assertEqual(resp.context['active_filter_count'], 1)
+
+    def test_visibility_facet_is_offered_even_when_all_items_share_one_value(self):
+        self.add('Priv', live=meta('Priv'))
+        self.client.force_login(self.owner)
+        resp = self.client.get(self.url)
+        self.assertEqual([o['value'] for o in resp.context['visibility_options']], ['public', 'not_public'])
+        self.assertContains(resp, 'name="visibility"')
+
+    def test_visibility_facet_is_not_offered_to_anonymous_visitors(self):
+        self.catalog.is_public = True
+        self.catalog.save(update_fields=['is_public'])
+        self.add('Pub', live=meta('Pub'), approved_public=True)
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.context['visibility_options'], [])
+
+    def test_status_facet_is_hidden_when_only_one_status_is_visible(self):
+        self.add('Live', live=meta('Live'))
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(self.url).context['status_options'], [])
 
     def test_group_scoped_curator_sees_other_groups_pending_as_status_only(self):
         other_group = make_group(self.catalog, 'Group2', order=2)

@@ -118,11 +118,11 @@ class AddGroupMemberTest(TestCase):
     def setUp(self):
         self.admin_role = make_role('Admin', 5)
         self.viewer_role = make_role('Viewer', 1)
-        self.user = User.objects.create_user(username='member', password='pass')
+        self.user = User.objects.create_user(username='member', email='member@example.com', password='pass')
         self.group = AccessGroup.objects.create(name='Team')
 
     def test_add_group_member_creates_membership(self):
-        result = add_group_member(self.group, self.user.pk, self.viewer_role.pk)
+        result = add_group_member(self.group, self.user.email, self.viewer_role.pk)
         self.assertIsNone(result)
         self.assertTrue(
             GroupMembership.objects.filter(group=self.group, user=self.user, role=self.viewer_role).exists()
@@ -130,12 +130,12 @@ class AddGroupMemberTest(TestCase):
 
     def test_add_group_member_duplicate_returns_error_string(self):
         GroupMembership.objects.create(group=self.group, user=self.user, role=self.viewer_role)
-        result = add_group_member(self.group, self.user.pk, self.admin_role.pk)
+        result = add_group_member(self.group, self.user.email, self.admin_role.pk)
         self.assertIsNotNone(result)
         self.assertIsInstance(result, str)
 
     def test_add_group_member_invalid_user_returns_error_string(self):
-        result = add_group_member(self.group, 999999, self.viewer_role.pk)
+        result = add_group_member(self.group, 'nobody@example.com', self.viewer_role.pk)
         self.assertIsNotNone(result)
         self.assertIsInstance(result, str)
 
@@ -286,3 +286,26 @@ class UpdateGroupMemberRoleTest(TestCase):
         self.assertIn(str(catalog), result)
         membership = GroupMembership.objects.get(group=group, user=self.user1)
         self.assertEqual(membership.role, self.admin_role)
+
+
+class AddGroupMemberByEmailTests(TestCase):
+    def setUp(self):
+        self.role = make_role('Viewer', 1)
+        self.group = AccessGroup.objects.create(name='Emails')
+        self.user = User.objects.create_user(username='em', email='Em.Ail@Example.com', password='pass')
+
+    def test_email_match_is_exact_but_case_insensitive(self):
+        self.assertIsNone(add_group_member(self.group, '  em.ail@example.COM ', self.role.pk))
+        self.assertTrue(GroupMembership.objects.filter(group=self.group, user=self.user).exists())
+
+    def test_partial_email_does_not_match(self):
+        self.assertIsNotNone(add_group_member(self.group, 'em.ail@', self.role.pk))
+        self.assertFalse(GroupMembership.objects.filter(group=self.group).exists())
+
+    def test_inactive_user_is_not_found(self):
+        self.user.is_active = False
+        self.user.save()
+        self.assertIsNotNone(add_group_member(self.group, self.user.email, self.role.pk))
+
+    def test_blank_email_returns_error(self):
+        self.assertIsNotNone(add_group_member(self.group, '', self.role.pk))

@@ -19,6 +19,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'catalog_space' %}">Catalog Space</a></li>
       <li class="breadcrumb-item"><a href="{% url 'catalog_list' %}">Catalogs</a></li>
       <li class="breadcrumb-item">
         {% if is_admin %}
@@ -102,6 +103,32 @@
                   <input class="form-check-input" type="checkbox" name="type" value="{{ type_val }}" id="filterType{{ forloop.counter }}"
                          {% if type_val in selected_types %}checked{% endif %}>
                   <label class="form-check-label small" for="filterType{{ forloop.counter }}">{{ type_val }}</label>
+                </div>
+                {% endfor %}
+              </div>
+              {% endif %}
+
+              {% if status_options %}
+              <div class="mb-3">
+                <h6 class="dropdown-header px-0 text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Curation status</h6>
+                {% for st in status_options %}
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="status" value="{{ st.value }}" id="filterStatus{{ forloop.counter }}"
+                         {% if st.value in selected_statuses %}checked{% endif %}>
+                  <label class="form-check-label small" for="filterStatus{{ forloop.counter }}">{{ st.label }}</label>
+                </div>
+                {% endfor %}
+              </div>
+              {% endif %}
+
+              {% if visibility_options %}
+              <div class="mb-3">
+                <h6 class="dropdown-header px-0 text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Visibility</h6>
+                {% for vis in visibility_options %}
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="visibility" value="{{ vis.value }}" id="filterVisibility{{ forloop.counter }}"
+                         {% if vis.value in selected_visibility %}checked{% endif %}>
+                  <label class="form-check-label small" for="filterVisibility{{ forloop.counter }}">{{ vis.label }}</label>
                 </div>
                 {% endfor %}
               </div>

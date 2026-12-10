@@ -12,6 +12,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="{% url 'catalog_space' %}">Catalog Space</a></li>
       <li class="breadcrumb-item active" aria-current="page">Catalogs</li>
     </ol>
   </nav>
@@ -83,7 +84,7 @@
     {# Page header #}
     <div class="d-flex align-items-center gap-3 mb-4 flex-wrap">
       <div class="me-auto">
-        <h1 class="h3 mb-1 fw-bold">Catalogs</h1>
+        <h1 class="h3 mb-1 fw-bold">My Catalogs</h1>
         <p class="text-muted small mb-0">{{ total_count }} catalog{{ total_count|pluralize }}</p>
       </div>
       {% if catalogs or q %}

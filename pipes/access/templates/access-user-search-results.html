@@ -1,13 +1,13 @@
 {% if users %}
-<div class="border rounded bg-white shadow-sm" style="min-width:200px;">
+<div class="border bg-white shadow-sm" style="min-width:200px;">
   {% for u in users %}
   <div class="px-3 py-2 small border-bottom"
        style="cursor:pointer;"
-       data-user-id="{{ u.pk }}"
-       data-user-name="{{ u.username }}"
+       data-email="{{ u.email }}"
        onclick="
-         if (window.selectCollabUser) { selectCollabUser({{ u.pk }}, '{{ u.username|escapejs }}'); }
-         else if (window.selectUser) { selectUser({{ u.pk }}, '{{ u.username|escapejs }}'); }
+         var wrap = this.closest('.member-email-wrap');
+         wrap.querySelector('input[name=email]').value = this.dataset.email;
+         wrap.querySelector('.member-search-results').innerHTML = '';
        ">
     <strong>{{ u.username }}</strong>
     {% if u.email %}<span class="text-muted ms-2">{{ u.email }}</span>{% endif %}

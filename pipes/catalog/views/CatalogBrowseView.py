@@ -5,7 +5,7 @@ from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.helpers.visibility import pending_visibility, status_visible_items
-from pipes.catalog.models import CatalogGroup
+from pipes.catalog.models import CatalogGroup, CatalogItemStatus
 from pipes.catalog.helpers.utils import (
     get_visible_catalogs,
     item_sort_key,
@@ -83,7 +83,29 @@ class CatalogBrowseView(View):
             if ungrouped_items:
                 group_options.append({'value': UNGROUPED_FILTER_VALUE, 'label': 'Other Items'})
 
+        # Curation status facet: the status the card badge shows (display_status), offered
+        # only when the visible items hold more than one, so a curated-only view has none.
+        present_statuses = {str(i.display_status) for i in all_items}
+        status_options = [
+            {'value': value, 'label': label}
+            for value, label in CatalogItemStatus.choices if value in present_statuses
+        ]
+        if len(status_options) < 2:
+            status_options = []
+        status_labels = dict(CatalogItemStatus.choices)
+
+        # Visibility facet: the item's public approval. Always offered to a logged-in viewer
+        # (both choices, even when the visible items share one value); an anonymous visitor
+        # only ever sees Approved Public items, so there is nothing to filter.
+        visibility_labels = {'public': 'Approved Public', 'not_public': 'Not Public'}
+        visibility_options = (
+            [] if is_public_view
+            else [{'value': v, 'label': label} for v, label in visibility_labels.items()]
+        )
+
         selected_kinds = set(request.GET.getlist('kind'))
+        selected_visibility = set(request.GET.getlist('visibility'))
+        selected_statuses = set(request.GET.getlist('status'))
         selected_types = set(request.GET.getlist('type'))
         selected_groups = set(request.GET.getlist('group'))
 
@@ -103,6 +125,10 @@ class CatalogBrowseView(View):
                 return False
             if selected_types and item.meta.get('type') not in selected_types:
                 return False
+            if selected_statuses and str(item.display_status) not in selected_statuses:
+                return False
+            if selected_visibility and ('public' if item.approved_public else 'not_public') not in selected_visibility:
+                return False
             return True
 
         def _matches(item):
@@ -121,13 +147,16 @@ class CatalogBrowseView(View):
 
         shown_items = sum(len(gd['items']) for gd in groups_with_items) + len(ungrouped_items)
         has_search_results = any(gd['items'] for gd in groups_with_items) or bool(ungrouped_items)
-        active_filter_count = len(selected_kinds) + len(selected_types) + len(selected_groups)
+        active_filter_count = (len(selected_kinds) + len(selected_types)
+                               + len(selected_statuses) + len(selected_visibility) + len(selected_groups))
         has_active_filters = active_filter_count > 0
 
         # Precompute querystring helpers for links that must preserve current filter/search state.
         base_params = [('q', q)] if q else []
         base_params += [('kind', v) for v in sorted(selected_kinds)]
         base_params += [('type', v) for v in sorted(selected_types)]
+        base_params += [('status', v) for v in sorted(selected_statuses)]
+        base_params += [('visibility', v) for v in sorted(selected_visibility)]
         base_params += [('group', v) for v in sorted(selected_groups)]
 
         def _qs(view=None, drop=None):
@@ -141,6 +170,10 @@ class CatalogBrowseView(View):
             active_filters.append({'label': label, 'remove_qs': _qs(drop=('kind', v))})
         for v in sorted(selected_types):
             active_filters.append({'label': v, 'remove_qs': _qs(drop=('type', v))})
+        for v in sorted(selected_statuses):
+            active_filters.append({'label': status_labels.get(v, v), 'remove_qs': _qs(drop=('status', v))})
+        for v in sorted(selected_visibility):
+            active_filters.append({'label': visibility_labels.get(v, v), 'remove_qs': _qs(drop=('visibility', v))})
         for v in sorted(selected_groups):
             label = next((g['label'] for g in group_options if g['value'] == v), v)
             active_filters.append({'label': label, 'remove_qs': _qs(drop=('group', v))})
@@ -161,6 +194,10 @@ class CatalogBrowseView(View):
             'q': q,
             'all_types': all_types,
             'group_options': group_options,
+            'status_options': status_options,
+            'visibility_options': visibility_options,
+            'selected_visibility': selected_visibility,
+            'selected_statuses': selected_statuses,
             'selected_kinds': selected_kinds,
             'selected_types': selected_types,
             'selected_groups': selected_groups,

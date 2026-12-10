@@ -23,7 +23,7 @@ class ProjectAccessRoleListView(LoginRequiredMixin, View):
         # Direct bindings
         for b in UserResourceBinding.objects.filter(
             content_type=ct, object_id=entity.pk
-        ).select_related('role', 'user'):
+        ).select_related('role', 'user', 'user__profile__organization'):
             key = (b.user_id, None)
             if key not in seen:
                 seen.add(key)
@@ -44,7 +44,7 @@ class ProjectAccessRoleListView(LoginRequiredMixin, View):
 
         for m in GroupMembership.objects.filter(
             group_id__in=bound_group_ids
-        ).select_related('user', 'role', 'group'):
+        ).select_related('user', 'user__profile__organization', 'role', 'group'):
             key = (m.user_id, m.group_id)
             if key not in seen:
                 seen.add(key)

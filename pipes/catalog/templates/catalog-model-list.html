@@ -13,7 +13,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'catalog_space' %}">Catalog Space</a></li>
       <li class="breadcrumb-item active" aria-current="page">{{ kind_labels.catalog_model|default:"Models" }}</li>
     </ol>
   </nav>
@@ -77,19 +77,8 @@
 
     {# Filter bar #}
     {% if all_types %}
-    <div class="catalog-filter-bar mb-4">
-      <span class="catalog-filter-bar-label">Filter by Type</span>
-      <a href="{% url 'mycatalog_model_list' %}?view={{ view_mode }}&sort={{ sort }}&dir={{ direction }}"
-         class="catalog-filter-pill {% if not active_type %}active{% endif %}">
-        All
-      </a>
-      {% for type_val in all_types %}
-        <a href="{% url 'mycatalog_model_list' %}?type={{ type_val|urlencode }}&view={{ view_mode }}&sort={{ sort }}&dir={{ direction }}"
-           class="catalog-filter-pill {% if active_type == type_val %}active{% endif %}">
-          {{ type_val }}
-        </a>
-      {% endfor %}
-    </div>
+      {% url 'mycatalog_model_list' as filter_base_url %}
+      {% include "partials/list-filter-dropdown.html" with label="Type" param="type" values=all_types active=active_type base_url=filter_base_url q=q view_mode=view_mode sort=sort direction=direction only %}
     {% endif %}
 
     <div class="section-head">

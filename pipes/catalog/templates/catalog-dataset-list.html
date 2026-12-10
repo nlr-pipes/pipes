@@ -12,7 +12,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'catalog_space' %}">Catalog Space</a></li>
       <li class="breadcrumb-item active" aria-current="page">{{ kind_labels.catalog_dataset|default:"Datasets" }}</li>
     </ol>
   </nav>
@@ -76,19 +76,8 @@
 
     {# Filter bar #}
     {% if all_formats %}
-    <div class="catalog-filter-bar mb-4">
-      <span class="catalog-filter-bar-label">Filter by Format</span>
-      <a href="{% url 'mycatalog_dataset_list' %}?view={{ view_mode }}&sort={{ sort }}&dir={{ direction }}"
-         class="catalog-filter-pill {% if not active_format %}active{% endif %}">
-        All
-      </a>
-      {% for fmt_val in all_formats %}
-        <a href="{% url 'mycatalog_dataset_list' %}?format={{ fmt_val|urlencode }}&view={{ view_mode }}&sort={{ sort }}&dir={{ direction }}"
-           class="catalog-filter-pill {% if active_format == fmt_val %}active{% endif %}">
-          {{ fmt_val }}
-        </a>
-      {% endfor %}
-    </div>
+      {% url 'mycatalog_dataset_list' as filter_base_url %}
+      {% include "partials/list-filter-dropdown.html" with label="Format" param="format" values=all_formats active=active_format base_url=filter_base_url q=q view_mode=view_mode sort=sort direction=direction only %}
     {% endif %}
 
     <div class="section-head">

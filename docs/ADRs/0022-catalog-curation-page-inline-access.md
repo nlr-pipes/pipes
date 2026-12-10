@@ -1,7 +1,7 @@
 # ADR 0022 — Inline Per-Section Access Area on the Catalog Manage Page, and the Ungrouped Binding Scope
 
 **Date:** 2026-11-01
-**Updated:** 2026-11-01, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-11-23 (×2), 2026-11-24, 2026-11-30
+**Updated:** 2026-11-01, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-11-23 (×2), 2026-11-24, 2026-11-30, 2026-12-09
 **Status:** Accepted
 
 ---
@@ -54,8 +54,8 @@ that form. The modal is rendered for every Admin whatever the bindings, so a gro
 or created after page load, whose panel arrives through an `hx-select` swap that discards
 everything outside `#section-access-<modal_key>`, can be detached without a reload. Each card also shows that group's
 full membership roster inline via `partials/group-membership-panel.html` (the same
-sub-partial already used inside the modal-based panel — email / name / role picker /
-remove, plus the search-by-email "Add member" control, rendered with no surrounding
+sub-partial already used inside the modal-based panel — email / name / organization / role picker /
+remove, plus the "Add member" control (a plain email input; typeahead search only for a superuser), rendered with no surrounding
 modal). The catalog-wide Collaborators area (§1a below) renders inside the Manage page's
 Catalog Info card, not inside each `CatalogGroup` section.
 

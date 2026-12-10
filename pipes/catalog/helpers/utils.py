@@ -31,6 +31,17 @@ def get_visible_catalogs(user):
     ).distinct()
 
 
+def get_submittable_catalogs(user):
+    """Catalogs a user may publish a master into: those they hold a role on
+    (the Catalog itself, one of its groups or its ungrouped scope), and every
+    catalog for a superuser. A catalog that is merely public does not qualify."""
+    if not user.is_authenticated:
+        return Catalog.objects.none()
+    if user.is_superuser:
+        return Catalog.objects.all()
+    return Catalog.objects.filter(pk__in=_bound_catalog_pk_subqueries(user)).distinct()
+
+
 def _bound_catalog_pk_subqueries(user):
     """Return a queryset of Catalog pks the user is RBAC-bound to (no public term).
 

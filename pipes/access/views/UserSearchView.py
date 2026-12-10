@@ -1,7 +1,7 @@
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import User
 from django.db.models import Q
-from django.http import JsonResponse
+from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import render
 from django.views import View
 
@@ -9,7 +9,10 @@ from django.views import View
 class UserSearchView(LoginRequiredMixin, View):
 
     def get(self, request, *args, **kwargs):
-        q = request.GET.get('q', '').strip()
+        # Searching users would let anyone browse the user list: superusers only.
+        if not request.user.is_superuser:
+            return HttpResponseForbidden()
+        q = (request.GET.get('q') or request.GET.get('email') or '').strip()
         if not q:
             if request.headers.get('HX-Request'):
                 return render(request, 'access-user-search-results.html', {'users': []})

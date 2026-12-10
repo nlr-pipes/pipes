@@ -49,9 +49,9 @@ class CatalogCollaboratorMemberView(LoginRequiredMixin, View):
         if forbidden:
             return forbidden
 
-        user_id = request.POST.get('user_id')
+        email = request.POST.get('email', '')
         role_id = request.POST.get('role_id')
-        error = add_group_member(group, user_id, role_id)
+        error = add_group_member(group, email, role_id)
 
         template_name = (
             'partials/curation-section-access.html' if request.POST.get('_render') == 'inline' else None

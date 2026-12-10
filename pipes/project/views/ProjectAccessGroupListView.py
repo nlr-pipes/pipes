@@ -27,7 +27,7 @@ class ProjectAccessGroupListView(LoginRequiredMixin, View):
         memberships_by_group = {}
         for m in GroupMembership.objects.filter(
             group_id__in=bound_group_ids
-        ).select_related('user', 'role').order_by('user__email'):
+        ).select_related('user', 'user__profile__organization', 'role').order_by('user__email'):
             memberships_by_group.setdefault(m.group_id, []).append(m)
 
         groups = [

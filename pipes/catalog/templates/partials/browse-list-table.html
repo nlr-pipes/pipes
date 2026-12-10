@@ -57,7 +57,7 @@
           {% if item.approved_public %}
             <span class="k-status-badge k-status-public">Approved Public</span>
           {% else %}
-            <span class="k-status-badge k-status-placeholder" title="Not approved for public" aria-label="Not approved for public">–</span>
+            <span class="k-status-badge k-status-private" title="Not approved for public: visible only to people with access to this catalog"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Not Public</span>
           {% endif %}
         </td>
         {% endif %}

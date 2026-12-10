@@ -17,7 +17,7 @@
 {% block sub_nav %}
   <nav aria-label="breadcrumb">
     <ol class="breadcrumb mb-0 small">
-      <li class="breadcrumb-item"><a href="{% url 'mycatalog' %}">MyCatalog</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'catalog_space' %}">Catalog Space</a></li>
       <li class="breadcrumb-item"><a href="{% url list_url_name %}">{{ kind_label_plural }}</a></li>
       <li class="breadcrumb-item active" aria-current="page">Master[{{ entity.pk }}]</li>
     </ol>
@@ -66,7 +66,7 @@
           {% if can_edit %}
           <li><a class="dropdown-item py-1" href="{{ edit_url }}"><i class="fa-solid fa-pen me-2 fa-sm"></i>Edit master version</a></li>
           {% if eligible_catalogs %}
-          <li><button type="button" class="dropdown-item py-1" data-bs-toggle="modal" data-bs-target="#submit-to-catalog-modal"><i class="fa-solid fa-upload me-2 fa-sm"></i>Submit to Catalog</button></li>
+          <li><button type="button" class="dropdown-item py-1" data-bs-toggle="modal" data-bs-target="#submit-to-catalog-modal"><i class="fa-solid fa-upload me-2 fa-sm"></i>Publish to Catalog</button></li>
           {% endif %}
           {% endif %}
           {% if can_delete %}
@@ -200,69 +200,108 @@
 {% endif %}
 
 {% if can_edit and eligible_catalogs %}
-<div class="modal fade" id="submit-to-catalog-modal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <form method="post" action="{{ submit_url }}">
+{{ publish_catalogs|json_script:"publish-catalogs-data" }}
+<div class="modal fade" id="submit-to-catalog-modal" tabindex="-1" aria-labelledby="publish-modal-title" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content"
+         x-data="{
+           catalogs: JSON.parse(document.getElementById('publish-catalogs-data').textContent),
+           selected: '',
+           preApprove: '0',
+           agreed: false,
+           get canSubmit() { return !!this.cat && !(this.cat.is_public && this.preApprove === '1' && !this.agreed); },
+           get cat() { return this.catalogs.find(c => String(c.pk) === String(this.selected)) || null; }
+         }">
+      <form method="post" action="{{ submit_url }}" class="d-flex flex-column overflow-hidden">
         {% csrf_token %}
+        <input type="hidden" name="catalog_id" :value="selected">
         <div class="modal-header">
-          <h6 class="modal-title fw-semibold"><i class="fa-solid fa-upload me-2"></i>Submit to Catalog</h6>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          <h5 class="modal-title fw-semibold" id="publish-modal-title"><i class="fa-solid fa-upload me-2"></i>Publish to Catalog</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
-        <div class="modal-body small">
-          <p class="mb-2">Add <strong>{{ display_name }}</strong> to a catalog you can see, as a new <strong>Curation Required</strong> item. A catalog Curator reviews it before anyone else sees it.</p>
-          <label for="id_submit_catalog" class="form-label small mb-1">Catalog</label>
-          <select name="catalog_id" id="id_submit_catalog" class="form-select form-select-sm mb-3" required>
-            <option value="">Choose a catalog…</option>
-            {% for catalog in eligible_catalogs %}
-            <option value="{{ catalog.pk }}">{{ catalog.name }}{% if catalog.is_public %} (Public){% endif %}</option>
-            {% endfor %}
-          </select>
-          <label for="id_submit_group" class="form-label small mb-1">Group <span class="text-muted">(optional)</span></label>
-          <select name="group_id" id="id_submit_group" class="form-select form-select-sm mb-3" disabled>
-            <option value="">Choose a catalog first…</option>
-          </select>
-          {{ catalog_groups|json_script:"catalog-groups-data" }}
-          <div class="curation-whats-next mb-2">
-            <p class="mb-0">Optional: Pre-approve this record for public release. Read the Publication Disclaimers and tick the box below to agree to them. If a Curator curates it and makes no updates, it will automatically become Approved Public and will be visible to anyone if the catalog is marked as public.</p>
+        <div class="modal-body">
+          <p class="publish-intro mb-4">
+            <i class="fa-solid fa-circle-info"></i>
+            <span>This adds <strong>{{ display_name }}</strong> to a catalog you have access to, as a <strong>Curation Required</strong> item. A catalog Curator reviews it before it goes live. Choose where it goes, then decide whether to pre-approve it for public release.</span>
+          </p>
+
+          <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+            <div class="publish-step-title mb-0"><span class="publish-step-num">1</span>Catalog</div>
+            <span class="badge publish-vis-badge" :class="cat ? (cat.is_public ? 'is-public' : 'is-private') : 'invisible'">
+              <i class="fa-solid" :class="cat && cat.is_public ? 'fa-globe' : 'fa-lock'"></i>
+              <span x-text="cat ? (cat.is_public ? 'Public catalog' : 'Private catalog') : 'Public catalog'"></span>
+            </span>
           </div>
-          {% include "partials/catalog-item-public-warning.html" %}
-          <div class="form-check">
-            <input class="form-check-input" type="checkbox" name="pre_approve_public" id="id_pre_approve_public" value="1">
-            <label class="form-check-label" for="id_pre_approve_public">I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a> and pre-approve this record for public release once it's curated.</label>
+          <select class="form-select mb-4" aria-label="Catalog" x-model="selected" @change="preApprove = '0'; agreed = false">
+            <option value="">Choose a catalog…</option>
+            <template x-for="c in catalogs" :key="c.pk">
+              <option :value="String(c.pk)" x-text="c.name + (c.is_public ? '  ·  Public' : '  ·  Private')"></option>
+            </template>
+          </select>
+
+          <div class="publish-step-title"><span class="publish-step-num">2</span>Group <span class="text-muted fw-normal ms-1">(optional)</span></div>
+          <select name="group_id" class="form-select mb-4" aria-label="Group" :disabled="!cat"
+                  x-effect="cat; $nextTick(() => { $el.value = '' })">
+            <option value="" x-text="cat ? 'No group (ungrouped)' : 'Choose a catalog first…'"></option>
+            <template x-for="g in (cat ? cat.groups : [])" :key="g.pk">
+              <option :value="g.pk" x-text="g.name"></option>
+            </template>
+          </select>
+
+          <div class="publish-step-title"><span class="publish-step-num">3</span>Release</div>
+          <div class="publish-release">
+            <div class="publish-note" x-show="!cat">
+              <i class="fa-solid fa-circle-info me-2"></i>Choose a catalog to see its public release options.
+            </div>
+
+            {# Private catalog: nothing to decide about public release #}
+            <template x-if="cat && !cat.is_public">
+              <div class="publish-note">
+                <i class="fa-solid fa-lock me-2"></i>This catalog is <strong>private</strong>. The item is visible only to people with access to this catalog, and it cannot be released to the public from here.
+              </div>
+            </template>
+
+            {# Public catalog: pre-approve or not #}
+            <template x-if="cat && cat.is_public">
+              <div>
+                <div class="d-grid gap-2 mb-3" role="radiogroup" aria-label="Public release">
+                  <label class="publish-choice" :class="{ 'is-selected': preApprove === '0' }">
+                    <input class="form-check-input mt-1" type="radio" name="pre_approve_public" value="0" x-model="preApprove" @change="agreed = false">
+                    <span>
+                      <span class="fw-semibold d-block">Do not pre-approve</span>
+                      <span class="text-muted small">A Curator reviews the record first. Public release is decided later, after curation.</span>
+                    </span>
+                  </label>
+                  <label class="publish-choice" :class="{ 'is-selected': preApprove === '1' }">
+                    <input class="form-check-input mt-1" type="radio" name="pre_approve_public" value="1" x-model="preApprove">
+                    <span>
+                      <span class="fw-semibold d-block">Pre-approve for public release</span>
+                      <span class="text-muted small">If a Curator curates the record without changing it, it becomes Approved Public automatically and is visible to anyone.</span>
+                    </span>
+                  </label>
+                </div>
+                <div x-show="preApprove === '1'" x-cloak>
+                  {% include "partials/catalog-item-public-warning.html" %}
+                  <div class="publish-note">
+                    <div class="form-check mb-0">
+                      <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_publication_disclaimer" value="1" x-model="agreed">
+                      <label class="form-check-label" for="id_agree_publication_disclaimer">I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a> and pre-approve this record for public release once it is curated. Any change made during curation cancels the pre-approval.</label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </template>
           </div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn catalog-btn-primary btn-sm">Submit</button>
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary" :disabled="!canSubmit">
+            <i class="fa-solid fa-paper-plane me-1"></i>Submit
+          </button>
         </div>
       </form>
     </div>
   </div>
 </div>
-<script>
-  (function () {
-    const dataEl = document.getElementById('catalog-groups-data');
-    const catalogSelect = document.getElementById('id_submit_catalog');
-    const groupSelect = document.getElementById('id_submit_group');
-    if (!dataEl || !catalogSelect || !groupSelect) return;
-    const groupsByCatalog = JSON.parse(dataEl.textContent);
-    catalogSelect.addEventListener('change', function () {
-      const groups = groupsByCatalog[catalogSelect.value] || [];
-      groupSelect.innerHTML = '';
-      const placeholder = document.createElement('option');
-      placeholder.value = '';
-      placeholder.textContent = catalogSelect.value ? 'No group (ungrouped)' : 'Choose a catalog first…';
-      groupSelect.appendChild(placeholder);
-      groups.forEach(function (group) {
-        const option = document.createElement('option');
-        option.value = group.pk;
-        option.textContent = group.name;
-        groupSelect.appendChild(option);
-      });
-      groupSelect.disabled = !catalogSelect.value;
-    });
-  })();
-</script>
 {% endif %}
 {% endblock content %}

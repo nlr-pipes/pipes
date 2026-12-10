@@ -42,7 +42,7 @@ from pipes.project.views import (
 )
 
 urlpatterns = [
-    path('myproject/', MyProjectView.as_view(), name='myproject'),
+    path('project-space/', MyProjectView.as_view(), name='project_space'),
 
     path("api/pipeline/<int:project_pk>/",
          PipelineLoadAPI.as_view(), name="api_pipeline_load"),

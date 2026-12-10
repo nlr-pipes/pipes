@@ -106,18 +106,18 @@ urlpatterns = [
     path('access/invitations/<int:invitation_pk>/update/', _global_invite_update, name='access_invitation_update'),
 
     # MyProject-scoped Settings
-    path('myproject/roles/', AccessRoleListView.as_view(), name='myproject_access_role_list'),
-    path('myproject/groups/', AccessGroupListView.as_view(), name='myproject_access_group_list'),
-    path('myproject/groups/create/', AccessGroupCreateView.as_view(), name='myproject_access_group_create'),
-    path('myproject/groups/<int:pk>/', AccessGroupDetailView.as_view(), name='myproject_access_group_detail'),
-    path('myproject/groups/<int:pk>/edit/', AccessGroupUpdateView.as_view(), name='myproject_access_group_update'),
-    path('myproject/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='myproject_access_group_delete'),
+    path('project-space/roles/', AccessRoleListView.as_view(), name='myproject_access_role_list'),
+    path('project-space/groups/', AccessGroupListView.as_view(), name='myproject_access_group_list'),
+    path('project-space/groups/create/', AccessGroupCreateView.as_view(), name='myproject_access_group_create'),
+    path('project-space/groups/<int:pk>/', AccessGroupDetailView.as_view(), name='myproject_access_group_detail'),
+    path('project-space/groups/<int:pk>/edit/', AccessGroupUpdateView.as_view(), name='myproject_access_group_update'),
+    path('project-space/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='myproject_access_group_delete'),
 
     # MyCatalog-scoped Settings
-    path('mycatalog/roles/', AccessRoleListView.as_view(), name='mycatalog_access_role_list'),
-    path('mycatalog/groups/', AccessGroupListView.as_view(), name='mycatalog_access_group_list'),
-    path('mycatalog/groups/create/', AccessGroupCreateView.as_view(), name='mycatalog_access_group_create'),
-    path('mycatalog/groups/<int:pk>/', AccessGroupDetailView.as_view(), name='mycatalog_access_group_detail'),
-    path('mycatalog/groups/<int:pk>/edit/', AccessGroupUpdateView.as_view(), name='mycatalog_access_group_update'),
-    path('mycatalog/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='mycatalog_access_group_delete')
+    path('catalog-space/roles/', AccessRoleListView.as_view(), name='mycatalog_access_role_list'),
+    path('catalog-space/groups/', AccessGroupListView.as_view(), name='mycatalog_access_group_list'),
+    path('catalog-space/groups/create/', AccessGroupCreateView.as_view(), name='mycatalog_access_group_create'),
+    path('catalog-space/groups/<int:pk>/', AccessGroupDetailView.as_view(), name='mycatalog_access_group_detail'),
+    path('catalog-space/groups/<int:pk>/edit/', AccessGroupUpdateView.as_view(), name='mycatalog_access_group_update'),
+    path('catalog-space/groups/<int:pk>/delete/', AccessGroupDeleteView.as_view(), name='mycatalog_access_group_delete')
 ]

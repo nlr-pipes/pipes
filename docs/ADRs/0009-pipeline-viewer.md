@@ -16,7 +16,7 @@ Pipeline is a core feature, not a bonus. Every project has exactly one canonical
 of which intake path created the project (Config or Diagram editor). The Pipeline view always
 opens this canonical record.
 
-The `/myproject/diagrams/create/` editor is a separate authoring tool — it always opens an
+The `/project-space/diagrams/create/` editor is a separate authoring tool — it always opens an
 empty canvas and creates a new project via drag-and-drop. When saved, the resulting project
 entity becomes the anchor for that `DiagramRecord`, making it the canonical pipeline diagram
 for that project.
@@ -566,7 +566,7 @@ class Meta:
   per anchor; `view='pipeline'` / `view='primary'` identify the canonical records.
 - The signal in `pipes/diagram/signals.py` fires on `Entity` creation for `kind='project'`
   and `kind='project_run'` only. Other kinds do not get a pipeline diagram.
-- The diagram editor (`/myproject/diagrams/create/`) always opens an empty canvas and creates
+- The diagram editor (`/project-space/diagrams/create/`) always opens an empty canvas and creates
   a new `DiagramRecord`. On save, the signal adopts that `DiagramRecord` as the canonical
   pipeline diagram by setting `anchor=entity` and `view='pipeline'`.
 - The pipeline page layout is two-column: ReactFlow canvas (65%) + Attribute panel (35%).

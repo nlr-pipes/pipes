@@ -182,7 +182,7 @@ urlpatterns = [
     # path('api/catalogs/<int:pk>/groups/', CatalogGroupsAPI.as_view(), name='api_catalog_groups'),
 
     # Web views
-    path('mycatalog/', MyCatalogView.as_view(), name='mycatalog'),
+    path('catalog-space/', MyCatalogView.as_view(), name='catalog_space'),
     path('catalogs/', CatalogListView.as_view(), name='catalog_list'),
     path('catalogs/create/', CatalogCreateView.as_view(), name='catalog_create'),
     path('catalogs/<int:pk>/', CatalogDetailView.as_view(), name='catalog_detail'),

@@ -28,8 +28,8 @@ Each section landing page sets the active family when it is opened (`pipes/famil
 
 | Page | View | Family set on open |
 |---|---|---|
-| `/mycatalog/` | `MyCatalogView` | `gsc` (`CATALOG_DEFAULT_FAMILY`) |
-| `/myproject/` | `MyProjectView` | `default` (`PROJECT_DEFAULT_FAMILY`) |
+| `/catalog-space/` | `MyCatalogView` | `gsc` (`CATALOG_DEFAULT_FAMILY`) |
+| `/project-space/` | `MyProjectView` | `default` (`PROJECT_DEFAULT_FAMILY`) |
 
 The default is applied on every GET of the landing page, before the view reads the session, so the page and its labels render in that family. Other pages in a section keep whatever family is active. The family selector still works on a landing page: `SetFamilyView` stores the path it redirects to in `session['family_switched_to']` (`mark_family_switched`), and the landing page skips its default when that stored path is its own, consuming the value. Opening the landing page again applies the default. Anonymous visitors are skipped, and a family that isn't registered leaves the session unchanged.
 
