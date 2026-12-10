@@ -51,4 +51,4 @@ A task's stage follows its **status**: **PENDING** = Planning, **RUNNING**/**FAI
 > [!TIP]
 > Records that are **In Progress** or **Complete** are protected more strictly than ones in **Planning**. For example, moving a model's dates away from its existing runs is flagged.
 
-**Learn more:** [Project Space Guide](doc:project-space)
+**Learn more:** [Updating a record](doc:project-space#updating-a-record)

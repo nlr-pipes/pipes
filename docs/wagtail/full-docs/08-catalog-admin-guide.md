@@ -58,7 +58,7 @@ In each **Manage** panel you can:
 
 - **Create New Group:** type a name, then **Create & Attach**. You become its Admin member.
 - **Attach Existing Group:** attach one of the groups you belong to.
-- Edit the group's members and roles inline, and invite people by email. Invitations must be **Sent** after they're created; see [Roles & Access](doc:roles-and-access).
+- Edit the group's members and roles inline, and invite people by email. Invitations must be **Sent** after they're created; see [Invite people who don't have an account yet](doc:roles-and-access#invite-people-who-dont-have-an-account-yet).
 - **Detach group:** its members lose the access it gave them.
 
 > [!WARNING]

@@ -48,4 +48,4 @@ If you see *Invitation created, but the email failed to send — try resending*,
 
 If the group is still attached to anything, PIPES shows **Cannot Delete "…"**: *This group is still bound to the following — remove these first:*. Each item is a link to the resource it's attached to. Detach the group from each one, then try again. **Back to Group** returns here.
 
-**Learn more:** [Roles & Access](doc:roles-and-access)
+**Learn more:** [Add people](doc:roles-and-access#add-people-who-already-have-an-account) and [invite people](doc:roles-and-access#invite-people-who-dont-have-an-account-yet)

@@ -8,7 +8,7 @@ from django.urls import get_resolver
 from django.utils.text import slugify
 from wagtail.models import Page, Site
 
-from pipes.docs.markdown_import import discover, resolve_doc_links
+from pipes.docs.markdown_import import discover, heading_anchors, resolve_doc_links
 from pipes.docs.models import (
     DocsMenu, DocsMenuItem, FullDoc, HomeDoc, SchemaDoc, SideDoc, ViewSideDocBinding,
 )
@@ -56,8 +56,12 @@ class Command(BaseCommand):
             self._ensure_schema_doc(home)
             full_pages = [(doc, *self._ensure_page(FullDoc, home, doc)) for doc in full_docs]
             side_pages = [(doc, *self._ensure_page(SideDoc, home, doc)) for doc in side_docs]
-            self.page_ids = {p.slug: p.pk for p in Page.objects.child_of(home)}
-            self.page_ids[home.slug] = home.pk
+            self.pages = {p.slug: p for p in Page.objects.child_of(home)}
+            self.pages[home.slug] = home
+            self.anchors = {doc['slug']: heading_anchors(doc['blocks'])
+                            for doc in full_docs + side_docs if doc['slug']}
+            if home_doc:
+                self.anchors[home.slug] = heading_anchors(home_doc['blocks'])
 
             # Pass 2: write content, with links resolved.
             if home_doc:
@@ -89,15 +93,28 @@ class Command(BaseCommand):
 
     # ---- content -------------------------------------------------------------
 
-    def _resolve(self, slug):
-        page_id = self.page_ids.get(slug)
-        if page_id is None:
-            if slug not in self.missing_links:
-                self.missing_links.add(slug)
-                self._line(f'Link doc:{slug}', 'no page with this slug', 'shown as plain text',
-                           style=self.style.WARNING)
+    def _warn_link(self, key, status, detail):
+        if key not in self.missing_links:
+            self.missing_links.add(key)
+            self._line(f'Link doc:{key}', status, detail, style=self.style.WARNING)
+
+    def _resolve(self, slug, section):
+        """Attributes for a ``doc:<slug>`` / ``doc:<slug>#<section>`` link, or None to unlink.
+
+        A whole-page link is a Wagtail internal page link, so it survives page moves. Wagtail page
+        links can't carry a fragment, so a section link is stored as the page's URL plus ``#section``.
+        """
+        page = self.pages.get(slug)
+        if page is None:
+            self._warn_link(slug, 'no page with this slug', 'shown as plain text')
             return None
-        return f'linktype="page" id="{page_id}"'
+        if section is None:
+            return f'linktype="page" id="{page.pk}"'
+        anchors = self.anchors.get(slug)
+        if anchors is not None and section not in anchors:
+            self._warn_link(f'{slug}#{section}', 'no heading with this anchor', 'linked to the page instead')
+            return f'linktype="page" id="{page.pk}"'
+        return f'href="{page.url}#{section}"'
 
     def _raw_stream(self, blocks):
         raw = []

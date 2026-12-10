@@ -30,4 +30,4 @@ This page lists the groups **you are a member of**, with each group's members, o
 > [!TIP]
 > A group only grants access once it is **attached** to something. Attach it from the resource's **Collaborators** → **Manage** panel, such as a project's Overview or a catalog's Manage page.
 
-**Learn more:** [Roles & Access](doc:roles-and-access)
+**Learn more:** [Managing your groups](doc:roles-and-access#managing-your-groups)

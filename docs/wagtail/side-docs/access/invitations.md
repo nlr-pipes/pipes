@@ -22,4 +22,4 @@
 | **Expired** | The link timed out; **Resend** to try again |
 | **Revoked** | Cancelled |
 
-**Learn more:** [Roles & Access](doc:roles-and-access)
+**Learn more:** [Invite people who don't have an account yet](doc:roles-and-access#invite-people-who-dont-have-an-account-yet)

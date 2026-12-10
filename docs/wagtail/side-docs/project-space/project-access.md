@@ -28,4 +28,4 @@ An **Admin** manages access from the project **Overview** → **Collaborators** 
 > [!TIP]
 > A person's role comes from their membership in the group. The same group can be bound to several projects, and the member has the same role on each.
 
-**Learn more:** [Roles & Access](doc:roles-and-access)
+**Learn more:** [Giving a group access to something](doc:roles-and-access#giving-a-group-access-to-something)

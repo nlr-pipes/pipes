@@ -23,4 +23,4 @@ Use search to filter, and **Clear** to reset.
 > [!TIP]
 > Need a different role? Ask an Admin of the resource, or an Admin of the group that grants it.
 
-**Learn more:** [Roles & Access](doc:roles-and-access)
+**Learn more:** [Checking what you can access](doc:roles-and-access#checking-what-you-can-access)

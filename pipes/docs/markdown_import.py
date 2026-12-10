@@ -5,7 +5,8 @@ The sources follow a fixed layout (see ``docs/wagtail/README.md``): a setup head
 docs use is supported: ``##``-``####`` headings, paragraphs, nested ``-``/``1.`` lists,
 pipe tables, fenced code, ``> [!INFO|TIP|WARNING|DANGER]`` callouts, and inline
 ``**bold**``, ``*italic*``, ``code`` and ``[links](url)``. A link to another docs page is
-written ``[text](doc:<slug>)``; see :func:`resolve_doc_links`.
+written ``[text](doc:<slug>)``, or ``[text](doc:<slug>#<section>)`` for one of its headings;
+see :func:`resolve_doc_links` and :func:`heading_slug`.
 
 Headings, paragraphs and lists merge into one Rich Text block, because the docs' rich
 text editor supports H2-H4 and its CSS sizes headings for the narrow side panel.
@@ -22,7 +23,42 @@ LIST_ITEM = re.compile(r'^(\s*)(?:([-*])|(\d+)\.)\s+(.*)$')
 CALLOUT = re.compile(r'^>\s*\[!(INFO|TIP|WARNING|DANGER)\]\s*$')
 HEADING = re.compile(r'^(#{2,4})\s+(.*)$')
 SAFE_URL = re.compile(r'^(?:https?://|mailto:|/|#|doc:)', re.IGNORECASE)
-DOC_LINK = re.compile(r'<a href="doc:([a-z0-9-]+)">(.*?)</a>')
+DOC_LINK = re.compile(r'<a href="doc:([a-z0-9-]+)(?:#([a-z0-9-]+))?">(.*?)</a>')
+HEADING_HTML = re.compile(r'<h[2-4][^>]*>(.*?)</h[2-4]>', re.S)
+
+
+def heading_slug(text):
+    """The anchor id for a heading: its text, lowercased, punctuation dropped, spaces to dashes.
+
+    ``"Managing your groups"`` → ``managing-your-groups``; ``"Step 1 — Edit"`` → ``step-1-edit``.
+    The docs page templates (``heading_anchors`` filter) and ``load_docs`` both use this, so a
+    ``doc:<slug>#<section>`` link and the rendered heading id always agree.
+    """
+    text = html.unescape(re.sub(r'<[^>]+>', '', text)).lower()
+    text = re.sub(r'[^\w\s-]', '', text)
+    return re.sub(r'[\s_-]+', '-', text).strip('-') or 'section'
+
+
+class SlugCounter:
+    """Hands out unique heading slugs within one page: repeats get ``-2``, ``-3``…"""
+
+    def __init__(self):
+        self.seen = {}
+
+    def claim(self, slug):
+        count = self.seen.get(slug, 0)
+        self.seen[slug] = count + 1
+        return slug if count == 0 else f'{slug}-{count + 1}'
+
+
+def heading_anchors(blocks):
+    """The set of heading anchor ids a page built from ``blocks`` will have, in render order."""
+    counter = SlugCounter()
+    anchors = []
+    for block in blocks:
+        if block['type'] == 'richtext':
+            anchors += [counter.claim(heading_slug(h)) for h in HEADING_HTML.findall(block['html'])]
+    return set(anchors)
 
 
 def _link(m):
@@ -38,15 +74,15 @@ def _link(m):
 
 
 def resolve_doc_links(html_text, resolve):
-    """Rewrite ``<a href="doc:slug">`` links.
+    """Rewrite ``<a href="doc:slug">`` and ``<a href="doc:slug#section">`` links.
 
-    ``resolve(slug)`` returns the replacement attributes, for example
-    ``'linktype="page" id="12"'`` (Wagtail internal link) or ``'href="/docs/slug/"'``,
-    or ``None`` to drop the link and keep its text.
+    ``resolve(slug, section)`` (``section`` is ``None`` without a ``#``) returns the
+    replacement attributes, for example ``'linktype="page" id="12"'`` (Wagtail internal
+    link) or ``'href="/docs/slug/#section"'``, or ``None`` to drop the link and keep its text.
     """
     def sub(m):
-        attrs = resolve(m.group(1))
-        return f'<a {attrs}>{m.group(2)}</a>' if attrs else m.group(2)
+        attrs = resolve(m.group(1), m.group(2))
+        return f'<a {attrs}>{m.group(3)}</a>' if attrs else m.group(3)
     return DOC_LINK.sub(sub, html_text)
 
 # Fenced-code languages mapped onto WAGTAIL_CODE_BLOCK_LANGUAGES values.

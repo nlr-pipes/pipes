@@ -95,6 +95,33 @@
   margin: 1.25rem 0 0.4rem;
 }
 
+/* Section links: every heading has an id (heading_anchors filter) and a hover link icon */
+.docs-content h2,
+.docs-content h3,
+.docs-content h4 {
+  scroll-margin-top: 1rem;
+}
+
+.docs-content .heading-anchor {
+  margin-left: 0.4rem;
+  font-size: 0.7em;
+  color: #9ca3af;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.docs-content h2:hover .heading-anchor,
+.docs-content h3:hover .heading-anchor,
+.docs-content h4:hover .heading-anchor,
+.docs-content .heading-anchor:focus {
+  opacity: 1;
+}
+
+.docs-content .heading-anchor:hover {
+  color: #0079C2;
+}
+
 /* Inline code */
 .docs-content code {
   font-size: 0.85em;

@@ -8,7 +8,8 @@ from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
 from wagtail.models import Page, Site
 
-from pipes.docs.markdown_import import inline, parse_blocks, resolve_doc_links
+from pipes.docs.markdown_import import heading_anchors, heading_slug, inline, parse_blocks, resolve_doc_links
+from pipes.docs.templatetags.docs_tags import heading_anchors as heading_anchors_filter
 from pipes.docs.models import DocsMenu, DocsMenuItem, FullDoc, HomeDoc, SchemaDoc, SideDoc, ViewSideDocBinding
 
 
@@ -35,6 +36,8 @@ FULL = """\
 
 ---
 
+## Before you start
+
 Sign in, then explore. See [My Projects](doc:help-project-list).
 
 | Link | Goes to |
@@ -57,6 +60,7 @@ SIDE = """\
 ---
 
 This page lists projects. Read [Getting Started](doc:getting-started) and [Old](doc:no-such-page).
+See [Before you start](doc:getting-started#before-you-start) and [Gone](doc:getting-started#nope).
 
 > [!TIP]
 > Use the **search** box.
@@ -98,8 +102,40 @@ class DocLinkTest(SimpleTestCase):
     def test_doc_links_survive_parsing_and_resolve(self):
         html = inline('See [Guide](doc:curator-guide) and [Gone](doc:gone).')
         self.assertEqual(html, 'See <a href="doc:curator-guide">Guide</a> and <a href="doc:gone">Gone</a>.')
-        resolved = resolve_doc_links(html, lambda slug: 'linktype="page" id="7"' if slug == 'curator-guide' else None)
+        resolved = resolve_doc_links(
+            html, lambda slug, section: 'linktype="page" id="7"' if slug == 'curator-guide' else None)
         self.assertEqual(resolved, 'See <a linktype="page" id="7">Guide</a> and Gone.')
+
+    def test_section_links_pass_the_section_to_the_resolver(self):
+        html = inline('[Groups](doc:roles-and-access#managing-your-groups)')
+        calls = []
+        resolve_doc_links(html, lambda slug, section: calls.append((slug, section)))
+        self.assertEqual(calls, [('roles-and-access', 'managing-your-groups')])
+
+
+class HeadingAnchorTest(SimpleTestCase):
+
+    def test_heading_slug(self):
+        self.assertEqual(heading_slug('Managing your groups'), 'managing-your-groups')
+        self.assertEqual(heading_slug('Step 1 — Edit'), 'step-1-edit')
+        self.assertEqual(heading_slug('<b>Roles</b> &amp; Access'), 'roles-access')
+        self.assertEqual(heading_slug('!!!'), 'section')
+
+    def test_anchors_for_parsed_blocks_dedupe_repeats(self):
+        blocks = parse_blocks('## Actions\n\ntext\n\n## Actions\n\n### Who can do what\n')
+        self.assertEqual(heading_anchors(blocks), {'actions', 'actions-2', 'who-can-do-what'})
+
+    def test_filter_adds_ids_and_links(self):
+        out = heading_anchors_filter('<h2>Managing your groups</h2><p>x</p><h3 class="c">Managing your groups</h3>')
+        self.assertIn('<h2 id="managing-your-groups">Managing your groups<a class="heading-anchor" '
+                      'href="#managing-your-groups"', out)
+        self.assertIn('<h3 class="c" id="managing-your-groups-2">', out)
+        self.assertIn('<p>x</p>', out)
+
+    def test_filter_keeps_existing_ids_and_ignores_h1(self):
+        out = heading_anchors_filter('<h1>Title</h1><h2 id="custom">Custom</h2>')
+        self.assertIn('<h1>Title</h1>', out)
+        self.assertIn('<h2 id="custom">Custom<a class="heading-anchor" href="#custom"', out)
 
 
 class LoadDocsCommandTest(TestCase):
@@ -150,7 +186,10 @@ class LoadDocsCommandTest(TestCase):
         self.assertIn(f'<a linktype="page" id="{side.pk}">My Projects</a>', full.content[0].value.source)
         self.assertIn(f'<a linktype="page" id="{full.pk}">Getting Started</a>', side.content[0].value.source)
         self.assertIn(' and Old.', side.content[0].value.source)
-        self.assertIn('Unresolved doc links: no-such-page', output)
+        self.assertIn('<a href="/docs/getting-started/#before-you-start">Before you start</a>',
+                      side.content[0].value.source)
+        self.assertIn(f'<a linktype="page" id="{full.pk}">Gone</a>', side.content[0].value.source)
+        self.assertIn('Unresolved doc links: getting-started#nope, no-such-page', output)
 
         schema = SchemaDoc.objects.get()
         self.assertEqual((schema.slug, schema.get_parent().pk), ('schemas', home.pk))
@@ -162,6 +201,8 @@ class LoadDocsCommandTest(TestCase):
         page = self.client.get('/docs/getting-started/')
         self.assertContains(page, 'Your projects')
         self.assertContains(page, '<a href="/docs/help-project-list/">My Projects</a>', html=True)
+        self.assertContains(page, '<h2 id="before-you-start">')
+        self.assertContains(page, 'href="#before-you-start"')
 
     def test_rerun_is_idempotent(self):
         self.load()

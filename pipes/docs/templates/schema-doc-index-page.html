@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% load wagtailcore_tags static %}
+{% load wagtailcore_tags static docs_tags %}
 
 {% block title %}{{ page.title }} | PIPES{% endblock title %}
 
 {% block extra_styles %}
-  <link rel="stylesheet" href="{% static 'css/docs.css' %}">
+  <link rel="stylesheet" href="{% static 'css/docs.css' %}?v=2">
   <link rel="stylesheet" href="{% static 'vendor/highlight/styles/atom-one-light.min.css' %}">
 {% endblock extra_styles %}
 
@@ -46,7 +46,7 @@
 
   {% if page.content %}
     <div class="docs-content mb-4">
-      {% include_block page.content %}
+      {% filter heading_anchors %}{% include_block page.content %}{% endfilter %}
     </div>
   {% endif %}
 

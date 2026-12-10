@@ -32,7 +32,7 @@ If someone invited you to an access group, you will get an email from PIPES with
    - get an email with an **activation link** to click, or
    - get a **verification code** to enter on the **Verify Your Email** page. Use **Resend code** if it doesn't arrive.
 
-A new account can sign in but can't see any private projects or catalogs until someone adds you to an access group. See [Roles & Access](doc:roles-and-access).
+A new account can sign in but can't see any private projects or catalogs until someone adds you to an access group. See [Roles & Access](doc:roles-and-access), especially [Checking what you can access](doc:roles-and-access#checking-what-you-can-access).
 
 ## Signing in and out
 

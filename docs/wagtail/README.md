@@ -130,10 +130,20 @@ add a file under `side-docs/`, list its URL names, and add a row to the index in
 | Fenced code (```` ```toml ````, `bash`, `json`, `yaml`, or no language) | A **Code** block |
 | `` `inline code` `` | Plain text (the rich text editor has no inline-code style) |
 | `[Guide name](doc:<slug>)` | A link to another docs page by slug, for example `[Curator Guide](doc:curator-guide)`. Stored as a Wagtail internal page link, so it survives page moves. |
+| `[Section](doc:<slug>#<anchor>)` | A link to a heading on another docs page, for example `[Managing your groups](doc:roles-and-access#managing-your-groups)`. Stored as the page's URL plus `#anchor`, because Wagtail page links can't hold a fragment. The anchor must match a heading on that page; the tests check this. |
 | `[text](/path/)`, `[text](https://…)`, `[text](mailto:…)` | A normal link. Other URL schemes are shown as plain text. |
 | `[Screenshot: ...]` | Skipped; placeholder for a future image |
 
-Every page help doc ends with a **Learn more** link to the guide that covers it.
+Every page help doc ends with a **Learn more** link to the guide, or the guide section, that covers it.
+
+### Section anchors
+
+Every H2–H4 heading on a docs page gets an anchor when the page renders, so any section can be linked:
+`/docs/roles-and-access/#managing-your-groups`. Hovering a heading shows a link icon that points at it.
+The anchor is the heading text in lowercase, with punctuation dropped and spaces turned into dashes
+(`Step 1 — Edit` → `step-1-edit`). A repeated heading on the same page gets `-2`, `-3`, and so on.
+Because anchors are added at render time, headings written in the Wagtail editor get them too. Renaming a
+heading changes its anchor, so update any `doc:<slug>#<anchor>` links to it; the tests flag the ones you miss.
 
 ### Labels vary by family
 

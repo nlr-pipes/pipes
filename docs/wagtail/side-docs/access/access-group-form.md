@@ -26,4 +26,4 @@ Change the **Name** or **Description** and click **Save Changes**. Only the grou
 > [!INFO]
 > A new group grants nothing until it's **attached** to a project, catalog, catalog section, config, or master through that resource's **Collaborators** / **Manage** panel.
 
-**Learn more:** [Roles & Access](doc:roles-and-access)
+**Learn more:** [Create a group](doc:roles-and-access#create-a-group)
