@@ -171,10 +171,10 @@ class ProjectRunUpdateGetTest(RunUpdateTestBase):
         self.assertEqual(response.context['breadcrumbs'], [
             ('Project Space', reverse('project_space')),
             ('Projects', reverse('project_list')),
-            (f'Project[{self.project.pk}]', reverse('project_overview', args=[self.project.pk])),
+            (f'Project [{self.project.name}]', reverse('project_overview', args=[self.project.pk])),
             ('Runs', reverse('project_run_list', args=[self.project.pk])),
             (
-                f'Project Run[{self.run.pk}]',
+                f'Project Run [{self.run.name}]',
                 reverse('project_run_detail', args=[self.project.pk, self.run.pk]),
             ),
             ('Update', None),

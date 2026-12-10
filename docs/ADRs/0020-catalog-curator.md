@@ -85,7 +85,7 @@ sees live copies only; RBAC-bound viewers also see in-progress items as status o
 Curation happens on the catalog item page (`CatalogItemDetailView`, `mycatalog_model_detail` /
 `mycatalog_dataset_detail`) through `CatalogItemActionView` (`catalog_item_action`): one form
 edits the pending copy and changes status, scope-checked per item with `user_can_curate_item`.
-The per-catalog Manage page (`/catalogs/<pk>/`, `CatalogDetailView`) shows the curation overview
+The per-catalog Manage page (`/catalogs/<pk>/manage/`, `CatalogDetailView`) shows the curation overview
 and one card grid per `CatalogGroup` plus a trailing "Ungrouped Items" section, each independently
 gated: an Admin sees every section for oversight, a scoped-only Curator sees only their own
 sections (including Archived), and a plain viewer sees live items read-only. Each section's

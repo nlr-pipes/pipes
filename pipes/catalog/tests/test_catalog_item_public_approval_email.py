@@ -64,7 +64,7 @@ class SendPublicApprovalEmailRecipientsTest(TestCase):
         body = mail.outbox[0].body
         self.assertIn('pub_item', body)
         self.assertIn('Capacity Expansion', body)
-        self.assertIn('/browse/', body)
+        self.assertIn(f'/catalogs/{self.item.catalog_id}/', body)
         self.assertIn(f'/catalog/models/{self.item.pk}/', body)
 
     def test_body_uses_live_copy_not_pending(self):

@@ -46,7 +46,7 @@
       <li class="breadcrumb-item"><a href="{% url 'project_space' %}">Project Space</a></li>
       <li class="breadcrumb-item"><a href="{% url 'project_list' %}">{{ kind_labels.project|default:"Projects" }}</a></li>
       {% if entity %}
-        <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }}[{{ entity.pk }}]</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'project_overview' entity.pk %}">{{ kind_labels_singular.project|default:"Project" }} [{{ entity.name|truncatechars:40 }}]</a></li>
       {% endif %}
       <li class="breadcrumb-item active" aria-current="page">Pipeline</li>
     </ol>

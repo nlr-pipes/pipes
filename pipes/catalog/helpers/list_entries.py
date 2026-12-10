@@ -34,10 +34,10 @@ def _logged_in_entries(user, kind):
     entities = list(visible_masters(user, kind))
     entity_ids = [e.pk for e in entities]
     chips_by_entity = catalog_chips_by_entity(entities, user)
-    master_meta = {
-        v.entity_id: v.metadata
-        for v in EntityVersion.objects.filter(entity_id__in=entity_ids, is_current=True)
-    }
+    current_versions = list(
+        EntityVersion.objects.filter(entity_id__in=entity_ids, is_current=True))
+    master_meta = {v.entity_id: v.metadata for v in current_versions}
+    master_logo = {v.entity_id: (v.logo or None) for v in current_versions}
     bound = (
         set(entity_ids) if user.is_superuser else bound_entity_ids(user, entity_ids)
     )
@@ -63,7 +63,9 @@ def _logged_in_entries(user, kind):
         entity.meta = meta
         entity.display_name = meta.get('display_name') or meta.get('name') or entity.name
         entity.chips = chips
-        entity.logo = logo_by_entity.get(entity.pk)
+        # A catalog copy's logo, else (for a viewer bound to the master) the master's own image.
+        entity.logo = logo_by_entity.get(entity.pk) or (
+            master_logo.get(entity.pk) if entity.pk in bound else None)
         entity.approved_public = any(c['approved_public'] for c in chips)
     return entities
 

@@ -155,10 +155,10 @@ class ProjectTeamUpdateGetTest(TeamUpdateTestBase):
         self.assertEqual(response.context['breadcrumbs'], [
             ('Project Space', reverse('project_space')),
             ('Projects', reverse('project_list')),
-            (f'Project[{self.project.pk}]', reverse('project_overview', args=[self.project.pk])),
+            (f'Project [{self.project.name}]', reverse('project_overview', args=[self.project.pk])),
             ('Teams', reverse('project_team_list', args=[self.project.pk])),
             (
-                f'Team[{self.team.pk}]',
+                f'Team [{self.team.name}]',
                 reverse('project_team_detail', args=[self.project.pk, self.team.pk]),
             ),
             ('Update', None),

@@ -61,7 +61,7 @@ class CatalogModelListViewTest(TestCase):
             {'Zq Hidden Cat': 'Curation Required', 'Pub': 'Version Curated'})
         self.assertTrue(entries[0].approved_public)
         self.assertContains(response, 'Curation Required')
-        self.assertContains(response, '<span class="badge-pill badge-public">Approved Public</span>')
+        self.assertContains(response, '<span class="badge-pill badge-public">Public</span>')
         self.assertNotContains(response, 'Approved public')
 
     def test_entity_bound_owner_sees_master_metadata_and_master_link(self):

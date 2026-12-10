@@ -140,10 +140,12 @@
         <table class="table k-table">
           <thead>
             <tr>
+              <th class="list-logo-col" aria-label="Logo"></th>
               {% include "partials/list-sort-th.html" with link=sort_links.name label="Name" %}
               {% include "partials/list-sort-th.html" with link=sort_links.type label="Type" %}
               {% include "partials/list-sort-th.html" with link=sort_links.public label="Public" %}
-              <th>Catalogs &amp; Curation Status</th>
+              <th>Curation Status</th>
+              <th>Catalogs</th>
               {% include "partials/list-sort-th.html" with link=sort_links.created label="Created" %}
             </tr>
           </thead>
@@ -152,6 +154,9 @@
             {% with meta=entry.meta %}
             {% with type_val=meta.type|default:"" %}
             <tr>
+              <td class="list-logo-col">
+                <div class="catalog-entry-avatar avatar-model">{% logo_or_icon entry.logo "fa-cube" entry.display_name %}</div>
+              </td>
               <td>
                 {% if entry.link_url %}
                   <a href="{{ entry.link_url }}">{{ entry.display_name }}</a>
@@ -171,7 +176,22 @@
                 {% else %}—{% endif %}
               </td>
               <td>
-                {% if entry.approved_public %}<span class="badge-pill badge-public">Approved Public</span>{% else %}—{% endif %}
+                {% if entry.approved_public %}<span class="badge-pill badge-public">Public</span>{% else %}—{% endif %}
+              </td>
+              <td>
+                {% if is_public_view %}
+                  —
+                {% elif entry.chips %}
+                  {% for chip in entry.chips %}
+                    <div class="catalog-chip">
+                      <span class="badge-pill {{ chip.status|status_badge_class }}">{{ chip.status_label }}</span>
+                      {% if chip.approved_public %}<span class="badge-pill badge-public">Public</span>{% endif %}
+                      {% if chip.has_pending_update %}<span class="badge-pill">Update pending</span>{% endif %}
+                    </div>
+                  {% endfor %}
+                {% else %}
+                  —
+                {% endif %}
               </td>
               <td>
                 {% if is_public_view %}
@@ -180,9 +200,6 @@
                   {% for chip in entry.chips %}
                     <div class="catalog-chip">
                       <a href="{% url 'mycatalog_model_detail' chip.item_id %}">{{ chip.catalog_name }}</a>
-                      <span class="badge-pill {{ chip.status|status_badge_class }}">{{ chip.status_label }}</span>
-                      {% if chip.approved_public %}<span class="badge-pill badge-public">Approved Public</span>{% endif %}
-                      {% if chip.has_pending_update %}<span class="badge-pill">Update pending</span>{% endif %}
                     </div>
                   {% endfor %}
                 {% else %}
@@ -208,8 +225,10 @@
           {% else %}
           <div class="catalog-model-card">
           {% endif %}
-            <div class="catalog-card-avatar">
-              {% logo_or_icon entry.logo "fa-cube" entry.display_name %}
+            <div class="catalog-card-logo-header">
+              <div class="catalog-card-avatar">
+                {% logo_or_icon entry.logo "fa-cube" entry.display_name %}
+              </div>
             </div>
             <div>
               <div class="catalog-card-name">

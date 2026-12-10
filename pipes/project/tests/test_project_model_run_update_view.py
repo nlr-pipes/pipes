@@ -232,13 +232,13 @@ class ProjectModelRunUpdateGetTest(ModelRunUpdateTestBase):
         self.assertEqual(response.context['breadcrumbs'], [
             ('Project Space', reverse('project_space')),
             ('Projects', reverse('project_list')),
-            (f'Project[{self.project.pk}]', reverse('project_overview', args=[self.project.pk])),
+            (f'Project [{self.project.name}]', reverse('project_overview', args=[self.project.pk])),
             ('Models', reverse('project_model_list', args=[self.project.pk])),
             (
-                f'Model[{self.model.pk}]',
+                f'Model [{self.model.name}]',
                 reverse('project_model_detail', args=[self.project.pk, self.model.pk]),
             ),
-            (f'Model Run[{self.model_run.pk}]', self.detail_url),
+            (f'Model Run [{self.model_run.name}]', self.detail_url),
             ('Update', None),
         ])
 
@@ -518,8 +518,8 @@ class ProjectModelRunUpdateGscTest(TestCase):
         self.assertEqual(response.status_code, 200)
         crumbs = response.context['breadcrumbs']
         self.assertEqual(crumbs[-4], ('Tools', reverse('project_model_list', args=[self.project.pk])))
-        self.assertEqual(crumbs[-3][0], f'Tool[{self.model.pk}]')
-        self.assertEqual(crumbs[-2][0], f'Tool Run[{self.model_run.pk}]')
+        self.assertEqual(crumbs[-3][0], f'Tool [{self.model.name}]')
+        self.assertEqual(crumbs[-2][0], f'Tool Run [{self.model_run.name}]')
         self.assertEqual(crumbs[-1], ('Update', None))
         self.assertEqual(response.context['label'], 'Tool Run')
 

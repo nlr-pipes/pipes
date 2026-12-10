@@ -14,8 +14,8 @@
           title="A new version is under review. Viewers still see the curated version.">Pending update · {{ item.pending_update_status|status_label }}</span>
   {% endif %}
   {% if item.approved_public %}
-    <span class="k-status-badge k-status-public">Approved Public</span>
+    <span class="k-status-badge k-status-public"><i class="fa-solid fa-globe me-1" aria-hidden="true"></i>Public</span>
   {% else %}
-    <span class="k-status-badge k-status-private" title="Not approved for public: visible only to people with access to this catalog"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Not Public</span>
+    <span class="k-status-badge k-status-private" title="Private: visible only to people with access to this catalog"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Private</span>
   {% endif %}
 </span>

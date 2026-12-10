@@ -21,13 +21,7 @@
     <ol class="breadcrumb mb-0 small">
       <li class="breadcrumb-item"><a href="{% url 'catalog_space' %}">Catalog Space</a></li>
       <li class="breadcrumb-item"><a href="{% url 'catalog_list' %}">Catalogs</a></li>
-      <li class="breadcrumb-item">
-        {% if is_admin %}
-          <a href="{% url 'catalog_detail' catalog.pk %}">{{ catalog.name }}</a>
-        {% else %}
-          {{ catalog.name }}
-        {% endif %}
-      </li>
+      <li class="breadcrumb-item"><a href="{% url 'catalog_browse' catalog.pk %}">Catalog [{{ catalog.name }}]</a></li>
       <li class="breadcrumb-item active" aria-current="page">Browse</li>
     </ol>
   </nav>
@@ -110,12 +104,12 @@
 
               {% if status_options %}
               <div class="mb-3">
-                <h6 class="dropdown-header px-0 text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Curation status</h6>
+                <h6 class="dropdown-header px-0 text-uppercase" style="font-size:0.65rem;letter-spacing:0.05em;">Status</h6>
                 {% for st in status_options %}
                 <div class="form-check">
                   <input class="form-check-input" type="checkbox" name="status" value="{{ st.value }}" id="filterStatus{{ forloop.counter }}"
                          {% if st.value in selected_statuses %}checked{% endif %}>
-                  <label class="form-check-label small" for="filterStatus{{ forloop.counter }}">{{ st.label }}</label>
+                  <label class="form-check-label small" for="filterStatus{{ forloop.counter }}">{% if st.value == 'curation_required' %}Uncurated{% elif st.value == 'version_curated' %}Published{% else %}{{ st.label }}{% endif %}</label>
                 </div>
                 {% endfor %}
               </div>
@@ -128,7 +122,7 @@
                 <div class="form-check">
                   <input class="form-check-input" type="checkbox" name="visibility" value="{{ vis.value }}" id="filterVisibility{{ forloop.counter }}"
                          {% if vis.value in selected_visibility %}checked{% endif %}>
-                  <label class="form-check-label small" for="filterVisibility{{ forloop.counter }}">{{ vis.label }}</label>
+                  <label class="form-check-label small" for="filterVisibility{{ forloop.counter }}">{% if vis.value == 'public' %}Public<span class="d-block text-muted" style="font-size:0.7rem;">Everyone on the internet</span>{% else %}Private<span class="d-block text-muted" style="font-size:0.7rem;">Catalog access required</span>{% endif %}</label>
                 </div>
                 {% endfor %}
               </div>
@@ -194,7 +188,7 @@
   <div class="d-flex align-items-center gap-2 flex-wrap mb-3">
     {% for af in active_filters %}
       <a href="?{{ af.remove_qs }}" class="catalog-filter-chip">
-        {{ af.label }} <i class="fa-solid fa-xmark ms-1"></i>
+        {% if af.label == 'Curation Required' %}Uncurated{% elif af.label == 'Version Curated' %}Published{% elif af.label == 'Approved Public' %}Public{% elif af.label == 'Not Public' %}Private{% else %}{{ af.label }}{% endif %} <i class="fa-solid fa-xmark ms-1"></i>
       </a>
     {% endfor %}
   </div>
@@ -243,7 +237,7 @@
          {% if item.card_description %}title="{{ item.card_description|to_display_text }}"{% endif %}>
         <div class="catalog-card-logo-header">
           <div class="catalog-card-avatar">
-            {% if item.entity.kind == 'catalog_model' %}{% logo_or_icon item.live_logo "fa-cube" item.display_name %}{% else %}{% logo_or_icon item.live_logo "fa-database" item.display_name %}{% endif %}
+            {% if item.entity.kind == 'catalog_model' %}{% logo_or_icon item.card_logo "fa-cube" item.display_name %}{% else %}{% logo_or_icon item.card_logo "fa-database" item.display_name %}{% endif %}
           </div>
         </div>
         <div>
@@ -303,7 +297,7 @@
          {% if item.card_description %}title="{{ item.card_description|to_display_text }}"{% endif %}>
         <div class="catalog-card-logo-header">
           <div class="catalog-card-avatar">
-            {% if item.entity.kind == 'catalog_model' %}{% logo_or_icon item.live_logo "fa-cube" item.display_name %}{% else %}{% logo_or_icon item.live_logo "fa-database" item.display_name %}{% endif %}
+            {% if item.entity.kind == 'catalog_model' %}{% logo_or_icon item.card_logo "fa-cube" item.display_name %}{% else %}{% logo_or_icon item.card_logo "fa-database" item.display_name %}{% endif %}
           </div>
         </div>
         <div>

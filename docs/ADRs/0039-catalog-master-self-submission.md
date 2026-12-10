@@ -1,7 +1,7 @@
 # ADR 0039 — Catalog Master Self-Submission with Public Pre-Approval
 
 **Date:** 2026-12-01
-**Updated:** 2026-12-01, 2026-12-02, 2026-12-09
+**Updated:** 2026-12-01, 2026-12-02, 2026-12-09, 2026-12-10
 **Status:** Accepted
 
 ---
@@ -158,17 +158,20 @@ a large, scrollable modal driven by Alpine.js:
    beside the step title shows the chosen catalog's visibility.
 2. **Group (optional)** — always shown; a `<select>` of the chosen catalog's `CatalogGroup`s,
    disabled until a catalog is chosen, ungrouped by default, reset when the catalog changes.
-3. **Release** — always shown (a hint before a catalog is chosen; a note for a private
-   catalog); for a public catalog, two radios named `pre_approve_public`:
-   "Do not pre-approve" (`0`, default) and "Pre-approve for public release" (`1`). Choosing
-   pre-approve shows the organisation/licence warning and an `agree_publication_disclaimer`
+3. **Visibility** — always shown (a hint before a catalog is chosen; a note for a private
+   catalog, whose item is published as Private); for a public catalog, two radios named
+   `pre_approve_public`: "Private" (`0`, default; "Catalog access required", a Curator can make
+   it public later on request) and "Public" (`1`; "Everyone on the internet", published as public
+   once curation is complete, and re-curation is needed if the record is changed after curation).
+   Choosing Public shows the organisation/licence warning and an `agree_publication_disclaimer`
    checkbox for the Publication Disclaimers; the Submit button stays disabled until it is ticked,
    and the view refuses a pre-approval posted without it (nothing is created). A private catalog posts no `pre_approve_public`
    field.
 
-A short, muted intro line with an info icon states what the dialog does.
+An intro line with an info icon states that submitting starts a curation review and that the
+config is published to the catalog automatically once curation is complete.
 
-The blue submit button reads "Submit" with a paper-plane icon and stays disabled until a catalog is chosen. The chosen
+The blue submit button reads "Submit for Publication to Catalog" with a paper-plane icon and stays disabled until a catalog is chosen. The chosen
 `group_id`, when given, is looked up as `catalog.groups.get(pk=group_id)`, scoped to the
 already-resolved catalog, so a group belonging to a different catalog 404s like an invalid
 `catalog_id`. An item published with no group lands ungrouped (`group=None`), as

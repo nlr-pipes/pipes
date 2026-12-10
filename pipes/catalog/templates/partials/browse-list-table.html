@@ -9,6 +9,7 @@
 <div class="table-responsive">
   <table class="table table-sm k-table k-browse-table mb-0">
     <colgroup>
+      <col class="k-browse-col-logo">
       <col class="k-browse-col-name">
       <col class="k-browse-col-kind">
       <col class="k-browse-col-type">
@@ -20,6 +21,7 @@
     </colgroup>
     <thead class="table-light">
       <tr>
+        <th class="list-logo-col" aria-label="Logo"></th>
         <th>Name</th>
         <th>Kind</th>
         <th>Type</th>
@@ -34,6 +36,9 @@
       {% for item in items %}
       {% with type_val=item.meta.type|default:"" description=item.card_description|to_display_text %}
       <tr>
+        <td class="list-logo-col">
+          <div class="catalog-entry-avatar {% if item.entity.kind == 'catalog_model' %}avatar-model{% else %}avatar-dataset{% endif %}">{% if item.entity.kind == 'catalog_model' %}{% logo_or_icon item.card_logo "fa-cube" item.display_name %}{% else %}{% logo_or_icon item.card_logo "fa-database" item.display_name %}{% endif %}</div>
+        </td>
         <td class="k-trunc" title="{{ item.display_name }}">
           <a href="{% if item.entity.kind == 'catalog_model' %}{% url 'mycatalog_model_detail' item.pk %}{% else %}{% url 'mycatalog_dataset_detail' item.pk %}{% endif %}">{{ item.display_name }}</a>
         </td>
@@ -55,9 +60,9 @@
         </td>
         <td class="k-trunc">
           {% if item.approved_public %}
-            <span class="k-status-badge k-status-public">Approved Public</span>
+            <span class="k-status-badge k-status-public"><i class="fa-solid fa-globe me-1" aria-hidden="true"></i>Public</span>
           {% else %}
-            <span class="k-status-badge k-status-private" title="Not approved for public: visible only to people with access to this catalog"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Not Public</span>
+            <span class="k-status-badge k-status-private" title="Private: visible only to people with access to this catalog"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Private</span>
           {% endif %}
         </td>
         {% endif %}

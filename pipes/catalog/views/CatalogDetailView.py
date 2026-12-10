@@ -95,6 +95,8 @@ def _annotate(item, see_pending, lookups):
         item.card_meta = item.pending_metadata or {}
     else:
         item.card_meta = {}
+    # Same rule as the metadata: the live logo, else the pending one for a viewer who sees pending.
+    item.card_logo = item.live_logo or (item.pending_logo if see_pending and not item.has_live else None) or None
     item.card_name = (item.card_meta.get('display_name') or item.card_meta.get('name')
                       or item.entity.name)
     # The notice is curator work, shown only where pending content is visible

@@ -1,7 +1,7 @@
 # ADR 0029 — Per-Catalog Item Versioning and a Visible Curation Workflow
 
 **Date:** 2026-11-20
-**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7), 2026-12-01 (×2), 2026-12-02, 2026-12-03, 2026-12-04, 2026-12-09
+**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7), 2026-12-01 (×2), 2026-12-02, 2026-12-03, 2026-12-04, 2026-12-09, 2026-12-10
 **Status:** Accepted. This ADR supersedes the parts of ADRs 0012, 0016, 0019, 0020, 0023, 0024,
 0025, 0026 and 0028 listed in §14. Those ADRs describe the current system or point here.
 
@@ -427,7 +427,7 @@ and the Approved Public card.
 `edit` routes redirect to the catalog item page. The `curate` route resolves to that catalog's
 copy of the same entity, even when the shared pk moved to another catalog.
 
-**Manage page** (`/catalogs/<pk>/`, `CatalogDetailView`): a **curation overview** below the
+**Manage page** (`/catalogs/<pk>/manage/`, `CatalogDetailView`): a **curation overview** below the
 Catalog Info card and above the section grids, with counts for Curation Required, In Curation, Version Curated (of which Approved Public),
 and Archived, plus a "N items have master changes waiting" line.
 - Each count is a filter for the section grids below.
@@ -588,13 +588,33 @@ and changes nothing, since a shared item can't be rebuilt faithfully from per-ca
   (`CatalogLegacyRedirectView`, §9); neither renders an edit page.
 
 
-### Browse filters, publication badge and breadcrumbs (2026-12-09)
+### Browse filters, publication badge, breadcrumbs, logos and landing page (2026-12-09, 2026-12-10)
 
-`CatalogBrowseView`'s Filters dropdown has Kind, Type, Curation status (the displayed status;
-offered only when the visible items hold more than one) and Visibility (Approved Public /
-Not Public, query `visibility=public|not_public`; offered to every logged-in viewer, never to
-an anonymous one). An item that is not Approved Public shows a purple lock "Not Public" badge
-(`k-status-private`) wherever the Approved Public badge can appear. The curate action's button
-reads "Publish Curated Version". Breadcrumbs run Catalog Space / Catalogs / `<catalog>` / `<page>`
-for catalog-scoped pages (item, browse, manage, examples); master and list pages run Catalog
-Space / Models or Datasets / ...
+`CatalogBrowseView` (`/catalogs/<pk>/`) has a Filters dropdown with Kind, Type, Status and
+Visibility. Status is the displayed status (the option labels read Uncurated, In Curation and
+Published for `curation_required`, `in_curation` and `version_curated`; offered only when the
+visible items hold more than one). Visibility has the options Public ("Everyone on the
+internet") and Private ("Catalog access required"), query `visibility=public|not_public`,
+offered to every logged-in viewer and never to an anonymous one. These words are template text;
+the stored values, `CatalogItemStatus` labels and filter logic are unchanged. An Approved Public
+item shows a green "Public" badge with a globe icon (`k-status-public`); any other item shows a
+purple lock "Private" badge (`k-status-private`), wherever the badge can appear. The curate
+action's button reads "Publish Curated Version".
+
+Breadcrumbs name each entity (`Catalog [<name>]`, `Tool [<name>]`, `Config [<name>]`, see the
+breadcrumb rule in the architecture doc): Catalog Space / Catalogs / Catalog [name] / Browse,
+Manage or `<Kind> [item name]` for catalog-scoped pages; a catalog config page runs Catalog Space
+/ Tools or Datasets / Config [name]; master and list pages run Catalog Space / Models or
+Datasets / ... The Browse page is `/catalogs/<pk>/` (`catalog_browse`) and the Manage page is
+`/catalogs/<pk>/manage/` (`catalog_detail`).
+
+Logos show on Browse (cards and a logo column in the list), on the Manage cards and in the
+model and dataset lists (grid cards and a logo column in the Inventory table). An item without a
+live copy shows its pending logo to the viewers who may see pending content
+(`pending_visibility`); everyone else sees the default icon. In the Inventory a master the viewer
+is bound to falls back to the master's own logo. A logo is a tile of fixed height whose width
+follows the image (never forced square, up to three times its height).
+
+The landing page (`MyCatalogView`) counts the models and datasets the viewer can see
+(`visible_masters`, the Inventory's set), and orders Recent Catalogs, Models and Datasets by
+`updated_at`, newest first.

@@ -44,11 +44,11 @@
     <dt>Public</dt>
     <dd>
       {% if item.approved_public %}
-        <span class="k-status-badge k-status-public">Approved Public</span>
+        <span class="k-status-badge k-status-public"><i class="fa-solid fa-globe me-1" aria-hidden="true"></i>Public</span>
         {% if item.published_by %}<span class="text-muted">by</span> {{ item.published_by.get_full_name|default:item.published_by.email }}{% endif %}
         {% if item.published_at %}<span class="text-muted">on</span> <time data-localize="date" datetime="{{ item.published_at|date:'c' }}">{{ item.published_at|date:"Y-m-d" }}</time>{% endif %}
       {% else %}
-        <span class="k-status-badge k-status-private" title="Not approved for public: visible only to people with access to this catalog"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Not Public</span>
+        <span class="k-status-badge k-status-private" title="Private: visible only to people with access to this catalog"><i class="fa-solid fa-lock me-1" aria-hidden="true"></i>Private</span>
       {% endif %}
     </dd>
   </div>
