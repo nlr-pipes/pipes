@@ -1,7 +1,7 @@
 # ADR 0013 — Docs System Design
 
 **Status:** Accepted  
-**Updated:** 2026-06-30, 2026-11-30
+**Updated:** 2026-06-30, 2026-11-30, 2026-12-10
 
 ## Context
 
@@ -21,9 +21,12 @@ The PIPES application includes a Wagtail-based documentation system at `/docs/`.
 
 **Unauthenticated layout:** `ContextMixin._set_sidebar_context` sets `left_sidebar_hidden=True` for unauthenticated requests. All doc page templates detect `not request.user.is_authenticated` and render the docs left sidebar inline inside a narrow container, in a flex row beside the content, rather than in the global `#left-sidebar` column. Authenticated users get the standard layout with the sidebar in the global column.
 
+**Docs content as Markdown in the repo:** The user documentation lives as Markdown in `docs/wagtail/` (one file per page: a `- **Key:** value` setup header, `---`, then the body), indexed by `docs/wagtail/README.md`. `pipes/docs/markdown_import.py` (no Django imports) parses it into `ContentBlock` data: headings, paragraphs and lists merge into one `richtext` block (rich-text headings pick up the side-panel CSS, which `HeadingBlock`'s inline sizes would override), `> [!INFO|TIP|WARNING|DANGER]` becomes `callout`, pipe tables become `table` (first row header), fenced code becomes `code`, and `[text](doc:<slug>)` links to another docs page. The `load_docs` management command (`pipes/docs/management/commands/load_docs.py`) creates the `HomeDoc` (and points the default `Site` at it when the site root is still Wagtail's generic placeholder `Page`) and a `SchemaDoc` (`schemas`) under it if none exists, then works in two passes: it first ensures every `FullDoc`/`SideDoc` exists under the HomeDoc by slug, then writes and publishes content with each `doc:<slug>` link rewritten to a Wagtail internal page link (`<a linktype="page" id="N">`, so links survive moves; unknown slugs are reported and rendered as plain text). It then creates `ViewSideDocBinding` rows for each SideDoc's listed URL names (skipping names that don't resolve), and adds missing FullDocs to the `Main` `DocsMenu` in file order. It runs in one transaction and validates each page's stream with `stream_block.clean()` before saving. By default it only creates what is missing; `--update` overwrites differing pages (new published revision), re-points bindings and renames menu items; `--dry-run` rolls back. Markdown links render only for `http(s)`, `mailto`, relative, `#` and `doc:` URLs (others become plain text), with the URL attribute-escaped. `production/entrypoint.sh` runs `load_docs` (create-missing only) on every container start after `sync_families`, so a deployment always has every docs page, binding and menu item its Markdown defines, while pages that already exist are never overwritten and edits made in Wagtail survive deploys; changed Markdown for an existing page reaches Wagtail only when an operator runs `load_docs --update`.
+
 ## Consequences
 
 - Schema docs are always in sync with code; new schemas appear automatically on next restart.
+- User docs are reviewed and versioned as Markdown in `docs/wagtail/` and ship in the image; new pages appear on the next deploy automatically, but edits to an existing page's Markdown need a manual `load_docs --update`, which makes Wagtail match the Markdown, replacing edits made in Wagtail to those pages, so Wagtail-side edits must be copied back into the Markdown to survive. Pages are matched by slug, so renaming a slug in Wagtail detaches it from its source file.
 - `DocsMenu`/`DocsMenuItem` are the data model for left sidebar links; management is superuser-inline only (no Wagtail Admin snippet).
 - For Wagtail CMS pages the binding key is the URL path — attaching a SideDoc to `/docs/some-page/` binds only that exact path.
 - For Django views the binding key is the URL name — renaming a `name=` in `urls.py` orphans the binding; superusers see a warning badge and can reattach.

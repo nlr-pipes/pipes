@@ -59,6 +59,7 @@ pipes/
 ├── docs/
 │   ├── ADRs/                   # Architecture Decision Records (index in docs/claude/04-adrs-table.md)
 │   ├── claude/                 # Module and architecture details read by CLAUDE.md
+│   ├── wagtail/                # User docs as Markdown (home-doc.md, full-docs/, side-docs/); loaded by `manage.py load_docs` (run create-missing-only by production/entrypoint.sh on every start; `--update` to overwrite changed pages); README.md indexes pages + SideDoc URL bindings
 │   ├── policies/update/        # Team drafts of the update policies (project.md, project-run.md, model.md, model-run.md, dataset.md, task.md, fields.md, metadata-types.md) and UpdateFields.json (field types; checked by pipes/family/tests/test_field_types.py, ADR 0038)
 │   └── superpowers/            # Design specs and implementation plans
 │

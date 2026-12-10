@@ -109,6 +109,7 @@ and check the deployment settings:
 sudo -u pipes pipes-manage migrate
 sudo -u pipes pipes-manage sync_roles
 sudo -u pipes pipes-manage sync_families
+sudo -u pipes pipes-manage load_docs
 sudo -u pipes pipes-manage collectstatic --noinput --clear
 sudo -u pipes pipes-manage createsuperuser      # first install only
 sudo -u pipes pipes-manage check --deploy       # review any warnings
@@ -197,6 +198,7 @@ sudo -u pipes uv pip install --python /opt/pipes/.venv/bin/python \
 sudo -u pipes pipes-manage migrate
 sudo -u pipes pipes-manage sync_roles
 sudo -u pipes pipes-manage sync_families
+sudo -u pipes pipes-manage load_docs
 sudo -u pipes pipes-manage collectstatic --noinput --clear
 sudo systemctl restart pipes
 
@@ -212,7 +214,7 @@ database first if the release had migrations ([operations.md § Rollback](../ope
 
 - Run two or more identical servers behind a load balancer. Each runs its own nginx and
   `collectstatic`.
-- Run `migrate`, `sync_roles`, and `sync_families` on **one** server per upgrade, then restart the
+- Run `migrate`, `sync_roles`, `sync_families`, and `load_docs` on **one** server per upgrade, then restart the
   others.
 - No shared filesystem is needed. Uploads go to [object storage](../storage.md), and sessions are
   stored in the database.

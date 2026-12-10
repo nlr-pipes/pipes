@@ -100,6 +100,9 @@ $ python manage.py sync_roles
 
 # Init the families
 $ python manage.py sync_families
+
+# Load the user docs (/docs/) from docs/wagtail/
+$ python manage.py load_docs
 ```
 
 ### Wagtail Admin for Docs

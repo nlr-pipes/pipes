@@ -22,7 +22,14 @@ automatically; on a Linux server you run them yourself during install and upgrad
 | `migrate` | Creates or updates the database schema, including data migrations | Yes. It does nothing when there are no new migrations. |
 | `sync_roles` | Creates or updates the RBAC roles (Viewer, Contributor, Editor, Curator, Admin) | Yes |
 | `sync_families` | Loads metadata families from `pipes/family/registry.json` | Yes |
+| `load_docs` | Creates any missing user docs pages under `/docs/`, their help-panel bindings, and Documentation menu items from the Markdown in `docs/wagtail/`. Never overwrites an existing page, so edits made in Wagtail are kept | Yes |
 | `collectstatic --noinput --clear` | Copies static files into `/static` for the proxy | Yes |
+
+**Changed docs pages.** Start-up only *adds* missing docs pages. When a release changes the Markdown of a
+page that already exists, run `load_docs --update --dry-run` to see which pages differ, then
+`load_docs --update` to replace them. Each replaced page gets a new published revision, so earlier
+versions stay in Wagtail's page history. Edits made in Wagtail to those pages are overwritten, so copy
+any you want to keep into `docs/wagtail/` first. See [docs/wagtail/README.md](../docs/wagtail/README.md).
 
 **Never run `migrate` from two places at once.** Two containers or servers starting together on a
 release with new migrations would run them concurrently. Run migrations from one place per
