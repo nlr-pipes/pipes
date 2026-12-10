@@ -94,34 +94,20 @@ class CatalogModelListViewTest(TestCase):
         self.client.force_login(self.stranger)
         self.assertEqual(self.names(self.client.get(self.url)), ['LiveAlpha'])
 
-    def test_anonymous_list_shows_one_row_per_public_copy_with_catalog_name(self):
+    def test_anonymous_is_redirected_to_login(self):
         e = self.master('Alpha')
-        item_a = make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'), approved_public=True)
-        pub2 = make_catalog('Pub2', is_public=True)
-        item_b = make_catalog_item(pub2, e, 'version_curated', live=meta('Alpha'), approved_public=True)
-        make_catalog_item(self.Q, e, 'version_curated', live=meta('Alpha'), approved_public=True)
-        unapproved = self.master('Beta')
-        make_catalog_item(self.P, unapproved, 'version_curated', live=meta('Beta'))
+        make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'), approved_public=True)
         response = self.client.get(self.url)
-        entries = response.context['entries']
-        self.assertEqual({x.pk for x in entries}, {item_a.pk, item_b.pk})
-        self.assertEqual({x.catalog.name for x in entries}, {'Pub', 'Pub2'})
-        self.assertEqual(
-            {x.link_url for x in entries},
-            {reverse('mycatalog_model_detail', args=[item_a.pk]), reverse('mycatalog_model_detail', args=[item_b.pk])})
-        self.assertContains(response, 'Pub2')
-        self.assertNotContains(response, 'Zq Hidden Cat')
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('login', response['Location'])
 
     def test_search_never_matches_pending_content(self):
         e = self.master('Alpha')
         make_catalog_item(
             self.P, e, 'in_curation', live=meta('Alpha'),
             pending=meta('Alpha', description='SECRETPENDINGWORD'), approved_public=True)
-        for user in (self.owner, self.admin, self.stranger, None):
-            if user is not None:
-                self.client.force_login(user)
-            else:
-                self.client.logout()
+        for user in (self.owner, self.admin, self.stranger):
+            self.client.force_login(user)
             response = self.client.get(self.url + '?q=secretpendingword')
             self.assertEqual(response.context['entries'], [], user)
             self.assertNotContains(response, 'SECRETPENDINGWORD')
@@ -176,7 +162,6 @@ class CatalogModelListViewTest(TestCase):
         e = self.master('Alpha')
         make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'), approved_public=True)
         make_catalog_item(self.Q, e, 'version_curated', live=meta('Alpha'), approved_public=True)
-        self.assertNotContains(self.client.get(self.url), 'Zq Hidden Cat')
         self.client.force_login(self.stranger)
         self.assertNotContains(self.client.get(self.url), 'Zq Hidden Cat')
 
@@ -408,14 +393,6 @@ class CatalogModelListConfigsInFlightTests(TestCase):
         self.assertEqual(pks, {record1.pk, record2.pk})
         self.assertTrue(all(entry['model_names'] == ['Same Name'] for entry in flight))
 
-    def test_anonymous_user_gets_empty_configs_in_flight_without_error(self):
-        ConfigRecord.objects.create(
-            name='anon-draft', data='{}', format='JSON', family='default',
-            is_catalog=True, context_kind='catalog_model', status=ConfigRecord.Status.DRAFT,
-        )
-        response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(list(response.context['configs_in_flight']), [])
 
 
 

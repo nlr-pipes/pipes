@@ -1,5 +1,6 @@
 from django.views.generic import TemplateView
 
+from pipes.catalog.helpers.utils import get_visible_catalogs
 from pipes.catalog.helpers.visibility import live_items
 from pipes.family.helpers.section_family import CATALOG_DEFAULT_FAMILY, apply_section_family
 
@@ -36,5 +37,7 @@ class MyCatalogView(TemplateView):
             dataset_qs.select_related('entity', 'catalog').order_by('-created_at', '-pk')[:5])
         context['total_models'] = model_qs.count()
         context['total_datasets'] = dataset_qs.count()
-        context['total_entries'] = context['total_models'] + context['total_datasets']
+        catalogs = get_visible_catalogs(user)
+        context['total_catalogs'] = catalogs.count()
+        context['recent_catalogs'] = list(catalogs.order_by('-created_at', '-pk')[:5])
         return context

@@ -1,3 +1,4 @@
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 from django.views.generic import TemplateView
@@ -39,7 +40,7 @@ def _configs_in_flight(user, context_kind):
     return results
 
 
-class CatalogDatasetListView(TemplateView):
+class CatalogDatasetListView(LoginRequiredMixin, TemplateView):
     template_name = "catalog-dataset-list.html"
 
     def get_context_data(self, **kwargs):

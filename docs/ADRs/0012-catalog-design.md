@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23 (×2), 2026-11-24, 2026-12-03
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23 (×2), 2026-11-24, 2026-12-03, 2026-12-09
 **Status:** Accepted
 
 ---
@@ -285,7 +285,8 @@ before any mirroring happens.
 | `recent_catalog_datasets` | Same for `catalog_dataset` |
 | `total_models` | Count of visible model copies |
 | `total_datasets` | Count of visible dataset copies |
-| `total_entries` | Sum of above |
+| `total_catalogs` | Count of catalogs the viewer can see (`get_visible_catalogs`) |
+| `recent_catalogs` | 5 most recent of those catalogs, shown first under Recent Activities |
 
 ---
 

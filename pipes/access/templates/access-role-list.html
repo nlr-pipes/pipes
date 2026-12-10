@@ -30,7 +30,7 @@
 
   <div class="d-flex align-items-center gap-3 mb-4 flex-wrap">
     <div class="me-auto">
-      <h4 class="mb-1 fw-semibold">My Roles</h4>
+      <h4 class="mb-1 fw-semibold">My Roles{% if section == 'mycatalog' %} in Catalog Space{% elif section == 'myproject' %} in Project Space{% endif %}</h4>
       {% if section == 'mycatalog' %}
         <p class="text-muted small mb-0">Catalogs and catalog groups you have access to, and your role on each.</p>
       {% else %}

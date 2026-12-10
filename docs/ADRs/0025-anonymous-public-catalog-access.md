@@ -1,7 +1,7 @@
 # ADR 0025 — Anonymous Public Catalog Access
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-22
+**Updated:** 2026-11-02, 2026-11-22, 2026-12-09
 **Status:** Accepted
 
 ---
@@ -11,8 +11,9 @@
 Anonymous visitors need to reach public catalog content: browse public catalogs, browse one
 catalog's contents, and view an individual item's metadata, without registering or logging in.
 The visitor-facing views (`CatalogListView`, `CatalogBrowseView`, `CatalogItemDetailView`,
-`CatalogExamplesView`, `MyCatalogView`, the Models/Datasets lists) therefore do not carry
-`LoginRequiredMixin`.
+`CatalogExamplesView`, `MyCatalogView`) therefore do not carry `LoginRequiredMixin`. The
+Models/Datasets lists (`CatalogModelListView`, `CatalogDatasetListView`) require login;
+an anonymous visitor is redirected to the login page.
 
 Anonymous visitors see only content a Curator has both curated internally and explicitly
 approved for public (ADR 0023), in a page layout that doesn't expose internal navigation
@@ -35,7 +36,7 @@ Only the live copy is ever shown; pending content and status-only rows are never
 anonymous requests. `pipes/catalog/helpers/visibility.py:live_items(user, ...)` applies the
 rule when `user` is unauthenticated; for a logged-in user the same function applies the
 logged-in rule (live copies in catalogs the user can see, no `approved_public` requirement).
-Every anonymous-reachable call site (`MyCatalogView`, the Models/Datasets lists,
+Every anonymous-reachable call site (`MyCatalogView`,
 `CatalogItemDetailView`, `CatalogBrowseView`, `CatalogExamplesView`) goes through these helpers, so
 the rule is defined in one place.
 
@@ -141,6 +142,6 @@ actually discoverable without knowing the URL in advance.
   the session-based `kind_labels`/`kind_labels_singular`; extending per-item resolution there is
   left to a future change.
 - `pipes/catalog/templatetags/catalog_tags.py` holds `item_kind_label`.
-- Tests across the catalog list, browse, item detail, model/dataset list and landing views assert
-  the anonymous behavior: 200 for a public, live, approved item and 404 for a private,
+- Tests across the catalog list, browse, item detail and landing views assert
+  the anonymous behavior (the model/dataset lists assert a redirect to login): 200 for a public, live, approved item and 404 for a private,
   unapproved, archived or status-only one.

@@ -1,7 +1,7 @@
 # ADR 0026 — Catalog Config/Inventory Merge
 
 **Date:** 2026-11-05
-**Updated:** 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23, 2026-12-04
+**Updated:** 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23, 2026-12-04, 2026-12-09
 **Status:** Accepted
 
 ---
@@ -38,15 +38,13 @@ page "Dataset Configs" / "Dataset Ingested".
   `SUBMITTED`), built by `_configs_in_flight(user, context_kind)` in each view module. For
   an authenticated non-superuser, the queryset is scoped to configs the user can reach via
   `UserResourceBinding` or `GroupResourceBinding` on the `ConfigRecord` itself (OR'd
-  together); a superuser sees every in-flight config. Anonymous visitors see an empty list
-  (the section's context key, `configs_in_flight`, is only populated when
-  `user.is_authenticated`). Each row carries the record, its extracted display name(s)
+  together); a superuser sees every in-flight config. Both list views require login, so an
+  anonymous visitor is redirected to the login page. Each row carries the record, its extracted display name(s)
   (§2), a `parse_failed` flag, and a `can_edit` flag true for a superuser or any user with
   Contributor+ (`min_level=2`) on the record. The template renders one table row per
   extracted model/dataset name, grouped (rowspan) under its parent config when a single
   config's content lists more than one.
-- **Inventory** — one row per master the viewer can see (logged in) or per public catalog
-  copy (anonymous), built by `pipes/catalog/helpers/list_entries.py:build_list_entries`. Each
+- **Inventory** — one row per master the viewer can see, built by `pipes/catalog/helpers/list_entries.py:build_list_entries`. Each
   logged-in row carries status chips, one per catalog copy the viewer can see
   (`pipes/catalog/helpers/visibility.py:catalog_chips_by_entity`; `catalog_id`, `catalog_name`,
   `status`, `status_label`, Approved Public, Archived/Master retired badges), rendered as a
@@ -88,8 +86,8 @@ UI treatment in `catalog-model-list.html`/`catalog-dataset-list.html`.
 
 Inventory visibility follows ADR 0029 §8–§9: a logged-in viewer sees a master row when they are
 bound to the `Entity` or can see at least one catalog copy. An RBAC-bound viewer also sees an
-in-progress copy (no live version) as status only. Anonymous visitors see only live,
-`approved_public` copies in public catalogs (ADR 0025).
+in-progress copy (no live version) as status only. The list pages require login; anonymous visitors
+reach public items through Browse and the item pages (ADR 0025).
 
 ### 4. Approved Public is per catalog item
 

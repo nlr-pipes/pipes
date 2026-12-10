@@ -30,7 +30,7 @@
 
   <div class="d-flex align-items-center gap-3 mb-4 flex-wrap">
     <div class="me-auto">
-      <h4 class="mb-1 fw-semibold">My Groups</h4>
+      <h4 class="mb-1 fw-semibold">My Groups{% if section == 'mycatalog' %} in Catalog Space{% elif section == 'myproject' %} in Project Space{% endif %}</h4>
       <p class="text-muted small mb-0">Groups you are a member of.</p>
     </div>
     {% if access_groups or q %}

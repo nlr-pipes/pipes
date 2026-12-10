@@ -448,8 +448,7 @@ and Archived, plus a "N items have master changes waiting" line.
   catalog copy visible to them). Each row has status chips per visible catalog. The name links
   to the master page, or straight to the catalog copy when the user isn't `Entity`-bound and
   exactly one copy is visible. Configs in Flight is unchanged.
-- **Anonymous**: one row per (public catalog, X) whose live copy is Approved Public, showing
-  the catalog name and linking to the catalog item page.
+- **Anonymous**: redirected to login; public items are reached through Browse and the item pages.
 
 **Deferred**: a cross-catalog "My Curation Work" page.
 

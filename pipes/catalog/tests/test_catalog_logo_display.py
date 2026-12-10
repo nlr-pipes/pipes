@@ -108,12 +108,10 @@ class ItemPageTests(LogoDisplayBase):
         self.logo(item)
         anon = self.get('mycatalog_model_detail', item.pk).content.decode()
         self.assertIn(item.logo.url, anon)
-        listing = self.get('mycatalog_model_list', query='?view=grid').content.decode()
-        self.assertIn(item.logo.url, listing)
+        self.assertEqual(self.get('mycatalog_model_list', query='?view=grid').status_code, 302)
         item.approved_public = False
         item.save()
         self.assertEqual(self.get('mycatalog_model_detail', item.pk).status_code, 404)
-        self.assertNotIn(item.logo.url, self.get('mycatalog_model_list', query='?view=grid').content.decode())
 
     def test_anonymous_never_sees_pending_logo(self):
         item = self.curated(pending=default_metadata('m1'))

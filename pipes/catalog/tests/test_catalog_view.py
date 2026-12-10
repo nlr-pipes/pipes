@@ -45,7 +45,7 @@ class CatalogViewTest(TestCase):
             response = self.client.get(self.url)
             self.assertEqual(response.context['total_models'], 1)
             self.assertEqual(response.context['total_datasets'], 1)
-            self.assertEqual(response.context['total_entries'], 2)
+            self.assertGreaterEqual(response.context['total_catalogs'], 1)
             self.assertEqual(self.recent_pks(response), [live.pk])
             self.assertEqual(self.recent_pks(response, 'recent_catalog_datasets'), [ds.pk])
 
