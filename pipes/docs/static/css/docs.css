@@ -22,6 +22,32 @@
   text-overflow: ellipsis;
 }
 
+/* Collapsed: the label must take no width, or it pushes the icon off centre.
+   The max-width above outranks the generic collapsed rule in base.css. */
+#left-sidebar.collapsed .docs-left-sidebar .nav-label,
+.sidebar-pre-collapsed #left-sidebar .docs-left-sidebar .nav-label {
+  max-width: 0;
+  opacity: 0;
+}
+
+#left-sidebar.collapsed #left-sidebar-items .nav-link {
+  flex: 0 0 40px;
+  margin: 0;
+}
+
+/* Superuser drag handle and remove button keep their margins and width even
+   with a zero-width label; hide them so only the centred icon remains. */
+#left-sidebar.collapsed #left-sidebar-items .drag-handle,
+#left-sidebar.collapsed #left-sidebar-items li > button,
+.sidebar-pre-collapsed #left-sidebar #left-sidebar-items .drag-handle,
+.sidebar-pre-collapsed #left-sidebar #left-sidebar-items li > button {
+  display: none;
+}
+
+#left-sidebar.collapsed #left-sidebar-items > li {
+  justify-content: center;
+}
+
 /* Full-doc links: a long name wraps onto further lines instead of being cut
    off. Drag handle, file icon, first line of the name and the remove button
    share one first-line box (--doc-line) so they sit on the same horizontal
@@ -493,4 +519,30 @@
   margin: 0.75rem 0;
   background: #f0f7ff;
   color: #374151;
+}
+
+/* First paint, before left-sidebar.js adds .collapsed: the expanded-only
+   link padding above would leave the icon left of centre. */
+.sidebar-pre-collapsed #left-sidebar #left-sidebar-items .nav-link {
+  justify-content: center;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+.sidebar-pre-collapsed #left-sidebar #left-sidebar-items > li {
+  justify-content: center;
+}
+
+/* Collapsed: centre the icon in the link and drop the label from layout. */
+#left-sidebar.collapsed #left-sidebar-items .nav-link {
+  justify-content: center;
+  align-items: center;
+}
+
+#left-sidebar.collapsed #left-sidebar-items .nav-link i {
+  margin: 0;
+}
+
+#left-sidebar.collapsed #left-sidebar-items .nav-link .nav-label {
+  display: none;
 }
