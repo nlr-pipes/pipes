@@ -249,6 +249,16 @@ class LoadDocsCommandTest(TestCase):
         self.assertFalse(DocsMenu.objects.exists())
         self.assertEqual(Site.objects.get(is_default_site=True).root_page_id, site_root)
 
+    def test_existing_home_doc_becomes_the_site_root(self):
+        home = Page.get_first_root_node().add_child(instance=HomeDoc(title='Docs', slug='docs', content='[]'))
+        site = Site.objects.get(is_default_site=True)
+        self.assertNotEqual(site.root_page_id, home.pk)
+        output = self.load()
+        self.assertEqual(HomeDoc.objects.count(), 1)
+        self.assertEqual(Site.objects.get(pk=site.pk).root_page_id, home.pk)
+        self.assertIn('root set to HomeDoc', output)
+        self.assertNotIn('root NOT changed', self.load())
+
     def test_existing_custom_site_root_is_not_replaced(self):
         site = Site.objects.get(is_default_site=True)
         custom = Page.get_first_root_node().add_child(instance=FullDoc(title='Custom', slug='custom', content='[]'))

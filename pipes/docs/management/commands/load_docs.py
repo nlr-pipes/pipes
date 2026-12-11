@@ -155,8 +155,11 @@ class Command(BaseCommand):
     # ---- pages ---------------------------------------------------------------
 
     def _ensure_home(self, doc):
-        home = HomeDoc.objects.first()
+        # The root doc is the HomeDoc whose Promote slug is "docs" (served at /docs/).
+        home = HomeDoc.objects.filter(slug='docs').first() or HomeDoc.objects.first()
         if home is not None:
+            # A HomeDoc made by hand never got the site pointed at it; do it now (a no-op once it is the root).
+            self._point_site_at(home)
             return home, False
         root = Page.get_first_root_node()
         if root is None:
@@ -178,6 +181,8 @@ class Command(BaseCommand):
             self._line('Default site', 'created with HomeDoc as root', style=self.style.SUCCESS)
             return
         current = site.root_page.specific
+        if current.pk == home.pk:
+            return
         if type(current) is Page:  # Wagtail's generic "Welcome to your new Wagtail site!" page
             site.root_page = home
             site.save()
