@@ -45,7 +45,7 @@ knowing exactly which release is running.
 - A declared volume, `/static`, for collected static files.
 - Port `8000` exposed. The default command, `production/entrypoint.sh`:
   1. sets `DJANGO_SETTINGS_MODULE=pipes.settings.production`
-  2. runs `migrate`, `sync_roles`, `sync_families`, and `collectstatic --noinput --clear`
+  2. runs `migrate`, `sync_roles`, `sync_families`, `load_docs`, and `collectstatic --noinput --clear`
      ([operations.md](../operations.md#start-up-commands))
   3. starts `uvicorn pipes.asgi:application --host 0.0.0.0 --port 8000`
 

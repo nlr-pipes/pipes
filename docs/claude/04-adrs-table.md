@@ -16,7 +16,7 @@ This table is an index, not a summary — read the linked ADR for details before
 | 0010 | `docs/ADRs/0010-project-run-viewer.md` | Project run viewer — `ModelHandoff`/`ModelTopology` schemas, handoff edges, shared `src/common/` viewer components |
 | 0011 | `docs/ADRs/0011-family-context.md` | Session-backed active family + `active_family_context` processor driving family-aware UI labels app-wide; My Catalog opens on GSC, My Project on Default |
 | 0012 | `docs/ADRs/0012-catalog-design.md` | Catalog design — `Catalog`/`CatalogGroup`/`CatalogItem`, visibility (public/private), RBAC targets |
-| 0013 | `docs/ADRs/0013-docs-design.md` | Docs system — Wagtail page types, schema auto-discovery, `ViewSideDocBinding` |
+| 0013 | `docs/ADRs/0013-docs-design.md` | Docs system — Wagtail page types, schema auto-discovery, `ViewSideDocBinding`; user docs kept as Markdown in `docs/wagtail/` and loaded by the `load_docs` management command (`pipes/docs/helpers/markdown_import.py` parser; create-missing by default and run on every production container start, `--update`, `--dry-run`; `doc:<slug>` links become Wagtail page links) |
 | 0014 | `docs/ADRs/0014-s3-media-storage.md` | S3 media storage in production; local dev keeps `FileSystemStorage` |
 | 0015 | `docs/ADRs/0015-update-impact-plan.md` | Entity attribute update with impact analysis — `ImpactAnalyzer` walks the DAG via per-kind `FieldUpdatePolicy` classes |
 | 0016 | `docs/ADRs/0016-catalog-curation.md` | Catalog curation — schema-driven metadata form (status and visibility: see ADR 0029) |

@@ -22,6 +22,73 @@
   text-overflow: ellipsis;
 }
 
+/* Full-doc links: a long name wraps onto further lines instead of being cut
+   off. Drag handle, file icon, first line of the name and the remove button
+   share one first-line box (--doc-line) so they sit on the same horizontal
+   line; further lines of a wrapped name hang below. */
+#left-sidebar #left-sidebar-items {
+  --doc-line: 1.2rem;
+}
+
+#left-sidebar #left-sidebar-items > li {
+  align-items: flex-start !important;
+}
+
+#left-sidebar:not(.collapsed) #left-sidebar-items .nav-link {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  padding-left: 0.25rem;
+}
+
+#left-sidebar:not(.collapsed) #left-sidebar-items .nav-link .nav-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: var(--doc-line);
+}
+
+/* Drag handle, file icon and remove button: same first-line box, centred. */
+#left-sidebar #left-sidebar-items .drag-handle,
+#left-sidebar #left-sidebar-items li > button,
+#left-sidebar #left-sidebar-items .nav-link > i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--doc-line);
+  line-height: 1;
+  flex: 0 0 auto;
+}
+
+/* Handle and remove button take the link's vertical padding so they line up
+   with the name's first line. */
+#left-sidebar #left-sidebar-items .drag-handle,
+#left-sidebar #left-sidebar-items li > button {
+  margin-top: 0.5rem;
+  padding: 0;
+}
+
+#left-sidebar #left-sidebar-items .drag-handle {
+  margin-right: 0 !important;
+}
+
+#left-sidebar #left-sidebar-items li > button {
+  margin-left: 0.25rem !important;
+  margin-right: 0.25rem;
+}
+
+#left-sidebar #left-sidebar-items .nav-link > i {
+  margin-right: 0.4rem;
+}
+
+/* Smaller drag and remove icons */
+#left-sidebar #left-sidebar-items .drag-handle i,
+#left-sidebar #left-sidebar-items li > button i {
+  font-size: 0.6rem;
+}
+
 /* ─── Page header ───────────────────────────────────────────── */
 
 .docs-page-header {
@@ -93,6 +160,33 @@
   font-weight: 600;
   color: #374151;
   margin: 1.25rem 0 0.4rem;
+}
+
+/* Section links: every heading has an id (heading_anchors filter) and a hover link icon */
+.docs-content h2,
+.docs-content h3,
+.docs-content h4 {
+  scroll-margin-top: 1rem;
+}
+
+.docs-content .heading-anchor {
+  margin-left: 0.4rem;
+  font-size: 0.7em;
+  color: #9ca3af;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.docs-content h2:hover .heading-anchor,
+.docs-content h3:hover .heading-anchor,
+.docs-content h4:hover .heading-anchor,
+.docs-content .heading-anchor:focus {
+  opacity: 1;
+}
+
+.docs-content .heading-anchor:hover {
+  color: #0079C2;
 }
 
 /* Inline code */
