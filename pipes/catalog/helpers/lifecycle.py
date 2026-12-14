@@ -463,7 +463,7 @@ def stepper_steps(item):
     else:
         current, done_through = 1, 0
     raw = [
-        ('version_initialized', 'Version Initialized', entity.created_by, entity.created_at),
+        ('version_initialized', 'Initialized', entity.created_by, entity.created_at),
         ('uncurated', 'Uncurated', item.created_by, item.created_at),
         ('in_curation', 'In Curation', item.curation_started_by, item.curation_started_at),
         ('published', 'Published', item.curated_by, item.curated_at),
