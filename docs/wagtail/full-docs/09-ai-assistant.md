@@ -25,7 +25,7 @@ The assistant can look up, **read-only**:
 | Stages | "Which models are still in planning?" Answers show each item's stage: Planning, In Progress or Complete. |
 | Catalogs | "Which catalogs can I see?" "Find capacity expansion models in the catalog." "Which datasets cover the WECC region?" "Is this model approved public?" |
 | Configs | "Which of my configs are still drafts?" |
-| Documentation | "How do I invite someone to a group?" |
+| Documentation | "How do I invite someone to a group?" "What does Curator mean?" The assistant reads the relevant documentation page and answers from it, with a link to the page. |
 
 Answers include links to the relevant PIPES pages.
 

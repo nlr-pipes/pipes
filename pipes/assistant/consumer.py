@@ -54,6 +54,7 @@ def _get_agent_executor(user, family='default', family_display='Default', family
     from pipes.assistant.tools.catalog import search_catalog as _search_catalog
     from pipes.assistant.tools.catalog import search_catalogs as _search_catalogs
     from pipes.assistant.tools.config import search_config_records as _search_config_records
+    from pipes.assistant.tools.docs import get_doc_page as _get_doc_page
     from pipes.assistant.tools.docs import search_docs as _search_docs
     from pipes.assistant.tools.project import get_dataset_detail as _get_dataset_detail
     from pipes.assistant.tools.project import get_model_detail as _get_model_detail
@@ -202,13 +203,20 @@ def _get_agent_executor(user, family='default', family_display='Default', family
         return _get_catalog_item_detail(user, name_or_pk, kind=kind, family=family)
 
     @tool(description=(
-        "Search PIPES documentation pages by keyword. "
-        "Use when the user asks how to do something, wants instructions or guidance, or asks "
-        "about PIPES features (e.g. 'how do I submit a config', 'what is a catalog group', "
-        "'how does access control work'). Pass the topic or question as the query."
+        "Find the PIPES documentation pages that answer a question and return each page's link with "
+        "the best-matching excerpt. Use for any how-to, concept or feature question (e.g. 'how do I "
+        "submit a config', 'what is a catalog group', 'how does access control work'). Pass the topic "
+        "or question as the query. Then call get_doc_page on the best match to read it in full."
     ))
     def search_docs(query: str) -> str:
         return _search_docs(user, query)
+
+    @tool(description=(
+        "Read one PIPES documentation page in full, by its title or slug (from search_docs). "
+        "Use it to answer from the page's actual steps instead of from memory."
+    ))
+    def get_doc_page(title_or_slug: str) -> str:
+        return _get_doc_page(user, title_or_slug)
 
     @tool(description=(
         f"Search config records (TOML/JSON/YAML intake files) the user has access to. "
@@ -229,7 +237,7 @@ def _get_agent_executor(user, family='default', family_display='Default', family
             search_project_entities,
             search_catalogs, search_catalog_models, search_catalog_datasets,
             get_catalog_item_detail,
-            search_docs, search_config_records,
+            search_docs, get_doc_page, search_config_records,
         ],
         system_prompt=system_prompt,
     )

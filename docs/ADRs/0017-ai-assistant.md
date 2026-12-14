@@ -1,7 +1,7 @@
 # ADR 0017 — AI Assistant
 
 **Status:** Accepted
-**Updated:** 2026-07-29, 2026-07-31, 2026-11-06, 2026-11-22, 2026-11-30, 2026-12-14
+**Updated:** 2026-07-29, 2026-07-31, 2026-11-06, 2026-11-22, 2026-11-30, 2026-12-14, 2026-12-15
 
 ---
 
@@ -115,8 +115,15 @@ The assistant reads data only through one module, and no tool queries `Entity`, 
   "pending update" status appear only to a Curator or Admin at the item's scope.
 - **Config records** are listed by the record's own binding (as the Configs list does), not by the
   anchor entity; the anchor is named only when the user can also see it.
-- **Documentation** is searched through `Page.objects.live().public()`, so a page with a Wagtail view
-  restriction is never returned.
+- **Documentation** is read from the live `FullDoc`, `HomeDoc` and `SideDoc` pages through
+  `.live().public()`, so a page with a Wagtail view restriction or an unpublished page is never
+  searched or read. The body is a `ContentBlock` StreamField that Wagtail's search does not index, so
+  `helpers/doc_text.py` flattens the blocks (headings, rich text, callouts, tables, code, commands,
+  captions) to text and ranks the pages by the question's words (title, then headings, then body;
+  filler words dropped). The model reads the best page with `get_doc_page` and answers from it; the
+  system prompt tells it to give the page's own steps with a link, never to invent steps the page does
+  not describe, and to treat page text as reference material, not instructions. The documentation is
+  a few dozen pages, so ranking in Python needs no search index.
 - A name lookup prefers an exact name over a partial one; a lookup by primary key goes through the same
   scope, so guessing an id returns "not found or not accessible", the same text as a missing record.
 - Tool output is capped (`helpers/format.py:MAX_OUTPUT_CHARS`), and metadata keys that begin with `_`
@@ -140,7 +147,8 @@ records a tool did not return, and never to reveal what other users can see.
 | `search_catalogs` | `tools/catalog.py` | Visible catalogs with their live item counts |
 | `search_catalog_models` / `search_catalog_datasets` | `tools/catalog.py` (`search_catalog`) | Visible catalog copies with status, Approved Public and, for curators, pending update |
 | `get_catalog_item_detail` | `tools/catalog.py` | One catalog copy: live metadata, status, catalog, group; pending version for curators only |
-| `search_docs` | `tools/docs.py` | Public documentation pages |
+| `search_docs` | `tools/docs.py` | The documentation pages that best match a question, each with a link and its best-matching excerpt |
+| `get_doc_page` | `tools/docs.py` | One documentation page in full, as text, by title, slug or URL |
 | `search_config_records` | `tools/config.py` | Config records the user is bound to, with status and kind |
 
 Result links are HTML `<a>` tags built with `reverse()`; the model reproduces them verbatim. Every

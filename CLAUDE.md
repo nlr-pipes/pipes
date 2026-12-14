@@ -76,7 +76,7 @@ pipes/
 │   ├── assistant/              # AI assistant: WebSocket consumer, LangChain agent, RBAC-scoped read-only tools
 │   │   ├── llm/                # LLM backend factory (PIPES_ASSISTANT_BACKEND)
 │   │   ├── consumer.py         # ChatbotWebsocketConsumer
-│   │   ├── helpers/            # scope.py (the access scope every tool reads through), format.py (link, metadata text, output cap)
+│   │   ├── helpers/            # scope.py (the access scope every tool reads through), format.py (link, metadata text, output cap), doc_text.py (documentation page text and ranking)
 │   │   ├── prompt.py           # system prompt
 │   │   ├── views.py            # ChatbotView
 │   │   ├── static/css/         # assistant.css

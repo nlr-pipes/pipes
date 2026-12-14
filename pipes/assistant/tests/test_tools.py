@@ -458,29 +458,114 @@ class GetCatalogItemDetailToolTest(TestCase):
         self.assertIn('Several catalog items match', result)
 
 
-class SearchDocsToolTest(TestCase):
+def make_doc(title, slug, blocks, restricted=False):
+    """A live FullDoc under the default site's root, so it has a URL."""
+    import json
+    from wagtail.models import PageViewRestriction, Site
+    from pipes.docs.models import FullDoc
+    root = Site.objects.get(is_default_site=True).root_page
+    page = root.add_child(instance=FullDoc(title=title, slug=slug, content=json.dumps(blocks)))
+    if restricted:
+        PageViewRestriction.objects.create(page=page, restriction_type=PageViewRestriction.LOGIN)
+    return page
+
+
+INVITE_DOC = [
+    {'type': 'heading', 'value': {'text': 'Inviting people', 'level': 'h2'}},
+    {'type': 'richtext', 'value': '<p>Open the group page and press <b>Invite</b>.</p>'
+                                   '<ul><li>Enter the email address</li><li>Pick a role</li></ul>'},
+    {'type': 'callout', 'value': {'type': 'tip', 'body': '<p>Invitations expire after seven days.</p>'}},
+    {'type': 'table', 'value': {'data': [['Role', 'Level'], ['Viewer', '1']]}},
+    {'type': 'command', 'value': {'command': 'pipes invite --group demo'}},
+]
+
+
+class DocsToolsTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username='du', password='pass')
+
     def test_empty_when_no_pages(self):
         from pipes.assistant.tools.docs import search_docs
-        user = User.objects.create_user(username='du', password='pass')
-        result = search_docs(user, 'nonexistent topic xyz')
-        self.assertIn('No', result)
+        self.assertIn('No', search_docs(self.user, 'nonexistent topic xyz'))
 
-    def test_restricted_page_is_excluded(self):
-        from wagtail.models import Page, PageViewRestriction, Site
+    def test_blank_query_asks_for_a_term(self):
         from pipes.assistant.tools.docs import search_docs
-        # Under the default site's root, so each page has a URL.
-        root = Site.objects.get(is_default_site=True).root_page
-        public = root.add_child(instance=Page(title='Zebra public guide', slug='zebra-public'))
-        private = root.add_child(instance=Page(title='Zebra private guide', slug='zebra-private'))
-        PageViewRestriction.objects.create(
-            page=private, restriction_type=PageViewRestriction.LOGIN)
-        from wagtail.search.backends import get_search_backend
-        backend = get_search_backend()
-        backend.add_bulk(Page, [public, private])
-        user = User.objects.create_user(username='du2', password='pass')
-        result = search_docs(user, 'Zebra')
-        self.assertNotIn('Zebra private guide', result)
-        self.assertIn('Zebra public guide', result)
+        self.assertIn('provide', search_docs(self.user, ''))
+        self.assertIn('provide', search_docs(self.user, 'how do I the'))
+
+    def test_search_finds_body_text_not_just_titles(self):
+        from pipes.assistant.tools.docs import search_docs
+        make_doc('Access groups', 'access-groups', INVITE_DOC)
+        make_doc('Unrelated page', 'other', [{'type': 'richtext', 'value': '<p>Nothing here.</p>'}])
+        result = search_docs(self.user, 'How do I invite someone by email?')
+        self.assertIn('Access groups', result)
+        self.assertIn('Excerpt:', result)
+        self.assertIn('Invite', result)
+        self.assertNotIn('Unrelated page', result)
+
+    def test_best_match_is_first(self):
+        from pipes.assistant.tools.docs import search_docs
+        make_doc('Weak', 'weak', [{'type': 'richtext', 'value': '<p>One mention of invite.</p>'}])
+        make_doc('Invite guide', 'invite-guide', INVITE_DOC)
+        lines = [l for l in search_docs(self.user, 'invite').splitlines() if l.startswith('- ')]
+        self.assertIn('Invite guide', lines[0])
+
+    def test_get_doc_page_returns_every_block_as_text(self):
+        from pipes.assistant.tools.docs import get_doc_page
+        make_doc('Access groups', 'access-groups', INVITE_DOC)
+        for key in ('Access groups', 'access-groups', 'groups'):
+            result = get_doc_page(self.user, key)
+            self.assertIn('## Inviting people', result)
+            self.assertIn('Open the group page and press Invite.', result)
+            self.assertIn('- Enter the email address', result)
+            self.assertIn('Tip: Invitations expire after seven days.', result)
+            self.assertIn('Role | Level', result)
+            self.assertIn('pipes invite --group demo', result)
+            self.assertNotIn('<p>', result)
+
+    def test_get_doc_page_accepts_escaped_title_and_url(self):
+        from pipes.assistant.tools.docs import get_doc_page, search_docs
+        page = make_doc('Roles, Groups & Invitations', 'roles', INVITE_DOC)
+        shown = search_docs(self.user, 'invite')
+        self.assertIn('&amp;', shown)
+        for key in ('Roles, Groups &amp; Invitations', 'Roles, Groups & Invitations', page.url):
+            self.assertIn('## Inviting people', get_doc_page(self.user, key), key)
+
+    def test_get_doc_page_unknown_and_ambiguous(self):
+        from pipes.assistant.tools.docs import get_doc_page
+        make_doc('Access groups', 'access-groups', INVITE_DOC)
+        make_doc('Access roles', 'access-roles', INVITE_DOC)
+        self.assertIn('not found', get_doc_page(self.user, 'nothing'))
+        self.assertIn('Several', get_doc_page(self.user, 'Access'))
+
+    def test_restricted_page_is_never_searched_or_read(self):
+        from pipes.assistant.tools.docs import get_doc_page, search_docs
+        make_doc('Private zebra guide', 'private-zebra', INVITE_DOC, restricted=True)
+        make_doc('Public zebra guide', 'public-zebra', INVITE_DOC)
+        found = search_docs(self.user, 'invite')
+        self.assertIn('Public zebra guide', found)
+        self.assertNotIn('Private zebra guide', found)
+        self.assertIn('not found', get_doc_page(self.user, 'private-zebra'))
+        self.assertIn('not found', get_doc_page(self.user, 'Private zebra guide'))
+
+    def test_unpublished_page_is_not_read(self):
+        from pipes.assistant.tools.docs import get_doc_page
+        page = make_doc('Draft guide', 'draft-guide', INVITE_DOC)
+        page.unpublish()
+        self.assertIn('not found', get_doc_page(self.user, 'draft-guide'))
+
+    def test_output_is_capped(self):
+        from pipes.assistant.helpers.format import MAX_OUTPUT_CHARS
+        from pipes.assistant.tools.docs import get_doc_page
+        make_doc('Long', 'long', [{'type': 'richtext', 'value': '<p>' + 'word ' * MAX_OUTPUT_CHARS + '</p>'}])
+        self.assertLess(len(get_doc_page(self.user, 'long')), MAX_OUTPUT_CHARS + 200)
+
+    def test_links_open(self):
+        from pipes.assistant.tools.docs import search_docs
+        make_doc('Access groups', 'access-groups', INVITE_DOC)
+        self.client.force_login(self.user)
+        (url,) = hrefs(search_docs(self.user, 'invite'))
+        self.assertEqual(self.client.get(url).status_code, 200)
 
 
 class SearchConfigRecordsToolTest(_Base):
