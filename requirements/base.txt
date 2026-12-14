@@ -1,30 +1,29 @@
 # Django/Wagtail
-django<6.1
-wagtail==7.4.2
+wagtail==8.1.1
 wagtailcodeblock==1.30.0.0
 django-storages[s3]==1.14.6
-psycopg[binary]==3.3.4
+psycopg[binary]==3.3.10
 
 # API
-djangorestframework==3.17.2
-drf-spectacular==0.29.0
+djangorestframework==3.18.3
+drf-spectacular==0.30.0
 
 # Notifications
-django-ses>=4.7.2
-boto3>=1.34.0
+django-ses>=4.11.0
+boto3>=1.44.23
 
 # Metadata Validation
-pydantic[email]==2.13.4
+pydantic[email]==2.14.4
 python-dateutil==2.9.0
 
 # Chatbot
-langchain==1.3.14
-langchain-openai==1.4.1
+langchain==1.6.0
+langchain-openai==1.8.0
 channels==4.3.2
-websockets==15.0.1
-uvicorn==0.51.0
-Pillow==11.3.0
+websockets==17.4
+uvicorn==0.57.0
+Pillow==13.0.0
 defusedxml==0.7.1
 
 # Transitive (langchain -> langsmith); pinned so the build never falls back to compiling the sdist (no gcc in the builder image)
-zstandard==0.25.0
+zstandard==0.26.0
