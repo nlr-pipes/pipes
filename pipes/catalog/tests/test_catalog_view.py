@@ -30,14 +30,14 @@ class CatalogViewTest(TestCase):
         self.assertEqual(self.client.get(self.url).status_code, 200)
 
     def test_landing_counts_live_only(self):
-        live = make_catalog_item(self.P, make_master('a'), 'version_curated',
+        live = make_catalog_item(self.P, make_master('a'), 'published',
                                  live=live_meta('a'), approved_public=True)
-        make_catalog_item(self.P, make_master('pending-only'), 'curation_required',
+        make_catalog_item(self.P, make_master('pending-only'), 'uncurated',
                           pending=live_meta('pending-only'))
-        make_catalog_item(self.P, make_master('archived'), 'version_curated',
+        make_catalog_item(self.P, make_master('archived'), 'published',
                           live=live_meta('archived'), approved_public=True, archived=True)
         ds = make_catalog_item(
-            self.P, make_master('d', kind='catalog_dataset'), 'version_curated',
+            self.P, make_master('d', kind='catalog_dataset'), 'published',
             live=live_meta('d'), approved_public=True)
         for login in (None, self.user):
             if login:
@@ -50,9 +50,9 @@ class CatalogViewTest(TestCase):
             self.assertEqual(self.recent_pks(response, 'recent_catalog_datasets'), [ds.pk])
 
     def test_superuser_counts_include_masters_without_live_copy(self):
-        make_catalog_item(self.P, make_master('cur'), 'version_curated',
+        make_catalog_item(self.P, make_master('cur'), 'published',
                           live=live_meta('cur'), approved_public=True)
-        make_catalog_item(self.P, make_master('todo'), 'curation_required',
+        make_catalog_item(self.P, make_master('todo'), 'uncurated',
                           pending=live_meta('todo'))
         make_master('loose-ds', kind='catalog_dataset')
         su = make_user('root')
@@ -74,9 +74,9 @@ class CatalogViewTest(TestCase):
         self.assertEqual(response.context['recent_catalogs'][0].pk, self.P.pk)
 
     def test_recent_items_put_the_latest_changed_first(self):
-        first = make_catalog_item(self.P, make_master('first'), 'version_curated',
+        first = make_catalog_item(self.P, make_master('first'), 'published',
                                   live=live_meta('first'), approved_public=True)
-        second = make_catalog_item(self.P, make_master('second'), 'version_curated',
+        second = make_catalog_item(self.P, make_master('second'), 'published',
                                    live=live_meta('second'), approved_public=True)
         self.assertEqual(self.recent_pks(self.client.get(self.url)), [second.pk, first.pk])
         first.save()
@@ -90,11 +90,11 @@ class CatalogViewTest(TestCase):
         self.assertNotContains(response, 'PendingName')
 
     def test_anonymous_sees_only_approved_public_copies_in_public_catalogs(self):
-        shown = make_catalog_item(self.P, make_master('pub'), 'version_curated',
+        shown = make_catalog_item(self.P, make_master('pub'), 'published',
                                   live=live_meta('pub'), approved_public=True)
-        hidden = make_catalog_item(self.Q, make_master('priv'), 'version_curated',
+        hidden = make_catalog_item(self.Q, make_master('priv'), 'published',
                                    live=live_meta('priv'), approved_public=True)
-        not_approved = make_catalog_item(self.P, make_master('na'), 'version_curated',
+        not_approved = make_catalog_item(self.P, make_master('na'), 'published',
                                          live=live_meta('na'))
         pks = self.recent_pks(self.client.get(self.url))
         self.assertIn(shown.pk, pks)
@@ -102,7 +102,7 @@ class CatalogViewTest(TestCase):
         self.assertNotIn(not_approved.pk, pks)
 
     def test_user_sees_private_catalog_copy_only_with_binding(self):
-        item = make_catalog_item(self.Q, make_master('priv'), 'version_curated',
+        item = make_catalog_item(self.Q, make_master('priv'), 'published',
                                  live=live_meta('priv'))
         self.client.force_login(self.user)
         self.assertNotIn(item.pk, self.recent_pks(self.client.get(self.url)))
@@ -119,10 +119,10 @@ class RecentsNameFallbackTests(TestCase):
         self.P = make_catalog('Pub', is_public=True, admin=self.admin)
 
     def test_empty_live_metadata_falls_back_to_entity_name(self):
-        model = make_catalog_item(self.P, make_master('EntityModelName'), 'version_curated',
+        model = make_catalog_item(self.P, make_master('EntityModelName'), 'published',
                                   live={}, approved_public=True)
         ds = make_catalog_item(self.P, make_master('EntityDatasetName', kind='catalog_dataset'),
-                               'version_curated', live={}, approved_public=True)
+                               'published', live={}, approved_public=True)
         response = self.client.get(reverse('catalog_space'))
         html = response.content.decode()
         self.assertRegex(
@@ -133,7 +133,7 @@ class RecentsNameFallbackTests(TestCase):
             % reverse('mycatalog_dataset_detail', args=[ds.pk]))
 
     def test_display_name_preferred_over_name(self):
-        make_catalog_item(self.P, make_master('ent'), 'version_curated',
+        make_catalog_item(self.P, make_master('ent'), 'published',
                           live={'name': 'plain', 'display_name': 'Pretty Name'},
                           approved_public=True)
         response = self.client.get(reverse('catalog_space'))

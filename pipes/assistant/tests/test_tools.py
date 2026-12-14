@@ -91,7 +91,7 @@ class SearchCatalogToolTest(TestCase):
         self.entity = make_master('ToolA')
         self.catalog = make_catalog('Main', is_public=True)
         self.item = make_catalog_item(
-            self.catalog, self.entity, status='version_curated', approved_public=True)
+            self.catalog, self.entity, status='published', approved_public=True)
 
     def test_search_catalog_returns_live_copies_with_catalog_name(self):
         from pipes.assistant.tools.catalog import search_catalog
@@ -105,7 +105,7 @@ class SearchCatalogToolTest(TestCase):
         live = dict(self.item.live_metadata)
         pending = dict(live, name='SecretPending', description='pendingonlytext')
         self.item.pending_metadata = pending
-        self.item.status = 'curation_required'
+        self.item.status = 'uncurated'
         self.item.save()
         self.assertIn('ToolA', search_catalog(self.user, 'ToolA'))
         self.assertNotIn('SecretPending', search_catalog(self.user, ''))

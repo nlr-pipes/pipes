@@ -85,7 +85,7 @@ class LifecycleLogoTests(TestCase):
         item = self.add(logo=LogoResult(LOGO_URL, error='boom'))
         item = self.fresh(item)
         self.assertFalse(item.pending_logo)
-        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertEqual(item.status, S.UNCURATED)
         self.assertIn('Logo could not be loaded: boom', item.note)
 
     def test_add_without_logo_leaves_pending_logo_empty(self):
@@ -146,7 +146,7 @@ class LifecycleLogoTests(TestCase):
         self.assertEqual(item.pending_metadata['logo_url'], '')
 
     def test_update_pending_refused_writes_no_file(self):
-        item = self.add()  # Curation Required: edits are refused
+        item = self.add()  # Uncurated: edits are refused
         with self.assertRaises(TransitionError):
             self.run_(lifecycle.update_pending_metadata, item, item.pending_metadata, self.user,
                       logo=fetched())
@@ -257,7 +257,7 @@ class LifecycleLogoTests(TestCase):
     # ---- set_logo ----
 
     def test_set_logo_replaces_both_slots_at_any_status(self):
-        item = self.add(logo=fetched())  # Curation Required, never started
+        item = self.add(logo=fetched())  # Uncurated, never started
         old = self.fresh(item).pending_logo.name
         item = self.fresh(self.run_(lifecycle.set_logo, item, self.user, png_file('green')))
         self.assertTrue(item.logo)
@@ -266,7 +266,7 @@ class LifecycleLogoTests(TestCase):
         self.assertTrue(self.exists(item.logo.name))
         self.assertTrue(self.exists(item.pending_logo.name))
         self.assertFalse(self.exists(old))
-        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertEqual(item.status, S.UNCURATED)
         self.assertIn('Logo set', item.note.splitlines()[-1])
 
     def test_set_logo_leaves_metadata_and_fingerprints_alone(self):
@@ -280,7 +280,7 @@ class LifecycleLogoTests(TestCase):
         item = self.fresh(self.run_(lifecycle.set_logo, item, self.user, png_file('green')))
         self.assertTrue(item.live_logo)
         self.assertFalse(item.pending_logo)
-        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertEqual(item.status, S.PUBLISHED)
 
     def test_set_logo_none_removes_everything(self):
         item = self.in_curation(logo=fetched())

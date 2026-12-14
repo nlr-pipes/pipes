@@ -19,9 +19,9 @@ def item_kind_label(item, plural=False):
 
 
 _STATUS_BADGE = {
-    CatalogItemStatus.CURATION_REQUIRED: 'k-status-required',
+    CatalogItemStatus.UNCURATED: 'k-status-uncurated',
     CatalogItemStatus.IN_CURATION: 'k-status-in-curation',
-    CatalogItemStatus.VERSION_CURATED: 'k-status-curated',
+    CatalogItemStatus.PUBLISHED: 'k-status-published',
 }
 
 
@@ -35,7 +35,7 @@ def status_label(value):
 
 @register.filter
 def status_badge_class(value):
-    return _STATUS_BADGE.get(value, 'k-status-required')
+    return _STATUS_BADGE.get(value, 'k-status-uncurated')
 
 
 @register.filter

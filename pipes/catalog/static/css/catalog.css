@@ -1122,9 +1122,9 @@ a.catalog-list-panel-top:focus-visible .catalog-list-panel-name {
 
 
 /* Curation status badges (ADR 0029) */
-.k-status-required { background-color: #626D72; color: #fff; }
+.k-status-uncurated { background-color: #626D72; color: #fff; }
 .k-status-in-curation { background-color: #0079C2; color: #fff; }
-.k-status-curated { background-color: #7DA544; color: #fff; }
+.k-status-published { background-color: #7DA544; color: #fff; }
 .k-status-badge {
     display: inline-block;
     font-size: 0.7rem;

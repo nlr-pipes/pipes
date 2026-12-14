@@ -75,12 +75,12 @@ def bind(user, resource, role_name):
     return membership
 
 
-def make_catalog_item(catalog, entity, status='curation_required', live=None, pending=None,
+def make_catalog_item(catalog, entity, status='uncurated', live=None, pending=None,
                       group=None, approved_public=False, archived=False):
     version = entity.current_version
     if live is None and pending is None:
         master = version.metadata if version else None
-        if status == CatalogItemStatus.VERSION_CURATED:
+        if status == CatalogItemStatus.PUBLISHED:
             live = master
         else:
             pending = master

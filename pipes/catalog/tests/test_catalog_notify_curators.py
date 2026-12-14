@@ -23,12 +23,12 @@ def change_master(entity):
 
 def curated(catalog, name, group=None, kind='catalog_model'):
     return make_catalog_item(
-        catalog, make_master(name, kind=kind), status='version_curated', group=group)
+        catalog, make_master(name, kind=kind), status='published', group=group)
 
 
 def pending(catalog, name, group=None, kind='catalog_model'):
     return make_catalog_item(
-        catalog, make_master(name, kind=kind), status='curation_required', group=group)
+        catalog, make_master(name, kind=kind), status='uncurated', group=group)
 
 
 def ids(notification):
@@ -175,13 +175,13 @@ class SendNotificationEmailTest(TestCase):
         sent = mail.outbox[0]
         self.assertEqual(sent.subject, '[PIPES] Curation reminder: Test Catalog')
         self.assertEqual(sent.bcc, ['pipes@nlr.gov'])
-        self.assertIn('Status: Curation Required', sent.body)
+        self.assertIn('Status: Uncurated', sent.body)
 
     def test_curated_item_with_pending_update_shows_both_statuses(self):
         item = make_catalog_item(self.catalog, make_master('Updating'), status='in_curation',
                                  live={'name': 'Updating'}, pending={'name': 'Updating'})
         send_notification_email(self._request(), self.catalog, self._notification(item=item))
-        self.assertIn('Status: Version Curated, pending update: In Curation', mail.outbox[0].body)
+        self.assertIn('Status: Published, pending update: In Curation', mail.outbox[0].body)
 
     @patch('pipes.catalog.helpers.notify.EmailMessage.send', side_effect=Exception('smtp down'))
     def test_send_failure_returns_false_not_raises(self, _mock):

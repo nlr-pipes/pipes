@@ -35,13 +35,13 @@ S = CatalogItemStatus
 
 # Overview keys, in display order. Each is also a valid `?stage=` value.
 OVERVIEW_KEYS = (
-    'curation_required', 'in_curation', 'version_curated',
+    'uncurated', 'in_curation', 'published',
     'approved_public', 'archived', 'master_changed',
 )
 OVERVIEW_LABELS = {
-    'curation_required': S.CURATION_REQUIRED.label,
+    'uncurated': S.UNCURATED.label,
     'in_curation': S.IN_CURATION.label,
-    'version_curated': S.VERSION_CURATED.label,
+    'published': S.PUBLISHED.label,
     'approved_public': 'Approved Public',
     'archived': 'Archived',
     'master_changed': 'Master changed',
@@ -127,7 +127,7 @@ def _matches_stage(item, stage):
 def _item_stages(item):
     """Curation stages an item counts under: the status viewers see, plus the
     status of an update under review. An item with a curated version and a
-    pending update counts as Version Curated and as its pending stage."""
+    pending update counts as Published and as its pending stage."""
     stages = {item.display_status}
     if item.pending_update_status:
         stages.add(item.pending_update_status)
@@ -302,7 +302,7 @@ class CatalogDetailView(LoginRequiredMixin, View):
                 'url': _query(stage=key, section=section_filter),
                 'active': stage == key,
             }
-            for key in ('curation_required', 'in_curation', 'version_curated',
+            for key in ('uncurated', 'in_curation', 'published',
                         'approved_public', 'archived')
             if key != 'archived' or can_see_archived
         ]

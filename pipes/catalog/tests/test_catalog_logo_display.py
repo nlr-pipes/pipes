@@ -50,7 +50,7 @@ class LogoDisplayBase(TestCase):
         getattr(obj, field).save('l.png', png(), save=True)
 
     def curated(self, **kw):
-        return make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED,
+        return make_catalog_item(self.catalog, self.master, status=S.PUBLISHED,
                                  approved_public=True, **kw)
 
     def get(self, name, *args, user=None, query=''):
@@ -92,7 +92,7 @@ class ItemPageTests(LogoDisplayBase):
         self.assertNotIn(self.group.logo.url, listing)
 
     def test_status_only_row_shows_default_icon(self):
-        item = make_catalog_item(self.catalog, self.master, status=S.CURATION_REQUIRED)
+        item = make_catalog_item(self.catalog, self.master, status=S.UNCURATED)
         self.logo(item)  # stored file, but no live copy: the guard must hide it
         self.assertFalse(item.has_live)
         page = self.get('mycatalog_model_detail', item.pk, user=self.viewer).content.decode()
@@ -140,7 +140,7 @@ class ItemPageTests(LogoDisplayBase):
         self.assertNotIn('value="reload_logo"', html)
 
     def test_logo_edit_is_on_the_item_page_at_any_status_above_team_contacts(self):
-        for status in (S.CURATION_REQUIRED, S.IN_CURATION):
+        for status in (S.UNCURATED, S.IN_CURATION):
             item = make_catalog_item(self.catalog, self.master, status=status,
                                      pending=default_metadata('m1'))
             html = self.get('mycatalog_model_detail', item.pk, user=self.curator).content.decode()
@@ -173,7 +173,7 @@ class CatalogLogoTests(LogoDisplayBase):
         g2 = make_group(self.catalog, 'G2')
         self.curated(group=self.group)
         make_catalog_item(self.catalog, make_master('m2', owner=self.admin),
-                          status=S.VERSION_CURATED, approved_public=True, group=g2)
+                          status=S.PUBLISHED, approved_public=True, group=g2)
         self.client.force_login(self.viewer)
         url = reverse('catalog_browse', args=[self.catalog.pk])
         self.client.get(url)

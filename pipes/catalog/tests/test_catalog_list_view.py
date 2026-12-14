@@ -20,7 +20,7 @@ class CatalogListViewTest(TestCase):
     def ctx(self, response, name):
         return next(c for c in response.context['catalogs'] if c.name == name)
 
-    def item(self, catalog, name, status='version_curated', **kw):
+    def item(self, catalog, name, status='published', **kw):
         return make_catalog_item(catalog, make_master(name), status, **kw)
 
     def test_anonymous_can_access_public_view(self):
@@ -47,7 +47,7 @@ class CatalogListViewTest(TestCase):
         cat = make_catalog('Counted', is_public=True)
         self.item(cat, 'live1', live=live_meta('live1'))
         self.item(cat, 'live2', live=live_meta('live2'))
-        self.item(cat, 'pending-only', status='curation_required', pending=live_meta('p'))
+        self.item(cat, 'pending-only', status='uncurated', pending=live_meta('p'))
         self.item(cat, 'archived', live=live_meta('a'), archived=True)
         self.client.force_login(self.user)
         self.assertEqual(self.ctx(self.client.get(self.url), 'Counted').total_items, 2)
@@ -56,7 +56,7 @@ class CatalogListViewTest(TestCase):
         cat = make_catalog('Bound', is_public=False)
         bind(self.user, cat, 'Viewer')
         self.item(cat, 'live', live=live_meta('live'))
-        self.item(cat, 'pending-only', status='curation_required', pending=live_meta('p'))
+        self.item(cat, 'pending-only', status='uncurated', pending=live_meta('p'))
         self.client.force_login(self.user)
         self.assertEqual(self.ctx(self.client.get(self.url), 'Bound').total_items, 2)
         browse = self.client.get(reverse('catalog_browse', args=[cat.pk]))
@@ -65,7 +65,7 @@ class CatalogListViewTest(TestCase):
     def test_status_only_rows_not_counted_for_unbound_viewer(self):
         cat = make_catalog('Open', is_public=True)
         self.item(cat, 'live', live=live_meta('live'))
-        self.item(cat, 'pending-only', status='curation_required', pending=live_meta('p'))
+        self.item(cat, 'pending-only', status='uncurated', pending=live_meta('p'))
         self.client.force_login(self.user)
         self.assertEqual(self.ctx(self.client.get(self.url), 'Open').total_items, 1)
 
@@ -92,7 +92,7 @@ class CatalogListViewTest(TestCase):
         self.item(cat, 'a1', live=live_meta('a1'), approved_public=True)
         self.item(cat, 'a2', live=live_meta('a2'), approved_public=True)
         self.item(cat, 'curated-not-approved', live=live_meta('c'))
-        self.item(cat, 'uncurated', status='curation_required', pending=live_meta('u'))
+        self.item(cat, 'uncurated', status='uncurated', pending=live_meta('u'))
         response = self.client.get(self.url)
         self.assertEqual(self.ctx(response, 'Test Catalog').total_items, 2)
 

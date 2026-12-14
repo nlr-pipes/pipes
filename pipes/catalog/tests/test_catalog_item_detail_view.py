@@ -55,7 +55,7 @@ class AnonymousTests(CatalogItemDetailBase):
         live = default_metadata('m1')
         pending = dict(live, description='SECRET-PENDING-TEXT')
         item = make_catalog_item(
-            self.catalog, self.master, status=S.VERSION_CURATED, live=live, pending=pending,
+            self.catalog, self.master, status=S.PUBLISHED, live=live, pending=pending,
             approved_public=True)
         resp = self.client.get(url(item))
         self.assertEqual(resp.status_code, 200)
@@ -68,7 +68,7 @@ class AnonymousTests(CatalogItemDetailBase):
         self.assertNotContains(resp, 'Published By')
 
     def test_anonymous_404_for_live_but_not_public(self):
-        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        item = make_catalog_item(self.catalog, self.master, status=S.PUBLISHED)
         self.assertEqual(self.client.get(url(item)).status_code, 404)
 
     def test_anonymous_404_for_status_only_item(self):
@@ -85,7 +85,7 @@ class StatusOnlyTests(CatalogItemDetailBase):
         self.client.force_login(viewer)
         resp = self.client.get(url(item))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'Curation Required')
+        self.assertContains(resp, 'Uncurated')
         self.assertNotContains(resp, 'SECRET-PENDING-TEXT')
         self.assertIsNone(resp.context['live_sections'])
         self.assertNotIn('pending_sections', resp.context)
@@ -113,7 +113,7 @@ class CuratorAndAdminTests(CatalogItemDetailBase):
         self.assertEqual(
             ctx['master_diff'],
             [{'label': 'Description', 'before': 'desc', 'after': 'master-new-desc'}])
-        # Curation Required: the pending copy is read only until curation starts.
+        # Uncurated: the pending copy is read only until curation starts.
         self.assertNotIn('identity_fields', ctx)
         self.assertContains(resp, 'id="pending-read-only-note"')
         self.assertNotContains(resp, 'id="curation-form"')
@@ -173,7 +173,7 @@ class CuratorAndAdminTests(CatalogItemDetailBase):
 
     def test_viewer_without_pending_access_gets_no_tabs(self):
         live = dict(default_metadata('m1'), description='LIVE-DESC-TEXT')
-        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED,
+        item = make_catalog_item(self.catalog, self.master, status=S.PUBLISHED,
                                  live=live, pending=dict(live, description='PENDING-SECRET'))
         viewer = make_user('tabviewer')
         bind(viewer, self.catalog, 'Viewer')
@@ -199,7 +199,7 @@ class CuratorAndAdminTests(CatalogItemDetailBase):
             reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
 
     def test_master_url_none_when_user_cannot_see_master(self):
-        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED,
+        item = make_catalog_item(self.catalog, self.master, status=S.PUBLISHED,
                                  approved_public=True)
         self.assertIsNone(self.client.get(url(item)).context['master_url'])
 
@@ -227,7 +227,7 @@ class RoutingAndKindTests(CatalogItemDetailBase):
         self.assertEqual(self.client.get(url(item, 'catalog_model')).status_code, 404)
 
     def test_kind_label_comes_from_entity_family(self):
-        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED,
+        item = make_catalog_item(self.catalog, self.master, status=S.PUBLISHED,
                                  approved_public=True)
         resp = self.client.get(url(item))
         self.assertEqual(resp.context['kind_label'], 'Tool')
@@ -265,9 +265,9 @@ class HistoryVisibilityTests(CatalogItemDetailBase):
 
     def setUp(self):
         super().setUp()
-        self.item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        self.item = make_catalog_item(self.catalog, self.master, status=S.PUBLISHED)
         CatalogItem.objects.filter(pk=self.item.pk).update(
-            note='2026-01-01 10:00 · Cora Curator · In Curation → Version Curated · "SECRET-COMMENT"')
+            note='2026-01-01 10:00 · Cora Curator · In Curation → Published · "SECRET-COMMENT"')
 
     def assert_history(self, user, shown):
         self.client.force_login(user)
@@ -336,7 +336,7 @@ class BreadcrumbTests(CatalogItemDetailBase):
         return [re.sub(r'<[^>]+>|\\s+', ' ', li).strip() for li in re.findall(r'<li[^>]*>(.*?)</li>', nav, re.S)]
 
     def test_admin_path_links_the_catalog_to_its_browse_page(self):
-        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED,
+        item = make_catalog_item(self.catalog, self.master, status=S.PUBLISHED,
                                  live=default_metadata('m1'))
         self.client.force_login(self.admin)
         resp = self.client.get(url(item))
@@ -346,7 +346,7 @@ class BreadcrumbTests(CatalogItemDetailBase):
         self.assertContains(resp, f'href="{reverse("catalog_browse", args=[self.catalog.pk])}"')
 
     def test_non_admin_path_links_the_catalog_to_its_browse_page(self):
-        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED,
+        item = make_catalog_item(self.catalog, self.master, status=S.PUBLISHED,
                                  live=default_metadata('m1'))
         viewer = make_user('crumb_viewer')
         bind(viewer, self.catalog, 'Viewer')

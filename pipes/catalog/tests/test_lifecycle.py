@@ -15,8 +15,8 @@ LINE_RE = re.compile(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2} · .+ · .+$')
 
 
 def assert_invariant(test, item):
-    test.assertEqual(item.pending_metadata is None, item.status == S.VERSION_CURATED)
-    test.assertTrue(item.status != S.VERSION_CURATED or item.live_metadata is not None)
+    test.assertEqual(item.pending_metadata is None, item.status == S.PUBLISHED)
+    test.assertTrue(item.status != S.PUBLISHED or item.live_metadata is not None)
 
 
 class _SetupMixin:
@@ -65,7 +65,7 @@ class LifecycleTests(_SetupMixin, TestCase):
 
     def test_add_to_catalog_copies_master_into_pending(self):
         item = self.added()
-        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertEqual(item.status, S.UNCURATED)
         self.assertEqual(item.pending_metadata, self.master_md)
         self.assertIsNone(item.live_metadata)
         self.assertEqual(item.pending_fingerprint, metadata_fingerprint(self.master_md))
@@ -145,7 +145,7 @@ class LifecycleTests(_SetupMixin, TestCase):
         item = lifecycle.start_curation(item, self.user)
         item = lifecycle.curate(item, self.user)
         item = lifecycle.set_approved_public(item, self.user, True)
-        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertEqual(item.status, S.PUBLISHED)
         self.assertTrue(item.approved_public)
         live_metadata_before = item.live_metadata
         published_by_before = item.published_by
@@ -153,7 +153,7 @@ class LifecycleTests(_SetupMixin, TestCase):
         item = lifecycle.set_group(item, self.user, group_b)
 
         self.assertEqual(item.group, group_b)
-        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertEqual(item.status, S.PUBLISHED)
         self.assertTrue(item.approved_public)
         self.assertEqual(item.live_metadata, live_metadata_before)
         self.assertEqual(item.published_by, published_by_before)
@@ -163,20 +163,20 @@ class LifecycleTests(_SetupMixin, TestCase):
         self.assertEqual(item.status, S.IN_CURATION)
         self.assertEqual(item.curation_started_by, self.user)
         self.assertIsNotNone(item.curation_started_at)
-        self.assertIn('Curation Required → In Curation', self.last(item))
+        self.assertIn('Uncurated → In Curation', self.last(item))
         item = lifecycle.curate(item, self.user, comment='ok')
-        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertEqual(item.status, S.PUBLISHED)
         self.assertEqual(item.live_metadata, self.master_md)
         self.assertIsNone(item.pending_metadata)
         self.assertEqual(item.live_fingerprint, metadata_fingerprint(self.master_md))
         self.assertEqual(item.pending_fingerprint, '')
         self.assertEqual(item.curated_by, self.user)
         self.assertIsNotNone(item.curated_at)
-        self.assertIn('In Curation → Version Curated', self.last(item))
+        self.assertIn('In Curation → Published', self.last(item))
         self.assertTrue(self.last(item).endswith(' · "ok"'))
         assert_invariant(self, item)
 
-    def test_curate_from_curation_required_raises_skip_error(self):
+    def test_curate_from_uncurated_raises_skip_error(self):
         item = self.added()
         with self.assertRaises(TransitionError) as cm:
             lifecycle.curate(item, self.user)
@@ -185,9 +185,9 @@ class LifecycleTests(_SetupMixin, TestCase):
     def test_return_to_required_from_in_curation(self):
         item = lifecycle.start_curation(self.added(), self.user)
         item = lifecycle.return_to_required(item, self.user)
-        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertEqual(item.status, S.UNCURATED)
         self.assertEqual(item.pending_metadata, self.master_md)
-        self.assertIn('In Curation → Curation Required', self.last(item))
+        self.assertIn('In Curation → Uncurated', self.last(item))
         assert_invariant(self, item)
         with self.assertRaises(TransitionError):
             lifecycle.return_to_required(item, self.user)
@@ -211,7 +211,7 @@ class LifecycleTests(_SetupMixin, TestCase):
         self.assertIsNone(item.published_at)
         lines = item.note.splitlines()
         self.assertIn('Approved Public cleared (new version released internally)', lines[-2])
-        self.assertIn('In Curation → Version Curated', lines[-1])
+        self.assertIn('In Curation → Published', lines[-1])
         assert_invariant(self, item)
 
     def test_curate_public_item_with_agreement_keeps_public(self):
@@ -223,21 +223,21 @@ class LifecycleTests(_SetupMixin, TestCase):
         self.assertIsNotNone(item.published_by)
         self.assertNotIn('Approved Public cleared', item.note.splitlines()[-2])
 
-    def test_withdraw_without_pending_moves_live_to_pending_curation_required(self):
+    def test_withdraw_without_pending_moves_live_to_pending_uncurated(self):
         item = lifecycle.withdraw_curation(self.curated(), self.user, comment='bug')
-        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertEqual(item.status, S.UNCURATED)
         self.assertEqual(item.pending_metadata, self.master_md)
         self.assertIsNone(item.live_metadata)
         self.assertEqual(item.live_fingerprint, '')
         self.assertEqual(item.pending_fingerprint, metadata_fingerprint(self.master_md))
-        self.assertIn('Version Curated → Curation Required (curation withdrawn)', self.last(item))
+        self.assertIn('Published → Uncurated (curation withdrawn)', self.last(item))
         assert_invariant(self, item)
 
     def test_withdraw_without_pending_clears_curation_started(self):
         item = self.curated()
         withdrawer = make_user('withdrawer')
         item = lifecycle.withdraw_curation(item, withdrawer)
-        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertEqual(item.status, S.UNCURATED)
         self.assertIsNone(item.curation_started_by)
         self.assertIsNone(item.curation_started_at)
 
@@ -247,11 +247,11 @@ class LifecycleTests(_SetupMixin, TestCase):
         item = lifecycle.pull_in(item, self.user)
         pending = item.pending_metadata
         item = lifecycle.withdraw_curation(item, self.user)
-        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertEqual(item.status, S.UNCURATED)
         self.assertEqual(item.pending_metadata, pending)
         self.assertIsNone(item.live_metadata)
         self.assertEqual(item.live_fingerprint, '')
-        self.assertIn('Curated version withdrawn (pending stays Curation Required)',
+        self.assertIn('Curated version withdrawn (pending stays Uncurated)',
                       self.last(item))
         assert_invariant(self, item)
 
@@ -264,13 +264,13 @@ class LifecycleTests(_SetupMixin, TestCase):
         self.assertIsNone(item.published_by)
         lines = item.note.splitlines()
         self.assertIn('Approved Public cleared', lines[-2])
-        self.assertIn('Version Curated → Curation Required', lines[-1])
+        self.assertIn('Published → Uncurated', lines[-1])
 
     def test_withdraw_requires_live(self):
         with self.assertRaises(TransitionError):
             lifecycle.withdraw_curation(self.added(), self.user)
 
-    def test_set_public_requires_version_curated_and_agreement(self):
+    def test_set_public_requires_published_and_agreement(self):
         item = self.added()
         with self.assertRaises(TransitionError):
             lifecycle.set_approved_public(item, self.user, True)
@@ -324,7 +324,7 @@ class LifecycleTests(_SetupMixin, TestCase):
         self.edit_master()
         new_md = self.master.current_version.metadata
         item = lifecycle.pull_in(item, self.user)
-        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertEqual(item.status, S.UNCURATED)
         self.assertEqual(item.pending_metadata, new_md)
         self.assertEqual(item.pending_fingerprint, metadata_fingerprint(new_md))
         self.assertEqual(item.dismissed_fingerprint, '')
@@ -338,7 +338,7 @@ class LifecycleTests(_SetupMixin, TestCase):
         item = lifecycle.pull_in(item, self.user)
         self.assertEqual(item.live_metadata, self.master_md)
         self.assertEqual(item.pending_metadata, self.master.current_version.metadata)
-        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertEqual(item.status, S.UNCURATED)
         self.assertTrue(self.last(item).endswith('Pulled in master update'))
         assert_invariant(self, item)
 
@@ -353,7 +353,7 @@ class LifecycleTests(_SetupMixin, TestCase):
             lifecycle.discard_pending(item, self.user, '  ')
         pending_fp = item.pending_fingerprint
         item = lifecycle.discard_pending(item, self.user, 'not needed')
-        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertEqual(item.status, S.PUBLISHED)
         self.assertIsNone(item.pending_metadata)
         self.assertEqual(item.pending_fingerprint, '')
         self.assertEqual(item.dismissed_fingerprint, pending_fp)
@@ -380,7 +380,7 @@ class LifecycleTests(_SetupMixin, TestCase):
         self.assertIn('Archived', self.last(item))
         item = lifecycle.restore(item, self.user)
         self.assertFalse(item.archived)
-        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertEqual(item.status, S.PUBLISHED)
         self.assertTrue(item.approved_public)
         self.assertIn('Restored', self.last(item))
         with self.assertRaises(TransitionError):
@@ -390,7 +390,7 @@ class LifecycleTests(_SetupMixin, TestCase):
         item = self.added()
         lifecycle.start_curation(item, self.user)
         with self.assertRaises(TransitionError) as cm:
-            lifecycle.start_curation(item, self.user, expected_status=S.CURATION_REQUIRED)
+            lifecycle.start_curation(item, self.user, expected_status=S.UNCURATED)
         self.assertEqual(
             cm.exception.message,
             'This item changed since you opened it. Reload and try again.')
@@ -422,7 +422,7 @@ class LifecycleTests(_SetupMixin, TestCase):
             lambda i: lifecycle.set_approved_public(i, self.user, True),
             lambda i: lifecycle.withdraw_curation(i, self.user),
             lambda i: lifecycle.start_curation(i, self.user)
-            if i.status == S.CURATION_REQUIRED else i,
+            if i.status == S.UNCURATED else i,
             lambda i: lifecycle.curate(i, self.user),
             lambda i: lifecycle.archive(i, self.user),
             lambda i: lifecycle.restore(i, self.user),

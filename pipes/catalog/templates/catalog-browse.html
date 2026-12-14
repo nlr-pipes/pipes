@@ -109,7 +109,7 @@
                 <div class="form-check">
                   <input class="form-check-input" type="checkbox" name="status" value="{{ st.value }}" id="filterStatus{{ forloop.counter }}"
                          {% if st.value in selected_statuses %}checked{% endif %}>
-                  <label class="form-check-label small" for="filterStatus{{ forloop.counter }}">{% if st.value == 'curation_required' %}Uncurated{% elif st.value == 'version_curated' %}Published{% else %}{{ st.label }}{% endif %}</label>
+                  <label class="form-check-label small" for="filterStatus{{ forloop.counter }}">{{ st.label }}</label>
                 </div>
                 {% endfor %}
               </div>
@@ -188,7 +188,7 @@
   <div class="d-flex align-items-center gap-2 flex-wrap mb-3">
     {% for af in active_filters %}
       <a href="?{{ af.remove_qs }}" class="catalog-filter-chip">
-        {% if af.label == 'Curation Required' %}Uncurated{% elif af.label == 'Version Curated' %}Published{% elif af.label == 'Approved Public' %}Public{% elif af.label == 'Not Public' %}Private{% else %}{{ af.label }}{% endif %} <i class="fa-solid fa-xmark ms-1"></i>
+        {% if af.label == 'Approved Public' %}Public{% elif af.label == 'Not Public' %}Private{% else %}{{ af.label }}{% endif %} <i class="fa-solid fa-xmark ms-1"></i>
       </a>
     {% endfor %}
   </div>

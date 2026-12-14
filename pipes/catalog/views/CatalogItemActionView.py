@@ -39,8 +39,8 @@ CONTENT_CHECKED_ACTIONS = {'start', 'discard', 'reload_logo'}
 SUCCESS_MESSAGES = {
     'save': 'Your changes were saved.',
     'start': 'Moved to In Curation.',
-    'return': 'Moved back to Curation Required.',
-    'curate': 'Marked Version Curated.',
+    'return': 'Moved back to Uncurated.',
+    'curate': 'Marked Published.',
     'withdraw': 'Curation withdrawn.',
     'approve_public': 'The item was approved for public.',
     'clear_public': 'Approved Public was cleared.',

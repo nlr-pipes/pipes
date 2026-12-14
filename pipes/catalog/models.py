@@ -7,9 +7,9 @@ from pipes.comments.models import Comment
 
 
 class CatalogItemStatus(models.TextChoices):
-    CURATION_REQUIRED = 'curation_required', 'Curation Required'
+    UNCURATED = 'uncurated', 'Uncurated'
     IN_CURATION = 'in_curation', 'In Curation'
-    VERSION_CURATED = 'version_curated', 'Version Curated'
+    PUBLISHED = 'published', 'Published'
 
     @classmethod
     def get_choices(cls):
@@ -88,7 +88,7 @@ class CatalogItem(models.Model):
     status = models.CharField(
         max_length=20,
         choices=CatalogItemStatus.get_choices,
-        default=CatalogItemStatus.CURATION_REQUIRED,
+        default=CatalogItemStatus.UNCURATED,
         verbose_name='Status',
     )
     # A curator-set name for this catalog's version of the item, e.g. "2026.1" (ADR 0029 §9).
@@ -124,14 +124,14 @@ class CatalogItem(models.Model):
         return self.logo if self.has_live and self.logo else None
 
     # `status` is the curation state of the copy under review: the pending copy
-    # when there is one, else the live copy (always Version Curated). The two
+    # when there is one, else the live copy (always Published). The two
     # properties below split it for display (ADR 0029 §2).
 
     @property
     def display_status(self):
-        """Status of the version viewers see: Version Curated while a live copy
+        """Status of the version viewers see: Published while a live copy
         exists, even while an update to it is under review."""
-        return CatalogItemStatus.VERSION_CURATED if self.has_live else self.status
+        return CatalogItemStatus.PUBLISHED if self.has_live else self.status
 
     @property
     def pending_update_status(self):
