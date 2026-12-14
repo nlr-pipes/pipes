@@ -592,8 +592,9 @@ and changes nothing, since a shared item can't be rebuilt faithfully from per-ca
 
 `CatalogBrowseView` (`/catalogs/<pk>/`) has a Filters dropdown with Kind, Type, Status and
 Visibility. Status is the displayed status (the option labels read Uncurated, In Curation and
-Published for `uncurated`, `in_curation` and `published`; offered only when the
-visible items hold more than one). Visibility has the options Public ("Everyone on the
+Published for `uncurated`, `in_curation` and `published`; always all three for a logged-in
+viewer, never for an anonymous one). Type options sit in a list limited to 10rem that scrolls
+vertically (`.filter-scroll` in `catalog.css`). Visibility has the options Public ("Everyone on the
 internet") and Private ("Catalog access required"), query `visibility=public|not_public`,
 offered to every logged-in viewer and never to an anonymous one. These words are template text;
 the stored values, `CatalogItemStatus` labels and filter logic are unchanged. An Approved Public

@@ -14,7 +14,7 @@
 ## Finding items
 
 - **Search** (*Search name, description, metadata…*) matches names, descriptions, and other metadata.
-- **Filters** narrows by **Kind** (Model/Dataset), **Type**, **Status** (**Uncurated**, **In Curation**, **Published**), **Visibility** (**Public**: everyone on the internet; **Private**: catalog access required), and **Group**. Click **Apply**. Active filters appear as chips you can remove one at a time; **Clear filters** removes them all.
+- **Filters** narrows by **Kind** (Model/Dataset), **Type** (a long list scrolls), **Status** (**Uncurated**, **In Curation**, **Published**), **Visibility** (**Public**: everyone on the internet; **Private**: catalog access required), and **Group**. Click **Apply**. Active filters appear as chips you can remove one at a time; **Clear filters** removes them all.
 - Switch between **list** and **grid** views.
 
 Items are grouped by **Catalog Group**, then **Ungrouped Items** (*N items not in a group*). Each card shows its status and a **Public** or **Private** badge. Click an item to open its page.

@@ -228,10 +228,25 @@ class CatalogBrowseStatusAndSearchTests(BrowseBase):
         resp = self.client.get(self.url)
         self.assertEqual(resp.context['visibility_options'], [])
 
-    def test_status_facet_is_hidden_when_only_one_status_is_visible(self):
+    def test_status_facet_offers_every_status_even_when_only_one_is_visible(self):
         self.add('Live', live=meta('Live'))
         self.client.force_login(self.owner)
+        resp = self.client.get(self.url)
+        self.assertEqual([(o['value'], o['label']) for o in resp.context['status_options']],
+                         [('uncurated', 'Uncurated'), ('in_curation', 'In Curation'),
+                          ('published', 'Published')])
+        self.assertContains(resp, 'name="status"')
+
+    def test_status_facet_is_not_offered_to_anonymous_visitors(self):
+        self.catalog.is_public = True
+        self.catalog.save(update_fields=['is_public'])
+        self.add('Pub', live=meta('Pub'), approved_public=True)
         self.assertEqual(self.client.get(self.url).context['status_options'], [])
+
+    def test_type_filter_list_scrolls(self):
+        self.add('A', live=meta('A', type='TypeA'))
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(self.url), 'class="filter-scroll"')
 
     def test_group_scoped_curator_sees_other_groups_pending_as_status_only(self):
         other_group = make_group(self.catalog, 'Group2', order=2)

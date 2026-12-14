@@ -1782,3 +1782,9 @@ input.manage-section-name:focus {
     height: 100%;
     max-width: 100%;
 }
+
+/* Browse Filters dropdown: a long option list (Type) scrolls instead of growing the dropdown */
+.filter-scroll {
+    max-height: 10rem;
+    overflow-y: auto;
+}

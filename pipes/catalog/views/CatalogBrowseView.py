@@ -87,15 +87,14 @@ class CatalogBrowseView(View):
             if ungrouped_items:
                 group_options.append({'value': UNGROUPED_FILTER_VALUE, 'label': 'Other Items'})
 
-        # Curation status facet: the status the card badge shows (display_status), offered
-        # only when the visible items hold more than one, so a curated-only view has none.
-        present_statuses = {str(i.display_status) for i in all_items}
-        status_options = [
-            {'value': value, 'label': label}
-            for value, label in CatalogItemStatus.choices if value in present_statuses
-        ]
-        if len(status_options) < 2:
-            status_options = []
+        # Curation status facet: the status the card badge shows (display_status). Always
+        # offered to a logged-in viewer (all three choices, even when the visible items share
+        # one value); an anonymous visitor only ever sees Published items, so there is nothing
+        # to filter.
+        status_options = (
+            [] if is_public_view
+            else [{'value': value, 'label': label} for value, label in CatalogItemStatus.choices]
+        )
         status_labels = dict(CatalogItemStatus.choices)
 
         # Visibility facet: the item's public approval. Always offered to a logged-in viewer
