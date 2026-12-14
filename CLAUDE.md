@@ -74,12 +74,14 @@ pipes/
 │   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; sync_roles command
 │   ├── accounts/               # User model; InternalAuthBackend + CognitoAuthBackend; login/register/password-reset views
 │   ├── assistant/              # AI assistant: WebSocket consumer, LangChain agent, RBAC-scoped read-only tools
-│   │   ├── backends/           # LLM backend factory (PIPES_ASSISTANT_BACKEND)
-│   │   ├── consumers.py        # ChatbotWebsocketConsumer
+│   │   ├── llm/                # LLM backend factory (PIPES_ASSISTANT_BACKEND)
+│   │   ├── consumer.py         # ChatbotWebsocketConsumer
+│   │   ├── helpers/            # scope.py (the access scope every tool reads through), format.py (link, metadata text, output cap)
+│   │   ├── prompt.py           # system prompt
 │   │   ├── views.py            # ChatbotView
 │   │   ├── static/css/         # assistant.css
 │   │   ├── templates/          # chatbot.html
-│   │   ├── tests/              # test_backends.py, test_tools.py, test_consumer.py
+│   │   ├── tests/              # test_llm.py, test_tools.py, test_consumer.py
 │   │   ├── tools/              # project.py, catalog.py, docs.py, config.py
 │   │   └── urls.py             # HTTP URL patterns
 │   ├── catalog/                # Catalog/CatalogGroup/CatalogUngroupedScope/CatalogItem models (one CatalogItem per catalog+entity, with live/pending metadata); visibility, curation lifecycle, collaborator mgmt; per-catalog Examples browser (see ADRs 0012, 0016, 0019-0029, 0040; logos in the `catalog_logos` storage alias, Pillow)

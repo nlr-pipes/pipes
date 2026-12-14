@@ -21,7 +21,9 @@ The assistant can look up, **read-only**:
 |---|---|
 | Projects | "Which of my projects are in progress?" "Show the milestones for the solar integration study." |
 | Project runs and models | "What models does the high-solar run require?" "Describe the ReEDS model in that project." |
-| Catalog | "Find capacity expansion models in the catalog." "Which datasets cover the WECC region?" |
+| Model runs, datasets, tasks and teams | "What did the latest ReEDS model run produce?" "Which tasks use this dataset?" "Which tasks are still pending?" |
+| Stages | "Which models are still in planning?" Answers show each item's stage: Planning, In Progress or Complete. |
+| Catalogs | "Which catalogs can I see?" "Find capacity expansion models in the catalog." "Which datasets cover the WECC region?" "Is this model approved public?" |
 | Configs | "Which of my configs are still drafts?" |
 | Documentation | "How do I invite someone to a group?" |
 
@@ -31,7 +33,8 @@ Answers include links to the relevant PIPES pages.
 
 - It **can't change anything**: it can't create, edit, submit, or delete records.
 - It only sees what **you** can see. It searches with your own access, in the **family** currently selected.
-- For catalogs, it sees only **curated** content, never versions still in review.
+- For catalogs, it shows the **published** version of an item. A version still in review is shown only to the Curators and Admins of that catalog. If you are a member of a catalog, items not published yet appear with their status only.
+- It never reveals items you have no access to. If something is missing, it says it was not found or not accessible, whether or not it exists.
 
 > [!WARNING]
 > AI answers can be wrong or incomplete. Check important facts on the linked pages before relying on them. Use of the assistant is covered by the [AI Assistant Terms](/assistant-terms/), also linked in the footer.
