@@ -49,7 +49,7 @@ One row (or card) per **model** created by a submitted config.
 | **Name** | Opens the model's **master** page. If you can see only one catalog copy and don't have access to the master, it opens that copy instead. |
 | **Type** | The model type |
 | **Public** | **Public** if any catalog has released it to the public |
-| **Curation Status** | One line per catalog holding a copy: its status (**Curation Required**, **In Curation**, or **Version Curated**), plus **Public** / **Update pending** where applicable |
+| **Curation Status** | One line per catalog holding a copy: its status (**Uncurated**, **In Curation**, or **Published**), plus **Public** / **Update pending** where applicable |
 | **Catalogs** | The catalogs holding a copy, in the same order; click one to open that copy. *Not added to any catalog yet* means it isn't in any catalog. |
 | **Created** | When the model was created |
 

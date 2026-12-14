@@ -51,7 +51,7 @@ Submitting creates a **master** only. Open it and use **Actions** → **Publish 
 **I edited my master. Why doesn't the catalog show my changes?**
 Each catalog keeps its own reviewed copy. The catalog's Curators see a *"The master changed"* notice and decide when to **Pull in master** and re-curate.
 
-**My item is "Version Curated." Why can't the public see it?**
+**My item is "Published." Why can't the public see it?**
 Two more things are needed: a Curator must approve it for public release (**Approved Public**), and the catalog itself must be **Public**.
 
 **Can the same model be public in one catalog and private in another?**
@@ -87,4 +87,4 @@ If no catalog holds a copy, **Delete master** removes it permanently. If any cat
 | **Pre-approval** | An owner's agreement, made when publishing, that the record may go public if it's curated unchanged. |
 | **Pull in** | Copying the current master into a catalog item for review. |
 | **Stage** | Planning, In Progress, or Complete. Shown on project records. |
-| **Version Curated** | A catalog item's reviewed version, released to logged-in catalog viewers. |
+| **Published** | A catalog item's reviewed version, released to logged-in catalog viewers. |

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Let an Editor+ owner of a catalog master submit it, from the master page, to any catalog they can at least view — creating a Curation Required `CatalogItem` — with an option to pre-approve it for public release, which auto-applies at curation if the record goes through unchanged.
+**Goal:** Let an Editor+ owner of a catalog master submit it, from the master page, to any catalog they can at least view — creating an Uncurated `CatalogItem` — with an option to pre-approve it for public release, which auto-applies at curation if the record goes through unchanged.
 
 **Architecture:** Extends the existing `pipes/catalog/helpers/lifecycle.py` state machine (the only module allowed to write `CatalogItem` curation state) with an optional pre-approval path through `add_to_catalog` and `curate`, rather than a parallel model or workflow. A new POST-only view mirrors `CatalogMasterDeleteView`'s shape but with `user_can_edit_master` + catalog-visibility permission instead of catalog-Admin. UI additions reuse the existing modal and checkbox conventions (`catalog-item-public-warning.html`, the `agree_publication_disclaimer` checkbox, Bootstrap confirm modals).
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - `pipes/catalog/helpers/lifecycle.py` is the only module that writes `CatalogItem` curation state — all new state transitions live there, not in views.
-- The invariant `approved_public=True ⇒ status='version_curated'` must hold after every new code path.
+- The invariant `approved_public=True ⇒ status='published'` must hold after every new code path.
 - The Publication Disclaimers agreement is normally POST-only and never persisted (ADR 0023 §3). The one exception here (`pre_approved_by`/`pre_approved_at`) is always tied to `pre_approved_fingerprint` and is voided — cleared, never reused — the instant the pending content no longer matches that fingerprint.
 - Submission permission is `user_can_edit_master(user, entity)` (Editor+ on the `Entity`), independent of catalog-Admin status; the target catalog must be a member of `get_visible_catalogs(user)`.
 - No new automatic emails. The existing trigger in `CatalogItemActionView.post()` (`action == 'curate' and result.approved_public`) must cover both new auto-publish paths without modification.
@@ -210,7 +210,7 @@ elif item.approved_public and not agree_publication_disclaimer:
 ```
 Place the `unchanged = pre_approval_unchanged(item)` call right at the top of `curate()`, before `item.live_metadata = item.pending_metadata` (which is what the existing code does first) — `pre_approval_unchanged` reads `item.pending_metadata`, which must still be the pre-clear value.
 
-Extend `whats_next(item, user)`'s curator branch: in the `elif item.status == S.CURATION_REQUIRED` branch, when `item.pre_approved_public`, append one line to `requirements`: `'This submission was pre-approved for public. If it reaches Version Curated unchanged, it publishes automatically.'`. In the `elif item.status == S.IN_CURATION` branch, when `item.pre_approved_public`, append: `'This item was pre-approved for public by its submitter. Curating it unchanged will also make it public automatically.'` if `pre_approval_unchanged(item)` else `'This item was pre-approved for public, but you changed it during curation. Tick both boxes in the form to keep it public, or leave them unchecked to curate without publishing.'`.
+Extend `whats_next(item, user)`'s curator branch: in the `elif item.status == S.UNCURATED` branch, when `item.pre_approved_public`, append one line to `requirements`: `'This submission was pre-approved for public. If it reaches Published unchanged, it publishes automatically.'`. In the `elif item.status == S.IN_CURATION` branch, when `item.pre_approved_public`, append: `'This item was pre-approved for public by its submitter. Curating it unchanged will also make it public automatically.'` if `pre_approval_unchanged(item)` else `'This item was pre-approved for public, but you changed it during curation. Tick both boxes in the form to keep it public, or leave them unchecked to curate without publishing.'`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -387,7 +387,7 @@ to:
 {% elif item.pre_approved_public %}
   {% if pre_approval_unchanged %}
   <div class="alert alert-info small mb-3">
-    <i class="fa-solid fa-globe me-1"></i>This record was pre-approved for public by its submitter and hasn't changed. Marking it Version Curated will also become Approved Public automatically.
+    <i class="fa-solid fa-globe me-1"></i>This record was pre-approved for public by its submitter and hasn't changed. Marking it Published will also become Approved Public automatically.
   </div>
   {% else %}
   {% include "partials/catalog-item-public-warning.html" %}
@@ -462,11 +462,11 @@ class SubmitToCatalogTests(TestCase):
         self.private_catalog = make_catalog('Private Cat')
         bind(self.owner, self.private_catalog, 'Viewer')
 
-    def test_editor_submits_to_public_catalog_creates_curation_required_item(self):
+    def test_editor_submits_to_public_catalog_creates_uncurated_item(self):
         self.client.force_login(self.owner)
         resp = self.client.post(submit_url(self.master), {'catalog_id': self.public_catalog.pk})
         item = CatalogItem.objects.get(catalog=self.public_catalog, entity=self.master)
-        self.assertEqual(item.status, 'curation_required')
+        self.assertEqual(item.status, 'uncurated')
         self.assertFalse(item.pre_approved_public)
         # Redirects to the master page, not the item page: a submitter with only
         # catalog-visibility (not an RBAC binding) on a public catalog cannot see a
@@ -700,7 +700,7 @@ In `pipes/catalog/templates/catalog-master-detail.html`:
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body small">
-          <p class="mb-2">Add <strong>{{ display_name }}</strong> to a catalog you can see, as a new <strong>Curation Required</strong> item. A catalog Curator reviews it before anyone else sees it.</p>
+          <p class="mb-2">Add <strong>{{ display_name }}</strong> to a catalog you can see, as a new <strong>Uncurated</strong> item. A catalog Curator reviews it before anyone else sees it.</p>
           <label for="id_submit_catalog" class="form-label small mb-1">Catalog</label>
           <select name="catalog_id" id="id_submit_catalog" class="form-select form-select-sm mb-3" required>
             <option value="">Choose a catalog…</option>

@@ -24,7 +24,7 @@ The first row is the master itself. Below it is one row for each **catalog copy*
 | Column | Meaning |
 |---|---|
 | **Version name** | The master row shows the metadata `version` value, or *Master version*. A catalog row shows the name its Curators gave it, or *Unnamed*. |
-| **In catalogs** | The catalog (click to open that copy) with its status: **Curation Required**, **In Curation**, or **Version Curated**. Badges also show **Public**, **Archived**, and **Update pending**. |
+| **In catalogs** | The catalog (click to open that copy) with its status: **Uncurated**, **In Curation**, or **Published**. Badges also show **Public**, **Archived**, and **Update pending**. |
 | **Last updated** | When that copy last changed |
 
 *No catalog holds a copy of this item.* means it hasn't been published anywhere yet.
@@ -61,7 +61,7 @@ None of these appear for a retired master.
    - In a **public** catalog, choose **Private** (*catalog access required*; a Curator can make it public later on request) or **Public** (*everyone on the internet*). **Public** requires ticking *I agree to the [Publication Disclaimers](/publication-disclaimers/) and want this record to be public once it is curated*. If the Curator curates it **unchanged**, it's published as public automatically. Any change made during curation cancels this and keeps it private.
 4. Click **Submit for Publication to Catalog**.
 
-The new catalog copy starts at **Curation Required** and appears in **Versions**. You can't publish to a catalog that already holds this master.
+The new catalog copy starts at **Uncurated** and appears in **Versions**. You can't publish to a catalog that already holds this master.
 
 ## Delete or retire
 

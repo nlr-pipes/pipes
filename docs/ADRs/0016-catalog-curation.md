@@ -1,7 +1,7 @@
 # ADR 0016 — Catalog Curation Lifecycle
 
 **Date:** 2026-07-24
-**Updated:** 2026-07-27, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24
+**Updated:** 2026-07-27, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24, 2026-12-14
 **Status:** Accepted. Status values, storage, visibility and the edit surfaces are specified by ADR 0029; the schema-driven metadata form (§4) is current.
 
 ---
@@ -31,9 +31,9 @@ values, transitions, and the live/pending copies are specified in **ADR 0029 §1
 
 | Value | Label | Meaning |
 |-------|-------|---------|
-| `curation_required` | Curation Required | Added to the catalog; not yet picked up |
+| `uncurated` | Uncurated | Added to the catalog; not yet picked up |
 | `in_curation` | In Curation | A Curator is reviewing the pending copy |
-| `version_curated` | Version Curated | The pending copy was released as the live copy |
+| `published` | Published | The pending copy was released as the live copy |
 
 There is no status on `Entity` or `EntityVersion`. The master's displayed status is always
 Version Initialized, derived from the kind.
@@ -170,9 +170,9 @@ Models/Datasets lists (one chip per visible catalog copy), and Browse:
 
 | Status | Colour | Hex |
 |--------|--------|-----|
-| `curation_required` | Grey | `#626D72` |
+| `uncurated` | Grey | `#626D72` |
 | `in_curation` | Blue | `#0079C2` |
-| `version_curated` | Green | `#7DA544` |
+| `published` | Green | `#7DA544` |
 
 ---
 

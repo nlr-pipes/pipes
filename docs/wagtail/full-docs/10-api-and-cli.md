@@ -41,7 +41,7 @@ curl -H "Authorization: Token psk-..." https://<your-pipes-host>/api/catalogs/
 | `GET /api/catalog/items/<id>/` | One item, in full |
 
 - `?q=` searches all metadata fields, case-insensitively.
-- `?status=` accepts `curation_required`, `in_curation`, or `version_curated`.
+- `?status=` accepts `uncurated`, `in_curation`, or `published`.
 - Item `metadata` is always the curated (released) version.
 - Without a key, the API returns only public, approved-for-public items.
 

@@ -35,7 +35,7 @@ This is the catalog's workspace. What you see depends on your role:
 
 ## Curation Overview
 
-Counts for **Curation Required**, **In Curation**, **Version Curated**, **Approved Public**, and **Archived**, plus *N items have master changes waiting*.
+Counts for **Uncurated**, **In Curation**, **Published**, **Approved Public**, and **Archived**, plus *N items have master changes waiting*.
 
 - Click a count to show only those items. The banner reads *Showing only … items*. Click **Show all stages** to clear it.
 - **Section** jumps to one group's section.
@@ -44,7 +44,7 @@ Counts for **Curation Required**, **In Curation**, **Version Curated**, **Approv
 
 One block per **Catalog Group**, then **Ungrouped Items** for everything not in a group. Each item card shows:
 
-- its status (**Curation Required**, **In Curation**, or **Version Curated**, plus *Pending update · …* if a newer version is under review)
+- its status (**Uncurated**, **In Curation**, or **Published**, plus *Pending update · …* if a newer version is under review)
 - **Public**, or **Private** (visible only to people with access to this catalog)
 - **Master changed**, **Archived**, or **Master retired** markers
 
@@ -52,7 +52,7 @@ Click a card to open the item.
 
 | Control | Who | What it does |
 |---|---|---|
-| **Add Items** | Admin | Opens a picker of masters you can access that aren't in this catalog. Tick them and click **Add Selected**. Each starts at **Curation Required**. |
+| **Add Items** | Admin | Opens a picker of masters you can access that aren't in this catalog. Tick them and click **Add Selected**. Each starts at **Uncurated**. |
 | Group name field | Admin | Rename the group; it saves automatically. |
 | **Remove Group** | Admin | Deletes the section. Its items move to **Ungrouped Items**. |
 | **Add Catalog Group** | Admin | Type a name to create a new section. |

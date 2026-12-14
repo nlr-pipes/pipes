@@ -41,7 +41,7 @@ Click the item's name to open its **master** page. Check the **Metadata**. To ch
    - **Public** (*everyone on the internet*): tick *I agree to the [Publication Disclaimers](/publication-disclaimers/) and want this record to be public once it is curated.* If the Curator curates it **without changing anything**, it's published as public automatically. If they change it, it stays private unless they confirm the changes are publishable.
 4. Click **Submit for Publication to Catalog**. Submitting starts a curation review, and the item is published automatically once curation is complete.
 
-The catalog copy is created at **Curation Required**. The master's **Versions** table now lists it with its status. You can publish the same master to several catalogs; each one reviews it independently.
+The catalog copy is created at **Uncurated**. The master's **Versions** table now lists it with its status. You can publish the same master to several catalogs; each one reviews it independently.
 
 > [!INFO]
 > You can't publish a master that is already in that catalog, or a retired master.

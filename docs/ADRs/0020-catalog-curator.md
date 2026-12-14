@@ -1,7 +1,7 @@
 # ADR 0020 — Catalog Curator Role and Per-Catalog Curation
 
 **Date:** 2026-10-21
-**Updated:** 2026-10-21, 2026-10-30 (×2), 2026-10-31 (×2), 2026-11-01, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24
+**Updated:** 2026-10-21, 2026-10-30 (×2), 2026-10-31 (×2), 2026-11-01, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24, 2026-12-14
 **Status:** Accepted. The Curator role, the level ladder and the exact-match permission rule are current. Curator assignment follows ADR 0021 and ADR 0022; per-catalog status, visibility and the edit surfaces follow ADR 0029.
 
 ---
@@ -72,7 +72,7 @@ Admin manages Curator assignment (Collaborators panel, resource-admin gate per A
 ### 3. Per-Catalog Status
 
 Curation status lives on `CatalogItem.status`, one row per `(catalog, entity)`
-(`curation_required` / `in_curation` / `version_curated`). Transitions, the live and pending
+(`uncurated` / `in_curation` / `published`). Transitions, the live and pending
 copies, and Approved Public are specified in ADR 0029 §1–§3.
 
 ### 4. Visibility

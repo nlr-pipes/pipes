@@ -31,12 +31,12 @@ Config:        Draft ─▶ Validated ─▶ Submitted        (creates the maste
 Master:                       Version Initialized
                                          │  Publish to Catalog / Add Items
                                          ▼
-Catalog copy:  Curation Required ─▶ In Curation ─▶ Version Curated  (+ Approved Public)
+Catalog copy:  Uncurated ─▶ In Curation ─▶ Published  (+ Approved Public)
 ```
 
 1. **Owner** submits a config, which creates a **master**. See [Config Records](doc:config-records).
-2. **Owner** publishes the master to a catalog (**Publish to Catalog**), or a **catalog Admin** adds it (**Add Items**). The catalog copy starts at **Curation Required**.
-3. **Curator** starts curation, reviews and edits the copy, then publishes it as **Version Curated**. Logged-in catalog viewers can now see it.
+2. **Owner** publishes the master to a catalog (**Publish to Catalog**), or a **catalog Admin** adds it (**Add Items**). The catalog copy starts at **Uncurated**.
+3. **Curator** starts curation, reviews and edits the copy, then publishes it as **Published**. Logged-in catalog viewers can now see it.
 4. **Curator** optionally approves it for public release (**Approved Public**). Anonymous visitors can then see it, if the catalog is public.
 
 See [Publishing to a Catalog](doc:publishing-to-a-catalog), the [Curator Guide](doc:curator-guide), and the [Catalog Administrator Guide](doc:catalog-admin-guide) for each role's steps.
@@ -58,7 +58,7 @@ See [Publishing to a Catalog](doc:publishing-to-a-catalog), the [Curator Guide](
 
 | You are | You see in a catalog |
 |---|---|
-| Not logged in | Public catalogs only, and only items that are **Version Curated** and **Approved Public** |
+| Not logged in | Public catalogs only, and only items that are **Published** and **Approved Public** |
 | Logged in, can see the catalog | Every curated item (its released version) |
 | In one of the catalog's access groups | Also items still in review, as name and status only |
 | A Curator or Admin of the item | Everything, including the version under review and its history |
@@ -69,13 +69,13 @@ Masters are visible in full only to people with access to the master. Others see
 
 | Badge | Meaning |
 |---|---|
-| **Curation Required** | Waiting for a Curator to start review |
+| **Uncurated** | Waiting for a Curator to start review |
 | **In Curation** | A Curator is reviewing it |
-| **Version Curated** | Reviewed and released to logged-in catalog viewers |
+| **Published** | Reviewed and released to logged-in catalog viewers |
 | **Approved Public** | Also released to the public (in a public catalog). Lists, Browse, and item cards show it as a **Public** badge; anything else shows **Private** |
 | **Update pending** | A curated item has a newer version under review; viewers still see the curated one |
 | **Master changed** | The owner edited the master since this copy was made |
 | **Archived** | Hidden everywhere; can be restored by a catalog Admin |
 
-The **Browse** filters use friendlier names for the same stages: **Uncurated** (Curation Required), **In Curation**, and **Published** (Version Curated).
+The **Browse** filters use the same status names: **Uncurated**, **In Curation** and **Published**.
 | **Master retired** | The owner retired the master; the catalog keeps its copy |

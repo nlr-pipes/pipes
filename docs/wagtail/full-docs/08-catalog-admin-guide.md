@@ -31,7 +31,7 @@ In **Catalog Info**, edit the **Name** and **Description**. To add a **Logo**, u
 1. Click **Add Items** in the section where the items belong.
 2. The picker lists the **masters you can access** that aren't in this catalog yet. Search, tick the ones you want, and click **Add Selected**.
 
-Each added item starts at **Curation Required**. Owners can also add their own masters with **Publish to Catalog**, if they hold a role on the catalog.
+Each added item starts at **Uncurated**. Owners can also add their own masters with **Publish to Catalog**, if they hold a role on the catalog.
 
 To move an item between sections later, choose a section in **Move to group** on its card and click **Move**. Curators of the item's current section can move it too.
 
@@ -66,14 +66,14 @@ In each **Manage** panel you can:
 
 ## Reminding Curators
 
-In a section's access panel, click **Send curation reminder email**. A summary shows how many Curators and items will be included. Click **Send Reminder** to email each Curator a list of their items in **Curation Required** or **In Curation**, plus items whose master changed. Curators who cover several sections get one combined email.
+In a section's access panel, click **Send curation reminder email**. A summary shows how many Curators and items will be included. Click **Send Reminder** to email each Curator a list of their items in **Uncurated** or **In Curation**, plus items whose master changed. Curators who cover several sections get one combined email.
 
 ## Making the catalog public
 
 **Actions** → **Change Visibility** → **Make Public**.
 
 > [!DANGER]
-> When the catalog is public, every item that is **Version Curated** and **Approved Public** becomes visible to anyone on the internet, without logging in. Items that are curated but not approved stay visible to logged-in viewers only.
+> When the catalog is public, every item that is **Published** and **Approved Public** becomes visible to anyone on the internet, without logging in. Items that are curated but not approved stay visible to logged-in viewers only.
 
 To hide everything from the public again, choose **Make Private**.
 
@@ -84,7 +84,7 @@ Use **Remove** on an item card:
 - **Never curated:** a simple confirmation deletes it from the catalog.
 - **Has curation work:** the dialog shows who curated it and who approved it for public, and offers:
   - **Archive** (recommended): hides it everywhere and keeps everything. It's listed under **Archived** and can be brought back exactly as it was with **Restore**.
-  - **Delete permanently:** type the item's name to confirm. Adding it again starts over at **Curation Required**.
+  - **Delete permanently:** type the item's name to confirm. Adding it again starts over at **Uncurated**.
 
 To hide an item from anonymous visitors only, ask a Curator to **Clear Approved Public** instead.
 

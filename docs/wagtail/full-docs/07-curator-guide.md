@@ -27,7 +27,7 @@ You can curate an item if you hold the **Curator** or **Admin** role through an 
 ## Finding your work
 
 1. Open the catalog (**Catalogs** → the catalog) and click **Curate** (or **Manage** if you're an Admin).
-2. In the **curation overview**, click **Curation Required** or **In Curation** to filter the sections.
+2. In the **curation overview**, click **Uncurated** or **In Curation** to filter the sections.
 3. Click an item card to open it.
 
 Catalog Admins can also email you a reminder listing the items waiting in your sections.
@@ -37,9 +37,9 @@ Catalog Admins can also email you a reminder listing the items waiting in your s
 The item page's **Curation** card shows each step, its status (**Done** / **Current** / **Not started**), and who did it and when:
 
 1. **Version Initialized:** the owner created the master from a config.
-2. **Curation Required:** the item was added to this catalog and is waiting for you.
+2. **Uncurated:** the item was added to this catalog and is waiting for you.
 3. **In Curation:** you are reviewing and editing it.
-4. **Version Curated:** the reviewed version is released to logged-in catalog viewers.
+4. **Published:** the reviewed version is released to logged-in catalog viewers.
 
 **What's next** in the current step tells you the next action.
 
@@ -61,10 +61,10 @@ If the item already has a curated version, use the **Curated version**, **Pendin
 
 ### 3. Release it, or step back
 
-In the **Version Curated** step:
+In the **Published** step:
 
-- **Publish Curated Version** releases the pending version. It replaces anything viewers saw before, and the item becomes **Version Curated**. Any unsaved edits in the form are saved first.
-- **Back to Curation Required** returns the item to the queue, for example to hand it to another Curator.
+- **Publish Curated Version** releases the pending version. It replaces anything viewers saw before, and the item becomes **Published**. Any unsaved edits in the form are saved first.
+- **Back to Uncurated** returns the item to the queue, for example to hand it to another Curator.
 
 > [!TIP]
 > If someone else changed the item while you had it open, PIPES refuses your action with *"This item changed since you opened it. Reload and try again."* Nothing is lost. Reload and redo the step.
@@ -73,7 +73,7 @@ In the **Version Curated** step:
 
 Public approval is separate from curation and happens per catalog. In the **Approval for Public Release** card:
 
-1. Make sure the version is **Version Curated**. The button is disabled until then.
+1. Make sure the version is **Published**. The button is disabled until then.
 2. Read the [Publication Disclaimers](/publication-disclaimers/), then tick **I agree to the Publication Disclaimers**.
 3. Click **Approve for Public Release** and confirm in the *Publish to the public* dialog.
 
@@ -97,7 +97,7 @@ When you publish a new version of an item that is already **Approved Public**, t
 Owners edit their **master**, not your catalog's copy. When the master changes, the item page shows **The master changed** with:
 
 - **View diff:** each field that differs between your copy and the master.
-- **Pull in master:** replaces the pending version with the current master and sets the item to **Curation Required**. If there's a curated version, viewers keep seeing it until the new one is curated.
+- **Pull in master:** replaces the pending version with the current master and sets the item to **Uncurated**. If there's a curated version, viewers keep seeing it until the new one is curated.
 
 > [!WARNING]
 > Pulling in replaces the pending version. Any curator edits you made to it are lost.
@@ -109,7 +109,7 @@ If you don't want an update, use **Discard pending changes** (only offered when 
 | Action | Where | Effect |
 |---|---|---|
 | Set a **version name** (for example "2026.1") | Item summary line | Labels this catalog's version |
-| **Withdraw curation** | **Version Curated** step | Takes the released version back from viewers and clears **Approved Public**. The item returns to **Curation Required**. |
+| **Withdraw curation** | **Published** step | Takes the released version back from viewers and clears **Approved Public**. The item returns to **Uncurated**. |
 | Move to another group | Catalog **Manage** page → item card → **Move to group** → **Move** | Changes only the section. Status and approval are kept. |
 
 ## History
