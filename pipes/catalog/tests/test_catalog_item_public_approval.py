@@ -13,7 +13,7 @@ S = CatalogItemStatus
 
 class PublicApprovalActionTest(TestCase):
     """`approved_public` is a flag on the per-catalog CatalogItem, independent of
-    its status. It can be set only on a Version Curated item with the Publication
+    its status. It can be set only on a Published item with the Publication
     Disclaimer agreed in the same POST, and it never outlives that status
     (ADR 0023, ADR 0029 §2)."""
 
@@ -29,7 +29,7 @@ class PublicApprovalActionTest(TestCase):
         self.catalog = make_catalog('Cat Pub', admin=self.admin)
         bind(self.curator, self.catalog, 'Curator')
         self.master = make_master('pub_model', owner=self.admin)
-        self.item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        self.item = make_catalog_item(self.catalog, self.master, status=S.PUBLISHED)
         self.url = reverse('catalog_item_action', kwargs={'pk': self.item.pk})
         self.detail = reverse('mycatalog_model_detail', kwargs={'pk': self.item.pk})
         self.client.force_login(self.curator)
@@ -93,7 +93,7 @@ class PublicApprovalActionTest(TestCase):
         item = self.fresh()
         self.act('curate', name='pub_model', catalog_schema='default_catalog_model', type='Capacity Expansion', description='v2')
         item = self.fresh()
-        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertEqual(item.status, S.PUBLISHED)
         self.assertFalse(item.approved_public)
 
     def test_approve_redirects_to_item_page_with_success_message(self):

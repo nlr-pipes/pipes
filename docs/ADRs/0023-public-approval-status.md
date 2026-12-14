@@ -1,7 +1,7 @@
 # ADR 0023 — Public Approval Flag with Terms Agreement Gate
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-12-01 (×2)
+**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-12-01 (×2), 2026-12-14
 **Status:** Accepted
 
 ---
@@ -27,14 +27,14 @@ Each per-catalog `CatalogItem` carries `approved_public` (default `False`) plus
 copy only: approving X in Catalog A does not make it public in Catalog B (ADR 0029 §1–§2). It is
 orthogonal to `status`, not a fourth status value.
 
-### 2. Invariant: `approved_public=True` implies `status='version_curated'`
+### 2. Invariant: `approved_public=True` implies `status='published'`
 
 `lifecycle.set_approved_public` (`pipes/catalog/helpers/lifecycle.py`) refuses unless
-`status='version_curated'`. Every transition out of that state clears the flag:
+`status='published'`. Every transition out of that state clears the flag:
 
-- **Withdraw curation** (Version Curated → In Curation) clears `approved_public`,
+- **Withdraw curation** (Published → In Curation) clears `approved_public`,
   `published_by` and `published_at`.
-- **Curate** (In Curation → Version Curated) on an item that is already `approved_public`
+- **Curate** (In Curation → Published) on an item that is already `approved_public`
   keeps the flag only when the same POST re-agrees to the Publication Disclaimers; otherwise the
   flag is cleared and the new version is released to logged-in viewers only.
 - **Clear public** (`clear_approved_public`) turns the flag off on its own.
@@ -44,7 +44,7 @@ Each clear appends a History line (ADR 0029 §6).
 ### 3. Publication Disclaimers agreement
 
 Agreement is a POST-only checkbox, `agree_publication_disclaimer`, never persisted. The
-`approve_public` action requires `status='version_curated'` AND the checkbox, else the action is
+`approve_public` action requires `status='published'` AND the checkbox, else the action is
 refused with "Agree to the Publication Disclaimers to approve this item for public." and nothing is
 saved. The checkbox must be checked fresh on every approval, even by the same curator for the
 same item — ADR 0039 defines one narrow, content-fingerprint-tied exception to this. The only
@@ -56,7 +56,7 @@ tracking.
 
 The Approve Public control lives in the live-actions block of the catalog item page
 (`partials/catalog-item-live-actions.html`), shown to a Curator at the item's scope when the
-item is Version Curated and not yet public. It posts to `CatalogItemActionView`
+item is Published and not yet public. It posts to `CatalogItemActionView`
 (`catalog_item_action`, `action=approve_public`). A "Clear public" action posts
 `action=clear_public`. Blocked actions render disabled with a reason (ADR 0029 §9). After a
 successful action the view redirects back to the item page with a Django `messages` banner.

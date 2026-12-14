@@ -41,7 +41,7 @@ class DetailTests(MasterBase):
         self.assertTrue(resp.context['can_edit'])
         self.assertTrue(resp.context['sections'])
         self.assertEqual([c['catalog_name'] for c in resp.context['chips']], ['Cat'])
-        self.assertContains(resp, 'Curation Required')
+        self.assertContains(resp, 'Uncurated')
         self.assertContains(resp, 'Collaborators')
 
     def test_non_bound_viewer_sees_name_and_chips_only(self):

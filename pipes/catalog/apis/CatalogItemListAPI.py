@@ -19,7 +19,7 @@ class CatalogItemListAPI(APIView):
         tags=['Catalog Items'],
         parameters=[
             OpenApiParameter('kind', OpenApiTypes.STR, description='Filter by entity kind (catalog_model, catalog_dataset)'),
-            OpenApiParameter('status', OpenApiTypes.STR, description='Filter by status: curation_required, in_curation or version_curated'),
+            OpenApiParameter('status', OpenApiTypes.STR, description='Filter by status: uncurated, in_curation or published'),
             OpenApiParameter('family', OpenApiTypes.STR, description='Filter by entity family slug'),
             OpenApiParameter('full', OpenApiTypes.BOOL, description='Return full item (adds note, group and live metadata; metadata is null for a status-only row)'),
             OpenApiParameter('q', OpenApiTypes.STR, description='Search term — matches against the live metadata only'),

@@ -41,17 +41,17 @@ class VisibilityMatrix(TestCase):
         self.e_pub, self.e_live, self.e_pend, self.e_arch, self.e_pend_p = (
             m('pub'), m('live'), m('pend'), m('arch'), m('pendp'))
         # P: live+approved, live-only, pending-only (public catalog), archived
-        self.p_pub = make_catalog_item(self.P, self.e_pub, 'version_curated',
+        self.p_pub = make_catalog_item(self.P, self.e_pub, 'published',
                                        live=META, approved_public=True)
-        self.p_live = make_catalog_item(self.P, self.e_live, 'version_curated', live=META)
-        self.p_pend = make_catalog_item(self.P, self.e_pend_p, 'curation_required', pending=META)
-        self.p_arch = make_catalog_item(self.P, self.e_arch, 'version_curated', live=META,
+        self.p_live = make_catalog_item(self.P, self.e_live, 'published', live=META)
+        self.p_pend = make_catalog_item(self.P, self.e_pend_p, 'uncurated', pending=META)
+        self.p_arch = make_catalog_item(self.P, self.e_arch, 'published', live=META,
                                         approved_public=True, archived=True)
         # Q: live, pending-only (group G1), pending-only ungrouped, live+pending in G2
-        self.q_live = make_catalog_item(self.Q, self.e_live, 'version_curated', live=META)
+        self.q_live = make_catalog_item(self.Q, self.e_live, 'published', live=META)
         self.q_pend_g1 = make_catalog_item(self.Q, self.e_pend, 'in_curation',
                                            pending=META, group=self.G1)
-        self.q_pend_ung = make_catalog_item(self.Q, self.e_pub, 'curation_required', pending=META)
+        self.q_pend_ung = make_catalog_item(self.Q, self.e_pub, 'uncurated', pending=META)
         self.q_both_g2 = make_catalog_item(self.Q, self.e_arch, 'in_curation',
                                            live=META, pending={'name': 'new'}, group=self.G2)
 
@@ -161,7 +161,7 @@ class VisibilityMatrix(TestCase):
         self.assertEqual(chip['catalog_name'], 'Q')
         self.assertTrue(chip['has_pending_update'])
         # The chip shows the curated version's status; the update is the marker.
-        self.assertEqual(chip['status_label'], 'Version Curated')
+        self.assertEqual(chip['status_label'], 'Published')
         self.assertEqual(set(chip), {'item_id', 'catalog_id', 'catalog_name', 'status',
                                      'status_label', 'approved_public', 'archived',
                                      'has_pending_update', 'version_name', 'updated_at'})

@@ -82,7 +82,7 @@ class PermissionTests(ActionBase):
         bind(viewer, self.catalog, 'Viewer')
         resp = self.post(item, 'start', user=viewer)
         self.assertEqual(resp.status_code, 403)
-        self.assertEqual(self.reload(item).status, S.CURATION_REQUIRED)
+        self.assertEqual(self.reload(item).status, S.UNCURATED)
 
     def test_catalog_admin_can_curate(self):
         item = self.item()
@@ -116,7 +116,7 @@ class PermissionTests(ActionBase):
             self.catalog, make_master('m2', owner=self.admin), group=gb)
         self.assertEqual(self.post(item_a, 'start', user=scoped, **self.form(item_a)).status_code, 302)
         self.assertEqual(self.post(item_b, 'start', user=scoped).status_code, 403)
-        self.assertEqual(self.reload(item_b).status, S.CURATION_REQUIRED)
+        self.assertEqual(self.reload(item_b).status, S.UNCURATED)
 
     def test_group_curator_cannot_act_on_ungrouped_item(self):
         ga = make_group(self.catalog, 'A')
@@ -202,16 +202,16 @@ class FlowTests(ActionBase):
         resp = self.post(item, 'curate', comment='ok', **self.form(item, description='edited'))
         self.assertEqual(resp.status_code, 302)
         item = self.reload(item)
-        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertEqual(item.status, S.PUBLISHED)
         self.assertEqual(item.live_metadata['description'], 'edited')
         self.assertIsNone(item.pending_metadata)
         self.assertEqual(item.curated_by, self.curator)
         self.assertTrue(item.note.splitlines()[-1].endswith('· "ok"'))
 
-    def test_return_moves_back_to_curation_required(self):
+    def test_return_moves_back_to_uncurated(self):
         item = self.item(status=S.IN_CURATION)
         self.post(item, 'return', **self.form(item))
-        self.assertEqual(self.reload(item).status, S.CURATION_REQUIRED)
+        self.assertEqual(self.reload(item).status, S.UNCURATED)
 
     def test_curate_skipping_in_curation_shows_error(self):
         item = self.item()
@@ -219,7 +219,7 @@ class FlowTests(ActionBase):
         self.assertEqual(resp.status_code, 200)
         self.assertTemplateUsed(resp, 'catalog-item-detail.html')
         self.assertContains(resp, 'Move it to In Curation first.')
-        self.assertEqual(self.reload(item).status, S.CURATION_REQUIRED)
+        self.assertEqual(self.reload(item).status, S.UNCURATED)
 
     def test_failed_transition_rolls_back_metadata_edit(self):
         item = self.item()
@@ -227,12 +227,12 @@ class FlowTests(ActionBase):
         self.assertEqual(self.reload(item).pending_metadata['description'], 'desc')
 
     def test_withdraw_clears_public(self):
-        item = self.item(status=S.VERSION_CURATED, approved_public=True)
+        item = self.item(status=S.PUBLISHED, approved_public=True)
         self.post(item, 'withdraw', comment='bug')
         after = self.reload(item)
         self.assertFalse(after.approved_public)
         self.assertIsNone(after.live_metadata)
-        self.assertEqual(after.status, S.CURATION_REQUIRED)
+        self.assertEqual(after.status, S.UNCURATED)
 
     def test_pull_in_replaces_pending(self):
         item = self.item(status=S.IN_CURATION)
@@ -242,7 +242,7 @@ class FlowTests(ActionBase):
         self.post(item, 'pull_in')
         after = self.reload(item)
         self.assertEqual(after.pending_metadata['description'], 'from master')
-        self.assertEqual(after.status, S.CURATION_REQUIRED)
+        self.assertEqual(after.status, S.UNCURATED)
 
     def test_discard_requires_comment(self):
         live = default_metadata('m1')
@@ -255,7 +255,7 @@ class FlowTests(ActionBase):
         self.assertEqual(resp.status_code, 302)
         after = self.reload(item)
         self.assertFalse(after.has_pending)
-        self.assertEqual(after.status, S.VERSION_CURATED)
+        self.assertEqual(after.status, S.PUBLISHED)
 
     def test_unknown_action_rerenders_with_error(self):
         item = self.item()
@@ -276,7 +276,7 @@ class FlowTests(ActionBase):
 
 class VersionNameTests(ActionBase):
     def test_curator_sets_and_clears_version_name_with_history(self):
-        item = self.item(status=S.VERSION_CURATED)
+        item = self.item(status=S.PUBLISHED)
         resp = self.post(item, 'set_version_name', version_name='  2026.1  march  ')
         self.assertEqual(resp.status_code, 302)
         item = self.reload(item)
@@ -288,14 +288,14 @@ class VersionNameTests(ActionBase):
         self.assertIn('Version name cleared', item.note.splitlines()[-1])
 
     def test_unchanged_version_name_is_refused(self):
-        item = self.item(status=S.VERSION_CURATED)
+        item = self.item(status=S.PUBLISHED)
         resp = self.post(item, 'set_version_name', version_name='')
         self.assertContains(resp, 'The version name is unchanged.')
 
     def test_viewer_cannot_set_version_name(self):
         viewer = make_user('vn-viewer')
         bind(viewer, self.catalog, 'Viewer')
-        item = self.item(status=S.VERSION_CURATED)
+        item = self.item(status=S.PUBLISHED)
         resp = self.post(item, 'set_version_name', user=viewer, version_name='x')
         self.assertEqual(resp.status_code, 403)
         self.assertEqual(self.reload(item).version_name, '')
@@ -322,7 +322,7 @@ class StaleTests(ActionBase):
         item = self.item(status=S.IN_CURATION)
         self.client.force_login(self.curator)
         resp = self.client.post(action_url(item), {
-            'action': 'curate', 'expected_status': S.CURATION_REQUIRED,
+            'action': 'curate', 'expected_status': S.UNCURATED,
             'pending_fingerprint': item.pending_fingerprint, **self.form(item)})
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'This item changed since you opened it. Reload and try again.')
@@ -333,7 +333,7 @@ class StaleTests(ActionBase):
         self.client.force_login(self.curator)
         resp = self.client.post(action_url(item), {'action': 'start'})
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(self.reload(item).status, S.CURATION_REQUIRED)
+        self.assertEqual(self.reload(item).status, S.UNCURATED)
 
     def test_archived_item_refused(self):
         item = self.item(archived=True)
@@ -419,7 +419,7 @@ class PublicApprovalTests(ActionBase):
         self.curator.save()
 
     def curated(self, **kw):
-        return self.item(status=S.VERSION_CURATED, **kw)
+        return self.item(status=S.PUBLISHED, **kw)
 
     def test_approve_public_requires_disclaimer(self):
         item = self.curated()
@@ -444,10 +444,10 @@ class PublicApprovalTests(ActionBase):
         self.assertEqual(sent.bcc, [settings.PIPES_TEAM_EMAIL])
         self.assertIn('m1', sent.body)
 
-    def test_approve_public_requires_version_curated(self):
+    def test_approve_public_requires_published(self):
         item = self.item(status=S.IN_CURATION)
         resp = self.post(item, 'approve_public', agree_publication_disclaimer='1')
-        self.assertContains(resp, 'Only a Version Curated item can be approved for public.')
+        self.assertContains(resp, 'Only a Published item can be approved for public.')
         self.assertFalse(self.reload(item).approved_public)
 
     def test_approving_twice_does_not_restamp_or_resend(self):
@@ -496,7 +496,7 @@ class PublicApprovalTests(ActionBase):
         item = self._public_in_curation()
         self.post(item, 'curate', **self.form(item))
         after = self.reload(item)
-        self.assertEqual(after.status, S.VERSION_CURATED)
+        self.assertEqual(after.status, S.PUBLISHED)
         self.assertFalse(after.approved_public)
         self.assertEqual(len(mail.outbox), 0)
 

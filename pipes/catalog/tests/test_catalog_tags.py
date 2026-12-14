@@ -60,7 +60,7 @@ class CurationPartialsTests(TestCase):
         blocked = lifecycle.blocked_actions(self.item, self.curator)
         self.assertIn(
             {'action': 'approve_public', 'label': 'Approve for Public Release',
-             'reason': 'Requires Version Curated'}, blocked)
+             'reason': 'Requires Published'}, blocked)
         self.assertEqual(lifecycle.blocked_actions(self.item, self.viewer), [])
 
     def test_history_lines_newest_first(self):
@@ -69,9 +69,9 @@ class CurationPartialsTests(TestCase):
 
     def test_status_filters(self):
         self.assertEqual(status_label('in_curation'), 'In Curation')
-        self.assertEqual(status_badge_class('version_curated'), 'k-status-curated')
+        self.assertEqual(status_badge_class('published'), 'k-status-published')
         self.assertEqual(status_badge_class('in_curation'), 'k-status-in-curation')
-        self.assertEqual(status_badge_class('curation_required'), 'k-status-required')
+        self.assertEqual(status_badge_class('uncurated'), 'k-status-uncurated')
 
     def test_history_partial_shows_multiline_comment_on_one_line(self):
         lifecycle.append_history(

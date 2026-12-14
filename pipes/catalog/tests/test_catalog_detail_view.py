@@ -47,7 +47,7 @@ class ManageBase(TestCase):
         self.client.force_login(user)
         return self.client.get(self.url, params)
 
-    def item(self, name, status=S.CURATION_REQUIRED, group=None, live=None, pending=None,
+    def item(self, name, status=S.UNCURATED, group=None, live=None, pending=None,
              approved_public=False, archived=False, kind='catalog_model'):
         master = make_master(name, kind=kind, owner=self.admin)
         return make_catalog_item(
@@ -101,8 +101,8 @@ class AccessAndTierTests(ManageBase):
         group_a = make_group(self.catalog, 'Group A', order=1)
         group_b = make_group(self.catalog, 'Group B', order=2)
         a = self.item('a-master', group=group_a, pending=meta('a-pending-name'))
-        self.item('b-master', status=S.VERSION_CURATED, group=group_b, live=meta('b-live-name'))
-        self.item('u-master', status=S.VERSION_CURATED, live=meta('u-live-name'))
+        self.item('b-master', status=S.PUBLISHED, group=group_b, live=meta('b-live-name'))
+        self.item('u-master', status=S.PUBLISHED, live=meta('u-live-name'))
         curator = make_user('curator_a')
         bind(curator, group_a, 'Curator')
 
@@ -190,14 +190,14 @@ class OverviewTests(ManageBase):
         super().setUp()
         self.required = self.item('required-item')
         self.in_curation = self.item('in-curation-item', status=S.IN_CURATION)
-        self.public = self.item('public-item', status=S.VERSION_CURATED, approved_public=True)
-        self.curated = self.item('curated-item', status=S.VERSION_CURATED)
+        self.public = self.item('public-item', status=S.PUBLISHED, approved_public=True)
+        self.curated = self.item('curated-item', status=S.PUBLISHED)
         # Live copy plus a pending update copied from the current master.
         master = make_master('updating-item', owner=self.admin)
         self.updating = make_catalog_item(
             self.catalog, master, status=S.IN_CURATION, live=meta('updating-live'),
             pending=master.current_version.metadata)
-        self.archived = self.item('archived-item', status=S.VERSION_CURATED, archived=True)
+        self.archived = self.item('archived-item', status=S.PUBLISHED, archived=True)
 
     def test_header_total_counts_the_viewers_items_and_archived_separately(self):
         ctx = self.get(self.admin).context
@@ -209,19 +209,19 @@ class OverviewTests(ManageBase):
 
     def test_overview_counts_match_viewer_visibility(self):
         self.assertEqual(self.get(self.admin).context['overview'], {
-            'curation_required': 1, 'in_curation': 2, 'version_curated': 3,
+            'uncurated': 1, 'in_curation': 2, 'published': 3,
             'approved_public': 1, 'archived': 1, 'master_changed': 0,
         })
         # Public-catalog access alone: live copies only.
         self.assertEqual(self.get(make_user('viewer')).context['overview'], {
-            'curation_required': 0, 'in_curation': 1, 'version_curated': 3,
+            'uncurated': 0, 'in_curation': 1, 'published': 3,
             'approved_public': 1, 'archived': 0, 'master_changed': 0,
         })
         # RBAC-bound viewer: also the in-progress rows, status only; no archived.
         bound = make_user('bound')
         bind(bound, self.catalog, 'Viewer')
         self.assertEqual(self.get(bound).context['overview'], {
-            'curation_required': 1, 'in_curation': 2, 'version_curated': 3,
+            'uncurated': 1, 'in_curation': 2, 'published': 3,
             'approved_public': 1, 'archived': 0, 'master_changed': 0,
         })
         # Scoped curator: only their own section, archived included; the
@@ -230,12 +230,12 @@ class OverviewTests(ManageBase):
         master = make_master('g-in-curation', owner=self.admin)
         make_catalog_item(self.catalog, master, status=S.IN_CURATION, group=group)
         master = make_master('g-archived', owner=self.admin)
-        make_catalog_item(self.catalog, master, status=S.VERSION_CURATED, group=group,
+        make_catalog_item(self.catalog, master, status=S.PUBLISHED, group=group,
                           archived=True)
         curator = make_user('g_curator')
         bind(curator, group, 'Curator')
         self.assertEqual(self.get(curator).context['overview'], {
-            'curation_required': 0, 'in_curation': 1, 'version_curated': 0,
+            'uncurated': 0, 'in_curation': 1, 'published': 0,
             'approved_public': 0, 'archived': 1, 'master_changed': 0,
         })
 
@@ -246,7 +246,7 @@ class OverviewTests(ManageBase):
         self.assertNotContains(r, 'required-item')
         self.assertNotContains(r, 'curated-item')
         # Counts stay unfiltered so the other stages remain clickable.
-        self.assertEqual(r.context['overview']['version_curated'], 3)
+        self.assertEqual(r.context['overview']['published'], 3)
 
         r = self.get(self.admin, stage='approved_public')
         self.assertEqual(card_pks(r), {self.public.pk})
@@ -348,7 +348,7 @@ class PendingSafetyTests(ManageBase):
 class ArchivedSectionTests(ManageBase):
     def setUp(self):
         super().setUp()
-        self.archived = self.item('archived-master', status=S.VERSION_CURATED, archived=True)
+        self.archived = self.item('archived-master', status=S.PUBLISHED, archived=True)
         self.restore_url = reverse('catalog_item_restore', args=[self.catalog.pk, self.archived.pk])
 
     def test_admin_sees_archived_section(self):
@@ -407,8 +407,8 @@ class ArchivedSectionTests(ManageBase):
 
 class MasterChangedTests(ManageBase):
     def test_master_changed_count_and_card_marker(self):
-        item = self.item('changing', status=S.VERSION_CURATED)
-        self.item('steady', status=S.VERSION_CURATED)
+        item = self.item('changing', status=S.PUBLISHED)
+        self.item('steady', status=S.PUBLISHED)
         version = item.entity.current_version
         version.metadata = {**version.metadata, 'description': 'edited on the master'}
         version.save()
@@ -429,7 +429,7 @@ class MasterChangedTests(ManageBase):
         self.assertNotContains(viewer, 'master changes waiting')
 
     def test_retired_master_not_counted_and_badged(self):
-        item = self.item('retired', status=S.VERSION_CURATED)
+        item = self.item('retired', status=S.PUBLISHED)
         version = item.entity.current_version
         version.metadata = {**version.metadata, 'description': 'edited'}
         version.save()
@@ -453,7 +453,7 @@ class PickerTests(ManageBase):
         stranger = make_user('stranger')
         elsewhere = make_catalog('Elsewhere', is_public=True, admin=stranger)
         unseen = make_master('copy-only-master', owner=stranger)
-        make_catalog_item(elsewhere, unseen, status=S.VERSION_CURATED)
+        make_catalog_item(elsewhere, unseen, status=S.PUBLISHED)
 
         r = self.get(self.admin)
         self.assertEqual({e.pk for e in r.context['add_picker_masters']},
@@ -488,7 +488,7 @@ class FormIntegrityTests(ManageBase):
         super().setUp()
         self.group = make_group(self.catalog, 'Group NF', order=1)
         self.item('nf-item', group=self.group)
-        self.item('nf-archived', archived=True, status=S.VERSION_CURATED)
+        self.item('nf-archived', archived=True, status=S.PUBLISHED)
         make_master('nf-addable', owner=self.admin)
 
     def edit_form_segment(self, html):

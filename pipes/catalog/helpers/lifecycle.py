@@ -166,7 +166,7 @@ def add_to_catalog(catalog, entity, user, pre_approve_public=False, group=None,
             catalog=catalog, entity=entity, group=group,
             created_by=user, pending_metadata=metadata,
             pending_fingerprint=metadata_fingerprint(metadata),
-            status=S.CURATION_REQUIRED,
+            status=S.UNCURATED,
         )
         append_history(item, user, 'Added to catalog')
         if pre_approve_public:
@@ -192,25 +192,25 @@ def add_to_catalog(catalog, entity, user, pre_approve_public=False, group=None,
 
 @_locked
 def start_curation(item, user, comment=''):
-    _require_status(item, S.CURATION_REQUIRED,
-                    'Only items marked Curation Required can move to In Curation.')
+    _require_status(item, S.UNCURATED,
+                    'Only items marked Uncurated can move to In Curation.')
     item.status = S.IN_CURATION
     item.curation_started_by = user
     item.curation_started_at = timezone.now()
-    append_history(item, user, 'Curation Required → In Curation', comment)
+    append_history(item, user, 'Uncurated → In Curation', comment)
 
 
 @_locked
 def return_to_required(item, user, comment=''):
     _require_status(item, S.IN_CURATION,
-                    'Only items In Curation can go back to Curation Required.')
-    item.status = S.CURATION_REQUIRED
-    append_history(item, user, 'In Curation → Curation Required', comment)
+                    'Only items In Curation can go back to Uncurated.')
+    item.status = S.UNCURATED
+    append_history(item, user, 'In Curation → Uncurated', comment)
 
 
 @_locked
 def curate(item, user, comment='', agree_publication_disclaimer=False, confirm_pending_changes=False):
-    if item.status == S.CURATION_REQUIRED:
+    if item.status == S.UNCURATED:
         raise TransitionError('Move it to In Curation first.')
     _require_status(item, S.IN_CURATION, 'Only items In Curation can be curated.')
     unchanged = pre_approval_unchanged(item)
@@ -219,7 +219,7 @@ def curate(item, user, comment='', agree_publication_disclaimer=False, confirm_p
     item.live_fingerprint = item.pending_fingerprint
     item.pending_metadata = None
     item.pending_fingerprint = ''
-    item.status = S.VERSION_CURATED
+    item.status = S.PUBLISHED
     item.curated_by = user
     item.curated_at = timezone.now()
     pre_approval_not_applied = False
@@ -243,7 +243,7 @@ def curate(item, user, comment='', agree_publication_disclaimer=False, confirm_p
     elif item.approved_public and not agree_publication_disclaimer:
         _clear_public(item)
         append_history(item, user, PUBLIC_CLEARED_ON_CURATE)
-    append_history(item, user, 'In Curation → Version Curated', comment)
+    append_history(item, user, 'In Curation → Published', comment)
     if pre_approval_not_applied:
         append_history(item, user, 'Pre-approval not applied: record changed during curation')
 
@@ -263,10 +263,10 @@ def withdraw_curation(item, user, comment=''):
         # curation again before anyone can edit it.
         item.pending_metadata = item.live_metadata
         item.pending_fingerprint = item.live_fingerprint
-        item.status = S.CURATION_REQUIRED
+        item.status = S.UNCURATED
         item.curation_started_by = None
         item.curation_started_at = None
-        action = 'Version Curated → Curation Required (curation withdrawn)'
+        action = 'Published → Uncurated (curation withdrawn)'
     item.live_metadata = None
     item.live_fingerprint = ''
     if was_public:
@@ -278,8 +278,8 @@ def withdraw_curation(item, user, comment=''):
 def set_approved_public(item, user, agree_publication_disclaimer):
     if item.approved_public:
         raise TransitionError('This item is already approved for public.')
-    if item.status != S.VERSION_CURATED:
-        raise TransitionError('Only a Version Curated item can be approved for public.')
+    if item.status != S.PUBLISHED:
+        raise TransitionError('Only a Published item can be approved for public.')
     if not agree_publication_disclaimer:
         raise TransitionError('Agree to the Publication Disclaimers to approve this item for public.')
     item.approved_public = True
@@ -401,7 +401,7 @@ def pull_in(item, user, logo: LogoResult | None = None):
     metadata = _master_metadata(entity)
     item.pending_metadata = metadata
     item.pending_fingerprint = metadata_fingerprint(metadata)
-    item.status = S.CURATION_REQUIRED
+    item.status = S.UNCURATED
     item.dismissed_fingerprint = ''
     append_history(item, user, 'Pulled in master update' + (' (replaced pending)' if replaced else ''))
     _apply_logo_result(item, user, logo)
@@ -419,7 +419,7 @@ def discard_pending(item, user, comment):
     _drop_logo(item, 'pending_logo')
     item.pending_metadata = None
     item.pending_fingerprint = ''
-    item.status = S.VERSION_CURATED
+    item.status = S.PUBLISHED
     append_history(item, user, 'Discarded pending changes', comment.strip())
 
 
@@ -456,17 +456,17 @@ def _step_state(index, current_index, done_through):
 def stepper_steps(item):
     """Five stepper dicts: key, label, state, actor, at."""
     entity = item.entity
-    if item.status == S.VERSION_CURATED and not item.has_pending:
+    if item.status == S.PUBLISHED and not item.has_pending:
         current, done_through = None, 3
     elif item.status == S.IN_CURATION:
         current, done_through = 2, 1
     else:
         current, done_through = 1, 0
     raw = [
-        ('version_initialized', 'Version Initialized', entity.created_by, entity.created_at),
-        ('curation_required', 'Curation Required', item.created_by, item.created_at),
+        ('version_initialized', 'Initialized', entity.created_by, entity.created_at),
+        ('uncurated', 'Uncurated', item.created_by, item.created_at),
         ('in_curation', 'In Curation', item.curation_started_by, item.curation_started_at),
-        ('version_curated', 'Version Curated', item.curated_by, item.curated_at),
+        ('published', 'Published', item.curated_by, item.curated_at),
     ]
     steps = []
     for index, (key, label, actor, at) in enumerate(raw):
@@ -486,7 +486,7 @@ def stepper_steps(item):
 def guidance_step_key(item):
     """The stepper step that carries the What's next box: the current step, or
     Approved Public once the version is curated."""
-    return 'approved_public' if item.status == S.VERSION_CURATED else item.status
+    return 'approved_public' if item.status == S.PUBLISHED else item.status
 
 
 def whats_next(item, user):
@@ -501,7 +501,7 @@ def whats_next(item, user):
                 'requirements': ['A catalog Admin can restore it with the Restore button at the top of the page.'],
                 'waiting_on': []}
     if curator:
-        if item.status == S.CURATION_REQUIRED:
+        if item.status == S.UNCURATED:
             message = 'Your move: start the review.'
             requirements = [
                 'Click Start curation in the In Curation step. This tells other curators you are reviewing it.',
@@ -509,7 +509,7 @@ def whats_next(item, user):
             ]
             if item.pre_approved_public:
                 requirements.append(
-                    'This submission was pre-approved for public. If it reaches Version Curated '
+                    'This submission was pre-approved for public. If it reaches Published '
                     'unchanged, it publishes automatically.'
                     if pre_approval_unchanged(item) else
                     'This submission was pre-approved for public, but the record has changed since '
@@ -519,7 +519,7 @@ def whats_next(item, user):
             requirements = [
                 'Check every field of the pending version in the form, and fix anything wrong.',
                 'Click Save changes in the form to keep your edits without releasing them.',
-                'Click Publish Curated Version in the Version Curated step to release this version to logged-in catalog viewers with access permissions.',
+                'Click Publish Curated Version in the Published step to release this version to logged-in catalog viewers with access permissions.',
             ]
             if item.approved_public:
                 requirements.append(
@@ -558,12 +558,12 @@ def blocked_actions(item, user):
     if not user_can_curate_item(user, item):
         return []
     blocked = []
-    if item.status == S.CURATION_REQUIRED:
+    if item.status == S.UNCURATED:
         blocked.append({'action': 'curate', 'label': 'Publish Curated Version',
                         'reason': 'Requires In Curation'})
-    if item.status != S.VERSION_CURATED:
+    if item.status != S.PUBLISHED:
         blocked.append({'action': 'approve_public', 'label': 'Approve for Public Release',
-                        'reason': 'Requires Version Curated'})
+                        'reason': 'Requires Published'})
     if not item.has_live:
         blocked.append({'action': 'withdraw_curation', 'label': 'Withdraw curation',
                         'reason': 'Requires a curated version'})

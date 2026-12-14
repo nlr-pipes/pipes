@@ -25,7 +25,7 @@ class CatalogItemsAPI(APIView):
         tags=['Catalogs'],
         parameters=[
             OpenApiParameter('id', OpenApiTypes.INT, OpenApiParameter.PATH, description='Catalog ID', required=True),
-            OpenApiParameter('status', OpenApiTypes.STR, description='Filter by status: curation_required, in_curation or version_curated'),
+            OpenApiParameter('status', OpenApiTypes.STR, description='Filter by status: uncurated, in_curation or published'),
             OpenApiParameter('full', OpenApiTypes.BOOL, description='Return full items (adds note, group and live metadata; metadata is null for a status-only row)'),
             OpenApiParameter('q', OpenApiTypes.STR, description='Search term — matches against the live metadata only'),
         ],

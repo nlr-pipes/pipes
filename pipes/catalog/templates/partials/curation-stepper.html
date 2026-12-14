@@ -42,27 +42,27 @@
           <p class="curation-step-explain">
             {% if step.key == 'version_initialized' %}
               Master version created{% if source_config %} from config <strong>{{ source_config.name }}</strong>{% endif %}.
-            {% elif step.key == 'curation_required' %}
+            {% elif step.key == 'uncurated' %}
               Added to catalog <strong>{{ catalog.name }}</strong>{% if item.group %} / {{ item.group.name }}{% endif %} and waiting for a Curator.
             {% elif step.key == 'in_curation' %}
               {% if step.state == 'todo' %}A Curator starts the review.{% else %}A Curator is reviewing the pending version.{% endif %}
-            {% elif step.key == 'version_curated' %}
+            {% elif step.key == 'published' %}
               {% if step.state == 'done' %}Released to logged-in catalog viewers with access permissions.{% else %}Releases the reviewed version to logged-in catalog viewers with access permissions.{% endif %}
             {% endif %}
           </p>
 
           {% if step.state != 'todo' %}
           <dl class="curation-step-meta">
-            {% if step.key == 'version_initialized' %}<dt>Created by</dt>{% elif step.key == 'curation_required' %}<dt>Added by</dt>{% elif step.key == 'in_curation' %}<dt>Started by</dt>{% else %}<dt>Curated by</dt>{% endif %}
+            {% if step.key == 'version_initialized' %}<dt>Created by</dt>{% elif step.key == 'uncurated' %}<dt>Added by</dt>{% elif step.key == 'in_curation' %}<dt>Started by</dt>{% else %}<dt>Curated by</dt>{% endif %}
             <dd>{% if step.actor %}{{ step.actor.get_full_name|default:step.actor.email }}{% else %}—{% endif %}</dd>
-            {% if step.key == 'version_initialized' %}<dt>Created at</dt>{% elif step.key == 'curation_required' %}<dt>Added at</dt>{% elif step.key == 'in_curation' %}<dt>Started at</dt>{% else %}<dt>Curated at</dt>{% endif %}
+            {% if step.key == 'version_initialized' %}<dt>Created at</dt>{% elif step.key == 'uncurated' %}<dt>Added at</dt>{% elif step.key == 'in_curation' %}<dt>Started at</dt>{% else %}<dt>Curated at</dt>{% endif %}
             <dd>{% if step.at %}<time data-localize="datetime" datetime="{{ step.at|date:'c' }}">{{ step.at|date:"Y-m-d H:i" }}</time>{% else %}—{% endif %}</dd>
           </dl>
           {% endif %}
 
           {% if step.key == guidance_key %}{% include "partials/curation-whats-next.html" %}{% endif %}
 
-          {% if can_act and step.key == 'in_curation' and item.status == 'curation_required' and item.has_pending %}
+          {% if can_act and step.key == 'in_curation' and item.status == 'uncurated' and item.has_pending %}
           <form method="post" action="{% url 'catalog_item_action' item.pk %}" id="curation-start-form" class="mt-2">
             {% csrf_token %}
             <input type="hidden" name="expected_status" value="{{ item.status }}">
@@ -75,16 +75,16 @@
           </form>
           {% endif %}
           {% if can_act and has_pending_form %}
-            {% if step.key == 'version_curated' and item.status == 'in_curation' %}
+            {% if step.key == 'published' and item.status == 'in_curation' %}
             <div class="d-flex flex-wrap gap-2 mt-2">
               <button type="submit" form="curation-form" name="action" value="curate" class="btn btn-sm btn-success">
                 <i class="fa-solid fa-check me-1"></i>Publish Curated Version
               </button>
-              <button type="submit" form="curation-form" name="action" value="return" class="btn btn-sm btn-outline-secondary">Back to Curation Required</button>
+              <button type="submit" form="curation-form" name="action" value="return" class="btn btn-sm btn-outline-secondary">Back to Uncurated</button>
             </div>
             {% endif %}
           {% endif %}
-          {% if can_act and step.key == 'version_curated' and item.has_live %}
+          {% if can_act and step.key == 'published' and item.has_live %}
           {# Rarely needed and disruptive, so it stays folded away until asked for. #}
           <details class="curation-step-secondary curation-fold mt-2" id="withdraw-curation-fold">
             <summary class="curation-fold-summary">
@@ -99,7 +99,7 @@
             </div>
           </details>
           {% endif %}
-          {% if can_act and step.key == 'version_curated' and item.status == 'curation_required' %}
+          {% if can_act and step.key == 'published' and item.status == 'uncurated' %}
           <button type="button" class="btn btn-sm btn-outline-secondary mt-2" disabled title="Requires In Curation">Publish Curated Version</button>
           <div class="small text-muted mt-1">Available after curation starts.</div>
           {% endif %}
@@ -134,7 +134,7 @@
           {% if item.has_pending %}
           <li>The pending version under review stays as it is.</li>
           {% else %}
-          <li>The item goes back to <strong>Curation Required</strong>. A curator starts curation again before it can be edited.</li>
+          <li>The item goes back to <strong>Uncurated</strong>. A curator starts curation again before it can be edited.</li>
           {% endif %}
         </ul>
       </div>

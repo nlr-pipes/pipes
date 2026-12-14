@@ -153,7 +153,7 @@ class AddAndSubmitTests(LogoViewBase):
 
 class PullInTests(LogoViewBase):
     def test_pull_in_downloads_new_master_url(self):
-        item = make_catalog_item(self.catalog, self.master, status=S.VERSION_CURATED)
+        item = make_catalog_item(self.catalog, self.master, status=S.PUBLISHED)
         version = self.master.current_version
         version.metadata = logo_metadata(url=NEW_URL)
         version.save()
@@ -228,7 +228,7 @@ class SaveTests(LogoViewBase):
         self.assertIn(('success', 'Your changes were saved.'), msgs)
         self.assertIn(('warning', 'Logo could not be loaded: boom'), msgs)
 
-    def test_save_on_curation_required_item_does_not_download(self):
+    def test_save_on_uncurated_item_does_not_download(self):
         item = make_catalog_item(self.catalog, self.master)
         with patch(HTTP_GET, return_value=png_bytes()) as get:
             resp = self.post_on_commit(item, 'save', **self.form(item, logo_url=NEW_URL))
@@ -242,7 +242,7 @@ class SaveTests(LogoViewBase):
             resp = self.post_on_commit(item, 'curate', **self.form(item, logo_url=NEW_URL))
         self.assertEqual(resp.status_code, 302)
         item = self.reload(item)
-        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertEqual(item.status, S.PUBLISHED)
         self.assertEqual(item.live_metadata['logo_url'], NEW_URL)
         self.assertTrue(item.logo)
         self.assertTrue(self.exists(item.logo.name))
@@ -262,7 +262,7 @@ class ItemLogoViewTests(LogoViewBase):
     def required(self):
         return make_catalog_item(self.catalog, self.master)
 
-    def test_upload_file_at_curation_required_stores_logo_without_touching_status_or_metadata(self):
+    def test_upload_file_at_uncurated_stores_logo_without_touching_status_or_metadata(self):
         item = self.required()
         before = (item.status, item.pending_metadata, item.pending_fingerprint)
         resp = self.post_logo(item, file_bytes=png_bytes())
@@ -352,7 +352,7 @@ class ItemLogoViewTests(LogoViewBase):
         self.post_logo(item, file_bytes=png_bytes())
         self.curate(self.reload(item))
         item = self.reload(item)
-        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertEqual(item.status, S.PUBLISHED)
         self.assertTrue(item.logo)
         self.assertTrue(self.exists(item.logo.name))
 
@@ -446,7 +446,7 @@ class RowLockTests(LogoViewMixin, TransactionTestCase):
             item = self.reload(item)
             resp = self.action(item, 'reload_logo')
             self.assertEqual(resp.status_code, 302)
-            item.status = S.VERSION_CURATED
+            item.status = S.PUBLISHED
             item.live_metadata, item.live_fingerprint = item.pending_metadata, item.pending_fingerprint
             item.pending_metadata, item.pending_fingerprint = None, ''
             item.save()

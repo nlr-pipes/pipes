@@ -18,7 +18,7 @@
 - Run tests only with `docker compose exec app python manage.py test <paths> --settings pipes.settings.local`. Never use `.venv` or pyenv (CLAUDE.md §7).
 - Data must be preserved. `python manage.py migrate` must run with no errors on a fresh DB and on a copy of the deployed DB (§13).
 - New non-model, non-view modules go in `pipes/catalog/helpers/` (CLAUDE.md §8).
-- Status values, verbatim: `curation_required` / "Curation Required", `in_curation` / "In Curation", `version_curated` / "Version Curated". The master label is "Version Initialized". The public flag label is "Approved Public".
+- Status values, verbatim: `uncurated` / "Uncurated", `in_curation` / "In Curation", `published` / "Published". The master label is "Version Initialized". The public flag label is "Approved Public".
 - Fingerprint: `hashlib.sha256(json.dumps(metadata, sort_keys=True, separators=(',', ':')).encode()).hexdigest()`.
 - History line format: `f"{timezone.localtime(now):%Y-%m-%d %H:%M} · {actor} · {action}"`, plus `f' · "{comment}"'` when a comment is given. `actor` = `user.get_full_name() or user.email`, or `system` in migrations.
 - Role levels: Viewer 1, Contributor 2, Editor 3, Curator 4, Admin 5. Curator checks are exact role+binding (`role__name='Curator'`), never `level >=`, and Admin never implies Curator (ADR 0021). Superuser bypasses every check.
@@ -68,13 +68,13 @@
 **Interfaces:**
 - Produces:
   - `metadata_fingerprint(metadata: dict | None) -> str`. Returns `''` for `None`.
-  - `CatalogItem.Status` (TextChoices: `CURATION_REQUIRED`, `IN_CURATION`, `VERSION_CURATED`).
+  - `CatalogItem.Status` (TextChoices: `UNCURATED`, `IN_CURATION`, `PUBLISHED`).
   - New `CatalogItem` fields, exactly as §1, all nullable/blank in this task:
     - `catalog` FK `Catalog` CASCADE `related_name='catalog_items'` null
     - `group` FK `CatalogGroup` SET_NULL `related_name='catalog_items'` null
     - `live_metadata` / `pending_metadata` JSON null
     - `live_fingerprint` / `pending_fingerprint` / `dismissed_fingerprint` Char(64) blank default `''`
-    - `status` Char(20) choices, default `curation_required`
+    - `status` Char(20) choices, default `uncurated`
     - `archived` Bool default False
     - `archived_by` / `curation_started_by` / `curated_by` FK User SET_NULL null `related_name='+'`, with matching `*_at` DateTime null
   - `entity_version` becomes `null=True` (still PROTECT).
@@ -86,7 +86,7 @@
     - `make_catalog(name, is_public=False, admin=None) -> Catalog`
     - `make_group(catalog, name, order=0) -> CatalogGroup`
     - `bind(user, resource, role_name) -> GroupMembership`. Creates an `AccessGroup`, a `GroupMembership` and a `GroupResourceBinding`.
-    - `make_catalog_item(catalog, entity, status='curation_required', live=None, pending=None, group=None, approved_public=False, archived=False) -> CatalogItem`. Fills the fingerprints from `live`/`pending`, and when both are `None`, sets pending from the master per status.
+    - `make_catalog_item(catalog, entity, status='uncurated', live=None, pending=None, group=None, approved_public=False, archived=False) -> CatalogItem`. Fills the fingerprints from `live`/`pending`, and when both are `None`, sets pending from the master per status.
 
 - [ ] **Step 1: Write the failing tests** in `test_fingerprint.py`:
   - `test_fingerprint_is_key_order_independent`: `metadata_fingerprint({'a': 1, 'b': 2}) == metadata_fingerprint({'b': 2, 'a': 1})`
@@ -109,35 +109,35 @@
 - Consumes: Task 1 fields, `metadata_fingerprint`.
 - Produces (every function runs in `transaction.atomic()`, re-reads the row with `select_for_update()`, appends one history line, saves, and returns the item):
   - `class TransitionError(Exception)`, with `.message` holding user-facing text.
-  - `add_to_catalog(catalog, entity, user) -> CatalogItem`: pending = master copy, status `curation_required`, line `Added to catalog`. Raises `TransitionError` if the row exists or `entity.is_active` is False.
-  - `start_curation(item, user, comment='', expected_status=None)`: `curation_required → in_curation`, stamps `curation_started_*`, line `Curation Required → In Curation`.
-  - `return_to_required(item, user, comment='', expected_status=None)`: `in_curation → curation_required`.
-  - `curate(item, user, comment='', agree_publication_disclaimer=False, expected_status=None)`: `in_curation → version_curated`. Pending replaces live, pending is cleared, stamps `curated_*`. If `approved_public` and not `agree_publication_disclaimer`, clears public (with its own line `Approved Public cleared (new version released internally)`).
+  - `add_to_catalog(catalog, entity, user) -> CatalogItem`: pending = master copy, status `uncurated`, line `Added to catalog`. Raises `TransitionError` if the row exists or `entity.is_active` is False.
+  - `start_curation(item, user, comment='', expected_status=None)`: `uncurated → in_curation`, stamps `curation_started_*`, line `Uncurated → In Curation`.
+  - `return_to_required(item, user, comment='', expected_status=None)`: `in_curation → uncurated`.
+  - `curate(item, user, comment='', agree_publication_disclaimer=False, expected_status=None)`: `in_curation → published`. Pending replaces live, pending is cleared, stamps `curated_*`. If `approved_public` and not `agree_publication_disclaimer`, clears public (with its own line `Approved Public cleared (new version released internally)`).
   - `withdraw_curation(item, user, comment='', expected_status=None)`: requires `has_live`. Clears public. No pending → live moves to pending and status becomes `in_curation`. With pending → live is dropped and status is unchanged.
-  - `set_approved_public(item, user, agree_publication_disclaimer: bool)`: requires `status == 'version_curated'` and the agreement. Stamps `published_*`.
+  - `set_approved_public(item, user, agree_publication_disclaimer: bool)`: requires `status == 'published'` and the agreement. Stamps `published_*`.
   - `clear_approved_public(item, user, comment='')`.
   - `update_pending_metadata(item, metadata: dict, user)`: requires `has_pending`. Doesn't touch the fingerprint (the fingerprint describes the master source), and adds no history line.
   - `master_changed(item) -> bool`: True iff `item.entity.is_active` and the master fingerprint differs from (pending fp if pending else live fp) and from `dismissed_fingerprint`.
-  - `pull_in(item, user)`: requires an active master. Pending = fresh master copy, status `curation_required`, clears `dismissed_fingerprint`. Line: `Pulled in master update` + ` (replaced pending)` when it replaced one.
-  - `discard_pending(item, user, comment)`: requires `has_live` and a non-empty comment. `dismissed_fingerprint = pending_fingerprint`, pending cleared, status `version_curated`.
+  - `pull_in(item, user)`: requires an active master. Pending = fresh master copy, status `uncurated`, clears `dismissed_fingerprint`. Line: `Pulled in master update` + ` (replaced pending)` when it replaced one.
+  - `discard_pending(item, user, comment)`: requires `has_live` and a non-empty comment. `dismissed_fingerprint = pending_fingerprint`, pending cleared, status `published`.
   - `archive(item, user)` and `restore(item, user)`.
   - `append_history(item, user_or_none, action: str, comment: str = '') -> None`. Doesn't save.
   - `expected_status`: when given and the re-read status differs, raises `TransitionError("This item changed since you opened it. Reload and try again.")`.
-  - Illegal moves raise `TransitionError` naming the requirement. For example, `curate` from `curation_required` gives "Move it to In Curation first."
+  - Illegal moves raise `TransitionError` naming the requirement. For example, `curate` from `uncurated` gives "Move it to In Curation first."
 
 - [ ] **Step 1: Write the failing tests** in `test_lifecycle.py`. Each test asserts the resulting `status`, `live_metadata`, `pending_metadata` and fingerprints, and that `note.splitlines()[-1]` contains the action text:
   - `test_add_to_catalog_copies_master_into_pending`
   - `test_add_to_catalog_twice_raises`
   - `test_add_retired_master_raises`
   - `test_start_then_curate_releases_pending_as_live`
-  - `test_curate_from_curation_required_raises_skip_error`
+  - `test_curate_from_uncurated_raises_skip_error`
   - `test_return_to_required_from_in_curation`
   - `test_curate_public_item_without_agreement_clears_public`
   - `test_curate_public_item_with_agreement_keeps_public`
   - `test_withdraw_without_pending_moves_live_to_pending_in_curation`
   - `test_withdraw_with_pending_drops_live_keeps_pending_status`
   - `test_withdraw_clears_approved_public`
-  - `test_set_public_requires_version_curated_and_agreement`
+  - `test_set_public_requires_published_and_agreement`
   - `test_master_changed_false_after_copy_true_after_master_edit`
   - `test_master_changed_false_for_retired_master`
   - `test_pull_in_replaces_pending_and_resets_status`
@@ -146,7 +146,7 @@
   - `test_discard_pending_hides_notice_until_master_changes_again`: after discard `master_changed` is False, and after another master edit it's True.
   - `test_archive_restore_round_trip_preserves_status_and_public`
   - `test_transition_rejects_stale_expected_status`
-  - `test_invariant_holds_after_every_transition`: a helper asserts `(pending_metadata is None) == (status == 'version_curated')` and `status != 'version_curated' or live_metadata is not None` after each call.
+  - `test_invariant_holds_after_every_transition`: a helper asserts `(pending_metadata is None) == (status == 'published')` and `status != 'published' or live_metadata is not None` after each call.
   - `test_history_is_append_only_and_formatted`: a regex on the Global Constraints format.
 - [ ] **Step 2: Run them and confirm they fail.** Run `... test pipes.catalog.tests.test_lifecycle ...`. Expected: ImportError.
 - [ ] **Step 3: Implement `lifecycle.py`** per the Interfaces block.
@@ -252,11 +252,11 @@ The rules below apply to every Phase B task. Read only new fields (`catalog`, `g
 
 **Interfaces:**
 - Produces:
-  - Filter `status_label(value: str) -> str` (from `CatalogItem.Status`), and filter `status_badge_class(value) -> str` returning `k-status-required` / `k-status-in-curation` / `k-status-curated`. The colors come from the existing ADR 0012 badge palette: grey `#626D72`, blue `#0079C2`, green `#7DA544`.
+  - Filter `status_label(value: str) -> str` (from `CatalogItem.Status`), and filter `status_badge_class(value) -> str` returning `k-status-uncurated` / `k-status-in-curation` / `k-status-published`. The colors come from the existing ADR 0012 badge palette: grey `#626D72`, blue `#0079C2`, green `#7DA544`.
   - Filter `history_lines(note: str) -> list[str]`: non-empty lines, newest first.
-  - `stepper_steps(item) -> list[dict]` in `pipes/catalog/helpers/lifecycle.py`. Five dicts with keys `key`, `label`, `state` (`done` / `current` / `todo` / `optional`), `actor`, `at`, in the order Version Initialized (actor = entity `created_by`), Curation Required (`created_by` / `created_at`), In Curation, Version Curated, Approved Public.
+  - `stepper_steps(item) -> list[dict]` in `pipes/catalog/helpers/lifecycle.py`. Five dicts with keys `key`, `label`, `state` (`done` / `current` / `todo` / `optional`), `actor`, `at`, in the order Version Initialized (actor = entity `created_by`), Uncurated (`created_by` / `created_at`), In Curation, Published, Approved Public.
   - `whats_next(item, user) -> dict | None` in `lifecycle.py`, with keys `role` (`curator` / `admin` / `owner`), `message`, `requirements: list[str]`, `waiting_on: list[str]`. Returns `None` for a plain viewer. The copy follows §9 verbatim.
-  - `blocked_actions(item, user) -> list[dict]` in `lifecycle.py`: each `{action, label, reason}` for an action the user's role could take but the current state blocks. For example: `{'action': 'approve_public', 'label': 'Approve Public', 'reason': 'Requires Version Curated'}`.
+  - `blocked_actions(item, user) -> list[dict]` in `lifecycle.py`: each `{action, label, reason}` for an action the user's role could take but the current state blocks. For example: `{'action': 'approve_public', 'label': 'Approve Public', 'reason': 'Requires Published'}`.
 
 - [ ] **Step 1: Write the failing tests:**
   - `test_stepper_marks_current_step_and_actors`
@@ -296,7 +296,7 @@ The rules below apply to every Phase B task. Read only new fields (`catalog`, `g
 - [ ] **Step 1: Write the failing tests:**
   - `test_anonymous_can_view_public_live_item_and_sees_no_pending`
   - `test_anonymous_404_for_live_but_not_public`
-  - `test_bound_viewer_sees_status_only_page_without_metadata`: the response contains "Curation Required" and doesn't contain a pending field value.
+  - `test_bound_viewer_sees_status_only_page_without_metadata`: the response contains "Uncurated" and doesn't contain a pending field value.
   - `test_unbound_logged_in_404_for_status_only_item`
   - `test_curator_sees_pending_form_and_master_changed_notice_with_diff`
   - `test_admin_non_curator_sees_pending_readonly_and_waiting_on_message`
@@ -410,7 +410,7 @@ The rules below apply to every Phase B task. Read only new fields (`catalog`, `g
 - The modal partial takes `item` and renders the §5 dialog: what's at stake (`curated_by/at`, `published_by/at`), Archive as the default, a typed-name confirmation, and the "Withdraw public approval" pointer linking to the item page.
 
 - [ ] **Step 1: Write the failing tests:**
-  - `test_admin_adds_visible_master_creates_curation_required_item`
+  - `test_admin_adds_visible_master_creates_uncurated_item`
   - `test_non_admin_add_forbidden`
   - `test_curator_add_forbidden`
   - `test_add_entity_admin_cannot_see_is_404_and_writes_nothing`
@@ -438,7 +438,7 @@ The rules below apply to every Phase B task. Read only new fields (`catalog`, `g
 - Consumes: Task 3 (`status_visible_items`, `archived_items`, `can_see_pending`, `is_catalog_admin`, the curate scope functions), Task 2 `master_changed`, Task 9 routes, and Task 5 tags.
 - Produces:
   - `CatalogDetailView` builds its sections from `CatalogItem.objects.filter(catalog=catalog)` by `group_id`, keeping today's three visibility tiers. A plain viewer gets `live_items` plus status-only rows per §8. Context gains:
-    - `overview = {'curation_required': n, 'in_curation': n, 'version_curated': n, 'approved_public': n, 'archived': n, 'master_changed': n}`, counted over what the viewer can see.
+    - `overview = {'uncurated': n, 'in_curation': n, 'published': n, 'approved_public': n, 'archived': n, 'master_changed': n}`, counted over what the viewer can see.
     - `archived` (list, from `archived_items`)
     - `add_picker_masters` (Admins only): `visible_masters` where `user_can_see_master` and active, minus entities already in this catalog
     - `status_filter`: `?stage=` ∈ the overview keys
@@ -545,7 +545,7 @@ The rules below apply to every Phase B task. Read only new fields (`catalog`, `g
 - Produces:
   - `search_catalog(user, query='', kind='catalog_model', family='default')` iterates `live_items(user, kind)` filtered by `entity__family`, matches `query` against `live_metadata`, and includes `catalog.name` in each result line. The URL is built with `reverse('mycatalog_model_detail' | 'mycatalog_dataset_detail', kwargs={'pk': item.pk})`.
   - `notify.NotifyItem.curation_item` becomes `NotifyItem.item: CatalogItem`, with a new `reason: str` ∈ `'pending' | 'master_changed'`.
-  - `_qualifying_items(catalog) -> list[tuple[CatalogItem, str]]` covers non-archived items in this catalog with `has_pending`, or with `master_changed(item)`. "Version Curated without public" is excluded.
+  - `_qualifying_items(catalog) -> list[tuple[CatalogItem, str]]` covers non-archived items in this catalog with `has_pending`, or with `master_changed(item)`. "Published without public" is excluded.
   - `resolve_curator_notifications(catalog, *, scope=None)` drops the `require_public_approval` parameter. Scope matching uses `item.group_id` / `group IS NULL`.
   - `send_notification_email(request, catalog, notification)` drops its `require_public_approval` argument. The email body flags `master_changed` items as "Update available to pull in."
 

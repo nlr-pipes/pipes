@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Created:** 2026-08-07
-**Updated:** 2026-08-17, 2026-10-30, 2026-11-22, 2026-12-03
+**Updated:** 2026-08-17, 2026-10-30, 2026-11-22, 2026-12-03, 2026-12-14
 
 ---
 
@@ -40,7 +40,7 @@ Six read-only endpoints under `/api/` (groups endpoint disabled pending a use ca
 | Parameter | Values | Description |
 |-----------|--------|-------------|
 | `kind` | `catalog_model`, `catalog_dataset` | Filter by entity kind |
-| `status` | `curation_required`, `in_curation`, `version_curated` | Filter by the copy's status; any other value returns 400 `invalid_status` |
+| `status` | `uncurated`, `in_curation`, `published` | Filter by the copy's status; any other value returns 400 `invalid_status` |
 | `family` | family slug | Filter by entity family |
 | `full` | `true` | Include full item: `note`, `group`, and `metadata` (the live copy) |
 | `q` | search string | Case-insensitive search across the live metadata only; pending content is never searched |
@@ -68,7 +68,7 @@ Each item is one per-catalog `CatalogItem` copy (ADR 0029). The same entity in t
   "family": "default",
   "name": "NEMS Model",
   "description": "National Energy Modeling System",
-  "status": "version_curated",
+  "status": "published",
   "approved_public": false,
   "has_pending_update": true,
   "created_at": "2026-01-15T10:30:00Z",

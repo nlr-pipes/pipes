@@ -1,7 +1,7 @@
 # ADR 0039 — Catalog Master Self-Submission with Public Pre-Approval
 
 **Date:** 2026-12-01
-**Updated:** 2026-12-01, 2026-12-02, 2026-12-09, 2026-12-10
+**Updated:** 2026-12-01, 2026-12-02, 2026-12-09, 2026-12-10, 2026-12-14
 **Status:** Accepted
 
 ---
@@ -15,13 +15,13 @@ add it — the owner's own Editor+ access to the master (ADR 0029 §4, §7) carr
 catalog side of that decision.
 
 Separately, a Curator's only way to make a curated item public is `approve_public`
-(ADR 0023), which requires `status='version_curated'` and a fresh, POST-only Publication
+(ADR 0023), which requires `status='published'` and a fresh, POST-only Publication
 Disclaimers agreement (ADR 0023 §2–§3) — the checkbox is never persisted, and must be ticked
 again by whoever approves, even re-curating an already-public item.
 
 This ADR adds a second, distinct entry point to putting a master into a catalog — self-service by
 the master's own owner — and an optional public pre-approval that an owner can attach to that
-submission, so a record that reaches Version Curated unchanged can go public without asking the
+submission, so a record that reaches Published unchanged can go public without asking the
 curator to re-agree to something the owner already disclaimed.
 
 ---
@@ -52,7 +52,7 @@ Its permission model is independent of catalog-Admin status, and distinct from
   For a public one it also requires `agree_publication_disclaimer=1` in the same POST (ADR 0023 §3).
 
 Both views call the same `lifecycle.add_to_catalog(catalog, entity, user, ...)` (ADR 0029 §3) and
-produce the same outcome, a `CatalogItem` at Curation Required. `CatalogItemAddView` is unchanged:
+produce the same outcome, a `CatalogItem` at Uncurated. `CatalogItemAddView` is unchanged:
 catalog Admins still add any master they can see from the catalog's own Manage page, with no
 pre-approval option. The two views give two independent routes to the same lifecycle call, gated
 by two independent permissions — an owner's Editor+ role on their own master, or an Admin role on
@@ -100,13 +100,13 @@ outcomes:
    true): a new judgment call on content nobody pre-approved, so the person making it answers for
    it. `approved_public = True`, `published_by = user` (the acting curator). History: "Approved
    Public set (changes confirmed publishable)".
-3. **Changed, not both confirmed**: curation proceeds to Version Curated as normal; nothing is
+3. **Changed, not both confirmed**: curation proceeds to Published as normal; nothing is
    published. History: "Pre-approval not applied: record changed during curation".
 
 All three clear `pre_approved_public`, `pre_approved_fingerprint`, `pre_approved_by` and
 `pre_approved_at`, so the item carries no pre-approval state past its first curation — the
 permanent record from then on is the history line and, in the first two outcomes,
-`published_by`/`published_at`. The status move to Version Curated happens in every case
+`published_by`/`published_at`. The status move to Published happens in every case
 regardless of this branch's outcome, exactly like the existing already-`approved_public`
 re-curation branch: a pre-approval can delay going public, but never blocks curation itself. A
 curator pulling in a changed master before ever curating a pre-approved item (`lifecycle.pull_in`)
@@ -132,8 +132,8 @@ published on an agreement that doesn't match its content byte-for-byte: the fing
 in outcome 1 above is the only thing that makes the persisted agreement meaningful, and any edit to
 the pending copy (by a curator, or a pull-in of a changed master) invalidates it before a human
 ever revisits the question. ADR 0023 §2's invariant, `approved_public=True ⇒
-status='version_curated'`, keeps holding unchanged: `pre_approved_public` only ever resolves inside
-`curate()`, at the exact moment `status` moves to `version_curated`.
+status='published'`, keeps holding unchanged: `pre_approved_public` only ever resolves inside
+`curate()`, at the exact moment `status` moves to `published`.
 
 ### 5. Master page UI
 
@@ -203,7 +203,7 @@ catalog or the item gets a live copy.
   role on, even Viewer). Self-submission needs only Editor+ on the
   master's own `Entity` (ADR 0029 §4) — no Admin role on the target catalog (ADR 0029 §7) — so an
   owner never has to ask a catalog Admin to add it.
-- **The risk is bounded on both sides.** A self-submitted item starts at Curation Required, the
+- **The risk is bounded on both sides.** A self-submitted item starts at Uncurated, the
   same state `CatalogItemAddView` produces, and is visible to RBAC-bound viewers of that catalog
   only as status-only (ADR 0029 §8) until a Curator reviews it — the submitter gains no new
   visibility into the catalog by submitting, and no catalog gains content before a Curator sees it.
@@ -212,7 +212,7 @@ catalog or the item gets a live copy.
   own fresh one (ADR 0023 §3).
 - **Pre-approval visibility is scoped to the item's own curation page**, for this iteration — it
   surfaces nothing on the Manage page's card grid or curation overview, so a curator sees it only
-  once they open the item. A queue-level badge (so a curator triaging several Curation Required
+  once they open the item. A queue-level badge (so a curator triaging several Uncurated
   items can see which will auto-publish before opening them) is a small additive change, deferred
   until it proves necessary.
 - **No new email-sending code, but the existing trigger fires automatically on auto-publish.**

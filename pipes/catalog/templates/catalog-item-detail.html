@@ -173,7 +173,7 @@
       <input type="hidden" name="expected_status" value="{{ item.status }}">
       <input type="hidden" name="pending_fingerprint" value="{{ item.pending_fingerprint }}">
       <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#pull-in-modal">Pull in master</button>
-      {% if item.has_pending %}<span class="text-muted ms-2">Replaces the pending version and sets it to Curation Required.</span>{% endif %}
+      {% if item.has_pending %}<span class="text-muted ms-2">Replaces the pending version and sets it to Uncurated.</span>{% endif %}
     </form>
     {% endif %}
   </div>
@@ -195,7 +195,7 @@
             {% else %}
             <li>The master becomes this catalog's pending version.</li>
             {% endif %}
-            <li>The item goes to <strong>Curation Required</strong>. A curator starts curation again before it can be edited.</li>
+            <li>The item goes to <strong>Uncurated</strong>. A curator starts curation again before it can be edited.</li>
             {% if item.has_live %}<li>The curated version stays visible to viewers until a new version is curated.</li>{% endif %}
           </ul>
         </div>

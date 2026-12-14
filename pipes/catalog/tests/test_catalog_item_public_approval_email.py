@@ -24,7 +24,7 @@ class SendPublicApprovalEmailRecipientsTest(TestCase):
         self.group_a = make_group(self.catalog, 'A')
         self.group_b = make_group(self.catalog, 'B')
         self.item = make_catalog_item(
-            self.catalog, make_master('pub_item'), status=S.VERSION_CURATED,
+            self.catalog, make_master('pub_item'), status=S.PUBLISHED,
             group=self.group_a, approved_public=True)
         self.curator = make_user('actor')
         self.catalog_wide_curator = make_user('wide')
@@ -82,7 +82,7 @@ class SendPublicApprovalEmailEdgeCasesTest(TestCase):
         make_roles()
         self.catalog = make_catalog('Cat2')
         self.item = make_catalog_item(
-            self.catalog, make_master('i2'), status=S.VERSION_CURATED, approved_public=True)
+            self.catalog, make_master('i2'), status=S.PUBLISHED, approved_public=True)
 
     def test_blank_acting_user_email_skips_send(self):
         user = make_user('noemail')

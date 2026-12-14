@@ -1,7 +1,7 @@
 # ADR 0024 — Catalog Curator Email Notification
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-09, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24
+**Updated:** 2026-11-02, 2026-11-09, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24, 2026-12-14
 **Status:** Accepted
 
 ---
@@ -64,7 +64,7 @@ implicitly notifies a catalog-wide curator either.
 A non-archived per-catalog `CatalogItem` qualifies when it has a pending copy (status Curation
 Required or In Curation; reason `pending`), or when it has no pending copy but the master changed
 since the copy was made (`lifecycle.master_changed`; reason `master_changed`, ADR 0029 §3). A
-Version Curated item with neither does not qualify, whether or not it is Approved Public. There
+Published item with neither does not qualify, whether or not it is Approved Public. There
 is no automatic email.
 
 ### 3. Preview before send; recipient emails listed, distinct-item count shown

@@ -21,7 +21,7 @@ class BrowseBase(TestCase):
         CatalogUngroupedScope.objects.create(catalog=self.catalog)
         self.url = reverse('catalog_browse', args=[self.catalog.pk])
 
-    def add(self, name, kind='catalog_model', status='version_curated', group=None,
+    def add(self, name, kind='catalog_model', status='published', group=None,
             catalog=None, **kw):
         entity = make_master(name, kind=kind)
         return make_catalog_item(catalog or self.catalog, entity, status, group=group, **kw)
@@ -105,7 +105,7 @@ class CatalogBrowseStatusAndSearchTests(BrowseBase):
     def test_list_view_has_status_and_public_columns(self):
         """List view: status and public approval sit in their own columns, after Type and
         before Description, never inside the Name cell."""
-        self.add('PublicOne', status='version_curated', live=meta('PublicOne'), approved_public=True)
+        self.add('PublicOne', status='published', live=meta('PublicOne'), approved_public=True)
         bind(self.other, self.catalog, 'Viewer')
         self.client.force_login(self.other)
         html = self.client.get(self.url, {'view': 'list'}).content.decode()
@@ -120,7 +120,7 @@ class CatalogBrowseStatusAndSearchTests(BrowseBase):
 
     def test_browse_status_only_row_has_no_metadata(self):
         secret = meta('PendingOnlyName', description='PENDINGBODYTEXT')
-        item = self.add('PendingOnly', status='curation_required', pending=secret)
+        item = self.add('PendingOnly', status='uncurated', pending=secret)
         bind(self.other, self.catalog, 'Viewer')
         self.client.force_login(self.other)
         resp = self.client.get(self.url)
@@ -128,7 +128,7 @@ class CatalogBrowseStatusAndSearchTests(BrowseBase):
         self.assertEqual(ungrouped, [item])
         self.assertTrue(ungrouped[0].is_status_only)
         self.assertEqual(ungrouped[0].meta, {})
-        self.assertContains(resp, 'Curation Required')
+        self.assertContains(resp, 'Uncurated')
         self.assertNotContains(resp, 'Status only')
         self.assertContains(resp, 'k-status-private')
         self.assertContains(resp, '</i>Private</span>')
@@ -139,7 +139,7 @@ class CatalogBrowseStatusAndSearchTests(BrowseBase):
     def test_status_only_row_hidden_from_viewer_of_public_catalog_without_binding(self):
         self.catalog.is_public = True
         self.catalog.save()
-        self.add('PendingOnly', status='curation_required', pending=meta('PendingOnly'))
+        self.add('PendingOnly', status='uncurated', pending=meta('PendingOnly'))
         self.client.force_login(self.other)
         _, ungrouped = self.sections(self.client.get(self.url))
         self.assertEqual(ungrouped, [])
@@ -155,7 +155,7 @@ class CatalogBrowseStatusAndSearchTests(BrowseBase):
         resp = self.client.get(self.url)
         _, ungrouped = self.sections(resp)
         self.assertEqual(ungrouped, [shown])
-        self.assertNotContains(resp, 'Version Curated')  # no status chips for anonymous
+        self.assertNotContains(resp, 'Published')  # no status chips for anonymous
 
     def test_browse_search_ignores_pending(self):
         self.add('Item', status='in_curation', live=meta('Item'),
@@ -167,7 +167,7 @@ class CatalogBrowseStatusAndSearchTests(BrowseBase):
         self.assertEqual(len(self.sections(self.client.get(self.url + '?q=desc'))[1]), 1)
 
     def test_search_on_status_only_row_matches_name_only(self):
-        self.add('Hidden Name', status='curation_required',
+        self.add('Hidden Name', status='uncurated',
                  pending=meta('x', description='SECRETPENDINGWORD'))
         self.client.force_login(self.owner)
         self.assertEqual(len(self.sections(self.client.get(self.url + '?q=hidden'))[1]), 1)
@@ -186,17 +186,17 @@ class CatalogBrowseStatusAndSearchTests(BrowseBase):
 
     def test_status_filter_uses_the_displayed_status(self):
         self.add('Live', live=meta('Live'))
-        self.add('Waiting', status='curation_required', pending=meta('Waiting'))
+        self.add('Waiting', status='uncurated', pending=meta('Waiting'))
         self.add('Working', status='in_curation', pending=meta('Working'))
-        # An update under review on a live copy still displays as Version Curated.
+        # An update under review on a live copy still displays as Published.
         self.add('Updating', status='in_curation', live=meta('Updating'), pending=meta('Updating'))
         self.client.force_login(self.owner)
         resp = self.client.get(self.url)
         self.assertEqual([o['value'] for o in resp.context['status_options']],
-                         ['curation_required', 'in_curation', 'version_curated'])
-        resp = self.client.get(self.url + '?status=version_curated')
+                         ['uncurated', 'in_curation', 'published'])
+        resp = self.client.get(self.url + '?status=published')
         self.assertEqual(sorted(i.display_name for i in self.sections(resp)[1]), ['Live', 'Updating'])
-        resp = self.client.get(self.url + '?status=curation_required&status=in_curation')
+        resp = self.client.get(self.url + '?status=uncurated&status=in_curation')
         self.assertEqual(sorted(i.display_name for i in self.sections(resp)[1]), ['Waiting', 'Working'])
         self.assertEqual(resp.context['active_filter_count'], 2)
 
@@ -235,8 +235,8 @@ class CatalogBrowseStatusAndSearchTests(BrowseBase):
 
     def test_group_scoped_curator_sees_other_groups_pending_as_status_only(self):
         other_group = make_group(self.catalog, 'Group2', order=2)
-        own = self.add('Own', status='curation_required', group=self.group, pending=meta('Own'))
-        other = self.add('Other', status='curation_required', group=other_group,
+        own = self.add('Own', status='uncurated', group=self.group, pending=meta('Own'))
+        other = self.add('Other', status='uncurated', group=other_group,
                          pending=meta('Other', description='OTHERPENDING'))
         bind(self.other, self.group, 'Curator')
         self.client.force_login(self.other)
@@ -253,7 +253,7 @@ class CatalogBrowsePendingDescriptionTests(BrowseBase):
     pending content (the item's Curators, catalog Admins, superusers)."""
 
     def test_catalog_admin_sees_pending_description_in_grid_and_list(self):
-        self.add('Pending', status='curation_required',
+        self.add('Pending', status='uncurated',
                  pending=meta('Pending', description='PENDINGDESC'))
         self.client.force_login(self.owner)
         self.assertContains(self.client.get(self.url), 'PENDINGDESC')
@@ -268,11 +268,11 @@ class CatalogBrowsePendingDescriptionTests(BrowseBase):
 
     def test_group_curator_sees_own_group_pending_description_only(self):
         other_group = make_group(self.catalog, 'Group2', order=2)
-        self.add('Own', status='curation_required', group=self.group,
+        self.add('Own', status='uncurated', group=self.group,
                  pending=meta('Own', description='OWNPENDING'))
-        self.add('Other', status='curation_required', group=other_group,
+        self.add('Other', status='uncurated', group=other_group,
                  pending=meta('Other', description='OTHERPENDING'))
-        self.add('Loose', status='curation_required', pending=meta('Loose', description='LOOSEPENDING'))
+        self.add('Loose', status='uncurated', pending=meta('Loose', description='LOOSEPENDING'))
         bind(self.other, self.group, 'Curator')
         self.client.force_login(self.other)
         resp = self.client.get(self.url)
@@ -281,9 +281,9 @@ class CatalogBrowsePendingDescriptionTests(BrowseBase):
         self.assertNotContains(resp, 'LOOSEPENDING')
 
     def test_ungrouped_curator_sees_ungrouped_pending_description_only(self):
-        self.add('Grouped', status='curation_required', group=self.group,
+        self.add('Grouped', status='uncurated', group=self.group,
                  pending=meta('Grouped', description='GROUPEDPENDING'))
-        self.add('Loose', status='curation_required', pending=meta('Loose', description='LOOSEPENDING'))
+        self.add('Loose', status='uncurated', pending=meta('Loose', description='LOOSEPENDING'))
         bind(self.other, self.catalog.ungrouped_scope, 'Curator')
         self.client.force_login(self.other)
         resp = self.client.get(self.url)

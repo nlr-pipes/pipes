@@ -39,7 +39,7 @@
         <p class="mb-2">Discard the pending version of <strong>{{ display_name }}</strong> in <strong>{{ catalog.name }}</strong>?</p>
         <ul class="mb-0 ps-3">
           <li class="text-danger">The pending version and any curator edits to it are lost.</li>
-          <li>The curated version stays as it is, and the item returns to <strong>Version Curated</strong>.</li>
+          <li>The curated version stays as it is, and the item returns to <strong>Published</strong>.</li>
           <li>Your note is saved to the item's history.</li>
         </ul>
       </div>
@@ -53,7 +53,7 @@
   </div>
 </div>
 {% endif %}
-{% if item.status == 'version_curated' and not item.approved_public %}
+{% if item.status == 'published' and not item.approved_public %}
 <div class="modal fade" id="approve-public-modal" tabindex="-1" aria-labelledby="approve-public-modal-title" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">

@@ -48,8 +48,8 @@ class CatalogModelListViewTest(TestCase):
 
     def test_logged_in_list_shows_one_row_per_master_with_chips(self):
         e = self.master('Alpha')
-        make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'), approved_public=True)
-        make_catalog_item(self.Q, e, 'curation_required', pending=meta('Alpha'))
+        make_catalog_item(self.P, e, 'published', live=meta('Alpha'), approved_public=True)
+        make_catalog_item(self.Q, e, 'uncurated', pending=meta('Alpha'))
         self.client.force_login(self.admin)
         response = self.client.get(self.url)
         entries = response.context['entries']
@@ -58,31 +58,31 @@ class CatalogModelListViewTest(TestCase):
         self.assertEqual([c['catalog_name'] for c in chips], ['Pub', 'Zq Hidden Cat'])
         self.assertEqual(
             {c['catalog_name']: c['status_label'] for c in chips},
-            {'Zq Hidden Cat': 'Curation Required', 'Pub': 'Version Curated'})
+            {'Zq Hidden Cat': 'Uncurated', 'Pub': 'Published'})
         self.assertTrue(entries[0].approved_public)
-        self.assertContains(response, 'Curation Required')
+        self.assertContains(response, 'Uncurated')
         self.assertContains(response, '<span class="badge-pill badge-public">Public</span>')
         self.assertNotContains(response, 'Approved public')
 
     def test_entity_bound_owner_sees_master_metadata_and_master_link(self):
         e = self.master('Alpha')
-        make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'))
+        make_catalog_item(self.P, e, 'published', live=meta('Alpha'))
         self.client.force_login(self.owner)
         entry = self.client.get(self.url).context['entries'][0]
         self.assertEqual(entry.link_url, reverse('mycatalog_model_master', args=[e.pk]))
 
     def test_row_links_to_copy_when_not_entity_bound_and_single_chip(self):
         e = self.master('Alpha')
-        item = make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'))
+        item = make_catalog_item(self.P, e, 'published', live=meta('Alpha'))
         self.client.force_login(self.stranger)
         entry = self.client.get(self.url).context['entries'][0]
         self.assertEqual(entry.link_url, reverse('mycatalog_model_detail', args=[item.pk]))
 
     def test_row_links_to_master_when_not_bound_and_several_chips(self):
         e = self.master('Alpha')
-        make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'))
+        make_catalog_item(self.P, e, 'published', live=meta('Alpha'))
         other = make_catalog('Pub2', is_public=True)
-        make_catalog_item(other, e, 'version_curated', live=meta('Alpha'))
+        make_catalog_item(other, e, 'published', live=meta('Alpha'))
         self.client.force_login(self.stranger)
         entry = self.client.get(self.url).context['entries'][0]
         self.assertEqual(len(entry.chips), 2)
@@ -90,13 +90,13 @@ class CatalogModelListViewTest(TestCase):
 
     def test_unbound_row_shows_live_metadata_not_master(self):
         e = self.master('Alpha')
-        make_catalog_item(self.P, e, 'version_curated', live=meta('LiveAlpha'))
+        make_catalog_item(self.P, e, 'published', live=meta('LiveAlpha'))
         self.client.force_login(self.stranger)
         self.assertEqual(self.names(self.client.get(self.url)), ['LiveAlpha'])
 
     def test_anonymous_is_redirected_to_login(self):
         e = self.master('Alpha')
-        make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'), approved_public=True)
+        make_catalog_item(self.P, e, 'published', live=meta('Alpha'), approved_public=True)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 302)
         self.assertIn('login', response['Location'])
@@ -114,15 +114,15 @@ class CatalogModelListViewTest(TestCase):
 
     def test_search_matches_live_metadata_for_unbound_viewer(self):
         e = self.master('Alpha')
-        make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha', description='findme'))
+        make_catalog_item(self.P, e, 'published', live=meta('Alpha', description='findme'))
         self.client.force_login(self.stranger)
         self.assertEqual(len(self.client.get(self.url + '?q=FINDME').context['entries']), 1)
 
     def test_filter_options_and_filter(self):
         a = self.master('Alpha')
         b = self.master('Beta')
-        make_catalog_item(self.P, a, 'version_curated', live=meta('Alpha', type='Capacity Expansion'))
-        make_catalog_item(self.P, b, 'version_curated', live=meta('Beta', type='Production Cost'))
+        make_catalog_item(self.P, a, 'published', live=meta('Alpha', type='Capacity Expansion'))
+        make_catalog_item(self.P, b, 'published', live=meta('Beta', type='Production Cost'))
         self.client.force_login(self.stranger)
         response = self.client.get(self.url + '?type=Production Cost')
         self.assertEqual(response.context['all_types'], sorted(['Capacity Expansion', 'Production Cost']))
@@ -133,20 +133,20 @@ class CatalogModelListViewTest(TestCase):
 
     def test_entries_sorted_alphabetically_when_asked(self):
         for n in ('zebra', 'Apple', 'mango'):
-            make_catalog_item(self.P, self.master(n), 'version_curated', live=meta(n))
+            make_catalog_item(self.P, self.master(n), 'published', live=meta(n))
         self.client.force_login(self.stranger)
         self.assertEqual(self.names(self.client.get(self.url + '?sort=name&dir=asc')),
                          ['Apple', 'mango', 'zebra'])
 
     def test_status_only_copy_hidden_from_unbound_visible_to_bound(self):
         e = self.master('Alpha')
-        make_catalog_item(self.Q, e, 'curation_required', pending=meta('Alpha'))
+        make_catalog_item(self.Q, e, 'uncurated', pending=meta('Alpha'))
         self.client.force_login(self.stranger)
         self.assertEqual(self.client.get(self.url).context['entries'], [])
         self.client.force_login(self.admin)
         response = self.client.get(self.url)
         self.assertEqual(self.names(response), ['Alpha'])
-        self.assertEqual(response.context['entries'][0].chips[0]['status'], 'curation_required')
+        self.assertEqual(response.context['entries'][0].chips[0]['status'], 'uncurated')
 
     def test_master_with_no_visible_copy_hidden_from_unbound_visible_to_owner(self):
         e = self.master('Lonely')
@@ -160,8 +160,8 @@ class CatalogModelListViewTest(TestCase):
 
     def test_private_catalog_name_not_rendered_for_anonymous_or_unbound_user(self):
         e = self.master('Alpha')
-        make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'), approved_public=True)
-        make_catalog_item(self.Q, e, 'version_curated', live=meta('Alpha'), approved_public=True)
+        make_catalog_item(self.P, e, 'published', live=meta('Alpha'), approved_public=True)
+        make_catalog_item(self.Q, e, 'published', live=meta('Alpha'), approved_public=True)
         self.client.force_login(self.stranger)
         self.assertNotContains(self.client.get(self.url), 'Zq Hidden Cat')
 
@@ -171,15 +171,15 @@ class CatalogModelListViewTest(TestCase):
             with CaptureQueriesContext(connection) as ctx:
                 self.client.get(self.url)
             return len(ctx)
-        make_catalog_item(self.P, self.master('n0'), 'version_curated', live=meta('n0'))
+        make_catalog_item(self.P, self.master('n0'), 'published', live=meta('n0'))
         few = count()
         for i in range(1, 8):
-            make_catalog_item(self.P, self.master(f'n{i}'), 'version_curated', live=meta(f'n{i}'))
+            make_catalog_item(self.P, self.master(f'n{i}'), 'published', live=meta(f'n{i}'))
         self.assertEqual(count(), few)
 
     def test_list_and_grid_modes_render(self):
         e = self.master('Alpha')
-        item = make_catalog_item(self.P, e, 'version_curated', live=meta('Alpha'))
+        item = make_catalog_item(self.P, e, 'published', live=meta('Alpha'))
         self.client.force_login(self.stranger)
         for mode in ('list', 'grid'):
             response = self.client.get(self.url + f'?view={mode}')
@@ -196,7 +196,7 @@ class CatalogModelListViewTest(TestCase):
         for age, n in ((3, 'oldest'), (1, 'newest'), (2, 'middle')):
             e = self.master(n)
             type(e).objects.filter(pk=e.pk).update(created_at=now - timedelta(days=age))
-            make_catalog_item(self.P, e, 'version_curated', live=meta(n))
+            make_catalog_item(self.P, e, 'published', live=meta(n))
         self.client.force_login(self.stranger)
         self.assertEqual(self.names(self.client.get(self.url)), ['newest', 'middle', 'oldest'])
         self.assertEqual(self.names(self.client.get(self.url + '?sort=created&dir=asc')),
@@ -204,21 +204,21 @@ class CatalogModelListViewTest(TestCase):
 
     def test_sort_by_name_and_direction(self):
         for n in ('zebra', 'Apple', 'mango'):
-            make_catalog_item(self.P, self.master(n), 'version_curated', live=meta(n))
+            make_catalog_item(self.P, self.master(n), 'published', live=meta(n))
         self.client.force_login(self.stranger)
         self.assertEqual(self.names(self.client.get(self.url + '?sort=name&dir=desc')),
                          ['zebra', 'mango', 'Apple'])
 
     def test_unknown_sort_falls_back_to_newest_first(self):
         for n in ('a1', 'b2'):
-            make_catalog_item(self.P, self.master(n), 'version_curated', live=meta(n))
+            make_catalog_item(self.P, self.master(n), 'published', live=meta(n))
         self.client.force_login(self.stranger)
         resp = self.client.get(self.url + '?sort=__class__&dir=sideways')
         self.assertEqual(resp.status_code, 200)
         self.assertEqual((resp.context['sort'], resp.context['direction']), ('created', 'desc'))
 
     def test_header_links_flip_direction_and_keep_the_filters(self):
-        make_catalog_item(self.P, self.master('a1'), 'version_curated', live=meta('a1'))
+        make_catalog_item(self.P, self.master('a1'), 'published', live=meta('a1'))
         self.client.force_login(self.stranger)
         resp = self.client.get(self.url + '?sort=name&dir=asc&q=a1')
         link = resp.context['sort_links']['name']
@@ -234,7 +234,7 @@ class CatalogModelListViewTest(TestCase):
         total = PAGE_SIZE + 5
         for i in range(total):
             n = f'item{i:03d}'
-            make_catalog_item(self.P, self.master(n), 'version_curated', live=meta(n))
+            make_catalog_item(self.P, self.master(n), 'published', live=meta(n))
         self.client.force_login(self.stranger)
         first = self.client.get(self.url + '?sort=name&dir=asc')
         self.assertEqual(len(first.context['entries']), PAGE_SIZE)
@@ -252,7 +252,7 @@ class CatalogModelListViewTest(TestCase):
         self.assertEqual(self.client.get(self.url + '?page=999').context['page']['number'], 2)
 
     def test_single_page_shows_no_page_links(self):
-        make_catalog_item(self.P, self.master('only'), 'version_curated', live=meta('only'))
+        make_catalog_item(self.P, self.master('only'), 'published', live=meta('only'))
         self.client.force_login(self.stranger)
         resp = self.client.get(self.url)
         self.assertNotContains(resp, 'aria-label="Pagination"')

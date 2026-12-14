@@ -10,8 +10,8 @@ from pipes.catalog.tests.factories import (
     bind, make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
 )
 
-CURATED = CatalogItemStatus.VERSION_CURATED
-REQUIRED = CatalogItemStatus.CURATION_REQUIRED
+CURATED = CatalogItemStatus.PUBLISHED
+REQUIRED = CatalogItemStatus.UNCURATED
 IN_CURATION = CatalogItemStatus.IN_CURATION
 
 ITEMS = '/api/catalog/items/'
@@ -84,7 +84,7 @@ class ItemListApiTests(ApiBase):
         rows = self.client.get(ITEMS).json()
         self.assertEqual(len(rows), 2)
         self.assertEqual({r['catalog']['name'] for r in rows}, {'Cat A', 'Cat B'})
-        self.assertEqual({r['status'] for r in rows}, {'version_curated'})
+        self.assertEqual({r['status'] for r in rows}, {'published'})
 
     def test_metadata_is_live_copy_never_pending(self):
         e = make_master('M', owner=self.admin)
@@ -107,7 +107,7 @@ class ItemListApiTests(ApiBase):
         rows = resp.json()
         self.assertEqual(len(rows), 1)
         self.assertIsNone(rows[0]['metadata'])
-        self.assertEqual(rows[0]['status'], 'curation_required')
+        self.assertEqual(rows[0]['status'], 'uncurated')
         self.assertNotIn('PEND', resp.content.decode())
 
     def test_anonymous_sees_only_public_approved_live(self):
@@ -129,14 +129,15 @@ class ItemListApiTests(ApiBase):
         make_catalog_item(self.catalog, make_master('B', owner=self.admin), status=REQUIRED)
         make_catalog_item(self.catalog, make_master('C', owner=self.admin), status=IN_CURATION)
         self.client.force_authenticate(self.viewer)
-        for value, name in [('version_curated', 'A'), ('curation_required', 'B'),
+        for value, name in [('published', 'A'), ('uncurated', 'B'),
                             ('in_curation', 'C')]:
             rows = self.client.get(ITEMS + f'?status={value}').json()
             self.assertEqual([r['name'] for r in rows], [name], value)
 
     def test_invalid_status_400(self):
         self.client.force_authenticate(self.viewer)
-        for url in (ITEMS + '?status=curated', f'/api/catalogs/{self.catalog.pk}/items/?status=uncurated'):
+        for url in (ITEMS + '?status=curated', ITEMS + '?status=curation_required',
+                    f'/api/catalogs/{self.catalog.pk}/items/?status=version_curated'):
             resp = self.client.get(url)
             self.assertEqual(resp.status_code, 400)
             self.assertEqual(resp.json()['error'], 'invalid_status')
@@ -184,7 +185,7 @@ class CatalogItemsApiTests(ApiBase):
         make_catalog_item(self.catalog, make_master('B', owner=self.admin), status=REQUIRED)
         self.client.force_authenticate(self.viewer)
         data = self.client.get(
-            f'/api/catalogs/{self.catalog.pk}/items/?status=curation_required&full=true').json()
+            f'/api/catalogs/{self.catalog.pk}/items/?status=uncurated&full=true').json()
         self.assertEqual([r['name'] for r in data['items']], ['B'])
         self.assertIsNone(data['items'][0]['metadata'])
 
@@ -343,7 +344,7 @@ class AccessTierTests(ApiBase):
     def test_superuser_sees_unbound_status_only_row(self):
         su = make_user('root', superuser=True)
         self.client.force_authenticate(su)
-        rows = self.client.get(ITEMS + '?status=curation_required').json()
+        rows = self.client.get(ITEMS + '?status=uncurated').json()
         self.assertIn(self.private_status_only.pk, [r['id'] for r in rows])
 
     def test_unbound_user_sees_no_status_only_rows_on_public_catalog(self):

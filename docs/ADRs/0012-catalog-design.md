@@ -1,7 +1,7 @@
 # ADR 0012 — Catalog Design
 
 **Date:** 2026-06-23
-**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23 (×2), 2026-11-24, 2026-12-03, 2026-12-09, 2026-12-10
+**Updated:** 2026-06-30, 2026-07-02, 2026-07-24, 2026-07-27, 2026-07-29, 2026-07-31, 2026-08-03, 2026-10-05, 2026-10-07, 2026-10-21, 2026-10-30, 2026-11-01, 2026-11-02 (×3), 2026-11-05, 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23 (×2), 2026-11-24, 2026-12-03, 2026-12-09, 2026-12-10, 2026-12-14
 **Status:** Accepted
 
 ---
@@ -581,7 +581,7 @@ rendered with `|safe` — all rendering goes through JavaScript `escapeHtml()` a
 
 ### 20. Curation Lifecycle
 
-Per-catalog items, the lifecycle (Curation Required → In Curation → Version Curated, plus the
+Per-catalog items, the lifecycle (Uncurated → In Curation → Published, plus the
 Approved Public flag), the live/pending copies, and the single edit surface per object are
 specified in **ADR 0029 §1–§9**. ADR 0016 and ADR 0020 cover the curation form and the Curator
 role. Curation status lives on `CatalogItem.status`.
@@ -597,8 +597,8 @@ Editor+ users; a catalog's pending copy is edited on the catalog item page by a 
 legacy `/catalog/models/<pk>/edit/` and `/catalogs/<catalog_pk>/items/<pk>/curate/` URLs are
 served by `CatalogLegacyRedirectView`.
 
-**Badge colors:** `curation_required` grey (`#626D72`), `in_curation` blue (`#0079C2`),
-`version_curated` green (`#7DA544`).
+**Badge colors:** `uncurated` grey (`#626D72`), `in_curation` blue (`#0079C2`),
+`published` green (`#7DA544`).
 
 ---
 

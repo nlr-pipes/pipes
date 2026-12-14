@@ -27,11 +27,11 @@ class SubmitToCatalogTests(TestCase):
         bind(self.owner, self.private_catalog, 'Viewer')
         bind(self.owner, self.public_catalog, 'Viewer')
 
-    def test_editor_submits_to_public_catalog_creates_curation_required_item(self):
+    def test_editor_submits_to_public_catalog_creates_uncurated_item(self):
         self.client.force_login(self.owner)
         resp = self.client.post(submit_url(self.master), {'catalog_id': self.public_catalog.pk})
         item = CatalogItem.objects.get(catalog=self.public_catalog, entity=self.master)
-        self.assertEqual(item.status, 'curation_required')
+        self.assertEqual(item.status, 'uncurated')
         self.assertFalse(item.pre_approved_public)
         self.assertRedirects(resp, reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
 

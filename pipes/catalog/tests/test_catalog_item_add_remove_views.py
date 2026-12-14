@@ -43,13 +43,13 @@ class AddRemoveBase(TestCase):
 
 
 class AddTests(AddRemoveBase):
-    def test_admin_adds_visible_master_creates_curation_required_item(self):
+    def test_admin_adds_visible_master_creates_uncurated_item(self):
         self.client.force_login(self.admin)
         r = self.client.post(self.add_url(), {'entity_ids': [self.master.pk]})
         self.assertRedirects(r, reverse('catalog_detail', kwargs={'pk': self.catalog.pk}),
                              fetch_redirect_response=False)
         item = CatalogItem.objects.get(catalog=self.catalog, entity=self.master)
-        self.assertEqual(item.status, S.CURATION_REQUIRED)
+        self.assertEqual(item.status, S.UNCURATED)
 
     def test_non_admin_add_forbidden(self):
         self.client.force_login(self.owner)

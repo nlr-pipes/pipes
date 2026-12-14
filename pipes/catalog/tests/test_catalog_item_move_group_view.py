@@ -28,7 +28,7 @@ class MoveGroupTests(TestCase):
         bind(self.other_curator, self.group_b, 'Curator')
         self.master = make_master('move_m1', owner=self.entity_owner)
         self.item = make_catalog_item(
-            self.catalog, self.master, status=S.VERSION_CURATED, approved_public=True,
+            self.catalog, self.master, status=S.PUBLISHED, approved_public=True,
             group=self.group_a)
 
     def move_url(self, item=None):
@@ -52,7 +52,7 @@ class MoveGroupTests(TestCase):
         self.client.force_login(self.admin)
         self.client.post(self.move_url(), {'group_id': self.group_b.pk})
         item = CatalogItem.objects.get(pk=self.item.pk)
-        self.assertEqual(item.status, S.VERSION_CURATED)
+        self.assertEqual(item.status, S.PUBLISHED)
         self.assertTrue(item.approved_public)
         self.assertEqual(item.live_metadata, self.item.live_metadata)
 

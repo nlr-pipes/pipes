@@ -46,7 +46,7 @@
       {% elif item.pre_approved_public %}
         {% if pre_approval_unchanged %}
         <div class="alert alert-info small mb-3">
-          <i class="fa-solid fa-globe me-1"></i>This record was pre-approved for public by its submitter and hasn't changed. Marking it Version Curated will also become Approved Public automatically.
+          <i class="fa-solid fa-globe me-1"></i>This record was pre-approved for public by its submitter and hasn't changed. Marking it Published will also become Approved Public automatically.
         </div>
         {% else %}
         {% include "partials/catalog-item-public-warning.html" %}
@@ -63,7 +63,7 @@
       <label for="id_comment" class="form-label small mb-1">Note for the history (optional)</label>
       <textarea name="comment" id="id_comment" class="form-control form-control-sm mb-1" rows="2" maxlength="500"
                 placeholder="For example: fixed the units in the description"></textarea>
-      <div class="small text-muted mb-3">Saved with your next status change (Publish Curated Version or Back to Curation Required) and shown in Curation history.</div>
+      <div class="small text-muted mb-3">Saved with your next status change (Publish Curated Version or Back to Uncurated) and shown in Curation history.</div>
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 border-top pt-3">
         <span class="small text-muted">Save keeps your edits without changing the status.</span>
         <button type="submit" name="action" value="save" class="btn btn-primary">
@@ -74,7 +74,7 @@
   </div>
 </form>
 {% else %}
-{% if can_act and item.status == 'curation_required' %}
+{% if can_act and item.status == 'uncurated' %}
 <div class="alert alert-light border small py-2" role="status" id="pending-read-only-note">
   <i class="fa-solid fa-lock me-1"></i>Read only until curation starts. Click <strong>Start curation</strong> in Curation progress to edit it.
 </div>

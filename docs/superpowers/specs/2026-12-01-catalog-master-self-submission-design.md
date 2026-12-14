@@ -10,7 +10,7 @@ from the catalog's own Manage page). An entity owner who wants their model or da
 catalog has to ask an Admin to add it. This adds a self-service path: from the master page
 itself, an owner submits their own master into any catalog they can at least see (a public
 catalog, or a private one they hold any RBAC role on), creating a new `CatalogItem` at
-Curation Required — the same outcome `add_to_catalog` already produces today.
+Uncurated — the same outcome `add_to_catalog` already produces today.
 
 Alongside that, the owner can pre-approve the submission for public release, agreeing to the
 Publication Disclaimers up front. If a curator curates the record without changing it, it goes
@@ -61,7 +61,7 @@ agree to the disclaimers themselves.
 
 - Reuses `pipes/catalog/helpers/lifecycle.py` as the only module that writes curation state
   (per its own module docstring) — no new parallel state-writing path.
-- `approved_public=True ⇒ status='version_curated'` (ADR 0023 §2) must keep holding; pre-approval
+- `approved_public=True ⇒ status='published'` (ADR 0023 §2) must keep holding; pre-approval
   is a distinct, pending flag until the first curation resolves it one way or the other.
 - The Publication Disclaimers checkbox is normally POST-only and never persisted (ADR 0023 §3,
   "must be checked fresh on every approval"). This design persists one exception to that rule:
@@ -74,7 +74,7 @@ agree to the disclaimers themselves.
 There's one sensible way here: extend the two lifecycle functions that already do this work
 (`add_to_catalog`, `curate`) with an optional pre-approval flag, rather than building a second
 state machine. A from-scratch "submission request" model was considered and rejected — it would
-duplicate `CatalogItem`'s own Curation Required state for no benefit, since a submission *is*
+duplicate `CatalogItem`'s own Uncurated state for no benefit, since a submission *is*
 just `add_to_catalog` with one extra bit set.
 
 For the UI, a Bootstrap modal on the master page (matching the existing Delete-master and the
@@ -91,7 +91,7 @@ Four new fields on `CatalogItem`:
 |---|---|---|
 | `pre_approved_public` | Bool, default False | An unresolved pre-approval made at submission. Always cleared at the item's first `curate()` call, whatever the outcome. |
 | `pre_approved_fingerprint` | Char(64), blank | Fingerprint of the exact metadata the submitter agreed to publish (the pending copy's fingerprint at submission time). |
-| `pre_approved_by` | FK User, null, SET_NULL | The submitter who agreed to the Publication Disclaimers. Carried forward so an unchanged auto-publish can attribute `published_by` to the person who actually made that judgment, not to whichever curator happens to click Mark Version Curated, possibly much later. |
+| `pre_approved_by` | FK User, null, SET_NULL | The submitter who agreed to the Publication Disclaimers. Carried forward so an unchanged auto-publish can attribute `published_by` to the person who actually made that judgment, not to whichever curator happens to click Mark Published, possibly much later. |
 | `pre_approved_at` | DateTime, null | When the submitter agreed. |
 
 All four are cleared together at the item's first `curate()` call, whatever the outcome — the
@@ -141,10 +141,10 @@ if item.pre_approved_public:
     item.pre_approved_at = None
 ```
 
-Curation itself (the status move to Version Curated) always proceeds regardless of this branch's
+Curation itself (the status move to Published) always proceeds regardless of this branch's
 outcome — only the public flag is conditional, exactly like the existing
 already-`approved_public` re-curation branch. The approval email (below) still goes to whoever
-actually clicked Mark Version Curated, as today's receipt that curation (and, here, publication)
+actually clicked Mark Published, as today's receipt that curation (and, here, publication)
 happened — it does not change based on who `published_by` ends up being.
 
 ### Views and URLs
@@ -218,7 +218,7 @@ re-agree block gets a parallel branch (mutually exclusive, per the invariant abo
 `CatalogItemActionView._apply` reads `confirm_pending_changes` from POST the same way it already
 reads `agree`, and passes it through to `curate()`.
 
-`lifecycle.whats_next()` gets one more line in both the Curation Required and In Curation
+`lifecycle.whats_next()` gets one more line in both the Uncurated and In Curation
 branches when `item.pre_approved_public`: before curation starts, a note that this submission was
 pre-approved and will publish automatically if curated unchanged; once In Curation, the same
 unchanged/changed split as above (curating as-is will also publish it, or the two boxes need
@@ -226,11 +226,11 @@ checking to keep it public after the curator's own edits).
 
 Pre-approval status is surfaced only on the item's own curation page for this iteration, not on
 the Manage page's card grid or curation overview — a curator sees it once they open the item.
-A queue-level badge (so a curator triaging several Curation Required items can see which will
+A queue-level badge (so a curator triaging several Uncurated items can see which will
 auto-publish before opening them) is deferred; it's a small additive change if it turns out to be
 needed.
 
-No new confirm modal for "Mark Version Curated" when it will also publish: the unchanged case is
+No new confirm modal for "Mark Published" when it will also publish: the unchanged case is
 exactly what the submitter already explicitly agreed to, and the changed case already requires
 two explicit checkbox ticks right next to the button. A silent auto-publish on an *unedited,
 already-agreed-to* record is the entire point of offering pre-approval; demanding one more click
@@ -246,7 +246,7 @@ This intentionally relaxes who can add a master to a catalog. Today that's catal
 (ADR 0029 §7). After this, any Editor+ owner of a master can add it to a catalog they merely
 view — including a private catalog they have no role above Viewer on. This was an explicit part
 of the request ("a private one that the user has at least view access of"). The risk is bounded:
-a submitted item is Curation Required, visible to RBAC-bound viewers of that catalog only as
+a submitted item is Uncurated, visible to RBAC-bound viewers of that catalog only as
 status-only (ADR 0029 §8) until a Curator there reviews it, and it can never become public
 without either the submitter's own disclaimer agreement (tied to unchanged content) or a
 curator's.

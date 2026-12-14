@@ -20,17 +20,17 @@ def gsc_metadata(name, type_val='Capacity Expansion', inputs=None, outputs=None)
     return {'name': name, 'type': type_val, 'inputs': inputs or [], 'outputs': outputs or []}
 
 
-def make_gsc_tool(catalog, name, status='version_curated', approved_public=True, pending=None,
+def make_gsc_tool(catalog, name, status='published', approved_public=True, pending=None,
                    group=None, archived=False, **kw):
     """A catalog_model copy in `catalog` whose live (or pending, when status
-    is not version_curated) metadata is GSC metadata."""
+    is not published) metadata is GSC metadata."""
     Family.objects.get_or_create(
         name='gsc', defaults={'display_name': 'GSC', 'version': '0.1.0',
                                 'validator': 'pipes.family.contrib.gsc.validators.GscValidator'},
     )
     metadata = gsc_metadata(name, **kw)
     entity = make_master(name, family='gsc', metadata=metadata)
-    live = metadata if status != 'curation_required' else None
+    live = metadata if status != 'uncurated' else None
     return make_catalog_item(
         catalog, entity, status, live=live,
         pending=pending if pending is not None else (None if live else metadata),
@@ -42,7 +42,7 @@ def gsc_dataset_metadata(name, **extra):
     return {'name': name, 'version': '1.0', 'location': 'https://x/y.csv', **extra}
 
 
-def make_gsc_dataset(catalog, name, status='version_curated', approved_public=True, pending=None,
+def make_gsc_dataset(catalog, name, status='published', approved_public=True, pending=None,
                      group=None, archived=False, **kw):
     """A standalone catalog_dataset copy in `catalog` — its own metadata is
     walked as a collection-view root (no nested examples), parallel to
@@ -53,7 +53,7 @@ def make_gsc_dataset(catalog, name, status='version_curated', approved_public=Tr
     )
     metadata = gsc_dataset_metadata(name, **kw)
     entity = make_master(name, kind='catalog_dataset', family='gsc', metadata=metadata)
-    live = metadata if status != 'curation_required' else None
+    live = metadata if status != 'uncurated' else None
     return make_catalog_item(
         catalog, entity, status, live=live,
         pending=pending if pending is not None else (None if live else metadata),
@@ -110,7 +110,7 @@ class CatalogExamplesViewTest(TestCase):
         live_gdd = [{'general_data_description': _gdd([example('ex_live')])}]
         pending = gsc_metadata('t', inputs=[{'general_data_description': _gdd([example('ex_pending')])}])
         make_gsc_tool(catalog, 'with_pending', status='in_curation', pending=pending, inputs=live_gdd)
-        make_gsc_tool(catalog, 'pending_only', status='curation_required',
+        make_gsc_tool(catalog, 'pending_only', status='uncurated',
                        inputs=[{'general_data_description': _gdd([example('ex_pending_only')])}])
         make_gsc_tool(catalog, 'archived_tool', archived=True,
                        inputs=[{'general_data_description': _gdd([example('ex_archived')])}])
@@ -125,7 +125,7 @@ class CatalogExamplesViewTest(TestCase):
     def test_status_only_item_contributes_no_rows_even_for_bound_viewer(self):
         catalog = make_catalog('Priv', is_public=False)
         bind(self.user, catalog, 'Viewer')
-        make_gsc_tool(catalog, 'pending_only', status='curation_required',
+        make_gsc_tool(catalog, 'pending_only', status='uncurated',
                        inputs=[{'general_data_description': _gdd([example('ex_hidden')])}])
         self.client.force_login(self.user)
         self.assertEqual(self.rows(catalog)[1], [])
@@ -152,14 +152,14 @@ class CatalogExamplesViewTest(TestCase):
             'validator': 'pipes.family.contrib.gsc.validators.GscValidator'})
         for catalog, ex in ((a, 'ex_in_a'), (b, 'ex_in_b')):
             meta = gsc_metadata('shared', inputs=[{'general_data_description': _gdd([example(ex)])}])
-            make_catalog_item(catalog, entity, 'version_curated', live=meta, approved_public=True)
+            make_catalog_item(catalog, entity, 'published', live=meta, approved_public=True)
         self.assertEqual(self.rows(a)[1], ['ex_in_a'])
         self.assertEqual(self.rows(b)[1], ['ex_in_b'])
 
     def test_default_family_model_contributes_zero_rows_without_error(self):
         catalog = make_public_catalog()
         entity = make_master('default_tool')
-        make_catalog_item(catalog, entity, 'version_curated', approved_public=True)
+        make_catalog_item(catalog, entity, 'published', approved_public=True)
         response, names = self.rows(catalog)
         self.assertEqual(names, [])
         self.assertEqual(response.context['rows'], [])
@@ -293,7 +293,7 @@ class CatalogExamplesViewTest(TestCase):
         make_gsc_dataset(catalog, 'ds_approved', approved_public=True)
         make_gsc_dataset(catalog, 'ds_unapproved', approved_public=False)
         make_gsc_dataset(catalog, 'ds_archived', archived=True)
-        make_gsc_dataset(catalog, 'ds_pending_only', status='curation_required')
+        make_gsc_dataset(catalog, 'ds_pending_only', status='uncurated')
         # Anonymous: only the approved-public one.
         self.assertEqual(self.rows(catalog)[1], ['ds_approved'])
         # Logged in, unbound: live copies regardless of public approval, never

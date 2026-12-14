@@ -1,6 +1,6 @@
 {% load catalog_tags %}
 {% comment %}
-  Public approval (ADR 0023, ADR 0029 §2): a separate, optional step after Version Curated.
+  Public approval (ADR 0023, ADR 0029 §2): a separate, optional step after Published.
   Context: `item`, `catalog`, `guidance_key`, `can_act`, plus the What's next context.
   The checkbox and buttons submit #curation-live-form (partials/catalog-item-live-actions.html).
 {% endcomment %}
@@ -49,7 +49,7 @@
     {% if guidance_key == 'approved_public' %}{% include "partials/curation-whats-next.html" %}{% endif %}
 
     {% if can_act and not item.approved_public %}
-      {% if item.status == 'version_curated' %}
+      {% if item.status == 'published' %}
       <div class="mt-2">
         {% include "partials/catalog-item-public-warning.html" %}
         <div class="form-check mb-2">
@@ -67,7 +67,7 @@
         <div class="text-muted mt-1">You confirm once more before it is published.</div>
       </div>
       {% else %}
-      <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Requires Version Curated"><i class="fa-solid fa-globe me-1"></i>Approve for Public Release</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Requires Published"><i class="fa-solid fa-globe me-1"></i>Approve for Public Release</button>
       <div class="text-muted mt-1">Available after the version is curated.</div>
       {% endif %}
     {% endif %}
