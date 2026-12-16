@@ -1,10 +1,11 @@
+from django.contrib.auth.models import User
 from django.test import TestCase
 
 from pipes.catalog.models import CatalogUngroupedScope
 from pipes.catalog.tests.factories import (
     bind, make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
 )
-from pipes.notification.helpers.recipients import resolve_curator_notifications
+from pipes.notification.helpers.recipients import UNGROUPED_SECTION_LABEL, resolve_curator_notifications
 
 
 def change_master(entity):
