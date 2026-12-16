@@ -95,6 +95,10 @@
     initAvatars(panel);
     renderCommentBodies(panel);
 
+    // Open a long thread at the newest comment, unless one is being edited.
+    var list = panel.querySelector('.comment-list');
+    if (list && !panel.querySelector('.comment--editing')) list.scrollTop = list.scrollHeight;
+
     // Quote-reply: fill new-comment textarea from comment content
     panel.querySelectorAll('.comment-quote-btn').forEach(function(btn) {
       btn.addEventListener('click', function() {

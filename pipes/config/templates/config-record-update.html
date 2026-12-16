@@ -218,7 +218,7 @@
         <div id="codemirror-editor"></div>
 
         <!-- Action buttons below editor -->
-        <div class="d-flex align-items-center justify-content-between mt-3 gap-2">
+        <div class="config-action-bar d-flex align-items-center justify-content-between mt-3 gap-2">
           <!-- Left: Save + Cancel -->
           <div class="d-flex gap-2">
             <button type="submit" name="action" value="save" class="btn btn-primary" style="height:40px; width:110px;"
@@ -404,20 +404,36 @@
     function fitEditorToFooter() {
       const cmEl = document.querySelector('#codemirror-editor .CodeMirror');
       const footer = document.querySelector('footer');
+      const form = document.getElementById('config-form');
+      const card = document.querySelector('.col-lg-4 > .card:last-child');
       if (!cmEl || !footer) return;
+      const sideBySide = window.innerWidth >= 992 && form && card;
+      if (sideBySide) {
+        // Two columns: stretch the editor so its bottom edge lines up with the bottom
+        // of the Comments card (the buttons sit below both). The comment list is capped,
+        // so that card's height is bounded; the editor is capped at the window height.
+        const minHeight = 300;
+        editor.setSize(null, minHeight);
+        const delta = card.getBoundingClientRect().bottom - cmEl.getBoundingClientRect().bottom;
+        const maxHeight = Math.max(minHeight, window.innerHeight);
+        const height = Math.min(Math.max(minHeight + delta, minHeight), maxHeight);
+        cmEl.style.height = height + 'px';
+        editor.setSize(null, height);
+        return;
+      }
+      // Stacked (narrow window): fill down to the footer, never taller than 70% of the window.
       const top = cmEl.getBoundingClientRect().top + window.scrollY;
       const footerTop = footer.getBoundingClientRect().top + window.scrollY;
-      // Baseline height: fill down to just above the footer.
       const baseline = Math.max(200, footerTop - top - 120);
-      // Grow beyond the baseline when there's enough content to need it,
-      // so the editor shows more of the content instead of scrolling internally.
       const contentH = editor.getScrollInfo().height;
-      const height = Math.max(baseline, contentH);
+      const maxHeight = Math.max(300, Math.round(window.innerHeight * 0.7));
+      const height = Math.min(Math.max(baseline, contentH), maxHeight);
       cmEl.style.height = height + 'px';
       editor.setSize(null, height);
     }
     fitEditorToFooter();
     window.addEventListener('resize', fitEditorToFooter);
+    window.addEventListener('load', fitEditorToFooter);
     // Re-fit as content grows/shrinks (typing, paste, file upload).
     var _fitTimer;
     editor.on('change', function() {
