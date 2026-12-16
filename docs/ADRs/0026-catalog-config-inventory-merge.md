@@ -1,7 +1,7 @@
 # ADR 0026 — Catalog Config/Inventory Merge
 
 **Date:** 2026-11-05
-**Updated:** 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23, 2026-12-04, 2026-12-09
+**Updated:** 2026-11-06, 2026-11-09, 2026-11-22, 2026-11-23, 2026-12-04, 2026-12-09, 2026-12-16
 **Status:** Accepted
 
 ---
@@ -35,7 +35,7 @@ page "Dataset Configs" / "Dataset Ingested".
 
 - **Configs in Flight** — `ConfigRecord`s with `context_kind` matching the page's kind
   (`catalog_model`/`catalog_dataset`) and `status` in `{DRAFT, VALIDATED}` (i.e. not yet
-  `SUBMITTED`), built by `_configs_in_flight(user, context_kind)` in each view module. For
+  `SUBMITTED`), built by `configs_in_flight(user, context_kind, params)` in `pipes/catalog/helpers/config_intake.py`, shared by both views and paged by config record, 15 per page, through the `draft_page` query parameter (the Inventory keeps `page`). For
   an authenticated non-superuser, the queryset is scoped to configs the user can reach via
   `UserResourceBinding` or `GroupResourceBinding` on the `ConfigRecord` itself (OR'd
   together); a superuser sees every in-flight config. Both list views require login, so an
