@@ -75,6 +75,7 @@ INSTALLED_APPS = [
     "pipes.domain",
     "pipes.family",
     "pipes.home",
+    "pipes.notification",
     "pipes.project",
 ]
 
