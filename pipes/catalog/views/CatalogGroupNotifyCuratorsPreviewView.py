@@ -7,7 +7,7 @@ from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import CatalogGroup
-from pipes.catalog.helpers.notify import resolve_curator_notifications, section_qualifying_count
+from pipes.notification.helpers.recipients import resolve_curator_notifications, section_qualifying_count
 
 
 class CatalogGroupNotifyCuratorsPreviewView(LoginRequiredMixin, View):
@@ -35,7 +35,7 @@ class CatalogGroupNotifyCuratorsPreviewView(LoginRequiredMixin, View):
 
         return JsonResponse({
             'recipients': len(notifications),
-            # Blind-copied on every reminder (helpers/notify.py:send_notification_email).
+            # Blind-copied on every reminder (notification/helpers/curation.py:send_notification_email).
             'bcc_email': settings.PIPES_TEAM_EMAIL or '',
             'recipient_emails': [n.user.email for n in notifications],
             'items': len(distinct_item_ids),

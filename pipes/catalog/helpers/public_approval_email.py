@@ -14,7 +14,7 @@ from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
 from django.urls import reverse
 
-from pipes.catalog.helpers.notify import _curators_for_resource
+from pipes.notification.helpers.recipients import curators_for_resource
 from pipes.family.utils import get_catalog_schema_class, get_kind_label
 from pipes.family.helpers.metadata_display import build_metadata_sections
 
@@ -31,10 +31,10 @@ def _resolve_cc_recipients(item, acting_user):
     """Union of the catalog-wide curators and the item's group curators,
     deduplicated by user pk, minus the acting user and any blank-email user."""
     recipients_by_pk = {}
-    for user in _curators_for_resource(item.catalog):
+    for user in curators_for_resource(item.catalog):
         recipients_by_pk[user.pk] = user
     if item.group_id is not None:
-        for user in _curators_for_resource(item.group):
+        for user in curators_for_resource(item.group):
             recipients_by_pk[user.pk] = user
     recipients_by_pk.pop(acting_user.pk, None)
     return [u for u in recipients_by_pk.values() if u.email]
