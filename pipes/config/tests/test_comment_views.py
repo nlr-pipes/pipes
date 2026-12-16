@@ -133,3 +133,16 @@ class ConfigCommentSuperuserTest(TestCase):
                 self.assertEqual(resp.status_code, 200)
                 self.assertEqual(
                     Comment.objects.filter(object_id=config.pk, user=self.su, is_removed=False).count(), 1)
+
+    def test_actions_menu_hidden_when_it_would_be_empty(self):
+        config = self._config('catalog_model')
+        url = reverse('mycatalog_model_config_record_update', args=[config.pk])
+        self.assertContains(self.client.get(url), 'dropdown-toggle')
+        config.status = ConfigRecord.Status.SUBMITTED
+        config.save()
+        self.assertNotContains(self.client.get(url), 'dropdown-toggle')
+
+    def test_back_button_links_to_the_list(self):
+        config = self._config('catalog_model')
+        resp = self.client.get(reverse('mycatalog_model_config_record_update', args=[config.pk]))
+        self.assertContains(resp, f'href="{reverse("mycatalog_model_list")}" class="btn btn-sm btn-outline-secondary"')
