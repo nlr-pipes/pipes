@@ -6,9 +6,12 @@ from pipes.docs.views.left_sidebar import (
     LeftPagesView, LeftItemCreateView, LeftItemReorderView, LeftItemDeleteView,
 )
 
+from pipes.docs.views.search import DocsSearchView
+
 app_name = 'docs'
 
 urlpatterns = [
+    path('search/', DocsSearchView.as_view(), name='search'),
     # Right sidebar
     path('sidebar/right/pages/', RightPagesView.as_view(), name='right_pages'),
     path('sidebar/right/binding/', RightBindingUpsertView.as_view(), name='right_binding_upsert'),

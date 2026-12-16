@@ -1,0 +1,7 @@
+<form class="docs-search-form d-flex ms-auto" role="search" method="get" action="{% url 'docs:search' %}">
+  <input type="search" name="q" value="{{ query|default:'' }}" class="form-control form-control-sm"
+         placeholder="Search docs" aria-label="Search docs" maxlength="200" required>
+  <button type="submit" class="btn btn-sm ms-1 docs-search-btn" aria-label="Search" title="Search">
+    <i class="fa-solid fa-magnifying-glass"></i><span class="docs-search-label"> Search</span>
+  </button>
+</form>

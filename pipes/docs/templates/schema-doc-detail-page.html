@@ -2,7 +2,7 @@
 {% load wagtailcore_tags static docs_tags %}
 
 {% block extra_styles %}
-  <link rel="stylesheet" href="{% static 'css/docs.css' %}?v=2">
+  <link rel="stylesheet" href="{% static 'css/docs.css' %}?v=5">
   <link rel="stylesheet" href="{% static 'vendor/highlight/styles/atom-one-light.min.css' %}">
 {% endblock extra_styles %}
 
@@ -16,6 +16,7 @@
       <li class="breadcrumb-item active" aria-current="page">{{ class_name }}</li>
     </ol>
   </nav>
+  {% include "partials/docs-search-form.html" %}
 {% endblock sub_nav %}
 
 {% block left_sidebar %}

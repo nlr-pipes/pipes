@@ -301,8 +301,6 @@
   position: sticky;
   top: 1rem;
   align-self: flex-start;
-  max-height: calc(100vh - 120px);
-  overflow-y: auto;
 }
 
 /* ─── Admin management panel (superuser only) ───────────────── */
@@ -544,5 +542,36 @@
 }
 
 #left-sidebar.collapsed #left-sidebar-items .nav-link .nav-label {
+  display: none;
+}
+
+.docs-search-form input[type="search"] {
+  width: 14rem;
+  min-width: 0;
+}
+
+.docs-search-btn {
+  background: #0079C2;
+  color: #fff;
+  flex: 0 0 auto;
+}
+
+.docs-search-btn:hover,
+.docs-search-btn:focus {
+  background: #00629d;
+  color: #fff;
+}
+
+/* In the narrow sidebar the input fills the row and the button is icon-only. */
+.docs-left-sidebar .docs-search-form {
+  width: 100%;
+}
+
+.docs-left-sidebar .docs-search-form input[type="search"] {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.docs-left-sidebar .docs-search-label {
   display: none;
 }
