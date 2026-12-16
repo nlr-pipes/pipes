@@ -103,3 +103,9 @@
 .comment--editing .comment-edit {
   display: block;
 }
+
+/* A long thread scrolls inside the card, so the new-comment box stays reachable. */
+.comment-list {
+  max-height: 60vh;
+  overflow-y: auto;
+}

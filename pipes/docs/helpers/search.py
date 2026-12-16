@@ -1,8 +1,8 @@
-"""Plain text of a documentation page, and a simple keyword ranking over it.
+"""Search over the documentation pages: page text, keyword ranking and `search_pages`.
 
 The pages keep their body in a `ContentBlock` StreamField, which Wagtail's own search does not
-index, so the assistant flattens the blocks itself. Documentation is a few dozen pages, so
-ranking them in Python is cheap and needs no index.
+index, so the blocks are flattened here. Documentation is a few dozen pages, so ranking them in
+Python is cheap and needs no index. Used by the docs search page and by the AI assistant.
 """
 import re
 
@@ -88,3 +88,29 @@ def rank(page, words):
     if len(best) > SNIPPET_CHARS:
         best = best[:SNIPPET_CHARS].rstrip() + '…'
     return score, best
+
+
+def readable_pages():
+    """Live documentation pages with no view restriction (those with a body), as specific pages."""
+    from pipes.docs.models import FullDoc, HomeDoc, SideDoc
+
+    return [
+        page
+        for model in (FullDoc, HomeDoc, SideDoc)
+        for page in model.objects.live().public()
+        if page.url
+    ]
+
+
+def search_pages(query):
+    """[(page, snippet)] of the readable pages that match `query`, best match first."""
+    words = terms(query)
+    if not words:
+        return []
+    scored = []
+    for page in readable_pages():
+        score, snippet = rank(page, words)
+        if score:
+            scored.append((score, page.title, page, snippet))
+    scored.sort(key=lambda row: (-row[0], row[1]))
+    return [(page, snippet) for _, _, page, snippet in scored]

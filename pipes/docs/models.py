@@ -8,6 +8,7 @@ from wagtail.fields import StreamField
 from wagtail.models import Page, Orderable
 
 from .blocks import ContentBlock
+from .helpers.context import docs_page_context
 from modelcluster.fields import ParentalKey
 from modelcluster.models import ClusterableModel
 
@@ -66,32 +67,7 @@ class ContextMixin:
 
     def get_context(self, request, *args, **kwargs):
         context = super().get_context(request, *args, **kwargs)
-        context = self._set_sidebar_context(request, context)
-
-        menu = DocsMenu.objects.first()
-        menuitems = list(menu.menuitems.select_related('link').order_by('sort_order')) if menu else []
-        context['menuitems'] = menuitems
-        context['schema_registry'] = SCHEMA_REGISTRY
-
-        if request.user.is_authenticated and request.user.is_superuser:
-            context['full_doc_pages'] = list(FullDoc.objects.filter(live=True).order_by('title'))
-        else:
-            context['full_doc_pages'] = []
-
-        return context
-
-    def _set_sidebar_context(self, request, context):
-        context['right_sidebar_expanded'] = False
-        context['right_sidebar_toggle_icon_hidden'] = True
-        context['right_sidebar_hidden'] = True
-        context['hide_family_switcher'] = True
-
-        if not request.user.is_authenticated:
-            context['left_sidebar_hidden'] = True
-            context['docs_container_class'] = 'container py-4'
-        else:
-            context['docs_container_class'] = 'container-fluid px-4 my-4'
-        return context
+        return docs_page_context(request, context)
 
 
 class HomeDoc(ContextMixin, Page):
@@ -111,7 +87,7 @@ class HomeDoc(ContextMixin, Page):
         db_table = 'pipes_docs_home'
 
 
-class SideDoc(Page):
+class SideDoc(ContextMixin, Page):
     template = "side-doc-page.html"
 
     content = StreamField(ContentBlock(), blank=True, use_json_field=True)

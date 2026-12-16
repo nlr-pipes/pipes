@@ -6,6 +6,7 @@ from django.urls import reverse
 from pipes.access.models import AccessGroup, AccessRole, GroupMembership, GroupResourceBinding
 from pipes.comments.models import Comment
 from pipes.config.models import ConfigRecord
+from pipes.family.models import Family
 
 
 def _bind_user_to_config(user, config, role_name):
@@ -93,3 +94,55 @@ class ConfigCommentDeleteViewTest(TestCase):
         self.client.force_login(self.author)
         resp = self.client.post(self.url)
         self.assertEqual(resp.status_code, 400)
+
+
+class ConfigCommentSuperuserTest(TestCase):
+    """A superuser with no binding at all posts on every config surface."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user('owner', 'o@test.com', 'pass')
+        self.su = User.objects.create_superuser('root', 'root@test.com', 'pass')
+        self.client.force_login(self.su)
+        Family.objects.get_or_create(
+            name='default',
+            defaults={'display_name': 'Default', 'version': '1.0.0',
+                      'validator': 'pipes.family.contrib.default.validators.DefaultValidator'},
+        )
+
+    def _config(self, context_kind):
+        return ConfigRecord.objects.create(
+            name=f'Cfg-{context_kind}', family='default', format='TOML', data='', status='DRAFT',
+            created_by=self.owner, context_kind=context_kind,
+        )
+
+    def test_superuser_posts_and_page_offers_the_form(self):
+        for context_kind, url_name in (
+            ('project', 'myproject_config_record_update'),
+            ('catalog_model', 'mycatalog_model_config_record_update'),
+            ('catalog_dataset', 'mycatalog_dataset_config_record_update'),
+        ):
+            with self.subTest(context_kind=context_kind):
+                config = self._config(context_kind)
+                page = self.client.get(reverse(url_name, args=[config.pk]))
+                self.assertEqual(page.status_code, 200)
+                self.assertTrue(page.context['is_contributor'])
+                self.assertContains(page, 'comment_content')
+                resp = self.client.post(
+                    reverse('config_comment_add', args=[config.pk]),
+                    {'comment_content': 'from root'}, HTTP_HX_REQUEST='true')
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(
+                    Comment.objects.filter(object_id=config.pk, user=self.su, is_removed=False).count(), 1)
+
+    def test_actions_menu_hidden_when_it_would_be_empty(self):
+        config = self._config('catalog_model')
+        url = reverse('mycatalog_model_config_record_update', args=[config.pk])
+        self.assertContains(self.client.get(url), 'dropdown-toggle')
+        config.status = ConfigRecord.Status.SUBMITTED
+        config.save()
+        self.assertNotContains(self.client.get(url), 'dropdown-toggle')
+
+    def test_back_button_links_to_the_list(self):
+        config = self._config('catalog_model')
+        resp = self.client.get(reverse('mycatalog_model_config_record_update', args=[config.pk]))
+        self.assertContains(resp, f'href="{reverse("mycatalog_model_list")}" class="btn btn-sm btn-outline-secondary"')

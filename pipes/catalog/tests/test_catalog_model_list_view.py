@@ -396,6 +396,45 @@ class CatalogModelListConfigsInFlightTests(TestCase):
 
 
 
+class CatalogModelDraftConfigPaginationTests(TestCase):
+    def setUp(self):
+        self.url = reverse('mycatalog_model_list')
+        self.role = make_role('Contributor', 2)
+        self.user = User.objects.create_user(username='draft_pager', password='pass')
+        ct = ContentType.objects.get_for_model(ConfigRecord)
+        for i in range(25):
+            record = ConfigRecord.objects.create(
+                name=f'draft-{i:02d}',
+                data='{"catalog_models": [{"name": "A%d"}, {"name": "B%d"}]}' % (i, i),
+                format='JSON', family='default', context_kind='catalog_model',
+                status=ConfigRecord.Status.DRAFT,
+            )
+            UserResourceBinding.objects.create(
+                user=self.user, content_type=ct, object_id=record.pk, role=self.role)
+        self.client.force_login(self.user)
+
+    def test_first_page_holds_ten_configs_whole(self):
+        response = self.client.get(self.url)
+        self.assertEqual(len(response.context["configs_in_flight"]), 15)
+        self.assertEqual(response.context['draft_page']['total'], 25)
+        self.assertEqual(response.context['draft_page']['pages'], 2)
+        self.assertTrue(all(len(f['model_names']) == 2 for f in response.context['configs_in_flight']))
+
+    def test_second_page_holds_the_rest(self):
+        response = self.client.get(self.url, {'draft_page': 2})
+        self.assertEqual(len(response.context["configs_in_flight"]), 10)
+
+    def test_bad_page_number_falls_back(self):
+        response = self.client.get(self.url, {'draft_page': 'x'})
+        self.assertEqual(response.context['draft_page']['number'], 1)
+        response = self.client.get(self.url, {'draft_page': 99})
+        self.assertEqual(response.context['draft_page']['number'], 2)
+
+    def test_submitted_pagination_keeps_draft_page(self):
+        response = self.client.get(self.url, {'draft_page': 2})
+        self.assertContains(response, 'Showing 16&ndash;25 of 25')
+
+
 class CatalogModelListTemplateRenderTests(TestCase):
     def test_page_renders_configs_in_flight_and_inventory_sections(self):
         self.contributor_role = make_role('Contributor', 2)

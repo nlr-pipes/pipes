@@ -2,42 +2,25 @@
 
 Only live pages with no Wagtail view restriction are read (`public()`), so a page limited to
 a group or a login never reaches the assistant. Page bodies are flattened by
-`helpers/doc_text.py`; the model answers from that text.
+`pipes/docs/helpers/search.py`; the model answers from that text.
 """
 from html import unescape
 
-from pipes.assistant.helpers.doc_text import page_text, rank, terms
 from pipes.assistant.helpers.format import cap, link
-from pipes.docs.models import FullDoc, HomeDoc, SideDoc
+from pipes.docs.helpers.search import page_text, readable_pages, search_pages, terms
 
 SEARCH_LIMIT = 5
 
 
-def _pages():
-    """Readable documentation pages (those with a body), as specific page objects."""
-    return [
-        page
-        for model in (FullDoc, HomeDoc, SideDoc)
-        for page in model.objects.live().public()
-        if page.url
-    ]
-
-
 def search_docs(user, query):
     """Rank the documentation pages for a question; return links with the best-matching excerpt."""
-    words = terms(query)
-    if not words:
+    if not terms(query):
         return "Please provide a search term."
-    scored = []
-    for page in _pages():
-        score, snippet = rank(page, words)
-        if score:
-            scored.append((score, page.title, page, snippet))
-    scored.sort(key=lambda row: (-row[0], row[1]))
+    scored = search_pages(query)
     if not scored:
         return "No documentation pages found for that query."
     lines = []
-    for _, _, page, snippet in scored[:SEARCH_LIMIT]:
+    for page, snippet in scored[:SEARCH_LIMIT]:
         entry = f"- {link(page.url, page.title)}"
         if snippet:
             entry += f"\n  Excerpt: {snippet}"
@@ -51,7 +34,7 @@ def get_doc_page(user, title_or_slug):
     text = unescape(str(title_or_slug or '')).strip()
     if not text:
         return "Please provide a page title."
-    pages = _pages()
+    pages = readable_pages()
     slug = text.strip('/').rsplit('/', 1)[-1].lower()
     matches = [p for p in pages if p.title.lower() == text.lower() or p.slug == slug]
     if not matches:

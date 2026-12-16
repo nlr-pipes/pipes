@@ -51,6 +51,21 @@ class CatalogCommentAddViewTest(TestCase):
         self.assertEqual(resp.status_code, 403)
 
 
+class CatalogCommentSuperuserTest(TestCase):
+    def test_superuser_posts_on_private_catalog_without_binding(self):
+        owner = User.objects.create_user('own', 'own@test.com', 'pass')
+        catalog = Catalog.objects.create(name='Hidden', is_public=False, created_by=owner)
+        su = User.objects.create_superuser('root2', 'root2@test.com', 'pass')
+        self.client.force_login(su)
+        resp = self.client.post(
+            reverse('catalog_comment_add', kwargs={'pk': catalog.pk}),
+            {'comment_content': 'from root'}, HTTP_HX_REQUEST='true')
+        self.assertEqual(resp.status_code, 200)
+        ct = ContentType.objects.get_for_model(Catalog)
+        self.assertEqual(
+            Comment.objects.filter(content_type=ct, object_id=catalog.pk, user=su, is_removed=False).count(), 1)
+
+
 class CatalogCommentEditViewTest(TestCase):
     def setUp(self):
         self.author = User.objects.create_user('ea', 'ea@test.com', 'pass')

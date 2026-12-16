@@ -2,6 +2,11 @@
 
 <div class="p-2 small docs-left-sidebar">
 
+  {# Anonymous visitors have no sub navigation bar, so the search box sits here #}
+  {% if not request.user.is_authenticated %}
+    <div class="mb-3">{% include "partials/docs-search-form.html" %}</div>
+  {% endif %}
+
   {# FullDoc Links #}
   <ul class="nav nav-pills flex-column" id="left-sidebar-items" data-reorder-url="{% url 'docs:left_item_reorder' %}" data-csrf-token="{{ csrf_token }}">
     {% include "partials/left-sidebar-items.html" with menuitems=menuitems %}
@@ -77,3 +82,53 @@
   {% endfor %}
 
 </div>
+
+{% if request.user.is_superuser %}
+  {# One confirmation modal for every Remove button; the list is swapped by htmx, so it lives outside it #}
+  <div class="modal fade" id="removeDocLinkModal" tabindex="-1" aria-labelledby="removeDocLinkModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="removeDocLinkModalLabel">Remove link from the sidebar?</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p>Remove <strong id="removeDocLinkName"></strong> from the docs sidebar?</p>
+          <ul class="mb-0 small text-muted">
+            <li>The link disappears from the sidebar for everyone.</li>
+            <li>The page itself is not deleted and can be added back later.</li>
+          </ul>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-outline-danger" id="removeDocLinkConfirm">Remove</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var modalEl = document.getElementById('removeDocLinkModal');
+      var confirmBtn = document.getElementById('removeDocLinkConfirm');
+      // A modal inside the sidebar can sit under the page's own stacking contexts.
+      document.body.appendChild(modalEl);
+      var url = null;
+      modalEl.addEventListener('show.bs.modal', function (event) {
+        var btn = event.relatedTarget;
+        url = btn.getAttribute('data-item-url');
+        document.getElementById('removeDocLinkName').textContent = btn.getAttribute('data-item-name');
+      });
+      confirmBtn.addEventListener('click', function () {
+        if (!url) return;
+        var token = document.getElementById('left-sidebar-items').getAttribute('data-csrf-token');
+        htmx.ajax('DELETE', url, {
+          target: '#left-sidebar-items',
+          swap: 'innerHTML',
+          headers: {'X-CSRFToken': token}
+        });
+        url = null;
+        bootstrap.Modal.getInstance(modalEl).hide();
+      });
+    })();
+  </script>
+{% endif %}

@@ -14,7 +14,7 @@
   {% endif %}
 
   {% if comments %}
-  <div class="mb-3">
+  <div class="comment-list mb-3">
     {% for comment in comments %}
     <div class="comment p-3{% if not forloop.last %} mb-3 border-bottom pb-4{% endif %}{% if comment.pk == editing_pk %} comment--editing{% endif %}"
          data-comment-pk="{{ comment.pk }}">

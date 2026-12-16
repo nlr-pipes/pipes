@@ -121,12 +121,12 @@ def sort_links(params, sort, direction, keys):
     return links
 
 
-def paginate(entries, params, page_param='page'):
+def paginate(entries, params, page_param='page', page_size=PAGE_SIZE):
     """One page of `entries` plus the links the pagination partial renders.
     A bad or out-of-range page number gives the nearest valid page."""
     from urllib.parse import urlencode
     total = len(entries)
-    pages = max(1, -(-total // PAGE_SIZE))
+    pages = max(1, -(-total // page_size))
     try:
         number = int(params.get(page_param, 1))
     except (TypeError, ValueError):
@@ -144,14 +144,14 @@ def paginate(entries, params, page_param='page'):
             links.append({'gap': True})
         links.append({'number': n, 'url': url(n), 'current': n == number})
         last = n
-    start = (number - 1) * PAGE_SIZE
+    start = (number - 1) * page_size
     return {
-        'items': entries[start:start + PAGE_SIZE],
+        'items': entries[start:start + page_size],
         'number': number,
         'pages': pages,
         'total': total,
         'first': start + 1 if total else 0,
-        'last': min(start + PAGE_SIZE, total),
+        'last': min(start + page_size, total),
         'links': links,
         'prev_url': url(number - 1) if number > 1 else '',
         'next_url': url(number + 1) if number < pages else '',

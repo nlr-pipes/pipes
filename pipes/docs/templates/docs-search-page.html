@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Search | PIPES Docs{% endblock title %}
+
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/docs.css' %}?v=5">
+{% endblock extra_styles %}
+
+{% block sub_nav %}
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-0 small">
+      <li class="breadcrumb-item"><a href="/docs/">Docs</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Search</li>
+    </ol>
+  </nav>
+  {% include "partials/docs-search-form.html" %}
+{% endblock sub_nav %}
+
+{% block left_sidebar %}
+  {% if request.user.is_authenticated %}
+    {% include "docs-left-sidebar.html" %}
+  {% endif %}
+{% endblock left_sidebar %}
+
+{% block content %}
+<div class="{{ docs_container_class }}">
+  {% if not request.user.is_authenticated %}
+  <div class="d-flex gap-4 align-items-start">
+    <div class="docs-inline-sidebar flex-shrink-0">
+      {% include "docs-left-sidebar.html" %}
+    </div>
+    <div class="flex-grow-1 min-width-0">
+  {% endif %}
+
+  <div class="docs-page">
+    <div class="docs-page-header d-flex align-items-center gap-3">
+      <div class="docs-page-icon"><i class="fa-solid fa-magnifying-glass"></i></div>
+      <div><h1>Search results</h1></div>
+    </div>
+    <div class="docs-content">
+      {% if not query %}
+        <p class="text-muted">Type a word or phrase in the search box to find documentation pages.</p>
+      {% elif not results %}
+        <p>No pages found for <strong>{{ query }}</strong>.</p>
+      {% else %}
+        <p class="text-muted">{{ results|length }} page{{ results|length|pluralize }} found for <strong>{{ query }}</strong>.</p>
+        <ul class="list-unstyled">
+          {% for result in results %}
+            <li class="mb-3">
+              <a href="{{ result.page.url }}" class="fw-semibold">{{ result.page.title }}</a>
+              {% if result.snippet %}<div class="small text-muted">{{ result.snippet }}</div>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if not request.user.is_authenticated %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock content %}

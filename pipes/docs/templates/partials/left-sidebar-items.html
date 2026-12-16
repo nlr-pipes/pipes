@@ -22,12 +22,13 @@
       </a>
       {% if request.user.is_superuser %}
         <button
+          type="button"
           class="btn btn-link btn-sm text-danger p-0 ms-1 nav-label"
-          hx-delete="{% url 'docs:left_item_delete' item.pk %}"
-          hx-target="#left-sidebar-items"
-          hx-swap="innerHTML"
-          hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-          aria-label="Remove"
+          data-bs-toggle="modal"
+          data-bs-target="#removeDocLinkModal"
+          data-item-url="{% url 'docs:left_item_delete' item.pk %}"
+          data-item-name="{{ item.name }}"
+          aria-label="Remove {{ item.name }}"
         >
           <i class="fa-solid fa-xmark"></i>
         </button>

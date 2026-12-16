@@ -184,6 +184,15 @@
     background: #7DA544;
 }
 
+/* Recent catalogs: default logo tile green for Public, purple for Private (as the visibility pill) */
+.catalog-entry-avatar.avatar-public {
+    background: #7DA544;
+}
+
+.catalog-entry-avatar.avatar-private {
+    background: #8E44AD;
+}
+
 .catalog-entry-name {
     font-weight: 600;
     color: #212529;

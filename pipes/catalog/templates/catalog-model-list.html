@@ -87,7 +87,8 @@
     </div>
     <hr class="divider">
     {% if configs_in_flight %}
-    <div class="table-responsive mb-4">
+    <p class="text-muted small mb-2">Showing {{ draft_page.first }}&ndash;{{ draft_page.last }} of {{ draft_page.total }}</p>
+    <div class="table-responsive">
       <table class="table k-table">
         <thead>
           <tr><th>Model Name</th><th>Config</th><th>Status</th><th>Family</th><th>Created By</th><th>Created</th><th></th></tr>
@@ -120,6 +121,8 @@
         </tbody>
       </table>
     </div>
+    {% with page=draft_page %}{% include "partials/list-pagination.html" %}{% endwith %}
+    <div class="mb-4"></div>
     {% else %}
     <p class="text-muted small mb-4">No draft configs.</p>
     {% endif %}

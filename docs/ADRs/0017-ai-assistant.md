@@ -118,7 +118,7 @@ The assistant reads data only through one module, and no tool queries `Entity`, 
 - **Documentation** is read from the live `FullDoc`, `HomeDoc` and `SideDoc` pages through
   `.live().public()`, so a page with a Wagtail view restriction or an unpublished page is never
   searched or read. The body is a `ContentBlock` StreamField that Wagtail's search does not index, so
-  `helpers/doc_text.py` flattens the blocks (headings, rich text, callouts, tables, code, commands,
+  `pipes/docs/helpers/search.py` (shared with the docs search page) flattens the blocks (headings, rich text, callouts, tables, code, commands,
   captions) to text and ranks the pages by the question's words (title, then headings, then body;
   filler words dropped). The model reads the best page with `get_doc_page` and answers from it; the
   system prompt tells it to give the page's own steps with a link, never to invent steps the page does

@@ -152,15 +152,15 @@
                 <div class="catalog-entry-list">
                   {% for catalog in recent_catalogs %}
                     <div class="catalog-entry-item">
-                      <div class="catalog-entry-avatar avatar-model">
+                      <div class="catalog-entry-avatar {% if catalog.is_public %}avatar-public{% else %}avatar-private{% endif %}">
                         {% logo_or_icon catalog.logo "fa-layer-group" catalog.name %}
                       </div>
                       <div class="flex-grow-1">
                         <div class="d-flex align-items-center gap-2">
                           <a href="{% url 'catalog_browse' catalog.pk %}" class="catalog-entry-name text-decoration-none stretched-link">{{ catalog.name }}</a>
                         </div>
-                        <div class="catalog-entry-meta d-flex gap-3 mt-1">
-                          <span><i class="fa-solid {% if catalog.is_public %}fa-globe{% else %}fa-lock{% endif %}"></i> {% if catalog.is_public %}Public{% else %}Private{% endif %}</span>
+                        <div class="catalog-entry-meta d-flex align-items-center gap-3 mt-1">
+                          {% include "partials/catalog-visibility-badge.html" with public=catalog.is_public %}
                           <span><i class="fa-regular fa-clock"></i> Updated {{ catalog.updated_at|timesince }} ago</span>
                         </div>
                       </div>

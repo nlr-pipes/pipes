@@ -217,10 +217,12 @@
       const footerTop = footer.getBoundingClientRect().top + window.scrollY;
       // Baseline height: fill down to just above the footer.
       const baseline = Math.max(200, footerTop - top - 120);
-      // Grow beyond the baseline when there's enough content to need it,
-      // so the editor shows more of the content instead of scrolling internally.
+      // Grow beyond the baseline when there's content to show, but never taller
+      // than 70% of the window: past that the editor scrolls internally, so the
+      // buttons below it stay reachable.
       const contentH = editor.getScrollInfo().height;
-      const height = Math.max(baseline, contentH);
+      const maxHeight = Math.max(300, Math.round(window.innerHeight * 0.7));
+      const height = Math.min(Math.max(baseline, contentH), maxHeight);
       cmEl.style.height = height + 'px';
       editor.setSize(null, height);
     }
