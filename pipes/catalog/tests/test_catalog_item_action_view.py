@@ -461,7 +461,7 @@ class PublicApprovalTests(ActionBase):
 
     def test_email_failure_does_not_block_save(self):
         item = self.curated()
-        with patch('pipes.catalog.helpers.public_approval_email.EmailMessage.send',
+        with patch('pipes.notification.helpers.public_approval.EmailMessage.send',
                    side_effect=Exception('smtp down')):
             resp = self.post(item, 'approve_public', agree_publication_disclaimer='1')
         self.assertEqual(resp.status_code, 302)

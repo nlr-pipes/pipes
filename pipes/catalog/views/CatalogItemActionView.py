@@ -16,7 +16,7 @@ from pipes.catalog.helpers.logo import (
 from pipes.catalog.helpers.metadata_submission import (
     MetadataFormError, apply_and_validate_metadata,
 )
-from pipes.catalog.helpers.public_approval_email import send_public_approval_email
+from pipes.notification.helpers.public_approval import send_public_approval_email
 from pipes.catalog.helpers.visibility import user_can_curate_item
 from pipes.catalog.models import CatalogItem, CatalogItemStatus
 from pipes.catalog.views.CatalogItemDetailView import build_item_context

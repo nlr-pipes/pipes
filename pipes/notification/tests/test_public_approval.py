@@ -1,8 +1,8 @@
 from django.conf import settings
 from django.core import mail
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
 
-from pipes.catalog.helpers.public_approval_email import send_public_approval_email
+from pipes.notification.helpers.public_approval import send_public_approval_email
 from pipes.catalog.models import CatalogItemStatus
 from pipes.catalog.tests.factories import (
     bind, make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
@@ -34,6 +34,11 @@ class SendPublicApprovalEmailRecipientsTest(TestCase):
         bind(self.group_a_curator, self.group_a, 'Curator')
         bind(self.group_b_curator, self.group_b, 'Curator')
         bind(self.curator, self.catalog, 'Curator')  # acting curator also a catalog-wide curator
+
+    @override_settings(PIPES_TEAM_EMAIL='')
+    def test_no_bcc_when_team_email_empty(self):
+        self.assertTrue(send_public_approval_email(request_for(self.curator), self.item))
+        self.assertEqual(mail.outbox[0].bcc, [])
 
     def test_cc_includes_catalog_wide_and_own_group_curators_only(self):
         send_public_approval_email(request_for(self.curator), self.item)
@@ -94,6 +99,6 @@ class SendPublicApprovalEmailEdgeCasesTest(TestCase):
     def test_send_failure_returns_false_not_raises(self):
         from unittest.mock import patch
         user = make_user('failer')
-        with patch('pipes.catalog.helpers.public_approval_email.EmailMessage.send',
+        with patch('pipes.notification.helpers.public_approval.EmailMessage.send',
                    side_effect=Exception('smtp down')):
             self.assertFalse(send_public_approval_email(request_for(user), self.item))
