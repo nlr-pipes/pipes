@@ -184,23 +184,13 @@
     background: #7DA544;
 }
 
-/* Recent catalogs: green for Public, purple for Private (matches the visibility pill) */
+/* Recent catalogs: default logo tile green for Public, purple for Private (as the visibility pill) */
 .catalog-entry-avatar.avatar-public {
     background: #7DA544;
 }
 
 .catalog-entry-avatar.avatar-private {
     background: #8E44AD;
-}
-
-.catalog-entry-meta .catalog-visibility-text-public {
-    color: #4d7c1b;
-    font-weight: 600;
-}
-
-.catalog-entry-meta .catalog-visibility-text-private {
-    color: #732d91;
-    font-weight: 600;
 }
 
 .catalog-entry-name {
