@@ -224,29 +224,29 @@
         <div class="config-action-bar d-flex align-items-center justify-content-between mt-3 gap-2">
           <!-- Left: Save + Cancel -->
           <div class="d-flex gap-2">
-            <button type="submit" name="action" value="save" class="btn btn-primary" style="height:40px; width:110px;"
+            <button type="submit" name="action" value="save" class="btn btn-primary" style="height:40px; min-width:110px; white-space:nowrap;"
                     {% if record.status == 'SUBMITTED' or not is_contributor %}disabled{% endif %}>
               <i class="fa-solid fa-floppy-disk me-1"></i>Save
             </button>
             <a href="{{ list_url }}"
-               class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center" style="height:40px; width:110px;">
+               class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center" style="height:40px; min-width:110px; white-space:nowrap;">
               <i class="fa-solid fa-xmark me-1"></i>Cancel
             </a>
           </div>
           <!-- Right: Validate + Submit -->
           <div class="d-flex gap-2">
-            <button type="submit" name="action" value="validate" class="btn btn-primary" style="height:40px; width:110px;"
+            <button type="submit" name="action" value="validate" class="btn btn-primary" style="height:40px; min-width:110px; white-space:nowrap;"
                     {% if record.status == 'SUBMITTED' or not is_contributor %}disabled{% endif %}>
               <i class="fa-solid fa-clipboard-check me-1"></i>Validate
             </button>
             {% if record.status == 'SUBMITTED' %}
-            <button type="submit" name="action" value="submit" class="btn btn-success" style="height:40px; width:110px;" disabled title="Already submitted">
+            <button type="submit" name="action" value="submit" class="btn btn-success" style="height:40px; min-width:110px; white-space:nowrap;" disabled title="Already submitted">
             {% elif not is_contributor %}
-            <button type="submit" name="action" value="submit" class="btn btn-success" style="height:40px; width:110px;" disabled title="Insufficient permissions">
+            <button type="submit" name="action" value="submit" class="btn btn-success" style="height:40px; min-width:110px; white-space:nowrap;" disabled title="Insufficient permissions">
             {% elif record.status != 'VALIDATED' %}
-            <button type="submit" name="action" value="submit" class="btn btn-success" style="height:40px; width:110px;" disabled title="Validate first">
+            <button type="submit" name="action" value="submit" class="btn btn-success" style="height:40px; min-width:110px; white-space:nowrap;" disabled title="Validate first">
             {% else %}
-            <button type="submit" name="action" value="submit" class="btn btn-success" style="height:40px; width:110px;">
+            <button type="submit" name="action" value="submit" class="btn btn-success" style="height:40px; min-width:110px; white-space:nowrap;">
             {% endif %}
               <i class="fa-solid fa-paper-plane me-1"></i>Submit
             </button>
