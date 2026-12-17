@@ -93,7 +93,7 @@ transition succeeded (never on a rejected attempt).
   curator: catalog-wide curators plus the curators of the item's own `group`. Uses
   `pipes/notification/helpers/recipients.py:curators_for_resource`, the lookup ADR 0024 uses.
 - **Bcc:** `settings.PIPES_TEAM_EMAIL` (default `pipes@nlr.gov`, overridable via the
-  `PIPES_TEAM_EMAIL` env var).
+  `PIPES_TEAM_EMAIL` env var); left out when the setting is empty.
 
 **Body:** an HTML email (`notification/emails/public-approval.html`) built from the same
 `build_metadata_sections(item.live_metadata, schema_class)` data the public detail page renders,
