@@ -53,7 +53,7 @@ def effective_status(invitation):
     return invitation.status
 
 
-def send_invitation(invitation):
+def mark_invitation_sent(invitation):
     """Mark `invitation` as sent: new token, fresh clock, SENT status. Does not send email.
 
     Returns an error string, or None on success.

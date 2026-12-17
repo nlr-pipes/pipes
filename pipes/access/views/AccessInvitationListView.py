@@ -6,10 +6,10 @@ from django.urls import reverse
 from django.views import View
 
 from pipes.access.helpers.invitations import (
-    create_or_update_invitation, effective_status, revoke_invitation, send_invitation,
+    create_or_update_invitation, effective_status, revoke_invitation, mark_invitation_sent,
     update_invitation,
 )
-from pipes.access.helpers.notify import send_invitation_email
+from pipes.notification.helpers.invitation import send_invitation_email
 from pipes.access.models import AccessGroup, AccessInvitation, AccessRole
 
 
@@ -80,7 +80,7 @@ class AccessInvitationListView(LoginRequiredMixin, View):
         if not request.user.is_superuser:
             return HttpResponseForbidden()
         invitation = get_object_or_404(AccessInvitation, pk=invitation_pk)
-        invite_error = send_invitation(invitation)
+        invite_error = mark_invitation_sent(invitation)
         if invite_error:
             messages.error(request, invite_error)
         elif not send_invitation_email(request, invitation):
