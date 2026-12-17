@@ -1,7 +1,7 @@
 # ADR 0024 — Catalog Curator Email Notification
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-09, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24, 2026-12-14
+**Updated:** 2026-11-02, 2026-11-09, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24, 2026-12-14, 2026-12-16
 **Status:** Accepted
 
 ---
@@ -25,7 +25,7 @@ email — scoped strictly to that one section, never catalog-wide (§6).
 
 ## Decision
 
-### 1. Resolution logic lives in `pipes/catalog/helpers/notify.py`
+### 1. Resolution logic lives in `pipes/notification/helpers/recipients.py`
 
 `resolve_curator_notifications(catalog, *, scope=None)` is the
 single source of truth for "who gets notified, and about what." With `scope` omitted, it
@@ -79,7 +79,7 @@ return that section's resolved recipient emails and distinct pending-item count
 where `bcc_email` is `settings.PIPES_TEAM_EMAIL`, blind-copied on every reminder, §4)
 without sending anything. The `items` count is the number of **distinct** items across all of that
 section's recipients (`{ni.item.pk for n in notifications for ni in n.items}`), not recipients × items.
-`section_items` (`helpers/notify.py:section_qualifying_count`) is the number of qualifying items
+`section_items` (`recipients.py:section_qualifying_count`) is the number of qualifying items
 in the section whether or not anyone would be emailed, so the modal can tell "nothing needs
 curation" apart from "items are waiting but no bound member has the Curator role". The confirmation modal lists every recipient's email
 address as a bullet list, plus the item count in its lead sentence, so an Admin can see
@@ -104,8 +104,8 @@ outside the section they intended to nudge.
 
 ### 4. Email content
 
-`send_notification_email(request, catalog, notification)` renders
-`catalog-curation-notify-email-subject.txt` and `catalog-curation-notify-email-body.txt`
+`send_notification_email(request, catalog, notification)` (`pipes/notification/helpers/curation.py`, ADR 0042) renders
+`notification/emails/curation-reminder-subject.txt` and `notification/emails/curation-reminder-body.txt`
 (plain text, not HTML) and sends one `EmailMessage` per recipient: `to` is the curator's
 email, `bcc` is `settings.PIPES_TEAM_EMAIL` (env `PIPES_TEAM_EMAIL`, default
 `pipes@nlr.gov`, the same address the public-approval email blind-copies; left out when
@@ -203,7 +203,7 @@ sending invitations keeps the button in the panel without a page reload.
   previously have appeared in every section's sweep plus a combined one) is only reached
   by *directly* notifying them via a `GroupResourceBinding` on the `Catalog` itself; a
   per-`CatalogGroup`/per-Ungrouped-section send with `scope` set never resolves catalog-wide
-  curators, since `_curators_for_resource(scope)` only looks at bindings on `scope` itself.
+  curators, since `curators_for_resource(scope)` only looks at bindings on `scope` itself.
 - This ADR introduces no new permission model and no change to the underlying
   scope-resolution rules (`user_can_curate`/`user_can_curate_group`/
   `user_can_curate_ungrouped`) — it is purely a notification/reporting layer on top of the

@@ -86,7 +86,7 @@ pipes/
 │   │   └── urls.py             # HTTP URL patterns
 │   ├── catalog/                # Catalog/CatalogGroup/CatalogUngroupedScope/CatalogItem models (one CatalogItem per catalog+entity, with live/pending metadata); visibility, curation lifecycle, collaborator mgmt; per-catalog Examples browser (see ADRs 0012, 0016, 0019-0029, 0040; logos in the `catalog_logos` storage alias, Pillow)
 │   │   ├── apis/               # Read-only catalog REST endpoints (ADR 0019)
-│   │   ├── helpers/            # visibility.py, lifecycle.py, item_access.py, fingerprint.py, metadata_diff.py, metadata_submission.py, list_entries.py, utils.py, notify.py, public_approval_email.py, config_intake.py, logo.py (logo download/validation, `catalog_logos` storage helpers) — see §8
+│   │   ├── helpers/            # visibility.py, lifecycle.py, item_access.py, fingerprint.py, metadata_diff.py, metadata_submission.py, list_entries.py, utils.py, config_intake.py, logo.py (logo download/validation, `catalog_logos` storage helpers) — see §8
 │   │   ├── migrations/helpers/ # per_catalog_items.py — one-time split used by migration 0003
 │   │   ├── views/              # Catalog*/CatalogItemDetailView, CatalogItemActionView, CatalogItemLogoView (direct item logo edit, ADR 0040), CatalogMasterLogoView (master logo, ADR 0040), CatalogItemAddView/RemoveView/RestoreView/MoveGroupView, CatalogLogoView (catalog/group logos, ADR 0040), CatalogMaster{Detail,Edit,Delete,SubmitToCatalog}View, CatalogLegacyRedirectView, list/browse/examples/manage views
 │   │   ├── static/css/         # catalog.css (incl. `.catalog-logo-img`)
@@ -127,6 +127,10 @@ pipes/
 │   │   ├── views/              # SetFamilyView only
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind), get_collection_view_extractor(family, view_name)
 │   ├── home/                   # Landing/home page; HomeView, PlatformTermsView (`/platform-terms/`), AssistantTermsView (`/assistant-terms/`), PublicationDisclaimerView (`/publication-disclaimers/`, name `publication_disclaimers`); the three legal pages are standalone templates (`platform-terms.html`, `assistant-terms.html`, `publication-disclaimers.html`) linked from the footer
+│   ├── notification/           # Email notifications (ADR 0042), no models
+│   │   ├── helpers/            # sender.py (`fail_safe`), recipients.py (who is notified), curation.py, public_approval.py, invitation.py (one sender per email)
+│   │   ├── templates/notification/emails/  # subject and body templates of every email
+│   │   └── tests/              # test_sender.py, test_recipients.py, test_curation_reminder.py, test_public_approval.py, test_invitation_email.py
 │   └── project/                # User personal dashboard (MyProject); all project views, APIs, and templates
 │       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, ProjectRunLoadAPI, ProjectRunSaveAPI
 │       ├── helpers/            # record_log.py (overview Record Log card data)

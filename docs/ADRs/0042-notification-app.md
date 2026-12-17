@@ -1,7 +1,7 @@
 # ADR 0042 — Notification App
 
 **Date:** 2026-12-16
-**Status:** Proposed
+**Status:** Accepted
 
 ---
 

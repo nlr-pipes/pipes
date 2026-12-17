@@ -1,7 +1,7 @@
 # ADR 0023 — Public Approval Flag with Terms Agreement Gate
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-12-01 (×2), 2026-12-14
+**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-12-01 (×2), 2026-12-14, 2026-12-16
 **Status:** Accepted
 
 ---
@@ -82,8 +82,8 @@ badge, never as a status.
 ## Addendum: Public-approval confirmation email
 
 A successful `approve_public` action, or a `curate` action that keeps an already-public item
-public, sends a confirmation email: `pipes/catalog/helpers/public_approval_email.py:
-send_public_approval_email(request, item)`, called from `CatalogItemActionView.post()` after the
+public, sends a confirmation email: `pipes/notification/helpers/public_approval.py:
+send_public_approval_email(request, item)` (ADR 0042), called from `CatalogItemActionView.post()` after the
 transition succeeded (never on a rejected attempt).
 
 **Recipients:**
@@ -91,11 +91,11 @@ transition succeeded (never on a rejected attempt).
   and returns `False`.
 - **Cc:** every other curator who can see this item, deduplicated and excluding the acting
   curator: catalog-wide curators plus the curators of the item's own `group`. Uses
-  `pipes/catalog/helpers/notify.py:_curators_for_resource`, the lookup ADR 0024 uses.
+  `pipes/notification/helpers/recipients.py:curators_for_resource`, the lookup ADR 0024 uses.
 - **Bcc:** `settings.PIPES_TEAM_EMAIL` (default `pipes@nlr.gov`, overridable via the
   `PIPES_TEAM_EMAIL` env var).
 
-**Body:** an HTML email (`catalog-item-public-approval-email.html`) built from the same
+**Body:** an HTML email (`notification/emails/public-approval.html`) built from the same
 `build_metadata_sections(item.live_metadata, schema_class)` data the public detail page renders,
 with links to the catalog's browse page and the item's page
 (`request.build_absolute_uri(reverse(...))`).

@@ -1,7 +1,7 @@
 # ADR 0027 — Access Invitation
 
 **Date:** 2026-11-10
-**Updated:** 2026-11-10, 2026-11-24
+**Updated:** 2026-11-10, 2026-11-24, 2026-12-16
 **Status:** Accepted
 
 ---
@@ -222,8 +222,8 @@ on everywhere else to prevent duplicate accounts.
 - New model `AccessInvitation` in `pipes/access/models.py` + migration.
 - New `pipes/access/helpers/invitations.py`
   (`create_or_update_invitation`, `effective_status`,
-  `apply_invitations_for_user`) and `pipes/access/helpers/notify.py`
-  (`send_invitation_email`), following the module-naming convention in
+  `mark_invitation_sent`, `apply_invitations_for_user`) and
+  `pipes/notification/helpers/invitation.py` (`send_invitation_email`, ADR 0042), following the module-naming convention in
   CLAUDE.md §8.
 - `AccessGroupDetailView` gains invitation create/send/resend/revoke/edit
   actions and a new "Invitations" section in its Collaborators panel
