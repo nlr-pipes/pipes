@@ -1,0 +1,11 @@
+Hi,
+
+{{ admin_name }} added {{ items|length }} item{{ items|length|pluralize }} that you are a contact for to the catalog "{{ catalog.name }}".
+
+{% for entry in items %}- {{ entry.name }} ({{ entry.kind_label }}, group: {{ entry.group_name|default:"Ungrouped" }})
+  {{ entry.url }}
+{% endfor %}
+A catalog curator will review the item{{ items|length|pluralize }} before publication. A PIPES login is required to open the links.
+
+Thanks,
+The PIPES Team
