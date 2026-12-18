@@ -1,0 +1,75 @@
+from unittest.mock import patch
+
+from django.core import mail
+from django.test import RequestFactory, TestCase
+
+from pipes.catalog.tests.factories import (
+    bind, make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
+)
+from pipes.notification.helpers.intake.curation_requested import send_curation_requested_emails
+
+
+class CurationRequestedEmailTests(TestCase):
+    def setUp(self):
+        make_roles()
+        self.submitter = make_user('sub')
+        self.catalog = make_catalog('Grid Catalog')
+        self.group = make_group(self.catalog, 'Transmission')
+        self.cat_curator = make_user('catcur')
+        self.group_curator = make_user('grpcur')
+        bind(self.cat_curator, self.catalog, 'Curator')
+        bind(self.group_curator, self.group, 'Curator')
+        self.item = make_catalog_item(self.catalog, make_master('Model One', owner=self.submitter), group=self.group)
+
+    def _request(self):
+        request = RequestFactory().get('/', HTTP_HOST='pipes.test')
+        request.user = self.submitter
+        return request
+
+    def test_curation_requested_goes_to_catalog_and_group_curators(self):
+        sent = send_curation_requested_emails(self._request(), self.item)
+        self.assertEqual(sent, 2)
+        self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['catcur@example.com', 'grpcur@example.com'])
+        for message in mail.outbox:
+            self.assertEqual((message.cc, message.bcc), ([], []))
+        self.assertIn('Model One', mail.outbox[0].subject)
+        self.assertIn('Transmission', mail.outbox[0].body)
+        self.assertIn(f'/catalog/models/{self.item.pk}/', mail.outbox[0].body)
+
+    def test_no_group_notifies_catalog_curators_only(self):
+        self.item.group = None
+        self.item.save()
+        self.assertEqual(send_curation_requested_emails(self._request(), self.item), 1)
+        self.assertEqual(mail.outbox[0].to, ['catcur@example.com'])
+
+    def test_submitter_who_is_curator_is_excluded(self):
+        bind(self.submitter, self.catalog, 'Curator')
+        send_curation_requested_emails(self._request(), self.item)
+        self.assertNotIn('sub@example.com', [m.to[0] for m in mail.outbox])
+
+    def test_curator_of_both_scopes_gets_one_email(self):
+        bind(self.cat_curator, self.group, 'Curator')
+        self.assertEqual(send_curation_requested_emails(self._request(), self.item), 2)
+
+    def test_deactivated_and_blank_email_curators_skipped(self):
+        self.cat_curator.is_active = False
+        self.cat_curator.save()
+        self.group_curator.email = ''
+        self.group_curator.save()
+        self.assertEqual(send_curation_requested_emails(self._request(), self.item), 0)
+        self.assertEqual(mail.outbox, [])
+
+    def test_send_failure_returns_fewer_and_never_raises(self):
+        real = mail.send_mail
+        calls = {'n': 0}
+
+        def flaky(*args, **kwargs):
+            calls['n'] += 1
+            if calls['n'] == 1:
+                raise RuntimeError('smtp down')
+            return real(*args, **kwargs)
+
+        with patch('pipes.notification.helpers.intake.curation_requested.send_mail', side_effect=flaky):
+            with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
+                sent = send_curation_requested_emails(self._request(), self.item)
+        self.assertEqual(sent, 1)

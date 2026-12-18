@@ -1,0 +1,15 @@
+Hi{% if curator_name %} {{ curator_name }}{% endif %},
+
+{{ submitter_name }} submitted "{{ item_name }}" to the catalog "{{ catalog.name }}" and it is waiting for curation.
+
+Item: {{ item_name }}
+Catalog: {{ catalog.name }}
+Group: {{ group_name|default:"Ungrouped" }}
+Submitted by: {{ submitter_name }}
+
+Open the item to start curation (a PIPES login is required):
+
+{{ item_url }}
+
+Thanks,
+The PIPES Team

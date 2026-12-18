@@ -1,0 +1,17 @@
+Hi,
+
+{{ submitter_name }} submitted "{{ item_name }}" to the catalog "{{ catalog.name }}" for publication.
+
+Item: {{ item_name }}
+Kind: {{ kind_label }}
+Catalog: {{ catalog.name }}
+Group: {{ group_name|default:"Ungrouped" }}
+{% if pre_approved_public %}Public release: pre-approved by the submitter; it applies once the item is curated and published unchanged.
+{% else %}Public release: not requested.
+{% endif %}
+A catalog curator will now review the item. You can follow its progress here (a PIPES login is required):
+
+{{ item_url }}
+
+Thanks,
+The PIPES Team

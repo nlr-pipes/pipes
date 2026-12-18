@@ -12,6 +12,8 @@ from pipes.catalog.helpers.logo import prepare_master_logo
 from pipes.catalog.helpers.utils import get_submittable_catalogs
 from pipes.catalog.helpers.visibility import user_can_edit_master
 from pipes.domain.models import Entity
+from pipes.notification.helpers.intake.curation_requested import send_curation_requested_emails
+from pipes.notification.helpers.intake.submitted import send_submitted_emails
 
 MASTER_URL_NAMES = {
     'catalog_model': 'mycatalog_model_master',
@@ -51,12 +53,16 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
 
         logo = prepare_master_logo(entity)  # downloaded before any transaction (ADR 0040 §4)
         try:
-            lifecycle.add_to_catalog(
+            item = lifecycle.add_to_catalog(
                 catalog, entity, request.user, pre_approve_public=pre_approve_public, group=group,
                 logo=logo)
         except TransitionError as exc:
             messages.error(request, exc.message)
             return redirect(reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}))
+
+        # Never blocks the submission: each sender logs its own failures (ADR 0043).
+        send_submitted_emails(request, item)
+        send_curation_requested_emails(request, item)
 
         messages.success(
             request,

@@ -1,0 +1,1 @@
+[PIPES] Submitted to {{ catalog.name }}: {{ item_name }}
