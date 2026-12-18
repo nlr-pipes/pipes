@@ -46,6 +46,8 @@ pipes/notification/
     curation.py         # curation reminder email (send_notification_email)
     public_approval.py  # public-approval email (send_public_approval_email)
     invitation.py       # invitation email (send_invitation_email)
+    eml_backend.py      # local-development backend: one .eml file per message
+  templatetags/email_tags.py       # email_value: email-safe rendering of nested metadata
   templates/notification/emails/   # subject and body templates of every email
   tests/
 ```
@@ -65,14 +67,30 @@ delivery cannot block a state transition or the remaining recipients. `fail_safe
 No notification email is blind-copied. Curators are emailed only while their account is active and
 has an email address. The invitation email never carries the role.
 
-### 4. Dependency direction
+### 4. Email HTML
+
+Email HTML carries its styling inline: an email client loads no stylesheet and does not inherit fonts
+into tables. `templatetags/email_tags.py:email_value` renders nested metadata (scalars, lists, dicts,
+lists of dicts) as nested tables with bold, formatted keys; every cell sets the same font family and
+size (12px; the header band uses 11px and 16px). The web pages keep `pipes_tags.nested_value`, which
+depends on Bootstrap.
+
+### 5. Local development
+
+With `pipes.settings.local`, `EMAIL_BACKEND` is `helpers/eml_backend.py:EmlFileEmailBackend`: each
+message is written to its own `.eml` file (`<timestamp>-<subject slug>-<id>.eml`) in
+`settings.EMAIL_FILE_PATH` (`local-emails/` in the repository root, git-ignored), which Outlook opens
+directly. Nothing is printed to the terminal; one INFO log line per message names the file, the
+recipients and the subject, never the body. Tests use the in-memory backend.
+
+### 6. Dependency direction
 
 `notification` imports models and helpers from `access`, `catalog` and `family`. Those apps import
 `notification.helpers` only inside views and other call sites, never from their models, so no
 module-level cycle exists. `accounts` keeps calling `access.helpers.invitations` for invitation
 acceptance.
 
-### 5. Naming
+### 7. Naming
 
 `access.helpers.invitations.send_invitation`, which only marks an invitation as sent and sends no
 email, is `mark_invitation_sent`. `curators_for_resource` is public because the approval email and

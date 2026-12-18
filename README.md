@@ -103,6 +103,11 @@ $ python manage.py sync_families
 $ python manage.py load_docs
 ```
 
+### Local Emails
+
+In development, emails are not sent. Each one is saved as an `.eml` file in `local-emails/` (git-ignored)
+that you can open in Outlook, and the terminal shows one log line per email (file, recipients, subject).
+
 ### Wagtail Admin for Docs
 
 Visit http://127.0.0.1:8000/docsadmin/

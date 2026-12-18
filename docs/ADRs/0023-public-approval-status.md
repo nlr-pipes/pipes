@@ -95,7 +95,8 @@ transition succeeded (never on a rejected attempt).
 - **Bcc:** none.
 
 **Body:** an HTML email (`notification/emails/public-approval.html`) built from the same
-`build_metadata_sections(item.live_metadata, schema_class)` data the public detail page renders,
+`build_metadata_sections(item.live_metadata, schema_class)` data the public detail page renders, with
+values rendered by `email_tags.email_value` (inline styles and tables, one font family, 12px text),
 with links to the catalog's browse page and the item's page
 (`request.build_absolute_uri(reverse(...))`).
 

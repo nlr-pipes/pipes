@@ -128,9 +128,10 @@ pipes/
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind), get_collection_view_extractor(family, view_name)
 │   ├── home/                   # Landing/home page; HomeView, PlatformTermsView (`/platform-terms/`), AssistantTermsView (`/assistant-terms/`), PublicationDisclaimerView (`/publication-disclaimers/`, name `publication_disclaimers`); the three legal pages are standalone templates (`platform-terms.html`, `assistant-terms.html`, `publication-disclaimers.html`) linked from the footer
 │   ├── notification/           # Email notifications (ADR 0042), no models
-│   │   ├── helpers/            # sender.py (`fail_safe`), recipients.py (who is notified), curation.py, public_approval.py, invitation.py (one sender per email)
+│   │   ├── helpers/            # sender.py (`fail_safe`), recipients.py (who is notified), curation.py, public_approval.py, invitation.py (one sender per email), eml_backend.py (local-development email backend: one `.eml` file per message in `local-emails/`)
+│   │   ├── templatetags/      # email_tags.py — `email_value` (email-safe nested metadata: inline styles, tables, one font size), `rows_dict`
 │   │   ├── templates/notification/emails/  # subject and body templates of every email
-│   │   └── tests/              # test_sender.py, test_recipients.py, test_curation_reminder.py, test_public_approval.py, test_invitation_email.py
+│   │   └── tests/              # test_sender.py, test_recipients.py, test_curation_reminder.py, test_public_approval.py, test_invitation_email.py, test_email_tags.py, test_eml_backend.py
 │   └── project/                # User personal dashboard (MyProject); all project views, APIs, and templates
 │       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, ProjectRunLoadAPI, ProjectRunSaveAPI
 │       ├── helpers/            # record_log.py (overview Record Log card data)

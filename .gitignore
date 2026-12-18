@@ -200,3 +200,6 @@ staticfiles/
 media/
 certs/
 .env.prod
+
+# Local development emails (.eml files saved by the local email backend)
+local-emails/
