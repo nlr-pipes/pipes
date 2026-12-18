@@ -743,7 +743,7 @@ git commit -m "feat(catalog): Submit to Catalog action on the master page"
 **Files:**
 - Create: `docs/ADRs/0039-catalog-master-self-submission.md`
 - Modify: `docs/claude/04-adrs-table.md`
-- Modify: `docs/claude/02-project-modules.md`
+- Modify: `docs/claude/02-project-structures.md`
 
 **Interfaces:**
 - None (documentation only). No tests — this task is prose, reviewed by reading, not run.
@@ -763,14 +763,14 @@ Append after the `0038` row:
 | 0039 | `docs/ADRs/0039-catalog-master-self-submission.md` | Self-service master submission to any visible catalog from the master page, with optional public pre-approval that auto-applies at curation if the record goes through unchanged |
 ```
 
-- [ ] **Step 3: Update the `catalog` entry in `docs/claude/02-project-modules.md`**
+- [ ] **Step 3: Update the `catalog` entry in `docs/claude/02-project-structures.md`**
 
 In the **Pages** paragraph's master-page bullet, after the existing Actions-menu sentence ("...an Actions menu (View master version, Remove from catalog / Restore)" — note: this is actually the item page; find the master page's own Actions-menu sentence, "...an Actions menu (Edit master version, Retire master or Delete master)") add a clause noting the new "Submit to Catalog" item, Editor+, opening a modal that creates a `CatalogItem` in any catalog from `get_visible_catalogs`, with an option to pre-approve for public (ADR 0039). Keep the edit terse and in the same run-on style as the surrounding text — this doc describes current system state, not history, so don't phrase it as "was added."
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add docs/ADRs/0039-catalog-master-self-submission.md docs/claude/04-adrs-table.md docs/claude/02-project-modules.md
+git add docs/ADRs/0039-catalog-master-self-submission.md docs/claude/04-adrs-table.md docs/claude/02-project-structures.md
 git commit -m "docs: ADR 0039 for catalog master self-submission"
 ```
 

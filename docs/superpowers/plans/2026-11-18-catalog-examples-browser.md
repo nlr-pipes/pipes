@@ -41,7 +41,7 @@
 - `pipes/catalog/views/__init__.py`, `pipes/catalog/urls.py` — modify: wire up the new view.
 - `pipes/catalog/templates/catalog-examples.html` — create: the page template.
 - `pipes/catalog/templates/catalog-detail.html`, `pipes/catalog/templates/catalog-browse.html` — modify: add the "Examples" entry-point button.
-- `docs/ADRs/0028-catalog-examples-browser.md`, `docs/claude/04-adrs-table.md`, `docs/claude/02-project-modules.md` — new ADR + doc updates.
+- `docs/ADRs/0028-catalog-examples-browser.md`, `docs/claude/04-adrs-table.md`, `docs/claude/02-project-structures.md` — new ADR + doc updates.
 
 ---
 
@@ -50,7 +50,7 @@
 **Files:**
 - Create: `docs/ADRs/0028-catalog-examples-browser.md`
 - Modify: `docs/claude/04-adrs-table.md`
-- Modify: `docs/claude/02-project-modules.md`
+- Modify: `docs/claude/02-project-structures.md`
 
 **Interfaces:**
 - Produces: nothing code-facing; later tasks don't depend on this task's content, only on the fact that it lands first per CLAUDE.md §4/§6 ("document new decisions as ADRs before implementation begins").
@@ -70,14 +70,14 @@ Follow the format of `docs/ADRs/0026-catalog-config-inventory-merge.md` (`# ADR 
 
 One row: `| 0028 | `docs/ADRs/0028-catalog-examples-browser.md` | Catalog Examples Browser — schema-marker-driven generic collection views, starting with GSC example datasets |`.
 
-- [ ] **Step 3: Update the catalog section of `docs/claude/02-project-modules.md`**
+- [ ] **Step 3: Update the catalog section of `docs/claude/02-project-structures.md`**
 
 Add a short paragraph after the existing `catalog` app description (or as its own bullet) noting: `CatalogExamplesView` (`/catalogs/<pk>/examples/`, `catalog_examples`) lists example datasets nested in GSC `catalog_model` items' `inputs`/`outputs` → `general_data_description` → `examples`, built on the generic `pipes/family/helpers/schema_collections.py` walker and per-family `COLLECTION_VIEW_EXTRACTORS`; reference ADR 0028.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add docs/ADRs/0028-catalog-examples-browser.md docs/claude/04-adrs-table.md docs/claude/02-project-modules.md
+git add docs/ADRs/0028-catalog-examples-browser.md docs/claude/04-adrs-table.md docs/claude/02-project-structures.md
 git commit -m "docs: add ADR 0028 for the catalog examples browser"
 ```
 

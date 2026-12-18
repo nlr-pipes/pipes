@@ -133,7 +133,7 @@ primitives (`AccessGroup`, `GroupMembership`, `GroupResourceBinding`, `AccessRol
 - **Modify** `pipes/access/tests/test_views.py` — new `AccessRoleListView` catalog-section
   test for the ungrouped scope.
 - **Create** `docs/ADRs/0022-catalog-curation-page-inline-access.md`.
-- **Modify** `docs/claude/04-adrs-table.md`, `docs/claude/02-project-modules.md`,
+- **Modify** `docs/claude/04-adrs-table.md`, `docs/claude/02-project-structures.md`,
   `CLAUDE.md` (per "Documentation" section of the design doc).
 
 ---
@@ -1426,7 +1426,7 @@ git commit -m "feat: replace per-section Manage Collaborators modal with inline 
 **Files:**
 - Create: `docs/ADRs/0022-catalog-curation-page-inline-access.md`
 - Modify: `docs/claude/04-adrs-table.md`
-- Modify: `docs/claude/02-project-modules.md`
+- Modify: `docs/claude/02-project-structures.md`
 - Modify: `CLAUDE.md`
 
 **Interfaces:**
@@ -1457,7 +1457,7 @@ scope is partially reinstated by ADR 0022 (don't rewrite 0021's own row's histor
 description — append, per the design doc's instruction to keep 0021 accurate to its own
 time).
 
-- [ ] **Step 3: Update `docs/claude/02-project-modules.md`**
+- [ ] **Step 3: Update `docs/claude/02-project-structures.md`**
 
 In the `catalog` app's long descriptive paragraph, extend the `CatalogCurationView`/
 `catalog-curation.html` description to mention: the inline per-section access area
@@ -1476,7 +1476,7 @@ abbreviation conventions.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add docs/ADRs/0022-catalog-curation-page-inline-access.md docs/claude/04-adrs-table.md docs/claude/02-project-modules.md CLAUDE.md
+git add docs/ADRs/0022-catalog-curation-page-inline-access.md docs/claude/04-adrs-table.md docs/claude/02-project-structures.md CLAUDE.md
 git commit -m "docs: add ADR 0022 for inline curation-page access redesign"
 ```
 

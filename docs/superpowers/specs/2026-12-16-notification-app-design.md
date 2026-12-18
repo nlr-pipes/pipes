@@ -38,7 +38,7 @@ pipes/notification/
 - `access/helpers/invitations.py` stays (lifecycle of the model). Its `send_invitation` (only marks SENT, sends nothing) is renamed `mark_invitation_sent`; callers updated.
 - `sender.py` replaces the try/except-log-return-bool block repeated in the three senders.
 - Dependencies: `catalog`/`access` views import `notification.helpers`; `notification` imports `access`, `catalog`, `family` models/helpers. Nothing imports back at module level.
-- Docs updated: CLAUDE.md structure tree, `docs/claude/02-project-modules.md`, ADRs 0023, 0024, 0027 (with `**Updated:**` date), ADR table if wording changes.
+- Docs updated: CLAUDE.md structure tree, `docs/claude/02-project-structures.md`, ADRs 0023, 0024, 0027 (with `**Updated:**` date), ADR table if wording changes.
 
 ## Left to the builder
 Exact function names inside the new modules beyond those above; how to split shared context building between `curation.py` and `public_approval.py`; test file placement details. Verify with `docker compose exec app python manage.py test pipes.notification pipes.access pipes.catalog pipes.accounts --settings pipes.settings.local`.

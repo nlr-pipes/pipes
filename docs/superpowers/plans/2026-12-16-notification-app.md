@@ -17,7 +17,7 @@
 - Helper modules live in `pipes/notification/helpers/` (CLAUDE.md §8); email templates live in `pipes/notification/templates/notification/emails/`.
 - Every sender stays "never raises, returns bool, logs the exception"; recipients, subject, body, BCC (`settings.PIPES_TEAM_EMAIL`, skipped when empty) and the invitation email's no-role-in-context rule are unchanged.
 - Run tests only via `docker compose exec app python manage.py test <paths> --settings pipes.settings.local`; no other virtualenv.
-- Docs updated in the same change: CLAUDE.md tree, `docs/claude/02-project-modules.md`, ADRs 0023, 0024, 0027 (`**Updated:**` line; current-state wording, no change-history language).
+- Docs updated in the same change: CLAUDE.md tree, `docs/claude/02-project-structures.md`, ADRs 0023, 0024, 0027 (`**Updated:**` line; current-state wording, no change-history language).
 
 ## Review Focus
 
@@ -112,7 +112,7 @@
 ### Task 5: Documentation
 
 **Files:**
-- Modify: `CLAUDE.md` (project-structure tree: add `notification/` entry with `helpers/`, `templates/notification/emails/`, `tests/`; remove `notify.py, public_approval_email.py` from the catalog helpers line; remove `access/helpers` notify mention if present), `docs/claude/02-project-modules.md` (catalog public-approval and curator-notification paragraphs, access invitations paragraph, and a new `notification` key-domain-app entry), `docs/ADRs/0023-public-approval-status.md`, `0024-catalog-curator-email-notification.md`, `0027-access-invitation.md`, `docs/claude/04-adrs-table.md` (add the ADR 0042 row, `docs/ADRs/0042-notification-app.md`, already written; update any topic line that mentions old paths), and `CLAUDE.md` §4 includes that table via the file above.
+- Modify: `CLAUDE.md` (project-structure tree: add `notification/` entry with `helpers/`, `templates/notification/emails/`, `tests/`; remove `notify.py, public_approval_email.py` from the catalog helpers line; remove `access/helpers` notify mention if present), `docs/claude/02-project-structures.md` (catalog public-approval and curator-notification paragraphs, access invitations paragraph, and a new `notification` key-domain-app entry), `docs/ADRs/0023-public-approval-status.md`, `0024-catalog-curator-email-notification.md`, `0027-access-invitation.md`, `docs/claude/04-adrs-table.md` (add the ADR 0042 row, `docs/ADRs/0042-notification-app.md`, already written; update any topic line that mentions old paths), and `CLAUDE.md` §4 includes that table via the file above.
 
 - [ ] **Step 1: Update every path/name** in those files to the new modules (`pipes/notification/helpers/{recipients,curation,public_approval,invitation,sender}.py`, `curators_for_resource`, `mark_invitation_sent`), state facts in present tense, and set each touched ADR's `**Updated:**` date to 2026-12-16.
 - [ ] **Step 2: Verify** with `grep -rn "catalog/helpers/notify\|public_approval_email\|access/helpers/notify\|_curators_for_resource\|send_invitation\b" CLAUDE.md docs/ADRs docs/claude`. Expected: no matches.

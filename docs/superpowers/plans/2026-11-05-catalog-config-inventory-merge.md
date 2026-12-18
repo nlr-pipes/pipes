@@ -24,7 +24,7 @@
 - Inventory row's "Public" badge ("Approved public" / dash) reflects `CatalogItem.approved_public` (global, one per item) — shown once, separate from the per-catalog curation chips.
 - Inventory row's "Catalogs & Curation Status" column lists one chip per `CatalogCurationItem.objects.filter(item=item).select_related('catalog')` row, each showing catalog name (linking to it) + that catalog's `status` badge (Uncurated/In Curation/Curated). Zero rows → "Not added to any catalog yet".
 - Retire `catalog_config_record_list`/`catalog_config_record_create`/`catalog_config_record_update`/`catalog_config_record_delete` URLs and the `ConfigRecordListView`'s catalog-section usage; `myproject_config_record_list` and friends are untouched.
-- Update ADR table (`docs/claude/04-adrs-table.md`) and module docs (`docs/claude/02-project-modules.md`) per CLAUDE.md §5, including correcting the stale `approved_public` location note on ADR 0020.
+- Update ADR table (`docs/claude/04-adrs-table.md`) and module docs (`docs/claude/02-project-structures.md`) per CLAUDE.md §5, including correcting the stale `approved_public` location note on ADR 0020.
 
 ## Review Focus
 
@@ -784,7 +784,7 @@ git commit -m "refactor: retire catalog-section config record routes, merge into
 ### Task 8: Documentation maintenance
 
 **Files:**
-- Modify: `docs/claude/02-project-modules.md`
+- Modify: `docs/claude/02-project-structures.md`
 - Modify: `docs/claude/04-adrs-table.md`
 - Create: `docs/ADRs/0026-catalog-config-inventory-merge.md`
 
@@ -800,7 +800,7 @@ Create `docs/ADRs/0026-catalog-config-inventory-merge.md` documenting: the Confi
 
 Add a row for ADR 0026. Also fix the stale note on ADR 0020's gist line if it currently implies `approved_public` lives on `CatalogCurationItem` — it lives on `CatalogItem` as of commit `e308c78`/migration `0009_move_approved_public_to_catalog_item.py` (ADR 0023 already documents this; 0020's one-line gist just needs its wording checked and corrected if it overstates `CatalogCurationItem`'s role).
 
-- [ ] **Step 3: Update `docs/claude/02-project-modules.md`**
+- [ ] **Step 3: Update `docs/claude/02-project-structures.md`**
 
 Update the `catalog` section's description of `CatalogModelListView`/`CatalogDatasetListView` to describe the new Configs-in-Flight + Inventory structure, the `curated_only=False` visibility change, and removal of the standalone catalog-section config list. Remove any reference to `catalog_config_record_list` as a separate page.
 
@@ -811,7 +811,7 @@ Update the `catalog` section's description of `CatalogModelListView`/`CatalogDat
 - [ ] **Step 5: Commit**
 
 ```bash
-git add docs/ADRs/0026-catalog-config-inventory-merge.md docs/claude/02-project-modules.md docs/claude/04-adrs-table.md CLAUDE.md
+git add docs/ADRs/0026-catalog-config-inventory-merge.md docs/claude/02-project-structures.md docs/claude/04-adrs-table.md CLAUDE.md
 git commit -m "docs: add ADR 0026 for catalog config/inventory merge"
 ```
 

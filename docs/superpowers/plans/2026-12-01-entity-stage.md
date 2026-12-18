@@ -8,7 +8,7 @@
 
 **Tech Stack:** Django 5, PostgreSQL recursive CTEs (`downstream`/`upstream`), Pydantic v2 schemas, DRF, React/ReactFlow panel (prebuilt bundles).
 
-**Spec:** `docs/ADRs/0037-entity-stage.md` (Accepted). Read ADRs 0015, 0030, 0031 and `docs/claude/02-project-modules.md` ("Entity update") first.
+**Spec:** `docs/ADRs/0037-entity-stage.md` (Accepted). Read ADRs 0015, 0030, 0031 and `docs/claude/02-project-structures.md` ("Entity update") first.
 
 ## Global Constraints
 
@@ -114,7 +114,7 @@ Policies read `self.stage`; they return nothing when the stage is `planning`. Al
 
 ### Task 6: Docs and final verification
 
-- [ ] ADR 0037: confirm statements against the code, `**Updated:**` date; ADR 0015 (policies get the stage), 0030 (form checkbox, the mark in the review step, lock), 0031 (descriptor `stage`, panel badge), 0033-0036 (badge and the Complete lock per kind), `docs/claude/02-project-modules.md`, `03-architecture.md`, `04-adrs-table.md`, `CLAUDE.md` tree (new files). Facts, no change-history wording.
+- [ ] ADR 0037: confirm statements against the code, `**Updated:**` date; ADR 0015 (policies get the stage), 0030 (form checkbox, the mark in the review step, lock), 0031 (descriptor `stage`, panel badge), 0033-0036 (badge and the Complete lock per kind), `docs/claude/02-project-structures.md`, `03-architecture.md`, `04-adrs-table.md`, `CLAUDE.md` tree (new files). Facts, no change-history wording.
 - [ ] Full suite `pipes.domain pipes.project pipes.family pipes.config`, `manage.py check`, `npm test`; bundles byte-identical to HEAD source; commit `docs: entity stage documented`.
 
 ## Notes for the controller

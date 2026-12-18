@@ -20,7 +20,7 @@
 - No data migration for existing catalog-wide/per-group dedicated groups — only the `(Ungrouped)` ones are migrated (ADR §1, §8).
 - `docker compose exec app python manage.py test <paths> --settings pipes.settings.local` is the only test runner (CLAUDE.md §7) — never a local venv.
 - Test files use plain `django.test.TestCase` with local module-level helper functions (`make_role`, `make_catalog`, `bind_user_as_admin`, ...), duplicated per file — no shared fixtures/factories (established convention, confirmed in `test_catalog_curator_role.py`, `test_catalog_detail_view.py`, `test_catalog_access_group_views.py`, `access/tests/test_views.py`).
-- After the code changes, CLAUDE.md, `docs/claude/02-project-modules.md`, and ADRs 0003/0012/0020 need their descriptions updated per ADR 0021's Consequences section (CLAUDE.md §5) — this is Task 11.
+- After the code changes, CLAUDE.md, `docs/claude/02-project-structures.md`, and ADRs 0003/0012/0020 need their descriptions updated per ADR 0021's Consequences section (CLAUDE.md §5) — this is Task 11.
 
 ## Review Focus
 
@@ -579,7 +579,7 @@ git commit -m "feat: delete-blocked group page lists every bound resource with i
 
 **Files:**
 - Modify: `CLAUDE.md`
-- Modify: `docs/claude/02-project-modules.md`
+- Modify: `docs/claude/02-project-structures.md`
 - Modify: `docs/ADRs/0003-user-authorization.md`
 - Modify: `docs/ADRs/0012-catalog-design.md`
 - Modify: `docs/ADRs/0020-catalog-curator.md`
@@ -592,11 +592,11 @@ Per CLAUDE.md §5 ("update all affected documentation in the same commit or PR")
 
 - [ ] **Step 3:** Update `docs/ADRs/0020-catalog-curator.md` — mark §1, §2, §2b, §5, §6 as superseded by ADR 0021 (following this repo's existing convention, seen in ADR 0016's own superseded-section notes, of a parenthetical pointer rather than deleting the historical content outright), while leaving the Curator=level-4/Admin=level-5 renumbering sections intact and unmarked (ADR 0021 doesn't touch them). Bump its `**Updated:**` date line.
 
-- [ ] **Step 4:** Update `CLAUDE.md`'s catalog app bullet and `docs/claude/02-project-modules.md`'s catalog/access bullets to reflect: the deleted Curator views/URLs/template, the new `CatalogCollaboratorCreateView`/`CatalogCollaboratorMemberView`/`CatalogGroupCollaboratorCreateView`/`CatalogGroupCollaboratorMemberView`, the rewritten `partials/collaborators.html` + new `partials/group-membership-panel.html`, and the simplified `CatalogCurationView`.
+- [ ] **Step 4:** Update `CLAUDE.md`'s catalog app bullet and `docs/claude/02-project-structures.md`'s catalog/access bullets to reflect: the deleted Curator views/URLs/template, the new `CatalogCollaboratorCreateView`/`CatalogCollaboratorMemberView`/`CatalogGroupCollaboratorCreateView`/`CatalogGroupCollaboratorMemberView`, the rewritten `partials/collaborators.html` + new `partials/group-membership-panel.html`, and the simplified `CatalogCurationView`.
 
 - [ ] **Step 5: Commit.**
 
 ```bash
-git add CLAUDE.md docs/claude/02-project-modules.md docs/ADRs/0003-user-authorization.md docs/ADRs/0012-catalog-design.md docs/ADRs/0020-catalog-curator.md
+git add CLAUDE.md docs/claude/02-project-structures.md docs/ADRs/0003-user-authorization.md docs/ADRs/0012-catalog-design.md docs/ADRs/0020-catalog-curator.md
 git commit -m "docs: update ADRs and module docs for unified collaborator management"
 ```

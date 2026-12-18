@@ -172,7 +172,7 @@ pipes/
     └── vendor/                 # Vendored libraries (e.g. Font Awesome, Frappe Gantt)
 ```
 
-For module details of the modules, please read @docs/claude/02-project-modules.md
+For module details of the modules, please read @docs/claude/02-project-structures.md
 
 ---
 

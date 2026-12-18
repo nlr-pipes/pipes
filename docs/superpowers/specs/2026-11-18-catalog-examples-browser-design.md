@@ -289,7 +289,7 @@ This introduces an architecturally significant, reusable mechanism plus a new pa
 CLAUDE.md §4/§5, write `docs/ADRs/0028-catalog-examples-browser.md` documenting the
 `json_schema_extra={"pipes_collection_view": ...}` convention, the generic walker, the
 per-family extractor-registration pattern, and the new view/URL; add its row to
-`docs/claude/04-adrs-table.md`; update the catalog section of `docs/claude/02-project-modules.md`.
+`docs/claude/04-adrs-table.md`; update the catalog section of `docs/claude/02-project-structures.md`.
 This is the first task in the implementation plan, before any code changes.
 
 ## What's left to the builder

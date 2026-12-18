@@ -146,7 +146,7 @@ embed pages, refresh and `_`-key rules apply unchanged. Production bundles are r
 ### 7. Docs and tests
 - New ADR 0032 (team management: create/update/delete rules, delete block, name rule, policy, pages); updates to ADR
   0030 (enabled kinds), 0031 (served kinds), 0003 (permission table), 0007 (teams pages), CLAUDE.md tree,
-  `docs/claude/02-project-modules.md`.
+  `docs/claude/02-project-structures.md`.
 - Tests: create view (permission matrix, creation of entity/version/`_contains` link and family, duplicate name, bad
   email, blank form errors keep attempted values, `_` keys dropped, wrong project 404); update view (access, review,
   apply, rename uniqueness, `updated_by`, embed); policy (rename warns affiliated models whose `modeling_team` matches,

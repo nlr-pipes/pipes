@@ -257,7 +257,7 @@ curator's.
   entry point and its distinct permission model) and ADR 0023 §3 (the one scoped, content-tied
   exception to "never persisted, always fresh").
 - Update the ADR table (`docs/claude/04-adrs-table.md`) and the `catalog` entry in
-  `docs/claude/02-project-modules.md`.
+  `docs/claude/02-project-structures.md`.
 
 ## Left to the builder
 

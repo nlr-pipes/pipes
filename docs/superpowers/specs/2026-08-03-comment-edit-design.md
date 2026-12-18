@@ -315,7 +315,7 @@ Same commit as the implementation:
   drop the stale claim at line 426 that the add view responds with
   `HX-Trigger: {"commentAdded": true}` — neither `HX-Trigger` nor `commentAdded` appears anywhere in
   the codebase. Update the `Updated:` date.
-- `docs/claude/02-project-modules.md` — the config module line (14) and catalog module line (17).
+- `docs/claude/02-project-structures.md` — the config module line (14) and catalog module line (17).
 - `CLAUDE.md` — the project structure tree, for the new `pipes/comments/` views, templates, and
   static files.
 

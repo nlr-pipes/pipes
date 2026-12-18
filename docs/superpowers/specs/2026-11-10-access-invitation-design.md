@@ -355,7 +355,7 @@ place.
   call, for the direct-Cognito-signup edge case.
 - New ADR documenting this (`docs/ADRs/0027-access-invitation.md`), added to
   the ADR table in `docs/claude/04-adrs-table.md`, and a short mention added
-  to `docs/claude/02-project-modules.md`'s `access`/`accounts` sections.
+  to `docs/claude/02-project-structures.md`'s `access`/`accounts` sections.
 - Email templates: `access-invitation-email-subject.txt` / `-body.txt` (or
   `.html`, matching whichever convention `activation-email-*` uses).
 

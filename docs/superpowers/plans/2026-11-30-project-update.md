@@ -261,7 +261,7 @@ Expected: FAIL `NoReverseMatch: 'project_update'`.
 **Files:**
 - Modify: `docs/ADRs/0030-project-update-all.md` (Status → `Accepted`; add the sentence "Enabled kinds: `project`." under §1; the review step carries the reviewed metadata as hidden `proposed_json`, and a no-change review stays on the edit page — add to §4)
 - Modify: `docs/ADRs/0015-update-impact-plan.md` (Updated date; state that `ImpactAnalyzeAPI`/`ImpactApplyAPI` delegate to `pipes/project/helpers/entity_update.py`; no change-history wording)
-- Modify: `CLAUDE.md` (project tree: `project/helpers/`, `ProjectUpdateView`/`EntityUpdateBaseView`, `entity-update.html`, `static/js/`), `docs/claude/02-project-modules.md` (`project` entry: update flow, permission, validator map)
+- Modify: `CLAUDE.md` (project tree: `project/helpers/`, `ProjectUpdateView`/`EntityUpdateBaseView`, `entity-update.html`, `static/js/`), `docs/claude/02-project-structures.md` (`project` entry: update flow, permission, validator map)
 - Modify: `docs/claude/04-adrs-table.md` only if the ADR title changes (it does not)
 
 - [ ] **Step 1: Update the docs** above, stating current facts only.

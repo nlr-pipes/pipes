@@ -153,7 +153,7 @@ hides them from its tables.
   lives in small modules exercised by node scripts recorded in the task reports, plus a successful Webpack build; a
   manual browser walk-through is part of the final verification.
 - Docs: new ADR 0031 (this design, current-system wording); updates to ADR 0009/0010 (viewer panel), ADR 0015, ADR 0030,
-  `docs/claude/02-project-modules.md`, CLAUDE.md tree.
+  `docs/claude/02-project-structures.md`, CLAUDE.md tree.
 
 ## My calls (marked so they can be corrected)
 - The descriptor API serves exactly the kinds in `VALIDATOR_MAP` (those with an update page).
