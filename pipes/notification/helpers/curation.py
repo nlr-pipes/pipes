@@ -1,5 +1,4 @@
 """Curation reminder email (ADR 0024, ADR 0042)."""
-from django.conf import settings
 from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -89,7 +88,5 @@ def send_notification_email(request, catalog: Catalog, notification: CuratorNoti
     # One line: a newline in a header would make the send fail.
     subject = ' '.join(render_to_string('notification/emails/curation-reminder-subject.txt', context).split())
     body = render_to_string('notification/emails/curation-reminder-body.txt', context)
-    # The PIPES team is BCC'd on every reminder, as on the public-approval email.
-    bcc = [settings.PIPES_TEAM_EMAIL] if settings.PIPES_TEAM_EMAIL else []
-    EmailMessage(subject, body, None, [notification.user.email], bcc=bcc).send()
+    EmailMessage(subject, body, None, [notification.user.email]).send()
     return True

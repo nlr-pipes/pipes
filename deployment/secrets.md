@@ -58,7 +58,6 @@ format.
 | `AWS_DEFAULT_REGION` | `us-east-1` | [Storage](./storage.md) |
 | `DEFAULT_FROM_EMAIL` | `PIPES <pipes@example.org>` | [Email](./email.md) |
 | `AWS_SES_REGION_NAME` | `us-east-1` | [Email](./email.md). Defaults to `us-west-2`. |
-| `PIPES_TEAM_EMAIL` | `pipes-admins@example.org` | [Email](./email.md). **Defaults to the PIPES development team's address; set your own.** |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | *(secret)* | [Storage](./storage.md), [Email](./email.md). Omit when using an IAM role. |
 
 ## Optional variables
@@ -104,7 +103,6 @@ AWS_DEFAULT_REGION=us-east-1
 AWS_STORAGE_BUCKET_NAME=example-pipes-media
 AWS_SES_REGION_NAME=us-east-1
 DEFAULT_FROM_EMAIL="PIPES <pipes@example.org>"
-PIPES_TEAM_EMAIL=pipes-admins@example.org
 
 # Authentication
 PIPES_AUTH_BACKEND=DJANGO

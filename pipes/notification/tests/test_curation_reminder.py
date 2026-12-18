@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from django.core import mail
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
 from pipes.catalog.tests.factories import (
@@ -52,11 +52,11 @@ class SendNotificationEmailTest(TestCase):
             self._request(), self.catalog, self._notification(reason='master_changed'))
         self.assertIn('Update available to pull in.', mail.outbox[0].body)
 
-    def test_subject_and_team_bcc(self):
+    def test_subject_and_no_bcc(self):
         send_notification_email(self._request(), self.catalog, self._notification())
         sent = mail.outbox[0]
         self.assertEqual(sent.subject, '[PIPES] Curation reminder: Test Catalog')
-        self.assertEqual(sent.bcc, ['pipes@nlr.gov'])
+        self.assertEqual(sent.bcc, [])
         self.assertIn('Status: Uncurated', sent.body)
 
     def test_curated_item_with_pending_update_shows_both_statuses(self):
@@ -83,11 +83,6 @@ class SendNotificationEmailTest(TestCase):
         body = mail.outbox[0].body
         self.assertLess(body.index('AGroup'), body.index('ZGroup'))
         self.assertLess(body.index('ZGroup'), body.index(UNGROUPED_SECTION_LABEL))
-
-    @override_settings(PIPES_TEAM_EMAIL='')
-    def test_no_bcc_when_team_email_empty(self):
-        self.assertTrue(send_notification_email(self._request(), self.catalog, self._notification()))
-        self.assertEqual(mail.outbox[0].bcc, [])
 
     def test_subject_is_one_line(self):
         catalog = make_catalog('Two\nLines')

@@ -79,7 +79,7 @@
             summaryEl.innerHTML = `
               <p>This emails a reminder to the curators of "${name}" about ${plural(items, 'item')} waiting for curation:</p>
               <ul class="mb-3">${emailItems}</ul>
-              <p class="mb-0">Each email lists the items and links straight to them.${data.bcc_email ? ` The PIPES team (${escapeHtml(data.bcc_email)}) gets a blind copy of each.` : ''}</p>
+              <p class="mb-0">Each email lists the items and links straight to them.</p>
             `;
             confirmBtn.disabled = false;
           }

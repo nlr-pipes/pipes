@@ -30,8 +30,6 @@ DJANGO_SECRET_KEY="django-sk-abcdefghijklmnopqrstuvwxyz0123456789"
 
 # SES
 DEFAULT_FROM_EMAIL=
-# Blind-copied on curation reminder and public-approval emails (default pipes@nlr.gov)
-PIPES_TEAM_EMAIL=pipes@nlr.gov
 
 AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID
 AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY

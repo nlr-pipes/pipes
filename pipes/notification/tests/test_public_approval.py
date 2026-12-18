@@ -1,6 +1,5 @@
-from django.conf import settings
 from django.core import mail
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, TestCase
 
 from pipes.notification.helpers.public_approval import send_public_approval_email
 from pipes.catalog.models import CatalogItemStatus
@@ -35,11 +34,6 @@ class SendPublicApprovalEmailRecipientsTest(TestCase):
         bind(self.group_b_curator, self.group_b, 'Curator')
         bind(self.curator, self.catalog, 'Curator')  # acting curator also a catalog-wide curator
 
-    @override_settings(PIPES_TEAM_EMAIL='')
-    def test_no_bcc_when_team_email_empty(self):
-        self.assertTrue(send_public_approval_email(request_for(self.curator), self.item))
-        self.assertEqual(mail.outbox[0].bcc, [])
-
     def test_cc_includes_catalog_wide_and_own_group_curators_only(self):
         send_public_approval_email(request_for(self.curator), self.item)
         sent = mail.outbox[0]
@@ -60,9 +54,9 @@ class SendPublicApprovalEmailRecipientsTest(TestCase):
         self.assertEqual(sent.to, ['actor@example.com'])
         self.assertNotIn('actor@example.com', sent.cc)
 
-    def test_bcc_is_team_email(self):
+    def test_has_no_bcc(self):
         send_public_approval_email(request_for(self.curator), self.item)
-        self.assertEqual(mail.outbox[0].bcc, [settings.PIPES_TEAM_EMAIL])
+        self.assertEqual(mail.outbox[0].bcc, [])
 
     def test_body_contains_item_name_metadata_and_links(self):
         send_public_approval_email(request_for(self.curator), self.item)

@@ -4,11 +4,10 @@
 once an item has actually been saved with `approved_public=True`; it reads the
 per-catalog item's live copy: it emails the acting curator a confirmation containing the item's full public
 metadata, Cc's every other curator who can see this item (catalog-wide plus
-any CatalogGroup the item belongs to), and Bcc's the PIPES team.
+any CatalogGroup the item belongs to). It has no Bcc.
 """
 import logging
 
-from django.conf import settings
 from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -75,11 +74,10 @@ def send_public_approval_email(request, item) -> bool:
     subject_item_name = ' '.join(item_name.split())
     subject = f'[PIPES] {subject_item_name} approved for public — {catalog.name}'
     cc = _resolve_cc_recipients(item, request.user)
-    bcc = [settings.PIPES_TEAM_EMAIL] if settings.PIPES_TEAM_EMAIL else []
 
     email = EmailMessage(
         subject, body, None, [request.user.email],
-        cc=[u.email for u in cc], bcc=bcc,
+        cc=[u.email for u in cc],
     )
     email.content_subtype = 'html'
     email.send()

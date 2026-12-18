@@ -1,7 +1,7 @@
 # ADR 0024 — Catalog Curator Email Notification
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-09, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24, 2026-12-14, 2026-12-16
+**Updated:** 2026-11-02, 2026-11-09, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24, 2026-12-14, 2026-12-16, 2026-12-18
 **Status:** Accepted
 
 ---
@@ -75,8 +75,7 @@ preview view (`CatalogGroupNotifyCuratorsPreviewView`/`CatalogUngroupedNotifyCur
 `POST /catalogs/<pk>/ungrouped/notify-curators/preview/`,
 `catalog_group_notify_curators_preview` / `catalog_ungrouped_notify_curators_preview`) to
 return that section's resolved recipient emails and distinct pending-item count
-(`{'recipients': int, 'bcc_email': str, 'recipient_emails': [str, ...], 'items': int, 'section_items': int}`,
-where `bcc_email` is `settings.PIPES_TEAM_EMAIL`, blind-copied on every reminder, §4)
+(`{'recipients': int, 'recipient_emails': [str, ...], 'items': int, 'section_items': int}`)
 without sending anything. The `items` count is the number of **distinct** items across all of that
 section's recipients (`{ni.item.pk for n in notifications for ni in n.items}`), not recipients × items.
 `section_items` (`recipients.py:section_qualifying_count`) is the number of qualifying items
@@ -107,10 +106,7 @@ outside the section they intended to nudge.
 `send_notification_email(request, catalog, notification)` (`pipes/notification/helpers/curation.py`, ADR 0042) renders
 `notification/emails/curation-reminder-subject.txt` and `notification/emails/curation-reminder-body.txt`
 (plain text, not HTML) and sends one `EmailMessage` per recipient: `to` is the curator's
-email, `bcc` is `settings.PIPES_TEAM_EMAIL` (env `PIPES_TEAM_EMAIL`, default
-`pipes@nlr.gov`, the same address the public-approval email blind-copies; left out when
-empty), and the sender is `DEFAULT_FROM_EMAIL`. The team therefore gets one copy per curator
-emailed. The subject is `[PIPES] Curation reminder: <catalog name>`, collapsed to one line
+email, there is no Cc or Bcc, and the sender is `DEFAULT_FROM_EMAIL`. The subject is `[PIPES] Curation reminder: <catalog name>`, collapsed to one line
 so a newline in a catalog name can never break the header. Both templates wrap
 their content in `{% autoescape off %}...{% endautoescape %}` — Django's `render_to_string`
 autoescapes by default, which is correct for HTML output but wrong for a plain-text email
@@ -147,8 +143,7 @@ section's button → fetch that button's own `data-preview-url` → show the con
 modal (titled "Send curation reminder email — <name>"), body built from `recipient_emails`,
 `items` and `section_items`: with recipients, "This emails a reminder to the curators of
 '<name>' about N item(s) waiting for curation:" followed by a bullet list of addresses, then
-"Each email lists the items and links straight to them.", plus "The PIPES team (<bcc_email>)
-gets a blind copy of each." when `bcc_email` is set; with no recipients but
+"Each email lists the items and links straight to them."; with no recipients but
 `section_items > 0`, a statement that N item(s) need curation but no member of the section's
 access groups has the Curator role (Send Reminder disabled); with neither, "Nothing in '<name>'
 needs curation right now" (Send Reminder disabled). Each value is HTML-escaped via a throwaway

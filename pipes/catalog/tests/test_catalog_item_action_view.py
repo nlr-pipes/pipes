@@ -441,7 +441,7 @@ class PublicApprovalTests(ActionBase):
         sent = mail.outbox[0]
         self.assertEqual(sent.content_subtype, 'html')
         self.assertEqual(sent.to, ['curator@example.com'])
-        self.assertEqual(sent.bcc, [settings.PIPES_TEAM_EMAIL])
+        self.assertEqual(sent.bcc, [])
         self.assertIn('m1', sent.body)
 
     def test_approve_public_requires_published(self):

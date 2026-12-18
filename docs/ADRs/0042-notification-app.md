@@ -1,6 +1,7 @@
 # ADR 0042 — Notification App
 
 **Date:** 2026-12-16
+**Updated:** 2026-12-18
 **Status:** Accepted
 
 ---
@@ -61,9 +62,8 @@ building, rendering, delivery) is logged and returns `False`; it never raises, s
 delivery cannot block a state transition or the remaining recipients. `fail_safe(describe)` in
 `sender.py` implements this once; `describe` builds the log description from the call's arguments.
 
-The PIPES team address `settings.PIPES_TEAM_EMAIL` is blind-copied on the curation reminder and the
-public-approval email, and is omitted when the setting is empty. Curators are emailed only while
-their account is active and has an email address. The invitation email never carries the role.
+No notification email is blind-copied. Curators are emailed only while their account is active and
+has an email address. The invitation email never carries the role.
 
 ### 4. Dependency direction
 

@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
@@ -39,8 +38,6 @@ class CatalogUngroupedNotifyCuratorsPreviewView(LoginRequiredMixin, View):
 
         return JsonResponse({
             'recipients': len(notifications),
-            # Blind-copied on every reminder (notification/helpers/curation.py:send_notification_email).
-            'bcc_email': settings.PIPES_TEAM_EMAIL or '',
             'recipient_emails': [n.user.email for n in notifications],
             'items': len(distinct_item_ids),
             'section_items': section_qualifying_count(catalog, scope),

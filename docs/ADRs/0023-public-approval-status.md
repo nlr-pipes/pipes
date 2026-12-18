@@ -1,7 +1,7 @@
 # ADR 0023 — Public Approval Flag with Terms Agreement Gate
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-12-01 (×2), 2026-12-14, 2026-12-16
+**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-12-01 (×2), 2026-12-14, 2026-12-16, 2026-12-18
 **Status:** Accepted
 
 ---
@@ -92,8 +92,7 @@ transition succeeded (never on a rejected attempt).
 - **Cc:** every other curator who can see this item, deduplicated and excluding the acting
   curator: catalog-wide curators plus the curators of the item's own `group`. Uses
   `pipes/notification/helpers/recipients.py:curators_for_resource`, the lookup ADR 0024 uses.
-- **Bcc:** `settings.PIPES_TEAM_EMAIL` (default `pipes@nlr.gov`, overridable via the
-  `PIPES_TEAM_EMAIL` env var); left out when the setting is empty.
+- **Bcc:** none.
 
 **Body:** an HTML email (`notification/emails/public-approval.html`) built from the same
 `build_metadata_sections(item.live_metadata, schema_class)` data the public detail page renders,
