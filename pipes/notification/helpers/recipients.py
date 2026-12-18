@@ -44,7 +44,7 @@ def curators_for_resource(resource):
     """Return the list of distinct Users holding the Curator role via a
     GroupResourceBinding on `resource`, mirroring the
     GroupResourceBinding -> GroupMembership.filter(role__name='Curator')
-    pattern used throughout pipes/catalog/utils.py."""
+    pattern used throughout pipes/catalog/helpers/utils.py."""
     ct = ContentType.objects.get_for_model(type(resource))
     group_ids = GroupResourceBinding.objects.filter(
         content_type=ct, object_id=resource.pk

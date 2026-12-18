@@ -10,6 +10,7 @@ Technology stack:
 * API: REST API (Django REST Framework + drf-spectacular)
 * WEB: Django template, React-based diagram editor (ReactFlow + Webpack)
 * CLI: `click`-based CLI tool that consumes the REST API
+* EMAIL: `pipes/notification` builds and sends every email (SES in production; one `.eml` file per email under `local-emails/` in development), ADR 0042
 * CMS: Documentation (or Docs) built on top of Wagtail - a content management system (CMS) framework
 
 

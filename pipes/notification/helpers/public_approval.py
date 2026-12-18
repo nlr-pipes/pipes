@@ -43,8 +43,8 @@ def _resolve_cc_recipients(item, acting_user):
     f'public-approval email (user={request.user.pk}, catalog={item.catalog_id}, item={item.pk})'))
 def send_public_approval_email(request, item) -> bool:
     """Send the "approved for public" confirmation email. Returns True only
-    on an actual successful send; returns False (never raises, via `fail_safe`)
-    when the send is skipped (acting user has a blank email) or fails."""
+    on an actual successful send; returns False when the send is
+    skipped (acting user has a blank email) and, via `fail_safe`, when it fails (never raises)."""
     catalog = item.catalog
     if not request.user.email:
         logger.warning(

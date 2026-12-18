@@ -13,7 +13,6 @@ from pipes.notification.helpers.recipients import (
 )
 
 
-
 def pending(catalog, name, group=None, kind='catalog_model'):
     return make_catalog_item(
         catalog, make_master(name, kind=kind), status='uncurated', group=group)

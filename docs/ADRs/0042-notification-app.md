@@ -8,18 +8,13 @@
 
 ## Context
 
-PIPES sends email from several places, each written where it was first needed:
-
-- `pipes/catalog/helpers/notify.py` resolves which curators are reminded about which items and sends
-  the curation reminder (ADR 0024).
-- `pipes/catalog/helpers/public_approval_email.py` sends the public-approval confirmation
-  (ADR 0023) and imports a private function from the curation module to find its CC recipients.
-- `pipes/access/helpers/notify.py` sends the access invitation email (ADR 0027).
-- `pipes/accounts/views/internal/RegisterView.py` sends the account-activation email inline.
-
-The three senders repeat one pattern (build context, render templates, send, catch every exception,
-log, return a bool), the email templates are spread over `access/templates` and `catalog/templates`,
-and a new notification type has no obvious home. Further notification requirements are expected.
+PIPES sends email for four purposes: the curation reminder (ADR 0024), the public-approval
+confirmation (ADR 0023), the access invitation (ADR 0027) and the account activation (`accounts`).
+Each belongs to a different app, yet they all follow one pattern (build context, render templates,
+send, catch every exception, log, return a bool) and share one lookup of who the curators are. Without
+a common home the sender code, the email templates and the "never raises" contract would be spread
+over `access`, `catalog` and `accounts`, and a new notification type would have no obvious place.
+Further notification requirements are expected.
 
 ## Decision
 
@@ -92,9 +87,9 @@ acceptance.
 
 ### 7. Naming
 
-`access.helpers.invitations.send_invitation`, which only marks an invitation as sent and sends no
-email, is `mark_invitation_sent`. `curators_for_resource` is public because the approval email and
-the curation reminder share it.
+`access.helpers.invitations.mark_invitation_sent` only marks an invitation as sent (new token, fresh
+expiry) and sends no email; the sender is `notification.helpers.invitation.send_invitation_email`.
+`curators_for_resource` is public because the approval email and the curation reminder share it.
 
 ## Consequences
 
@@ -107,7 +102,7 @@ the curation reminder share it.
 ## Open
 
 Further notification requirements will be added to this ADR when they are decided. The
-account-activation email (`accounts`) is not yet moved into the app.
+account-activation email (`accounts/views/internal/RegisterView.py`) is not yet in the app.
 
 ## Related
 
