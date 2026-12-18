@@ -8,7 +8,7 @@ from django.core.mail import send_mail
 from django.template.loader import render_to_string
 from django.urls import reverse
 
-from pipes.notification.helpers.sender import fail_safe
+from pipes.notification.helpers.shared.sender import fail_safe
 
 
 @fail_safe(lambda request, invitation: f'invitation email (invitation={invitation.pk}, email={invitation.email})')
@@ -27,7 +27,7 @@ def send_invitation_email(request, invitation) -> bool:
             if invitation.invited_by else 'A PIPES admin'
         ),
     }
-    subject = render_to_string('notification/emails/invitation-subject.txt', context).strip()
-    body = render_to_string('notification/emails/invitation-body.txt', context)
+    subject = render_to_string('notification/invitation/access-invitation-subject.txt', context).strip()
+    body = render_to_string('notification/invitation/access-invitation-body.txt', context)
     send_mail(subject, body, None, [invitation.email])
     return True

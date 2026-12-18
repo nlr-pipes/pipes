@@ -6,7 +6,7 @@ from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogUngroupedScope
-from pipes.notification.helpers.recipients import resolve_curator_notifications, section_qualifying_count
+from pipes.notification.helpers.curation.recipients import resolve_curator_notifications, section_qualifying_count
 
 
 class CatalogUngroupedNotifyCuratorsPreviewView(LoginRequiredMixin, View):

@@ -9,7 +9,7 @@ from pipes.access.helpers.invitations import (
     create_or_update_invitation, effective_status, revoke_invitation, mark_invitation_sent,
     update_invitation,
 )
-from pipes.notification.helpers.invitation import send_invitation_email
+from pipes.notification.helpers.invitation.access_invitation import send_invitation_email
 from pipes.access.models import AccessGroup, AccessInvitation, AccessRole
 
 

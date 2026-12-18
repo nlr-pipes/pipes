@@ -4,7 +4,7 @@ from django.core import mail
 from django.test import RequestFactory, TestCase
 
 from pipes.access.models import AccessGroup, AccessInvitation, AccessRole
-from pipes.notification.helpers.invitation import send_invitation_email
+from pipes.notification.helpers.invitation.access_invitation import send_invitation_email
 
 
 class SendInvitationEmailTest(TestCase):
@@ -19,7 +19,7 @@ class SendInvitationEmailTest(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn('tok-email', mail.outbox[0].body)
 
-    @patch('pipes.notification.helpers.invitation.send_mail', side_effect=Exception('boom'))
+    @patch('pipes.notification.helpers.invitation.access_invitation.send_mail', side_effect=Exception('boom'))
     def test_returns_false_on_send_failure(self, _mock):
         result = send_invitation_email(self.factory.get('/'), self.inv)
         self.assertFalse(result)

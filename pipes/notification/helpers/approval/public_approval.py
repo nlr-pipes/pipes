@@ -14,8 +14,8 @@ from django.urls import reverse
 
 from pipes.family.helpers.metadata_display import build_metadata_sections
 from pipes.family.utils import get_catalog_schema_class, get_kind_label
-from pipes.notification.helpers.recipients import curators_for_resource
-from pipes.notification.helpers.sender import fail_safe
+from pipes.notification.helpers.shared.curators import curators_for_resource
+from pipes.notification.helpers.shared.sender import fail_safe
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +70,7 @@ def send_public_approval_email(request, item) -> bool:
         'browse_url': browse_url,
         'detail_url': detail_url,
     }
-    body = render_to_string('notification/emails/public-approval.html', context)
+    body = render_to_string('notification/approval/public-approval.html', context)
     subject_item_name = ' '.join(item_name.split())
     subject = f'[PIPES] {subject_item_name} approved for public — {catalog.name}'
     cc = _resolve_cc_recipients(item, request.user)

@@ -7,7 +7,7 @@ from django.views import View
 from pipes.access.helpers.invitations import (
     create_or_update_invitation, revoke_invitation, mark_invitation_sent, update_invitation,
 )
-from pipes.notification.helpers.invitation import send_invitation_email
+from pipes.notification.helpers.invitation.access_invitation import send_invitation_email
 from pipes.access.models import AccessGroup, AccessInvitation, AccessRole, GroupResourceBinding
 from pipes.access.utils import user_has_role_on_object, user_is_admin_on_every_binding
 from pipes.catalog.models import Catalog

@@ -7,8 +7,8 @@ from django.urls import reverse
 from pipes.catalog.tests.factories import (
     make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
 )
-from pipes.notification.helpers.curation import send_notification_email
-from pipes.notification.helpers.recipients import (
+from pipes.notification.helpers.curation.reminder import send_notification_email
+from pipes.notification.helpers.curation.recipients import (
     CuratorNotification, NotifyItem, UNGROUPED_SECTION_LABEL,
 )
 
@@ -64,7 +64,7 @@ class SendNotificationEmailTest(TestCase):
         send_notification_email(self._request(), self.catalog, self._notification(item=item))
         self.assertIn('Status: Published, pending update: In Curation', mail.outbox[0].body)
 
-    @patch('pipes.notification.helpers.curation.EmailMessage.send', side_effect=Exception('smtp down'))
+    @patch('pipes.notification.helpers.curation.reminder.EmailMessage.send', side_effect=Exception('smtp down'))
     def test_send_failure_returns_false_not_raises(self, _mock):
         self.assertFalse(send_notification_email(self._request(), self.catalog, self._notification()))
 

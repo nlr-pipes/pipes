@@ -1,7 +1,7 @@
 from django.core import mail
 from django.test import RequestFactory, TestCase
 
-from pipes.notification.helpers.public_approval import send_public_approval_email
+from pipes.notification.helpers.approval.public_approval import send_public_approval_email
 from pipes.catalog.models import CatalogItemStatus
 from pipes.catalog.tests.factories import (
     bind, make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
@@ -102,6 +102,6 @@ class SendPublicApprovalEmailEdgeCasesTest(TestCase):
     def test_send_failure_returns_false_not_raises(self):
         from unittest.mock import patch
         user = make_user('failer')
-        with patch('pipes.notification.helpers.public_approval.EmailMessage.send',
+        with patch('pipes.notification.helpers.approval.public_approval.EmailMessage.send',
                    side_effect=Exception('smtp down')):
             self.assertFalse(send_public_approval_email(request_for(user), self.item))
