@@ -1,0 +1,91 @@
+# ADR 0043 — Catalog Intake Notifications
+
+**Date:** 2026-12-18
+**Status:** Proposed
+
+---
+
+## Context
+
+A catalog item passes through several hands: a user submits a master to a catalog, curators curate it,
+a catalog admin may add other people's masters, and an approver releases it to the public (ADR 0023,
+ADR 0029, ADR 0039). Only the public-approval email exists, and it reaches the approver and the
+curators. The people the item is about (its owner, authors and team contacts) and the submitter are
+not told. The `notification` app (ADR 0042) holds the emails; it needs a layout that stays readable as
+it grows from three emails to seven.
+
+## Decision
+
+### 1. Four emails
+
+| # | Event and trigger | Recipients |
+|---|-------------------|------------|
+| 1 | A user submits a master to a catalog (`CatalogMasterSubmitToCatalogView`, after `lifecycle.add_to_catalog`) | the submitter and the item's contacts |
+| 2 | Same trigger: curation requested | the active curators of the catalog and of the item's group (when set), without the submitter |
+| 3 | A catalog admin adds masters (`CatalogItemAddView`) | the contacts of each added item, one digest per recipient, without the acting admin |
+| 4 | Approval for public (`approve_public`, or `curate` that sets or keeps the item public) | the approver and the other curators, as before; plus the item's contacts only when the item newly becomes public |
+
+A newly public item is one whose `approved_public` was false before the action and true after,
+including a submitter's pre-approval applied automatically at curation (ADR 0039). A later
+curation of an item that is already public emails the approver and the curators, never the contacts.
+
+### 2. The item's contacts
+
+`item_contacts(metadata)` returns the lower-case addresses of the first tier that has a valid one;
+tiers are not combined:
+
+1. `metadata['owner']['email']`, read when `owner` is a dict (no family schema defines `owner`);
+2. `metadata['teams'][*]['contact']`;
+3. `metadata['authors'][*]['email']`.
+
+A string value is split on `;` and `,`. A part is kept only when Django's `validate_email` accepts it
+and it contains no whitespace or control character, so display-name forms, `mailto:` and values with
+a newline are rejected, which also keeps header injection out. A tier without a valid address falls
+through to the next. Emails 1 to 3 read the item's `pending_metadata` (a new item has no live copy);
+email 4 reads `live_metadata`. The contacts are people the item names, not PIPES users, so their
+addresses are used as given.
+
+### 3. Rules common to the four
+
+- One message per recipient: no recipient sees another's address. No email is blind-copied.
+- Addresses are de-duplicated case-insensitively across roles: a person who is the submitter, a
+  curator and an author receives one email per event. The acting user is not a recipient of an email
+  about their own action unless it is addressed to them by role (the submitter receives email 1; the
+  admin who adds items receives no digest; a submitter who is also a curator receives email 1 only).
+- Curators are emailed only while active and with an email address (ADR 0042 §3).
+- Every message is sent through `fail_safe` and never blocks or rolls back the action. A view sends
+  after the transaction has committed, from the final saved rows: in the admin bulk add, after the
+  group is set, and only when every add succeeded.
+- Emails 1 to 3 carry a short summary and links; contacts may have no PIPES account, so the text says
+  a login is needed to follow the links.
+
+### 4. Layout: one package per event
+
+```
+pipes/notification/helpers/
+  shared/       sender.py (fail_safe), curators.py, addresses.py, item_contacts.py, items.py
+  intake/       submitted.py (1), curation_requested.py (2), added_by_admin.py (3)
+  approval/     public_approval.py (4, and the approver and curator email)
+  curation/     recipients.py, reminder.py (the section reminder, ADR 0024)
+  invitation/   access_invitation.py (ADR 0027)
+  backends/     eml.py (local `.eml` backend, ADR 0042 §5)
+templates/notification/<event>/…     tests/ mirrors helpers/
+```
+
+Code used by more than one event lives in `shared/`; everything else stays in its event package.
+Templates are named `<email>-subject.txt`, `<email>-body.txt` or `<email>.html` under the event's
+folder.
+
+## Consequences
+
+- A new notification is one module in its event package plus its templates and a call from the view
+  that triggers it.
+- The submitter, the item's contacts and the curators now hear about the item's entry into a catalog;
+  the contacts also hear when it is released to the public.
+- A contact address that is wrong (a mistyped `teams[].contact`) is skipped silently; the email falls
+  through to the next tier or goes to nobody.
+
+## Related
+
+ADR 0023 (public approval), ADR 0024 (curator reminder), ADR 0027 (access invitation), ADR 0029
+(catalog item workflow), ADR 0039 (self-submission), ADR 0042 (notification app).
