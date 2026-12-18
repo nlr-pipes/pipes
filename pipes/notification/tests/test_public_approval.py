@@ -54,6 +54,15 @@ class SendPublicApprovalEmailRecipientsTest(TestCase):
         self.assertEqual(sent.to, ['actor@example.com'])
         self.assertNotIn('actor@example.com', sent.cc)
 
+    def test_body_is_email_safe_and_uses_one_font_size(self):
+        import re
+        send_public_approval_email(request_for(self.curator), self.item)
+        body = mail.outbox[0].body
+        self.assertNotIn('class=', body)
+        self.assertNotIn('rem;', body)
+        self.assertLessEqual(set(re.findall(r'font-size:\s*(\d+)px', body)), {'11', '12', '16'})
+        self.assertNotRegex(body, r'<(td|p|li|div)(?![^>]*font-family)[^>]*font-size')
+
     def test_has_no_bcc(self):
         send_public_approval_email(request_for(self.curator), self.item)
         self.assertEqual(mail.outbox[0].bcc, [])
