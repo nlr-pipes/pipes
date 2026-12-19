@@ -105,3 +105,59 @@ class SendPublicApprovalEmailEdgeCasesTest(TestCase):
         with patch('pipes.notification.helpers.approval.public_approval.EmailMessage.send',
                    side_effect=Exception('smtp down')):
             self.assertFalse(send_public_approval_email(request_for(user), self.item))
+
+
+class PublicApprovalContactCopiesTest(TestCase):
+    def setUp(self):
+        make_roles()
+        self.catalog = make_catalog('Cat')
+        self.actor = make_user('actor')
+        bind(self.actor, self.catalog, 'Curator')
+        self.cc_curator = make_user('wide')
+        bind(self.cc_curator, self.catalog, 'Curator')
+        meta = {'name': 'pub', 'authors': [{'email': 'a@example.org'}, {'email': 'b@example.org'}]}
+        self.item = make_catalog_item(
+            self.catalog, make_master('pub', metadata=meta), status=S.PUBLISHED, approved_public=True)
+
+    def test_contacts_get_one_copy_each_when_flag_set(self):
+        send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
+        self.assertEqual(len(mail.outbox), 3)
+        copies = [m for m in mail.outbox if m.to != ['actor@example.com']]
+        self.assertEqual(sorted(m.to[0] for m in copies), ['a@example.org', 'b@example.org'])
+        for copy in copies:
+            self.assertEqual((copy.cc, copy.bcc, copy.content_subtype), ([], [], 'html'))
+            self.assertEqual(copy.subject, mail.outbox[0].subject)
+
+    def test_no_contact_copies_without_flag(self):
+        send_public_approval_email(request_for(self.actor), self.item)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_contact_who_is_approver_or_cc_gets_no_extra_copy(self):
+        meta = {'name': 'pub', 'authors': [{'email': 'actor@example.com'}, {'email': 'wide@example.com'}]}
+        self.item.live_metadata = meta
+        self.item.save()
+        send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_contact_copy_failure_does_not_change_return_value(self):
+        from unittest.mock import patch
+        real = mail.EmailMessage.send
+
+        def fail_for_contacts(message, *args, **kwargs):
+            if message.to and message.to[0].endswith('example.org'):
+                raise RuntimeError('smtp down')
+            return real(message, *args, **kwargs)
+
+        with patch('pipes.notification.helpers.approval.public_approval.EmailMessage.send', autospec=True,
+                   side_effect=fail_for_contacts):
+            with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
+                ok = send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
+        self.assertTrue(ok)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_blank_approver_email_still_notifies_contacts(self):
+        self.actor.email = ''
+        self.actor.save()
+        ok = send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
+        self.assertFalse(ok)
+        self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['a@example.org', 'b@example.org'])

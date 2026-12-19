@@ -82,6 +82,7 @@ class CatalogItemActionView(LoginRequiredMixin, View):
             raise PermissionDenied
 
         action = request.POST.get('action', '')
+        was_public = item.approved_public
         try:
             # Downloads and upload checks run here, before _apply takes the row lock,
             # so no remote URL is ever downloaded while the row is locked (ADR 0040 §4).
@@ -93,7 +94,9 @@ class CatalogItemActionView(LoginRequiredMixin, View):
             return self._rerender(request, item, exc.message)
 
         if action == 'approve_public' or (action == 'curate' and result.approved_public):
-            send_public_approval_email(request, result)
+            # The item's contacts hear about it only when it newly becomes public (ADR 0043).
+            send_public_approval_email(
+                request, result, notify_contacts=result.approved_public and not was_public)
         messages.success(request, SUCCESS_MESSAGES[action])
         if logo is not None and logo.error:
             messages.warning(request, f'Logo could not be loaded: {logo.error}')
