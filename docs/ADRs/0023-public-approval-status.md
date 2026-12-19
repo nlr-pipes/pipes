@@ -82,8 +82,8 @@ badge, never as a status.
 ## Addendum: Public-approval confirmation email
 
 A successful `approve_public` action, or a `curate` action that keeps an already-public item
-public, sends a confirmation email: `pipes/notification/helpers/public_approval.py:
-send_public_approval_email(request, item)` (ADR 0042), called from `CatalogItemActionView.post()` after the
+public, sends a confirmation email: `pipes/notification/helpers/approval/public_approval.py:
+send_public_approval_email(request, item, *, notify_contacts=False)` (ADR 0042), called from `CatalogItemActionView.post()` after the
 transition succeeded (never on a rejected attempt).
 
 **Recipients:**
@@ -91,10 +91,11 @@ transition succeeded (never on a rejected attempt).
   and returns `False`.
 - **Cc:** every other curator who can see this item, deduplicated and excluding the acting
   curator: catalog-wide curators plus the curators of the item's own `group`. Uses
-  `pipes/notification/helpers/recipients.py:curators_for_resource`, the lookup ADR 0024 uses.
+  `pipes/notification/helpers/shared/curators.py:curators_for_resource`, the lookup ADR 0024 uses.
 - **Bcc:** none.
+- **Contacts:** when the item newly becomes public (`approve_public`, or a `curate` that sets `approved_public`, including a pre-approval applied at curation, and it was not public before), each contact of the live copy (`owner.email`, else `teams[].contact`, else `authors[].email`; ADR 0043) who is not the approver or a Cc gets their own copy of the same email. Re-curating an item that was already public does not email the contacts.
 
-**Body:** an HTML email (`notification/emails/public-approval.html`) built from the same
+**Body:** an HTML email (`notification/approval/public-approval.html`) built from the same
 `build_metadata_sections(item.live_metadata, schema_class)` data the public detail page renders, with
 values rendered by `email_tags.email_value` (inline styles and tables, one font family, 12px text),
 with links to the catalog's browse page and the item's page

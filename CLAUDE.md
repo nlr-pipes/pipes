@@ -128,10 +128,10 @@ pipes/
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind), get_collection_view_extractor(family, view_name)
 │   ├── home/                   # Landing/home page; HomeView, PlatformTermsView (`/platform-terms/`), AssistantTermsView (`/assistant-terms/`), PublicationDisclaimerView (`/publication-disclaimers/`, name `publication_disclaimers`); the three legal pages are standalone templates (`platform-terms.html`, `assistant-terms.html`, `publication-disclaimers.html`) linked from the footer
 │   ├── notification/           # Email notifications (ADR 0042), no models
-│   │   ├── helpers/            # sender.py (`fail_safe`), recipients.py (who is notified), curation.py, public_approval.py, invitation.py (one sender per email), eml_backend.py (local-development email backend: one `.eml` file per message in `local-emails/`)
+│   │   ├── helpers/            # one package per event: shared/ (sender.py `fail_safe`, curators.py, addresses.py, item_contacts.py, items.py), intake/ (submitted.py, curation_requested.py, added_by_admin.py: emails on submission to a catalog and on an admin adding items, ADR 0043), approval/ (public_approval.py), curation/ (recipients.py who is notified, reminder.py), invitation/ (access_invitation.py), backends/ (eml.py: local-development email backend, one `.eml` file per message in `local-emails/`)
 │   │   ├── templatetags/      # email_tags.py — `email_value` (email-safe nested metadata: inline styles, tables, one font size), `rows_dict`
-│   │   ├── templates/notification/emails/  # subject and body templates of every email
-│   │   └── tests/              # test_sender.py, test_recipients.py, test_curation_reminder.py, test_public_approval.py, test_invitation_email.py, test_email_tags.py, test_eml_backend.py
+│   │   ├── templates/notification/  # subject and body templates, one folder per event (intake/, approval/, curation/, invitation/)
+│   │   └── tests/              # mirrors helpers/ (shared/, intake/, approval/, curation/, invitation/, backends/) plus test_email_tags.py
 │   └── project/                # User personal dashboard (MyProject); all project views, APIs, and templates
 │       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, ProjectRunLoadAPI, ProjectRunSaveAPI
 │       ├── helpers/            # record_log.py (overview Record Log card data)

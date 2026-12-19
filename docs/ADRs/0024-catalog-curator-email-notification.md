@@ -25,7 +25,7 @@ email — scoped strictly to that one section, never catalog-wide (§6).
 
 ## Decision
 
-### 1. Resolution logic lives in `pipes/notification/helpers/recipients.py`
+### 1. Resolution logic lives in `pipes/notification/helpers/curation/recipients.py`
 
 `resolve_curator_notifications(catalog, *, scope=None)` is the
 single source of truth for "who gets notified, and about what." With `scope` omitted, it
@@ -103,8 +103,8 @@ outside the section they intended to nudge.
 
 ### 4. Email content
 
-`send_notification_email(request, catalog, notification)` (`pipes/notification/helpers/curation.py`, ADR 0042) renders
-`notification/emails/curation-reminder-subject.txt` and `notification/emails/curation-reminder-body.txt`
+`send_notification_email(request, catalog, notification)` (`pipes/notification/helpers/curation/reminder.py`, ADR 0042) renders
+`notification/curation/reminder-subject.txt` and `notification/curation/reminder-body.txt`
 (plain text, not HTML) and sends one `EmailMessage` per recipient: `to` is the curator's
 email, there is no Cc or Bcc, and the sender is `DEFAULT_FROM_EMAIL`. The subject is `[PIPES] Curation reminder: <catalog name>`, collapsed to one line
 so a newline in a catalog name can never break the header. Both templates wrap

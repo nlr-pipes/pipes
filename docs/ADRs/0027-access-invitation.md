@@ -223,7 +223,7 @@ on everywhere else to prevent duplicate accounts.
 - New `pipes/access/helpers/invitations.py`
   (`create_or_update_invitation`, `effective_status`,
   `mark_invitation_sent`, `apply_invitations_for_user`) and
-  `pipes/notification/helpers/invitation.py` (`send_invitation_email`, ADR 0042), following the module-naming convention in
+  `pipes/notification/helpers/invitation/access_invitation.py` (`send_invitation_email`, ADR 0042), following the module-naming convention in
   CLAUDE.md §8.
 - `AccessGroupDetailView` gains invitation create/send/resend/revoke/edit
   actions and a new "Invitations" section in its Collaborators panel
