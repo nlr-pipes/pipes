@@ -17,11 +17,12 @@ def _send_one(subject, body, address) -> bool:
     return True
 
 
+@fail_safe(lambda request, catalog, items: f'added-by-admin emails (catalog={catalog.pk})')
 def send_added_by_admin_emails(request, catalog, items: Sequence) -> int:
     """Send each contact one message listing the added items they are a contact for.
 
     The acting admin is never emailed. Messages go out ordered by address.
-    Returns how many were sent; never raises.
+    Returns how many were sent (0 on any failure); never raises.
     """
     own = (request.user.email or '').strip().lower()
     per_address: dict[str, list] = {}

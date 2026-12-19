@@ -1,4 +1,4 @@
-Hi{% if curator_name %} {{ curator_name }}{% endif %},
+{% autoescape off %}Hi{% if curator_name %} {{ curator_name }}{% endif %},
 
 {{ submitter_name }} submitted "{{ item_name }}" to the catalog "{{ catalog.name }}" and it is waiting for curation.
 
@@ -12,4 +12,4 @@ Open the item to start curation (a PIPES login is required):
 {{ item_url }}
 
 Thanks,
-The PIPES Team
+The PIPES Team{% endautoescape %}

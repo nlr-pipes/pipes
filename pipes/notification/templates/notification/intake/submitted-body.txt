@@ -1,4 +1,4 @@
-Hi,
+{% autoescape off %}Hi,
 
 {{ submitter_name }} submitted "{{ item_name }}" to the catalog "{{ catalog.name }}" for publication.
 
@@ -14,4 +14,4 @@ A catalog curator will now review the item. You can follow its progress here (a 
 {{ item_url }}
 
 Thanks,
-The PIPES Team
+The PIPES Team{% endautoescape %}

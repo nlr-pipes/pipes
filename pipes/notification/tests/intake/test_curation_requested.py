@@ -73,3 +73,33 @@ class CurationRequestedEmailTests(TestCase):
             with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
                 sent = send_curation_requested_emails(self._request(), self.item)
         self.assertEqual(sent, 1)
+
+
+class CurationRequestedHardeningTests(CurationRequestedEmailTests):
+    def test_ungrouped_item_also_asks_ungrouped_scope_curators(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+        scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
+        scoped = make_user('scoped')
+        bind(scoped, scope, 'Curator')
+        self.item.group = None
+        self.item.save()
+        send_curation_requested_emails(self._request(), self.item)
+        self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['catcur@example.com', 'scoped@example.com'])
+
+    def test_grouped_item_does_not_ask_ungrouped_scope_curators(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+        scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
+        bind(make_user('scoped'), scope, 'Curator')
+        send_curation_requested_emails(self._request(), self.item)
+        self.assertNotIn('scoped@example.com', [m.to[0] for m in mail.outbox])
+
+    def test_rendering_failure_never_raises(self):
+        with patch('pipes.notification.helpers.intake.curation_requested.render_to_string', side_effect=RuntimeError('tpl')):
+            with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
+                self.assertEqual(send_curation_requested_emails(self._request(), self.item), 0)
+
+    def test_plain_text_is_not_html_escaped(self):
+        self.submitter.last_name = "O'Brien"
+        self.submitter.save()
+        send_curation_requested_emails(self._request(), self.item)
+        self.assertNotIn('&#x27;', mail.outbox[0].body)

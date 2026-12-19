@@ -2,6 +2,7 @@
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
 
+from pipes.catalog.models import CatalogUngroupedScope
 from pipes.notification.helpers.intake.submitted import submitter_display_name
 from pipes.notification.helpers.shared.curators import curators_for_resource
 from pipes.notification.helpers.shared.items import item_detail_url, item_display_name
@@ -14,13 +15,18 @@ def _send_one(subject, body, address) -> bool:
     return True
 
 
+@fail_safe(lambda request, item: f'curation request emails (item={item.pk})')
 def send_curation_requested_emails(request, item) -> int:
     """Send one message to each active curator of the catalog and of the item's group.
 
     The submitter is excluded. Returns how many were sent; never raises.
     """
     curators = {}
-    for resource in (item.catalog, item.group):
+    # An ungrouped item is curated by the catalog's ungrouped scope (ADR 0022).
+    scopes = [item.catalog, item.group]
+    if item.group is None:
+        scopes.append(CatalogUngroupedScope.objects.filter(catalog=item.catalog).first())
+    for resource in scopes:
         if resource is None:
             continue
         for user in curators_for_resource(resource):

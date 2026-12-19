@@ -1,1 +1,1 @@
-[PIPES] Submitted to {{ catalog.name }}: {{ item_name }}
+{% autoescape off %}[PIPES] Submitted to {{ catalog.name }}: {{ item_name }}{% endautoescape %}

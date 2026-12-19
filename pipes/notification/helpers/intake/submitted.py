@@ -20,10 +20,11 @@ def _send_one(subject, body, address) -> bool:
     return True
 
 
+@fail_safe(lambda request, item: f'submission emails (item={item.pk})')
 def send_submitted_emails(request, item) -> int:
     """Send one message to the submitter and to each contact of the item.
 
-    Returns how many were sent; never raises.
+    Returns how many were sent (0 on any failure); never raises.
     """
     recipients = unique_addresses(
         [request.user.email or ''], item_contacts(item.pending_metadata))

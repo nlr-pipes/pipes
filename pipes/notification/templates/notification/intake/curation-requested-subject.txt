@@ -1,1 +1,1 @@
-[PIPES] Curation requested: {{ item_name }} in {{ catalog.name }}
+{% autoescape off %}[PIPES] Curation requested: {{ item_name }} in {{ catalog.name }}{% endautoescape %}

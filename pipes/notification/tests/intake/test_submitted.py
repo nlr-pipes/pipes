@@ -76,3 +76,32 @@ class SubmittedEmailTests(TestCase):
             with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
                 sent = send_submitted_emails(self._request(), self.item)
         self.assertEqual(sent, 2)
+
+
+class SubmittedEmailHardeningTests(TestCase):
+    def setUp(self):
+        make_roles()
+        self.submitter = make_user('sub')
+        self.submitter.first_name, self.submitter.last_name = 'Pat', "O'Brien"
+        self.submitter.save()
+        self.catalog = make_catalog("R&D's Catalog")
+        self.item = make_catalog_item(self.catalog, make_master('M', owner=self.submitter, metadata={'name': 'Grid & "Storage"'}))
+
+    def _request(self):
+        request = RequestFactory().get('/', HTTP_HOST='pipes.test')
+        request.user = self.submitter
+        return request
+
+    def test_plain_text_is_not_html_escaped(self):
+        send_submitted_emails(self._request(), self.item)
+        sent = mail.outbox[0]
+        self.assertIn('R&D\'s Catalog', sent.subject)
+        self.assertIn('Grid & "Storage"', sent.subject)
+        self.assertIn("O'Brien", sent.body)
+        self.assertNotIn('&amp;', sent.subject + sent.body)
+        self.assertNotIn('&#x27;', sent.subject + sent.body)
+
+    def test_rendering_failure_never_raises(self):
+        with patch('pipes.notification.helpers.intake.submitted.render_to_string', side_effect=RuntimeError('tpl')):
+            with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
+                self.assertEqual(send_submitted_emails(self._request(), self.item), 0)

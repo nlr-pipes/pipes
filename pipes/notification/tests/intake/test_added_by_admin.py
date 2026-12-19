@@ -61,3 +61,18 @@ class AddedByAdminEmailTests(TestCase):
         with patch('pipes.notification.helpers.intake.added_by_admin.send_mail', side_effect=RuntimeError('down')):
             with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
                 self.assertEqual(self._send(items), 0)
+
+
+class AddedByAdminHardeningTests(AddedByAdminEmailTests):
+    def test_plain_text_is_not_html_escaped(self):
+        self.catalog.name = "R&D's"
+        self.catalog.save()
+        self._send([self._item("A & B", 'a@example.org')])
+        self.assertNotIn('&amp;', mail.outbox[0].subject + mail.outbox[0].body)
+        self.assertNotIn('&#x27;', mail.outbox[0].subject + mail.outbox[0].body)
+
+    def test_rendering_failure_never_raises(self):
+        item = self._item('One', 'a@example.org')
+        with patch('pipes.notification.helpers.intake.added_by_admin.render_to_string', side_effect=RuntimeError('tpl')):
+            with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
+                self.assertEqual(self._send([item]), 0)

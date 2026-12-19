@@ -1,1 +1,1 @@
-[PIPES] Added to {{ catalog.name }}: {{ items|length }} item{{ items|length|pluralize }}
+{% autoescape off %}[PIPES] Added to {{ catalog.name }}: {{ items|length }} item{{ items|length|pluralize }}{% endautoescape %}
