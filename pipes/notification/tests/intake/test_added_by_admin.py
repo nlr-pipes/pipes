@@ -4,7 +4,8 @@ from django.core import mail
 from django.test import RequestFactory, TestCase
 
 from pipes.catalog.tests.factories import make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user
-from pipes.notification.helpers.intake.added_by_admin import send_added_by_admin_emails
+from pipes.notification.helpers.intake.added_by_admin import build_added_by_admin_plans
+from pipes.notification.helpers.plan import safe_build, send_plans
 
 
 def authored(name, *emails):
@@ -24,7 +25,10 @@ class AddedByAdminEmailTests(TestCase):
     def _send(self, items):
         request = RequestFactory().get('/', HTTP_HOST='pipes.test')
         request.user = self.admin
-        return send_added_by_admin_emails(request, self.catalog, items)
+        before = len(mail.outbox)
+        plans = safe_build(build_added_by_admin_plans, request, self.catalog, items) or []
+        send_plans(plans, set())
+        return len(mail.outbox) - before
 
     def test_one_digest_per_contact_listing_their_items(self):
         one = self._item('One', 'a@example.org')
@@ -64,7 +68,7 @@ class AddedByAdminEmailTests(TestCase):
 
     def test_send_failure_returns_fewer_and_never_raises(self):
         items = [self._item('One', 'a@example.org', 'b@example.org')]
-        with patch('pipes.notification.helpers.intake.added_by_admin.EmailMessage.send', side_effect=RuntimeError('down')):
+        with patch('pipes.notification.helpers.plan.EmailMessage.send', side_effect=RuntimeError('down')):
             with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
                 self.assertEqual(self._send(items), 0)
 
@@ -80,7 +84,7 @@ class AddedByAdminHardeningTests(AddedByAdminEmailTests):
     def test_rendering_failure_never_raises(self):
         item = self._item('One', 'a@example.org')
         with patch('pipes.notification.helpers.intake.added_by_admin.render_to_string', side_effect=RuntimeError('tpl')):
-            with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
+            with self.assertLogs('pipes.notification.helpers.plan', level='ERROR'):
                 self.assertEqual(self._send([item]), 0)
 
 
@@ -90,3 +94,35 @@ class AddedByAdminHardeningTests(AddedByAdminEmailTests):
         self._send([self._item('One', 'a@example.org')])
         self.assertEqual(mail.outbox[0].cc, [])
         self.assertNotIn('CCed', mail.outbox[0].body)
+
+
+class AddedByAdminPlanTests(AddedByAdminEmailTests):
+    def _plans(self, items):
+        request = RequestFactory().get('/', HTTP_HOST='pipes.test')
+        request.user = self.admin
+        return build_added_by_admin_plans(request, self.catalog, items)
+
+    def test_one_plan_per_contact_with_item_count_and_admin_fixed_in_cc(self):
+        items = [self._item('One', 'a@example.org', 'b@example.org'), self._item('Two', 'a@example.org')]
+        plans = self._plans(items)
+        self.assertEqual([p.to[0].addresses for p in plans], [['a@example.org'], ['b@example.org']])
+        self.assertTrue(all(not p.to[0].fixed and not p.to[0].default_ticked for p in plans))
+        self.assertIn('2 items', plans[0].to[0].label)
+        self.assertIn('1 item', plans[1].to[0].label)
+        for plan in plans:
+            self.assertEqual([(g.fixed, g.addresses) for g in plan.cc], [(True, ['adm@example.com'])])
+
+    def test_admin_without_email_has_no_cc_group(self):
+        self.admin.email = ''
+        self.admin.save()
+        self.assertEqual(self._plans([self._item('One', 'a@example.org')])[0].cc, [])
+
+    def test_no_contacts_gives_no_plans(self):
+        self.assertEqual(self._plans([self._item('One')]), [])
+
+    def test_unsaved_items_get_placeholder_links(self):
+        from pipes.catalog.models import CatalogItem
+        saved = self._item('One', 'a@example.org')
+        unsaved = CatalogItem(catalog=self.catalog, entity=saved.entity, pending_metadata=saved.pending_metadata)
+        plan = self._plans([unsaved])[0]
+        self.assertIn('appears once it exists', plan.body)

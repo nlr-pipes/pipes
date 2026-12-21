@@ -44,7 +44,7 @@ permission and never write.
 | Button | Boxes in `true` mode |
 |---|---|
 | Publish to Catalog | submitter fixed in To; Cc contacts one box, unticked; curators one box each, unticked (no body preview of the curation request) |
-| Add selected items | one box per contact, unticked, with the item count; admin fixed in Cc; "Preview as" dropdown; "Add without notifying" does not exist |
+| Add selected items | one box per contact, unticked, with the item count; admin fixed in Cc; "Preview as" dropdown; there is no separate "Add without notifying" button: unticking every contact adds the items and sends nothing |
 | Approve for Public Release, Publish Curated Version | approver ticked; curators, submitter, contacts unticked. Publish Curated Version has a step 2 only when the result is public (`lifecycle.will_be_public`) |
 | Curation reminder | one box per curator, unticked; "Preview as" dropdown with the full body |
 | Invitations | invitee ticked; unticked still creates the invitation and shows the invite link, no email |

@@ -159,4 +159,4 @@ class SubmittedPlanTests(TestCase):
         unsaved = CatalogItem(catalog=self.catalog, entity=self.item.entity,
                               pending_metadata=self.item.pending_metadata)
         plan = build_submitted_plan(self._request(), unsaved)
-        self.assertIn('appears once it is submitted', plan.body)
+        self.assertIn('appears once it exists', plan.body)

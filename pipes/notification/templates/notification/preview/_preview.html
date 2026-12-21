@@ -1,5 +1,5 @@
 {% load plan_tags %}
-<div class="email-preview" data-email-preview-body>
+<div class="email-preview" data-email-preview-body{% if switcher %} x-data="{ cur: 0 }"{% endif %}>
   <div class="d-flex align-items-center justify-content-between mb-3">
     <h6 class="fw-semibold mb-0"><i class="fa-solid fa-envelope-open-text me-2"></i>Review the email{% if plans|length > 1 %}s{% endif %}</h6>
     <span class="badge text-bg-secondary text-uppercase">{{ environment }}</span>
@@ -9,8 +9,17 @@
   {% else %}
     <p class="small text-muted">The recipients below are fixed and will all be emailed.</p>
   {% endif %}
+  {% if switcher and plans|length > 1 %}
+  <div class="mb-3">
+    <label class="small text-muted me-2" for="ep-preview-as">Preview as</label>
+    <select id="ep-preview-as" class="form-select form-select-sm d-inline-block w-auto" x-model.number="cur">
+      {% for plan in plans %}<option value="{{ forloop.counter0 }}">{{ plan.to.0.addresses.0 }}</option>{% endfor %}
+    </select>
+    <span class="small text-muted ms-2">Each recipient gets their own email; tick the ones to send.</span>
+  </div>
+  {% endif %}
   {% for plan in plans %}
-  <div class="email-preview-plan mb-3" data-plan="{{ plan.key }}">
+  <div class="email-preview-plan mb-3" data-plan="{{ plan.key }}"{% if switcher %} x-show="cur === {{ forloop.counter0 }}"{% endif %}>
     {% include "notification/preview/_recipients.html" with label="To" groups=plan.to %}
     {% include "notification/preview/_recipients.html" with label="Cc" groups=plan.cc %}
     <div class="small mb-2"><span class="text-muted">Subject:</span> <strong>{{ plan.subject }}</strong></div>

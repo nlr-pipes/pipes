@@ -69,6 +69,13 @@ class SendTests(SimpleTestCase):
         self.assertEqual(sent, ['k@x.org'])
 
     @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    def test_fixed_cc_alone_never_makes_a_message(self):
+        plan = make_plan(to=[RecipientGroup('c1', 'Curator', ['c1@x.org'])],
+                         cc=[RecipientGroup('admin', 'You', ['adm@x.org'], fixed=True)])
+        self.assertEqual(send_plans([plan], set()), [])
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
     def test_nobody_selected_sends_nothing(self):
         plan = make_plan(to=[RecipientGroup('c1', 'Curator', ['c1@x.org'])], cc=[])
         self.assertEqual(send_plans([plan], set()), [])

@@ -80,9 +80,12 @@ def send_plans(plans: Iterable[EmailPlan], selection: set[str]) -> list[str]:
     for plan in plans:
         to, cc = resolve(plan, selection)
         if not to:
+            # Cc becomes To only when someone chose a Cc recipient; a fixed Cc (the acting admin)
+            # alone never makes a message.
+            chosen_cc = unique_addresses(_chosen([g for g in plan.cc if not g.fixed], selection))
+            if not chosen_cc:
+                continue
             to, cc = cc, []
-        if not to:
-            continue
         batches = [([address], cc) for address in to] if plan.per_recipient else [(to, cc)]
         for batch_to, batch_cc in batches:
             message = EmailMessage(plan.subject, plan.body, None, batch_to, cc=batch_cc)

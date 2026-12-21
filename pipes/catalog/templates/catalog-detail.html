@@ -430,13 +430,14 @@
 {% if is_admin %}
 <div class="offcanvas offcanvas-end" tabindex="-1" id="item-picker-panel" aria-labelledby="picker-modal-title"
      style="width:min(960px,94vw);">
-  <form method="post" action="{% url 'catalog_item_add' catalog.pk %}" id="item-picker-form" class="d-flex flex-column h-100">
+  <form method="post" action="{% url 'catalog_item_add' catalog.pk %}" id="item-picker-form" class="d-flex flex-column h-100" data-email-preview>
     {% csrf_token %}
     <input type="hidden" name="group_id" id="picker-group-id" value="">
     <div class="offcanvas-header border-bottom" style="background:#f8f9fa;">
       <h6 class="offcanvas-title fw-semibold" id="picker-modal-title">Add Items</h6>
       <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
     </div>
+    <div class="ep-step1 d-flex flex-column flex-grow-1" style="min-height:0;">
     <div class="offcanvas-body p-0 d-flex flex-column" style="min-height:0;">
       <div class="px-3 pt-3">
         <p class="text-muted small mb-2">Lists the masters you have access to that are not in this catalog yet. Each added item starts at Uncurated.</p>
@@ -476,16 +477,26 @@
     <div class="border-top p-3" style="background:#f8f9fa;">
       <p class="small text-muted mb-3">
         <i class="fa-regular fa-envelope me-1" aria-hidden="true"></i>
-        <strong>Add and notify</strong> emails each item's contacts and copies you. <strong>Add without notifying</strong> sends no email.
+        The next step shows the email each contact would get and lets you choose who is emailed.
       </p>
       <div class="d-flex flex-wrap align-items-center gap-2">
         <span class="small text-muted me-auto" id="picker-selected-count" aria-live="polite">0 selected</span>
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">Cancel</button>
-        <button type="submit" name="notify" value="0" class="btn btn-outline-primary picker-submit" disabled>
-          <i class="fa-solid fa-plus fa-sm me-1" aria-hidden="true"></i>Add without notifying
+        <button type="button" class="btn picker-submit" style="background-color:#0079C2;color:#fff;" data-ep-review disabled>
+          <i class="fa-solid fa-plus fa-sm me-1" aria-hidden="true"></i>Add selected items
         </button>
-        <button type="submit" name="notify" value="1" class="btn picker-submit" style="background-color:#0079C2;color:#fff;" disabled>
-          <i class="fa-regular fa-envelope fa-sm me-1" aria-hidden="true"></i>Add and notify contacts
+      </div>
+    </div>
+    </div>
+    <div class="ep-step2 d-none d-flex flex-column h-100" style="min-height:0;">
+      <div class="px-3 pt-3 flex-grow-1" style="overflow-y:auto;min-height:0;">
+        <div class="ep-error alert alert-danger d-none" role="alert"></div>
+        <div class="ep-body"></div>
+      </div>
+      <div class="border-top p-3 d-flex justify-content-end gap-2" style="background:#f8f9fa;">
+        <button type="button" class="btn btn-outline-secondary" data-ep-back>Back</button>
+        <button type="submit" class="btn picker-confirm" style="background-color:#0079C2;color:#fff;">
+          <i class="fa-solid fa-plus fa-sm me-1" aria-hidden="true"></i>Add selected items
         </button>
       </div>
     </div>
@@ -721,6 +732,7 @@
 {% endif %}
 <script src="{% static 'js/comments.js' %}"></script>
 <script src="{% static 'js/logo-field.js' %}"></script>
+<script src="{% static 'js/email-preview.js' %}"></script>
 {% if is_admin %}
 <script src="{% static 'js/notify-curators.js' %}?v=2"></script>
 {% endif %}

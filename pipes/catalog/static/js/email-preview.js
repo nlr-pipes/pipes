@@ -47,8 +47,10 @@
     }
   });
 
-  // Reopening the modal always starts at step 1.
-  document.addEventListener('hidden.bs.modal', function (event) {
+  // Reopening the modal or panel always starts at step 1.
+  function reset(event) {
     event.target.querySelectorAll('form[data-email-preview]').forEach(function (form) { show(form, 1); });
-  });
+  }
+  document.addEventListener('hidden.bs.modal', reset);
+  document.addEventListener('hidden.bs.offcanvas', reset);
 })();

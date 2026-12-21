@@ -5,7 +5,7 @@ from django.urls import reverse
 def item_detail_url(request, item) -> str:
     """Absolute URL of the item's page in its catalog; a placeholder for an item not saved yet (preview)."""
     if item.pk is None:
-        return '(the link to the item appears once it is submitted)'
+        return '(the link to the item appears once it exists)'
     name = 'mycatalog_model_detail' if item.entity.kind == 'catalog_model' else 'mycatalog_dataset_detail'
     return request.build_absolute_uri(reverse(name, kwargs={'pk': item.pk}))
 
