@@ -107,3 +107,134 @@ class PublicApprovalActionTest(TestCase):
         self.assertRedirects(resp, self.detail)
         self.assertTrue(any('approved for public' in str(m).lower()
                             for m in resp.context['messages']))
+
+
+from django.core import mail  # noqa: E402
+from django.test import override_settings  # noqa: E402
+
+
+class PublicApprovalPreviewAndSelectionTest(PublicApprovalActionTest):
+    """Step 2 of Approve for Public Release and the recipient selection (ADR 0044)."""
+
+    def setUp(self):
+        super().setUp()
+        self.wide = make_user('wide_pub')
+        bind(self.wide, self.catalog, 'Curator')
+        mail.outbox.clear()
+
+    AGREE = {'agree_publication_disclaimer': '1', 'verified_org_license': '1'}
+
+    def test_preview_returns_the_email_and_writes_nothing(self):
+        resp = self.act('approve_public', preview='1', **self.AGREE)
+        self.assertEqual(resp.status_code, 200)
+        text = resp.content.decode()
+        self.assertIn('curator_pub@example.com', text)
+        self.assertIn('wide_pub@example.com', text)
+        self.assertIn('approved for public', text)
+        self.assertFalse(self.fresh().approved_public)
+        self.assertEqual(mail.outbox, [])
+
+    def test_preview_refused_without_both_boxes(self):
+        resp = self.act('approve_public', preview='1', agree_publication_disclaimer='1')
+        self.assertEqual(resp.status_code, 204)  # the real action then reports the missing box
+        self.assertFalse(self.fresh().approved_public)
+
+    def test_preview_refused_for_a_user_who_cannot_curate(self):
+        self.client.force_login(make_user('nobody_pub'))
+        resp = self.act('approve_public', preview='1', **self.AGREE)
+        self.assertEqual(resp.status_code, 403)
+        self.assertFalse(self.fresh().approved_public)
+
+    def test_preview_refused_when_not_published(self):
+        item = self.fresh()
+        item.status = S.UNCURATED
+        item.save()
+        self.assertEqual(self.act('approve_public', preview='1', **self.AGREE).status_code, 204)
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=False)
+    def test_false_mode_sends_to_everyone_whatever_is_posted(self):
+        self.act('approve_public', recipients=['wide_pub@example.com'], **self.AGREE)
+        self.assertEqual(sorted(mail.outbox[0].to), ['curator_pub@example.com', 'wide_pub@example.com'])
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    def test_true_mode_nothing_ticked_approves_and_sends_nothing(self):
+        self.act('approve_public', **self.AGREE)
+        self.assertTrue(self.fresh().approved_public)
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    def test_true_mode_only_ticked_and_in_plan_addresses_are_emailed(self):
+        self.act('approve_public', recipients=['curator_pub@example.com', 'evil@example.com'], **self.AGREE)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['curator_pub@example.com'])
+        self.assertEqual(mail.outbox[0].cc, [])
+
+
+class CuratePreviewTest(PublicApprovalActionTest):
+    """Publish Curated Version has a step 2 only when the result is public (ADR 0044)."""
+
+    def setUp(self):
+        super().setUp()
+        self.wide = make_user('wide_cur')
+        bind(self.wide, self.catalog, 'Curator')
+        self.master2 = make_master('cur_model', owner=self.admin)
+        self.item2 = lifecycle.add_to_catalog(self.catalog, self.master2, self.admin)
+        lifecycle.start_curation(self.item2, self.curator)
+        self.item2 = CatalogItem.objects.get(pk=self.item2.pk)
+        self.url2 = reverse('catalog_item_action', kwargs={'pk': self.item2.pk})
+        mail.outbox.clear()
+
+    def curate(self, item, **extra):
+        meta = item.pending_metadata
+        data = {'action': 'curate', 'expected_status': item.status, 'version_name': 'v1',
+                'pending_fingerprint': item.pending_fingerprint,
+                'pending_content_fingerprint': metadata_fingerprint(item.pending_metadata),
+                'catalog_schema': meta.get('catalog_schema', 'default_catalog_model'),
+                'name': meta.get('name', ''), 'type': meta.get('type', ''),
+                'description': meta.get('description', '')}
+        data.update(extra)
+        return self.client.post(self.url2, data)
+
+    def test_private_result_has_no_step_two(self):
+        resp = self.curate(self.item2, preview='1')
+        self.assertEqual(resp.status_code, 204)
+        self.assertEqual(CatalogItem.objects.get(pk=self.item2.pk).status, S.IN_CURATION)
+        self.assertEqual(mail.outbox, [])
+
+    def test_public_result_returns_the_email(self):
+        item = CatalogItem.objects.get(pk=self.item2.pk)
+        item.approved_public = True
+        item.save()
+        resp = self.curate(item, preview='1', agree_publication_disclaimer='1', verified_org_license='1')
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('wide_cur@example.com', resp.content.decode())
+        self.assertEqual(CatalogItem.objects.get(pk=self.item2.pk).status, S.IN_CURATION)
+
+    def test_public_item_without_agreement_has_no_step_two(self):
+        item = CatalogItem.objects.get(pk=self.item2.pk)
+        item.approved_public = True
+        item.save()
+        self.assertEqual(self.curate(item, preview='1').status_code, 204)
+
+    def test_preview_refused_for_a_non_curator(self):
+        self.client.force_login(make_user('nobody_cur'))
+        self.assertEqual(self.curate(self.item2, preview='1').status_code, 403)
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    def test_true_mode_curating_a_public_item_sends_only_ticked(self):
+        item = CatalogItem.objects.get(pk=self.item2.pk)
+        item.approved_public = True
+        item.save()
+        self.curate(item, recipients=['wide_cur@example.com'],
+                    agree_publication_disclaimer='1', verified_org_license='1')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['wide_cur@example.com'])
+
+
+class PublicApprovalPageWiringTest(PublicApprovalActionTest):
+    def test_page_has_shared_preview_modal_and_approve_button_opens_it(self):
+        html = self.client.get(self.detail).content.decode()
+        self.assertIn('id="email-preview-modal"', html)
+        self.assertIn('data-ep-action="approve_public"', html)
+        self.assertNotIn('id="approve-public-modal"', html)
+        self.assertIn('email-preview.js', html)

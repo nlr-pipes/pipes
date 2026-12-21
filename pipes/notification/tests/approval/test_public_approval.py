@@ -1,7 +1,8 @@
 from django.core import mail
 from django.test import RequestFactory, TestCase
 
-from pipes.notification.helpers.approval.public_approval import send_public_approval_email
+from pipes.notification.helpers.approval.public_approval import build_public_approval_plan
+from pipes.notification.helpers.plan import safe_build, send_plans
 from pipes.catalog.models import CatalogItemStatus
 from pipes.catalog.tests.factories import (
     bind, make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
@@ -14,6 +15,14 @@ def request_for(user):
     req = RequestFactory().get('/')
     req.user = user
     return req
+
+
+def send_public_approval_email(request, item, *, notify_contacts=False):
+    """Build and send in false mode (everyone); True only when a message went out."""
+    before = len(mail.outbox)
+    plan = safe_build(build_public_approval_plan, request, item, notify_contacts=notify_contacts)
+    send_plans([plan] if plan else [], set())
+    return len(mail.outbox) > before
 
 
 class SendPublicApprovalEmailRecipientsTest(TestCase):
@@ -100,7 +109,7 @@ class SendPublicApprovalEmailEdgeCasesTest(TestCase):
     def test_send_failure_returns_false_not_raises(self):
         from unittest.mock import patch
         user = make_user('failer')
-        with patch('pipes.notification.helpers.approval.public_approval.EmailMessage.send',
+        with patch('pipes.notification.helpers.plan.EmailMessage.send',
                    side_effect=Exception('smtp down')):
             self.assertFalse(send_public_approval_email(request_for(user), self.item))
 
@@ -138,7 +147,7 @@ class PublicApprovalContactCopiesTest(TestCase):
 
     def test_send_failure_returns_false_and_never_raises(self):
         from unittest.mock import patch
-        with patch('pipes.notification.helpers.approval.public_approval.EmailMessage.send',
+        with patch('pipes.notification.helpers.plan.EmailMessage.send',
                    side_effect=RuntimeError('smtp down')):
             with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
                 ok = send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
@@ -212,3 +221,49 @@ class PublicApprovalSubmitterAndUngroupedTest(TestCase):
         self.item.save()
         send_public_approval_email(request_for(self.actor), self.item)
         self.assertNotIn('scoped@example.com', mail.outbox[0].to)
+
+
+class PublicApprovalPlanTest(TestCase):
+    def setUp(self):
+        make_roles()
+        self.catalog = make_catalog('Cat')
+        self.actor = make_user('actor')
+        bind(self.actor, self.catalog, 'Curator')
+        bind(make_user('wide'), self.catalog, 'Curator')
+        self.submitter = make_user('submitter')
+        meta = {'name': 'pub', 'authors': [{'email': 'a@example.org'}]}
+        self.item = make_catalog_item(
+            self.catalog, make_master('pub', metadata=meta), status=S.PUBLISHED, approved_public=True)
+        self.item.created_by = self.submitter
+        self.item.save()
+
+    def groups(self, groups):
+        return {g.key: g for g in groups}
+
+    def test_approver_is_ticked_by_default_and_curators_are_not(self):
+        plan = build_public_approval_plan(request_for(self.actor), self.item)
+        to = self.groups(plan.to)
+        self.assertEqual(to['approver'].addresses, ['actor@example.com'])
+        self.assertTrue(to['approver'].default_ticked)
+        self.assertFalse(to['approver'].fixed)
+        self.assertEqual(to['curator:wide@example.com'].addresses, ['wide@example.com'])
+        self.assertFalse(to['curator:wide@example.com'].default_ticked)
+        self.assertNotIn('curator:actor@example.com', to)
+        self.assertEqual(plan.cc, [])
+        self.assertTrue(plan.html)
+
+    def test_submitter_and_contacts_groups_only_when_newly_public(self):
+        plan = build_public_approval_plan(request_for(self.actor), self.item, notify_contacts=True)
+        cc = self.groups(plan.cc)
+        self.assertEqual(cc['submitter'].addresses, ['submitter@example.com'])
+        self.assertEqual(cc['contacts'].addresses, ['a@example.org'])
+        self.assertFalse(cc['submitter'].default_ticked or cc['contacts'].default_ticked)
+
+    def test_curator_without_email_is_left_out_and_nobody_gives_none(self):
+        user = make_user('lonely')
+        user.email = ''
+        user.save()
+        self.item.catalog = make_catalog('Empty')
+        self.item.group = None
+        self.item.live_metadata = {'name': 'x'}
+        self.assertIsNone(build_public_approval_plan(request_for(user), self.item))

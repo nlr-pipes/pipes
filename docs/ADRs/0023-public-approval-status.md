@@ -83,8 +83,12 @@ badge, never as a status.
 
 A successful `approve_public` action, or a `curate` action that keeps an already-public item
 public, sends a confirmation email: `pipes/notification/helpers/approval/public_approval.py:
-send_public_approval_email(request, item, *, notify_contacts=False)` (ADR 0042), called from `CatalogItemActionView.post()` after the
-transition succeeded (never on a rejected attempt).
+build_public_approval_plan(request, item, *, notify_contacts=False)` (ADR 0042, ADR 0044) builds it and
+`pipes/notification/helpers/plan.py:send_plans` sends it, called from `CatalogItemActionView.post()` after the
+transition succeeded (never on a rejected attempt). Before the action, the button's `preview=1` POST
+returns the same email as step 2 of a centered modal (the approver ticked by default; curators, submitter and
+contacts unticked in controlled mode; all fixed in prod) and writes nothing; the real POST carries the ticked
+`recipients`.
 
 **Recipients (one message):**
 - **To:** the acting curator (`request.user`) and every other curator who can see this item,

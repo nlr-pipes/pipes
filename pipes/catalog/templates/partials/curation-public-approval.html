@@ -61,10 +61,12 @@
           </label>
         </div></div>
         <button type="button" id="id_approve_public_btn" class="btn btn-public w-100" disabled
-                data-bs-toggle="modal" data-bs-target="#approve-public-modal">
+                data-ep-form="curation-live-form" data-ep-action="approve_public" data-ep-always-confirm="1"
+                data-ep-title="Approve for Public Release" data-ep-confirm="Approve for Public Release"
+                data-ep-note="This makes {{ display_name }} visible to anyone on the public internet, including anonymous visitors, when the catalog is public.">
           <i class="fa-solid fa-globe me-1"></i>Approve for Public Release
         </button>
-        <div class="text-muted mt-1">You confirm once more before it is published.</div>
+        <div class="text-muted mt-1">You review the email and confirm once more before it is published.</div>
       </div>
       {% else %}
       <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Requires Published"><i class="fa-solid fa-globe me-1"></i>Approve for Public Release</button>

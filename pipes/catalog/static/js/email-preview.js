@@ -33,7 +33,46 @@
     }
   }
 
+  /* Buttons outside their form (the item page's Approve and Publish buttons use the `form`
+   * attribute): `data-ep-form` names the form, `data-ep-action` the action. The preview opens in
+   * the shared #email-preview-modal; Confirm submits the form as the original button.
+   * `data-ep-always-confirm` still shows the modal (with its note) when there is no email. */
+  async function reviewExternal(button) {
+    const form = document.getElementById(button.dataset.epForm);
+    const modalEl = document.getElementById('email-preview-modal');
+    if (!form || !modalEl) return;
+    if (!form.reportValidity()) return;
+    button.disabled = true;
+    try {
+      const data = new FormData(form);
+      data.set('action', button.dataset.epAction);
+      data.set('preview', '1');
+      const response = await fetch(form.getAttribute('action'), {
+        method: 'POST', body: data, credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const noEmail = response.status === 204;
+      if (noEmail && !button.dataset.epAlwaysConfirm) { form.requestSubmit(button); return; }
+      modalEl.querySelector('.ep-modal-title').textContent = button.dataset.epTitle || 'Review the email';
+      modalEl.querySelector('.ep-modal-note').textContent = button.dataset.epNote || '';
+      modalEl.querySelector('.ep-body').innerHTML = noEmail ? '' : await response.text();
+      const confirm = modalEl.querySelector('[data-ep-confirm]');
+      confirm.textContent = button.dataset.epConfirm || 'Confirm';
+      confirm.onclick = function () { bootstrap.Modal.getOrCreateInstance(modalEl).hide(); form.requestSubmit(button); };
+      modalEl.querySelector('.ep-error').classList.add('d-none');
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    } catch (e) {
+      const error = document.querySelector('#email-preview-modal .ep-error');
+      if (error) { error.textContent = 'The email preview could not be loaded. Try again.'; error.classList.remove('d-none'); }
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   document.addEventListener('click', function (event) {
+    const external = event.target.closest('[data-ep-form]');
+    if (external) { event.preventDefault(); reviewExternal(external); return; }
     const reviewBtn = event.target.closest('[data-ep-review]');
     if (reviewBtn) {
       const form = reviewBtn.closest('form[data-email-preview]');

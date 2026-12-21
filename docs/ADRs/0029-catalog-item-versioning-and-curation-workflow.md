@@ -384,7 +384,7 @@ and the Approved Public card.
   Curation card, with a purple header. It shows Approved or Not approved and, once approved,
   Approved by and Approved at. A Curator gets the Publication Disclaimers checkbox and a
   full-width purple Approve Public button with a globe icon, which opens a "Publish to the
-  public" confirm modal, once the version is curated. Before that the button is disabled with
+  public" confirm modal, once the version is curated (the modal is the email preview of ADR 0044: it shows the approval email with a box per recipient, and the Approve button inside it posts the action). Before that the button is disabled with
   "Available after the version is curated". Once approved, the card offers Clear Approved
   Public, folded behind a collapsed "Clear Approved Public" line that opens to a one-line
   explanation and a red outline button with an eye-slash icon, which opens a confirm modal

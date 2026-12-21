@@ -39,7 +39,7 @@ pipes/notification/
     sender.py (fail_safe), curators.py (curators_for_resource), addresses.py,
     item_contacts.py, items.py          # used by more than one email
     intake/       submitted.py, curation_requested.py, added_by_admin.py   # ADR 0043
-    approval/     public_approval.py                  # send_public_approval_email
+    approval/     public_approval.py                  # build_public_approval_plan (ADR 0044)
     curation/     recipients.py (resolve_curator_notifications, section_qualifying_count,
                   section_count), reminder.py (send_notification_email)
     invitation/   access_invitation.py                # send_invitation_email

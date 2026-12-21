@@ -1,15 +1,14 @@
 """Public-approval confirmation email (ADR 0023, ADR 0042).
 
-`send_public_approval_email` is the sender invoked by the item action view
-once an item has actually been saved with `approved_public=True`; it reads the
-per-catalog item's live copy: it sends one message containing the item's full public metadata: To the acting
-curator and every other curator who can see this item (catalog-wide plus the item's group, or the
-ungrouped section). With `notify_contacts` (the item newly became public), the submitter and the
-item's contacts (`item_contacts`, ADR 0043) are Cc'd. It has no Bcc.
+`build_public_approval_plan` builds the one message of the item action view, once for the preview
+and once after the item has actually been saved with `approved_public=True` (`plan.send_plans`
+sends it). It reads the per-catalog item's live copy: the message contains the item's full public
+metadata: To the acting curator and every other curator who can see this item (catalog-wide plus the
+item's group, or the ungrouped section). With `notify_contacts` (the item newly became public), the
+submitter and the item's contacts (`item_contacts`, ADR 0043) are offered in Cc. It has no Bcc.
 """
 import logging
 
-from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
 from django.urls import reverse
 
@@ -19,7 +18,7 @@ from pipes.family.utils import get_catalog_schema_class, get_kind_label
 from pipes.notification.helpers.addresses import unique_addresses
 from pipes.notification.helpers.curators import curators_for_resource
 from pipes.notification.helpers.item_contacts import item_contacts
-from pipes.notification.helpers.sender import fail_safe
+from pipes.notification.helpers.plan import EmailPlan, RecipientGroup
 
 logger = logging.getLogger(__name__)
 
@@ -72,36 +71,40 @@ def _build_message(request, item):
     return subject, body
 
 
-@fail_safe(lambda request, item, notify_contacts=False: (
-    f'public-approval email (user={request.user.pk}, catalog={item.catalog_id}, item={item.pk})'))
-def send_public_approval_email(request, item, *, notify_contacts: bool = False) -> bool:
-    """Send the "approved for public" email as ONE message.
+def build_public_approval_plan(request, item, *, notify_contacts: bool = False) -> EmailPlan | None:
+    """The "approved for public" email as ONE message (ADR 0023, ADR 0044).
 
-    To: the approver and every other curator who can see the item (catalog-wide plus the
-    item's group, or the ungrouped section), each only with an address. With `notify_contacts`
-    (the item newly became public) the submitter and the item's contacts are Cc'd
-    (ADR 0043). When nobody is left for To, the Cc addresses become the To line.
-    Returns True only when the message was sent; False when there is no recipient or the send
-    fails. Never raises.
+    To: the approver (ticked by default) and every other curator who can see the item
+    (catalog-wide plus the item's group, or the ungrouped section), each only with an address.
+    With `notify_contacts` (the item newly became public) the submitter and the item's contacts
+    (ADR 0043) are offered in Cc. `item` may be an unsaved in-memory copy (preview). Returns None
+    when nobody could receive it.
     """
-    catalog = item.catalog
-    curators = [u.email for u in _resolve_cc_recipients(item, request.user)]
-    to = unique_addresses([request.user.email or ''], curators)
+    approver = unique_addresses([request.user.email or ''])
+    to = [RecipientGroup('approver', 'You', approver, default_ticked=True)] if approver else []
+    seen = list(approver)
+    for user in _resolve_cc_recipients(item, request.user):
+        address = unique_addresses([user.email], exclude=seen)
+        if not address:
+            continue
+        seen.extend(address)
+        to.append(RecipientGroup(
+            f'curator:{address[0].lower()}', user.get_full_name() or user.get_username(), address))
     cc = []
     if notify_contacts:
         submitter = item.created_by
         submitter_email = submitter.email if submitter is not None and submitter.is_active else ''
-        cc = unique_addresses([submitter_email], item_contacts(item.live_metadata), exclude=to)
-    if not to:
-        to, cc = cc, []
-    if not to:
+        submitter_addresses = unique_addresses([submitter_email], exclude=seen)
+        if submitter_addresses:
+            cc.append(RecipientGroup('submitter', 'Submitter', submitter_addresses))
+        contacts = unique_addresses(item_contacts(item.live_metadata), exclude=seen + submitter_addresses)
+        if contacts:
+            cc.append(RecipientGroup('contacts', 'Item contacts', contacts))
+    if not to and not cc:
         logger.warning(
-            'Skipping public-approval email: no recipient (user=%s, catalog=%s, item=%s)',
-            request.user.pk, catalog.pk, item.pk,
+            'No recipient for the public-approval email (user=%s, catalog=%s, item=%s)',
+            request.user.pk, item.catalog_id, item.pk,
         )
-        return False
+        return None
     subject, body = _build_message(request, item)
-    email = EmailMessage(subject, body, None, to, cc=cc)
-    email.content_subtype = 'html'
-    email.send()
-    return True
+    return EmailPlan('public_approval', subject, body, html=True, to=to, cc=cc)

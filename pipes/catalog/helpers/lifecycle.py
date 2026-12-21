@@ -154,6 +154,30 @@ def pre_approval_unchanged(item):
             == item.pre_approved_fingerprint)
 
 
+def _pre_approval_outcome(item, agree_publication_disclaimer, confirm_pending_changes):
+    """What curating applies of a pre-approval: 'unchanged' (the submitter's own agreement),
+    'confirmed' (the curator confirmed the changes and agreed), 'not_applied', or None when
+    the item has no pre-approval. The one rule behind `curate` and `will_be_public`."""
+    if not item.pre_approved_public:
+        return None
+    if pre_approval_unchanged(item):
+        return 'unchanged'
+    if confirm_pending_changes and agree_publication_disclaimer:
+        return 'confirmed'
+    return 'not_applied'
+
+
+def will_be_public(item, *, agree, confirm_changes=False):
+    """True when curating `item` with these form values leaves it Approved Public (ADR 0044).
+
+    Pure: reads the row, writes nothing. Used by the email preview, which only has a step 2 when
+    an approval email would be sent, and kept equal to `curate` by sharing its pre-approval rule."""
+    outcome = _pre_approval_outcome(item, agree, confirm_changes)
+    if outcome is not None:
+        return outcome in ('unchanged', 'confirmed')
+    return bool(item.approved_public and agree)
+
+
 def add_to_catalog(catalog, entity, user, pre_approve_public=False, group=None,
                    logo: LogoResult | None = None):
     if not entity.is_active:
@@ -216,7 +240,7 @@ def curate(item, user, comment='', agree_publication_disclaimer=False, confirm_p
     if item.status == S.UNCURATED:
         raise TransitionError('Move it to In Curation first.')
     _require_status(item, S.IN_CURATION, 'Only items In Curation can be curated.')
-    unchanged = pre_approval_unchanged(item)
+    outcome = _pre_approval_outcome(item, agree_publication_disclaimer, confirm_pending_changes)
     given_name = ' '.join((version_name or '').split())[:100]
     if given_name and not item.version_name:
         item.version_name = given_name
@@ -230,13 +254,13 @@ def curate(item, user, comment='', agree_publication_disclaimer=False, confirm_p
     item.curated_by = user
     item.curated_at = timezone.now()
     pre_approval_not_applied = False
-    if item.pre_approved_public:
-        if unchanged:
+    if outcome is not None:
+        if outcome == 'unchanged':
             item.approved_public = True
             item.published_by = item.pre_approved_by
             item.published_at = timezone.now()
             append_history(item, user, 'Approved Public set (pre-approved at submission)')
-        elif confirm_pending_changes and agree_publication_disclaimer:
+        elif outcome == 'confirmed':
             item.approved_public = True
             item.published_by = user
             item.published_at = timezone.now()

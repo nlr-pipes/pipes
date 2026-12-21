@@ -1,9 +1,11 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import HttpResponseNotAllowed
+from django.http import HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views import View
 
@@ -16,7 +18,8 @@ from pipes.catalog.helpers.logo import (
 from pipes.catalog.helpers.metadata_submission import (
     MetadataFormError, apply_and_validate_metadata,
 )
-from pipes.notification.helpers.approval.public_approval import send_public_approval_email
+from pipes.notification.helpers.approval.public_approval import build_public_approval_plan
+from pipes.notification.helpers.plan import controlled, parse_selection, safe_build, send_plans
 from pipes.catalog.helpers.visibility import user_can_curate_item
 from pipes.catalog.models import CatalogItem, CatalogItemStatus
 from pipes.catalog.views.CatalogItemDetailView import build_item_context
@@ -82,6 +85,8 @@ class CatalogItemActionView(LoginRequiredMixin, View):
             raise PermissionDenied
 
         action = request.POST.get('action', '')
+        if request.POST.get('preview') == '1':
+            return self._preview(request, item, action)
         was_public = item.approved_public
         try:
             # Downloads and upload checks run here, before _apply takes the row lock,
@@ -93,14 +98,58 @@ class CatalogItemActionView(LoginRequiredMixin, View):
         except TransitionError as exc:
             return self._rerender(request, item, exc.message)
 
+        emailed_note = ''
         if action == 'approve_public' or (action == 'curate' and result.approved_public):
-            # The item's contacts hear about it only when it newly becomes public (ADR 0043).
-            send_public_approval_email(
-                request, result, notify_contacts=result.approved_public and not was_public)
-        messages.success(request, SUCCESS_MESSAGES[action])
+            # The item's contacts hear about it only when it newly becomes public (ADR 0043);
+            # who is emailed is the plan filtered by the mode and the ticked boxes (ADR 0044).
+            plan = safe_build(
+                build_public_approval_plan, request, result,
+                notify_contacts=result.approved_public and not was_public)
+            emailed = send_plans([plan] if plan else [], parse_selection(request.POST))
+            emailed_note = f' Emailed: {", ".join(emailed)}.' if emailed else ' No email was sent.'
+        messages.success(request, SUCCESS_MESSAGES[action] + emailed_note)
         if logo is not None and logo.error:
             messages.warning(request, f'Logo could not be loaded: {logo.error}')
         return redirect(reverse(DETAIL_URL_NAMES[item.entity.kind], kwargs={'pk': item.pk}))
+
+    def _preview(self, request, item, action):
+        """Step 2 of Approve for Public Release and Publish Curated Version (ADR 0044).
+
+        200 with the approval email when this submission would end with the item public;
+        204 when it would not (no email, or the real action will report the problem), so the
+        page then posts the real action directly. Never writes."""
+        post = request.POST
+        agree = (post.get('agree_publication_disclaimer') == '1'
+                 and post.get('verified_org_license') == '1')
+        if item.archived:
+            return HttpResponse(status=204)
+        was_public = item.approved_public
+        if action == 'approve_public':
+            if item.status != CatalogItemStatus.PUBLISHED or item.approved_public or not agree:
+                return HttpResponse(status=204)
+            item.approved_public = True
+        elif action == 'curate':
+            if not _pending_editable(item):
+                return HttpResponse(status=204)
+            try:
+                new_metadata = self._validated_metadata(item, post)
+            except _FormError:
+                return HttpResponse(status=204)
+            item.pending_metadata = new_metadata
+            if not lifecycle.will_be_public(
+                    item, agree=agree, confirm_changes=post.get('confirm_pending_changes') == '1'):
+                return HttpResponse(status=204)
+            item.live_metadata = new_metadata
+            item.approved_public = True
+        else:
+            return HttpResponse(status=204)
+        plan = safe_build(build_public_approval_plan, request, item, notify_contacts=not was_public)
+        if plan is None:
+            return HttpResponse(status=204)
+        form_id = 'curation-live-form' if action == 'approve_public' else 'curation-form'
+        return HttpResponse(render_to_string('notification/preview/_preview.html', {
+            'plans': [plan], 'environment': settings.PIPES_ENVIRONMENT, 'controlled': controlled(),
+            'form_id': form_id}, request=request))
 
     def _prefetch_logo(self, request, item, action):
         """The LogoResult the action will store, from an unlocked read of the item.
