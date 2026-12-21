@@ -81,7 +81,7 @@
             <div class="mt-2">
               <label for="id_publish_version_name" class="form-label small mb-1">Version name for this catalog <span class="text-danger">*</span></label>
               <input type="text" form="curation-form" name="version_name" id="id_publish_version_name" class="form-control form-control-sm"
-                     maxlength="100" required value="{{ item.catalog.name|slugify }}-{{ today }}"
+                     maxlength="100" required value="{% if attempted_version_name %}{{ attempted_version_name }}{% else %}{{ item.catalog.name|slugify }}-{{ today }}{% endif %}"
                      aria-describedby="publish-version-help">
               <div class="form-text" id="publish-version-help">Required to publish. This catalog's name for the version being released; you can change it later.</div>
             </div>

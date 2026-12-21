@@ -529,6 +529,12 @@ class PublicApprovalTests(ActionBase):
         self.assertEqual(after.status, S.IN_CURATION)
         self.assertEqual(after.version_name, '')
 
+    def test_failed_publish_keeps_the_typed_version_name_in_the_box(self):
+        item = self.item(status=S.IN_CURATION)
+        resp = self.post(item, 'curate', **self.form(item, name='', version_name='my-own-name'))
+        self.assertContains(resp, 'value="my-own-name"')
+        self.assertNotContains(resp, 'value="cat-')
+
     def test_curate_sets_the_given_version_name(self):
         item = self.item(status=S.IN_CURATION)
         self.post(item, 'curate', **self.form(item, version_name='  cat   2026-12-21 '))

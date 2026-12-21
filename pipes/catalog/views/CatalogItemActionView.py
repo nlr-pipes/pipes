@@ -123,6 +123,8 @@ class CatalogItemActionView(LoginRequiredMixin, View):
         item = CatalogItem.objects.select_related('entity', 'catalog', 'group').get(pk=item.pk)
         ctx = build_item_context(request.user, item, item.entity.kind, form_metadata=attempted)
         ctx['error'] = error
+        # The Publish step's version name box keeps what the curator typed.
+        ctx['attempted_version_name'] = ' '.join(request.POST.get('version_name', '').split())
         return render(request, 'catalog-item-detail.html', ctx)
 
     def _apply(self, request, item, action, logo):
