@@ -426,51 +426,70 @@
 </div>
 {% endif %}
 
-{# Item picker modal: posts straight to catalog_item_add (ADR 0029 §7). #}
+{# Item picker: a right-hand panel (like the pipeline attribute drawer) that posts straight to catalog_item_add (ADR 0029 §7). #}
 {% if is_admin %}
-<div class="modal fade" id="item-picker-modal" tabindex="-1" aria-labelledby="picker-modal-title" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
-    <div class="modal-content">
-      <form method="post" action="{% url 'catalog_item_add' catalog.pk %}" id="item-picker-form">
-        {% csrf_token %}
-        <input type="hidden" name="group_id" id="picker-group-id" value="">
-        <div class="modal-header">
-          <h6 class="modal-title fw-semibold" id="picker-modal-title">Add Items</h6>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
-          <p class="text-muted small">Lists the masters you have access to that are not in this catalog yet. Each added item starts at Uncurated.</p>
-          {% if add_picker_masters %}
-          <input type="search" id="picker-search" class="form-control form-control-sm mb-3"
-                 placeholder="Search by name..." aria-label="Search by name" />
-          <div id="picker-list" style="max-height:60vh;overflow-y:auto;">
-            {% for master in add_picker_masters %}
-            <div class="form-check py-2 border-bottom picker-row" data-name="{{ master.name|lower }}">
-              <input class="form-check-input" type="checkbox" name="entity_ids" value="{{ master.pk }}" id="pick-{{ master.pk }}">
-              <label class="form-check-label small" for="pick-{{ master.pk }}">
-                <span class="badge me-2" style="font-size:0.65rem;background-color:{% if master.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{{ master.kind_label }}</span>{{ master.name }}
-              </label>
-            </div>
-            {% endfor %}
-            <p class="text-muted small text-center py-3 mb-0" id="picker-no-match" hidden>No masters match your search.</p>
-          </div>
-          {% else %}
-          <p class="text-muted small text-center py-3 mb-0">No masters to add. Submit a model or dataset config first, or ask its owner to share it with you.</p>
-          {% endif %}
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-          <span class="text-muted small me-auto">Notifications go to each item's contacts, and you are copied.</span>
-          <button type="submit" name="notify" value="0" class="btn btn-outline-secondary btn-sm picker-submit" disabled>
-            Add without notifying contacts
-          </button>
-          <button type="submit" name="notify" value="1" class="btn btn-sm picker-submit" style="background-color:#0079C2;color:#fff;" disabled>
-            Add and notify contacts
-          </button>
-        </div>
-      </form>
+<div class="offcanvas offcanvas-end" tabindex="-1" id="item-picker-panel" aria-labelledby="picker-modal-title"
+     style="width:min(960px,94vw);">
+  <form method="post" action="{% url 'catalog_item_add' catalog.pk %}" id="item-picker-form" class="d-flex flex-column h-100">
+    {% csrf_token %}
+    <input type="hidden" name="group_id" id="picker-group-id" value="">
+    <div class="offcanvas-header border-bottom" style="background:#f8f9fa;">
+      <h6 class="offcanvas-title fw-semibold" id="picker-modal-title">Add Items</h6>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
     </div>
-  </div>
+    <div class="offcanvas-body p-0 d-flex flex-column" style="min-height:0;">
+      <div class="px-3 pt-3">
+        <p class="text-muted small mb-2">Lists the masters you have access to that are not in this catalog yet. Each added item starts at Uncurated.</p>
+        {% if add_picker_masters %}
+        <input type="search" id="picker-search" class="form-control form-control-sm mb-3"
+               placeholder="Search by name or contact..." aria-label="Search by name or contact" />
+        {% endif %}
+      </div>
+      {% if add_picker_masters %}
+      <div id="picker-list" class="flex-grow-1 px-3" style="overflow-y:auto;min-height:0;">
+        <table class="table table-sm align-middle mb-0">
+          <thead>
+            <tr class="text-muted small">
+              <th scope="col" style="width:2rem;"></th>
+              <th scope="col" style="width:6rem;">Kind</th>
+              <th scope="col">Name</th>
+              <th scope="col">Contacts</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for master in add_picker_masters %}
+            <tr class="picker-row" data-name="{{ master.name|lower }} {{ master.contacts|join:' '|lower }}">
+              <td><input class="form-check-input" type="checkbox" name="entity_ids" value="{{ master.pk }}" id="pick-{{ master.pk }}" aria-label="Select {{ master.name }}"></td>
+              <td><span class="badge" style="font-size:0.65rem;background-color:{% if master.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{{ master.kind_label }}</span></td>
+              <td class="small"><label for="pick-{{ master.pk }}" class="mb-0">{{ master.name }}</label></td>
+              <td class="small text-muted">{% if master.contacts %}{{ master.contacts|join:", " }}{% else %}<span class="fst-italic">No contact email</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <p class="text-muted small text-center py-3 mb-0" id="picker-no-match" hidden>No masters match your search.</p>
+      </div>
+      {% else %}
+      <p class="text-muted small text-center py-3 mb-0">No masters to add. Submit a model or dataset config first, or ask its owner to share it with you.</p>
+      {% endif %}
+    </div>
+    <div class="border-top p-3" style="background:#f8f9fa;">
+      <p class="small text-muted mb-3">
+        <i class="fa-regular fa-envelope me-1" aria-hidden="true"></i>
+        <strong>Add and notify</strong> emails each item's contacts and copies you. <strong>Add without notifying</strong> sends no email.
+      </p>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="small text-muted me-auto" id="picker-selected-count" aria-live="polite">0 selected</span>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">Cancel</button>
+        <button type="submit" name="notify" value="0" class="btn btn-outline-primary picker-submit" disabled>
+          <i class="fa-solid fa-plus fa-sm me-1" aria-hidden="true"></i>Add without notifying
+        </button>
+        <button type="submit" name="notify" value="1" class="btn picker-submit" style="background-color:#0079C2;color:#fff;" disabled>
+          <i class="fa-regular fa-envelope fa-sm me-1" aria-hidden="true"></i>Add and notify contacts
+        </button>
+      </div>
+    </div>
+  </form>
 </div>
 {% endif %}
 
@@ -644,8 +663,9 @@
   });
 
   // ---- Add items picker ----
-  const pickerModalEl = document.getElementById('item-picker-modal');
-  const pickerModal = pickerModalEl ? new bootstrap.Modal(pickerModalEl) : null;
+  const pickerPanelEl = document.getElementById('item-picker-panel');
+  const pickerPanel = pickerPanelEl ? new bootstrap.Offcanvas(pickerPanelEl) : null;
+  const pickerCount = document.getElementById('picker-selected-count');
   const pickerGroupInput = document.getElementById('picker-group-id');
   const pickerSearch = document.getElementById('picker-search');
   const pickerSubmits = document.querySelectorAll('.picker-submit');
@@ -658,6 +678,10 @@
   function updatePickerSubmit() {
     const none = !document.querySelector('#picker-list input[name="entity_ids"]:checked');
     pickerSubmits.forEach(function (btn) { btn.disabled = none; });
+    if (pickerCount) {
+      const n = document.querySelectorAll('#picker-list input[name="entity_ids"]:checked').length;
+      pickerCount.textContent = n + ' selected';
+    }
   }
 
   function filterPicker(query) {
@@ -684,7 +708,7 @@
     if (pickerSearch) pickerSearch.value = '';
     filterPicker('');
     updatePickerSubmit();
-    if (pickerModal) pickerModal.show();
+    if (pickerPanel) pickerPanel.show();
   });
 
   if (pickerSearch) pickerSearch.addEventListener('input', function () {

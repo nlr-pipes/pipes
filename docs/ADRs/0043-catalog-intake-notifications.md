@@ -22,7 +22,7 @@ it grows from three emails to seven.
 |---|-------------------|------------|
 | 1 | A user submits a master to a catalog (`CatalogMasterSubmitToCatalogView`, after `lifecycle.add_to_catalog`) | the submitter and the item's contacts |
 | 2 | Same trigger: curation requested | one message to all the active curators of the catalog and of the item's group (when set; an ungrouped item: the ungrouped section), without the submitter |
-| 3 | A catalog admin adds masters (`CatalogItemAddView`) | the contacts of each added item, one digest per recipient; the acting admin is not a recipient but is Cc'd on every digest, and the body says so; the Add Items modal offers "Add and notify contacts" and "Add without notifying contacts" (`notify=0` skips the digest; the default notifies) |
+| 3 | A catalog admin adds masters (`CatalogItemAddView`) | the contacts of each added item, one digest per recipient; the acting admin is not a recipient but is Cc'd on every digest, and the body says so; the Add Items side panel offers "Add and notify contacts" and "Add without notifying contacts" (`notify=0` skips the digest; the default notifies) |
 | 4 | Approval for public (`approve_public`, or `curate` that sets or keeps the item public) | the approver and the other curators, as before; plus the item's contacts only when the item newly becomes public |
 
 A newly public item is one whose `approved_public` was false before the action and true after,
