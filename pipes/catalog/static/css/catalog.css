@@ -1336,6 +1336,8 @@ a.catalog-list-panel-top:focus-visible .catalog-list-panel-name {
     margin-bottom: 1.25rem;
 }
 .manage-section:last-child { margin-bottom: 0; }
+/* A heading directly above a section (Ungrouped Items) keeps a small gap. */
+.manage-heading + .manage-section { margin-top: 0.85rem; }
 .manage-section-header {
     display: flex;
     align-items: center;
@@ -1373,7 +1375,7 @@ input.manage-section-name:focus {
 .manage-section-body { padding: 1.25rem; }
 
 /* "New group" placeholder: same shape as a group, dashed until it exists */
-.manage-section-new { border-style: dashed; border-color: #adb5bd; background: transparent; }
+.manage-section-new { border-style: dashed; border-color: #adb5bd; background: #f8fafc; margin-top: 2rem; }
 .manage-section-new .manage-section-header { background: transparent; border-bottom-style: dashed; border-bottom-color: #ced4da; }
 .manage-new-group-input { max-width: 320px; }
 
