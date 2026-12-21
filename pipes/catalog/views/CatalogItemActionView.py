@@ -138,7 +138,9 @@ class CatalogItemActionView(LoginRequiredMixin, View):
         if not expected_status:
             raise TransitionError(STALE_MESSAGE)
         comment = post.get('comment', '')
-        agree = post.get('agree_publication_disclaimer') == '1'
+        # Making an item public needs both the Publication Disclaimers and the verification box.
+        agree = (post.get('agree_publication_disclaimer') == '1'
+                 and post.get('verified_org_license') == '1')
         confirm_changes = post.get('confirm_pending_changes') == '1'
         user = request.user
         kw = {'expected_status': expected_status}

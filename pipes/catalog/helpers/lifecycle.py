@@ -288,7 +288,7 @@ def set_approved_public(item, user, agree_publication_disclaimer):
     if item.status != S.PUBLISHED:
         raise TransitionError('Only a Published item can be approved for public.')
     if not agree_publication_disclaimer:
-        raise TransitionError('Agree to the Publication Disclaimers to approve this item for public.')
+        raise TransitionError('Agree to the Publication Disclaimers and confirm the verification box to approve this item for public.')
     item.approved_public = True
     item.published_by = user
     item.published_at = timezone.now()

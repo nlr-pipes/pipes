@@ -47,7 +47,7 @@ class PublicApprovalActionTest(TestCase):
         return CatalogItem.objects.get(pk=self.item.pk)
 
     def test_approve_with_disclaimer_succeeds(self):
-        self.act('approve_public', agree_publication_disclaimer='1')
+        self.act('approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         item = self.fresh()
         self.assertTrue(item.approved_public)
         self.assertEqual(item.published_by, self.curator)
@@ -64,13 +64,13 @@ class PublicApprovalActionTest(TestCase):
         resp = self.client.post(reverse('catalog_item_action', kwargs={'pk': item.pk}), {
             'action': 'approve_public', 'expected_status': item.status,
             'pending_fingerprint': item.pending_fingerprint,
-            'agree_publication_disclaimer': '1'})
+            'agree_publication_disclaimer': '1', 'verified_org_license': '1'})
         self.assertEqual(resp.status_code, 200)
         item.refresh_from_db()
         self.assertFalse(item.approved_public)
 
     def test_withdraw_clears_approved_public(self):
-        self.act('approve_public', agree_publication_disclaimer='1')
+        self.act('approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         self.act('withdraw')
         item = self.fresh()
         self.assertFalse(item.approved_public)
@@ -78,14 +78,14 @@ class PublicApprovalActionTest(TestCase):
         self.assertIsNone(item.published_at)
 
     def test_reapproving_after_clear_succeeds(self):
-        self.act('approve_public', agree_publication_disclaimer='1')
+        self.act('approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         self.act('clear_public')
         self.assertFalse(self.fresh().approved_public)
-        self.act('approve_public', agree_publication_disclaimer='1')
+        self.act('approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         self.assertTrue(self.fresh().approved_public)
 
     def test_new_version_without_agreement_clears_public(self):
-        self.act('approve_public', agree_publication_disclaimer='1')
+        self.act('approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         version = self.master.current_version
         version.metadata = dict(version.metadata, description='v2')
         version.save()
@@ -103,7 +103,7 @@ class PublicApprovalActionTest(TestCase):
         resp = self.client.post(self.url, {
             'action': 'approve_public', 'expected_status': item.status,
             'pending_fingerprint': item.pending_fingerprint,
-            'agree_publication_disclaimer': '1'}, follow=True)
+            'agree_publication_disclaimer': '1', 'verified_org_license': '1'}, follow=True)
         self.assertRedirects(resp, self.detail)
         self.assertTrue(any('approved for public' in str(m).lower()
                             for m in resp.context['messages']))

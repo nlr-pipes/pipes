@@ -38,10 +38,11 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
         catalog = get_object_or_404(get_submittable_catalogs(request.user), pk=catalog_id)
         # Pre-approval only exists for a public catalog; a private one ignores it.
         pre_approve_public = catalog.is_public and request.POST.get('pre_approve_public') == '1'
-        if pre_approve_public and request.POST.get('agree_publication_disclaimer') != '1':
+        if pre_approve_public and not (request.POST.get('agree_publication_disclaimer') == '1'
+                                       and request.POST.get('verified_org_license') == '1'):
             # Pre-approval is the submitter's agreement to the Publication Disclaimers (ADR 0023, 0039).
             messages.error(
-                request, 'Tick the Publication Disclaimers agreement to pre-approve for public release.')
+                request, 'Tick the verification box and the Publication Disclaimers agreement to pre-approve for public release.')
             return redirect(reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}))
 
         group = None

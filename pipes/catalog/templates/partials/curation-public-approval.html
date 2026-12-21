@@ -51,11 +51,11 @@
     {% if can_act and not item.approved_public %}
       {% if item.status == 'published' %}
       <div class="mt-2">
-        {% include "partials/catalog-item-public-warning.html" %}
+        {% include "partials/catalog-item-public-warning.html" with cb_id="id_verified_public" form_id="curation-live-form" onchange="document.getElementById('id_approve_public_btn').disabled = !(document.getElementById('id_agree_public').checked &amp;&amp; document.getElementById('id_verified_public').checked);" only %}
         <div class="form-check mb-2">
           <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_public" value="1"
                  form="curation-live-form" autocomplete="off"
-                 onchange="document.getElementById('id_approve_public_btn').disabled = !this.checked;">
+                 onchange="document.getElementById('id_approve_public_btn').disabled = !(document.getElementById('id_agree_public').checked && document.getElementById('id_verified_public').checked);">
           <label class="form-check-label" for="id_agree_public">
             I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a>.
           </label>

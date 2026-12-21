@@ -1,7 +1,7 @@
 # ADR 0023 — Public Approval Flag with Terms Agreement Gate
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-12-01 (×2), 2026-12-14, 2026-12-16, 2026-12-18, 2026-12-21
+**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-12-01 (×2), 2026-12-14, 2026-12-16, 2026-12-18, 2026-12-21, 2026-12-21
 **Status:** Accepted
 
 ---
@@ -108,3 +108,8 @@ banner or the redirect.
 **Subject-line sanitization.** The subject embeds the item's display name (`metadata.display_name`
 → `metadata.name` → `entity.name`), with whitespace collapsed via `' '.join(item_name.split())` so
 embedded newlines cannot raise `BadHeaderError`. The HTML body uses the unsanitized name.
+
+
+## Addendum: verification checkbox
+
+Every place that asks for the Publication Disclaimers agreement (Approve for Public Release, keeping an item public at curation, confirming changes to a pre-approved item, and the public pre-approval on Publish to Catalog) also shows a second checkbox, `verified_org_license`: "I have verified that this resource (model, tool, dataset, etc.) has obtained approval from my organization and has the proper license in place to make it public." It replaces the former warning text. The server counts the agreement as given only when both boxes are posted; the buttons that need it stay disabled until both are ticked.

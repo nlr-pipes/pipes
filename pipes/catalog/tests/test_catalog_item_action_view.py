@@ -431,7 +431,7 @@ class PublicApprovalTests(ActionBase):
 
     def test_approve_public_sends_email_once(self):
         item = self.curated()
-        resp = self.post(item, 'approve_public', agree_publication_disclaimer='1')
+        resp = self.post(item, 'approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         self.assertEqual(resp.status_code, 302)
         after = self.reload(item)
         self.assertTrue(after.approved_public)
@@ -444,17 +444,32 @@ class PublicApprovalTests(ActionBase):
         self.assertEqual(sent.bcc, [])
         self.assertIn('m1', sent.body)
 
+    def test_approve_public_requires_the_verification_box_too(self):
+        item = self.curated()
+        resp = self.post(item, 'approve_public', agree_publication_disclaimer='1')
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'verification box')
+        self.assertFalse(self.reload(item).approved_public)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_page_shows_the_verification_checkbox_not_a_bare_warning(self):
+        item = self.curated()
+        self.client.force_login(self.curator)
+        page = self.client.get(detail_url(item))
+        self.assertContains(page, 'name="verified_org_license"')
+        self.assertContains(page, 'I have verified that this resource')
+
     def test_approve_public_requires_published(self):
         item = self.item(status=S.IN_CURATION)
-        resp = self.post(item, 'approve_public', agree_publication_disclaimer='1')
+        resp = self.post(item, 'approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         self.assertContains(resp, 'Only a Published item can be approved for public.')
         self.assertFalse(self.reload(item).approved_public)
 
     def test_approving_twice_does_not_restamp_or_resend(self):
         item = self.curated()
-        self.post(item, 'approve_public', agree_publication_disclaimer='1')
+        self.post(item, 'approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         first = self.reload(item)
-        resp = self.post(first, 'approve_public', agree_publication_disclaimer='1')
+        resp = self.post(first, 'approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         self.assertContains(resp, 'already approved for public')
         self.assertEqual(self.reload(item).published_at, first.published_at)
         # Approver and contact once each; the second click sends nothing more.
@@ -464,7 +479,7 @@ class PublicApprovalTests(ActionBase):
         item = self.curated()
         with patch('pipes.notification.helpers.approval.public_approval.EmailMessage.send',
                    side_effect=Exception('smtp down')):
-            resp = self.post(item, 'approve_public', agree_publication_disclaimer='1')
+            resp = self.post(item, 'approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         self.assertEqual(resp.status_code, 302)
         self.assertTrue(self.reload(item).approved_public)
 
@@ -503,7 +518,7 @@ class PublicApprovalTests(ActionBase):
 
     def test_curate_public_item_with_agreement_keeps_public_and_emails(self):
         item = self._public_in_curation()
-        self.post(item, 'curate', agree_publication_disclaimer='1', **self.form(item))
+        self.post(item, 'curate', agree_publication_disclaimer='1', verified_org_license='1', **self.form(item))
         after = self.reload(item)
         self.assertTrue(after.approved_public)
         # Re-curating an already public item emails the approver only, not the contacts.
@@ -511,12 +526,12 @@ class PublicApprovalTests(ActionBase):
 
     def test_first_approval_notifies_contacts(self):
         item = self.curated()
-        self.post(item, 'approve_public', agree_publication_disclaimer='1')
+        self.post(item, 'approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         self.assertIn(['a@example.com'], [m.to for m in mail.outbox])
 
     def test_recuration_of_public_item_does_not_notify_contacts_but_still_emails_approver(self):
         item = self._public_in_curation()
-        self.post(item, 'curate', agree_publication_disclaimer='1', **self.form(item))
+        self.post(item, 'curate', agree_publication_disclaimer='1', verified_org_license='1', **self.form(item))
         recipients = [m.to[0] for m in mail.outbox]
         self.assertIn('curator@example.com', recipients)
         self.assertNotIn('a@example.com', recipients)

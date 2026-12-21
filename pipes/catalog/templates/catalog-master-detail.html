@@ -210,7 +210,8 @@
            selected: '',
            preApprove: '0',
            agreed: false,
-           get canSubmit() { return !!this.cat && !(this.cat.is_public && this.preApprove === '1' && !this.agreed); },
+           verified: false,
+           get canSubmit() { return !!this.cat && !(this.cat.is_public && this.preApprove === '1' && !(this.agreed && this.verified)); },
            get cat() { return this.catalogs.find(c => String(c.pk) === String(this.selected)) || null; }
          }">
       <form method="post" action="{{ submit_url }}" class="d-flex flex-column overflow-hidden">
@@ -233,7 +234,7 @@
               <span x-text="cat ? (cat.is_public ? 'Public catalog' : 'Private catalog') : 'Public catalog'"></span>
             </span>
           </div>
-          <select class="form-select mb-4" aria-label="Catalog" x-model="selected" @change="preApprove = '0'; agreed = false">
+          <select class="form-select mb-4" aria-label="Catalog" x-model="selected" @change="preApprove = '0'; agreed = false; verified = false">
             <option value="">Choose a catalog…</option>
             <template x-for="c in catalogs" :key="c.pk">
               <option :value="String(c.pk)" x-text="c.name + (c.is_public ? '  ·  Public' : '  ·  Private')"></option>
@@ -267,7 +268,7 @@
               <div>
                 <div class="d-grid gap-2 mb-3" role="radiogroup" aria-label="Visibility">
                   <label class="publish-choice" :class="{ 'is-selected': preApprove === '0' }">
-                    <input class="form-check-input mt-1" type="radio" name="pre_approve_public" value="0" x-model="preApprove" @change="agreed = false">
+                    <input class="form-check-input mt-1" type="radio" name="pre_approve_public" value="0" x-model="preApprove" @change="agreed = false; verified = false">
                     <span>
                       <span class="fw-semibold d-block"><i class="fa-solid fa-lock me-1"></i>Private</span>
                       <span class="text-muted small">Catalog access required. Only people with access to this catalog can see it. The curator can make it public later based on request.</span>
@@ -282,7 +283,7 @@
                   </label>
                 </div>
                 <div x-show="preApprove === '1'" x-cloak>
-                  {% include "partials/catalog-item-public-warning.html" %}
+                  {% include "partials/catalog-item-public-warning.html" with cb_id="id_verified_publication" model="verified" only %}
                   <div class="publish-note">
                     <div class="form-check mb-0">
                       <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_publication_disclaimer" value="1" x-model="agreed">

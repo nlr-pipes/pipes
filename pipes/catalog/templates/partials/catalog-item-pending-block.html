@@ -36,7 +36,7 @@
   <div class="card border-0 shadow-sm mb-4" id="curation-form-actions">
     <div class="card-body">
       {% if item.approved_public %}
-      {% include "partials/catalog-item-public-warning.html" %}
+      {% include "partials/catalog-item-public-warning.html" with cb_id="id_verified_curate" only %}
       <div class="form-check mb-3">
         <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_curate" value="1">
         <label class="form-check-label small" for="id_agree_curate">
@@ -49,7 +49,7 @@
           <i class="fa-solid fa-globe me-1"></i>This record was pre-approved for public by its submitter and hasn't changed. Marking it Published will also become Approved Public automatically.
         </div>
         {% else %}
-        {% include "partials/catalog-item-public-warning.html" %}
+        {% include "partials/catalog-item-public-warning.html" with cb_id="id_verified_curate_preapproved" only %}
         <div class="form-check mb-2">
           <input class="form-check-input" type="checkbox" name="confirm_pending_changes" id="id_confirm_pending_changes" value="1">
           <label class="form-check-label small" for="id_confirm_pending_changes">I confirm the changes made during curation are minor, or that I have permission to publish these updates.</label>

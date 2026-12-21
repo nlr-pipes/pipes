@@ -75,7 +75,7 @@ class PreApprovalCurationActionTests(TestCase):
         item = CatalogItem.objects.get(pk=self.item.pk)
         item.pending_metadata = {**item.pending_metadata, 'description': 'edited'}
         item.save()
-        self.post(confirm_pending_changes='1', agree_publication_disclaimer='1')
+        self.post(confirm_pending_changes='1', agree_publication_disclaimer='1', verified_org_license='1')
         item.refresh_from_db()
         self.assertTrue(item.approved_public)
         self.assertEqual(item.published_by, self.curator)

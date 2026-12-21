@@ -40,11 +40,18 @@ class SubmitToCatalogTests(TestCase):
         resp = self.client.post(submit_url(self.master), {'catalog_id': self.private_catalog.pk})
         self.assertTrue(CatalogItem.objects.filter(catalog=self.private_catalog, entity=self.master).exists())
 
-    def test_submit_with_pre_approve_sets_pre_approved_fields(self):
+    def test_pre_approve_without_the_verification_box_is_refused(self):
         self.client.force_login(self.owner)
         self.client.post(submit_url(self.master),
                          {'catalog_id': self.public_catalog.pk, 'pre_approve_public': '1',
                           'agree_publication_disclaimer': '1'})
+        self.assertFalse(CatalogItem.objects.filter(catalog=self.public_catalog, entity=self.master).exists())
+
+    def test_submit_with_pre_approve_sets_pre_approved_fields(self):
+        self.client.force_login(self.owner)
+        self.client.post(submit_url(self.master),
+                         {'catalog_id': self.public_catalog.pk, 'pre_approve_public': '1',
+                          'agree_publication_disclaimer': '1', 'verified_org_license': '1'})
         item = CatalogItem.objects.get(catalog=self.public_catalog, entity=self.master)
         self.assertTrue(item.pre_approved_public)
         self.assertEqual(item.pre_approved_by, self.owner)
@@ -169,7 +176,7 @@ class SubmitToCatalogTests(TestCase):
         self.client.force_login(self.owner)
         self.client.post(submit_url(self.master),
                          {'catalog_id': self.private_catalog.pk, 'pre_approve_public': '1',
-                          'agree_publication_disclaimer': '1'})
+                          'agree_publication_disclaimer': '1', 'verified_org_license': '1'})
         item = CatalogItem.objects.get(catalog=self.private_catalog, entity=self.master)
         self.assertFalse(item.pre_approved_public)
 
