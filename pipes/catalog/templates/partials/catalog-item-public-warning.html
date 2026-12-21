@@ -3,6 +3,6 @@ Include with `cb_id` (the input id); optional `form_id` (form attribute), `model
 <div class="publish-note publish-note-warning mb-2" role="group" aria-label="Verification before making this public">
   <div class="form-check mb-0">
     <input class="form-check-input" type="checkbox" name="verified_org_license" id="{{ cb_id }}" value="1" autocomplete="off"{% if form_id %} form="{{ form_id }}"{% endif %}{% if model %} x-model="{{ model }}"{% endif %}{% if onchange %} onchange="{{ onchange }}"{% endif %}>
-    <label class="form-check-label" for="{{ cb_id }}">I have verified that this resource (model, tool, dataset, etc.) has obtained approval from my organization and has the proper license in place to make it public.</label>
+    <label class="form-check-label" for="{{ cb_id }}">I have verified that this resource (model, tool, dataset, etc.) has obtained approval from the organization and has the proper license in place to make it public.</label>
   </div>
 </div>
