@@ -1770,7 +1770,7 @@ input.manage-section-name:focus {
 .publish-selected-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1rem; background: #F4F6F7; border: 1px solid #D1D5D8; }
 .publish-note { font-size: 0.85rem; padding: 0.75rem 1rem; background: #F4F6F7; border-left: 3px solid #626D72; }
 /* The verification checkbox: a note on the yellow warning background, with a bold yellow edge. */
-.publish-note.publish-note-warning { background: #fff3cd; border-left: 5px solid #FFC423; }
+.publish-note.publish-note-warning { background: #fff3cd; border-left: 3px solid #FFC423; }
 .publish-empty { padding: 3rem 1rem; text-align: center; border: 1px dashed #D1D5D8; }
 .publish-intro { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.8rem; color: #6c757d; margin: 0; }
 .publish-intro i { color: #0079C2; margin-top: 0.15rem; }
