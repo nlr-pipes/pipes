@@ -59,6 +59,23 @@ Release, which always shows the modal for its confirmation. `lifecycle.will_be_p
 share one pre-approval rule (`_pre_approval_outcome`), so a preview that says "no email" cannot be followed by
 a public publish.
 
+### 6. Preview safety and consistency
+- The preview body is rendered email text and is always escaped again (`|force_escape`) in the `<pre>` and in the
+  sandboxed `<iframe srcdoc>`, because the plain-text templates are autoescape-off and carry user-set names.
+- A preview refuses what the action refuses (a retired master, a master already in the catalog, a pre-approval
+  without both boxes): 400 with the message, shown in the modal's error box.
+- A box exists per address, but the same address ticked in two boxes is one choice: the page keeps equal
+  addresses in step and the server matches by address, so what the preview shows is what is sent.
+- An in-form preview submits only from step 2, clears its body (and so its ticks) when it returns to step 1, and
+  disables its buttons after the first submit.
+- Unticking Resend still rotates the invitation token, so a link sent earlier stops working.
+
+## Deployment
+Set `PIPES_NOTIFICATION_CONTROLLED=false` and `PIPES_ENVIRONMENT=prod` in prod. Unset, the safe default `true`
+applies and prod would email only the fixed recipients (the submitter, the acting admin) until a user ticks boxes.
+The activation and password-reset emails of `pipes/accounts` are outside this ADR; they go to the person acting
+on their own account.
+
 ## Consequences
 - The senders are split into builders and one shared sender. The `send_*` functions of ADR 0043 are
   replaced by `build_*` and `send_plans`.

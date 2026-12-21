@@ -130,8 +130,9 @@ pipes/
 │   ├── notification/           # Email notifications (ADR 0042), no models
 │   │   ├── backends.py         # LocalFileEmailBackend: local-development email backend, one `.eml` file per message in `local-emails/` (ADR 0042)
 │   │   ├── helpers/            # modules used by several emails sit directly in `helpers/` (plan.py `EmailPlan`/`RecipientGroup`/`send_plans`, the preview and recipient-selection core, ADR 0044; sender.py `fail_safe`, curators.py, addresses.py, item_contacts.py, items.py), and one package per event: intake/ (submitted.py, curation_requested.py, added_by_admin.py: emails on submission to a catalog and on an admin adding items, ADR 0043), approval/ (public_approval.py), curation/ (recipients.py who is notified, reminder.py), invitation/ (access_invitation.py)
+│   │   ├── static/js/          # email-preview.js (two-step modal behaviour shared by every email-sending button, ADR 0044)
 │   │   ├── templatetags/      # plan_tags.py (`is_ticked` for the preview), email_tags.py — `email_value` (email-safe nested metadata: inline styles, tables, one font size), `rows_dict`
-│   │   ├── templates/notification/  # subject and body templates, one folder per event (intake/, approval/, curation/, invitation/)
+│   │   ├── templates/notification/  # subject and body templates, one folder per event (intake/, approval/, curation/, invitation/) and preview/ (the step-2 preview partials and the shared #email-preview-modal)
 │   │   └── tests/              # mirrors helpers/ (test_sender.py, test_backends.py, … and the intake/, approval/, curation/, invitation/ packages) plus test_email_tags.py
 │   └── project/                # User personal dashboard (MyProject); all project views, APIs, and templates
 │       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, ProjectRunLoadAPI, ProjectRunSaveAPI

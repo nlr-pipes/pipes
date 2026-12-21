@@ -52,6 +52,11 @@ class CatalogItemAddView(LoginRequiredMixin, View):
             raise Http404
 
         if request.POST.get('preview') == '1':
+            for entity in entities.values():
+                try:
+                    lifecycle.check_can_add(catalog, entity)
+                except TransitionError as exc:
+                    return HttpResponse(f'{entity.name}: {exc.message}', status=400)
             return self._preview(request, catalog, group, [entities[pk_] for pk_ in ids])
 
         # Download every master's logo before the transaction (ADR 0040 §4).

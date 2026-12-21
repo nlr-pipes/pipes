@@ -19,6 +19,11 @@
     const confirmBtn = document.getElementById('notifyGroupCuratorsConfirmBtn');
     const modal = new bootstrap.Modal(modalEl);
 
+    // One send per open: a double-click must not email every curator twice.
+    form.addEventListener('submit', function () {
+      setTimeout(function () { confirmBtn.disabled = true; }, 0);
+    });
+
     document.addEventListener('click', function (e) {
       const btn = e.target.closest('.notify-group-curators-btn');
       if (!btn) {
@@ -27,6 +32,7 @@
       titleEl.textContent = 'Send curation reminder email \u2014 ' + btn.dataset.groupName;
       form.action = btn.dataset.sendUrl;
       confirmBtn.disabled = true;
+      summaryEl.innerHTML = '';
 
       fetch(btn.dataset.previewUrl, {
         method: 'POST',

@@ -140,3 +140,29 @@ class PreviewTemplateTests(SimpleTestCase):
     def test_text_plan_in_pre_and_html_in_iframe(self):
         self.assertIn('<pre', self.render([make_plan(html=False, body='plain body')]))
         self.assertIn('<iframe', self.render([make_plan(html=True)]))
+
+
+class PreviewEscapingTests(SimpleTestCase):
+    """The body is rendered email text (a SafeString); the preview must still escape it (review finding)."""
+
+    def render(self, plan):
+        from pipes.notification.helpers.plan import controlled
+        return render_to_string('notification/preview/_preview.html', {
+            'plans': [plan], 'environment': 'dev', 'controlled': controlled()})
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    def test_text_body_markup_is_escaped(self):
+        from django.utils.safestring import mark_safe
+        html = self.render(make_plan(html=False, body=mark_safe('Hi <img src=x onerror=alert(1)>')))
+        self.assertNotIn('<img src=x', html)
+        self.assertIn('&lt;img src=x onerror=alert(1)&gt;', html)
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    def test_html_body_is_escaped_inside_the_srcdoc_attribute(self):
+        from django.utils.safestring import mark_safe
+        body = mark_safe('<!doctype html><meta charset="utf-8"><div style="x">Hi</div>')
+        html = self.render(make_plan(html=True, body=body))
+        srcdoc = html.split('srcdoc="', 1)[1].split('"', 1)[0]
+        self.assertIn('&lt;div style=&quot;x&quot;&gt;', srcdoc)
+        self.assertNotIn('<', srcdoc)
+        self.assertIn('sandbox', html)

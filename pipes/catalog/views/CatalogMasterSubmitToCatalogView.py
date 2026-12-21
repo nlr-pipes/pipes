@@ -43,8 +43,13 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
         catalog = get_object_or_404(get_submittable_catalogs(request.user), pk=catalog_id)
         # Pre-approval only exists for a public catalog; a private one ignores it.
         pre_approve_public = catalog.is_public and request.POST.get('pre_approve_public') == '1'
+        is_preview = request.POST.get('preview') == '1'
         if pre_approve_public and not (request.POST.get('agree_publication_disclaimer') == '1'
                                        and request.POST.get('verified_org_license') == '1'):
+            if is_preview:
+                return HttpResponse(
+                    'Tick the verification box and the Publication Disclaimers agreement to pre-approve for public release.',
+                    status=400)
             # Pre-approval is the submitter's agreement to the Publication Disclaimers (ADR 0023, 0039).
             messages.error(
                 request, 'Tick the verification box and the Publication Disclaimers agreement to pre-approve for public release.')
@@ -57,7 +62,11 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
                 raise Http404
             group = get_object_or_404(catalog.groups, pk=group_id)
 
-        if request.POST.get('preview') == '1':
+        if is_preview:
+            try:
+                lifecycle.check_can_add(catalog, entity)
+            except TransitionError as exc:
+                return HttpResponse(exc.message, status=400)
             return self._preview(request, entity, catalog, group, pre_approve_public)
 
         logo = prepare_master_logo(entity)  # downloaded before any transaction (ADR 0040 §4)

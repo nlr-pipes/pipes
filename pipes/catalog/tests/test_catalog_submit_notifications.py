@@ -86,6 +86,18 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
         self.assertEqual(resp.status_code, 403)
         self.assertFalse(CatalogItem.objects.filter(entity=self.master).exists())
 
+    def test_preview_refuses_what_the_action_refuses(self):
+        self.client.post(self.url, {'catalog_id': self.catalog.pk})  # already in the catalog now
+        resp = self._preview()
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('already in the catalog', resp.content.decode())
+
+    def test_preview_of_a_pre_approval_without_the_boxes_is_400_not_a_redirect(self):
+        self.catalog.is_public = True
+        self.catalog.save()
+        resp = self._preview(pre_approve_public='1')
+        self.assertEqual(resp.status_code, 400)
+
     def test_preview_of_unknown_group_is_404(self):
         self.assertEqual(self._preview(group_id='99999').status_code, 404)
 

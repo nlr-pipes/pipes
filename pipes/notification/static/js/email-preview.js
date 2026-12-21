@@ -9,6 +9,12 @@
   function show(form, step) {
     form.querySelector('.ep-step1').classList.toggle('d-none', step !== 1);
     form.querySelector('.ep-step2').classList.toggle('d-none', step !== 2);
+    if (step === 1) {
+      // Ticks belong to the preview they were made in; leaving it drops them, so a later
+      // submit can never post recipients the user did not see for the current form values.
+      const body = form.querySelector('.ep-body');
+      if (body) body.innerHTML = '';
+    }
   }
 
   async function review(form, button) {
@@ -22,12 +28,12 @@
         method: 'POST', body: data, credentials: 'same-origin',
         headers: { 'X-Requested-With': 'XMLHttpRequest' },
       });
-      if (response.status === 204) { form.dataset.epSkip = '1'; form.submit(); return; }
+      if (response.status === 400) { throw new Error(await response.text()); }
       if (!response.ok) throw new Error('HTTP ' + response.status);
       form.querySelector('.ep-body').innerHTML = await response.text();
       show(form, 2);
     } catch (e) {
-      if (error) { error.textContent = 'The email preview could not be loaded. Try again.'; error.classList.remove('d-none'); }
+      if (error) { error.textContent = (e && e.message && !/^HTTP /.test(e.message)) ? e.message : 'The email preview could not be loaded. Try again.'; error.classList.remove('d-none'); }
     } finally {
       button.disabled = false;
     }
@@ -71,6 +77,7 @@
         method: 'POST', body: data, credentials: 'same-origin',
         headers: { 'X-Requested-With': 'XMLHttpRequest' },
       });
+      if (response.status === 400) { throw new Error(await response.text()); }
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const noEmail = response.status === 204;
       if (noEmail && !button.dataset.epAlwaysConfirm) { submitAs(form, button); return; }
@@ -79,12 +86,13 @@
       modalEl.querySelector('.ep-body').innerHTML = noEmail ? '' : await response.text();
       const confirm = modalEl.querySelector('[data-ep-confirm]');
       confirm.textContent = button.dataset.epConfirm || 'Confirm';
-      confirm.onclick = function () { bootstrap.Modal.getOrCreateInstance(modalEl).hide(); submitAs(form, button); };
+      confirm.disabled = false;
+      confirm.onclick = function () { confirm.disabled = true; bootstrap.Modal.getOrCreateInstance(modalEl).hide(); submitAs(form, button); };
       modalEl.querySelector('.ep-error').classList.add('d-none');
       bootstrap.Modal.getOrCreateInstance(modalEl).show();
     } catch (e) {
       const error = document.querySelector('#email-preview-modal .ep-error');
-      if (error) { error.textContent = 'The email preview could not be loaded. Try again.'; error.classList.remove('d-none'); }
+      if (error) { error.textContent = (e && e.message && !/^HTTP /.test(e.message)) ? e.message : 'The email preview could not be loaded. Try again.'; error.classList.remove('d-none'); }
     } finally {
       button.disabled = false;
     }
@@ -104,6 +112,31 @@
       const form = backBtn.closest('form[data-email-preview]');
       if (form) show(form, 1);
     }
+  });
+
+  // An in-form preview submits only from step 2: Enter in a step-1 field must not skip the review.
+  // The Confirm button disables itself after the first submit so a double-click sends once.
+  document.addEventListener('submit', function (event) {
+    const form = event.target;
+    if (!form.matches || !form.matches('form[data-email-preview]')) return;
+    const step2 = form.querySelector('.ep-step2');
+    if (step2 && step2.classList.contains('d-none')) { event.preventDefault(); return; }
+    setTimeout(function () {
+      form.querySelectorAll('button[type=submit]').forEach(function (b) { b.disabled = true; });
+    }, 0);
+  }, true);
+
+  // The same address can appear in more than one box (for example a curator who is also a contact).
+  // The server treats a ticked address as ticked everywhere, so the boxes are kept in step.
+  document.addEventListener('change', function (event) {
+    const box = event.target;
+    if (!box.matches || !box.matches('input[name=recipients]') || box.disabled) return;
+    const scope = box.closest('.ep-body') || document;
+    scope.querySelectorAll('input[name=recipients]').forEach(function (other) {
+      if (other !== box && !other.disabled && other.value.toLowerCase() === box.value.toLowerCase()) {
+        other.checked = box.checked;
+      }
+    });
   });
 
   // Reopening the modal or panel always starts at step 1.

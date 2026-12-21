@@ -79,3 +79,16 @@ class AddNotificationTests(AddRemoveBase):
         one = make_master('n9', owner=self.admin, metadata=authored('n9', 'a@example.org'))
         self.client.force_login(self.curator)
         self.assertEqual(self.client.post(self.add_url(), {'entity_ids': [one.pk], 'preview': '1'}).status_code, 403)
+
+    def test_preview_refuses_a_master_already_in_the_catalog_or_retired(self):
+        from pipes.catalog.tests.factories import make_catalog_item
+        held = make_master('r1', owner=self.admin, metadata=authored('r1', 'a@example.org'))
+        make_catalog_item(self.catalog, held)
+        retired = make_master('r2', owner=self.admin, metadata=authored('r2', 'a@example.org'))
+        retired.is_active = False
+        retired.save()
+        self.client.force_login(self.admin)
+        for entity in (held, retired):
+            resp = self.client.post(self.add_url(), {'entity_ids': [entity.pk], 'preview': '1'})
+            self.assertEqual(resp.status_code, 400, entity.name)
+            self.assertTrue(resp.content.strip())

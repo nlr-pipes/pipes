@@ -178,6 +178,15 @@ def will_be_public(item, *, agree, confirm_changes=False):
     return bool(item.approved_public and agree)
 
 
+def check_can_add(catalog, entity):
+    """Raise TransitionError when `entity` cannot be added to `catalog`: the refusals `add_to_catalog`
+    makes, for the email preview to apply before it shows anything (ADR 0044)."""
+    if not entity.is_active:
+        raise TransitionError('This item was retired by its owner and cannot be added to a catalog.')
+    if CatalogItem.objects.filter(catalog=catalog, entity=entity).exists():
+        raise TransitionError('This item is already in the catalog.')
+
+
 def add_to_catalog(catalog, entity, user, pre_approve_public=False, group=None,
                    logo: LogoResult | None = None):
     if not entity.is_active:

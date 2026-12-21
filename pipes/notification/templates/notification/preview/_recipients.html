@@ -6,7 +6,7 @@
     {% for address in group.addresses %}
     <label class="d-inline-flex align-items-center gap-1 me-3">
       <input class="form-check-input mt-0" type="checkbox" name="recipients" value="{{ address }}"{% if form_id %} form="{{ form_id }}"{% endif %}{% if group|is_ticked %} checked{% endif %}{% if group.fixed or not controlled %} disabled{% endif %}>
-      <span>{{ group.label }}{% if group.label != address %} ({{ address }}){% endif %}</span>
+      <span>{{ group.label }}{% if address not in group.label %} ({{ address }}){% endif %}</span>
     </label>
     {% endfor %}
   {% endfor %}

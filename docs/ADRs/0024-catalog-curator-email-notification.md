@@ -146,7 +146,7 @@ posts the preview through `Client(enforce_csrf_checks=True)` with the token scra
 
 The preview fetch checks `response.ok` and, on failure, opens the modal with an inline
 error ("Could not load the reminder preview.") and Send reminder disabled, rather than
-failing silently or using a browser `alert()`.
+failing silently or using a browser `alert()`. The Send reminder button disables itself on the first submit, so a double-click cannot email every curator twice.
 
 ### 6. Button placement: inside each section, never catalog-wide
 

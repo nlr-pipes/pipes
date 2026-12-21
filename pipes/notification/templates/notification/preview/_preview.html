@@ -26,9 +26,9 @@
     {% if plan.preview_body %}
       <div class="border bg-white">
         {% if plan.html %}
-          <iframe class="w-100 border-0" style="height: 22rem;" sandbox srcdoc="{{ plan.body }}" title="Email preview"></iframe>
+          <iframe class="w-100 border-0" style="height: 22rem;" sandbox srcdoc="{{ plan.body|force_escape }}" title="Email preview"></iframe>
         {% else %}
-          <pre class="mb-0 p-3 small" style="white-space: pre-wrap;">{{ plan.body }}</pre>
+          <pre class="mb-0 p-3 small" style="white-space: pre-wrap;">{{ plan.body|force_escape }}</pre>
         {% endif %}
       </div>
     {% endif %}
