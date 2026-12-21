@@ -2,12 +2,10 @@
 
 `send_public_approval_email` is the sender invoked by the item action view
 once an item has actually been saved with `approved_public=True`; it reads the
-per-catalog item's live copy: it emails the acting curator a confirmation containing the item's full public
-metadata, Cc's every other curator who can see this item (catalog-wide plus
-any CatalogGroup the item belongs to). It has no Bcc.
-
-With `notify_contacts` (the item newly became public), the submitter and each contact of
-the live copy (`item_contacts`, ADR 0043) also get their own copy of the same email.
+per-catalog item's live copy: it sends one message containing the item's full public metadata: To the acting
+curator and every other curator who can see this item (catalog-wide plus the item's group, or the
+ungrouped section). With `notify_contacts` (the item newly became public), the submitter and the
+item's contacts (`item_contacts`, ADR 0043) are Cc'd. It has no Bcc.
 """
 import logging
 
@@ -74,58 +72,36 @@ def _build_message(request, item):
     return subject, body
 
 
-@fail_safe(lambda request, item: (
+@fail_safe(lambda request, item, notify_contacts=False: (
     f'public-approval email (user={request.user.pk}, catalog={item.catalog_id}, item={item.pk})'))
-def _send_to_approver(request, item) -> bool:
-    """To the acting user, Cc the other curators. False when skipped (blank email)."""
+def send_public_approval_email(request, item, *, notify_contacts: bool = False) -> bool:
+    """Send the "approved for public" email as ONE message.
+
+    To: the approver and every other curator who can see the item (catalog-wide plus the
+    item's group, or the ungrouped section), each only with an address. With `notify_contacts`
+    (the item newly became public) the submitter and the item's contacts are Cc'd
+    (ADR 0043). When nobody is left for To, the Cc addresses become the To line.
+    Returns True only when the message was sent; False when there is no recipient or the send
+    fails. Never raises.
+    """
     catalog = item.catalog
-    if not request.user.email:
+    curators = [u.email for u in _resolve_cc_recipients(item, request.user)]
+    to = unique_addresses([request.user.email or ''], curators)
+    cc = []
+    if notify_contacts:
+        submitter = item.created_by
+        submitter_email = submitter.email if submitter is not None and submitter.is_active else ''
+        cc = unique_addresses([submitter_email], item_contacts(item.live_metadata), exclude=to)
+    if not to:
+        to, cc = cc, []
+    if not to:
         logger.warning(
-            'Skipping public-approval email: user %s has no email (catalog=%s, item=%s)',
+            'Skipping public-approval email: no recipient (user=%s, catalog=%s, item=%s)',
             request.user.pk, catalog.pk, item.pk,
         )
         return False
     subject, body = _build_message(request, item)
-    cc = _resolve_cc_recipients(item, request.user)
-
-    email = EmailMessage(
-        subject, body, None, [request.user.email],
-        cc=[u.email for u in cc],
-    )
+    email = EmailMessage(subject, body, None, to, cc=cc)
     email.content_subtype = 'html'
     email.send()
     return True
-
-
-@fail_safe(lambda subject, body, address: f'public-approval contact copy (to={address})')
-def _send_contact_copy(subject, body, address) -> bool:
-    email = EmailMessage(subject, body, None, [address])
-    email.content_subtype = 'html'
-    email.send()
-    return True
-
-
-@fail_safe(lambda request, item: f'public-approval contact copies (item={item.pk})')
-def _send_to_contacts(request, item) -> bool:
-    """One copy per person who is not the approver and not already a Cc: the submitter
-    (the user who added the item to this catalog, when active) and the item's contacts."""
-    already = [request.user.email or ''] + [u.email for u in _resolve_cc_recipients(item, request.user)]
-    submitter = item.created_by
-    submitter_email = submitter.email if submitter is not None and submitter.is_active else ''
-    contacts = unique_addresses([submitter_email], item_contacts(item.live_metadata), exclude=already)
-    if not contacts:
-        return True
-    subject, body = _build_message(request, item)
-    return all([_send_contact_copy(subject, body, address) for address in contacts])
-
-
-def send_public_approval_email(request, item, *, notify_contacts: bool = False) -> bool:
-    """Send the "approved for public" confirmation email. Returns True only
-    on an actual successful send to the approver; returns False when that send is
-    skipped (acting user has a blank email) or fails. Never raises. With
-    `notify_contacts`, the submitter and the item's contacts are emailed separately and do not
-    change the return value."""
-    sent = _send_to_approver(request, item)
-    if notify_contacts:
-        _send_to_contacts(request, item)
-    return sent

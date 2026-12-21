@@ -437,9 +437,11 @@ class PublicApprovalTests(ActionBase):
         self.assertTrue(after.approved_public)
         self.assertEqual(after.published_by, self.curator)
         self.assertIsNotNone(after.published_at)
-        # The approver's email plus one copy for the item's contact (default metadata author).
-        self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['a@example.com', 'curator@example.com'])
-        sent = next(m for m in mail.outbox if m.to == ['curator@example.com'])
+        # One message: To the approver, the item's contact (default metadata author) in Cc.
+        self.assertEqual(len(mail.outbox), 1)
+        sent = mail.outbox[0]
+        self.assertEqual(sent.to, ['curator@example.com'])
+        self.assertEqual(sent.cc, ['a@example.com'])
         self.assertEqual(sent.content_subtype, 'html')
         self.assertEqual(sent.bcc, [])
         self.assertIn('m1', sent.body)
@@ -472,8 +474,8 @@ class PublicApprovalTests(ActionBase):
         resp = self.post(first, 'approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         self.assertContains(resp, 'already approved for public')
         self.assertEqual(self.reload(item).published_at, first.published_at)
-        # Approver and contact once each; the second click sends nothing more.
-        self.assertEqual(len(mail.outbox), 2)
+        # One message with the contact in Cc; the second click sends nothing more.
+        self.assertEqual(len(mail.outbox), 1)
 
     def test_email_failure_does_not_block_save(self):
         item = self.curated()
@@ -527,14 +529,14 @@ class PublicApprovalTests(ActionBase):
     def test_first_approval_notifies_contacts(self):
         item = self.curated()
         self.post(item, 'approve_public', agree_publication_disclaimer='1', verified_org_license='1')
-        self.assertIn(['a@example.com'], [m.to for m in mail.outbox])
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].cc, ['a@example.com'])
 
     def test_recuration_of_public_item_does_not_notify_contacts_but_still_emails_approver(self):
         item = self._public_in_curation()
         self.post(item, 'curate', agree_publication_disclaimer='1', verified_org_license='1', **self.form(item))
-        recipients = [m.to[0] for m in mail.outbox]
-        self.assertIn('curator@example.com', recipients)
-        self.assertNotIn('a@example.com', recipients)
+        self.assertEqual([m.to for m in mail.outbox], [['curator@example.com']])
+        self.assertEqual(mail.outbox[0].cc, [])
 
     def test_curate_requires_a_version_name_when_there_is_none(self):
         item = self.item(status=S.IN_CURATION)

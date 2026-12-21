@@ -86,14 +86,21 @@ public, sends a confirmation email: `pipes/notification/helpers/approval/public_
 send_public_approval_email(request, item, *, notify_contacts=False)` (ADR 0042), called from `CatalogItemActionView.post()` after the
 transition succeeded (never on a rejected attempt).
 
-**Recipients:**
-- **To:** the acting curator (`request.user`), as a receipt. A user with no email skips the send
-  and returns `False`.
-- **Cc:** every other curator who can see this item, deduplicated and excluding the acting
-  curator: catalog-wide curators plus the curators of the item's own section: its `group`, or the ungrouped section (`CatalogUngroupedScope`, ADR 0022) for an ungrouped item. Uses
-  `pipes/notification/helpers/curators.py:curators_for_resource`, the lookup ADR 0024 uses.
+**Recipients (one message):**
+- **To:** the acting curator (`request.user`) and every other curator who can see this item,
+  deduplicated: catalog-wide curators plus the curators of the item's own section: its `group`,
+  or the ungrouped section (`CatalogUngroupedScope`, ADR 0022) for an ungrouped item. Uses
+  `pipes/notification/helpers/curators.py:curators_for_resource`, the lookup ADR 0024 uses. A
+  user with no email, or a deactivated one, is left out.
+- **Cc:** when the item newly becomes public (`approve_public`, or a `curate` that sets
+  `approved_public`, including a pre-approval applied at curation, and it was not public before),
+  the submitter (`CatalogItem.created_by`, when the account is active) and each contact of the live
+  copy (`owner.email`, else `teams[].contact`, else `authors[].email`; ADR 0043), unless they are
+  already in To. Re-curating an item that was already public Cc's neither.
 - **Bcc:** none.
-- **Submitter and contacts:** when the item newly becomes public (`approve_public`, or a `curate` that sets `approved_public`, including a pre-approval applied at curation, and it was not public before), the submitter (`CatalogItem.created_by`, when the account is active) and each contact of the live copy (`owner.email`, else `teams[].contact`, else `authors[].email`; ADR 0043), unless they are the approver or a Cc, get their own copy of the same email. Re-curating an item that was already public emails neither.
+- When nobody is left for To (the approver has no email and there is no other curator), the Cc
+  addresses become the To line; with no recipient at all, nothing is sent and the sender returns
+  `False`.
 
 **Body:** an HTML email (`notification/approval/public-approval.html`) built from the same
 `build_metadata_sections(item.live_metadata, schema_class)` data the public detail page renders, with

@@ -24,7 +24,7 @@ it grows from three emails to seven.
 | 1 | A user submits a master to a catalog (`CatalogMasterSubmitToCatalogView`, after `lifecycle.add_to_catalog`) | one message to the submitter with the item's contacts in Cc (the contacts are the To line when the submitter has no email address); the body lists who is CCed |
 | 2 | Same trigger: curation requested | one message to all the active curators of the catalog and of the item's group (when set; an ungrouped item: the ungrouped section), without the submitter |
 | 3 | A catalog admin adds masters (`CatalogItemAddView`) | the contacts of each added item, one digest per recipient; the acting admin is not a recipient but is Cc'd on every digest, and the body says so; the Add Items side panel offers "Add and notify contacts" and "Add without notifying contacts" (`notify=0` skips the digest; the default notifies) |
-| 4 | Approval for public (`approve_public`, or `curate` that sets or keeps the item public) | the approver, and the other curators of the catalog and of the item's section (group, or the ungrouped section) in Cc; plus the submitter and the item's contacts, each their own copy, only when the item newly becomes public |
+| 4 | Approval for public (`approve_public`, or `curate` that sets or keeps the item public) | one message: To the approver and the other curators of the catalog and of the item's section (group, or the ungrouped section); Cc the submitter and the item's contacts, only when the item newly becomes public |
 
 A newly public item is one whose `approved_public` was false before the action and true after,
 including a submitter's pre-approval applied automatically at curation (ADR 0039). A later
@@ -48,7 +48,7 @@ addresses are used as given.
 
 ### 3. Rules common to the four
 
-- One message per recipient, except the submission email (1), which is To the submitter and Cc the contacts, and the curation request (2): it is a single message with every curator in the To line and named in the body, so each curator knows who else was asked and that someone else may take it. No email is blind-copied. The digest (3) Cc's the acting admin so they hold a copy.
+- One message per recipient, except the submission email (1), which is To the submitter and Cc the contacts, the approval email (4), which is To the approver and the curators and Cc the submitter and the contacts, and the curation request (2): it is a single message with every curator in the To line and named in the body, so each curator knows who else was asked and that someone else may take it. No email is blind-copied. The digest (3) Cc's the acting admin so they hold a copy.
 - Addresses are de-duplicated case-insensitively across roles: a person who is the submitter, a
   curator and an author receives one email per event. The acting user is not a recipient of an email
   about their own action unless it is addressed to them by role (the submitter receives email 1; the
