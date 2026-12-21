@@ -6,8 +6,8 @@ per-catalog item's live copy: it emails the acting curator a confirmation contai
 metadata, Cc's every other curator who can see this item (catalog-wide plus
 any CatalogGroup the item belongs to). It has no Bcc.
 
-With `notify_contacts` (the item newly became public), each contact of the live
-copy (`item_contacts`, ADR 0043) also gets their own copy of the same email.
+With `notify_contacts` (the item newly became public), the submitter and each contact of
+the live copy (`item_contacts`, ADR 0043) also get their own copy of the same email.
 """
 import logging
 
@@ -15,6 +15,7 @@ from django.core.mail import EmailMessage
 from django.template.loader import render_to_string
 from django.urls import reverse
 
+from pipes.catalog.models import CatalogUngroupedScope
 from pipes.family.helpers.metadata_display import build_metadata_sections
 from pipes.family.utils import get_catalog_schema_class, get_kind_label
 from pipes.notification.helpers.addresses import unique_addresses
@@ -32,13 +33,16 @@ def _item_display_name(item) -> str:
 
 
 def _resolve_cc_recipients(item, acting_user):
-    """Union of the catalog-wide curators and the item's group curators,
-    deduplicated by user pk, minus the acting user and any blank-email user."""
+    """Union of the catalog-wide curators and the curators of the item's own section
+    (its group, or the ungrouped section for an ungrouped item, ADR 0022), deduplicated
+    by user pk, minus the acting user and any blank-email user."""
     recipients_by_pk = {}
     for user in curators_for_resource(item.catalog):
         recipients_by_pk[user.pk] = user
-    if item.group_id is not None:
-        for user in curators_for_resource(item.group):
+    section = item.group if item.group_id is not None else (
+        CatalogUngroupedScope.objects.filter(catalog=item.catalog).first())
+    if section is not None:
+        for user in curators_for_resource(section):
             recipients_by_pk[user.pk] = user
     recipients_by_pk.pop(acting_user.pk, None)
     return [u for u in recipients_by_pk.values() if u.email]
@@ -103,9 +107,12 @@ def _send_contact_copy(subject, body, address) -> bool:
 
 @fail_safe(lambda request, item: f'public-approval contact copies (item={item.pk})')
 def _send_to_contacts(request, item) -> bool:
-    """One copy per contact who is not the approver and not already a Cc."""
+    """One copy per person who is not the approver and not already a Cc: the submitter
+    (the user who added the item to this catalog, when active) and the item's contacts."""
     already = [request.user.email or ''] + [u.email for u in _resolve_cc_recipients(item, request.user)]
-    contacts = unique_addresses(item_contacts(item.live_metadata), exclude=already)
+    submitter = item.created_by
+    submitter_email = submitter.email if submitter is not None and submitter.is_active else ''
+    contacts = unique_addresses([submitter_email], item_contacts(item.live_metadata), exclude=already)
     if not contacts:
         return True
     subject, body = _build_message(request, item)
@@ -116,7 +123,7 @@ def send_public_approval_email(request, item, *, notify_contacts: bool = False) 
     """Send the "approved for public" confirmation email. Returns True only
     on an actual successful send to the approver; returns False when that send is
     skipped (acting user has a blank email) or fails. Never raises. With
-    `notify_contacts`, the item's contacts are emailed separately and do not
+    `notify_contacts`, the submitter and the item's contacts are emailed separately and do not
     change the return value."""
     sent = _send_to_approver(request, item)
     if notify_contacts:

@@ -161,3 +161,55 @@ class PublicApprovalContactCopiesTest(TestCase):
         ok = send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
         self.assertFalse(ok)
         self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['a@example.org', 'b@example.org'])
+
+
+class PublicApprovalSubmitterAndUngroupedTest(TestCase):
+    def setUp(self):
+        make_roles()
+        self.catalog = make_catalog('Cat')
+        self.actor = make_user('actor')
+        bind(self.actor, self.catalog, 'Curator')
+        self.submitter = make_user('submitter')
+        meta = {'name': 'pub', 'authors': [{'email': 'a@example.org'}]}
+        self.item = make_catalog_item(
+            self.catalog, make_master('pub', metadata=meta), status=S.PUBLISHED, approved_public=True)
+        self.item.created_by = self.submitter
+        self.item.save()
+
+    def test_submitter_gets_a_copy_when_newly_public(self):
+        send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
+        self.assertEqual(sorted(m.to[0] for m in mail.outbox),
+                         ['a@example.org', 'actor@example.com', 'submitter@example.com'])
+
+    def test_no_submitter_copy_without_the_flag(self):
+        send_public_approval_email(request_for(self.actor), self.item)
+        self.assertEqual([m.to[0] for m in mail.outbox], ['actor@example.com'])
+
+    def test_submitter_who_is_the_approver_or_a_cc_gets_no_extra_copy(self):
+        self.item.created_by = self.actor
+        self.item.save()
+        send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
+        self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['a@example.org', 'actor@example.com'])
+
+    def test_deactivated_submitter_is_skipped(self):
+        self.submitter.is_active = False
+        self.submitter.save()
+        send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
+        self.assertNotIn('submitter@example.com', [m.to[0] for m in mail.outbox])
+
+    def test_ungrouped_item_ccs_the_ungrouped_section_curators(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+        scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
+        scoped = make_user('scoped')
+        bind(scoped, scope, 'Curator')
+        send_public_approval_email(request_for(self.actor), self.item)
+        self.assertIn('scoped@example.com', mail.outbox[0].cc)
+
+    def test_grouped_item_does_not_cc_the_ungrouped_section_curators(self):
+        from pipes.catalog.models import CatalogUngroupedScope
+        scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
+        bind(make_user('scoped'), scope, 'Curator')
+        self.item.group = make_group(self.catalog, 'G')
+        self.item.save()
+        send_public_approval_email(request_for(self.actor), self.item)
+        self.assertNotIn('scoped@example.com', mail.outbox[0].cc)

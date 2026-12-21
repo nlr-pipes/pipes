@@ -90,10 +90,10 @@ transition succeeded (never on a rejected attempt).
 - **To:** the acting curator (`request.user`), as a receipt. A user with no email skips the send
   and returns `False`.
 - **Cc:** every other curator who can see this item, deduplicated and excluding the acting
-  curator: catalog-wide curators plus the curators of the item's own `group`. Uses
+  curator: catalog-wide curators plus the curators of the item's own section: its `group`, or the ungrouped section (`CatalogUngroupedScope`, ADR 0022) for an ungrouped item. Uses
   `pipes/notification/helpers/curators.py:curators_for_resource`, the lookup ADR 0024 uses.
 - **Bcc:** none.
-- **Contacts:** when the item newly becomes public (`approve_public`, or a `curate` that sets `approved_public`, including a pre-approval applied at curation, and it was not public before), each contact of the live copy (`owner.email`, else `teams[].contact`, else `authors[].email`; ADR 0043) who is not the approver or a Cc gets their own copy of the same email. Re-curating an item that was already public does not email the contacts.
+- **Submitter and contacts:** when the item newly becomes public (`approve_public`, or a `curate` that sets `approved_public`, including a pre-approval applied at curation, and it was not public before), the submitter (`CatalogItem.created_by`, when the account is active) and each contact of the live copy (`owner.email`, else `teams[].contact`, else `authors[].email`; ADR 0043), unless they are the approver or a Cc, get their own copy of the same email. Re-curating an item that was already public emails neither.
 
 **Body:** an HTML email (`notification/approval/public-approval.html`) built from the same
 `build_metadata_sections(item.live_metadata, schema_class)` data the public detail page renders, with
