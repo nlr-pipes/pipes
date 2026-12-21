@@ -1,11 +1,10 @@
-"""Email 1: a master was submitted to a catalog; tell the submitter, Cc the item's contacts (ADR 0043)."""
-from django.core.mail import EmailMessage
+"""Email 1: a master was submitted to a catalog; tell the submitter, Cc the item's contacts (ADR 0043, ADR 0044)."""
 from django.template.loader import render_to_string
 
 from pipes.notification.helpers.addresses import unique_addresses
 from pipes.notification.helpers.item_contacts import item_contacts
 from pipes.notification.helpers.items import item_detail_url, item_display_name
-from pipes.notification.helpers.sender import fail_safe
+from pipes.notification.helpers.plan import EmailPlan, RecipientGroup
 
 KIND_LABELS = {'catalog_model': 'Model', 'catalog_dataset': 'Dataset'}
 
@@ -14,24 +13,22 @@ def submitter_display_name(user) -> str:
     return user.get_full_name() or user.email or user.get_username()
 
 
-@fail_safe(lambda subject, body, to, cc: f'submission email (to={to}, cc={cc})')
-def _send(subject, body, to, cc) -> bool:
-    EmailMessage(subject, body, None, to, cc=cc).send()
-    return True
-
-
-@fail_safe(lambda request, item: f'submission email (item={item.pk})')
-def send_submitted_emails(request, item) -> int:
-    """Send ONE message: To the submitter, Cc the item's contacts.
+def build_submitted_plan(request, item) -> EmailPlan | None:
+    """The submission confirmation: To the submitter (fixed), Cc the item's contacts.
 
     When the submitter has no email address the contacts are the To line instead.
-    Returns the number of messages sent (0 or 1); never raises.
+    `item` may be unsaved (preview). Returns None when nobody could receive it.
     """
     submitter = unique_addresses([request.user.email or ''])
     contacts = unique_addresses(item_contacts(item.pending_metadata), exclude=submitter)
-    to, cc = (submitter, contacts) if submitter else (contacts, [])
+    contacts_group = RecipientGroup('contacts', 'Item contacts', contacts)
+    if submitter:
+        to = [RecipientGroup('submitter', 'You', submitter, fixed=True)]
+        cc = [contacts_group] if contacts else []
+    else:
+        to, cc = ([contacts_group], []) if contacts else ([], [])
     if not to:
-        return 0
+        return None
     context = {
         'item_name': item_display_name(item),
         'catalog': item.catalog,
@@ -40,8 +37,8 @@ def send_submitted_emails(request, item) -> int:
         'pre_approved_public': item.pre_approved_public,
         'submitter_name': submitter_display_name(request.user),
         'item_url': item_detail_url(request, item),
-        'cc_addresses': cc,
+        'cc_addresses': contacts if submitter else [],
     }
     subject = ' '.join(render_to_string('notification/intake/submitted-subject.txt', context).split())
     body = render_to_string('notification/intake/submitted-body.txt', context)
-    return 1 if _send(subject, body, to, cc) else 0
+    return EmailPlan('submitted', subject, body, html=False, to=to, cc=cc)

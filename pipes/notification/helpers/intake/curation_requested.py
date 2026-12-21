@@ -1,27 +1,19 @@
 """Email 2: a master was submitted to a catalog; ask its curators to curate it (ADR 0043)."""
-from django.core.mail import send_mail
 from django.template.loader import render_to_string
 
 from pipes.catalog.models import CatalogUngroupedScope
 from pipes.notification.helpers.intake.submitted import submitter_display_name
 from pipes.notification.helpers.curators import curators_for_resource
 from pipes.notification.helpers.items import item_detail_url, item_display_name
-from pipes.notification.helpers.sender import fail_safe
+from pipes.notification.helpers.plan import EmailPlan, RecipientGroup
 
 
-@fail_safe(lambda subject, body, addresses: f'curation request email (to={addresses})')
-def _send(subject, body, addresses) -> bool:
-    send_mail(subject, body, None, addresses)
-    return True
+def build_curation_requested_plan(request, item) -> EmailPlan | None:
+    """ONE message to the active curators of the catalog and of the item's group.
 
-
-@fail_safe(lambda request, item: f'curation request emails (item={item.pk})')
-def send_curation_requested_emails(request, item) -> int:
-    """Send ONE message to every active curator of the catalog and of the item's group.
-
-    All curators are in the To line and named in the body, so each knows who else
-    was asked and that one of them can take it. The submitter is excluded.
-    Returns the number of messages sent (0 or 1); never raises.
+    Every curator PIPES found is named in the body, so each knows who else was asked and
+    that one of them can take it; which of them are in To is the sender's choice (ADR 0044).
+    The submitter is excluded. `item` may be unsaved (preview). None when there is nobody.
     """
     curators = {}
     # An ungrouped item is curated by the catalog's ungrouped scope (ADR 0022).
@@ -36,7 +28,7 @@ def send_curation_requested_emails(request, item) -> int:
                 curators.setdefault(user.email.strip().lower(), user)
     curators.pop((request.user.email or '').strip().lower(), None)
     if not curators:
-        return 0
+        return None
     context = {
         'item_name': item_display_name(item),
         'catalog': item.catalog,
@@ -50,4 +42,9 @@ def send_curation_requested_emails(request, item) -> int:
     }
     subject = ' '.join(render_to_string('notification/intake/curation-requested-subject.txt', context).split())
     body = render_to_string('notification/intake/curation-requested-body.txt', context)
-    return 1 if _send(subject, body, [user.email for user in curators.values()]) else 0
+    to = [RecipientGroup(f'curator:{key}', context_name(user), [user.email]) for key, user in curators.items()]
+    return EmailPlan('curation_requested', subject, body, html=False, to=to, preview_body=False)
+
+
+def context_name(user) -> str:
+    return user.get_full_name() or user.get_username()

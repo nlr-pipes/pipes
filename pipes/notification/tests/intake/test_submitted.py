@@ -4,7 +4,16 @@ from django.core import mail
 from django.test import RequestFactory, TestCase
 
 from pipes.catalog.tests.factories import make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user
-from pipes.notification.helpers.intake.submitted import send_submitted_emails
+from pipes.notification.helpers.intake.submitted import build_submitted_plan
+from pipes.notification.helpers.plan import safe_build, send_plans
+
+
+def send_submitted_emails(request, item):
+    """Build and send in false mode (everyone), returning how many messages went out."""
+    before = len(mail.outbox)
+    plan = safe_build(build_submitted_plan, request, item)
+    send_plans([plan] if plan else [], set())
+    return len(mail.outbox) - before
 
 
 class SubmittedEmailTests(TestCase):
@@ -77,7 +86,7 @@ class SubmittedEmailTests(TestCase):
         return mail.outbox[0].body
 
     def test_send_failure_returns_zero_and_never_raises(self):
-        with patch('pipes.notification.helpers.intake.submitted.EmailMessage.send', side_effect=RuntimeError('smtp down')):
+        with patch('pipes.notification.helpers.plan.EmailMessage.send', side_effect=RuntimeError('smtp down')):
             with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
                 self.assertEqual(send_submitted_emails(self._request(), self.item), 0)
 
@@ -107,5 +116,47 @@ class SubmittedEmailHardeningTests(TestCase):
 
     def test_rendering_failure_never_raises(self):
         with patch('pipes.notification.helpers.intake.submitted.render_to_string', side_effect=RuntimeError('tpl')):
-            with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
+            with self.assertLogs('pipes.notification.helpers.plan', level='ERROR'):
                 self.assertEqual(send_submitted_emails(self._request(), self.item), 0)
+
+
+class SubmittedPlanTests(TestCase):
+    def setUp(self):
+        make_roles()
+        self.submitter = make_user('sub')
+        self.catalog = make_catalog('Grid Catalog')
+        meta = {'name': 'Model One', 'authors': [{'email': 'a@example.com'}]}
+        self.item = make_catalog_item(self.catalog, make_master('Model One', owner=self.submitter, metadata=meta))
+
+    def _request(self):
+        request = RequestFactory().get('/', HTTP_HOST='pipes.test')
+        request.user = self.submitter
+        return request
+
+    def test_submitter_is_fixed_in_to_and_contacts_are_an_unticked_cc_group(self):
+        plan = build_submitted_plan(self._request(), self.item)
+        self.assertEqual([(g.key, g.fixed, g.addresses) for g in plan.to], [('submitter', True, ['sub@example.com'])])
+        self.assertEqual([(g.key, g.fixed, g.default_ticked, g.addresses) for g in plan.cc],
+                         [('contacts', False, False, ['a@example.com'])])
+        self.assertFalse(plan.html)
+        self.assertTrue(plan.preview_body)
+
+    def test_blank_submitter_email_makes_contacts_the_to_group(self):
+        self.submitter.email = ''
+        self.submitter.save()
+        plan = build_submitted_plan(self._request(), self.item)
+        self.assertEqual([(g.key, g.fixed) for g in plan.to], [('contacts', False)])
+        self.assertEqual(plan.cc, [])
+
+    def test_nobody_gives_none(self):
+        self.submitter.email = ''
+        self.submitter.save()
+        self.item.pending_metadata = {'name': 'x'}
+        self.assertIsNone(build_submitted_plan(self._request(), self.item))
+
+    def test_unsaved_item_gets_a_placeholder_link(self):
+        from pipes.catalog.models import CatalogItem
+        unsaved = CatalogItem(catalog=self.catalog, entity=self.item.entity,
+                              pending_metadata=self.item.pending_metadata)
+        plan = build_submitted_plan(self._request(), unsaved)
+        self.assertIn('appears once it is submitted', plan.body)

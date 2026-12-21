@@ -91,3 +91,13 @@ def send_plans(plans: Iterable[EmailPlan], selection: set[str]) -> list[str]:
             if _send(message):
                 emailed.extend(a.strip().lower() for a in batch_to + batch_cc)
     return unique_addresses(emailed)
+
+
+def safe_build(builder, *args, **kwargs):
+    """Run a plan builder; a failure is logged and gives no plan (never blocks the action)."""
+    try:
+        plan = builder(*args, **kwargs)
+    except Exception:
+        logger.exception('Failed to build email plan with %s', getattr(builder, '__name__', builder))
+        return None
+    return plan

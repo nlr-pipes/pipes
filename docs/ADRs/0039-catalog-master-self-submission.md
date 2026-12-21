@@ -171,7 +171,7 @@ a large, scrollable modal driven by Alpine.js:
 An intro line with an info icon states that submitting starts a curation review and that the
 config is published to the catalog automatically once curation is complete.
 
-The blue submit button reads "Submit for Publication to Catalog" with a paper-plane icon and stays disabled until a catalog is chosen. The chosen
+The blue first-step button reads "Review email" and opens step 2 of the modal (ADR 0044: the submission confirmation as it will be sent, the Cc contacts box, one box per curator; Back returns to step 1); the final button there reads "Submit for Publication to Catalog" with a paper-plane icon. Review email stays disabled until a catalog is chosen. The chosen
 `group_id`, when given, is looked up as `catalog.groups.get(pk=group_id)`, scoped to the
 already-resolved catalog, so a group belonging to a different catalog 404s like an invalid
 `catalog_id`. An item published with no group lands ungrouped (`group=None`), as

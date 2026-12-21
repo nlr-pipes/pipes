@@ -6,7 +6,16 @@ from django.test import RequestFactory, TestCase
 from pipes.catalog.tests.factories import (
     bind, make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
 )
-from pipes.notification.helpers.intake.curation_requested import send_curation_requested_emails
+from pipes.notification.helpers.intake.curation_requested import build_curation_requested_plan
+from pipes.notification.helpers.plan import safe_build, send_plans
+
+
+def send_curation_requested_emails(request, item):
+    """Build and send in false mode (everyone), returning how many messages went out."""
+    before = len(mail.outbox)
+    plan = safe_build(build_curation_requested_plan, request, item)
+    send_plans([plan] if plan else [], set())
+    return len(mail.outbox) - before
 
 
 class CurationRequestedEmailTests(TestCase):
@@ -65,7 +74,7 @@ class CurationRequestedEmailTests(TestCase):
         self.assertEqual(mail.outbox, [])
 
     def test_send_failure_returns_zero_and_never_raises(self):
-        with patch('pipes.notification.helpers.intake.curation_requested.send_mail', side_effect=RuntimeError('smtp down')):
+        with patch('pipes.notification.helpers.plan.EmailMessage.send', side_effect=RuntimeError('smtp down')):
             with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
                 sent = send_curation_requested_emails(self._request(), self.item)
         self.assertEqual(sent, 0)
@@ -91,7 +100,7 @@ class CurationRequestedHardeningTests(CurationRequestedEmailTests):
 
     def test_rendering_failure_never_raises(self):
         with patch('pipes.notification.helpers.intake.curation_requested.render_to_string', side_effect=RuntimeError('tpl')):
-            with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
+            with self.assertLogs('pipes.notification.helpers.plan', level='ERROR'):
                 self.assertEqual(send_curation_requested_emails(self._request(), self.item), 0)
 
     def test_plain_text_is_not_html_escaped(self):
@@ -99,3 +108,19 @@ class CurationRequestedHardeningTests(CurationRequestedEmailTests):
         self.submitter.save()
         send_curation_requested_emails(self._request(), self.item)
         self.assertNotIn('&#x27;', mail.outbox[0].body)
+
+
+class CurationRequestedPlanTests(CurationRequestedEmailTests):
+    def test_one_unticked_group_per_curator_without_body_preview(self):
+        plan = build_curation_requested_plan(self._request(), self.item)
+        self.assertEqual(sorted(g.addresses[0] for g in plan.to), ['catcur@example.com', 'grpcur@example.com'])
+        self.assertTrue(all(not g.fixed and not g.default_ticked for g in plan.to))
+        self.assertFalse(plan.preview_body)
+        self.assertEqual(plan.cc, [])
+
+    def test_no_curators_gives_none(self):
+        self.cat_curator.is_active = False
+        self.cat_curator.save()
+        self.group_curator.is_active = False
+        self.group_curator.save()
+        self.assertIsNone(build_curation_requested_plan(self._request(), self.item))

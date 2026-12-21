@@ -17,6 +17,8 @@ it grows from three emails to seven.
 
 ## Decision
 
+> ADR 0044: the senders below are split into `build_*` plan builders and one shared `send_plans`; which recipients are emailed follows `PIPES_NOTIFICATION_CONTROLLED` and the user's ticked boxes in the preview step. The default recipients described here are what the plan offers (all of them in prod).
+
 ### 1. Four emails
 
 | # | Event and trigger | Recipients |

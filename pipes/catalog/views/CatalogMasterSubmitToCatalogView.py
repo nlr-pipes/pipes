@@ -1,8 +1,11 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
+from django.template.loader import render_to_string
+from django.http import HttpResponse
 from django.urls import reverse
 from django.views import View
 
@@ -12,8 +15,10 @@ from pipes.catalog.helpers.logo import prepare_master_logo
 from pipes.catalog.helpers.utils import get_submittable_catalogs
 from pipes.catalog.helpers.visibility import user_can_edit_master
 from pipes.domain.models import Entity
-from pipes.notification.helpers.intake.curation_requested import send_curation_requested_emails
-from pipes.notification.helpers.intake.submitted import send_submitted_emails
+from pipes.catalog.models import CatalogItem
+from pipes.notification.helpers.intake.curation_requested import build_curation_requested_plan
+from pipes.notification.helpers.intake.submitted import build_submitted_plan
+from pipes.notification.helpers.plan import controlled, parse_selection, safe_build, send_plans
 
 MASTER_URL_NAMES = {
     'catalog_model': 'mycatalog_model_master',
@@ -52,6 +57,9 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
                 raise Http404
             group = get_object_or_404(catalog.groups, pk=group_id)
 
+        if request.POST.get('preview') == '1':
+            return self._preview(request, entity, catalog, group, pre_approve_public)
+
         logo = prepare_master_logo(entity)  # downloaded before any transaction (ADR 0040 §4)
         try:
             item = lifecycle.add_to_catalog(
@@ -61,14 +69,30 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
             messages.error(request, exc.message)
             return redirect(reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}))
 
-        # Never blocks the submission: each sender logs its own failures (ADR 0043).
-        send_submitted_emails(request, item)
-        send_curation_requested_emails(request, item)
+        # Never blocks the submission: a builder or send failure is logged (ADR 0043, ADR 0044).
+        plans = [p for p in (safe_build(build_submitted_plan, request, item),
+                             safe_build(build_curation_requested_plan, request, item)) if p]
+        emailed = send_plans(plans, parse_selection(request.POST))
 
         messages.success(
             request,
             f'Published to {catalog.name}.'
-            + (' Pre-approved for public once curated.' if pre_approve_public else ''))
+            + (' Pre-approved for public once curated.' if pre_approve_public else '')
+            + (f' Emailed: {", ".join(emailed)}.' if emailed else ' No email was sent.'))
         if logo.error:
             messages.warning(request, f'Logo could not be loaded: {logo.error}')
         return redirect(reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}))
+
+    def _preview(self, request, entity, catalog, group, pre_approve_public):
+        """Step 2 of the modal: the emails this submission would send. Writes nothing (ADR 0044)."""
+        version = entity.current_version
+        if version is None:
+            raise Http404
+        item = CatalogItem(
+            catalog=catalog, entity=entity, group=group, created_by=request.user,
+            pending_metadata=version.metadata, pre_approved_public=pre_approve_public)
+        plans = [p for p in (safe_build(build_submitted_plan, request, item),
+                             safe_build(build_curation_requested_plan, request, item)) if p]
+        html = render_to_string('notification/preview/_preview.html', {
+            'plans': plans, 'environment': settings.PIPES_ENVIRONMENT, 'controlled': controlled()}, request=request)
+        return HttpResponse(html)
