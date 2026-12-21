@@ -42,7 +42,7 @@ class PreApprovalCurationActionTests(TestCase):
     def post(self, **extra):
         item = CatalogItem.objects.get(pk=self.item.pk)
         meta = item.pending_metadata or {}
-        data = {'action': 'curate', 'expected_status': item.status,
+        data = {'action': 'curate', 'expected_status': item.status, 'version_name': 'v1',
                 'pending_fingerprint': item.pending_fingerprint,
                 'pending_content_fingerprint': metadata_fingerprint(item.pending_metadata),
                 # Identity fields a real submission always carries (ADR 0029 §9's

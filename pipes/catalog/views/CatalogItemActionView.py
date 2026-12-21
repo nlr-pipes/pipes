@@ -191,9 +191,12 @@ class CatalogItemActionView(LoginRequiredMixin, View):
         if action == 'return':
             return lifecycle.return_to_required(fresh, user, comment, **kw)
         if action == 'curate':
+            version_name = post.get('version_name', '')
+            if not fresh.version_name and not ' '.join(version_name.split()):
+                raise TransitionError('Enter a version name before publishing the curated version.')
             return lifecycle.curate(
                 fresh, user, comment, agree_publication_disclaimer=agree,
-                confirm_pending_changes=confirm_changes, **kw)
+                confirm_pending_changes=confirm_changes, version_name=version_name, **kw)
         if action == 'withdraw':
             return lifecycle.withdraw_curation(fresh, user, comment, **kw)
         if action == 'approve_public':

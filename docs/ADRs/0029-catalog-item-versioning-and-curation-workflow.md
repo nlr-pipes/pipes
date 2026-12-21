@@ -1,7 +1,7 @@
 # ADR 0029 — Per-Catalog Item Versioning and a Visible Curation Workflow
 
 **Date:** 2026-11-20
-**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7), 2026-12-01 (×2), 2026-12-02, 2026-12-03, 2026-12-04, 2026-12-09, 2026-12-10, 2026-12-14
+**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7), 2026-12-01 (×2), 2026-12-02, 2026-12-03, 2026-12-04, 2026-12-09, 2026-12-10, 2026-12-14, 2026-12-21
 **Status:** Accepted. This ADR supersedes the parts of ADRs 0012, 0016, 0019, 0020, 0023, 0024,
 0025, 0026 and 0028 listed in §14. Those ADRs describe the current system or point here.
 
@@ -72,7 +72,7 @@ field. `Entity.is_active=False` marks a retired master (§5).
 | `status` | Char, choices | `uncurated` · `in_curation` · `published` (§2), defined by the module-level `CatalogItemStatus` (`models.TextChoices`). The field takes the `CatalogItemStatus.get_choices` callable, so the migration stores a reference, not the list, and editing a status needs no migration; a database that holds other stored strings is converted with `scripts/sql/catalog_item_status_rename.sql`. |
 | `approved_public` | Bool | Applies to the live copy in this catalog only. |
 | `published_by` / `published_at` | FK User / DateTime, null | Stamped when `approved_public` turns True, cleared when it turns False. |
-| `version_name` | Char(100), blank | A curator-set name for this catalog's version of the item, e.g. "2026.1". Set through `lifecycle.set_version_name`, which records it in the history. |
+| `version_name` | Char(100), blank | A curator-set name for this catalog's version of the item, e.g. "2026.1". Set through `lifecycle.set_version_name`, which records it in the history. Publishing (`curate`) needs one: while the item has none, the Published step shows a required input prefilled with `<catalog-slug>-<YYYY-MM-DD>`, the action refuses a blank name, and `lifecycle.curate(version_name=)` stores the given name (an existing name is kept). |
 | `logo` / `pending_logo` | Image, null | The live and pending copies' stored logo images, kept in the `catalog_logos` storage (ADR 0040). `live_logo` returns `logo` only while a live copy exists. |
 | `archived` | Bool | §5. A flag, independent of `status`. |
 | `archived_by` / `archived_at` | FK User / DateTime, null | |

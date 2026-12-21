@@ -12,7 +12,7 @@
         <input type="hidden" name="expected_status" value="{{ item.status }}">
         <input type="hidden" name="pending_fingerprint" value="{{ item.pending_fingerprint }}">
         <input type="hidden" name="pending_content_fingerprint" value="{{ pending_content_fingerprint }}">
-        <button type="submit" name="action" value="reload_logo" class="btn btn-sm btn-outline-secondary">
+        <button type="submit" formnovalidate name="action" value="reload_logo" class="btn btn-sm btn-outline-secondary">
           <i class="fa-solid fa-rotate me-1"></i>Reload logo
         </button>
       </form>
@@ -66,7 +66,7 @@
       <div class="small text-muted mb-3">Saved with your next status change (Publish Curated Version or Back to Uncurated) and shown in Curation history.</div>
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 border-top pt-3">
         <span class="small text-muted">Save keeps your edits without changing the status.</span>
-        <button type="submit" name="action" value="save" class="btn btn-primary">
+        <button type="submit" formnovalidate name="action" value="save" class="btn btn-primary">
           <i class="fa-solid fa-floppy-disk me-1"></i>Save changes
         </button>
       </div>

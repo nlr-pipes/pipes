@@ -59,7 +59,7 @@ class ActionBase(TestCase):
         meta = item.pending_metadata or {}
         data = {'name': meta.get('name', 'm1'), 'catalog_schema': 'default_catalog_model',
                 'type': meta.get('type', 'Capacity Expansion'),
-                'description': meta.get('description', 'desc')}
+                'description': meta.get('description', 'desc'), 'version_name': 'v1'}
         data.update(overrides)
         return data
 
@@ -520,6 +520,42 @@ class PublicApprovalTests(ActionBase):
         recipients = [m.to[0] for m in mail.outbox]
         self.assertIn('curator@example.com', recipients)
         self.assertNotIn('a@example.com', recipients)
+
+    def test_curate_requires_a_version_name_when_there_is_none(self):
+        item = self.item(status=S.IN_CURATION)
+        resp = self.post(item, 'curate', **self.form(item, version_name='  '))
+        self.assertContains(resp, 'Enter a version name')
+        after = self.reload(item)
+        self.assertEqual(after.status, S.IN_CURATION)
+        self.assertEqual(after.version_name, '')
+
+    def test_curate_sets_the_given_version_name(self):
+        item = self.item(status=S.IN_CURATION)
+        self.post(item, 'curate', **self.form(item, version_name='  cat   2026-12-21 '))
+        after = self.reload(item)
+        self.assertEqual(after.status, S.PUBLISHED)
+        self.assertEqual(after.version_name, 'cat 2026-12-21')
+        self.assertIn('Version name set to', after.note)
+
+    def test_curate_keeps_an_existing_version_name_and_needs_no_input(self):
+        item = self.item(status=S.IN_CURATION)
+        item.version_name = 'kept'
+        item.save()
+        self.post(item, 'curate', **self.form(item, version_name=''))
+        after = self.reload(item)
+        self.assertEqual(after.status, S.PUBLISHED)
+        self.assertEqual(after.version_name, 'kept')
+
+    def test_publish_step_shows_a_required_prefilled_version_input_only_without_a_name(self):
+        item = self.item(status=S.IN_CURATION)
+        self.client.force_login(self.curator)
+        page = self.client.get(detail_url(item))
+        self.assertContains(page, 'id="id_publish_version_name"')
+        self.assertContains(page, 'required value="cat-')
+        item.version_name = 'named'
+        item.save()
+        page = self.client.get(detail_url(item))
+        self.assertNotContains(page, 'id="id_publish_version_name"')
 
     def test_plain_curate_sends_no_email(self):
         item = self.item(status=S.IN_CURATION)

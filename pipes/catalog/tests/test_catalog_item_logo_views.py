@@ -87,7 +87,7 @@ class LogoViewMixin:
         data = {'name': meta.get('name', 'm1'), 'catalog_schema': 'default_catalog_model',
                 'type': meta.get('type', 'Capacity Expansion'),
                 'description': meta.get('description', 'desc'),
-                'logo_url': meta.get('logo_url') or ''}
+                'logo_url': meta.get('logo_url') or '', 'version_name': 'v1'}
         data.update(overrides)
         return data
 

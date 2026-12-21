@@ -76,11 +76,21 @@
           {% endif %}
           {% if can_act and has_pending_form %}
             {% if step.key == 'published' and item.status == 'in_curation' %}
+            {% if not item.version_name %}
+            {% now "Y-m-d" as today %}
+            <div class="mt-2">
+              <label for="id_publish_version_name" class="form-label small mb-1">Version name for this catalog <span class="text-danger">*</span></label>
+              <input type="text" form="curation-form" name="version_name" id="id_publish_version_name" class="form-control form-control-sm"
+                     maxlength="100" required value="{{ item.catalog.name|slugify }}-{{ today }}"
+                     aria-describedby="publish-version-help">
+              <div class="form-text" id="publish-version-help">Required to publish. This catalog's name for the version being released; you can change it later.</div>
+            </div>
+            {% endif %}
             <div class="d-flex flex-wrap gap-2 mt-2">
               <button type="submit" form="curation-form" name="action" value="curate" class="btn btn-sm btn-success">
                 <i class="fa-solid fa-check me-1"></i>Publish Curated Version
               </button>
-              <button type="submit" form="curation-form" name="action" value="return" class="btn btn-sm btn-outline-secondary">Back to Uncurated</button>
+              <button type="submit" form="curation-form" formnovalidate name="action" value="return" class="btn btn-sm btn-outline-secondary">Back to Uncurated</button>
             </div>
             {% endif %}
           {% endif %}

@@ -209,11 +209,18 @@ def return_to_required(item, user, comment=''):
 
 
 @_locked
-def curate(item, user, comment='', agree_publication_disclaimer=False, confirm_pending_changes=False):
+def curate(item, user, comment='', agree_publication_disclaimer=False, confirm_pending_changes=False,
+           version_name=''):
+    """Publish the pending copy. `version_name` names this catalog's version when the item has
+    none yet; an existing name is kept."""
     if item.status == S.UNCURATED:
         raise TransitionError('Move it to In Curation first.')
     _require_status(item, S.IN_CURATION, 'Only items In Curation can be curated.')
     unchanged = pre_approval_unchanged(item)
+    given_name = ' '.join((version_name or '').split())[:100]
+    if given_name and not item.version_name:
+        item.version_name = given_name
+        append_history(item, user, f'Version name set to "{given_name}"')
     _move_logo(item, 'pending_logo', 'logo')
     item.live_metadata = item.pending_metadata
     item.live_fingerprint = item.pending_fingerprint

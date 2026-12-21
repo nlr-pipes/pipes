@@ -38,7 +38,8 @@ class PublicApprovalActionTest(TestCase):
         item = CatalogItem.objects.get(pk=self.item.pk)
         data = {'action': action, 'expected_status': item.status,
                 'pending_fingerprint': item.pending_fingerprint,
-                'pending_content_fingerprint': metadata_fingerprint(item.pending_metadata)}
+                'pending_content_fingerprint': metadata_fingerprint(item.pending_metadata),
+                'version_name': 'v1'}
         data.update(extra)
         return self.client.post(self.url, data)
 
