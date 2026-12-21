@@ -28,3 +28,17 @@ class AddNotificationTests(AddRemoveBase):
         self.client.force_login(self.admin)
         self.client.post(self.add_url(), {'entity_ids': [fresh.pk, self.master.pk]})
         self.assertEqual(mail.outbox, [])
+
+    def test_add_without_notifying_sends_nothing_but_adds(self):
+        from pipes.catalog.models import CatalogItem
+        one = make_master('n4', owner=self.admin, metadata=authored('n4', 'a@example.org'))
+        self.client.force_login(self.admin)
+        self.client.post(self.add_url(), {'entity_ids': [one.pk], 'notify': '0'})
+        self.assertTrue(CatalogItem.objects.filter(catalog=self.catalog, entity=one).exists())
+        self.assertEqual(mail.outbox, [])
+
+    def test_add_and_notify_sends(self):
+        one = make_master('n5', owner=self.admin, metadata=authored('n5', 'a@example.org'))
+        self.client.force_login(self.admin)
+        self.client.post(self.add_url(), {'entity_ids': [one.pk], 'notify': '1'})
+        self.assertEqual(len(mail.outbox), 1)

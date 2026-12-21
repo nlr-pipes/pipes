@@ -429,7 +429,7 @@
 {# Item picker modal: posts straight to catalog_item_add (ADR 0029 §7). #}
 {% if is_admin %}
 <div class="modal fade" id="item-picker-modal" tabindex="-1" aria-labelledby="picker-modal-title" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
     <div class="modal-content">
       <form method="post" action="{% url 'catalog_item_add' catalog.pk %}" id="item-picker-form">
         {% csrf_token %}
@@ -443,7 +443,7 @@
           {% if add_picker_masters %}
           <input type="search" id="picker-search" class="form-control form-control-sm mb-3"
                  placeholder="Search by name..." aria-label="Search by name" />
-          <div id="picker-list" style="max-height:360px;overflow-y:auto;">
+          <div id="picker-list" style="max-height:60vh;overflow-y:auto;">
             {% for master in add_picker_masters %}
             <div class="form-check py-2 border-bottom picker-row" data-name="{{ master.name|lower }}">
               <input class="form-check-input" type="checkbox" name="entity_ids" value="{{ master.pk }}" id="pick-{{ master.pk }}">
@@ -460,8 +460,12 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-sm" style="background-color:#0079C2;color:#fff;" id="picker-submit" disabled>
-            Add Selected
+          <span class="text-muted small me-auto">Notifications go to each item's contacts, and you are copied.</span>
+          <button type="submit" name="notify" value="0" class="btn btn-outline-secondary btn-sm picker-submit" disabled>
+            Add without notifying contacts
+          </button>
+          <button type="submit" name="notify" value="1" class="btn btn-sm picker-submit" style="background-color:#0079C2;color:#fff;" disabled>
+            Add and notify contacts
           </button>
         </div>
       </form>
@@ -644,7 +648,7 @@
   const pickerModal = pickerModalEl ? new bootstrap.Modal(pickerModalEl) : null;
   const pickerGroupInput = document.getElementById('picker-group-id');
   const pickerSearch = document.getElementById('picker-search');
-  const pickerSubmit = document.getElementById('picker-submit');
+  const pickerSubmits = document.querySelectorAll('.picker-submit');
   const pickerNoMatch = document.getElementById('picker-no-match');
 
   function pickerRows() {
@@ -652,9 +656,8 @@
   }
 
   function updatePickerSubmit() {
-    if (pickerSubmit) {
-      pickerSubmit.disabled = !document.querySelector('#picker-list input[name="entity_ids"]:checked');
-    }
+    const none = !document.querySelector('#picker-list input[name="entity_ids"]:checked');
+    pickerSubmits.forEach(function (btn) { btn.disabled = none; });
   }
 
   function filterPicker(query) {

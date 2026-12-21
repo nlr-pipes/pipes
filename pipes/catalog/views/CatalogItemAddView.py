@@ -63,7 +63,9 @@ class CatalogItemAddView(LoginRequiredMixin, View):
             messages.error(request, exc.message)
         else:
             # After commit, never blocks the add: the sender logs its own failures (ADR 0043).
-            send_added_by_admin_emails(request, catalog, added)
+            # The admin can add without notifying (`notify=0`); notifying is the default.
+            if request.POST.get('notify') != '0':
+                send_added_by_admin_emails(request, catalog, added)
             count = len(ids)
             messages.success(
                 request, f'Added {count} item{"s" if count != 1 else ""} to {catalog.name}.')
