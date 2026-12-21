@@ -1,6 +1,7 @@
 # ADR 0043 — Catalog Intake Notifications
 
 **Date:** 2026-12-18
+**Updated:** 2026-12-21
 **Status:** Accepted
 
 ---
