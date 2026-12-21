@@ -6,8 +6,8 @@ from django.views import View
 
 from pipes.access.helpers.invitations import (
     create_or_update_invitation, revoke_invitation, mark_invitation_sent, update_invitation,
+    deliver_invitation, invitation_preview_response,
 )
-from pipes.notification.helpers.invitation.access_invitation import send_invitation_email
 from pipes.access.models import AccessGroup, AccessInvitation, AccessRole, GroupResourceBinding
 from pipes.access.utils import user_has_role_on_object, user_is_admin_on_every_binding
 from pipes.catalog.models import CatalogGroup
@@ -33,11 +33,11 @@ class CatalogGroupCollaboratorInvitationView(LoginRequiredMixin, View):
             return catalog_group, None, HttpResponseForbidden()
         return catalog_group, group, None
 
-    def _render(self, request, catalog_group, error=None):
+    def _render(self, request, catalog_group, error=None, notice=None):
         template_name = (
             'partials/curation-section-access.html' if request.POST.get('_render') == 'inline' else None
         )
-        return render_catalog_group_collaborators(request, catalog_group, error=error, template_name=template_name)
+        return render_catalog_group_collaborators(request, catalog_group, error=error, template_name=template_name, notice=notice)
 
     def post_create(self, request, pk, cgid, gid):
         catalog_group, group, forbidden = self._get_catalog_group_and_group(request, pk, cgid, gid)
@@ -72,10 +72,10 @@ class CatalogGroupCollaboratorInvitationView(LoginRequiredMixin, View):
             return forbidden
 
         invitation = get_object_or_404(AccessInvitation, pk=invitation_pk, group=group)
-        error = mark_invitation_sent(invitation)
-        if error is None and not send_invitation_email(request, invitation):
-            error = 'Invitation created, but the email failed to send — try resending'
-        return self._render(request, catalog_group, error=error)
+        if request.POST.get('preview') == '1':
+            return invitation_preview_response(request, invitation)
+        error, notice = deliver_invitation(request, invitation)
+        return self._render(request, catalog_group, error=error, notice=notice)
 
     def post_revoke(self, request, pk, cgid, gid, invitation_pk):
         catalog_group, group, forbidden = self._get_catalog_group_and_group(request, pk, cgid, gid)

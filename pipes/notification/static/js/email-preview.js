@@ -33,33 +33,53 @@
     }
   }
 
-  /* Buttons outside their form (the item page's Approve and Publish buttons use the `form`
-   * attribute): `data-ep-form` names the form, `data-ep-action` the action. The preview opens in
-   * the shared #email-preview-modal; Confirm submits the form as the original button.
-   * `data-ep-always-confirm` still shows the modal (with its note) when there is no email. */
+  /* Buttons that open the shared #email-preview-modal instead of a step 2 in their own form
+   * (ADR 0044). `data-ep-form` names the form when the button sits outside it (the item page's
+   * Approve and Publish buttons); without it the button's own form is used (the invitation Send
+   * buttons). `data-ep-action` is the `action` the real POST carries. The preview opens in the
+   * modal; Confirm submits the form as the original button. 204 means there is no email to review
+   * (a private result, or a problem the real action will report), so the form is submitted straight
+   * away unless `data-ep-always-confirm` asks for the modal anyway. */
+  let formCounter = 0;
+
+  function submitAs(form, button) {
+    // requestSubmit needs a submit button; a plain button posts its action through a hidden input.
+    if (button.type === 'submit') { form.requestSubmit(button); return; }
+    let hidden = null;
+    if (button.dataset.epAction) {
+      hidden = document.createElement('input');
+      hidden.type = 'hidden'; hidden.name = 'action'; hidden.value = button.dataset.epAction;
+      form.appendChild(hidden);
+    }
+    form.requestSubmit();
+    if (hidden) setTimeout(function () { hidden.remove(); }, 0);
+  }
+
   async function reviewExternal(button) {
-    const form = document.getElementById(button.dataset.epForm);
+    const form = button.dataset.epForm ? document.getElementById(button.dataset.epForm) : button.closest('form');
     const modalEl = document.getElementById('email-preview-modal');
     if (!form || !modalEl) return;
     if (!form.reportValidity()) return;
+    if (!form.id) form.id = 'ep-form-' + (++formCounter);  // the preview's checkboxes join the form by id
     button.disabled = true;
     try {
       const data = new FormData(form);
-      data.set('action', button.dataset.epAction);
+      if (button.dataset.epAction) data.set('action', button.dataset.epAction);
       data.set('preview', '1');
-      const response = await fetch(form.getAttribute('action'), {
+      data.set('_ep_form', form.id);
+      const response = await fetch(form.getAttribute('action') || form.getAttribute('hx-post'), {
         method: 'POST', body: data, credentials: 'same-origin',
         headers: { 'X-Requested-With': 'XMLHttpRequest' },
       });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       const noEmail = response.status === 204;
-      if (noEmail && !button.dataset.epAlwaysConfirm) { form.requestSubmit(button); return; }
+      if (noEmail && !button.dataset.epAlwaysConfirm) { submitAs(form, button); return; }
       modalEl.querySelector('.ep-modal-title').textContent = button.dataset.epTitle || 'Review the email';
       modalEl.querySelector('.ep-modal-note').textContent = button.dataset.epNote || '';
       modalEl.querySelector('.ep-body').innerHTML = noEmail ? '' : await response.text();
       const confirm = modalEl.querySelector('[data-ep-confirm]');
       confirm.textContent = button.dataset.epConfirm || 'Confirm';
-      confirm.onclick = function () { bootstrap.Modal.getOrCreateInstance(modalEl).hide(); form.requestSubmit(button); };
+      confirm.onclick = function () { bootstrap.Modal.getOrCreateInstance(modalEl).hide(); submitAs(form, button); };
       modalEl.querySelector('.ep-error').classList.add('d-none');
       bootstrap.Modal.getOrCreateInstance(modalEl).show();
     } catch (e) {
@@ -71,7 +91,7 @@
   }
 
   document.addEventListener('click', function (event) {
-    const external = event.target.closest('[data-ep-form]');
+    const external = event.target.closest('[data-ep-form], [data-ep-self]');
     if (external) { event.preventDefault(); reviewExternal(external); return; }
     const reviewBtn = event.target.closest('[data-ep-review]');
     if (reviewBtn) {

@@ -396,7 +396,7 @@ def render_collaborators_partial(
     create_url_name=None, member_add_url_name=None, member_remove_url_name=None, member_role_update_url_name=None,
     invite_create_url_name=None, invite_send_url_name=None, invite_revoke_url_name=None, invite_update_url_name=None,
     is_admin_override=None, url_pk_override=None, template_name='partials/collaborators.html',
-    extra_context=None,
+    extra_context=None, notice=None,
 ):
     """Render the collaborators panel partial (HTMX POST response).
 
@@ -429,6 +429,7 @@ def render_collaborators_partial(
     if is_admin_override is not None:
         ctx['is_admin'] = is_admin_override
     ctx['error'] = error
+    ctx['notice'] = notice  # a success sentence shown above the panel (ADR 0044)
     # Which modal (if any) this POST originated from — lets the inline curation-page
     # template echo an error back into the still-open modal via an out-of-band swap,
     # rather than only updating the hidden panel behind it.

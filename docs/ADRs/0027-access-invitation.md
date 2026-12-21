@@ -1,7 +1,7 @@
 # ADR 0027 — Access Invitation
 
 **Date:** 2026-11-10
-**Updated:** 2026-11-10, 2026-11-24, 2026-12-16
+**Updated:** 2026-11-10, 2026-11-24, 2026-12-16, 2026-12-21
 **Status:** Accepted
 
 ---
@@ -223,7 +223,7 @@ on everywhere else to prevent duplicate accounts.
 - New `pipes/access/helpers/invitations.py`
   (`create_or_update_invitation`, `effective_status`,
   `mark_invitation_sent`, `apply_invitations_for_user`) and
-  `pipes/notification/helpers/invitation/access_invitation.py` (`send_invitation_email`, ADR 0042), following the module-naming convention in
+  `pipes/notification/helpers/invitation/access_invitation.py` (`build_invitation_plan`, ADR 0042, ADR 0044), following the module-naming convention in
   CLAUDE.md §8.
 - `AccessGroupDetailView` gains invitation create/send/resend/revoke/edit
   actions and a new "Invitations" section in its Collaborators panel
@@ -264,3 +264,17 @@ on everywhere else to prevent duplicate accounts.
 - `RegistrationForm.clean_email` is **not** modified by this ADR.
 - New invitation email templates (subject/body), following the existing
   `activation-email-*` naming convention.
+
+## Sending and previewing an invitation (ADR 0044)
+
+Creating an invitation sends nothing; the Send and Resend buttons do. Every Send button (the access group
+page, the three catalog Collaborators panels, the superuser invitations list) first opens the shared
+`#email-preview-modal` (`notification/preview/_modal.html`, driven by `notification/static/js/email-preview.js`):
+the button's `preview=1` POST goes to the same send URL and the same permission check, and answers with the
+invitation as it would be sent (the invitee box ticked by default; the link is a placeholder because the
+token is only made on send; 204 when the invitation can no longer be sent). Confirm posts the real send.
+`access/helpers/invitations.py:deliver_invitation` marks the invitation sent (new token, 14-day expiry, status
+SENT) and emails the invitee when `PIPES_NOTIFICATION_CONTROLLED` and the ticked boxes allow it (always in prod).
+When the invitee box is unticked the invitation still exists and the success notice says "No email was sent"
+and gives the invite link to pass on by hand. The panels show that notice (`notice` in the collaborators panel
+context, `invite_notice` on the group page) or a flash message on the list page.

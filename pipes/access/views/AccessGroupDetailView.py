@@ -7,8 +7,8 @@ from django.views import View
 from pipes.access.helpers.invitations import (
     create_or_update_invitation, effective_status, revoke_invitation, mark_invitation_sent,
     update_invitation,
+    deliver_invitation, invitation_preview_response,
 )
-from pipes.notification.helpers.invitation.access_invitation import send_invitation_email
 from pipes.access.models import AccessGroup, AccessInvitation, AccessRole, GroupMembership
 from pipes.access.utils import add_group_member, user_level_in_group
 from pipes.access.views.AccessGroupListView import (
@@ -109,12 +109,14 @@ class AccessGroupDetailView(LoginRequiredMixin, View):
         if level < 5:
             return HttpResponseForbidden()
         invitation = get_object_or_404(AccessInvitation, pk=invitation_pk, group=group)
-        invite_error = mark_invitation_sent(invitation)
-        if invite_error is None and not send_invitation_email(request, invitation):
-            invite_error = 'Invitation created, but the email failed to send — try resending'
+        if request.POST.get('preview') == '1':
+            return invitation_preview_response(request, invitation)
+        invite_error, notice = deliver_invitation(request, invitation)
         ctx = self._base_ctx(request, group, level)
         if invite_error:
             ctx['invite_error'] = invite_error
+        if notice:
+            ctx['invite_notice'] = notice
         if request.headers.get('HX-Request'):
             return render(request, 'partials/group-invitations-panel.html', ctx)
         return render(request, 'access-group-detail.html', ctx)

@@ -554,6 +554,8 @@
 </div>
 {% endif %}
 
+{% include "notification/preview/_modal.html" %}
+
 {# Send curation reminder email modal (per-CatalogGroup / Ungrouped Items) #}
 {% if is_admin %}
 <div class="modal fade" id="notifyGroupCuratorsModal" tabindex="-1" aria-hidden="true">

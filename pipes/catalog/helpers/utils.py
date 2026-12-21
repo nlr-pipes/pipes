@@ -147,7 +147,7 @@ def user_can_curate_any_scope(user, catalog):
     )
 
 
-def render_catalog_collaborators(request, catalog, error=None, template_name=None):
+def render_catalog_collaborators(request, catalog, error=None, template_name=None, notice=None):
     """Re-render a Catalog's Collaborators panel with the same controls CatalogDetailView renders.
 
     `template_name`, when given, is forwarded to `render_collaborators_partial` —
@@ -159,6 +159,7 @@ def render_catalog_collaborators(request, catalog, error=None, template_name=Non
 
     kwargs = {
         'error': error,
+        'notice': notice,
         'create_url_name': 'catalog_access_group_create',
         'member_add_url_name': 'catalog_access_group_member_add',
         'member_remove_url_name': 'catalog_access_group_member_remove',
@@ -198,7 +199,7 @@ def section_notify_context(catalog, catalog_group=None):
     }
 
 
-def render_catalog_ungrouped_collaborators(request, catalog, error=None):
+def render_catalog_ungrouped_collaborators(request, catalog, error=None, notice=None):
     """Re-render a Catalog's Ungrouped-scope Collaborators panel. Lazily
     get-or-creates the CatalogUngroupedScope row — called only from mutating
     (POST) paths, never from the GET-rendered catalog Manage page.
@@ -217,7 +218,7 @@ def render_catalog_ungrouped_collaborators(request, catalog, error=None):
     # `scope` itself.
     return render_collaborators_partial(
         request, scope, 'catalog_ungrouped_access_group_add', 'catalog_ungrouped_access_group_revoke',
-        error=error,
+        error=error, notice=notice,
         create_url_name='catalog_ungrouped_access_group_create',
         member_add_url_name='catalog_ungrouped_access_group_member_add',
         member_remove_url_name='catalog_ungrouped_access_group_member_remove',
@@ -233,7 +234,7 @@ def render_catalog_ungrouped_collaborators(request, catalog, error=None):
     )
 
 
-def render_catalog_group_collaborators(request, catalog_group, error=None, template_name=None):
+def render_catalog_group_collaborators(request, catalog_group, error=None, template_name=None, notice=None):
     """Re-render a CatalogGroup's Collaborators panel with the same controls CatalogDetailView renders.
 
     `is_admin` is inherited from the parent Catalog — a CatalogGroup has no own-admin concept.
@@ -248,6 +249,7 @@ def render_catalog_group_collaborators(request, catalog_group, error=None, templ
     is_admin = request.user.is_superuser or user_has_role_on_object(request.user, catalog, min_level=5)
     kwargs = {
         'error': error,
+        'notice': notice,
         'add_url_prefix_args': [catalog.pk],
         'revoke_url_prefix_args': [catalog.pk],
         'create_url_name': 'catalog_group_access_group_create',

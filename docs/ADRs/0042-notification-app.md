@@ -42,7 +42,7 @@ pipes/notification/
     approval/     public_approval.py                  # build_public_approval_plan (ADR 0044)
     curation/     recipients.py (resolve_curator_notifications, section_qualifying_count,
                   section_count), reminder.py (build_reminder_plans)
-    invitation/   access_invitation.py                # send_invitation_email
+    invitation/   access_invitation.py                # build_invitation_plan (ADR 0044)
   templatetags/email_tags.py       # email_value: email-safe rendering of nested metadata
   templates/notification/<event>/  # subject and body templates, one folder per event
   tests/                           # mirrors helpers/
@@ -90,7 +90,7 @@ acceptance.
 ### 7. Naming
 
 `access.helpers.invitations.mark_invitation_sent` only marks an invitation as sent (new token, fresh
-expiry) and sends no email; the sender is `notification.helpers.invitation.access_invitation.send_invitation_email`.
+expiry) and sends no email; the email is built by `notification.helpers.invitation.access_invitation.build_invitation_plan` and sent through `plan.send_plans` by `access.helpers.invitations.deliver_invitation` (ADR 0044).
 `curators_for_resource` is in `helpers/curators.py` because the approval email and the curation reminder share it.
 
 ## Consequences

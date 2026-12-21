@@ -8,8 +8,8 @@ from django.views import View
 from pipes.access.helpers.invitations import (
     create_or_update_invitation, effective_status, revoke_invitation, mark_invitation_sent,
     update_invitation,
+    deliver_invitation, invitation_preview_response,
 )
-from pipes.notification.helpers.invitation.access_invitation import send_invitation_email
 from pipes.access.models import AccessGroup, AccessInvitation, AccessRole
 
 
@@ -80,13 +80,13 @@ class AccessInvitationListView(LoginRequiredMixin, View):
         if not request.user.is_superuser:
             return HttpResponseForbidden()
         invitation = get_object_or_404(AccessInvitation, pk=invitation_pk)
-        invite_error = mark_invitation_sent(invitation)
+        if request.POST.get('preview') == '1':
+            return invitation_preview_response(request, invitation)
+        invite_error, notice = deliver_invitation(request, invitation)
         if invite_error:
             messages.error(request, invite_error)
-        elif not send_invitation_email(request, invitation):
-            messages.error(request, 'Invitation created, but the email failed to send — try resending')
         else:
-            messages.success(request, f'Invitation sent to {invitation.email}.')
+            messages.success(request, notice)
         return redirect(self._list_url())
 
     def post_invite_revoke(self, request, invitation_pk):

@@ -1,6 +1,9 @@
 {% if invite_error %}
 <div class="alert alert-danger py-1 px-2 small mb-2">{{ invite_error }}</div>
 {% endif %}
+{% if invite_notice %}
+<div class="alert alert-success py-1 px-2 small mb-2" role="status">{{ invite_notice }}</div>
+{% endif %}
 {% if invitations %}
 <table class="table table-sm k-table mb-2 invitations-table">
   <thead>
@@ -72,7 +75,10 @@
                 hx-target="#invitations-list"
                 hx-swap="innerHTML">
             {% csrf_token %}
-            <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">
+            <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap"
+                    data-ep-self="1" data-ep-title="Send the invitation to {{ invitation.email }}"
+                    data-ep-confirm="{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %}"
+                    data-ep-note="Review the email. Unticking the box still creates the invitation; you then get the invite link to pass on yourself.">
               <i class="fa-solid fa-paper-plane fa-sm me-1"></i>{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %}
             </button>
           </form>

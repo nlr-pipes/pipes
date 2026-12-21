@@ -49,9 +49,10 @@ permission and never write.
 | Curation reminder | one box per curator, unticked; "Preview as" dropdown with the full body |
 | Invitations | invitee ticked; unticked still creates the invitation and shows the invite link, no email |
 
-### 5. Buttons outside their form
-The Approve for Public Release and Publish Curated Version buttons sit outside the form they submit. Their
-`data-ep-form`/`data-ep-action` attributes make `email-preview.js` post the form with `preview=1` and show the
+### 5. The shared modal and the buttons that use it
+The Approve for Public Release and Publish Curated Version buttons sit outside the form they submit, and the
+invitation Send buttons sit in small forms of their own. `data-ep-form` (a form id) or `data-ep-self` (the
+button's own form) plus `data-ep-action` make `email-preview.js` (`notification/static/js/`) post the form with `preview=1` and show the
 answer in the shared `#email-preview-modal`; 204 means there is no email to review (a private result, or a
 form error the real action will report) and the form is submitted straight away, except Approve for Public
 Release, which always shows the modal for its confirmation. `lifecycle.will_be_public` and `lifecycle.curate`

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}{{ group.name }} | PIPES{% endblock %}
 
@@ -151,6 +152,11 @@
 </div>
 {% endif %}
 
+{% include "notification/preview/_modal.html" %}
 {% endblock %}
+
+{% block extra_scripts %}
+  <script src="{% static 'js/email-preview.js' %}"></script>
+{% endblock extra_scripts %}
 
 {% block right_sidebar %}{% endblock %}

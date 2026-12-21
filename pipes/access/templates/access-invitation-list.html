@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Invitations | PIPES{% endblock %}
 
@@ -115,7 +116,10 @@
               {% if invitation.effective_status == 'pending' or invitation.effective_status == 'sent' or invitation.effective_status == 'expired' %}
               <form method="post" action="{% url 'access_invitation_send' invitation.pk %}">
                 {% csrf_token %}
-                <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">
+                <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap"
+                        data-ep-self="1" data-ep-title="Send the invitation to {{ invitation.email }}"
+                        data-ep-confirm="{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %}"
+                        data-ep-note="Review the email. Unticking the box still creates the invitation; you then get the invite link to pass on yourself.">
                   <i class="fa-solid fa-paper-plane fa-sm me-1"></i>{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %}
                 </button>
               </form>
@@ -166,6 +170,11 @@
   </div>
 
 </div>
+{% include "notification/preview/_modal.html" %}
 {% endblock %}
+
+{% block extra_scripts %}
+  <script src="{% static 'js/email-preview.js' %}"></script>
+{% endblock extra_scripts %}
 
 {% block right_sidebar %}{% endblock %}
