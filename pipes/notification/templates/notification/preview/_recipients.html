@@ -1,0 +1,14 @@
+{% load plan_tags %}
+{% if groups %}
+<div class="small mb-1">
+  <span class="text-muted">{{ label }}:</span>
+  {% for group in groups %}
+    {% for address in group.addresses %}
+    <label class="d-inline-flex align-items-center gap-1 me-3">
+      <input class="form-check-input mt-0" type="checkbox" name="recipients" value="{{ address }}"{% if group|is_ticked %} checked{% endif %}{% if group.fixed or not controlled %} disabled{% endif %}>
+      <span>{{ group.label }}{% if group.label != address %} ({{ address }}){% endif %}</span>
+    </label>
+    {% endfor %}
+  {% endfor %}
+</div>
+{% endif %}

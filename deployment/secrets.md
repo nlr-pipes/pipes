@@ -67,6 +67,8 @@ format.
 | `DJANGO_SETTINGS_MODULE` | Set by the container entrypoint | [Host](./host/server.md). **Set it to `pipes.settings.production` on a Linux server.** Otherwise `pipes/asgi.py` falls back to development settings. |
 | `PIPES_AUTH_BACKEND` | `DJANGO` | [Authentication](./authentication.md): `DJANGO` or `COGNITO` |
 | `AWS_COGNITO_USER_POOL_ID` / `AWS_COGNITO_APP_CLIENT_ID` / `AWS_COGNITO_REGION_NAME` | none | [Authentication](./authentication.md). Required with `COGNITO`. |
+| `PIPES_ENVIRONMENT` | `local` | `local`, `dev`, `stage` or `prod`; labels the email preview. |
+| `PIPES_NOTIFICATION_CONTROLLED` | `true` | `false` in prod: email previews are confirm-only and every recipient is emailed. `true` on dev and stage: the user ticks who is emailed (nobody by default). |
 | `PIPES_ASSISTANT_BACKEND` | empty (off) | [AI assistant](./ai-assistant.md): `LITELLM_OPENAI` or `AZURE_OPENAI` |
 | `LITELLM_BASE_URL` / `LITELLM_API_KEY` / `LITELLM_MODEL_NAME` | none | [AI assistant](./ai-assistant.md) |
 | `AZURE_OPENAI_ENDPOINT` / `AZURE_OPENAI_API_KEY` / `AZURE_OPENAI_DEPLOYMENT_NAME` / `AZURE_OPENAI_API_VERSION` | none | [AI assistant](./ai-assistant.md) |

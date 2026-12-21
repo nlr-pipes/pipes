@@ -1,0 +1,55 @@
+# ADR 0044 — Notification Preview and Recipient Control
+
+**Date:** 2026-12-21
+**Updated:** 2026-12-21
+**Status:** Accepted
+
+---
+
+## Context
+
+Several buttons send email (publish to a catalog, add items, approve for public release, publish a
+curated version, the curation reminder, invitations; ADR 0023, 0024, 0027, 0043). The user cannot see
+what will be sent or to whom. Dev and stage deployments can hold copies of production data, so every
+contact, author and curator address in them can belong to a real person outside the team, while real
+delivery (SES) has to stay on so the email features can be tested.
+
+## Decision
+
+### 1. Settings
+| Variable | Values | Meaning |
+|---|---|---|
+| `PIPES_ENVIRONMENT` | `local`, `dev`, `stage`, `prod` (default `local`) | Names the deployment; the preview shows it as a label. It changes nobody's recipients. |
+| `PIPES_NOTIFICATION_CONTROLLED` | `true` / `false`, case-insensitive; unset or unreadable = `true` | `true`: recipient boxes are enabled and unticked (except the approver and the invitee). `false`: every box is ticked and disabled; the user only previews and confirms. |
+
+Intended values: prod `false`; dev and stage `true`; local either. Tests run with `false`.
+
+### 2. Two-step modal
+Step 1 is the button's own form; its primary button asks the server for a preview (`preview=1` on the
+action URL). Step 2 shows the environment label, Subject, To and Cc with checkboxes, and the body as the
+recipient will see it (HTML in an `iframe srcdoc`, text in a `<pre>`), with Back and Confirm. Confirm
+posts the real action with the ticked addresses as `recipients`.
+
+### 3. One plan
+Each email has a `build_*` function returning an `EmailPlan` (`pipes/notification/helpers/plan.py`:
+subject, body, To and Cc `RecipientGroup`s). One `send_plans(plans, selection)` applies the mode and the
+selection and sends. Preview and send use the same plans. The server decides: in `false` mode it ignores
+the posted selection and uses the full plan; in `true` mode it keeps only posted addresses that are in
+the rebuilt plan, plus groups marked `fixed` (the submitter on Publish to Catalog, the admin Cc on Add
+Items). A disabled checkbox is not posted, which is why fixed groups are re-added by the server. If
+nobody is left, nothing is sent and the action still succeeds. Preview endpoints check the action's own
+permission and never write.
+
+### 4. Per button
+| Button | Boxes in `true` mode |
+|---|---|
+| Publish to Catalog | submitter fixed in To; Cc contacts one box, unticked; curators one box each, unticked (no body preview of the curation request) |
+| Add selected items | one box per contact, unticked, with the item count; admin fixed in Cc; "Preview as" dropdown; "Add without notifying" does not exist |
+| Approve for Public Release, Publish Curated Version | approver ticked; curators, submitter, contacts unticked. Publish Curated Version has a step 2 only when the result is public (`lifecycle.will_be_public`) |
+| Curation reminder | one box per curator, unticked; "Preview as" dropdown with the full body |
+| Invitations | invitee ticked; unticked still creates the invitation and shows the invite link, no email |
+
+## Consequences
+- The senders are split into builders and one shared sender. The `send_*` functions of ADR 0043 are
+  replaced by `build_*` and `send_plans`.
+- A tester decides per group who is emailed on dev and stage; no allow-list and no SES switch-off.

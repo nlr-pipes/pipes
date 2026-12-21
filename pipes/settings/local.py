@@ -33,6 +33,8 @@ ALLOWED_HOSTS = ["*"]
 # mail.outbox is populated.
 if "test" in sys.argv:
     EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    # Tests assume everyone is emailed; controlled-mode tests override this (ADR 0044).
+    PIPES_NOTIFICATION_CONTROLLED = False
 else:
     EMAIL_BACKEND = "pipes.notification.backends.LocalFileEmailBackend"
     EMAIL_FILE_PATH = os.path.join(BASE_DIR, "local-emails")
