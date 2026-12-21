@@ -34,7 +34,7 @@ ALLOWED_HOSTS = ["*"]
 if "test" in sys.argv:
     EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 else:
-    EMAIL_BACKEND = "pipes.notification.helpers.eml.EmlFileEmailBackend"
+    EMAIL_BACKEND = "pipes.notification.backends.LocalFileEmailBackend"
     EMAIL_FILE_PATH = os.path.join(BASE_DIR, "local-emails")
     LOGGING["loggers"]["pipes.notification"] = {
         "handlers": ["console"],

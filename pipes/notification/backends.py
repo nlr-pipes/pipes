@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 _MAX_SLUG = 60
 
 
-class EmlFileEmailBackend(BaseEmailBackend):
+class LocalFileEmailBackend(BaseEmailBackend):
     """Write every outgoing message to its own `.eml` file."""
 
     def send_messages(self, email_messages):

@@ -34,10 +34,10 @@ builds and sends notifications. It is not the owner of the domain facts a notifi
 
 ```
 pipes/notification/
+  backends.py   # LocalFileEmailBackend: local-development backend, one .eml per message
   helpers/
     sender.py (fail_safe), curators.py (curators_for_resource), addresses.py,
     item_contacts.py, items.py          # used by more than one email
-    eml.py        # local-development backend: one .eml per message
     intake/       submitted.py, curation_requested.py, added_by_admin.py   # ADR 0043
     approval/     public_approval.py                  # send_public_approval_email
     curation/     recipients.py (resolve_curator_notifications, section_qualifying_count,
@@ -74,7 +74,7 @@ depends on Bootstrap.
 
 ### 5. Local development
 
-With `pipes.settings.local`, `EMAIL_BACKEND` is `helpers/eml.py:EmlFileEmailBackend`: each
+With `pipes.settings.local`, `EMAIL_BACKEND` is `backends.py:LocalFileEmailBackend`: each
 message is written to its own `.eml` file (`<timestamp>-<subject slug>-<id>.eml`) in
 `settings.EMAIL_FILE_PATH` (`local-emails/` in the repository root, git-ignored), which Outlook opens
 directly. Nothing is printed to the terminal; one INFO log line per message names the file, the

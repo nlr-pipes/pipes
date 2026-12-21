@@ -128,10 +128,11 @@ pipes/
 │   │   └── utils.py            # get_validator_class(family), get_kind_label(family, kind), get_collection_view_extractor(family, view_name)
 │   ├── home/                   # Landing/home page; HomeView, PlatformTermsView (`/platform-terms/`), AssistantTermsView (`/assistant-terms/`), PublicationDisclaimerView (`/publication-disclaimers/`, name `publication_disclaimers`); the three legal pages are standalone templates (`platform-terms.html`, `assistant-terms.html`, `publication-disclaimers.html`) linked from the footer
 │   ├── notification/           # Email notifications (ADR 0042), no models
-│   │   ├── helpers/            # modules used by several emails sit directly in `helpers/` (sender.py `fail_safe`, curators.py, addresses.py, item_contacts.py, items.py, eml.py local-development email backend: one `.eml` file per message in `local-emails/`), and one package per event: intake/ (submitted.py, curation_requested.py, added_by_admin.py: emails on submission to a catalog and on an admin adding items, ADR 0043), approval/ (public_approval.py), curation/ (recipients.py who is notified, reminder.py), invitation/ (access_invitation.py)
+│   │   ├── backends.py         # LocalFileEmailBackend: local-development email backend, one `.eml` file per message in `local-emails/` (ADR 0042)
+│   │   ├── helpers/            # modules used by several emails sit directly in `helpers/` (sender.py `fail_safe`, curators.py, addresses.py, item_contacts.py, items.py), and one package per event: intake/ (submitted.py, curation_requested.py, added_by_admin.py: emails on submission to a catalog and on an admin adding items, ADR 0043), approval/ (public_approval.py), curation/ (recipients.py who is notified, reminder.py), invitation/ (access_invitation.py)
 │   │   ├── templatetags/      # email_tags.py — `email_value` (email-safe nested metadata: inline styles, tables, one font size), `rows_dict`
 │   │   ├── templates/notification/  # subject and body templates, one folder per event (intake/, approval/, curation/, invitation/)
-│   │   └── tests/              # mirrors helpers/ (test_sender.py, test_eml.py, … and the intake/, approval/, curation/, invitation/ packages) plus test_email_tags.py
+│   │   └── tests/              # mirrors helpers/ (test_sender.py, test_backends.py, … and the intake/, approval/, curation/, invitation/ packages) plus test_email_tags.py
 │   └── project/                # User personal dashboard (MyProject); all project views, APIs, and templates
 │       ├── apis/               # PipelineLoadAPI, PipelineSaveAPI, ProjectRunLoadAPI, ProjectRunSaveAPI
 │       ├── helpers/            # record_log.py (overview Record Log card data)
@@ -242,7 +243,7 @@ DO NOT use any other virtual environment like `.venv`, or ones created from `pye
 
 ## 8. Module Naming Convention
 
-Non-model, non-view helper modules (utility functions, schema-driven form/display logic, email senders, notification resolvers, etc.) live in a `helpers/` subpackage within their app — e.g. `pipes/catalog/helpers/`, `pipes/family/helpers/` — never as loose, arbitrarily-named files directly under the app directory (`pipes/<app>/utils.py`, `pipes/<app>/notify.py`, etc.). `models.py`, `views/`, `apis/`, `urls.py`, `admin.py`, `signals.py`, `serializers.py`, and `templatetags/` keep their conventional Django locations; everything else that doesn't fit one of those roles goes in `helpers/`.
+Non-model, non-view helper modules (utility functions, schema-driven form/display logic, email senders, notification resolvers, etc.) live in a `helpers/` subpackage within their app — e.g. `pipes/catalog/helpers/`, `pipes/family/helpers/` — never as loose, arbitrarily-named files directly under the app directory (`pipes/<app>/utils.py`, `pipes/<app>/notify.py`, etc.). `models.py`, `views/`, `apis/`, `urls.py`, `admin.py`, `signals.py`, `serializers.py`, `backends.py` (Django email backends), and `templatetags/` keep their conventional Django locations; everything else that doesn't fit one of those roles goes in `helpers/`.
 
 Code used only by a one-time data migration lives in `pipes/<app>/migrations/helpers/` (e.g. `pipes/catalog/migrations/helpers/per_catalog_items.py`), never in the app's `helpers/`. Short `RunPython` functions stay in the migration file itself. Django's migration loader ignores sub-packages, so `migrations/helpers/` is never mistaken for a migration.
 

@@ -8,11 +8,11 @@ from pathlib import Path
 from django.core.mail import EmailMessage, get_connection
 from django.test import SimpleTestCase, override_settings
 
-BACKEND = 'pipes.notification.helpers.eml.EmlFileEmailBackend'
-LOGGER = 'pipes.notification.helpers.eml'
+BACKEND = 'pipes.notification.backends.LocalFileEmailBackend'
+LOGGER = 'pipes.notification.backends'
 
 
-class EmlFileEmailBackendTests(SimpleTestCase):
+class LocalFileEmailBackendTests(SimpleTestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

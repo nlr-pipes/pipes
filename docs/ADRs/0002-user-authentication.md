@@ -1,7 +1,7 @@
 # ADR 0002 — Authentication
 
 **Date:** 2026-05-08  
-**Updated:** 2026-11-09, 2026-12-18
+**Updated:** 2026-11-09, 2026-12-18, 2026-12-21
 **Status:** Implemented
 
 ---
@@ -131,7 +131,7 @@ succeed.
 
 `settings/base.py` uses `django_ses.SESBackend` with `AWS_SES_REGION_NAME` (default:
 `us-west-2`) and `DEFAULT_FROM_EMAIL` from environment. `settings/local.py` overrides to
-`EmlFileEmailBackend` (ADR 0042 §5), which saves each activation email as an `.eml` file in
+`LocalFileEmailBackend` (ADR 0042 §5), which saves each activation email as an `.eml` file in
 `local-emails/` and logs one line — no SES credentials required locally.
 
 In `COGNITO` mode, Cognito itself sends the verification code email directly via SES (not

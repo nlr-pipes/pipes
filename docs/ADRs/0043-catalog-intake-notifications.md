@@ -64,7 +64,7 @@ addresses are used as given.
 
 ```
 pipes/notification/helpers/
-  sender.py (fail_safe), curators.py, addresses.py, item_contacts.py, items.py, eml.py   # shared modules
+  sender.py (fail_safe), curators.py, addresses.py, item_contacts.py, items.py   # shared modules
   intake/       submitted.py (1), curation_requested.py (2), added_by_admin.py (3)
   approval/     public_approval.py (4, and the approver and curator email)
   curation/     recipients.py, reminder.py (the section reminder, ADR 0024)
