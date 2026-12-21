@@ -21,30 +21,44 @@ class SubmittedEmailTests(TestCase):
         request.user = user or self.submitter
         return request
 
-    def test_submitted_goes_to_submitter_and_contacts_one_message_each(self):
+    def test_one_message_to_submitter_with_contacts_cced(self):
         sent = send_submitted_emails(self._request(), self.item)
-        self.assertEqual(sent, 3)
-        self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['a@example.com', 'b@example.com', 'sub@example.com'])
-        for message in mail.outbox:
-            self.assertEqual(len(message.to), 1)
-            self.assertEqual(message.bcc, [])
-            self.assertEqual(message.cc, [])
-        self.assertIn('Grid Catalog', mail.outbox[0].subject)
-        self.assertIn('Model One', mail.outbox[0].subject)
-        self.assertIn(f'/catalog/models/{self.item.pk}/', mail.outbox[0].body)
-        self.assertIn('login', mail.outbox[0].body)
+        self.assertEqual(sent, 1)
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, ['sub@example.com'])
+        self.assertEqual(sorted(message.cc), ['a@example.com', 'b@example.com'])
+        self.assertEqual(message.bcc, [])
+        self.assertIn('CCed', message.body)
+        self.assertIn('a@example.com', message.body)
+        self.assertIn('Grid Catalog', message.subject)
+        self.assertIn('Model One', message.subject)
+        self.assertIn(f'/catalog/models/{self.item.pk}/', message.body)
+        self.assertIn('login', message.body)
 
-    def test_person_who_is_submitter_and_author_gets_one_email(self):
+    def test_person_who_is_submitter_and_author_is_not_also_cced(self):
         self.submitter.email = 'A@example.com'
         self.submitter.save()
-        sent = send_submitted_emails(self._request(), self.item)
-        self.assertEqual(sent, 2)
-        self.assertEqual(len([m for m in mail.outbox if m.to[0].lower() == 'a@example.com']), 1)
+        send_submitted_emails(self._request(), self.item)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, ['A@example.com'])
+        self.assertEqual(message.cc, ['b@example.com'])
 
-    def test_blank_submitter_email_still_notifies_contacts(self):
+    def test_blank_submitter_email_sends_to_the_contacts(self):
         self.submitter.email = ''
         self.submitter.save()
-        self.assertEqual(send_submitted_emails(self._request(), self.item), 2)
+        self.assertEqual(send_submitted_emails(self._request(), self.item), 1)
+        message = mail.outbox[0]
+        self.assertEqual(sorted(message.to), ['a@example.com', 'b@example.com'])
+        self.assertEqual(message.cc, [])
+        self.assertNotIn('CCed', message.body)
+
+    def test_no_contacts_means_no_cc_and_no_cc_line(self):
+        self.item.pending_metadata = {'name': 'Model One'}
+        self.item.save()
+        send_submitted_emails(self._request(), self.item)
+        self.assertEqual(mail.outbox[0].cc, [])
+        self.assertNotIn('CCed', mail.outbox[0].body)
 
     def test_mentions_pre_approval(self):
         self.assertIn('not requested', self._body())
@@ -62,20 +76,10 @@ class SubmittedEmailTests(TestCase):
         send_submitted_emails(self._request(), self.item)
         return mail.outbox[0].body
 
-    def test_send_failure_returns_fewer_and_never_raises(self):
-        calls = {'n': 0}
-        real = mail.send_mail
-
-        def flaky(*args, **kwargs):
-            calls['n'] += 1
-            if calls['n'] == 1:
-                raise RuntimeError('smtp down')
-            return real(*args, **kwargs)
-
-        with patch('pipes.notification.helpers.intake.submitted.send_mail', side_effect=flaky):
+    def test_send_failure_returns_zero_and_never_raises(self):
+        with patch('pipes.notification.helpers.intake.submitted.EmailMessage.send', side_effect=RuntimeError('smtp down')):
             with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
-                sent = send_submitted_emails(self._request(), self.item)
-        self.assertEqual(sent, 2)
+                self.assertEqual(send_submitted_emails(self._request(), self.item), 0)
 
 
 class SubmittedEmailHardeningTests(TestCase):

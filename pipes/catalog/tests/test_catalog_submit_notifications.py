@@ -28,9 +28,13 @@ class SubmitNotificationTests(TestCase):
     def test_submit_view_sends_both_emails_and_still_redirects(self):
         resp = self.client.post(self.url, {'catalog_id': self.catalog.pk})
         self.assertEqual(resp.status_code, 302)
-        recipients = sorted(m.to[0] for m in mail.outbox)
-        # submitter + author contact (default metadata author) + curator
-        self.assertEqual(recipients, ['a@example.com', 'submit_curator@example.com', 'submit_owner@example.com'])
+        self.assertEqual(len(mail.outbox), 2)
+        by_to = {tuple(m.to): m for m in mail.outbox}
+        # email 1: to the submitter, the default metadata author (contact) is Cc'd
+        submitted = by_to[('submit_owner@example.com',)]
+        self.assertEqual(submitted.cc, ['a@example.com'])
+        # email 2: one message to the curators
+        self.assertEqual(by_to[('submit_curator@example.com',)].cc, [])
         self.assertTrue(CatalogItem.objects.filter(catalog=self.catalog, entity=self.master).exists())
 
     def test_failed_submit_sends_nothing(self):
@@ -41,7 +45,7 @@ class SubmitNotificationTests(TestCase):
         self.assertEqual(mail.outbox, [])
 
     def test_email_failure_does_not_block_submission(self):
-        with patch('pipes.notification.helpers.intake.submitted.send_mail', side_effect=RuntimeError('down')), \
+        with patch('pipes.notification.helpers.intake.submitted.EmailMessage.send', side_effect=RuntimeError('down')), \
                 patch('pipes.notification.helpers.intake.curation_requested.send_mail', side_effect=RuntimeError('down')):
             with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
                 resp = self.client.post(self.url, {'catalog_id': self.catalog.pk})

@@ -9,7 +9,9 @@ Group: {{ group_name|default:"Ungrouped" }}
 {% if pre_approved_public %}Public release: pre-approved by the submitter; it applies once the item is curated and published unchanged.
 {% else %}Public release: not requested.
 {% endif %}
-A catalog curator will now review the item. You can follow its progress here (a PIPES login is required):
+{% if cc_addresses %}CCed (the item's contacts): {{ cc_addresses|join:", " }}
+
+{% endif %}A catalog curator will now review the item. You can follow its progress here (a PIPES login is required):
 
 {{ item_url }}
 
