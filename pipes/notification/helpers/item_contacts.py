@@ -1,5 +1,5 @@
 """Who counts as the contacts of a catalog item (ADR 0043)."""
-from pipes.notification.helpers.shared.addresses import unique_addresses, valid_emails
+from pipes.notification.helpers.addresses import unique_addresses, valid_emails
 
 
 def item_contacts(metadata: dict | None) -> list[str]:

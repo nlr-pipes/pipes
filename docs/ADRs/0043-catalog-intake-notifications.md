@@ -63,16 +63,15 @@ addresses are used as given.
 
 ```
 pipes/notification/helpers/
-  shared/       sender.py (fail_safe), curators.py, addresses.py, item_contacts.py, items.py
+  sender.py (fail_safe), curators.py, addresses.py, item_contacts.py, items.py, eml.py   # shared modules
   intake/       submitted.py (1), curation_requested.py (2), added_by_admin.py (3)
   approval/     public_approval.py (4, and the approver and curator email)
   curation/     recipients.py, reminder.py (the section reminder, ADR 0024)
   invitation/   access_invitation.py (ADR 0027)
-  backends/     eml.py (local `.eml` backend, ADR 0042 §5)
 templates/notification/<event>/…     tests/ mirrors helpers/
 ```
 
-Code used by more than one event lives in `shared/`; everything else stays in its event package.
+Code used by more than one event is a module directly in `helpers/`; everything else stays in its event package.
 Templates are named `<email>-subject.txt`, `<email>-body.txt` or `<email>.html` under the event's
 folder.
 

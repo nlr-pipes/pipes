@@ -2,10 +2,10 @@
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
 
-from pipes.notification.helpers.shared.addresses import unique_addresses
-from pipes.notification.helpers.shared.item_contacts import item_contacts
-from pipes.notification.helpers.shared.items import item_detail_url, item_display_name
-from pipes.notification.helpers.shared.sender import fail_safe
+from pipes.notification.helpers.addresses import unique_addresses
+from pipes.notification.helpers.item_contacts import item_contacts
+from pipes.notification.helpers.items import item_detail_url, item_display_name
+from pipes.notification.helpers.sender import fail_safe
 
 KIND_LABELS = {'catalog_model': 'Model', 'catalog_dataset': 'Dataset'}
 

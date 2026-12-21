@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from pipes.notification.helpers.shared.item_contacts import item_contacts
+from pipes.notification.helpers.item_contacts import item_contacts
 
 
 class ItemContactsTests(SimpleTestCase):

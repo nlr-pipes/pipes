@@ -59,7 +59,7 @@ class AddedByAdminEmailTests(TestCase):
     def test_send_failure_returns_fewer_and_never_raises(self):
         items = [self._item('One', 'a@example.org', 'b@example.org')]
         with patch('pipes.notification.helpers.intake.added_by_admin.send_mail', side_effect=RuntimeError('down')):
-            with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
+            with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
                 self.assertEqual(self._send(items), 0)
 
 
@@ -74,5 +74,5 @@ class AddedByAdminHardeningTests(AddedByAdminEmailTests):
     def test_rendering_failure_never_raises(self):
         item = self._item('One', 'a@example.org')
         with patch('pipes.notification.helpers.intake.added_by_admin.render_to_string', side_effect=RuntimeError('tpl')):
-            with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
+            with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
                 self.assertEqual(self._send([item]), 0)

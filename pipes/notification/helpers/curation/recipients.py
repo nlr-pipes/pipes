@@ -14,7 +14,7 @@ from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 
 from pipes.access.models import GroupMembership, GroupResourceBinding
-from pipes.notification.helpers.shared.curators import curators_for_resource
+from pipes.notification.helpers.curators import curators_for_resource
 from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem, CatalogUngroupedScope
 
 

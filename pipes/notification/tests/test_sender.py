@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from pipes.notification.helpers.shared.sender import fail_safe
+from pipes.notification.helpers.sender import fail_safe
 
 
 class FailSafeTests(SimpleTestCase):
@@ -23,7 +23,7 @@ class FailSafeTests(SimpleTestCase):
         def send(x):
             raise RuntimeError('boom')
 
-        with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR') as logs:
+        with self.assertLogs('pipes.notification.helpers.sender', level='ERROR') as logs:
             send(7)
         self.assertIn('thing 7', logs.output[0])
 

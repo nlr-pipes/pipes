@@ -43,7 +43,7 @@ class SubmitNotificationTests(TestCase):
     def test_email_failure_does_not_block_submission(self):
         with patch('pipes.notification.helpers.intake.submitted.send_mail', side_effect=RuntimeError('down')), \
                 patch('pipes.notification.helpers.intake.curation_requested.send_mail', side_effect=RuntimeError('down')):
-            with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
+            with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
                 resp = self.client.post(self.url, {'catalog_id': self.catalog.pk})
         self.assertEqual(resp.status_code, 302)
         self.assertTrue(CatalogItem.objects.filter(catalog=self.catalog, entity=self.master).exists())

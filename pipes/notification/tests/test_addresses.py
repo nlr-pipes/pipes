@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from pipes.notification.helpers.shared.addresses import unique_addresses, valid_emails
+from pipes.notification.helpers.addresses import unique_addresses, valid_emails
 
 
 class ValidEmailsTests(SimpleTestCase):

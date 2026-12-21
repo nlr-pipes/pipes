@@ -4,9 +4,9 @@ from django.template.loader import render_to_string
 
 from pipes.catalog.models import CatalogUngroupedScope
 from pipes.notification.helpers.intake.submitted import submitter_display_name
-from pipes.notification.helpers.shared.curators import curators_for_resource
-from pipes.notification.helpers.shared.items import item_detail_url, item_display_name
-from pipes.notification.helpers.shared.sender import fail_safe
+from pipes.notification.helpers.curators import curators_for_resource
+from pipes.notification.helpers.items import item_detail_url, item_display_name
+from pipes.notification.helpers.sender import fail_safe
 
 
 @fail_safe(lambda subject, body, address: f'curation request email (to={address})')

@@ -150,7 +150,7 @@ class PublicApprovalContactCopiesTest(TestCase):
 
         with patch('pipes.notification.helpers.approval.public_approval.EmailMessage.send', autospec=True,
                    side_effect=fail_for_contacts):
-            with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
+            with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
                 ok = send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
         self.assertTrue(ok)
         self.assertEqual(len(mail.outbox), 1)

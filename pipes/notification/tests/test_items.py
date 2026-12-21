@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 from django.test import RequestFactory, SimpleTestCase
 
-from pipes.notification.helpers.shared.items import item_detail_url, item_display_name
+from pipes.notification.helpers.items import item_detail_url, item_display_name
 
 
 def _item(kind='catalog_model', pending=None, live=None, entity_name='Master', pk=7):

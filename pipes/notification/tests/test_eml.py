@@ -8,8 +8,8 @@ from pathlib import Path
 from django.core.mail import EmailMessage, get_connection
 from django.test import SimpleTestCase, override_settings
 
-BACKEND = 'pipes.notification.helpers.backends.eml.EmlFileEmailBackend'
-LOGGER = 'pipes.notification.helpers.backends.eml'
+BACKEND = 'pipes.notification.helpers.eml.EmlFileEmailBackend'
+LOGGER = 'pipes.notification.helpers.eml'
 
 
 class EmlFileEmailBackendTests(SimpleTestCase):

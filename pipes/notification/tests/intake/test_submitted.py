@@ -73,7 +73,7 @@ class SubmittedEmailTests(TestCase):
             return real(*args, **kwargs)
 
         with patch('pipes.notification.helpers.intake.submitted.send_mail', side_effect=flaky):
-            with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
+            with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
                 sent = send_submitted_emails(self._request(), self.item)
         self.assertEqual(sent, 2)
 
@@ -103,5 +103,5 @@ class SubmittedEmailHardeningTests(TestCase):
 
     def test_rendering_failure_never_raises(self):
         with patch('pipes.notification.helpers.intake.submitted.render_to_string', side_effect=RuntimeError('tpl')):
-            with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
+            with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
                 self.assertEqual(send_submitted_emails(self._request(), self.item), 0)

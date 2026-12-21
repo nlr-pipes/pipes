@@ -1,7 +1,7 @@
 # ADR 0023 — Public Approval Flag with Terms Agreement Gate
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-12-01 (×2), 2026-12-14, 2026-12-16, 2026-12-18
+**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-12-01 (×2), 2026-12-14, 2026-12-16, 2026-12-18, 2026-12-21
 **Status:** Accepted
 
 ---
@@ -91,7 +91,7 @@ transition succeeded (never on a rejected attempt).
   and returns `False`.
 - **Cc:** every other curator who can see this item, deduplicated and excluding the acting
   curator: catalog-wide curators plus the curators of the item's own `group`. Uses
-  `pipes/notification/helpers/shared/curators.py:curators_for_resource`, the lookup ADR 0024 uses.
+  `pipes/notification/helpers/curators.py:curators_for_resource`, the lookup ADR 0024 uses.
 - **Bcc:** none.
 - **Contacts:** when the item newly becomes public (`approve_public`, or a `curate` that sets `approved_public`, including a pre-approval applied at curation, and it was not public before), each contact of the live copy (`owner.email`, else `teams[].contact`, else `authors[].email`; ADR 0043) who is not the approver or a Cc gets their own copy of the same email. Re-curating an item that was already public does not email the contacts.
 

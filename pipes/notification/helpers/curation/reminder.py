@@ -6,7 +6,7 @@ from django.urls import reverse
 from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem, CatalogItemStatus
 from pipes.family.utils import get_kind_label
 from pipes.notification.helpers.curation.recipients import UNGROUPED_SECTION_LABEL, CuratorNotification
-from pipes.notification.helpers.shared.sender import fail_safe
+from pipes.notification.helpers.sender import fail_safe
 
 
 def _item_display_name(item: CatalogItem) -> str:

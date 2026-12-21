@@ -8,7 +8,7 @@ from django.core.mail import send_mail
 from django.template.loader import render_to_string
 from django.urls import reverse
 
-from pipes.notification.helpers.shared.sender import fail_safe
+from pipes.notification.helpers.sender import fail_safe
 
 
 @fail_safe(lambda request, invitation: f'invitation email (invitation={invitation.pk}, email={invitation.email})')

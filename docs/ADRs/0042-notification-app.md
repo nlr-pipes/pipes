@@ -1,7 +1,7 @@
 # ADR 0042 — Notification App
 
 **Date:** 2026-12-16
-**Updated:** 2026-12-18
+**Updated:** 2026-12-18, 2026-12-21
 **Status:** Accepted
 
 ---
@@ -35,21 +35,21 @@ builds and sends notifications. It is not the owner of the domain facts a notifi
 ```
 pipes/notification/
   helpers/
-    shared/       sender.py (fail_safe), curators.py (curators_for_resource), addresses.py,
-                  item_contacts.py, items.py          # used by more than one event
+    sender.py (fail_safe), curators.py (curators_for_resource), addresses.py,
+    item_contacts.py, items.py          # used by more than one email
+    eml.py        # local-development backend: one .eml per message
     intake/       submitted.py, curation_requested.py, added_by_admin.py   # ADR 0043
     approval/     public_approval.py                  # send_public_approval_email
     curation/     recipients.py (resolve_curator_notifications, section_qualifying_count,
                   section_count), reminder.py (send_notification_email)
     invitation/   access_invitation.py                # send_invitation_email
-    backends/     eml.py                              # local-development backend: one .eml per message
   templatetags/email_tags.py       # email_value: email-safe rendering of nested metadata
   templates/notification/<event>/  # subject and body templates, one folder per event
   tests/                           # mirrors helpers/
 ```
 
 One package per event under `helpers/`, one module per email; resolving recipients is separate from
-rendering and sending. Code used by more than one event lives in `helpers/shared/`. Email templates
+rendering and sending. Code used by more than one event is a module directly in `helpers/`. Email templates
 live under `templates/notification/<event>/`, named `<email>-subject.txt`, `<email>-body.txt` or
 `<email>.html`.
 
@@ -59,7 +59,7 @@ Every sender takes the request (for absolute URLs and the acting user) plus the 
 notification is about, and returns `True` only on a successful send. A failure anywhere (context
 building, rendering, delivery) is logged and returns `False`; it never raises, so one failed
 delivery cannot block a state transition or the remaining recipients. `fail_safe(describe)` in
-`shared/sender.py` implements this once; `describe` builds the log description from the call's arguments.
+`helpers/sender.py` implements this once; `describe` builds the log description from the call's arguments.
 
 No notification email is blind-copied. Curators are emailed only while their account is active and
 has an email address. The invitation email never carries the role.
@@ -74,7 +74,7 @@ depends on Bootstrap.
 
 ### 5. Local development
 
-With `pipes.settings.local`, `EMAIL_BACKEND` is `helpers/backends/eml.py:EmlFileEmailBackend`: each
+With `pipes.settings.local`, `EMAIL_BACKEND` is `helpers/eml.py:EmlFileEmailBackend`: each
 message is written to its own `.eml` file (`<timestamp>-<subject slug>-<id>.eml`) in
 `settings.EMAIL_FILE_PATH` (`local-emails/` in the repository root, git-ignored), which Outlook opens
 directly. Nothing is printed to the terminal; one INFO log line per message names the file, the
@@ -91,7 +91,7 @@ acceptance.
 
 `access.helpers.invitations.mark_invitation_sent` only marks an invitation as sent (new token, fresh
 expiry) and sends no email; the sender is `notification.helpers.invitation.access_invitation.send_invitation_email`.
-`curators_for_resource` is in `helpers/shared/curators.py` because the approval email and the curation reminder share it.
+`curators_for_resource` is in `helpers/curators.py` because the approval email and the curation reminder share it.
 
 ## Consequences
 

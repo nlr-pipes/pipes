@@ -70,7 +70,7 @@ class CurationRequestedEmailTests(TestCase):
             return real(*args, **kwargs)
 
         with patch('pipes.notification.helpers.intake.curation_requested.send_mail', side_effect=flaky):
-            with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
+            with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
                 sent = send_curation_requested_emails(self._request(), self.item)
         self.assertEqual(sent, 1)
 
@@ -95,7 +95,7 @@ class CurationRequestedHardeningTests(CurationRequestedEmailTests):
 
     def test_rendering_failure_never_raises(self):
         with patch('pipes.notification.helpers.intake.curation_requested.render_to_string', side_effect=RuntimeError('tpl')):
-            with self.assertLogs('pipes.notification.helpers.shared.sender', level='ERROR'):
+            with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
                 self.assertEqual(send_curation_requested_emails(self._request(), self.item), 0)
 
     def test_plain_text_is_not_html_escaped(self):

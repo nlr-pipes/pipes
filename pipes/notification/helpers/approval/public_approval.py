@@ -17,10 +17,10 @@ from django.urls import reverse
 
 from pipes.family.helpers.metadata_display import build_metadata_sections
 from pipes.family.utils import get_catalog_schema_class, get_kind_label
-from pipes.notification.helpers.shared.addresses import unique_addresses
-from pipes.notification.helpers.shared.curators import curators_for_resource
-from pipes.notification.helpers.shared.item_contacts import item_contacts
-from pipes.notification.helpers.shared.sender import fail_safe
+from pipes.notification.helpers.addresses import unique_addresses
+from pipes.notification.helpers.curators import curators_for_resource
+from pipes.notification.helpers.item_contacts import item_contacts
+from pipes.notification.helpers.sender import fail_safe
 
 logger = logging.getLogger(__name__)
 
