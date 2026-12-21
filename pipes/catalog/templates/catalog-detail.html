@@ -557,19 +557,22 @@
 {# Send curation reminder email modal (per-CatalogGroup / Ungrouped Items) #}
 {% if is_admin %}
 <div class="modal fade" id="notifyGroupCuratorsModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
-      <div class="modal-header">
-        <h6 class="modal-title fw-semibold" id="notifyGroupCuratorsModalTitle">Send curation reminder email</h6>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <p id="notifyGroupCuratorsModalSummary" class="mb-0"></p>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-sm" style="background-color:#0079C2;color:#fff;" id="notifyGroupCuratorsConfirmBtn"><i class="fa-solid fa-paper-plane me-1"></i>Send Reminder</button>
-      </div>
+      <form method="post" id="notify-curators-form" class="d-flex flex-column overflow-hidden">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h6 class="modal-title fw-semibold" id="notifyGroupCuratorsModalTitle">Send curation reminder email</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div id="notifyGroupCuratorsModalSummary"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="notifyGroupCuratorsConfirmBtn" disabled><i class="fa-solid fa-paper-plane me-1"></i>Send reminder</button>
+        </div>
+      </form>
     </div>
   </div>
 </div>

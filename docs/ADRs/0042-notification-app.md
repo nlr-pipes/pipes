@@ -41,7 +41,7 @@ pipes/notification/
     intake/       submitted.py, curation_requested.py, added_by_admin.py   # ADR 0043
     approval/     public_approval.py                  # build_public_approval_plan (ADR 0044)
     curation/     recipients.py (resolve_curator_notifications, section_qualifying_count,
-                  section_count), reminder.py (send_notification_email)
+                  section_count), reminder.py (build_reminder_plans)
     invitation/   access_invitation.py                # send_invitation_email
   templatetags/email_tags.py       # email_value: email-safe rendering of nested metadata
   templates/notification/<event>/  # subject and body templates, one folder per event

@@ -1,5 +1,5 @@
 from django.core import mail
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from pipes.catalog.models import CatalogUngroupedScope
@@ -34,24 +34,55 @@ class CatalogGroupNotifyCuratorsViewTest(NotifyViewsBase):
         resp = self.client.post(reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, self.group.pk]))
         self.assertEqual(resp.status_code, 403)
 
-    def test_admin_gets_counts(self):
+    def test_admin_gets_the_email_preview(self):
         self.client.force_login(self.admin)
         resp = self.client.post(reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, self.group.pk]))
         self.assertEqual(resp.status_code, 200)
-        data = resp.json()
-        self.assertEqual(data['recipients'], 1)
-        self.assertEqual(data['recipient_emails'], ['gcur@example.com'])
-        self.assertEqual(data['items'], 1)
-        self.assertEqual(data['section_items'], 1)
+        text = resp.content.decode()
+        self.assertIn('gcur@example.com', text)
+        self.assertIn('Curation reminder: Cat', text)
+        self.assertIn('i1', text)  # the full body, with the waiting item
+        self.assertNotIn('data-ep-empty', text)
+        self.assertEqual(mail.outbox, [])
 
-    def test_preview_counts_waiting_items_when_no_curator(self):
+    def test_preview_says_so_when_items_wait_but_no_curator(self):
         bare = make_group(self.catalog, 'G2')
         pending(self.catalog, 'i3', group=bare)
         self.client.force_login(self.admin)
-        data = self.client.post(
-            reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, bare.pk])).json()
-        self.assertEqual(data['recipients'], 0)
-        self.assertEqual(data['section_items'], 1)
+        resp = self.client.post(
+            reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, bare.pk]))
+        self.assertIn('data-ep-empty', resp.content.decode())
+        self.assertIn('no member of this section', resp.content.decode())
+
+    def test_preview_says_so_when_nothing_needs_curation(self):
+        bare = make_group(self.catalog, 'G4')
+        self.client.force_login(self.admin)
+        resp = self.client.post(
+            reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, bare.pk]))
+        self.assertIn('data-ep-empty', resp.content.decode())
+        self.assertIn('Nothing in', resp.content.decode())
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    def test_true_mode_nothing_ticked_sends_nothing(self):
+        self.client.force_login(self.admin)
+        resp = self.client.post(
+            reverse('catalog_group_notify_curators_send', args=[self.catalog.pk, self.group.pk]), follow=True)
+        self.assertEqual(mail.outbox, [])
+        self.assertTrue(any('No email was sent' in str(m) for m in resp.context['messages']))
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    def test_true_mode_ticked_curator_and_stranger(self):
+        self.client.force_login(self.admin)
+        self.client.post(
+            reverse('catalog_group_notify_curators_send', args=[self.catalog.pk, self.group.pk]),
+            {'recipients': ['gcur@example.com', 'evil@example.com']})
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['gcur@example.com'])
+
+    def test_non_admin_forbidden_preview_still_writes_nothing(self):
+        self.client.force_login(self.other)
+        self.client.post(reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, self.group.pk]))
+        self.assertEqual(mail.outbox, [])
 
     def test_send_emails_and_redirects_with_message(self):
         self.client.force_login(self.admin)
@@ -61,7 +92,7 @@ class CatalogGroupNotifyCuratorsViewTest(NotifyViewsBase):
         )
         self.assertEqual(len(mail.outbox), 1)
         messages = list(resp.context['messages'])
-        self.assertTrue(any(str(m) == 'Emails sent to 1 curator in "G1".' for m in messages))
+        self.assertTrue(any(str(m).startswith('Emails sent to 1 curator in "G1"') for m in messages))
 
     def test_non_admin_forbidden_send(self):
         self.client.force_login(self.other)
@@ -82,15 +113,19 @@ class CatalogUngroupedNotifyCuratorsViewTest(NotifyViewsBase):
         resp = self.client.post(reverse('catalog_ungrouped_notify_curators_preview', args=[self.catalog.pk]))
         self.assertEqual(resp.status_code, 403)
 
-    def test_admin_gets_counts(self):
+    def test_admin_gets_the_email_preview(self):
         self.client.force_login(self.admin)
         resp = self.client.post(reverse('catalog_ungrouped_notify_curators_preview', args=[self.catalog.pk]))
         self.assertEqual(resp.status_code, 200)
-        data = resp.json()
-        self.assertEqual(data['recipients'], 1)
-        self.assertEqual(data['recipient_emails'], ['ucur@example.com'])
-        self.assertEqual(data['items'], 1)
-        self.assertEqual(data['section_items'], 1)
+        self.assertIn('ucur@example.com', resp.content.decode())
+        self.assertIn('i2', resp.content.decode())
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    def test_true_mode_ticked_curator_gets_the_reminder(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse('catalog_ungrouped_notify_curators_send', args=[self.catalog.pk]),
+                         {'recipients': ['ucur@example.com']})
+        self.assertEqual([m.to for m in mail.outbox], [['ucur@example.com']])
 
     def test_send_emails_and_redirects_with_message(self):
         self.client.force_login(self.admin)
@@ -98,9 +133,31 @@ class CatalogUngroupedNotifyCuratorsViewTest(NotifyViewsBase):
             reverse('catalog_ungrouped_notify_curators_send', args=[self.catalog.pk]), follow=True)
         self.assertEqual(len(mail.outbox), 1)
         messages = list(resp.context['messages'])
-        self.assertTrue(any(str(m) == 'Emails sent to 1 curator in "Ungrouped Items".' for m in messages))
+        self.assertTrue(any(str(m).startswith('Emails sent to 1 curator in "Ungrouped Items"') for m in messages))
 
     def test_non_admin_forbidden_send(self):
         self.client.force_login(self.other)
         resp = self.client.post(reverse('catalog_ungrouped_notify_curators_send', args=[self.catalog.pk]))
         self.assertEqual(resp.status_code, 403)
+
+
+class ReminderModalCsrfTest(NotifyViewsBase):
+    """The modal's own form carries the token the script posts with (ADR 0044)."""
+
+    def test_manage_page_modal_form_renders_a_csrf_token_and_posts_through_enforcement(self):
+        import re
+        from django.test import Client
+        group = make_group(self.catalog, 'G9')
+        curator = make_user('csrfcur')
+        bind(curator, group, 'Curator')
+        pending(self.catalog, 'csrf-item', group=group)
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.admin)
+        html = client.get(reverse('catalog_detail', args=[self.catalog.pk])).content.decode()
+        form = re.search(r'<form[^>]*id="notify-curators-form"[^>]*>(.*?)</form>', html, re.S).group(1)
+        token = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', form).group(1)
+        resp = client.post(
+            reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, group.pk]),
+            {'csrfmiddlewaretoken': token})
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('csrfcur@example.com', resp.content.decode())

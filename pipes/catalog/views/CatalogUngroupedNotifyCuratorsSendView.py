@@ -6,7 +6,7 @@ from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import Catalog, CatalogUngroupedScope
-from pipes.notification.helpers.curation.reminder import send_notification_email
+from pipes.catalog.views.CatalogGroupNotifyCuratorsSendView import send_reminders
 from pipes.notification.helpers.curation.recipients import resolve_curator_notifications
 
 
@@ -28,20 +28,6 @@ class CatalogUngroupedNotifyCuratorsSendView(LoginRequiredMixin, View):
             catalog, scope=scope,
         ) if scope is not None else []
 
-        sent = 0
-        for notification in notifications:
-            if send_notification_email(request, catalog, notification):
-                sent += 1
-
-        total = len(notifications)
-        if total == 0:
-            messages.info(request, 'No curators in "Ungrouped Items" had pending items to be notified about.')
-        elif sent == total:
-            messages.success(request, f"Emails sent to {sent} curator{'' if sent == 1 else 's'} in \"Ungrouped Items\".")
-        else:
-            messages.warning(
-                request,
-                f"Emails sent to {sent} of {total} curator{'' if total == 1 else 's'} in \"Ungrouped Items\".",
-            )
+        send_reminders(request, catalog, notifications, 'Ungrouped Items')
 
         return redirect('catalog_detail', pk=catalog.pk)

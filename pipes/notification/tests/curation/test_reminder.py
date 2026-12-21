@@ -7,10 +7,19 @@ from django.urls import reverse
 from pipes.catalog.tests.factories import (
     make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user,
 )
-from pipes.notification.helpers.curation.reminder import send_notification_email
+from pipes.notification.helpers.curation.reminder import build_reminder_plans
+from pipes.notification.helpers.plan import safe_build, send_plans
 from pipes.notification.helpers.curation.recipients import (
     CuratorNotification, NotifyItem, UNGROUPED_SECTION_LABEL,
 )
+
+
+def send_notification_email(request, catalog, notification):
+    """Build and send one curator's reminder in false mode; True when it went out."""
+    before = len(mail.outbox)
+    plans = safe_build(build_reminder_plans, request, catalog, [notification]) or []
+    send_plans(plans, set())
+    return len(mail.outbox) > before
 
 
 def pending(catalog, name, group=None, kind='catalog_model'):
@@ -64,7 +73,7 @@ class SendNotificationEmailTest(TestCase):
         send_notification_email(self._request(), self.catalog, self._notification(item=item))
         self.assertIn('Status: Published, pending update: In Curation', mail.outbox[0].body)
 
-    @patch('pipes.notification.helpers.curation.reminder.EmailMessage.send', side_effect=Exception('smtp down'))
+    @patch('pipes.notification.helpers.plan.EmailMessage.send', side_effect=Exception('smtp down'))
     def test_send_failure_returns_false_not_raises(self, _mock):
         self.assertFalse(send_notification_email(self._request(), self.catalog, self._notification()))
 
@@ -89,3 +98,24 @@ class SendNotificationEmailTest(TestCase):
         notification = self._notification(item=item)
         self.assertTrue(send_notification_email(self._request(), catalog, notification))
         self.assertNotIn('\n', mail.outbox[0].subject)
+
+
+class ReminderPlanTest(SendNotificationEmailTest):
+    def test_one_unticked_plan_per_curator_with_full_body(self):
+        other = make_user('cur2')
+        notifications = [
+            self._notification(),
+            CuratorNotification(user=other, items=[
+                NotifyItem(item=self.item, reason='pending', section_label=UNGROUPED_SECTION_LABEL)]),
+        ]
+        plans = build_reminder_plans(self._request(), self.catalog, notifications)
+        self.assertEqual([p.to[0].addresses for p in plans], [['cur@example.com'], ['cur2@example.com']])
+        self.assertTrue(all(not p.to[0].fixed and not p.to[0].default_ticked for p in plans))
+        self.assertTrue(all(p.preview_body and not p.html and p.cc == [] for p in plans))
+        self.assertIn('My Dataset', plans[0].body)
+        self.assertEqual(plans[0].subject, '[PIPES] Curation reminder: Test Catalog')
+
+    def test_curator_without_email_gets_no_plan(self):
+        self.user.email = ''
+        self.user.save()
+        self.assertEqual(build_reminder_plans(self._request(), self.catalog, [self._notification()]), [])

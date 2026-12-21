@@ -1,12 +1,13 @@
-"""Curation reminder email (ADR 0024, ADR 0042)."""
-from django.core.mail import EmailMessage
+"""Curation reminder email (ADR 0024, ADR 0042, ADR 0044)."""
+from collections.abc import Sequence
+
 from django.template.loader import render_to_string
 from django.urls import reverse
 
 from pipes.catalog.models import Catalog, CatalogGroup, CatalogItem, CatalogItemStatus
 from pipes.family.utils import get_kind_label
 from pipes.notification.helpers.curation.recipients import UNGROUPED_SECTION_LABEL, CuratorNotification
-from pipes.notification.helpers.sender import fail_safe
+from pipes.notification.helpers.plan import EmailPlan, RecipientGroup
 
 
 def _item_display_name(item: CatalogItem) -> str:
@@ -73,20 +74,26 @@ def _build_sections_context(request, catalog: Catalog, notification: CuratorNoti
     return sections
 
 
-@fail_safe(lambda request, catalog, notification: (
-    f'curation notification email (user={notification.user_id}, catalog={catalog.pk})'))
-def send_notification_email(request, catalog: Catalog, notification: CuratorNotification) -> bool:
-    """Render and send one curator notification email. Returns True on
-    success. `fail_safe` turns any exception (context building, template
-    rendering, the send) into a logged False, so one recipient's delivery
-    failure cannot abort notifying the rest of the catalog's curators."""
-    context = {
-        'catalog': catalog,
-        'sections': _build_sections_context(request, catalog, notification),
-        'sender_name': _sender_name(request),
-    }
-    # One line: a newline in a header would make the send fail.
-    subject = ' '.join(render_to_string('notification/curation/reminder-subject.txt', context).split())
-    body = render_to_string('notification/curation/reminder-body.txt', context)
-    EmailMessage(subject, body, None, [notification.user.email]).send()
-    return True
+def build_reminder_plans(request, catalog: Catalog, notifications: Sequence[CuratorNotification]) -> list[EmailPlan]:
+    """One plan per curator (one message each, listing only their own items); a box per curator.
+
+    A curator without an address gets no plan. The subject is one line (a newline in a header
+    would make the send fail)."""
+    plans = []
+    for notification in notifications:
+        address = (notification.user.email or '').strip()
+        if not address:
+            continue
+        context = {
+            'catalog': catalog,
+            'sections': _build_sections_context(request, catalog, notification),
+            'sender_name': _sender_name(request),
+        }
+        subject = ' '.join(render_to_string('notification/curation/reminder-subject.txt', context).split())
+        body = render_to_string('notification/curation/reminder-body.txt', context)
+        user = notification.user
+        label = f'{user.get_full_name() or user.get_username()} ({address})'
+        plans.append(EmailPlan(
+            f'curator:{address.lower()}', subject, body, html=False,
+            to=[RecipientGroup(f'curator:{address.lower()}', label, [address])]))
+    return plans
