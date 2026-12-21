@@ -28,10 +28,14 @@ class CurationRequestedEmailTests(TestCase):
 
     def test_curation_requested_goes_to_catalog_and_group_curators(self):
         sent = send_curation_requested_emails(self._request(), self.item)
-        self.assertEqual(sent, 2)
-        self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['catcur@example.com', 'grpcur@example.com'])
-        for message in mail.outbox:
-            self.assertEqual((message.cc, message.bcc), ([], []))
+        self.assertEqual(sent, 1)
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(sorted(message.to), ['catcur@example.com', 'grpcur@example.com'])
+        self.assertEqual((message.cc, message.bcc), ([], []))
+        # every curator is named in the body so each sees who else was asked
+        self.assertIn('catcur@example.com', message.body)
+        self.assertIn('grpcur@example.com', message.body)
         self.assertIn('Model One', mail.outbox[0].subject)
         self.assertIn('Transmission', mail.outbox[0].body)
         self.assertIn(f'/catalog/models/{self.item.pk}/', mail.outbox[0].body)
@@ -45,11 +49,12 @@ class CurationRequestedEmailTests(TestCase):
     def test_submitter_who_is_curator_is_excluded(self):
         bind(self.submitter, self.catalog, 'Curator')
         send_curation_requested_emails(self._request(), self.item)
-        self.assertNotIn('sub@example.com', [m.to[0] for m in mail.outbox])
+        self.assertNotIn('sub@example.com', mail.outbox[0].to + [mail.outbox[0].body])
 
     def test_curator_of_both_scopes_gets_one_email(self):
         bind(self.cat_curator, self.group, 'Curator')
-        self.assertEqual(send_curation_requested_emails(self._request(), self.item), 2)
+        self.assertEqual(send_curation_requested_emails(self._request(), self.item), 1)
+        self.assertEqual(sorted(mail.outbox[0].to), ['catcur@example.com', 'grpcur@example.com'])
 
     def test_deactivated_and_blank_email_curators_skipped(self):
         self.cat_curator.is_active = False
@@ -59,20 +64,11 @@ class CurationRequestedEmailTests(TestCase):
         self.assertEqual(send_curation_requested_emails(self._request(), self.item), 0)
         self.assertEqual(mail.outbox, [])
 
-    def test_send_failure_returns_fewer_and_never_raises(self):
-        real = mail.send_mail
-        calls = {'n': 0}
-
-        def flaky(*args, **kwargs):
-            calls['n'] += 1
-            if calls['n'] == 1:
-                raise RuntimeError('smtp down')
-            return real(*args, **kwargs)
-
-        with patch('pipes.notification.helpers.intake.curation_requested.send_mail', side_effect=flaky):
+    def test_send_failure_returns_zero_and_never_raises(self):
+        with patch('pipes.notification.helpers.intake.curation_requested.send_mail', side_effect=RuntimeError('smtp down')):
             with self.assertLogs('pipes.notification.helpers.sender', level='ERROR'):
                 sent = send_curation_requested_emails(self._request(), self.item)
-        self.assertEqual(sent, 1)
+        self.assertEqual(sent, 0)
 
 
 class CurationRequestedHardeningTests(CurationRequestedEmailTests):
@@ -84,14 +80,14 @@ class CurationRequestedHardeningTests(CurationRequestedEmailTests):
         self.item.group = None
         self.item.save()
         send_curation_requested_emails(self._request(), self.item)
-        self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['catcur@example.com', 'scoped@example.com'])
+        self.assertEqual(sorted(mail.outbox[0].to), ['catcur@example.com', 'scoped@example.com'])
 
     def test_grouped_item_does_not_ask_ungrouped_scope_curators(self):
         from pipes.catalog.models import CatalogUngroupedScope
         scope = CatalogUngroupedScope.objects.create(catalog=self.catalog)
         bind(make_user('scoped'), scope, 'Curator')
         send_curation_requested_emails(self._request(), self.item)
-        self.assertNotIn('scoped@example.com', [m.to[0] for m in mail.outbox])
+        self.assertNotIn('scoped@example.com', mail.outbox[0].to)
 
     def test_rendering_failure_never_raises(self):
         with patch('pipes.notification.helpers.intake.curation_requested.render_to_string', side_effect=RuntimeError('tpl')):

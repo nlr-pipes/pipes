@@ -66,6 +66,7 @@
           {% if can_edit %}
           <li><a class="dropdown-item py-2 px-3" href="{{ edit_url }}"><i class="fa-solid fa-pen me-2 fa-sm"></i>Edit master version</a></li>
           {% if eligible_catalogs %}
+          <li><hr class="dropdown-divider"></li>
           <li><button type="button" class="dropdown-item py-2 px-3" data-bs-toggle="modal" data-bs-target="#submit-to-catalog-modal"><i class="fa-solid fa-upload me-2 fa-sm"></i>Publish to Catalog</button></li>
           {% endif %}
           {% endif %}

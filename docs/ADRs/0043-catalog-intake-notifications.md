@@ -21,7 +21,7 @@ it grows from three emails to seven.
 | # | Event and trigger | Recipients |
 |---|-------------------|------------|
 | 1 | A user submits a master to a catalog (`CatalogMasterSubmitToCatalogView`, after `lifecycle.add_to_catalog`) | the submitter and the item's contacts |
-| 2 | Same trigger: curation requested | the active curators of the catalog and of the item's group (when set), without the submitter |
+| 2 | Same trigger: curation requested | one message to all the active curators of the catalog and of the item's group (when set; an ungrouped item: the ungrouped section), without the submitter |
 | 3 | A catalog admin adds masters (`CatalogItemAddView`) | the contacts of each added item, one digest per recipient, without the acting admin |
 | 4 | Approval for public (`approve_public`, or `curate` that sets or keeps the item public) | the approver and the other curators, as before; plus the item's contacts only when the item newly becomes public |
 
@@ -47,7 +47,7 @@ addresses are used as given.
 
 ### 3. Rules common to the four
 
-- One message per recipient: no recipient sees another's address. No email is blind-copied.
+- One message per recipient, except the curation request (2): it is a single message with every curator in the To line and named in the body, so each curator knows who else was asked and that someone else may take it. No email is blind-copied.
 - Addresses are de-duplicated case-insensitively across roles: a person who is the submitter, a
   curator and an author receives one email per event. The acting user is not a recipient of an email
   about their own action unless it is addressed to them by role (the submitter receives email 1; the

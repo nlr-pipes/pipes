@@ -1,4 +1,4 @@
-{% autoescape off %}Hi{% if curator_name %} {{ curator_name }}{% endif %},
+{% autoescape off %}Hi,
 
 {{ submitter_name }} submitted "{{ item_name }}" to the catalog "{{ catalog.name }}" and it is waiting for curation.
 
@@ -7,6 +7,9 @@ Catalog: {{ catalog.name }}
 Group: {{ group_name|default:"Ungrouped" }}
 Submitted by: {{ submitter_name }}
 
+This request was sent to all curators of this section, so one of you can take it. If someone else has already started curation, nothing more is needed from you:
+{% for c in curators %}- {{ c.name }} <{{ c.email }}>
+{% endfor %}
 Open the item to start curation (a PIPES login is required):
 
 {{ item_url }}
