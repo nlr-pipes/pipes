@@ -271,10 +271,9 @@ Creating an invitation sends nothing; the Send and Resend buttons do. Every Send
 page, the three catalog Collaborators panels, the superuser invitations list) first opens the shared
 `#email-preview-modal` (`notification/preview/_modal.html`, driven by `notification/static/js/email-preview.js`):
 the button's `preview=1` POST goes to the same send URL and the same permission check, and answers with the
-invitation as it would be sent (the invitee box ticked by default; the link is a placeholder because the
+invitation as it would be sent (a heading, a facts panel, and the email with the invitee in a locked, ticked To box; the link is a placeholder because the
 token is only made on send; 204 when the invitation can no longer be sent). Confirm posts the real send.
 `access/helpers/invitations.py:deliver_invitation` marks the invitation sent (new token, 14-day expiry, status
-SENT) and emails the invitee by the rule of ADR 0044 (always in prod; elsewhere only when a superuser ticks the invitee).
-When the invitee box is unticked the invitation still exists and the success notice says "No email was sent"
-and gives the invite link to pass on by hand. The panels show that notice (`notice` in the collaborators panel
+SENT) and emails the invitee in every environment (local, dev, stage and prod), whoever sends it: the address was
+typed on purpose, so the dev and stage rule of ADR 0044 does not apply. The panels show the notice (`notice` in the collaborators panel
 context, `invite_notice` on the group page) or a flash message on the list page.

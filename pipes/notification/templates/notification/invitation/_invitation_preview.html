@@ -1,5 +1,5 @@
 {% load plan_tags %}
-<div class="ip" x-data="{ on: {% if group_ticked %}true{% else %}false{% endif %} }">
+<div class="ip">
   <div class="rp-lead">
     <div class="rp-lead-text">
       <div class="rp-lead-title">{% if resend %}Resend{% else %}Send{% endif %} the invitation to {{ invitation.email }}</div>
@@ -16,15 +16,9 @@
     <div class="ip-fact"><span class="ip-fact-label">Link valid</span><span>{{ valid_days }} days from sending</span></div>
   </div>
 
-  <div class="rp-notice rp-notice-{{ mode }}">
-    <i class="fa-solid {% if mode == 'none' %}fa-ban{% elif mode == 'choose' %}fa-hand-pointer{% else %}fa-circle-check{% endif %}" aria-hidden="true"></i>
-    {% if mode == 'choose' %}
-      Tick the invitee to email them. If you leave it unticked the invitation is still created, and you get the link to pass on yourself.
-    {% elif mode == 'none' %}
-      Notification emails are not sent from this environment. The invitation is still created, and you get the link to pass on yourself.
-    {% else %}
-      The invitee will be emailed.
-    {% endif %}
+  <div class="rp-notice rp-notice-all">
+    <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+    The invitee will be emailed. Invitations are sent in every environment.
   </div>
 
   <div class="rp-col">
@@ -33,9 +27,9 @@
       <dt>To</dt>
       <dd>
         <label class="ip-to">
-          <input class="form-check-input" type="checkbox" name="recipients" value="{% recipient_value group invitation.email %}"{% if form_id %} form="{{ form_id }}"{% endif %}{% if group_ticked %} checked{% endif %}{% if mode != 'choose' %} disabled{% endif %} @change="on = $event.target.checked">
+          <input class="form-check-input" type="checkbox" name="recipients" value="{% recipient_value group invitation.email %}"{% if form_id %} form="{{ form_id }}"{% endif %} checked disabled>
           <span class="rp-chip">{{ invitation.email }}</span>
-          <span class="ip-state" x-text="on ? 'will be emailed' : 'will not be emailed'"></span>
+          <span class="ip-state">will be emailed</span>
         </label>
       </dd>
     </dl>

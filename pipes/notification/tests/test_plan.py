@@ -80,6 +80,22 @@ class NonSuperuserOutsideProdTests(SimpleTestCase):
         self.assertIn('not sent from this environment', html)
 
 
+class UnrestrictedPlanTests(SimpleTestCase):
+    """An unrestricted plan (an invitation) is emailed to everyone in it in every environment."""
+
+    def test_emailed_outside_prod_to_anyone(self):
+        for env in ('local', 'dev', 'stage', 'prod'):
+            with self.subTest(env), override_settings(PIPES_ENVIRONMENT=env):
+                mail.outbox.clear()
+                plan = make_plan(unrestricted=True, to=[RecipientGroup('i', 'Invitee', ['i@x.org'])], cc=[])
+                self.assertEqual(send_plans([plan], set(), USER), ['i@x.org'])
+                self.assertEqual(mail.outbox[0].to, ['i@x.org'])
+
+    @override_settings(PIPES_ENVIRONMENT='dev')
+    def test_an_ordinary_plan_is_still_blocked_outside_prod(self):
+        self.assertEqual(send_plans([make_plan()], set(), USER), [])
+
+
 class SendTests(SimpleTestCase):
     @override_settings(PIPES_ENVIRONMENT='prod')
     def test_sends_html_and_returns_addresses(self):

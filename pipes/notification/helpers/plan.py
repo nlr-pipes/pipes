@@ -42,6 +42,9 @@ class EmailPlan:
     cc: list[RecipientGroup] = field(default_factory=list)
     preview_body: bool = True
     per_recipient: bool = False
+    # Emailed to everyone in the plan in every environment, like prod. For an address the user typed
+    # on purpose (an invitation), not one read from stored, possibly copied, data.
+    unrestricted: bool = False
 
 
 ALL, CHOOSE, NONE = 'all', 'choose', 'none'
@@ -58,6 +61,11 @@ def recipient_mode(user) -> str:
     if getattr(settings, 'PIPES_ENVIRONMENT', 'local') == 'prod':
         return ALL
     return CHOOSE if getattr(user, 'is_superuser', False) and getattr(user, 'is_active', False) else NONE
+
+
+def plan_mode(plan: EmailPlan, user) -> str:
+    """The mode that applies to `plan`: `all` for an unrestricted plan, else `recipient_mode(user)`."""
+    return ALL if plan.unrestricted else recipient_mode(user)
 
 
 def ticked(group: RecipientGroup, mode: str) -> bool:
@@ -83,7 +91,7 @@ def _chosen(groups: Iterable[RecipientGroup], selection: set[str], mode: str) ->
 
 def resolve(plan: EmailPlan, selection: set[str], user) -> tuple[list[str], list[str]]:
     """Final (to, cc): `all` uses everything, `choose` fixed groups plus selected addresses, `none` nobody."""
-    mode = recipient_mode(user)
+    mode = plan_mode(plan, user)
     to = unique_addresses(_chosen(plan.to, selection, mode))
     cc = unique_addresses(_chosen(plan.cc, selection, mode), exclude=to)
     return to, cc
@@ -98,8 +106,8 @@ def _send(message) -> bool:
 def send_plans(plans: Iterable[EmailPlan], selection: set[str], user) -> list[str]:
     """Send every plan for the resolved recipients; return the lower-cased addresses emailed."""
     emailed = []
-    mode = recipient_mode(user)
     for plan in plans:
+        mode = plan_mode(plan, user)
         to, cc = resolve(plan, selection, user)
         if not to:
             # Cc becomes To only when someone chose a Cc recipient; a fixed Cc (the acting admin)

@@ -12,7 +12,8 @@ from pipes.notification.helpers.plan import EmailPlan, RecipientGroup
 
 
 def build_invitation_plan(request, invitation, *, invite_url=None) -> EmailPlan | None:
-    """The invitation email: To the invitee, ticked by default (the user typed the address on purpose).
+    """The invitation email: To the invitee, who is always emailed in every environment (the user typed
+    the address on purpose, so the dev and stage rule for stored addresses does not apply, ADR 0044).
 
     `invite_url` overrides the link; the preview passes a placeholder because the token is only
     made when the invitation is sent. None when the invitation has no usable address."""
@@ -33,5 +34,5 @@ def build_invitation_plan(request, invitation, *, invite_url=None) -> EmailPlan 
     }
     subject = ' '.join(render_to_string('notification/invitation/access-invitation-subject.txt', context).split())
     body = render_to_string('notification/invitation/access-invitation-body.txt', context)
-    return EmailPlan('invitation', subject, body, html=False,
+    return EmailPlan('invitation', subject, body, html=False, unrestricted=True,
                      to=[RecipientGroup('invitee', invitation.email, invitee, default_ticked=True)])

@@ -72,28 +72,23 @@ class InvitationPreviewTest(DeliveryBase):
                 self.assertEqual(self.inv.status, InvitationStatus.PENDING)
                 self.assertEqual(mail.outbox, [])
 
-    @override_settings(PIPES_ENVIRONMENT='dev')
-    def test_preview_layout_facts_notice_and_one_to_box(self):
+    def test_preview_layout_facts_notice_and_one_locked_to_box_in_every_environment(self):
         self.inv.first_name, self.inv.last_name = 'Nia', 'Park'
         self.inv.save()
-        text = self.client.post(self.send_urls()[0][1], {'preview': '1'}).content.decode()
-        flat = ' '.join(text.split())
-        self.assertIn('Send the invitation to new@x.org', flat)
-        self.assertIn('Nia Park', flat)
-        self.assertIn('Team as Contributor', flat)  # where they will join, and in which role
-        self.assertIn('14 days from sending', flat)
-        self.assertIn('Tick the invitee to email them', flat)
-        self.assertIn('you get the link to pass on yourself', flat)
-        self.assertEqual(text.count('name="recipients"'), 1)
-        self.assertEqual(text.count('<pre class="rp-body">'), 1)
-
-    @override_settings(PIPES_ENVIRONMENT='prod')
-    def test_prod_preview_says_the_invitee_will_be_emailed_and_locks_the_box(self):
-        text = self.client.post(self.send_urls()[0][1], {'preview': '1'}).content.decode()
-        box = text.split('name="recipients"', 1)[1].split('>', 1)[0]
-        self.assertIn('checked', box)
-        self.assertIn('disabled', box)
-        self.assertIn('The invitee will be emailed', text)
+        for env in ('local', 'dev', 'stage', 'prod'):
+            with self.subTest(env), override_settings(PIPES_ENVIRONMENT=env):
+                text = self.client.post(self.send_urls()[0][1], {'preview': '1'}).content.decode()
+                flat = ' '.join(text.split())
+                self.assertIn('Send the invitation to new@x.org', flat)
+                self.assertIn('Nia Park', flat)
+                self.assertIn('Team as Contributor', flat)  # where they will join, and in which role
+                self.assertIn('14 days from sending', flat)
+                self.assertIn('The invitee will be emailed', flat)
+                self.assertEqual(text.count('name="recipients"'), 1)
+                box = text.split('name="recipients"', 1)[1].split('>', 1)[0]
+                self.assertIn('checked', box)
+                self.assertIn('disabled', box)  # nothing to choose: the invitee is always emailed
+                self.assertEqual(text.count('<pre class="rp-body">'), 1)
 
     def test_resend_preview_says_the_earlier_link_stops_working(self):
         AccessInvitation.objects.filter(pk=self.inv.pk).update(status=InvitationStatus.SENT)
@@ -126,48 +121,32 @@ class InvitationPreviewTest(DeliveryBase):
 
 
 class InvitationSelectionTest(DeliveryBase):
-    @override_settings(PIPES_ENVIRONMENT='prod')
-    def test_false_mode_always_emails_the_invitee(self):
-        for name, url in self.send_urls():
-            with self.subTest(name):
-                self.reset()
-                self.client.post(url)
-                self.assertEqual([m.to for m in mail.outbox], [['new@x.org']])
-                self.inv.refresh_from_db()
-                self.assertEqual(self.inv.status, InvitationStatus.SENT)
-                self.assertIn(self.inv.token, mail.outbox[0].body)
+    def test_the_invitee_is_emailed_in_every_environment_at_every_entry_point(self):
+        for env in ('local', 'dev', 'stage', 'prod'):
+            for name, url in self.send_urls():
+                with self.subTest(f'{env} {name}'), override_settings(PIPES_ENVIRONMENT=env):
+                    self.reset()
+                    self.client.post(url)  # a locked box posts nothing
+                    self.assertEqual([m.to for m in mail.outbox], [['new@x.org']])
+                    self.inv.refresh_from_db()
+                    self.assertEqual(self.inv.status, InvitationStatus.SENT)
+                    self.assertIn(self.inv.token, mail.outbox[0].body)
 
     @override_settings(PIPES_ENVIRONMENT='dev')
-    def test_true_mode_ticked_invitee_is_emailed(self):
-        for name, url in self.send_urls():
-            with self.subTest(name):
-                self.reset()
-                self.client.post(url, {'recipients': ['new@x.org']})
-                self.assertEqual([m.to for m in mail.outbox], [['new@x.org']])
-
-    @override_settings(PIPES_ENVIRONMENT='dev')
-    def test_true_mode_unticked_creates_the_invitation_and_shows_the_link_without_email(self):
-        for name, url in self.send_urls():
-            with self.subTest(name):
-                self.reset()
-                resp = self.client.post(url, follow=True)
-                self.assertEqual(mail.outbox, [])
-                self.inv.refresh_from_db()
-                self.assertEqual(self.inv.status, InvitationStatus.SENT)
-                self.assertNotEqual(self.inv.token, 'tok-old')
-                text = self.all_text(resp)
-                self.assertIn(f'/account/invite/{self.inv.token}/', text)
-                self.assertIn('No email was sent', text)
-
-    @override_settings(PIPES_ENVIRONMENT='dev')
-    def test_true_mode_any_other_address_is_ignored(self):
+    def test_a_posted_selection_changes_nothing(self):
         self.reset()
         self.client.post(self.send_urls()[0][1], {'recipients': ['evil@x.org']})
-        self.assertEqual(mail.outbox, [])
+        self.assertEqual([m.to for m in mail.outbox], [['new@x.org']])
+
+    @override_settings(PIPES_ENVIRONMENT='dev')
+    def test_the_invitation_has_no_cc_or_bcc(self):
+        self.reset()
+        self.client.post(self.send_urls()[0][1])
+        self.assertEqual((mail.outbox[0].cc, mail.outbox[0].bcc), ([], []))
 
 
 class InvitationNonSuperuserTest(DeliveryBase):
-    """A group Admin who is not a superuser: outside prod no invitation email is sent (ADR 0044)."""
+    """A group Admin who is not a superuser also emails the invitee in every environment (ADR 0044)."""
 
     def setUp(self):
         super().setUp()
@@ -176,20 +155,19 @@ class InvitationNonSuperuserTest(DeliveryBase):
         self.client.force_login(self.admin_user)
         self.url = reverse('access_group_invite_send', args=[self.group.pk, self.inv.pk])
 
-    def test_outside_prod_the_invitation_is_created_and_no_email_is_sent(self):
-        for env in ('local', 'dev', 'stage'):
+    def test_every_environment_emails_the_invitee(self):
+        for env in ('local', 'dev', 'stage', 'prod'):
             with self.subTest(env), override_settings(PIPES_ENVIRONMENT=env):
                 self.reset()
-                resp = self.client.post(self.url, {'recipients': ['new@x.org']}, follow=True)
-                self.assertEqual(mail.outbox, [])
-                self.inv.refresh_from_db()
-                self.assertEqual(self.inv.status, InvitationStatus.SENT)
-                self.assertIn('No email was sent', self.all_text(resp))
+                resp = self.client.post(self.url, follow=True)
+                self.assertEqual([m.to for m in mail.outbox], [['new@x.org']])
+                self.assertNotIn('No email was sent', self.all_text(resp))
 
-    @override_settings(PIPES_ENVIRONMENT='prod')
-    def test_prod_emails_the_invitee(self):
-        self.client.post(self.url)
-        self.assertEqual([m.to for m in mail.outbox], [['new@x.org']])
+    @override_settings(PIPES_ENVIRONMENT='dev')
+    def test_the_preview_for_a_non_superuser_outside_prod_says_the_invitee_will_be_emailed(self):
+        text = self.client.post(self.url, {'preview': '1'}).content.decode()
+        self.assertIn('The invitee will be emailed', text)
+        self.assertNotIn('not sent from this environment', text)
 
 
 class InvitationPageWiringTest(DeliveryBase):

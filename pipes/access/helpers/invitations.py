@@ -124,7 +124,7 @@ def preview_invitation(request, invitation):
     from django.template.loader import render_to_string
 
     from pipes.notification.helpers.invitation.access_invitation import build_invitation_plan
-    from pipes.notification.helpers.plan import recipient_mode, safe_build, ticked
+    from pipes.notification.helpers.plan import safe_build
 
     if effective_status(invitation) not in (InvitationStatus.PENDING, InvitationStatus.SENT, InvitationStatus.EXPIRED):
         return None
@@ -132,22 +132,17 @@ def preview_invitation(request, invitation):
                       invite_url='(the invitation link is created when you send)')
     if plan is None:
         return None
-    mode = recipient_mode(request.user)
     return render_to_string('notification/invitation/_invitation_preview.html', {
-        'invitation': invitation, 'plan': plan, 'group': plan.to[0], 'mode': mode,
-        'group_ticked': ticked(plan.to[0], mode), 'resend': effective_status(invitation) != InvitationStatus.PENDING,
+        'invitation': invitation, 'plan': plan, 'group': plan.to[0], 'resend': effective_status(invitation) != InvitationStatus.PENDING,
         'valid_days': INVITATION_VALID_DAYS, 'environment': settings.PIPES_ENVIRONMENT,
         'form_id': request.POST.get('_ep_form', '')}, request=request)
 
 
 def deliver_invitation(request, invitation):
-    """Mark `invitation` sent and email the invitee when the mode and the ticked boxes allow it.
+    """Mark `invitation` sent and email the invitee, in every environment (ADR 0044).
 
-    Returns `(error, notice)`: `error` is a string when the invitation could not be sent (or its
-    email failed); `notice` is a success sentence for a sent invitation, naming who was emailed, or,
-    when nobody was, giving the invite link to pass on by hand (ADR 0044)."""
-    from django.urls import reverse
-
+    Returns `(error, notice)`: `error` is a string when the invitation could not be sent or its
+    email failed; `notice` is a success sentence naming who was emailed."""
     from pipes.notification.helpers.invitation.access_invitation import build_invitation_plan
     from pipes.notification.helpers.plan import parse_selection, safe_build, send_plans
 
@@ -158,17 +153,7 @@ def deliver_invitation(request, invitation):
     emailed = send_plans([plan] if plan else [], parse_selection(request.POST), request.user)
     if emailed:
         return None, f'Invitation emailed to {", ".join(emailed)}.'
-    link = request.build_absolute_uri(reverse('account_invite_landing', kwargs={'token': invitation.token}))
-    if plan is not None and _chosen_nobody(plan, request):
-        return None, f'Invitation created for {invitation.email}. No email was sent. Invite link: {link}'
     return 'Invitation created, but the email failed to send — try resending', None
-
-
-def _chosen_nobody(plan, request):
-    """True when the plan had a recipient but the mode and the ticks left nobody (not a send failure)."""
-    from pipes.notification.helpers.plan import parse_selection, resolve
-    to, cc = resolve(plan, parse_selection(request.POST), request.user)
-    return not (to or cc)
 
 
 def invitation_preview_response(request, invitation):
