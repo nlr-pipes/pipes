@@ -151,19 +151,27 @@ class PublicApprovalPreviewAndSelectionTest(PublicApprovalActionTest):
         item.save()
         self.assertEqual(self.act('approve_public', preview='1', **self.AGREE).status_code, 204)
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=False)
+    @override_settings(PIPES_ENVIRONMENT='prod')
     def test_false_mode_sends_to_everyone_whatever_is_posted(self):
         self.act('approve_public', recipients=['wide_pub@example.com'], **self.AGREE)
         self.assertEqual(sorted(mail.outbox[0].to), ['curator_pub@example.com', 'wide_pub@example.com'])
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
+    def test_non_superuser_outside_prod_approves_and_sends_nothing_even_if_ticked(self):
+        self.act('approve_public', recipients=['curator_pub@example.com'], **self.AGREE)
+        self.assertTrue(self.fresh().approved_public)
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_true_mode_nothing_ticked_approves_and_sends_nothing(self):
         self.act('approve_public', **self.AGREE)
         self.assertTrue(self.fresh().approved_public)
         self.assertEqual(mail.outbox, [])
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_true_mode_only_ticked_and_in_plan_addresses_are_emailed(self):
+        self.curator.is_superuser = True
+        self.curator.save()
         self.act('approve_public', recipients=['curator_pub@example.com', 'evil@example.com'], **self.AGREE)
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(mail.outbox[0].to, ['curator_pub@example.com'])
@@ -220,8 +228,10 @@ class CuratePreviewTest(PublicApprovalActionTest):
         self.client.force_login(make_user('nobody_cur'))
         self.assertEqual(self.curate(self.item2, preview='1').status_code, 403)
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_true_mode_curating_a_public_item_sends_only_ticked(self):
+        self.curator.is_superuser = True
+        self.curator.save()
         item = CatalogItem.objects.get(pk=self.item2.pk)
         item.approved_public = True
         item.save()

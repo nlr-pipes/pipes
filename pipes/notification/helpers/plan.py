@@ -1,8 +1,8 @@
 """Email plans: what an email is, who may receive it, and the one send path (ADR 0044).
 
 A `build_*` function returns `EmailPlan`s; the preview renders them and `send_plans`
-sends them, so the two cannot disagree. The server applies
-`settings.PIPES_NOTIFICATION_CONTROLLED` itself, whatever the page posted.
+sends them, so the two cannot disagree. The server decides who is emailed from
+`settings.PIPES_ENVIRONMENT` and the acting user (`recipient_mode`), whatever the page posted.
 """
 import logging
 from collections.abc import Iterable
@@ -39,32 +39,48 @@ class EmailPlan:
     per_recipient: bool = False
 
 
-def controlled() -> bool:
-    return bool(getattr(settings, 'PIPES_NOTIFICATION_CONTROLLED', True))
+ALL, CHOOSE, NONE = 'all', 'choose', 'none'
 
 
-def ticked(group: RecipientGroup) -> bool:
-    return group.fixed or not controlled() or group.default_ticked
+def recipient_mode(user) -> str:
+    """Who may be emailed for an action by `user` (ADR 0044).
+
+    `all`: prod, everyone in the plan is emailed. `choose`: any other environment and a
+    superuser, only the addresses they tick are emailed. `none`: any other environment and
+    anyone else, no notification email is sent at all (even with real delivery set up).
+    An unknown environment name counts as not prod.
+    """
+    if getattr(settings, 'PIPES_ENVIRONMENT', 'local') == 'prod':
+        return ALL
+    return CHOOSE if getattr(user, 'is_superuser', False) and getattr(user, 'is_active', False) else NONE
+
+
+def ticked(group: RecipientGroup, mode: str) -> bool:
+    if mode == NONE:
+        return False
+    return group.fixed or mode == ALL or group.default_ticked
 
 
 def parse_selection(post) -> set[str]:
     return {value.strip().lower() for value in post.getlist('recipients') if value and value.strip()}
 
 
-def _chosen(groups: Iterable[RecipientGroup], selection: set[str]) -> list[str]:
+def _chosen(groups: Iterable[RecipientGroup], selection: set[str], mode: str) -> list[str]:
     chosen = []
-    everyone = not controlled()
+    if mode == NONE:
+        return chosen
     for group in groups:
         for address in group.addresses:
-            if group.fixed or everyone or address.strip().lower() in selection:
+            if group.fixed or mode == ALL or address.strip().lower() in selection:
                 chosen.append(address)
     return chosen
 
 
-def resolve(plan: EmailPlan, selection: set[str]) -> tuple[list[str], list[str]]:
-    """Final (to, cc): false mode uses everything, true mode fixed groups plus selected addresses."""
-    to = unique_addresses(_chosen(plan.to, selection))
-    cc = unique_addresses(_chosen(plan.cc, selection), exclude=to)
+def resolve(plan: EmailPlan, selection: set[str], user) -> tuple[list[str], list[str]]:
+    """Final (to, cc): `all` uses everything, `choose` fixed groups plus selected addresses, `none` nobody."""
+    mode = recipient_mode(user)
+    to = unique_addresses(_chosen(plan.to, selection, mode))
+    cc = unique_addresses(_chosen(plan.cc, selection, mode), exclude=to)
     return to, cc
 
 
@@ -74,15 +90,16 @@ def _send(message) -> bool:
     return True
 
 
-def send_plans(plans: Iterable[EmailPlan], selection: set[str]) -> list[str]:
+def send_plans(plans: Iterable[EmailPlan], selection: set[str], user) -> list[str]:
     """Send every plan for the resolved recipients; return the lower-cased addresses emailed."""
     emailed = []
+    mode = recipient_mode(user)
     for plan in plans:
-        to, cc = resolve(plan, selection)
+        to, cc = resolve(plan, selection, user)
         if not to:
             # Cc becomes To only when someone chose a Cc recipient; a fixed Cc (the acting admin)
             # alone never makes a message.
-            chosen_cc = unique_addresses(_chosen([g for g in plan.cc if not g.fixed], selection))
+            chosen_cc = unique_addresses(_chosen([g for g in plan.cc if not g.fixed], selection, mode))
             if not chosen_cc:
                 continue
             to, cc = cc, []

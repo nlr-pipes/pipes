@@ -62,7 +62,7 @@ class CatalogGroupNotifyCuratorsViewTest(NotifyViewsBase):
         self.assertIn('data-ep-empty', resp.content.decode())
         self.assertIn('Nothing in', resp.content.decode())
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_true_mode_nothing_ticked_sends_nothing(self):
         self.client.force_login(self.admin)
         resp = self.client.post(
@@ -70,8 +70,10 @@ class CatalogGroupNotifyCuratorsViewTest(NotifyViewsBase):
         self.assertEqual(mail.outbox, [])
         self.assertTrue(any('No email was sent' in str(m) for m in resp.context['messages']))
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_true_mode_ticked_curator_and_stranger(self):
+        self.admin.is_superuser = True
+        self.admin.save()
         self.client.force_login(self.admin)
         self.client.post(
             reverse('catalog_group_notify_curators_send', args=[self.catalog.pk, self.group.pk]),
@@ -120,8 +122,10 @@ class CatalogUngroupedNotifyCuratorsViewTest(NotifyViewsBase):
         self.assertIn('ucur@example.com', resp.content.decode())
         self.assertIn('i2', resp.content.decode())
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_true_mode_ticked_curator_gets_the_reminder(self):
+        self.admin.is_superuser = True
+        self.admin.save()
         self.client.force_login(self.admin)
         self.client.post(reverse('catalog_ungrouped_notify_curators_send', args=[self.catalog.pk]),
                          {'recipients': ['ucur@example.com']})

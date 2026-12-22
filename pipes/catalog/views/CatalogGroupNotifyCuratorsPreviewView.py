@@ -10,7 +10,7 @@ from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import CatalogGroup
 from pipes.notification.helpers.curation.recipients import resolve_curator_notifications, section_qualifying_count
 from pipes.notification.helpers.curation.reminder import build_reminder_plans
-from pipes.notification.helpers.plan import controlled, safe_build
+from pipes.notification.helpers.plan import recipient_mode, safe_build
 
 
 class CatalogGroupNotifyCuratorsPreviewView(LoginRequiredMixin, View):
@@ -33,7 +33,7 @@ def reminder_preview(request, catalog, scope, section_name):
     plans = safe_build(build_reminder_plans, request, catalog, notifications) or []
     if plans:
         return HttpResponse(render_to_string('notification/preview/_preview.html', {
-            'plans': plans, 'environment': settings.PIPES_ENVIRONMENT, 'controlled': controlled(),
+            'plans': plans, 'environment': settings.PIPES_ENVIRONMENT, 'mode': recipient_mode(request.user),
             'switcher': True, 'form_id': 'notify-curators-form'}, request=request))
     waiting = section_qualifying_count(catalog, scope) if scope is not None else 0
     if waiting:

@@ -21,7 +21,7 @@ def send_public_approval_email(request, item, *, notify_contacts=False):
     """Build and send in false mode (everyone); True only when a message went out."""
     before = len(mail.outbox)
     plan = safe_build(build_public_approval_plan, request, item, notify_contacts=notify_contacts)
-    send_plans([plan] if plan else [], set())
+    send_plans([plan] if plan else [], set(), None)
     return len(mail.outbox) > before
 
 

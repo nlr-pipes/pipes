@@ -213,7 +213,7 @@
            verified: false,
            picked: [],
            groupId: '',
-           notificationControlled: {{ notification_controlled|yesno:'true,false' }},
+           chooseRecipients: {{ choose_recipients|yesno:'true,false' }},
            get curatorList() {
              if (!this.cat || !this.cat.curators) { return []; }
              const seen = {}; const out = [];
@@ -321,16 +321,16 @@
             <button type="button" class="superuser-zone-toggle" @click="open = !open"
                     :aria-expanded="open ? 'true' : 'false'" aria-expanded="false" aria-controls="publish-curators-body">
               <i class="fa-solid fa-envelope-circle-check" aria-hidden="true"></i>
-              <span>{% if notification_controlled %}Choose who is emailed when this item is submitted{% else %}Everyone below is emailed when this item is submitted{% endif %}</span>
+              <span>{% if choose_recipients %}Choose who is emailed when this item is submitted{% else %}Everyone below is emailed when this item is submitted{% endif %}</span>
               <i class="fa-solid fa-chevron-down fa-sm ms-auto nc-chevron" :class="{ 'is-open': open }" aria-hidden="true"></i>
             </button>
             <div class="superuser-zone-body" id="publish-curators-body" x-show="open" style="display:none;">
               <div class="nc-intro">
                 <p class="mb-1"><strong>What this is for.</strong> Submitting sends two emails. As a superuser you can decide who receives them, for example to test a release without notifying real contacts or curators.</p>
-                {% if notification_controlled %}
-                <p class="mb-0"><strong>How to use it.</strong> This environment controls notifications, so nothing is ticked by default. Tick the people who should receive each email; an unticked person gets nothing. If you tick no one, no email is sent.</p>
+                {% if choose_recipients %}
+                <p class="mb-0"><strong>How to use it.</strong> Nothing is ticked by default in this environment. Tick the people who should receive each email; an unticked person gets nothing. If you tick no one, no email is sent.</p>
                 {% else %}
-                <p class="mb-0"><strong>How it works here.</strong> This environment does not control notifications, so everyone listed is emailed and the boxes are locked.</p>
+                <p class="mb-0"><strong>How it works here.</strong> All notifications are enabled in production, so everyone listed is emailed and the boxes cannot be changed.</p>
                 {% endif %}
               </div>
 
@@ -347,7 +347,7 @@
                   <div class="nc-row-body">
                     {% for address in confirmation_recipients.submitter %}
                     <div class="form-check">
-                      <input class="form-check-input" type="checkbox" name="recipients" value="{{ address }}" id="pc-sub-{{ forloop.counter }}"{% if not notification_controlled %} checked disabled{% endif %}>
+                      <input class="form-check-input" type="checkbox" name="recipients" value="{{ address }}" id="pc-sub-{{ forloop.counter }}"{% if not choose_recipients %} checked disabled{% endif %}>
                       <label class="form-check-label" for="pc-sub-{{ forloop.counter }}">{{ address }} <span class="nc-tag">Submitter (you)</span></label>
                     </div>
                     {% empty %}<div class="nc-empty">You have no email address.</div>{% endfor %}
@@ -358,7 +358,7 @@
                   <div class="nc-row-body">
                     {% for address in confirmation_recipients.contacts %}
                     <div class="form-check">
-                      <input class="form-check-input" type="checkbox" name="recipients" value="{{ address }}" id="pc-con-{{ forloop.counter }}"{% if not notification_controlled %} checked disabled{% endif %}>
+                      <input class="form-check-input" type="checkbox" name="recipients" value="{{ address }}" id="pc-con-{{ forloop.counter }}"{% if not choose_recipients %} checked disabled{% endif %}>
                       <label class="form-check-label" for="pc-con-{{ forloop.counter }}">{{ address }} <span class="nc-tag">Item contact</span></label>
                     </div>
                     {% empty %}<div class="nc-empty">The item has no contacts.</div>{% endfor %}
@@ -382,7 +382,7 @@
                       <div class="form-check">
                         <input class="form-check-input" type="checkbox" name="recipients" :value="c.email"
                                :id="'pc-' + c.email" x-model="picked"
-                               {% if not notification_controlled %}checked disabled{% endif %}>
+                               {% if not choose_recipients %}checked disabled{% endif %}>
                         <label class="form-check-label" :for="'pc-' + c.email"><span x-text="c.email"></span> <span class="nc-tag" x-text="c.name"></span></label>
                       </div>
                     </template>

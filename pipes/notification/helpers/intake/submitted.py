@@ -13,11 +13,10 @@ def submitter_display_name(user) -> str:
     return user.get_full_name() or user.email or user.get_username()
 
 
-def build_submitted_plan(request, item, submitter_fixed=True) -> EmailPlan | None:
+def build_submitted_plan(request, item) -> EmailPlan | None:
     """The submission confirmation: To the submitter, Cc the item's contacts.
 
-    The submitter is always emailed (fixed) unless `submitter_fixed` is False, which a
-    superuser's notification controls use so the submitter can be unticked too (ADR 0044).
+    The submitter is an ordinary box: who is emailed follows `recipient_mode` (ADR 0044).
 
     When the submitter has no email address the contacts are the To line instead.
     `item` may be unsaved (preview). Returns None when nobody could receive it.
@@ -26,7 +25,7 @@ def build_submitted_plan(request, item, submitter_fixed=True) -> EmailPlan | Non
     contacts = unique_addresses(item_contacts(item.pending_metadata), exclude=submitter)
     contacts_group = RecipientGroup('contacts', 'Item contacts', contacts)
     if submitter:
-        to = [RecipientGroup('submitter', 'You', submitter, fixed=submitter_fixed)]
+        to = [RecipientGroup('submitter', 'You', submitter)]
         cc = [contacts_group] if contacts else []
     else:
         to, cc = ([contacts_group], []) if contacts else ([], [])

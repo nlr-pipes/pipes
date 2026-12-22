@@ -76,7 +76,7 @@ preview view (`CatalogGroupNotifyCuratorsPreviewView`/`CatalogUngroupedNotifyCur
 `catalog_group_notify_curators_preview` / `catalog_ungrouped_notify_curators_preview`), which
 returns the shared email preview fragment (ADR 0044) without sending anything: the reminder
 exactly as each curator would get it (subject and the full body, with the section's waiting items),
-a box per curator (unticked in controlled mode, ticked and disabled in prod) and a "Preview as"
+a box per curator (unticked for a superuser outside prod, ticked and disabled in prod; no email for anyone else outside prod) and a "Preview as"
 dropdown that switches between the curators' emails. When no curator can be emailed the fragment is
 one sentence marked `data-ep-empty` and Send is disabled: "N item(s) in '<name>' need curation, but
 no member of this section's access groups has the Curator role, so there is no one to email"
@@ -87,7 +87,7 @@ posts the modal's form with the ticked `recipients` to the matching send view
 `POST /catalogs/<pk>/ungrouped/notify-curators/send/`,
 `catalog_group_notify_curators_send` / `catalog_ungrouped_notify_curators_send`), which
 rebuilds the plans, sends the ticked ones through `plan.py:send_plans` (every curator in prod,
-where `PIPES_NOTIFICATION_CONTROLLED=false`) and redirects back to the Manage page with a
+where `PIPES_ENVIRONMENT=prod`) and redirects back to the Manage page with a
 `messages`-framework banner naming the section and who was emailed ("No email was sent" when
 nobody was ticked, "no curators ... had pending items" when there is nothing to send, never a
 success banner claiming "0 curators" were emailed).

@@ -121,7 +121,7 @@ def preview_invitation(request, invitation):
     from django.template.loader import render_to_string
 
     from pipes.notification.helpers.invitation.access_invitation import build_invitation_plan
-    from pipes.notification.helpers.plan import controlled, safe_build
+    from pipes.notification.helpers.plan import recipient_mode, safe_build
 
     if effective_status(invitation) not in (InvitationStatus.PENDING, InvitationStatus.SENT, InvitationStatus.EXPIRED):
         return None
@@ -130,7 +130,7 @@ def preview_invitation(request, invitation):
     if plan is None:
         return None
     return render_to_string('notification/preview/_preview.html', {
-        'plans': [plan], 'environment': settings.PIPES_ENVIRONMENT, 'controlled': controlled(),
+        'plans': [plan], 'environment': settings.PIPES_ENVIRONMENT, 'mode': recipient_mode(request.user),
         'form_id': request.POST.get('_ep_form', '')}, request=request)
 
 
@@ -149,7 +149,7 @@ def deliver_invitation(request, invitation):
     if error:
         return error, None
     plan = safe_build(build_invitation_plan, request, invitation)
-    emailed = send_plans([plan] if plan else [], parse_selection(request.POST))
+    emailed = send_plans([plan] if plan else [], parse_selection(request.POST), request.user)
     if emailed:
         return None, f'Invitation emailed to {", ".join(emailed)}.'
     link = request.build_absolute_uri(reverse('account_invite_landing', kwargs={'token': invitation.token}))
@@ -161,7 +161,7 @@ def deliver_invitation(request, invitation):
 def _chosen_nobody(plan, request):
     """True when the plan had a recipient but the mode and the ticks left nobody (not a send failure)."""
     from pipes.notification.helpers.plan import parse_selection, resolve
-    to, cc = resolve(plan, parse_selection(request.POST))
+    to, cc = resolve(plan, parse_selection(request.POST), request.user)
     return not (to or cc)
 
 

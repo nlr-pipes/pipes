@@ -4,8 +4,10 @@
     <h6 class="fw-semibold mb-0"><i class="fa-solid fa-envelope-open-text me-2"></i>Review the email{% if plans|length > 1 %}s{% endif %}</h6>
     <span class="badge text-bg-secondary text-uppercase">{{ environment }}</span>
   </div>
-  {% if controlled %}
+  {% if mode == 'choose' %}
     <p class="small text-muted">Tick who should receive the email. Anyone left unticked is not emailed.</p>
+  {% elif mode == 'none' %}
+    <p class="small text-muted">Notification emails are not sent from this environment, so nobody below will be emailed.</p>
   {% else %}
     <p class="small text-muted">The recipients below are fixed and will all be emailed.</p>
   {% endif %}

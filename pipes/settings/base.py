@@ -346,15 +346,9 @@ AWS_SES_REGION_ENDPOINT = f"email.{AWS_SES_REGION_NAME}.amazonaws.com"
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL")
 
 
-def _env_bool_default_true(name):
-    """True unless the variable is a recognised "false" (false/0/no/off): a forgotten or
-    unreadable value never forces emails on (ADR 0044)."""
-    return os.environ.get(name, "true").strip().lower() not in ("false", "0", "no", "off")
-
-
-# Deployment name (local/dev/stage/prod) and whether recipients are user-controlled (ADR 0044).
+# Deployment name (local/dev/stage/prod). Only `prod` emails everyone in a notification; in any
+# other environment a superuser chooses the recipients and nobody else sends one (ADR 0044).
 PIPES_ENVIRONMENT = os.environ.get("PIPES_ENVIRONMENT", "local")
-PIPES_NOTIFICATION_CONTROLLED = _env_bool_default_true("PIPES_NOTIFICATION_CONTROLLED")
 
 # Django Channels — in-memory layer for dev; swap for Redis in production
 CHANNEL_LAYERS = {

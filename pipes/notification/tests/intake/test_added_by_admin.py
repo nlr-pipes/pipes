@@ -27,7 +27,7 @@ class AddedByAdminEmailTests(TestCase):
         request.user = self.admin
         before = len(mail.outbox)
         plans = safe_build(build_added_by_admin_plans, request, self.catalog, items) or []
-        send_plans(plans, set())
+        send_plans(plans, set(), None)
         return len(mail.outbox) - before
 
     def test_one_digest_per_contact_listing_their_items(self):

@@ -14,7 +14,7 @@ def send_curation_requested_emails(request, item):
     """Build and send in false mode (everyone), returning how many messages went out."""
     before = len(mail.outbox)
     plan = safe_build(build_curation_requested_plan, request, item)
-    send_plans([plan] if plan else [], set())
+    send_plans([plan] if plan else [], set(), None)
     return len(mail.outbox) - before
 
 

@@ -78,8 +78,8 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
         resp = self.client.post(self.url, {'catalog_id': self.catalog.pk, 'preview': '1'})
         self.assertEqual(resp.status_code, 302)  # it submits like any other post
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=False)
-    def test_false_mode_ignores_selection_and_emails_everyone(self):
+    @override_settings(PIPES_ENVIRONMENT='prod')
+    def test_prod_ignores_selection_and_emails_everyone(self):
         self.client.post(self.url, {'catalog_id': self.catalog.pk})
         by_to = {tuple(m.to) for m in mail.outbox}
         self.assertEqual(len(mail.outbox), 2)
@@ -88,16 +88,19 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
                                 else mail.outbox[0].to),
                          ['submit_curator@example.com', 'submit_other@example.com'])
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
-    def test_true_mode_nothing_ticked_sends_only_the_submitter_confirmation(self):
-        resp = self.client.post(self.url, {'catalog_id': self.catalog.pk})
-        self.assertEqual(resp.status_code, 302)
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ['submit_owner@example.com'])
-        self.assertEqual(mail.outbox[0].cc, [])
-        self.assertTrue(CatalogItem.objects.filter(entity=self.master).exists())
+    def test_non_superuser_outside_prod_sends_no_email_but_still_submits(self):
+        for env in ('local', 'dev', 'stage'):
+            with self.subTest(env), override_settings(PIPES_ENVIRONMENT=env):
+                CatalogItem.objects.filter(entity=self.master).delete()
+                mail.outbox.clear()
+                resp = self.client.post(self.url, {
+                    'catalog_id': self.catalog.pk,
+                    'recipients': ['submit_owner@example.com', 'a@example.com', 'submit_curator@example.com']})
+                self.assertEqual(resp.status_code, 302)
+                self.assertEqual(mail.outbox, [])
+                self.assertTrue(CatalogItem.objects.filter(entity=self.master).exists())
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_true_mode_ticked_contact_and_one_curator(self):
         self.owner.is_superuser = True
         self.owner.save()
@@ -108,7 +111,7 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
         self.assertEqual(by_to[('submit_curator@example.com',)].to, ['submit_curator@example.com'])
         self.assertEqual(len(mail.outbox), 2)
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_true_mode_address_not_in_plan_is_never_emailed(self):
         self.owner.is_superuser = True
         self.owner.save()
@@ -116,38 +119,34 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
         sent_to = [a for m in mail.outbox for a in m.to + m.cc]
         self.assertNotIn('evil@example.com', sent_to)
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_success_message_lists_who_was_emailed(self):
-        resp = self.client.post(self.url, {'catalog_id': self.catalog.pk}, follow=True)
+        self.owner.is_superuser = True
+        self.owner.save()
+        resp = self.client.post(self.url, {'catalog_id': self.catalog.pk,
+                                           'recipients': ['submit_owner@example.com']}, follow=True)
         text = ' '.join(str(m) for m in resp.context['messages'])
         self.assertIn('Emailed: submit_owner@example.com', text)
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
-    def test_true_mode_with_no_submitter_email_and_nothing_ticked_says_no_email(self):
-        self.owner.email = ''
-        self.owner.save()
+    @override_settings(PIPES_ENVIRONMENT='dev')
+    def test_non_superuser_success_message_says_no_email_was_sent(self):
         resp = self.client.post(self.url, {'catalog_id': self.catalog.pk}, follow=True)
         self.assertEqual(mail.outbox, [])
         self.assertIn('No email was sent', ' '.join(str(m) for m in resp.context['messages']))
-
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
-    def test_non_superuser_posted_curator_is_ignored(self):
-        self.client.post(self.url, {'catalog_id': self.catalog.pk,
-                                    'recipients': ['submit_curator@example.com', 'a@example.com']})
-        sent_to = [a for m in mail.outbox for a in m.to + m.cc]
-        self.assertEqual(sent_to, ['submit_owner@example.com'])
 
     def _modal(self):
         html = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk})).content.decode()
         return html[html.index('id="submit-to-catalog-modal"'):]
 
-    def test_modal_hides_curator_section_from_a_non_superuser(self):
-        modal = self._modal()
-        self.assertNotIn('Notification controls', modal)
-        self.assertNotIn('submit_curator@example.com', self.client.get(
-            reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk})).content.decode())
+    def test_modal_hides_curator_section_from_a_non_superuser_in_every_environment(self):
+        for env in ('local', 'dev', 'stage', 'prod'):
+            with self.subTest(env), override_settings(PIPES_ENVIRONMENT=env):
+                modal = self._modal()
+                self.assertNotIn('Notification controls', modal)
+                self.assertNotIn('submit_curator@example.com', self.client.get(
+                    reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk})).content.decode())
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_modal_shows_curator_section_to_a_superuser(self):
         self.owner.is_superuser = True
         self.owner.save()
@@ -158,20 +157,14 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
         self.assertIn('submit_curator@example.com', page)  # in the json_script the modal reads
         self.assertNotIn('checked disabled', modal)
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=False)
-    def test_modal_curators_are_ticked_and_disabled_when_not_controlled(self):
-        self.owner.is_superuser = True
-        self.owner.save()
-        self.assertIn('checked disabled', self._modal())
-
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_superuser_nothing_ticked_sends_no_confirmation(self):
         self.owner.is_superuser = True
         self.owner.save()
         self.client.post(self.url, {'catalog_id': self.catalog.pk})
         self.assertEqual(mail.outbox, [])
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_modal_lists_confirmation_and_curation_checkboxes_unticked(self):
         self.owner.is_superuser = True
         self.owner.save()
@@ -182,10 +175,23 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
         self.assertIn('Asks the curators of the chosen catalog and group to review the item.', modal)
         self.assertNotIn('checked disabled', modal)
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=False)
-    def test_modal_all_ticked_and_disabled_when_not_controlled(self):
+    @override_settings(PIPES_ENVIRONMENT='prod')
+    def test_prod_modal_shows_the_section_with_every_box_ticked_and_locked(self):
         self.owner.is_superuser = True
         self.owner.save()
         modal = self._modal()
         self.assertEqual(modal.count('value="submit_owner@example.com" id="pc-sub-1" checked disabled'), 1)
         self.assertEqual(modal.count('value="a@example.com" id="pc-con-1" checked disabled'), 1)
+        self.assertIn('All notifications are enabled in production', modal)
+        # the curator boxes are ticked and locked too
+        self.assertIn(':value="c.email"', modal)
+        self.assertIn('checked disabled>', modal.split('x-for="c in curatorList"', 1)[1])
+
+    @override_settings(PIPES_ENVIRONMENT='prod')
+    def test_prod_superuser_cannot_withhold_anyone(self):
+        self.owner.is_superuser = True
+        self.owner.save()
+        self.client.post(self.url, {'catalog_id': self.catalog.pk})  # nothing posted: disabled boxes post nothing
+        sent_to = sorted(a for m in mail.outbox for a in m.to + m.cc)
+        self.assertEqual(sent_to, ['a@example.com', 'submit_curator@example.com',
+                                   'submit_other@example.com', 'submit_owner@example.com'])

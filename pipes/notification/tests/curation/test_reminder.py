@@ -18,7 +18,7 @@ def send_notification_email(request, catalog, notification):
     """Build and send one curator's reminder in false mode; True when it went out."""
     before = len(mail.outbox)
     plans = safe_build(build_reminder_plans, request, catalog, [notification]) or []
-    send_plans(plans, set())
+    send_plans(plans, set(), None)
     return len(mail.outbox) > before
 
 

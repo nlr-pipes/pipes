@@ -274,7 +274,7 @@ the button's `preview=1` POST goes to the same send URL and the same permission 
 invitation as it would be sent (the invitee box ticked by default; the link is a placeholder because the
 token is only made on send; 204 when the invitation can no longer be sent). Confirm posts the real send.
 `access/helpers/invitations.py:deliver_invitation` marks the invitation sent (new token, 14-day expiry, status
-SENT) and emails the invitee when `PIPES_NOTIFICATION_CONTROLLED` and the ticked boxes allow it (always in prod).
+SENT) and emails the invitee by the rule of ADR 0044 (always in prod; elsewhere only when a superuser ticks the invitee).
 When the invitee box is unticked the invitation still exists and the success notice says "No email was sent"
 and gives the invite link to pass on by hand. The panels show that notice (`notice` in the collaborators panel
 context, `invite_notice` on the group page) or a flash message on the list page.

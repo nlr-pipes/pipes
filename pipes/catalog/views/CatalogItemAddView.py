@@ -16,7 +16,7 @@ from pipes.catalog.models import Catalog
 from pipes.domain.models import Entity
 from pipes.catalog.models import CatalogItem
 from pipes.notification.helpers.intake.added_by_admin import build_added_by_admin_plans
-from pipes.notification.helpers.plan import controlled, parse_selection, safe_build, send_plans
+from pipes.notification.helpers.plan import parse_selection, recipient_mode, safe_build, send_plans
 
 CATALOG_KINDS = ('catalog_model', 'catalog_dataset')
 
@@ -76,7 +76,7 @@ class CatalogItemAddView(LoginRequiredMixin, View):
         else:
             # After commit, never blocks the add: a builder or send failure is logged (ADR 0043, 0044).
             plans = safe_build(build_added_by_admin_plans, request, catalog, added) or []
-            emailed = send_plans(plans, parse_selection(request.POST))
+            emailed = send_plans(plans, parse_selection(request.POST), request.user)
             count = len(ids)
             messages.success(
                 request, f'Added {count} item{"s" if count != 1 else ""} to {catalog.name}.'
@@ -98,5 +98,5 @@ class CatalogItemAddView(LoginRequiredMixin, View):
         else:
             html = render_to_string('notification/preview/_preview.html', {
                 'plans': plans, 'environment': settings.PIPES_ENVIRONMENT,
-                'controlled': controlled(), 'switcher': True}, request=request)
+                'mode': recipient_mode(request.user), 'switcher': True}, request=request)
         return HttpResponse(html)

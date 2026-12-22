@@ -19,7 +19,7 @@ from pipes.catalog.helpers.metadata_submission import (
     MetadataFormError, apply_and_validate_metadata,
 )
 from pipes.notification.helpers.approval.public_approval import build_public_approval_plan
-from pipes.notification.helpers.plan import controlled, parse_selection, safe_build, send_plans
+from pipes.notification.helpers.plan import parse_selection, recipient_mode, safe_build, send_plans
 from pipes.catalog.helpers.visibility import user_can_curate_item
 from pipes.catalog.models import CatalogItem, CatalogItemStatus
 from pipes.catalog.views.CatalogItemDetailView import build_item_context
@@ -105,7 +105,7 @@ class CatalogItemActionView(LoginRequiredMixin, View):
             plan = safe_build(
                 build_public_approval_plan, request, result,
                 notify_contacts=result.approved_public and not was_public)
-            emailed = send_plans([plan] if plan else [], parse_selection(request.POST))
+            emailed = send_plans([plan] if plan else [], parse_selection(request.POST), request.user)
             emailed_note = f' Emailed: {", ".join(emailed)}.' if emailed else ' No email was sent.'
         messages.success(request, SUCCESS_MESSAGES[action] + emailed_note)
         if logo is not None and logo.error:
@@ -148,7 +148,7 @@ class CatalogItemActionView(LoginRequiredMixin, View):
             return HttpResponse(status=204)
         form_id = 'curation-live-form' if action == 'approve_public' else 'curation-form'
         return HttpResponse(render_to_string('notification/preview/_preview.html', {
-            'plans': [plan], 'environment': settings.PIPES_ENVIRONMENT, 'controlled': controlled(),
+            'plans': [plan], 'environment': settings.PIPES_ENVIRONMENT, 'mode': recipient_mode(request.user),
             'form_id': form_id}, request=request))
 
     def _prefetch_logo(self, request, item, action):

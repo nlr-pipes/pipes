@@ -1,7 +1,7 @@
 # ADR 0044 — Notification Preview and Recipient Control
 
 **Date:** 2026-12-21
-**Updated:** 2026-12-21
+**Updated:** 2026-12-22
 **Status:** Accepted
 
 ---
@@ -16,13 +16,18 @@ delivery (SES) has to stay on so the email features can be tested.
 
 ## Decision
 
-### 1. Settings
-| Variable | Values | Meaning |
-|---|---|---|
-| `PIPES_ENVIRONMENT` | `local`, `dev`, `stage`, `prod` (default `local`) | Names the deployment; the preview shows it as a label. It changes nobody's recipients. |
-| `PIPES_NOTIFICATION_CONTROLLED` | `true` / `false`, case-insensitive; unset or unreadable = `true` | `true`: recipient boxes are enabled and unticked (except the approver and the invitee). `false`: every box is ticked and disabled; the user only previews and confirms. |
+### 1. Setting and the recipient rule
+`PIPES_ENVIRONMENT` is `local`, `dev`, `stage` or `prod` (default `local`). It is the only setting; who may
+be emailed follows from it and from the acting user (`plan.py:recipient_mode(user)`):
 
-Intended values: prod `false`; dev and stage `true`; local either. Tests run with `false`.
+| Environment | Acting user | Mode | What is emailed |
+|---|---|---|---|
+| `prod` | anyone | `all` | every recipient in the plan; every box is ticked and disabled, nobody can withhold anyone |
+| `local`, `dev`, `stage` (or any other value) | active superuser | `choose` | only the addresses the superuser ticks; every box starts unticked |
+| `local`, `dev`, `stage` (or any other value) | anyone else | `none` | nobody: no notification email is sent, even where SES is set up and enabled |
+
+An unknown or empty `PIPES_ENVIRONMENT` is treated as not prod, so a typo can never email real people.
+Tests run as `prod`; tests of the other rules override it.
 
 ### 2. Two-step modal
 Step 1 is the button's own form; its primary button asks the server for a preview (`preview=1` on the
@@ -32,18 +37,18 @@ posts the real action with the ticked addresses as `recipients`.
 
 ### 3. One plan
 Each email has a `build_*` function returning an `EmailPlan` (`pipes/notification/helpers/plan.py`:
-subject, body, To and Cc `RecipientGroup`s). One `send_plans(plans, selection)` applies the mode and the
-selection and sends. Preview and send use the same plans. The server decides: in `false` mode it ignores
-the posted selection and uses the full plan; in `true` mode it keeps only posted addresses that are in
-the rebuilt plan, plus groups marked `fixed` (the submitter on Publish to Catalog, the admin Cc on Add
-Items). A disabled checkbox is not posted, which is why fixed groups are re-added by the server. If
-nobody is left, nothing is sent and the action still succeeds. Preview endpoints check the action's own
+subject, body, To and Cc `RecipientGroup`s). One `send_plans(plans, selection, user)` applies the mode and the
+selection and sends. Preview and send use the same plans. The server decides: in `all` mode it ignores
+the posted selection and uses the full plan; in `choose` mode it keeps only posted addresses that are in
+the rebuilt plan, plus groups marked `fixed` (the admin Cc on Add Items, which never makes a message alone);
+in `none` mode it sends nothing. A disabled checkbox is not posted, which is why `all` mode and fixed groups
+are decided by the server. If nobody is left, nothing is sent and the action still succeeds. Preview endpoints check the action's own
 permission and never write.
 
 ### 4. Per button
-| Button | Boxes in `true` mode |
+| Button | Boxes in `choose` mode (a superuser outside prod) |
 |---|---|
-| Publish to Catalog | no preview step (the modal stays one step): the submitter, the item contacts and the curators are all emailed in `false` mode; in `true` mode only the submitter is, the contacts and curators receiving nothing because no box exists to tick. The modal ends with a note naming the two emails. A superuser also sees a collapsible "Notification controls (Superuser only)" section (a grey block below the closing note) with two parts, Confirmation (To the submitter, Cc the item contacts) and Curation request (To the curators), every box unticked in `true` mode and ticked and disabled in `false` mode; a superuser can untick the submitter too listing the curators of the chosen catalog and group or ungrouped scope, one unticked checkbox each in `true` mode (ticked and disabled in `false` mode); the view reads only a superuser's posted `recipients`, so for everyone else the selection is ignored |
+| Publish to Catalog | no preview step (the modal stays one step) and a closing note naming the two emails. Two emails: the confirmation (To the submitter, Cc the item contacts) and the curation request (To the curators). `all`: everyone is emailed. `choose`: only a superuser's ticks. `none`: no email, the submission still succeeds. A superuser (in any environment) also sees a collapsible "Notification controls (Superuser only)" section below the note with a Confirmation card (submitter To, contacts Cc) and a Curation request card (the curators of the chosen catalog and group or ungrouped scope); every box is unticked in `choose` mode and ticked and disabled in `all` mode. Nobody else sees the section |
 | Add selected items | one box per contact, unticked, with the item count; admin fixed in Cc; "Preview as" dropdown; there is no separate "Add without notifying" button: unticking every contact adds the items and sends nothing |
 | Approve for Public Release, Publish Curated Version | approver ticked; curators, submitter, contacts unticked. Publish Curated Version has a step 2 only when the result is public (`lifecycle.will_be_public`) |
 | Curation reminder | one box per curator, unticked; "Preview as" dropdown with the full body |
@@ -71,12 +76,12 @@ a public publish.
 - Unticking Resend still rotates the invitation token, so a link sent earlier stops working.
 
 ## Deployment
-Set `PIPES_NOTIFICATION_CONTROLLED=false` and `PIPES_ENVIRONMENT=prod` in prod. Unset, the safe default `true`
-applies and prod would email only the fixed recipients (the submitter, the acting admin) until a user ticks boxes.
+Set `PIPES_ENVIRONMENT` to `dev`, `stage` or `prod` in each deployment. Prod emails everyone; the others email
+only what a superuser ticks. There is no switch that turns emails on for ordinary users outside prod.
 The activation and password-reset emails of `pipes/accounts` are outside this ADR; they go to the person acting
-on their own account.
+on their own account and are not affected by the environment.
 
 ## Consequences
 - The senders are split into builders and one shared sender. The `send_*` functions of ADR 0043 are
   replaced by `build_*` and `send_plans`.
-- A tester decides per group who is emailed on dev and stage; no allow-list and no SES switch-off.
+- On dev and stage only a superuser decides who is emailed; there is no allow-list and no SES switch-off.

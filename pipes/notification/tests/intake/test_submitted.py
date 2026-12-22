@@ -12,7 +12,7 @@ def send_submitted_emails(request, item):
     """Build and send in false mode (everyone), returning how many messages went out."""
     before = len(mail.outbox)
     plan = safe_build(build_submitted_plan, request, item)
-    send_plans([plan] if plan else [], set())
+    send_plans([plan] if plan else [], set(), None)
     return len(mail.outbox) - before
 
 
@@ -133,9 +133,9 @@ class SubmittedPlanTests(TestCase):
         request.user = self.submitter
         return request
 
-    def test_submitter_is_fixed_in_to_and_contacts_are_an_unticked_cc_group(self):
+    def test_submitter_is_the_to_box_and_contacts_are_an_unticked_cc_group(self):
         plan = build_submitted_plan(self._request(), self.item)
-        self.assertEqual([(g.key, g.fixed, g.addresses) for g in plan.to], [('submitter', True, ['sub@example.com'])])
+        self.assertEqual([(g.key, g.fixed, g.addresses) for g in plan.to], [('submitter', False, ['sub@example.com'])])
         self.assertEqual([(g.key, g.fixed, g.default_ticked, g.addresses) for g in plan.cc],
                          [('contacts', False, False, ['a@example.com'])])
         self.assertFalse(plan.html)

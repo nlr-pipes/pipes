@@ -65,13 +65,11 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
 
         # Never blocks the submission: a builder or send failure is logged (ADR 0043, ADR 0044).
         # A superuser's notification controls can untick the submitter as well (ADR 0044).
-        plans = [p for p in (
-            safe_build(build_submitted_plan, request, item, submitter_fixed=not request.user.is_superuser),
-            safe_build(build_curation_requested_plan, request, item)) if p]
-        # Only a superuser chooses recipients; for anyone else the selection is ignored,
-        # so a hand-posted address never reaches a curator or contact (ADR 0044).
-        selection = parse_selection(request.POST) if request.user.is_superuser else set()
-        emailed = send_plans(plans, selection)
+        plans = [p for p in (safe_build(build_submitted_plan, request, item),
+                             safe_build(build_curation_requested_plan, request, item)) if p]
+        # Who is emailed follows the environment and the user (`recipient_mode`): prod everyone,
+        # elsewhere a superuser's ticks, anyone else nobody (ADR 0044).
+        emailed = send_plans(plans, parse_selection(request.POST), request.user)
 
         messages.success(
             request,

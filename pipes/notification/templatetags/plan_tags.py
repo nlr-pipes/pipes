@@ -6,5 +6,5 @@ register = template.Library()
 
 
 @register.filter
-def is_ticked(group):
-    return ticked(group)
+def is_ticked(group, mode):
+    return ticked(group, mode)

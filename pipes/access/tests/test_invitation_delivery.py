@@ -91,7 +91,7 @@ class InvitationPreviewTest(DeliveryBase):
 
 
 class InvitationSelectionTest(DeliveryBase):
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=False)
+    @override_settings(PIPES_ENVIRONMENT='prod')
     def test_false_mode_always_emails_the_invitee(self):
         for name, url in self.send_urls():
             with self.subTest(name):
@@ -102,7 +102,7 @@ class InvitationSelectionTest(DeliveryBase):
                 self.assertEqual(self.inv.status, InvitationStatus.SENT)
                 self.assertIn(self.inv.token, mail.outbox[0].body)
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_true_mode_ticked_invitee_is_emailed(self):
         for name, url in self.send_urls():
             with self.subTest(name):
@@ -110,7 +110,7 @@ class InvitationSelectionTest(DeliveryBase):
                 self.client.post(url, {'recipients': ['new@x.org']})
                 self.assertEqual([m.to for m in mail.outbox], [['new@x.org']])
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_true_mode_unticked_creates_the_invitation_and_shows_the_link_without_email(self):
         for name, url in self.send_urls():
             with self.subTest(name):
@@ -124,11 +124,37 @@ class InvitationSelectionTest(DeliveryBase):
                 self.assertIn(f'/account/invite/{self.inv.token}/', text)
                 self.assertIn('No email was sent', text)
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_true_mode_any_other_address_is_ignored(self):
         self.reset()
         self.client.post(self.send_urls()[0][1], {'recipients': ['evil@x.org']})
         self.assertEqual(mail.outbox, [])
+
+
+class InvitationNonSuperuserTest(DeliveryBase):
+    """A group Admin who is not a superuser: outside prod no invitation email is sent (ADR 0044)."""
+
+    def setUp(self):
+        super().setUp()
+        self.admin_user = User.objects.create_user(username='gadmin', email='gadmin@x.com', password='p')
+        GroupMembership.objects.create(user=self.admin_user, group=self.group, role=self.admin_role)
+        self.client.force_login(self.admin_user)
+        self.url = reverse('access_group_invite_send', args=[self.group.pk, self.inv.pk])
+
+    def test_outside_prod_the_invitation_is_created_and_no_email_is_sent(self):
+        for env in ('local', 'dev', 'stage'):
+            with self.subTest(env), override_settings(PIPES_ENVIRONMENT=env):
+                self.reset()
+                resp = self.client.post(self.url, {'recipients': ['new@x.org']}, follow=True)
+                self.assertEqual(mail.outbox, [])
+                self.inv.refresh_from_db()
+                self.assertEqual(self.inv.status, InvitationStatus.SENT)
+                self.assertIn('No email was sent', self.all_text(resp))
+
+    @override_settings(PIPES_ENVIRONMENT='prod')
+    def test_prod_emails_the_invitee(self):
+        self.client.post(self.url)
+        self.assertEqual([m.to for m in mail.outbox], [['new@x.org']])
 
 
 class InvitationPageWiringTest(DeliveryBase):

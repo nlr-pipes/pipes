@@ -17,7 +17,7 @@ from pipes.family.utils import get_catalog_schema_class, get_kind_label
 from pipes.notification.helpers.addresses import unique_addresses
 from pipes.notification.helpers.curators import curators_for_resource
 from pipes.notification.helpers.item_contacts import item_contacts
-from pipes.notification.helpers.plan import controlled
+from pipes.notification.helpers.plan import CHOOSE, recipient_mode
 
 URL_NAMES = {
     'catalog_model': ('mycatalog_model_list', 'mycatalog_model_master_edit',
@@ -129,7 +129,7 @@ class CatalogMasterDetailView(LoginRequiredMixin, View):
             'eligible_catalogs': eligible_catalogs,
             'catalog_groups': catalog_groups,
             'publish_catalogs': publish_catalogs,
-            'notification_controlled': controlled(),
+            'choose_recipients': recipient_mode(user) == CHOOSE,
             'confirmation_recipients': _confirmation_recipients(user, meta) if user.is_superuser else None,
             'logo_post_url': reverse(LOGO_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}),
         }

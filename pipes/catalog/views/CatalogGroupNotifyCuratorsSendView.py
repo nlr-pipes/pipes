@@ -14,7 +14,7 @@ from pipes.notification.helpers.plan import parse_selection, safe_build, send_pl
 def send_reminders(request, catalog, notifications, section_name):
     """Send the plans for the ticked curators and flash who got the reminder (ADR 0044)."""
     plans = safe_build(build_reminder_plans, request, catalog, notifications) or []
-    emailed = send_plans(plans, parse_selection(request.POST))
+    emailed = send_plans(plans, parse_selection(request.POST), request.user)
     if not notifications:
         messages.info(request, f'No curators in "{section_name}" had pending items to be notified about.')
     elif emailed:

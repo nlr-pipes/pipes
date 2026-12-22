@@ -36,7 +36,7 @@ class AddNotificationTests(AddRemoveBase):
         self.client.post(self.add_url(), {'entity_ids': [one.pk], 'notify': '0', 'recipients': ['a@example.org']})
         self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['a@example.org', 'b@example.org'])
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_true_mode_nothing_ticked_adds_and_sends_nothing(self):
         from pipes.catalog.models import CatalogItem
         one = make_master('n5', owner=self.admin, metadata=authored('n5', 'a@example.org'))
@@ -46,8 +46,17 @@ class AddNotificationTests(AddRemoveBase):
         self.assertEqual(mail.outbox, [])
         self.assertIn('No email was sent', ' '.join(str(m) for m in resp.context['messages']))
 
-    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    @override_settings(PIPES_ENVIRONMENT='dev')
+    def test_non_superuser_outside_prod_sends_nothing_even_if_ticked(self):
+        one = make_master('n6b', owner=self.admin, metadata=authored('n6b', 'a@example.org'))
+        self.client.force_login(self.admin)
+        self.client.post(self.add_url(), {'entity_ids': [one.pk], 'recipients': ['a@example.org']})
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(PIPES_ENVIRONMENT='dev')
     def test_true_mode_ticked_contact_gets_digest_with_admin_cced(self):
+        self.admin.is_superuser = True
+        self.admin.save()
         one = make_master('n6', owner=self.admin, metadata=authored('n6', 'a@example.org', 'b@example.org'))
         self.client.force_login(self.admin)
         self.client.post(self.add_url(), {'entity_ids': [one.pk], 'recipients': ['a@example.org', 'evil@example.org']})

@@ -12,7 +12,7 @@ def send_invitation_email(request, invitation):
     """Build and send in false mode (the invitee is emailed); True when a message went out."""
     before = len(mail.outbox)
     plan = safe_build(build_invitation_plan, request, invitation)
-    send_plans([plan] if plan else [], set())
+    send_plans([plan] if plan else [], set(), None)
     return len(mail.outbox) > before
 
 
