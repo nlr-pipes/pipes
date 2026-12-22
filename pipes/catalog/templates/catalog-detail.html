@@ -430,17 +430,15 @@
 {% if is_admin %}
 <div class="offcanvas offcanvas-end" tabindex="-1" id="item-picker-panel" aria-labelledby="picker-modal-title"
      style="width:min(960px,94vw);">
-  <form method="post" action="{% url 'catalog_item_add' catalog.pk %}" id="item-picker-form" class="d-flex flex-column h-100" data-email-preview>
+  <form method="post" action="{% url 'catalog_item_add' catalog.pk %}" id="item-picker-form" class="d-flex flex-column h-100">
     {% csrf_token %}
     <input type="hidden" name="group_id" id="picker-group-id" value="">
     <div class="offcanvas-header border-bottom" style="background:#f8f9fa;">
       <h6 class="offcanvas-title fw-semibold" id="picker-modal-title">Add Items</h6>
       <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
     </div>
-    <div class="ep-step1 d-flex flex-column flex-grow-1" style="min-height:0;">
     <div class="offcanvas-body p-0 d-flex flex-column" style="min-height:0;">
       <div class="px-3 pt-3">
-        <div class="ep-error alert alert-danger d-none" role="alert"></div>
         <p class="text-muted small mb-2">Lists the masters you have access to that are not in this catalog yet. Each added item starts at Uncurated.</p>
         {% if add_picker_masters %}
         <input type="search" id="picker-search" class="form-control form-control-sm mb-3"
@@ -460,7 +458,7 @@
           </thead>
           <tbody>
             {% for master in add_picker_masters %}
-            <tr class="picker-row" data-name="{{ master.name|lower }} {{ master.contacts|join:' '|lower }}">
+            <tr class="picker-row" data-name="{{ master.name|lower }} {{ master.contacts|join:' '|lower }}" data-contacts="{{ master.contacts|join:' '|lower }}">
               <td><input class="form-check-input" type="checkbox" name="entity_ids" value="{{ master.pk }}" id="pick-{{ master.pk }}" aria-label="Select {{ master.name }}"></td>
               <td><span class="badge" style="font-size:0.65rem;background-color:{% if master.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{{ master.kind_label }}</span></td>
               <td class="small"><label for="pick-{{ master.pk }}" class="mb-0">{{ master.name }}</label></td>
@@ -477,26 +475,54 @@
     </div>
     <div class="border-top p-3" style="background:#f8f9fa;">
       <p class="small text-muted mb-3">
-        <i class="fa-regular fa-envelope me-1" aria-hidden="true"></i>
-        The next step shows the email each contact would get and lets you choose who is emailed.
+        <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+        After you add the items, each item's contacts will be notified that it is now in this catalog.
       </p>
+      {% if request.user.is_superuser %}
+      <div class="superuser-zone mb-3" x-data="{ open: false }" id="picker-notify" data-admin-email="{{ request.user.email|lower }}" data-choose="{{ choose_recipients|yesno:'1,0' }}">
+        <span class="superuser-zone-label">Notification controls (Superuser only)</span>
+        <button type="button" class="superuser-zone-toggle" @click="open = !open"
+                :aria-expanded="open ? 'true' : 'false'" aria-expanded="false" aria-controls="picker-notify-body">
+          <i class="fa-solid fa-envelope-circle-check" aria-hidden="true"></i>
+          <span>{% if choose_recipients %}Choose who is emailed when these items are added{% else %}Everyone below is emailed when these items are added{% endif %}</span>
+          <i class="fa-solid fa-chevron-down fa-sm ms-auto nc-chevron" :class="{ 'is-open': open }" aria-hidden="true"></i>
+        </button>
+        <div class="superuser-zone-body" id="picker-notify-body" x-show="open" style="display:none;">
+          <div class="nc-intro">
+            <p class="mb-1"><strong>What this is for.</strong> Adding items sends each contact one email listing the items they are a contact for, with you copied. As a superuser you can decide which contacts receive it, for example to test without notifying real people.</p>
+            {% if choose_recipients %}
+            <p class="mb-0"><strong>How to use it.</strong> Nothing is ticked by default in this environment. Tick the contacts who should be emailed; an unticked contact gets nothing. If you tick no one, no email is sent.</p>
+            {% else %}
+            <p class="mb-0"><strong>How it works here.</strong> All notifications are enabled in production, so every contact listed is emailed and the boxes cannot be changed.</p>
+            {% endif %}
+          </div>
+          <section class="nc-card">
+            <header class="nc-card-head">
+              <span class="nc-step">1</span>
+              <div>
+                <div class="nc-title">Notification to item contacts</div>
+                <div class="nc-desc">Tells each contact which of the selected items were added to this catalog.</div>
+              </div>
+            </header>
+            <div class="nc-row">
+              <div class="nc-row-label">To</div>
+              <div class="nc-row-body" id="picker-notify-to"><div class="nc-empty">Select items to see their contacts.</div></div>
+            </div>
+            <div class="nc-row">
+              <div class="nc-row-label">Cc</div>
+              <div class="nc-row-body">
+                {% if request.user.email %}<div class="small">{{ request.user.email }} <span class="nc-tag">You (always copied)</span></div>
+                {% else %}<div class="nc-empty">You have no email address.</div>{% endif %}
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+      {% endif %}
       <div class="d-flex flex-wrap align-items-center gap-2">
         <span class="small text-muted me-auto" id="picker-selected-count" aria-live="polite">0 selected</span>
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">Cancel</button>
-        <button type="button" class="btn picker-submit" style="background-color:#0079C2;color:#fff;" data-ep-review disabled>
-          <i class="fa-solid fa-plus fa-sm me-1" aria-hidden="true"></i>Add selected items
-        </button>
-      </div>
-    </div>
-    </div>
-    <div class="ep-step2 d-none d-flex flex-column h-100" style="min-height:0;">
-      <div class="px-3 pt-3 flex-grow-1" style="overflow-y:auto;min-height:0;">
-        <div class="ep-error alert alert-danger d-none" role="alert"></div>
-        <div class="ep-body"></div>
-      </div>
-      <div class="border-top p-3 d-flex justify-content-end gap-2" style="background:#f8f9fa;">
-        <button type="button" class="btn btn-outline-secondary" data-ep-back>Back</button>
-        <button type="submit" class="btn picker-confirm" style="background-color:#0079C2;color:#fff;">
+        <button type="submit" class="btn picker-submit" style="background-color:#0079C2;color:#fff;" disabled>
           <i class="fa-solid fa-plus fa-sm me-1" aria-hidden="true"></i>Add selected items
         </button>
       </div>
@@ -699,6 +725,54 @@
       const n = document.querySelectorAll('#picker-list input[name="entity_ids"]:checked').length;
       pickerCount.textContent = n + ' selected';
     }
+    renderPickerContacts();
+  }
+
+  // Superuser notification controls: one box per contact of the selected items (the contacts
+  // are read from the rows; the server rebuilds them and decides who is emailed, ADR 0044).
+  const pickerNotify = document.getElementById('picker-notify');
+  const pickerNotifyTo = document.getElementById('picker-notify-to');
+  function renderPickerContacts() {
+    if (!pickerNotify || !pickerNotifyTo) return;
+    const admin = pickerNotify.dataset.adminEmail || '';
+    const choose = pickerNotify.dataset.choose === '1';
+    const counts = {};
+    document.querySelectorAll('#picker-list .picker-row').forEach(function (row) {
+      const box = row.querySelector('input[name="entity_ids"]');
+      if (!box || !box.checked) return;
+      (row.dataset.contacts || '').split(' ').filter(Boolean).forEach(function (address) {
+        if (address !== admin) counts[address] = (counts[address] || 0) + 1;
+      });
+    });
+    const ticked = {};
+    pickerNotifyTo.querySelectorAll('input[name="recipients"]').forEach(function (b) { ticked[b.value] = b.checked; });
+    const addresses = Object.keys(counts).sort();
+    pickerNotifyTo.textContent = '';
+    if (!addresses.length) {
+      const empty = document.createElement('div');
+      empty.className = 'nc-empty';
+      empty.textContent = document.querySelector('#picker-list input[name="entity_ids"]:checked')
+        ? 'The selected items have no contacts, so no email is sent.' : 'Select items to see their contacts.';
+      pickerNotifyTo.appendChild(empty);
+      return;
+    }
+    addresses.forEach(function (address, i) {
+      const wrap = document.createElement('div');
+      wrap.className = 'form-check';
+      const input = document.createElement('input');
+      input.type = 'checkbox'; input.className = 'form-check-input'; input.name = 'recipients';
+      input.value = address; input.id = 'pn-' + i;
+      if (!choose) { input.checked = true; input.disabled = true; } else { input.checked = !!ticked[address]; }
+      const label = document.createElement('label');
+      label.className = 'form-check-label'; label.htmlFor = input.id;
+      label.appendChild(document.createTextNode(address + ' '));
+      const tag = document.createElement('span');
+      tag.className = 'nc-tag';
+      tag.textContent = counts[address] + (counts[address] === 1 ? ' item' : ' items');
+      label.appendChild(tag);
+      wrap.appendChild(input); wrap.appendChild(label);
+      pickerNotifyTo.appendChild(wrap);
+    });
   }
 
   function filterPicker(query) {

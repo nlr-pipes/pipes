@@ -1,11 +1,9 @@
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import Http404, HttpResponse
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
-from django.template.loader import render_to_string
 from django.views import View
 
 from pipes.catalog.helpers import lifecycle
@@ -14,9 +12,8 @@ from pipes.catalog.helpers.logo import prepare_master_logo
 from pipes.catalog.helpers.visibility import is_catalog_admin, user_can_see_master
 from pipes.catalog.models import Catalog
 from pipes.domain.models import Entity
-from pipes.catalog.models import CatalogItem
 from pipes.notification.helpers.intake.added_by_admin import build_added_by_admin_plans
-from pipes.notification.helpers.plan import parse_selection, recipient_mode, safe_build, send_plans
+from pipes.notification.helpers.plan import parse_selection, safe_build, send_plans
 
 CATALOG_KINDS = ('catalog_model', 'catalog_dataset')
 
@@ -51,14 +48,6 @@ class CatalogItemAddView(LoginRequiredMixin, View):
         if not all(user_can_see_master(request.user, e) for e in entities.values()):
             raise Http404
 
-        if request.POST.get('preview') == '1':
-            for entity in entities.values():
-                try:
-                    lifecycle.check_can_add(catalog, entity)
-                except TransitionError as exc:
-                    return HttpResponse(f'{entity.name}: {exc.message}', status=400)
-            return self._preview(request, catalog, group, [entities[pk_] for pk_ in ids])
-
         # Download every master's logo before the transaction (ADR 0040 §4).
         logos = {pk_: prepare_master_logo(entities[pk_]) for pk_ in ids}
         added = []
@@ -85,18 +74,3 @@ class CatalogItemAddView(LoginRequiredMixin, View):
                 if logos[pk_].error:
                     messages.warning(request, f'Logo could not be loaded: {logos[pk_].error}')
         return redirect('catalog_detail', pk=catalog.pk)
-
-    def _preview(self, request, catalog, group, entities):
-        """Step 2 of the panel: the digests these items would send. Writes nothing (ADR 0044)."""
-        items = [
-            CatalogItem(catalog=catalog, entity=e, group=group,
-                        pending_metadata=e.current_version.metadata if e.current_version else {})
-            for e in entities]
-        plans = safe_build(build_added_by_admin_plans, request, catalog, items) or []
-        if not plans:
-            html = ('<p class="text-muted">These items have no contacts. They will be added without email.</p>')
-        else:
-            html = render_to_string('notification/preview/_preview.html', {
-                'plans': plans, 'environment': settings.PIPES_ENVIRONMENT,
-                'mode': recipient_mode(request.user), 'switcher': True}, request=request)
-        return HttpResponse(html)

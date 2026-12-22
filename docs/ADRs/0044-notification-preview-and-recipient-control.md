@@ -29,11 +29,16 @@ be emailed follows from it and from the acting user (`plan.py:recipient_mode(use
 An unknown or empty `PIPES_ENVIRONMENT` is treated as not prod, so a typo can never email real people.
 Tests run as `prod`; tests of the other rules override it.
 
-### 2. Two-step modal
-Step 1 is the button's own form; its primary button asks the server for a preview (`preview=1` on the
-action URL). Step 2 shows the environment label, Subject, To and Cc with checkboxes, and the body as the
-recipient will see it (HTML in an `iframe srcdoc`, text in a `<pre>`), with Back and Confirm. Confirm
-posts the real action with the ticked addresses as `recipients`.
+### 2. Two ways to choose recipients
+- **Preview modal** (Approve for Public Release, Publish Curated Version, the curation reminder, invitations): step 1 is
+  the button's own form; its button asks the server for a preview (`preview=1` on the action URL). Step 2 shows
+  the environment label, Subject, To and Cc with checkboxes, and the body as the recipient will see it (HTML in an
+  `iframe srcdoc`, text in a `<pre>`), with Back and Confirm. Confirm posts the real action with the ticked
+  addresses as `recipients`. `email-preview.js` also supports an in-form variant (`data-email-preview`) that no
+  page uses at present.
+- **One step with notification controls** (Publish to Catalog, Add selected items): no preview. The form ends with
+  a note, and a superuser also sees the collapsible "Notification controls (Superuser only)" block with the
+  recipient boxes.
 
 ### 3. One plan
 Each email has a `build_*` function returning an `EmailPlan` (`pipes/notification/helpers/plan.py`:
@@ -49,7 +54,7 @@ permission and never write.
 | Button | Boxes in `choose` mode (a superuser outside prod) |
 |---|---|
 | Publish to Catalog | no preview step (the modal stays one step) and a closing note naming the two emails. Two emails: the confirmation (To the submitter, Cc the item contacts) and the curation request (To the curators). `all`: everyone is emailed. `choose`: only a superuser's ticks. `none`: no email, the submission still succeeds. A superuser (in any environment) also sees a collapsible "Notification controls (Superuser only)" section below the note with a Confirmation card (submitter To, contacts Cc) and a Curation request card (the curators of the chosen catalog and group or ungrouped scope); every box is unticked in `choose` mode and ticked and disabled in `all` mode. Nobody else sees the section |
-| Add selected items | one box per contact, unticked, with the item count; admin fixed in Cc; "Preview as" dropdown; there is no separate "Add without notifying" button: unticking every contact adds the items and sends nothing |
+| Add selected items | one step, no preview; the panel ends with a note that each item's contacts will be notified. A superuser (any environment) sees the "Notification controls (Superuser only)" block with one box per contact of the ticked items, each tagged with its item count, and the admin shown as an always-copied Cc; the boxes are built in the page from the rows, the server rebuilds the plans and decides by `recipient_mode`. `choose`: unticked, only ticks are emailed. `all`: ticked and locked. `none`: nobody is emailed and the items are still added. The `preview=1` post no longer exists |
 | Approve for Public Release, Publish Curated Version | approver ticked; curators, submitter, contacts unticked. Publish Curated Version has a step 2 only when the result is public (`lifecycle.will_be_public`) |
 | Curation reminder | one box per curator, unticked; "Preview as" dropdown with the full body |
 | Invitations | invitee ticked; unticked still creates the invitation and shows the invite link, no email |

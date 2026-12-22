@@ -31,6 +31,7 @@ from pipes.catalog.views.CatalogCommentAddView import _catalog_comments_context
 from pipes.domain.models import EntityVersion
 from pipes.family.utils import get_kind_label
 from pipes.notification.helpers.item_contacts import item_contacts
+from pipes.notification.helpers.plan import CHOOSE, recipient_mode
 
 S = CatalogItemStatus
 
@@ -351,6 +352,7 @@ class CatalogDetailView(LoginRequiredMixin, View):
         }
         if is_admin:
             ctx['add_picker_masters'] = _add_picker_masters(user, catalog, lookups)
+            ctx['choose_recipients'] = recipient_mode(user) == CHOOSE
         if is_admin or ungrouped_can_curate:
             ungrouped_scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first()
             ctx['ungrouped_access'] = collaborators_context(

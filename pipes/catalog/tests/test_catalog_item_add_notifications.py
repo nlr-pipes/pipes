@@ -1,5 +1,6 @@
 from django.core import mail
 from django.test import override_settings
+from django.urls import reverse
 
 from pipes.catalog.tests.factories import make_catalog_item, make_group, make_master
 from pipes.catalog.tests.test_catalog_item_add_remove_views import AddRemoveBase
@@ -64,40 +65,54 @@ class AddNotificationTests(AddRemoveBase):
         self.assertEqual(mail.outbox[0].to, ['a@example.org'])
         self.assertEqual(mail.outbox[0].cc, ['admin@example.com'])
 
-    def test_preview_lists_every_digest_and_adds_nothing(self):
+    def test_add_items_panel_is_one_step_with_a_note(self):
+        self.client.force_login(self.admin)
+        html = self.client.get(reverse('catalog_detail', args=[self.catalog.pk])).content.decode()
+        panel = html[html.index('id="item-picker-panel"'):]
+        panel = panel[:panel.index('</form>')]
+        for gone in ('data-email-preview', 'data-ep-review', 'ep-step2', 'The next step shows'):
+            self.assertNotIn(gone, panel)
+        self.assertIn('Add selected items', panel)
+        self.assertIn('each item\'s contacts will be notified', panel)
+
+    def test_panel_hides_notification_controls_from_a_non_superuser_in_every_environment(self):
+        self.client.force_login(self.admin)
+        for env in ('local', 'dev', 'stage', 'prod'):
+            with self.subTest(env), override_settings(PIPES_ENVIRONMENT=env):
+                html = self.client.get(reverse('catalog_detail', args=[self.catalog.pk])).content.decode()
+                self.assertNotIn('id="picker-notify"', html)
+                self.assertNotIn('Notification controls', html)
+
+    @override_settings(PIPES_ENVIRONMENT='dev')
+    def test_superuser_panel_shows_unticked_controls_outside_prod(self):
+        self.admin.is_superuser = True
+        self.admin.save()
+        self.client.force_login(self.admin)
+        html = self.client.get(reverse('catalog_detail', args=[self.catalog.pk])).content.decode()
+        self.assertIn('id="picker-notify"', html)
+        self.assertIn('data-choose="1"', html)
+        self.assertIn('Notification controls (Superuser only)', html)
+        self.assertIn('Nothing is ticked by default', html)
+
+    @override_settings(PIPES_ENVIRONMENT='prod')
+    def test_superuser_panel_in_prod_says_everyone_is_emailed(self):
+        self.admin.is_superuser = True
+        self.admin.save()
+        self.client.force_login(self.admin)
+        html = self.client.get(reverse('catalog_detail', args=[self.catalog.pk])).content.decode()
+        self.assertIn('data-choose="0"', html)
+        self.assertIn('All notifications are enabled in production', html)
+
+    def test_picker_rows_carry_their_contacts_for_the_controls(self):
+        make_master('n10', owner=self.admin, metadata=authored('n10', 'A@Example.org'))
+        self.client.force_login(self.admin)
+        html = self.client.get(reverse('catalog_detail', args=[self.catalog.pk])).content.decode()
+        self.assertIn('data-contacts="a@example.org"', html)
+
+    def test_the_preview_post_is_no_longer_a_preview(self):
         from pipes.catalog.models import CatalogItem
-        one = make_master('n7', owner=self.admin, metadata=authored('n7', 'a@example.org', 'b@example.org'))
+        one = make_master('n7', owner=self.admin, metadata=authored('n7', 'a@example.org'))
         self.client.force_login(self.admin)
         resp = self.client.post(self.add_url(), {'entity_ids': [one.pk], 'preview': '1'})
-        self.assertEqual(resp.status_code, 200)
-        text = resp.content.decode()
-        self.assertIn('a@example.org', text)
-        self.assertIn('b@example.org', text)
-        self.assertIn('Preview as', text)
-        self.assertFalse(CatalogItem.objects.filter(catalog=self.catalog, entity=one).exists())
-        self.assertEqual(mail.outbox, [])
-
-    def test_preview_without_contacts_says_no_email(self):
-        one = make_master('n8', owner=self.admin, metadata={'name': 'n8'})
-        self.client.force_login(self.admin)
-        resp = self.client.post(self.add_url(), {'entity_ids': [one.pk], 'preview': '1'})
-        self.assertEqual(resp.status_code, 200)
-        self.assertIn('no contacts', resp.content.decode())
-
-    def test_preview_refused_for_a_non_admin(self):
-        one = make_master('n9', owner=self.admin, metadata=authored('n9', 'a@example.org'))
-        self.client.force_login(self.curator)
-        self.assertEqual(self.client.post(self.add_url(), {'entity_ids': [one.pk], 'preview': '1'}).status_code, 403)
-
-    def test_preview_refuses_a_master_already_in_the_catalog_or_retired(self):
-        from pipes.catalog.tests.factories import make_catalog_item
-        held = make_master('r1', owner=self.admin, metadata=authored('r1', 'a@example.org'))
-        make_catalog_item(self.catalog, held)
-        retired = make_master('r2', owner=self.admin, metadata=authored('r2', 'a@example.org'))
-        retired.is_active = False
-        retired.save()
-        self.client.force_login(self.admin)
-        for entity in (held, retired):
-            resp = self.client.post(self.add_url(), {'entity_ids': [entity.pk], 'preview': '1'})
-            self.assertEqual(resp.status_code, 400, entity.name)
-            self.assertTrue(resp.content.strip())
+        self.assertEqual(resp.status_code, 302)  # adds like any other post
+        self.assertTrue(CatalogItem.objects.filter(catalog=self.catalog, entity=one).exists())

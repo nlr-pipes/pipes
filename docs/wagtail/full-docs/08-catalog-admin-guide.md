@@ -29,7 +29,7 @@ In **Catalog Info**, edit the **Name** and **Description**. To add a **Logo**, u
 ## Adding items
 
 1. Click **Add Items** in the section where the items belong.
-2. The picker lists the **masters you can access** that aren't in this catalog yet. Search, tick the ones you want, and click **Add Selected**.
+2. The picker lists the **masters you can access** that aren't in this catalog yet. Search, tick the ones you want, and click **Add selected items**. Each item's contacts are notified that it was added.
 
 Each added item starts at **Uncurated**. Owners can also add their own masters with **Publish to Catalog**, if they hold a role on the catalog.
 
