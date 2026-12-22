@@ -143,7 +143,7 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
 
     def test_modal_hides_curator_section_from_a_non_superuser(self):
         modal = self._modal()
-        self.assertNotIn('Control Curators', modal)
+        self.assertNotIn('Notification controls', modal)
         self.assertNotIn('submit_curator@example.com', self.client.get(
             reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk})).content.decode())
 
@@ -152,7 +152,8 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
         self.owner.is_superuser = True
         self.owner.save()
         modal = self._modal()
-        self.assertIn('Control Curators', modal)
+        self.assertIn('What this is for.', modal)
+        self.assertNotIn('Control Curators', modal)
         page = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk})).content.decode()
         self.assertIn('submit_curator@example.com', page)  # in the json_script the modal reads
         self.assertNotIn('checked disabled', modal)
@@ -178,7 +179,7 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
         self.assertIn('Notification controls (Superuser only)', modal)
         self.assertIn('value="submit_owner@example.com"', modal)
         self.assertIn('value="a@example.com"', modal)
-        self.assertIn('Send notification to the curators to review this request.', modal)
+        self.assertIn('Asks the curators of the chosen catalog and group to review the item.', modal)
         self.assertNotIn('checked disabled', modal)
 
     @override_settings(PIPES_NOTIFICATION_CONTROLLED=False)

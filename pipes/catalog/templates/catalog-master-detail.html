@@ -320,46 +320,75 @@
             <span class="superuser-zone-label">Notification controls (Superuser only)</span>
             <button type="button" class="superuser-zone-toggle" @click="open = !open"
                     :aria-expanded="open ? 'true' : 'false'" aria-expanded="false" aria-controls="publish-curators-body">
-              <i class="fa-solid fa-user-shield" aria-hidden="true"></i>
-              <span class="fw-semibold">Control Curators</span>
-              <i class="fa-solid fa-chevron-down fa-sm ms-auto" aria-hidden="true"></i>
+              <i class="fa-solid fa-envelope-circle-check" aria-hidden="true"></i>
+              <span>{% if notification_controlled %}Choose who is emailed when this item is submitted{% else %}Everyone below is emailed when this item is submitted{% endif %}</span>
+              <i class="fa-solid fa-chevron-down fa-sm ms-auto nc-chevron" :class="{ 'is-open': open }" aria-hidden="true"></i>
             </button>
             <div class="superuser-zone-body" id="publish-curators-body" x-show="open" style="display:none;">
-              <p class="text-muted small mb-2">
-                {% if notification_controlled %}Tick who should receive each email. Nothing is sent to an unticked address.
-                {% else %}Notifications are not controlled in this environment: everyone below is emailed.{% endif %}
-              </p>
-
-              <div class="fw-semibold">Confirmation</div>
-              <p class="text-muted small mb-2">Send notification to the submitter and Cc the item contacts.</p>
-              <div class="small fw-semibold text-muted">To</div>
-              {% for address in confirmation_recipients.submitter %}
-              <div class="form-check">
-                <input class="form-check-input" type="checkbox" name="recipients" value="{{ address }}" id="pc-sub-{{ forloop.counter }}"{% if not notification_controlled %} checked disabled{% endif %}>
-                <label class="form-check-label" for="pc-sub-{{ forloop.counter }}">{{ address }} <span class="text-muted">(you)</span></label>
+              <div class="nc-intro">
+                <p class="mb-1"><strong>What this is for.</strong> Submitting sends two emails. As a superuser you can decide who receives them, for example to test a release without notifying real contacts or curators.</p>
+                {% if notification_controlled %}
+                <p class="mb-0"><strong>How to use it.</strong> This environment controls notifications, so nothing is ticked by default. Tick the people who should receive each email; an unticked person gets nothing. If you tick no one, no email is sent.</p>
+                {% else %}
+                <p class="mb-0"><strong>How it works here.</strong> This environment does not control notifications, so everyone listed is emailed and the boxes are locked.</p>
+                {% endif %}
               </div>
-              {% empty %}<p class="text-muted small mb-1">You have no email address.</p>{% endfor %}
-              <div class="small fw-semibold text-muted mt-2">Cc</div>
-              {% for address in confirmation_recipients.contacts %}
-              <div class="form-check">
-                <input class="form-check-input" type="checkbox" name="recipients" value="{{ address }}" id="pc-con-{{ forloop.counter }}"{% if not notification_controlled %} checked disabled{% endif %}>
-                <label class="form-check-label" for="pc-con-{{ forloop.counter }}">{{ address }} <span class="text-muted">(item contact)</span></label>
-              </div>
-              {% empty %}<p class="text-muted small mb-1">The item has no contacts.</p>{% endfor %}
 
-              <hr class="my-3">
-              <div class="fw-semibold">Curation request</div>
-              <p class="text-muted small mb-2">Send notification to the curators to review this request.</p>
-              <div class="small fw-semibold text-muted">To</div>
-              <template x-if="!curatorList.length"><p class="text-muted small mb-0" x-text="cat ? 'No curator is bound to this catalog or section.' : 'Choose a catalog to see its curators.'"></p></template>
-              <template x-for="c in curatorList" :key="c.email">
-                <div class="form-check">
-                  <input class="form-check-input" type="checkbox" name="recipients" :value="c.email"
-                         :id="'pc-' + c.email" x-model="picked"
-                         {% if not notification_controlled %}checked disabled{% endif %}>
-                  <label class="form-check-label" :for="'pc-' + c.email"><span x-text="c.name"></span> <span class="text-muted" x-text="'<' + c.email + '>'"></span></label>
+              <section class="nc-card">
+                <header class="nc-card-head">
+                  <span class="nc-step">1</span>
+                  <div>
+                    <div class="nc-title">Confirmation</div>
+                    <div class="nc-desc">Tells the submitter the item was submitted, with the item contacts copied.</div>
+                  </div>
+                </header>
+                <div class="nc-row">
+                  <div class="nc-row-label">To</div>
+                  <div class="nc-row-body">
+                    {% for address in confirmation_recipients.submitter %}
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" name="recipients" value="{{ address }}" id="pc-sub-{{ forloop.counter }}"{% if not notification_controlled %} checked disabled{% endif %}>
+                      <label class="form-check-label" for="pc-sub-{{ forloop.counter }}">{{ address }} <span class="nc-tag">Submitter (you)</span></label>
+                    </div>
+                    {% empty %}<div class="nc-empty">You have no email address.</div>{% endfor %}
+                  </div>
                 </div>
-              </template>
+                <div class="nc-row">
+                  <div class="nc-row-label">Cc</div>
+                  <div class="nc-row-body">
+                    {% for address in confirmation_recipients.contacts %}
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" name="recipients" value="{{ address }}" id="pc-con-{{ forloop.counter }}"{% if not notification_controlled %} checked disabled{% endif %}>
+                      <label class="form-check-label" for="pc-con-{{ forloop.counter }}">{{ address }} <span class="nc-tag">Item contact</span></label>
+                    </div>
+                    {% empty %}<div class="nc-empty">The item has no contacts.</div>{% endfor %}
+                  </div>
+                </div>
+              </section>
+
+              <section class="nc-card">
+                <header class="nc-card-head">
+                  <span class="nc-step">2</span>
+                  <div>
+                    <div class="nc-title">Curation request</div>
+                    <div class="nc-desc">Asks the curators of the chosen catalog and group to review the item. One message goes to everyone ticked.</div>
+                  </div>
+                </header>
+                <div class="nc-row">
+                  <div class="nc-row-label">To</div>
+                  <div class="nc-row-body">
+                    <template x-if="!curatorList.length"><div class="nc-empty" x-text="cat ? 'No curator is bound to this catalog or section.' : 'Choose a catalog above to see its curators.'"></div></template>
+                    <template x-for="c in curatorList" :key="c.email">
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="recipients" :value="c.email"
+                               :id="'pc-' + c.email" x-model="picked"
+                               {% if not notification_controlled %}checked disabled{% endif %}>
+                        <label class="form-check-label" :for="'pc-' + c.email"><span x-text="c.email"></span> <span class="nc-tag" x-text="c.name"></span></label>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </section>
             </div>
           </div>
           {% endif %}
