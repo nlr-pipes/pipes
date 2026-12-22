@@ -29,7 +29,7 @@
       if (!btn) {
         return;
       }
-      titleEl.textContent = 'Send curation reminder email \u2014 ' + btn.dataset.groupName;
+      titleEl.textContent = 'Send curation reminder';
       form.action = btn.dataset.sendUrl;
       confirmBtn.disabled = true;
       summaryEl.innerHTML = '';
@@ -50,7 +50,7 @@
           summaryEl.innerHTML = html;
           // Alpine drives the "Preview as" dropdown inside the fragment.
           if (window.Alpine && Alpine.initTree) { Alpine.initTree(summaryEl); }
-          confirmBtn.disabled = !!summaryEl.querySelector('[data-ep-empty]');
+          confirmBtn.disabled = !!summaryEl.querySelector('[data-ep-empty], [data-ep-blocked]');
           modal.show();
         })
         .catch(function () {

@@ -29,6 +29,38 @@ class CatalogGroupNotifyCuratorsViewTest(NotifyViewsBase):
         bind(self.curator, self.group, 'Curator')
         pending(self.catalog, 'i1', group=self.group)
 
+    @override_settings(PIPES_ENVIRONMENT='dev')
+    def test_non_superuser_outside_prod_sees_that_nobody_is_emailed_and_cannot_send(self):
+        self.client.force_login(self.admin)
+        text = self.client.post(
+            reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, self.group.pk])).content.decode()
+        self.assertIn('data-ep-blocked', text)
+        self.assertIn('not sent from this environment', text)
+        self.assertNotIn(' checked', text.split('name="recipients"', 1)[1].split('>', 1)[0])
+
+    @override_settings(PIPES_ENVIRONMENT='dev')
+    def test_superuser_outside_prod_gets_unticked_enabled_boxes(self):
+        self.admin.is_superuser = True
+        self.admin.save()
+        self.client.force_login(self.admin)
+        text = self.client.post(
+            reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, self.group.pk])).content.decode()
+        box = text.split('name="recipients"', 1)[1].split('>', 1)[0]
+        self.assertNotIn('checked', box)
+        self.assertNotIn('disabled', box)
+        self.assertIn('Tick the curators to remind', text)
+        self.assertNotIn('data-ep-blocked', text)
+
+    @override_settings(PIPES_ENVIRONMENT='prod')
+    def test_prod_shows_every_curator_ticked_and_locked(self):
+        self.client.force_login(self.admin)
+        text = self.client.post(
+            reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, self.group.pk])).content.decode()
+        box = text.split('name="recipients"', 1)[1].split('>', 1)[0]
+        self.assertIn('checked', box)
+        self.assertIn('disabled', box)
+        self.assertIn('Every curator below will be emailed', text)
+
     def test_non_admin_forbidden_preview(self):
         self.client.force_login(self.other)
         resp = self.client.post(reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, self.group.pk]))
@@ -43,6 +75,9 @@ class CatalogGroupNotifyCuratorsViewTest(NotifyViewsBase):
         self.assertIn('Curation reminder: Cat', text)
         self.assertIn('i1', text)  # the full body, with the waiting item
         self.assertNotIn('data-ep-empty', text)
+        self.assertIn('Remind the curators of', text)
+        self.assertIn('1 item', text)  # what is waiting for that curator
+        self.assertIn('Email they will receive', text)
         self.assertEqual(mail.outbox, [])
 
     def test_preview_says_so_when_items_wait_but_no_curator(self):

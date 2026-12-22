@@ -1,0 +1,54 @@
+{% load plan_tags %}
+<div class="rp" x-data="{ cur: 0 }"{% if mode == 'none' %} data-ep-blocked{% endif %}>
+  <div class="rp-lead">
+    <div class="rp-lead-text">
+      <div class="rp-lead-title">Remind the curators of {{ section_name }}</div>
+      <div class="rp-lead-sub">
+        {{ rows|length }} curator{{ rows|length|pluralize }} {{ rows|length|pluralize:"has,have" }} items waiting for review.
+        Each curator gets their own email listing only their items.
+      </div>
+    </div>
+    <span class="badge text-bg-secondary text-uppercase">{{ environment }}</span>
+  </div>
+
+  <div class="rp-notice rp-notice-{{ mode }}">
+    <i class="fa-solid {% if mode == 'none' %}fa-ban{% elif mode == 'choose' %}fa-hand-pointer{% else %}fa-circle-check{% endif %}" aria-hidden="true"></i>
+    {% if mode == 'choose' %}
+      Tick the curators to remind. Curators you leave unticked are not emailed.
+    {% elif mode == 'none' %}
+      Notification emails are not sent from this environment, so no one below will be emailed.
+    {% else %}
+      Every curator below will be emailed.
+    {% endif %}
+  </div>
+
+  <div class="rp-grid">
+    <div class="rp-col rp-list">
+      <div class="rp-col-title">Curators</div>
+      {% for row in rows %}
+      <div class="rp-row" :class="{ 'is-active': cur === {{ forloop.counter0 }} }" @click="cur = {{ forloop.counter0 }}">
+        <input class="form-check-input" type="checkbox" name="recipients" id="rp-{{ forloop.counter0 }}"
+               value="{% recipient_value row.group row.email %}"{% if form_id %} form="{{ form_id }}"{% endif %}{% if row.group|is_ticked:mode %} checked{% endif %}{% if mode != 'choose' %} disabled{% endif %}>
+        <label class="rp-who" for="rp-{{ forloop.counter0 }}">
+          <span class="rp-name">{{ row.name }}</span>
+          <span class="rp-email">{{ row.email }}</span>
+        </label>
+        <span class="badge rp-count">{{ row.count }} item{{ row.count|pluralize }}</span>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="rp-col rp-mail">
+      <div class="rp-col-title">Email they will receive</div>
+      {% for row in rows %}
+      <div x-show="cur === {{ forloop.counter0 }}"{% if not forloop.first %} style="display:none;"{% endif %}>
+        <dl class="rp-meta">
+          <dt>To</dt><dd>{{ row.name }} &lt;{{ row.email }}&gt;</dd>
+          <dt>Subject</dt><dd class="fw-semibold">{{ row.plan.subject }}</dd>
+        </dl>
+        <pre class="rp-body">{{ row.plan.body|force_escape }}</pre>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
