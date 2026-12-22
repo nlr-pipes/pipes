@@ -1,6 +1,5 @@
 {% load plan_tags %}
 <div class="rp" x-ref="root" x-data="{
-       cur: 0,
        emails: [],
        sync() {
          this.emails = Array.from(this.$refs.root.querySelectorAll('input[name=recipients]:checked')).map(function (b) { return b.dataset.email; });
@@ -13,7 +12,7 @@
       <div class="rp-lead-title">Remind the curators of {{ section_name }}</div>
       <div class="rp-lead-sub">
         {{ total_items }} item{{ total_items|pluralize }} {{ total_items|pluralize:"is,are" }} waiting for review, across
-        {{ rows|length }} curator{{ rows|length|pluralize }}. Each curator gets their own email listing only their items.
+        {{ rows|length }} curator{{ rows|length|pluralize }}. The curators you tick receive one shared email.
       </div>
     </div>
     <span class="badge text-bg-secondary text-uppercase">{{ environment }}</span>
@@ -34,11 +33,11 @@
     <div class="rp-col rp-list">
       <div class="rp-col-title">Curators</div>
       {% for row in rows %}
-      <div class="rp-row" :class="{ 'is-active': cur === {{ forloop.counter0 }} }" @click="cur = {{ forloop.counter0 }}">
+      <div class="rp-row">
         <input class="form-check-input" type="checkbox" name="recipients" id="rp-{{ forloop.counter0 }}"
                value="{% recipient_value row.group row.email %}" data-email="{{ row.email }}" @change="sync()"{% if form_id %} form="{{ form_id }}"{% endif %}{% if row.group|is_ticked:mode %} checked{% endif %}{% if mode != 'choose' %} disabled{% endif %}>
         <label class="rp-who" for="rp-{{ forloop.counter0 }}">
-          <span class="rp-name" id="rp-name-{{ forloop.counter0 }}">{{ row.name }}</span>
+          <span class="rp-name">{{ row.name }}</span>
           <span class="rp-email">{{ row.email }}</span>
         </label>
       </div>
@@ -46,7 +45,7 @@
     </div>
 
     <div class="rp-col rp-mail">
-      <div class="rp-col-title">Email they will receive</div>
+      <div class="rp-col-title">Email</div>
       <dl class="rp-meta">
         <dt>To</dt>
         <dd>
@@ -54,17 +53,10 @@
           <template x-for="e in emails" :key="e"><span class="rp-chip" x-text="e"></span></template>
         </dd>
       </dl>
-      <div class="rp-sample">
-        Sample: the email <strong x-text="document.querySelector('#rp-name-' + cur).textContent"></strong> would receive. Each person gets their own copy with their own items.
-      </div>
-      {% for row in rows %}
-      <div x-show="cur === {{ forloop.counter0 }}"{% if not forloop.first %} style="display:none;"{% endif %}>
-        <dl class="rp-meta rp-meta-tight">
-          <dt>Subject</dt><dd class="fw-semibold">{{ row.plan.subject }}</dd>
-        </dl>
-        <pre class="rp-body">{{ row.plan.body|force_escape }}</pre>
-      </div>
-      {% endfor %}
+      <dl class="rp-meta rp-meta-tight">
+        <dt>Subject</dt><dd class="fw-semibold">{{ plan.subject }}</dd>
+      </dl>
+      <pre class="rp-body">{{ plan.body|force_escape }}</pre>
     </div>
   </div>
 </div>

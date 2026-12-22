@@ -32,17 +32,12 @@ def reminder_preview(request, catalog, scope, section_name):
     notifications = resolve_curator_notifications(catalog, scope=scope) if scope is not None and scope.pk else []
     plans = safe_build(build_reminder_plans, request, catalog, notifications) or []
     if plans:
-        by_key = {f'curator:{(n.user.email or "").strip().lower()}': n for n in notifications}
-        rows = []
-        for plan in plans:
-            notification = by_key[plan.key]
-            rows.append({
-                'plan': plan, 'group': plan.to[0], 'count': len(notification.items),
-                'email': plan.to[0].addresses[0],
-                'name': notification.user.get_full_name() or notification.user.get_username(),
-            })
+        names = {(n.user.email or '').strip().lower(): n.user.get_full_name() or n.user.get_username()
+                 for n in notifications}
+        rows = [{'group': g, 'email': g.addresses[0], 'name': names[g.addresses[0].strip().lower()]}
+                for plan in plans for g in plan.to]
         return HttpResponse(render_to_string('notification/curation/_reminder_preview.html', {
-            'rows': rows, 'section_name': section_name,
+            'rows': rows, 'plan': plans[0], 'section_name': section_name,
             'total_items': len({ni.item.pk for n in notifications for ni in n.items}), 'environment': settings.PIPES_ENVIRONMENT,
             'mode': recipient_mode(request.user), 'form_id': 'notify-curators-form'}, request=request))
     waiting = section_qualifying_count(catalog, scope) if scope is not None else 0

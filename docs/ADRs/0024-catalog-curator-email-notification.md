@@ -67,14 +67,14 @@ since the copy was made (`lifecycle.master_changed`; reason `master_changed`, AD
 Published item with neither does not qualify, whether or not it is Approved Public. There
 is no automatic email.
 
-### 3. Preview before send: the email as each curator gets it, a box per curator
+### 3. Preview before send: one shared email, a box per curator
 
 Each section's "Send curation reminder email" button first calls that section's own
 preview view (`CatalogGroupNotifyCuratorsPreviewView`/`CatalogUngroupedNotifyCuratorsPreviewView`,
 `POST /catalogs/<pk>/groups/<cgid>/notify-curators/preview/` /
 `POST /catalogs/<pk>/ungrouped/notify-curators/preview/`,
 `catalog_group_notify_curators_preview` / `catalog_ungrouped_notify_curators_preview`), which
-returns the reminder preview fragment (`notification/curation/_reminder_preview.html`, ADR 0044) without sending anything: a header naming the section and one total (how many items are waiting, across how many curators), a one-line notice that depends on the rule (tick the curators to remind; every curator will be emailed; no email is sent from this environment), then two columns, **Curators** (one row per curator with a checkbox, name and address; unticked for a superuser outside prod, ticked and disabled in prod) and **Email they will receive** (a To line that lists the ticked curators and updates as boxes are ticked and unticked, then the Subject and full body of the curator highlighted in the list as a sample, each curator getting their own copy). Send is enabled only while at least one curator is ticked; `data-ep-blocked` marks the no-email case. When no curator can be emailed the fragment is
+returns the reminder preview fragment (`notification/curation/_reminder_preview.html`, ADR 0044) without sending anything: a header naming the section and one total (how many items are waiting, across how many curators), a one-line notice that depends on the rule (tick the curators to remind; every curator will be emailed; no email is sent from this environment), then two columns, **Curators** (one row per curator with a checkbox, name and address; unticked for a superuser outside prod, ticked and disabled in prod) and **Email** (a To line that lists the ticked curators and updates as boxes are ticked and unticked, then the Subject and the full body of the one shared message). Send is enabled only while at least one curator is ticked; `data-ep-blocked` marks the no-email case. When no curator can be emailed the fragment is
 one sentence marked `data-ep-empty` and Send is disabled: "N item(s) in '<name>' need curation, but
 no member of this section's access groups has the Curator role, so there is no one to email"
 (`recipients.py:section_qualifying_count` > 0) or "Nothing in '<name>' needs curation right now". Confirming
@@ -100,8 +100,8 @@ outside the section they intended to nudge.
 
 `build_reminder_plans(request, catalog, notifications)` (`pipes/notification/helpers/curation/reminder.py`, ADR 0042, ADR 0044) renders
 `notification/curation/reminder-subject.txt` and `notification/curation/reminder-body.txt`
-(plain text, not HTML) into one `EmailPlan` per curator, which `send_plans` sends as one `EmailMessage` each: `to` is the curator's
-email, there is no Cc or Bcc, and the sender is `DEFAULT_FROM_EMAIL`. The subject is `[PIPES] Curation reminder: <catalog name>`, collapsed to one line
+(plain text, not HTML) into one `EmailPlan` for each distinct set of waiting items (curators of the same section share it, so a section's reminder is one message), which `send_plans` sends as one `EmailMessage`: `to` is every ticked curator's
+email, each curator is named in the body so they know who else was asked and that one of them can take it, there is no Cc or Bcc, and the sender is `DEFAULT_FROM_EMAIL`. The subject is `[PIPES] Curation reminder: <catalog name>`, collapsed to one line
 so a newline in a catalog name can never break the header. Both templates wrap
 their content in `{% autoescape off %}...{% endautoescape %}` — Django's `render_to_string`
 autoescapes by default, which is correct for HTML output but wrong for a plain-text email

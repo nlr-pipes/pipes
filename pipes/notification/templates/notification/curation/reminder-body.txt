@@ -9,7 +9,7 @@ The following items in the "{{ catalog.name }}" catalog need your attention as a
   Update available to pull in.{% endif %}
   Open: {{ item.url }}
 {% endfor %}{% endfor %}
-This reminder was sent by {{ sender_name }}. You receive it because you hold the Curator role on these sections of the catalog.
+This reminder was sent by {{ sender_name }} to the curators of these sections: {{ curators|join:", " }}. You receive it because you hold the Curator role there, so one of you can take it.
 
 — PIPES
 {% endautoescape %}

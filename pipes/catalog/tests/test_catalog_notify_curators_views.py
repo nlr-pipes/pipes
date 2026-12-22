@@ -61,6 +61,17 @@ class CatalogGroupNotifyCuratorsViewTest(NotifyViewsBase):
         self.assertIn('disabled', box)
         self.assertIn('Every curator below will be emailed', text)
 
+    def test_two_curators_of_a_group_get_one_shared_email_with_both_in_to(self):
+        second = make_user('gcur2')
+        bind(second, self.group, 'Curator')
+        self.client.force_login(self.admin)
+        text = self.client.post(
+            reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, self.group.pk])).content.decode()
+        self.assertEqual(text.count('<pre class="rp-body">'), 1)  # one email, not one per curator
+        self.client.post(reverse('catalog_group_notify_curators_send', args=[self.catalog.pk, self.group.pk]))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(sorted(mail.outbox[0].to), ['gcur2@example.com', 'gcur@example.com'])
+
     def test_non_admin_forbidden_preview(self):
         self.client.force_login(self.other)
         resp = self.client.post(reverse('catalog_group_notify_curators_preview', args=[self.catalog.pk, self.group.pk]))
@@ -83,7 +94,9 @@ class CatalogGroupNotifyCuratorsViewTest(NotifyViewsBase):
         self.assertNotIn('$el.querySelectorAll', text)
         self.assertNotIn('rp-count', text)  # no per-curator badge
         self.assertIn('x-for="e in emails"', text)  # the To line follows the ticked boxes
-        self.assertIn('Email they will receive', text)
+        self.assertNotIn('Sample', text)
+        self.assertNotIn('Each person gets their own copy', text)
+        self.assertIn('x-for="e in emails"', text)
         self.assertEqual(mail.outbox, [])
 
     def test_preview_says_so_when_items_wait_but_no_curator(self):

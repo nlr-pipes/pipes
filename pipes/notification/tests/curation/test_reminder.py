@@ -101,19 +101,44 @@ class SendNotificationEmailTest(TestCase):
 
 
 class ReminderPlanTest(SendNotificationEmailTest):
-    def test_one_unticked_plan_per_curator_with_full_body(self):
+    def _two_curators(self, second_items=None):
         other = make_user('cur2')
-        notifications = [
+        return [
             self._notification(),
-            CuratorNotification(user=other, items=[
+            CuratorNotification(user=other, items=second_items or [
                 NotifyItem(item=self.item, reason='pending', section_label=UNGROUPED_SECTION_LABEL)]),
         ]
-        plans = build_reminder_plans(self._request(), self.catalog, notifications)
-        self.assertEqual([p.to[0].addresses for p in plans], [['cur@example.com'], ['cur2@example.com']])
-        self.assertTrue(all(not p.to[0].fixed and not p.to[0].default_ticked for p in plans))
-        self.assertTrue(all(p.preview_body and not p.html and p.cc == [] for p in plans))
+
+    def test_curators_with_the_same_items_share_one_unticked_plan(self):
+        plans = build_reminder_plans(self._request(), self.catalog, self._two_curators())
+        self.assertEqual(len(plans), 1)
+        plan = plans[0]
+        self.assertEqual([g.addresses for g in plan.to], [['cur@example.com'], ['cur2@example.com']])
+        self.assertTrue(all(not g.fixed and not g.default_ticked for g in plan.to))
+        self.assertTrue(plan.preview_body and not plan.html and plan.cc == [])
+        self.assertIn('My Dataset', plan.body)
+        self.assertEqual(plan.subject, '[PIPES] Curation reminder: Test Catalog')
+
+    def test_the_body_names_every_curator_so_each_knows_who_else_was_asked(self):
+        plan = build_reminder_plans(self._request(), self.catalog, self._two_curators())[0]
+        self.assertIn('cur, cur2', plan.body)
+
+    def test_all_ticked_curators_get_one_message_with_everyone_in_to(self):
+        plans = build_reminder_plans(self._request(), self.catalog, self._two_curators())
+        send_plans(plans, set(), None)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(sorted(mail.outbox[0].to), ['cur2@example.com', 'cur@example.com'])
+        self.assertEqual(mail.outbox[0].cc, [])
+        self.assertEqual(mail.outbox[0].bcc, [])
+
+    def test_curators_with_different_items_get_separate_messages(self):
+        other_item = pending(self.catalog, 'Other Thing')
+        second = [NotifyItem(item=other_item, reason='pending', section_label=UNGROUPED_SECTION_LABEL)]
+        plans = build_reminder_plans(self._request(), self.catalog, self._two_curators(second))
+        self.assertEqual(len(plans), 2)
         self.assertIn('My Dataset', plans[0].body)
-        self.assertEqual(plans[0].subject, '[PIPES] Curation reminder: Test Catalog')
+        self.assertNotIn('Other Thing', plans[0].body)
+        self.assertIn('Other Thing', plans[1].body)
 
     def test_curator_without_email_gets_no_plan(self):
         self.user.email = ''
