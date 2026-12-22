@@ -77,7 +77,10 @@ class CatalogGroupNotifyCuratorsViewTest(NotifyViewsBase):
         self.assertNotIn('data-ep-empty', text)
         self.assertIn('Remind the curators of', text)
         self.assertIn('1 item is waiting for review, across 1 curator', ' '.join(text.split()))  # one global number
-        self.assertIn('this.$el.querySelectorAll', text)
+        # $el is the clicked checkbox inside a @change handler, so the boxes are found through a ref
+        self.assertIn('x-ref="root"', text)
+        self.assertIn('this.$refs.root.querySelectorAll', text)
+        self.assertNotIn('$el.querySelectorAll', text)
         self.assertNotIn('rp-count', text)  # no per-curator badge
         self.assertIn('x-for="e in emails"', text)  # the To line follows the ticked boxes
         self.assertIn('Email they will receive', text)

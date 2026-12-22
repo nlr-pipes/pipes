@@ -1,9 +1,9 @@
 {% load plan_tags %}
-<div class="rp" x-data="{
+<div class="rp" x-ref="root" x-data="{
        cur: 0,
        emails: [],
        sync() {
-         this.emails = Array.from(this.$el.querySelectorAll('input[name=recipients]:checked')).map(function (b) { return b.dataset.email; });
+         this.emails = Array.from(this.$refs.root.querySelectorAll('input[name=recipients]:checked')).map(function (b) { return b.dataset.email; });
          const send = document.getElementById('notifyGroupCuratorsConfirmBtn');
          if (send) { send.disabled = this.emails.length === 0; }
        }
