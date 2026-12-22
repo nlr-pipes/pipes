@@ -1826,3 +1826,6 @@ input.manage-section-name:focus {
 .nc-tag { margin-left: .35rem; padding: 0 .4rem; background: #e9ecef; color: #495057; font-size: .68rem; border-radius: 10px; white-space: nowrap; }
 .nc-empty { color: #6c757d; font-size: .75rem; font-style: italic; }
 #submit-to-catalog-modal .modal-footer { border-top: 0; }
+.nc-item { padding-bottom: .4rem; }
+.nc-item + .nc-item { margin-top: .4rem; padding-top: .4rem; border-top: 1px dashed #e9ecef; }
+.nc-item-title { font-weight: 600; font-size: .8125rem; margin-bottom: .15rem; }

@@ -93,6 +93,7 @@ class AddNotificationTests(AddRemoveBase):
         self.assertIn('data-choose="1"', html)
         self.assertIn('Notification controls (Superuser only)', html)
         self.assertIn('Nothing is ticked by default', html)
+        self.assertIn('so their boxes under each item change together', html)
 
     @override_settings(PIPES_ENVIRONMENT='prod')
     def test_superuser_panel_in_prod_says_everyone_is_emailed(self):
@@ -108,6 +109,7 @@ class AddNotificationTests(AddRemoveBase):
         self.client.force_login(self.admin)
         html = self.client.get(reverse('catalog_detail', args=[self.catalog.pk])).content.decode()
         self.assertIn('data-contacts="a@example.org"', html)
+        self.assertIn('data-item-name="n10"', html)
 
     def test_the_preview_post_is_no_longer_a_preview(self):
         from pipes.catalog.models import CatalogItem

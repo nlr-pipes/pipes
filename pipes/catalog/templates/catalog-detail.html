@@ -458,7 +458,7 @@
           </thead>
           <tbody>
             {% for master in add_picker_masters %}
-            <tr class="picker-row" data-name="{{ master.name|lower }} {{ master.contacts|join:' '|lower }}" data-contacts="{{ master.contacts|join:' '|lower }}">
+            <tr class="picker-row" data-name="{{ master.name|lower }} {{ master.contacts|join:' '|lower }}" data-contacts="{{ master.contacts|join:' '|lower }}" data-item-name="{{ master.name }}">
               <td><input class="form-check-input" type="checkbox" name="entity_ids" value="{{ master.pk }}" id="pick-{{ master.pk }}" aria-label="Select {{ master.name }}"></td>
               <td><span class="badge" style="font-size:0.65rem;background-color:{% if master.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{{ master.kind_label }}</span></td>
               <td class="small"><label for="pick-{{ master.pk }}" class="mb-0">{{ master.name }}</label></td>
@@ -501,7 +501,7 @@
               <span class="nc-step">1</span>
               <div>
                 <div class="nc-title">Notification to item contacts</div>
-                <div class="nc-desc">Tells each contact which of the selected items were added to this catalog.</div>
+                <div class="nc-desc">Tells each contact which of the selected items were added to this catalog. A contact of several items gets one email listing all of them, so their boxes under each item change together.</div>
               </div>
             </header>
             <div class="nc-row">
@@ -736,44 +736,63 @@
     if (!pickerNotify || !pickerNotifyTo) return;
     const admin = pickerNotify.dataset.adminEmail || '';
     const choose = pickerNotify.dataset.choose === '1';
-    const counts = {};
+    const ticked = {};
+    pickerNotifyTo.querySelectorAll('input[name="recipients"]').forEach(function (b) { ticked[b.value] = b.checked; });
+    const groups = [];
     document.querySelectorAll('#picker-list .picker-row').forEach(function (row) {
       const box = row.querySelector('input[name="entity_ids"]');
       if (!box || !box.checked) return;
-      (row.dataset.contacts || '').split(' ').filter(Boolean).forEach(function (address) {
-        if (address !== admin) counts[address] = (counts[address] || 0) + 1;
-      });
+      const contacts = (row.dataset.contacts || '').split(' ').filter(function (a) { return a && a !== admin; });
+      groups.push({ name: row.dataset.itemName || 'Item', contacts: contacts });
     });
-    const ticked = {};
-    pickerNotifyTo.querySelectorAll('input[name="recipients"]').forEach(function (b) { ticked[b.value] = b.checked; });
-    const addresses = Object.keys(counts).sort();
     pickerNotifyTo.textContent = '';
-    if (!addresses.length) {
-      const empty = document.createElement('div');
-      empty.className = 'nc-empty';
-      empty.textContent = document.querySelector('#picker-list input[name="entity_ids"]:checked')
-        ? 'The selected items have no contacts, so no email is sent.' : 'Select items to see their contacts.';
-      pickerNotifyTo.appendChild(empty);
+    if (!groups.length) {
+      pickerNotifyTo.appendChild(emptyNote('Select items to see their contacts.'));
       return;
     }
-    addresses.forEach(function (address, i) {
-      const wrap = document.createElement('div');
-      wrap.className = 'form-check';
-      const input = document.createElement('input');
-      input.type = 'checkbox'; input.className = 'form-check-input'; input.name = 'recipients';
-      input.value = address; input.id = 'pn-' + i;
-      if (!choose) { input.checked = true; input.disabled = true; } else { input.checked = !!ticked[address]; }
-      const label = document.createElement('label');
-      label.className = 'form-check-label'; label.htmlFor = input.id;
-      label.appendChild(document.createTextNode(address + ' '));
-      const tag = document.createElement('span');
-      tag.className = 'nc-tag';
-      tag.textContent = counts[address] + (counts[address] === 1 ? ' item' : ' items');
-      label.appendChild(tag);
-      wrap.appendChild(input); wrap.appendChild(label);
-      pickerNotifyTo.appendChild(wrap);
+    let n = 0;
+    groups.forEach(function (group) {
+      const section = document.createElement('div');
+      section.className = 'nc-item';
+      const title = document.createElement('div');
+      title.className = 'nc-item-title';
+      title.textContent = group.name;
+      section.appendChild(title);
+      if (!group.contacts.length) {
+        section.appendChild(emptyNote('No contact email, so nobody is emailed about this item.'));
+      }
+      group.contacts.forEach(function (address) {
+        const wrap = document.createElement('div');
+        wrap.className = 'form-check';
+        const input = document.createElement('input');
+        input.type = 'checkbox'; input.className = 'form-check-input'; input.name = 'recipients';
+        input.value = address; input.id = 'pn-' + (n += 1);
+        if (!choose) { input.checked = true; input.disabled = true; } else { input.checked = !!ticked[address]; }
+        const label = document.createElement('label');
+        label.className = 'form-check-label'; label.htmlFor = input.id;
+        label.textContent = address;
+        wrap.appendChild(input); wrap.appendChild(label);
+        section.appendChild(wrap);
+      });
+      pickerNotifyTo.appendChild(section);
     });
   }
+
+  function emptyNote(text) {
+    const el = document.createElement('div');
+    el.className = 'nc-empty';
+    el.textContent = text;
+    return el;
+  }
+
+  // The same address under several items is one email, so its boxes change together.
+  if (pickerNotifyTo) pickerNotifyTo.addEventListener('change', function (e) {
+    const box = e.target;
+    if (!box.matches || !box.matches('input[name="recipients"]')) return;
+    pickerNotifyTo.querySelectorAll('input[name="recipients"]').forEach(function (other) {
+      if (other !== box && other.value === box.value) other.checked = box.checked;
+    });
+  });
 
   function filterPicker(query) {
     let shown = 0;
