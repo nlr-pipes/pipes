@@ -296,8 +296,9 @@
           </div>
 
           <p class="publish-intro mt-4 mb-0">
-            <i class="fa-regular fa-envelope"></i>
-            <span>After you submit, you will receive a confirmation, and the catalog's curators will be notified to review the item and prepare it for publication.</span>
+            <i class="fa-solid fa-circle-info"></i>
+            <span x-show="!(cat && cat.is_public && preApprove === '1')">After you submit, you will receive a confirmation, and the catalog's curators will be notified to review the item and prepare it for publication.</span>
+            <span x-show="cat && cat.is_public && preApprove === '1'" x-cloak>After you submit, you will receive a confirmation, and the catalog's curators will be notified to review the item and prepare it for public release. It becomes public once curation is complete, provided the record is not changed during curation.</span>
           </p>
         </div>
         <div class="modal-footer">
