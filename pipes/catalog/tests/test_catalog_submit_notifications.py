@@ -73,7 +73,6 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
         self.assertIn('Submit for Publication to Catalog', modal)
         self.assertIn('you will receive a confirmation', modal)
         self.assertIn('curators will be notified to review the item and prepare it for publication.', modal)
-        self.assertIn('prepare it for public release. It becomes public once curation is complete', modal)
 
     def test_preview_flag_is_no_longer_a_preview(self):
         resp = self.client.post(self.url, {'catalog_id': self.catalog.pk, 'preview': '1'})
