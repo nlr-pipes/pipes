@@ -73,10 +73,11 @@ def _build_message(request, item):
 def build_public_approval_plan(request, item, *, notify_contacts: bool = False) -> EmailPlan | None:
     """The "approved for public" email as ONE message (ADR 0023, ADR 0044).
 
-    To: the item's contacts (ADR 0043), only when the item newly became public (`notify_contacts`).
-    Cc: the approver (ticked by default), the submitter (newly public only), the other catalog admins
-    and the curators of the catalog and of the item's group or ungrouped section, each only with an
-    address. When no To address is chosen the chosen Cc addresses become the To line (`send_plans`).
+    To: the item's contacts (ADR 0043), only when the item newly became public (`notify_contacts`);
+    with no contacts, the approver. Cc: the approver when there are contacts, the submitter (newly
+    public only), the other catalog admins and the curators of the catalog and of the item's group or
+    ungrouped section, each only with an address. When no To address is chosen the chosen Cc addresses
+    become the To line (`send_plans`).
     `item` may be an unsaved in-memory copy (preview). Returns None when nobody could receive it.
     """
     seen = []
@@ -88,7 +89,8 @@ def build_public_approval_plan(request, item, *, notify_contacts: bool = False) 
         seen.extend(addresses)
         return RecipientGroup(key, label, addresses, role=role, **kwargs)
 
-    cc = [g for g in [person('approver', 'You', 'Approver', request.user.email, default_ticked=True)] if g]
+    approver = person('approver', 'You', 'Approver', request.user.email, default_ticked=True)
+    cc = []
     to = []
     if notify_contacts:
         submitter = item.created_by
@@ -101,6 +103,9 @@ def build_public_approval_plan(request, item, *, notify_contacts: bool = False) 
         if contacts:
             seen.extend(contacts)
             to.append(RecipientGroup('contacts', 'Item contacts', contacts, role='Contact'))
+    # With contacts the approver is Cc'd; with none the approver is the one To recipient.
+    if approver:
+        (cc if to else to).insert(0, approver)
     for role, lookup in (('Admin', admins_for_resource), ('Curator', curators_for_resource)):
         for user in _holders(item, lookup):
             if user.pk == request.user.pk:
@@ -122,11 +127,13 @@ def build_public_approval_plan(request, item, *, notify_contacts: bool = False) 
 def preview_context(plan: EmailPlan, item) -> dict:
     """What `notification/approval/_approval_preview.html` needs besides the mode: the To and Cc
     sections (a section with no one is left out), the catalog and the item's name."""
+    contacts = any(group.key == 'contacts' for group in plan.to)
     parts = [
         {'section': 'to', 'label': 'To', 'groups': plan.to,
-         'hint': "The item's contacts, told that it is now public."},
+         'hint': "The item's contacts, told that it is now public." if contacts else 'You, as the approver.'},
         {'section': 'cc', 'label': 'Cc', 'groups': plan.cc,
-         'hint': 'You, the submitter, the other catalog admins and the curators.'},
+         'hint': ('You, the submitter, the other catalog admins and the curators.' if contacts
+                  else 'The submitter, the other catalog admins and the curators.')},
     ]
     return {'plan': plan, 'catalog': item.catalog, 'item_name': _item_display_name(item),
             'parts': [part for part in parts if part['groups']]}

@@ -94,7 +94,8 @@ returns the same email as step 2 of a large centered modal (`notification/approv
   `approved_public`, including a pre-approval applied at curation, and it was not public before),
   each contact of the live copy (`owner.email`, else `teams[].contact`, else `authors[].email`;
   ADR 0043), one box per address. Re-curating an item that was already public has no To contacts.
-- **Cc:** the acting user (`request.user`, "You"), the submitter (`CatalogItem.created_by`, active
+  With no contacts, the To line is the acting user (`request.user`, "You", the approver).
+- **Cc:** the acting user when there are contacts, the submitter (`CatalogItem.created_by`, active
   account, only when the item newly becomes public), the other **catalog admins** (users holding the
   Admin role on the catalog or on the item's own section: its `group`, or the ungrouped section,
   `CatalogUngroupedScope`, ADR 0022) and the **curators** of the same scopes who are not admins.
@@ -102,7 +103,8 @@ returns the same email as step 2 of a large centered modal (`notification/approv
   `admins_for_resource`. A user with no email, a deactivated one, or an address already listed
   is left out.
 - **Bcc:** none.
-- When no To address is chosen (no contacts, or none ticked), the chosen Cc addresses become the
+- It is always one message with one To line and one Cc line, never a copy per person. When no To
+  address is chosen (for example the contacts are left unticked), the chosen Cc addresses become the
   To line (`send_plans`); with no recipient at all, nothing is sent and the sender returns `False`.
 - A superuser outside prod ticks the boxes (the approver starts ticked, everything else unticked);
   in prod every box is ticked and locked (ADR 0044).
