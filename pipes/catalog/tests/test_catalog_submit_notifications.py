@@ -143,7 +143,7 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
 
     def test_modal_hides_curator_section_from_a_non_superuser(self):
         modal = self._modal()
-        self.assertNotIn('Curators to notify', modal)
+        self.assertNotIn('Superuser controls', modal)
         self.assertNotIn('submit_curator@example.com', self.client.get(
             reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk})).content.decode())
 
@@ -152,7 +152,7 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
         self.owner.is_superuser = True
         self.owner.save()
         modal = self._modal()
-        self.assertIn('Curators to notify', modal)
+        self.assertIn('Superuser controls', modal)
         self.assertIn('Superuser only', modal)
         page = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk})).content.decode()
         self.assertIn('submit_curator@example.com', page)  # in the json_script the modal reads

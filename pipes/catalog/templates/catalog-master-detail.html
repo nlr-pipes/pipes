@@ -308,19 +308,26 @@
             </template>
           </div>
 
+
+          <p class="publish-intro mt-4 mb-0">
+            <i class="fa-solid fa-circle-info"></i>
+            <span>After you submit, you will receive a confirmation, and the catalog's curators will be notified to review the item and prepare it for publication.</span>
+          </p>
+
           {% if request.user.is_superuser %}
-          <div class="manage-access mt-4" x-data="{ open: false }" x-show="cat" x-cloak id="publish-curators">
-            <button type="button" class="manage-access-toggle" @click="open = !open"
+          <hr class="mt-4 mb-3" x-show="cat" x-cloak>
+          <div class="superuser-zone" x-data="{ open: false }" x-show="cat" x-cloak id="publish-curators">
+            <button type="button" class="superuser-zone-toggle" @click="open = !open"
                     :aria-expanded="open ? 'true' : 'false'" aria-expanded="false" aria-controls="publish-curators-body">
-              <i class="fa-solid fa-users fa-sm" style="color:#0079C2;" aria-hidden="true"></i>
-              <span class="manage-access-title">Curators to notify</span>
-              <span class="badge text-bg-warning">Superuser only</span>
-              <span class="manage-access-summary" x-text="curatorList.length ? (notificationControlled ? curatorList.filter(c => picked.includes(c.email)).length + ' of ' + curatorList.length + ' selected' : curatorList.length + ' (always notified)') : 'No curators'"></span>
-              <i class="fa-solid fa-chevron-down fa-sm manage-access-chevron" aria-hidden="true"></i>
+              <i class="fa-solid fa-user-shield" aria-hidden="true"></i>
+              <span class="fw-semibold">Superuser controls</span>
+              <span class="badge text-bg-danger">Superuser only</span>
+              <i class="fa-solid fa-chevron-down fa-sm ms-auto" aria-hidden="true"></i>
             </button>
-            <div class="manage-access-body" id="publish-curators-body" x-show="open" style="display:none;">
+            <div class="superuser-zone-body" id="publish-curators-body" x-show="open" style="display:none;">
+              <div class="fw-semibold small mb-1">Curation request email</div>
               <p class="text-muted small mb-2">
-                {% if notification_controlled %}Tick the curators who should receive the curation request email. Unticked curators are not emailed.
+                {% if notification_controlled %}Tick the curators who should receive it. Unticked curators are not emailed.
                 {% else %}Notifications are not controlled in this environment: every curator below is emailed.{% endif %}
               </p>
               <template x-if="!curatorList.length"><p class="text-muted small mb-0">No curator is bound to this catalog or section.</p></template>
@@ -335,11 +342,6 @@
             </div>
           </div>
           {% endif %}
-
-          <p class="publish-intro mt-4 mb-0">
-            <i class="fa-solid fa-circle-info"></i>
-            <span>After you submit, you will receive a confirmation, and the catalog's curators will be notified to review the item and prepare it for publication.</span>
-          </p>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
