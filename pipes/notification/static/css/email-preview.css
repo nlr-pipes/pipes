@@ -43,4 +43,6 @@
 .ap-role-contact { background: #e3f1d3; color: #3f5a1c; }
 .ap-role-admin { background: #d9ecf8; color: #004a75; }
 .ap-role-approver { background: #efe3f6; color: #5b2a78; }
-.ap-frame { display: block; width: 100%; height: 26rem; border: 0; border-top: 1px solid #e9ecef; background: #fff; }
+.ap-grid .rp-mail { display: flex; flex-direction: column; }
+/* The frame takes whatever height the recipients column gives the row, and never less than 26rem. */
+.ap-frame { display: block; width: 100%; flex: 1 1 26rem; min-height: 26rem; border: 0; border-top: 1px solid #e9ecef; background: #fff; }
