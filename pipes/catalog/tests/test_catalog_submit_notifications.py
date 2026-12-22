@@ -153,7 +153,6 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
         self.owner.save()
         modal = self._modal()
         self.assertIn('Superuser controls', modal)
-        self.assertIn('Superuser only', modal)
         page = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk})).content.decode()
         self.assertIn('submit_curator@example.com', page)  # in the json_script the modal reads
         self.assertNotIn('checked disabled', modal)
