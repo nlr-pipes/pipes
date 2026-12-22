@@ -50,7 +50,8 @@
           summaryEl.innerHTML = html;
           // Alpine drives the "Preview as" dropdown inside the fragment.
           if (window.Alpine && Alpine.initTree) { Alpine.initTree(summaryEl); }
-          confirmBtn.disabled = !!summaryEl.querySelector('[data-ep-empty], [data-ep-blocked]');
+          // Send needs at least one ticked curator (none when nobody can be emailed).
+          confirmBtn.disabled = !summaryEl.querySelector('input[name="recipients"]:checked');
           modal.show();
         })
         .catch(function () {

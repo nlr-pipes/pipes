@@ -42,7 +42,8 @@ def reminder_preview(request, catalog, scope, section_name):
                 'name': notification.user.get_full_name() or notification.user.get_username(),
             })
         return HttpResponse(render_to_string('notification/curation/_reminder_preview.html', {
-            'rows': rows, 'section_name': section_name, 'environment': settings.PIPES_ENVIRONMENT,
+            'rows': rows, 'section_name': section_name,
+            'total_items': len({ni.item.pk for n in notifications for ni in n.items}), 'environment': settings.PIPES_ENVIRONMENT,
             'mode': recipient_mode(request.user), 'form_id': 'notify-curators-form'}, request=request))
     waiting = section_qualifying_count(catalog, scope) if scope is not None else 0
     if waiting:
