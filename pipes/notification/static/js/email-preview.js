@@ -49,6 +49,9 @@
       const noEmail = response.status === 204;
       if (noEmail && !button.dataset.epAlwaysConfirm) { submitAs(form, button); return; }
       modalEl.querySelector('.ep-modal-title').textContent = button.dataset.epTitle || 'Review the email';
+      const dialog = modalEl.querySelector('.modal-dialog');
+      dialog.classList.toggle('modal-xl', button.dataset.epSize === 'xl');
+      dialog.classList.toggle('modal-lg', button.dataset.epSize !== 'xl');
       modalEl.querySelector('.ep-modal-note').textContent = button.dataset.epNote || '';
       modalEl.querySelector('.ep-body').innerHTML = noEmail ? '' : await response.text();
       const confirm = modalEl.querySelector('[data-ep-confirm]');

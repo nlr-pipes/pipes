@@ -3,9 +3,9 @@
 `build_public_approval_plan` builds the one message of the item action view, once for the preview
 and once after the item has actually been saved with `approved_public=True` (`plan.send_plans`
 sends it). It reads the per-catalog item's live copy: the message contains the item's full public
-metadata: To the acting curator and every other curator who can see this item (catalog-wide plus the
-item's group, or the ungrouped section). With `notify_contacts` (the item newly became public), the
-submitter and the item's contacts (`item_contacts`, ADR 0043) are offered in Cc. It has no Bcc.
+metadata. To the item's contacts (`item_contacts`, ADR 0043) when the item newly became public; Cc
+the approver, the submitter, the other catalog admins and the curators who can see the item. It has
+no Bcc.
 """
 import logging
 
@@ -16,7 +16,7 @@ from pipes.catalog.models import CatalogUngroupedScope
 from pipes.family.helpers.metadata_display import build_metadata_sections
 from pipes.family.utils import get_catalog_schema_class, get_kind_label
 from pipes.notification.helpers.addresses import unique_addresses
-from pipes.notification.helpers.curators import curators_for_resource
+from pipes.notification.helpers.curators import admins_for_resource, curators_for_resource
 from pipes.notification.helpers.item_contacts import item_contacts
 from pipes.notification.helpers.plan import EmailPlan, RecipientGroup
 
@@ -29,20 +29,19 @@ def _item_display_name(item) -> str:
     return metadata.get('display_name') or metadata.get('name') or item.entity.name
 
 
-def _resolve_cc_recipients(item, acting_user):
-    """Union of the catalog-wide curators and the curators of the item's own section
-    (its group, or the ungrouped section for an ungrouped item, ADR 0022), deduplicated
-    by user pk, minus the acting user and any blank-email user."""
-    recipients_by_pk = {}
-    for user in curators_for_resource(item.catalog):
-        recipients_by_pk[user.pk] = user
-    section = item.group if item.group_id is not None else (
+def _section(item):
+    """The item's own section: its group, or the ungrouped section (ADR 0022)."""
+    return item.group if item.group_id is not None else (
         CatalogUngroupedScope.objects.filter(catalog=item.catalog).first())
+
+
+def _holders(item, lookup):
+    """Users `lookup` finds on the catalog and on the item's section, deduplicated by pk."""
+    by_pk = {user.pk: user for user in lookup(item.catalog)}
+    section = _section(item)
     if section is not None:
-        for user in curators_for_resource(section):
-            recipients_by_pk[user.pk] = user
-    recipients_by_pk.pop(acting_user.pk, None)
-    return [u for u in recipients_by_pk.values() if u.email]
+        by_pk.update({user.pk: user for user in lookup(section)})
+    return list(by_pk.values())
 
 
 def _build_message(request, item):
@@ -74,32 +73,42 @@ def _build_message(request, item):
 def build_public_approval_plan(request, item, *, notify_contacts: bool = False) -> EmailPlan | None:
     """The "approved for public" email as ONE message (ADR 0023, ADR 0044).
 
-    To: the approver (ticked by default) and every other curator who can see the item
-    (catalog-wide plus the item's group, or the ungrouped section), each only with an address.
-    With `notify_contacts` (the item newly became public) the submitter and the item's contacts
-    (ADR 0043) are offered in Cc. `item` may be an unsaved in-memory copy (preview). Returns None
-    when nobody could receive it.
+    To: the item's contacts (ADR 0043), only when the item newly became public (`notify_contacts`).
+    Cc: the approver (ticked by default), the submitter (newly public only), the other catalog admins
+    and the curators of the catalog and of the item's group or ungrouped section, each only with an
+    address. When no To address is chosen the chosen Cc addresses become the To line (`send_plans`).
+    `item` may be an unsaved in-memory copy (preview). Returns None when nobody could receive it.
     """
-    approver = unique_addresses([request.user.email or ''])
-    to = [RecipientGroup('approver', 'You', approver, default_ticked=True)] if approver else []
-    seen = list(approver)
-    for user in _resolve_cc_recipients(item, request.user):
-        address = unique_addresses([user.email], exclude=seen)
-        if not address:
-            continue
-        seen.extend(address)
-        to.append(RecipientGroup(
-            f'curator:{address[0].lower()}', user.get_full_name() or user.get_username(), address))
-    cc = []
+    seen = []
+
+    def person(key, label, role, address, **kwargs):
+        addresses = unique_addresses([address or ''], exclude=seen)
+        if not addresses:
+            return None
+        seen.extend(addresses)
+        return RecipientGroup(key, label, addresses, role=role, **kwargs)
+
+    cc = [g for g in [person('approver', 'You', 'Approver', request.user.email, default_ticked=True)] if g]
+    to = []
     if notify_contacts:
         submitter = item.created_by
-        submitter_email = submitter.email if submitter is not None and submitter.is_active else ''
-        submitter_addresses = unique_addresses([submitter_email], exclude=seen)
-        if submitter_addresses:
-            cc.append(RecipientGroup('submitter', 'Submitter', submitter_addresses))
-        contacts = unique_addresses(item_contacts(item.live_metadata), exclude=seen + submitter_addresses)
+        if submitter is not None and submitter.is_active:
+            group = person('submitter', submitter.get_full_name() or submitter.get_username(),
+                           'Submitter', submitter.email)
+            if group:
+                cc.append(group)
+        contacts = unique_addresses(item_contacts(item.live_metadata), exclude=seen)
         if contacts:
-            cc.append(RecipientGroup('contacts', 'Item contacts', contacts))
+            seen.extend(contacts)
+            to.append(RecipientGroup('contacts', 'Item contacts', contacts, role='Contact'))
+    for role, lookup in (('Admin', admins_for_resource), ('Curator', curators_for_resource)):
+        for user in _holders(item, lookup):
+            if user.pk == request.user.pk:
+                continue
+            group = person(f'{role.lower()}:{user.pk}', user.get_full_name() or user.get_username(),
+                           role, user.email)
+            if group:
+                cc.append(group)
     if not to and not cc:
         logger.warning(
             'No recipient for the public-approval email (user=%s, catalog=%s, item=%s)',
@@ -108,3 +117,16 @@ def build_public_approval_plan(request, item, *, notify_contacts: bool = False) 
         return None
     subject, body = _build_message(request, item)
     return EmailPlan('public_approval', subject, body, html=True, to=to, cc=cc)
+
+
+def preview_context(plan: EmailPlan, item) -> dict:
+    """What `notification/approval/_approval_preview.html` needs besides the mode: the To and Cc
+    sections (a section with no one is left out), the catalog and the item's name."""
+    parts = [
+        {'section': 'to', 'label': 'To', 'groups': plan.to,
+         'hint': "The item's contacts, told that it is now public."},
+        {'section': 'cc', 'label': 'Cc', 'groups': plan.cc,
+         'hint': 'You, the submitter, the other catalog admins and the curators.'},
+    ]
+    return {'plan': plan, 'catalog': item.catalog, 'item_name': _item_display_name(item),
+            'parts': [part for part in parts if part['groups']]}

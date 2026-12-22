@@ -1,7 +1,7 @@
 # ADR 0023 — Public Approval Flag with Terms Agreement Gate
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-12-01 (×2), 2026-12-14, 2026-12-16, 2026-12-18, 2026-12-21, 2026-12-21
+**Updated:** 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-02, 2026-11-09, 2026-11-10, 2026-11-22, 2026-12-01 (×2), 2026-12-14, 2026-12-16, 2026-12-18, 2026-12-21, 2026-12-21, 2026-12-22
 **Status:** Accepted
 
 ---
@@ -86,25 +86,26 @@ public, sends a confirmation email: `pipes/notification/helpers/approval/public_
 build_public_approval_plan(request, item, *, notify_contacts=False)` (ADR 0042, ADR 0044) builds it and
 `pipes/notification/helpers/plan.py:send_plans` sends it, called from `CatalogItemActionView.post()` after the
 transition succeeded (never on a rejected attempt). Before the action, the button's `preview=1` POST
-returns the same email as step 2 of a centered modal (the approver ticked by default; curators, submitter and
-contacts unticked in controlled mode; all fixed in prod) and writes nothing; the real POST carries the ticked
+returns the same email as step 2 of a large centered modal (`notification/approval/_approval_preview.html`: a recipients column with To and Cc sections and, beside it, the To and Cc lines that follow the ticked boxes, the subject and the email as the recipient sees it) and writes nothing; the real POST carries the ticked
 `recipients`.
 
 **Recipients (one message):**
-- **To:** the acting curator (`request.user`) and every other curator who can see this item,
-  deduplicated: catalog-wide curators plus the curators of the item's own section: its `group`,
-  or the ungrouped section (`CatalogUngroupedScope`, ADR 0022) for an ungrouped item. Uses
-  `pipes/notification/helpers/curators.py:curators_for_resource`, the lookup ADR 0024 uses. A
-  user with no email, or a deactivated one, is left out.
-- **Cc:** when the item newly becomes public (`approve_public`, or a `curate` that sets
+- **To:** when the item newly becomes public (`approve_public`, or a `curate` that sets
   `approved_public`, including a pre-approval applied at curation, and it was not public before),
-  the submitter (`CatalogItem.created_by`, when the account is active) and each contact of the live
-  copy (`owner.email`, else `teams[].contact`, else `authors[].email`; ADR 0043), unless they are
-  already in To. Re-curating an item that was already public Cc's neither.
+  each contact of the live copy (`owner.email`, else `teams[].contact`, else `authors[].email`;
+  ADR 0043), one box per address. Re-curating an item that was already public has no To contacts.
+- **Cc:** the acting user (`request.user`, "You"), the submitter (`CatalogItem.created_by`, active
+  account, only when the item newly becomes public), the other **catalog admins** (users holding the
+  Admin role on the catalog or on the item's own section: its `group`, or the ungrouped section,
+  `CatalogUngroupedScope`, ADR 0022) and the **curators** of the same scopes who are not admins.
+  Uses `pipes/notification/helpers/curators.py:holders_for_resource`/`curators_for_resource`/
+  `admins_for_resource`. A user with no email, a deactivated one, or an address already listed
+  is left out.
 - **Bcc:** none.
-- When nobody is left for To (the approver has no email and there is no other curator), the Cc
-  addresses become the To line; with no recipient at all, nothing is sent and the sender returns
-  `False`.
+- When no To address is chosen (no contacts, or none ticked), the chosen Cc addresses become the
+  To line (`send_plans`); with no recipient at all, nothing is sent and the sender returns `False`.
+- A superuser outside prod ticks the boxes (the approver starts ticked, everything else unticked);
+  in prod every box is ticked and locked (ADR 0044).
 
 **Body:** an HTML email (`notification/approval/public-approval.html`) built from the same
 `build_metadata_sections(item.live_metadata, schema_class)` data the public detail page renders, with

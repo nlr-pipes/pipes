@@ -437,11 +437,11 @@ class PublicApprovalTests(ActionBase):
         self.assertTrue(after.approved_public)
         self.assertEqual(after.published_by, self.curator)
         self.assertIsNotNone(after.published_at)
-        # One message: To the approver, the item's contact (default metadata author) in Cc.
+        # One message: To the item's contact (default metadata author), the approver in Cc.
         self.assertEqual(len(mail.outbox), 1)
         sent = mail.outbox[0]
-        self.assertEqual(sent.to, ['curator@example.com'])
-        self.assertEqual(sent.cc, ['a@example.com'])
+        self.assertEqual(sent.to, ['a@example.com'])
+        self.assertEqual(sent.cc, ['curator@example.com'])
         self.assertEqual(sent.content_subtype, 'html')
         self.assertEqual(sent.bcc, [])
         self.assertIn('m1', sent.body)
@@ -530,7 +530,7 @@ class PublicApprovalTests(ActionBase):
         item = self.curated()
         self.post(item, 'approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].cc, ['a@example.com'])
+        self.assertEqual(mail.outbox[0].to, ['a@example.com'])
 
     def test_recuration_of_public_item_does_not_notify_contacts_but_still_emails_approver(self):
         item = self._public_in_curation()

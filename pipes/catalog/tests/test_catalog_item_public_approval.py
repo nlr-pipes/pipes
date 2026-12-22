@@ -152,9 +152,19 @@ class PublicApprovalPreviewAndSelectionTest(PublicApprovalActionTest):
         self.assertEqual(self.act('approve_public', preview='1', **self.AGREE).status_code, 204)
 
     @override_settings(PIPES_ENVIRONMENT='prod')
-    def test_false_mode_sends_to_everyone_whatever_is_posted(self):
+    def test_prod_sends_to_everyone_whatever_is_posted(self):
         self.act('approve_public', recipients=['wide_pub@example.com'], **self.AGREE)
-        self.assertEqual(sorted(mail.outbox[0].to), ['curator_pub@example.com', 'wide_pub@example.com'])
+        sent = mail.outbox[0]
+        self.assertEqual(sent.to, ['a@example.com'])  # the item's contact
+        self.assertEqual(sorted(sent.cc), ['curator_pub@example.com', 'wide_pub@example.com'])
+
+    def test_preview_lists_the_contacts_under_to_and_the_rest_under_cc(self):
+        text = self.act('approve_public', preview='1', **self.AGREE).content.decode()
+        self.assertIn('data-section="to"', text)
+        self.assertIn('data-section="cc"', text)
+        self.assertLess(text.index('data-email="a@example.com"'), text.index('data-email="wide_pub@example.com"'))
+        self.assertIn('<iframe', text)
+        self.assertIn('Approve ', text)
 
     @override_settings(PIPES_ENVIRONMENT='dev')
     def test_non_superuser_outside_prod_approves_and_sends_nothing_even_if_ticked(self):

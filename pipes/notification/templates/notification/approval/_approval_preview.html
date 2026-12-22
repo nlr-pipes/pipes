@@ -1,0 +1,80 @@
+{% load plan_tags %}
+<div class="rp ap" x-ref="root" x-data="{
+       to: [], cc: [],
+       sync() {
+         const ticked = function (root, section) {
+           return Array.from(root.querySelectorAll('input[name=recipients][data-section=' + section + ']:checked')).map(function (b) { return b.dataset.email; });
+         };
+         const to = ticked(this.$refs.root, 'to'), cc = ticked(this.$refs.root, 'cc');
+         // As on the server: with no To address chosen, the chosen Cc addresses become the To line.
+         this.to = to.length ? to : cc;
+         this.cc = to.length ? cc : [];
+       }
+     }" x-init="sync()"{% if mode == 'none' %} data-ep-blocked{% endif %}>
+  <div class="rp-lead">
+    <div class="rp-lead-text">
+      <div class="rp-lead-title">Approve {{ item_name }} for public release</div>
+      <div class="rp-lead-sub">
+        {{ catalog.name }} &middot; this email goes out with the approval. It carries the item's full public metadata.
+      </div>
+    </div>
+    <span class="badge text-bg-secondary text-uppercase">{{ environment }}</span>
+  </div>
+
+  <div class="rp-notice rp-notice-{{ mode }}">
+    <i class="fa-solid {% if mode == 'none' %}fa-ban{% elif mode == 'choose' %}fa-hand-pointer{% else %}fa-circle-check{% endif %}" aria-hidden="true"></i>
+    {% if mode == 'choose' %}
+      Tick who should receive the email. The approval goes ahead whoever you tick, and anyone left unticked is not emailed.
+    {% elif mode == 'none' %}
+      Notification emails are not sent from this environment, so no one below will be emailed. The approval still goes ahead.
+    {% else %}
+      Everyone below will be emailed.
+    {% endif %}
+  </div>
+
+  <div class="rp-grid ap-grid">
+    <div class="rp-col rp-list">
+      <div class="rp-col-title">Recipients</div>
+      {% for part in parts %}
+      <div class="ap-section">
+        <span class="ap-section-name">{{ part.label }}</span>
+        <span class="ap-section-hint">{{ part.hint }}</span>
+      </div>
+      {% for group in part.groups %}{% for address in group.addresses %}
+      <div class="rp-row">
+        <input class="form-check-input" type="checkbox" name="recipients" id="ap-{{ part.section }}-{{ forloop.parentloop.counter0 }}-{{ forloop.counter0 }}"
+               value="{% recipient_value group address %}" data-email="{{ address }}" data-section="{{ part.section }}" @change="sync()"{% if form_id %} form="{{ form_id }}"{% endif %}{% if group|is_ticked:mode %} checked{% endif %}{% if group.fixed or mode != 'choose' %} disabled{% endif %}>
+        <label class="rp-who" for="ap-{{ part.section }}-{{ forloop.parentloop.counter0 }}-{{ forloop.counter0 }}">
+          {% if group.key == 'contacts' %}
+            <span class="rp-name">{{ address }}</span>
+          {% else %}
+            <span class="rp-name">{{ group.label }}</span>
+            <span class="rp-email">{{ address }}</span>
+          {% endif %}
+        </label>
+        {% if group.role %}<span class="ap-role ap-role-{{ group.role|lower }}">{{ group.role }}</span>{% endif %}
+      </div>
+      {% endfor %}{% endfor %}
+      {% endfor %}
+    </div>
+
+    <div class="rp-col rp-mail">
+      <div class="rp-col-title">Email</div>
+      <dl class="rp-meta">
+        <dt>To</dt>
+        <dd>
+          <template x-if="!to.length"><span class="rp-none">No one selected. No email will be sent.</span></template>
+          <template x-for="e in to" :key="e"><span class="rp-chip" x-text="e"></span></template>
+        </dd>
+        <template x-if="cc.length">
+          <dt>Cc</dt>
+        </template>
+        <template x-if="cc.length">
+          <dd><template x-for="e in cc" :key="e"><span class="rp-chip" x-text="e"></span></template></dd>
+        </template>
+        <dt>Subject</dt><dd class="fw-semibold">{{ plan.subject }}</dd>
+      </dl>
+      <iframe class="ap-frame" sandbox srcdoc="{{ plan.body|force_escape }}" title="The email as the recipients will see it"></iframe>
+    </div>
+  </div>
+</div>

@@ -126,24 +126,26 @@ class PublicApprovalContactCopiesTest(TestCase):
         self.item = make_catalog_item(
             self.catalog, make_master('pub', metadata=meta), status=S.PUBLISHED, approved_public=True)
 
-    def test_contacts_are_cced_on_the_one_message_when_flag_set(self):
+    def test_contacts_are_the_to_line_and_the_rest_are_cc_when_flag_set(self):
         send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
         self.assertEqual(len(mail.outbox), 1)
         sent = mail.outbox[0]
-        self.assertEqual(sorted(sent.to), ['actor@example.com', 'wide@example.com'])
-        self.assertEqual(sorted(sent.cc), ['a@example.org', 'b@example.org'])
+        self.assertEqual(sorted(sent.to), ['a@example.org', 'b@example.org'])
+        self.assertEqual(sorted(sent.cc), ['actor@example.com', 'wide@example.com'])
         self.assertEqual((sent.bcc, sent.content_subtype), ([], 'html'))
 
-    def test_no_contacts_cced_without_flag(self):
+    def test_without_the_flag_nobody_is_in_to_so_the_cc_addresses_become_the_to_line(self):
         send_public_approval_email(request_for(self.actor), self.item)
+        self.assertEqual(sorted(mail.outbox[0].to), ['actor@example.com', 'wide@example.com'])
         self.assertEqual(mail.outbox[0].cc, [])
 
-    def test_contact_who_is_approver_or_curator_is_not_also_cced(self):
+    def test_contact_who_is_approver_or_curator_is_listed_once(self):
         meta = {'name': 'pub', 'authors': [{'email': 'actor@example.com'}, {'email': 'wide@example.com'}]}
         self.item.live_metadata = meta
         self.item.save()
         send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
-        self.assertEqual(mail.outbox[0].cc, [])
+        self.assertEqual(mail.outbox[0].to, ['wide@example.com'])
+        self.assertEqual(mail.outbox[0].cc, ['actor@example.com'])
 
     def test_send_failure_returns_false_and_never_raises(self):
         from unittest.mock import patch
@@ -153,13 +155,13 @@ class PublicApprovalContactCopiesTest(TestCase):
                 ok = send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
         self.assertFalse(ok)
 
-    def test_blank_approver_email_still_sends_to_curators_with_contacts_cced(self):
+    def test_blank_approver_email_still_sends_to_the_contacts_with_the_curators_cced(self):
         self.actor.email = ''
         self.actor.save()
         ok = send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
         self.assertTrue(ok)
-        self.assertEqual(mail.outbox[0].to, ['wide@example.com'])
-        self.assertEqual(sorted(mail.outbox[0].cc), ['a@example.org', 'b@example.org'])
+        self.assertEqual(sorted(mail.outbox[0].to), ['a@example.org', 'b@example.org'])
+        self.assertEqual(mail.outbox[0].cc, ['wide@example.com'])
 
     def test_with_no_curators_and_no_approver_email_the_contacts_become_the_to_line(self):
         self.actor.email = ''
@@ -187,18 +189,20 @@ class PublicApprovalSubmitterAndUngroupedTest(TestCase):
     def test_submitter_is_cced_when_newly_public(self):
         send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ['actor@example.com'])
-        self.assertEqual(sorted(mail.outbox[0].cc), ['a@example.org', 'submitter@example.com'])
+        self.assertEqual(mail.outbox[0].to, ['a@example.org'])
+        self.assertEqual(sorted(mail.outbox[0].cc), ['actor@example.com', 'submitter@example.com'])
 
-    def test_submitter_not_cced_without_the_flag(self):
+    def test_submitter_is_not_offered_without_the_flag(self):
         send_public_approval_email(request_for(self.actor), self.item)
+        self.assertEqual(mail.outbox[0].to, ['actor@example.com'])
         self.assertEqual(mail.outbox[0].cc, [])
 
     def test_submitter_who_is_the_approver_is_not_also_cced(self):
         self.item.created_by = self.actor
         self.item.save()
         send_public_approval_email(request_for(self.actor), self.item, notify_contacts=True)
-        self.assertEqual(mail.outbox[0].cc, ['a@example.org'])
+        self.assertEqual(mail.outbox[0].to, ['a@example.org'])
+        self.assertEqual(mail.outbox[0].cc, ['actor@example.com'])
 
     def test_deactivated_submitter_is_skipped(self):
         self.submitter.is_active = False
@@ -240,24 +244,39 @@ class PublicApprovalPlanTest(TestCase):
     def groups(self, groups):
         return {g.key: g for g in groups}
 
-    def test_approver_is_ticked_by_default_and_curators_are_not(self):
+    def test_approver_is_ticked_by_default_and_the_others_are_not(self):
         plan = build_public_approval_plan(request_for(self.actor), self.item)
-        to = self.groups(plan.to)
-        self.assertEqual(to['approver'].addresses, ['actor@example.com'])
-        self.assertTrue(to['approver'].default_ticked)
-        self.assertFalse(to['approver'].fixed)
-        self.assertEqual(to['curator:wide@example.com'].addresses, ['wide@example.com'])
-        self.assertFalse(to['curator:wide@example.com'].default_ticked)
-        self.assertNotIn('curator:actor@example.com', to)
-        self.assertEqual(plan.cc, [])
+        cc = self.groups(plan.cc)
+        self.assertEqual(plan.to, [])
+        self.assertEqual(cc['approver'].addresses, ['actor@example.com'])
+        self.assertTrue(cc['approver'].default_ticked)
+        self.assertFalse(cc['approver'].fixed)
+        other = [g for g in plan.cc if g.key != 'approver']
+        self.assertEqual([g.addresses for g in other], [['wide@example.com']])
+        self.assertFalse(any(g.default_ticked or g.fixed for g in other))
         self.assertTrue(plan.html)
 
-    def test_submitter_and_contacts_groups_only_when_newly_public(self):
+    def test_contacts_are_the_to_group_and_the_submitter_a_cc_group_only_when_newly_public(self):
         plan = build_public_approval_plan(request_for(self.actor), self.item, notify_contacts=True)
-        cc = self.groups(plan.cc)
-        self.assertEqual(cc['submitter'].addresses, ['submitter@example.com'])
-        self.assertEqual(cc['contacts'].addresses, ['a@example.org'])
-        self.assertFalse(cc['submitter'].default_ticked or cc['contacts'].default_ticked)
+        self.assertEqual([(g.key, g.addresses, g.role) for g in plan.to], [('contacts', ['a@example.org'], 'Contact')])
+        submitter = self.groups(plan.cc)['submitter']
+        self.assertEqual(submitter.addresses, ['submitter@example.com'])
+        self.assertFalse(submitter.default_ticked)
+        self.assertFalse(any(g.default_ticked for g in plan.to))
+
+    def test_admins_are_cced_with_their_own_tag_and_curators_listed_after_them(self):
+        bind(make_user('boss'), self.catalog, 'Admin')
+        plan = build_public_approval_plan(request_for(self.actor), self.item)
+        self.assertEqual([(g.role, g.addresses[0]) for g in plan.cc if g.role != 'Approver'],
+                         [('Admin', 'boss@example.com'), ('Curator', 'wide@example.com')])
+
+    def test_an_admin_of_another_group_is_not_cced(self):
+        other = make_group(self.catalog, 'Other')
+        self.item.group = make_group(self.catalog, 'Mine')
+        self.item.save()
+        bind(make_user('elsewhere'), other, 'Admin')
+        plan = build_public_approval_plan(request_for(self.actor), self.item)
+        self.assertNotIn('elsewhere@example.com', [a for g in plan.cc for a in g.addresses])
 
     def test_curator_without_email_is_left_out_and_nobody_gives_none(self):
         user = make_user('lonely')

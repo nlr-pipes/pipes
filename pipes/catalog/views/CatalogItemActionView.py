@@ -18,7 +18,7 @@ from pipes.catalog.helpers.logo import (
 from pipes.catalog.helpers.metadata_submission import (
     MetadataFormError, apply_and_validate_metadata,
 )
-from pipes.notification.helpers.approval.public_approval import build_public_approval_plan
+from pipes.notification.helpers.approval.public_approval import build_public_approval_plan, preview_context
 from pipes.notification.helpers.plan import parse_selection, recipient_mode, safe_build, send_plans
 from pipes.catalog.helpers.visibility import user_can_curate_item
 from pipes.catalog.models import CatalogItem, CatalogItemStatus
@@ -147,9 +147,9 @@ class CatalogItemActionView(LoginRequiredMixin, View):
         if plan is None:
             return HttpResponse(status=204)
         form_id = 'curation-live-form' if action == 'approve_public' else 'curation-form'
-        return HttpResponse(render_to_string('notification/preview/_preview.html', {
-            'plans': [plan], 'environment': settings.PIPES_ENVIRONMENT, 'mode': recipient_mode(request.user),
-            'form_id': form_id}, request=request))
+        return HttpResponse(render_to_string('notification/approval/_approval_preview.html', {
+            **preview_context(plan, item), 'environment': settings.PIPES_ENVIRONMENT,
+            'mode': recipient_mode(request.user), 'form_id': form_id}, request=request))
 
     def _prefetch_logo(self, request, item, action):
         """The LogoResult the action will store, from an unlocked read of the item.

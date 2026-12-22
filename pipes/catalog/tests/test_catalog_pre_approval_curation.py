@@ -68,8 +68,8 @@ class PreApprovalCurationActionTests(TestCase):
         from django.core import mail
         self.post()
         self.assertEqual(len(mail.outbox), 1)
-        self.assertIn('curator_pa@example.com', mail.outbox[0].to)  # the approver (the acting curator)
-        self.assertIn('a@example.com', mail.outbox[0].cc)  # the item's author contact, Cc'd
+        self.assertIn('curator_pa@example.com', mail.outbox[0].cc)  # the approver (the acting curator), Cc'd
+        self.assertIn('a@example.com', mail.outbox[0].to)  # the item's author contact
 
     def test_curate_changed_item_with_both_boxes_publishes(self):
         item = CatalogItem.objects.get(pk=self.item.pk)

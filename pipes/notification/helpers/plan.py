@@ -25,6 +25,7 @@ class RecipientGroup:
     addresses: list[str]
     fixed: bool = False
     default_ticked: bool = False
+    role: str = ''   # short tag shown beside the name in the preview (Contact, Admin, ...)
     scope: str = ''  # makes the same address a separate choice per scope (one item of several)
 
     def token(self, address: str) -> str:
