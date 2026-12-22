@@ -102,7 +102,7 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
         self.owner.is_superuser = True
         self.owner.save()
         self.client.post(self.url, {'catalog_id': self.catalog.pk,
-                                    'recipients': ['a@example.com', 'submit_curator@example.com']})
+                                    'recipients': ['submit_owner@example.com', 'a@example.com', 'submit_curator@example.com']})
         by_to = {tuple(m.to): m for m in mail.outbox}
         self.assertEqual(by_to[('submit_owner@example.com',)].cc, ['a@example.com'])
         self.assertEqual(by_to[('submit_curator@example.com',)].to, ['submit_curator@example.com'])
@@ -162,3 +162,29 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
         self.owner.is_superuser = True
         self.owner.save()
         self.assertIn('checked disabled', self._modal())
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    def test_superuser_nothing_ticked_sends_no_confirmation(self):
+        self.owner.is_superuser = True
+        self.owner.save()
+        self.client.post(self.url, {'catalog_id': self.catalog.pk})
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    def test_modal_lists_confirmation_and_curation_checkboxes_unticked(self):
+        self.owner.is_superuser = True
+        self.owner.save()
+        modal = self._modal()
+        self.assertIn('Notification controls (Superuser only)', modal)
+        self.assertIn('value="submit_owner@example.com"', modal)
+        self.assertIn('value="a@example.com"', modal)
+        self.assertIn('Send notification to the curators to review this request.', modal)
+        self.assertNotIn('checked disabled', modal)
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=False)
+    def test_modal_all_ticked_and_disabled_when_not_controlled(self):
+        self.owner.is_superuser = True
+        self.owner.save()
+        modal = self._modal()
+        self.assertEqual(modal.count('value="submit_owner@example.com" id="pc-sub-1" checked disabled'), 1)
+        self.assertEqual(modal.count('value="a@example.com" id="pc-con-1" checked disabled'), 1)

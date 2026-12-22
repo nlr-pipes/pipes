@@ -64,8 +64,10 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
             return redirect(reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}))
 
         # Never blocks the submission: a builder or send failure is logged (ADR 0043, ADR 0044).
-        plans = [p for p in (safe_build(build_submitted_plan, request, item),
-                             safe_build(build_curation_requested_plan, request, item)) if p]
+        # A superuser's notification controls can untick the submitter as well (ADR 0044).
+        plans = [p for p in (
+            safe_build(build_submitted_plan, request, item, submitter_fixed=not request.user.is_superuser),
+            safe_build(build_curation_requested_plan, request, item)) if p]
         # Only a superuser chooses recipients; for anyone else the selection is ignored,
         # so a hand-posted address never reaches a curator or contact (ADR 0044).
         selection = parse_selection(request.POST) if request.user.is_superuser else set()
