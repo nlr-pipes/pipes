@@ -25,6 +25,11 @@ class RecipientGroup:
     addresses: list[str]
     fixed: bool = False
     default_ticked: bool = False
+    scope: str = ''  # makes the same address a separate choice per scope (one item of several)
+
+    def token(self, address: str) -> str:
+        """What a ticked box posts for `address`: the address, or `scope|address` for a scoped group."""
+        return f'{self.scope}|{address}' if self.scope else address
 
 
 @dataclass
@@ -71,7 +76,7 @@ def _chosen(groups: Iterable[RecipientGroup], selection: set[str], mode: str) ->
         return chosen
     for group in groups:
         for address in group.addresses:
-            if group.fixed or mode == ALL or address.strip().lower() in selection:
+            if group.fixed or mode == ALL or group.token(address).strip().lower() in selection:
                 chosen.append(address)
     return chosen
 

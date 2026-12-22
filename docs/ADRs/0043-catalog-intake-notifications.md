@@ -25,7 +25,7 @@ it grows from three emails to seven.
 |---|-------------------|------------|
 | 1 | A user submits a master to a catalog (`CatalogMasterSubmitToCatalogView`, after `lifecycle.add_to_catalog`) | one message to the submitter with the item's contacts in Cc (the contacts are the To line when the submitter has no email address); the body lists who is CCed |
 | 2 | Same trigger: curation requested | one message to all the active curators of the catalog and of the item's group (when set; an ungrouped item: the ungrouped section), without the submitter |
-| 3 | A catalog admin adds masters (`CatalogItemAddView`) | the contacts of each added item, one digest per recipient; the acting admin is not a recipient but is Cc'd on every digest, and the body says so; the Add Items side panel adds in one step with a note that the contacts will be notified; a superuser sees a "Notification controls" block with a box per contact (ADR 0044), and outside prod a non-superuser adds the items without any digest |
+| 3 | A catalog admin adds masters (`CatalogItemAddView`) | one email per added item, To all of that item's contacts together; contacts of different items never share an email, and a person who is a contact of two items gets two emails; the acting admin is not a recipient but is Cc'd on every email, and the body says so; the Add Items side panel adds in one step with a note that the contacts will be notified; a superuser sees a "Notification controls" block with a box per contact (ADR 0044), and outside prod a non-superuser adds the items without any email |
 | 4 | Approval for public (`approve_public`, or `curate` that sets or keeps the item public) | one message: To the approver and the other curators of the catalog and of the item's section (group, or the ungrouped section); Cc the submitter and the item's contacts, only when the item newly becomes public |
 
 A newly public item is one whose `approved_public` was false before the action and true after,
@@ -50,11 +50,11 @@ addresses are used as given.
 
 ### 3. Rules common to the four
 
-- One message per recipient, except the submission email (1), which is To the submitter and Cc the contacts, the approval email (4), which is To the approver and the curators and Cc the submitter and the contacts, and the curation request (2): it is a single message with every curator in the To line and named in the body, so each curator knows who else was asked and that someone else may take it. No email is blind-copied. The digest (3) Cc's the acting admin so they hold a copy.
+- One message per recipient, except the added-items email (3), which is one per item To all of its contacts, the submission email (1), which is To the submitter and Cc the contacts, the approval email (4), which is To the approver and the curators and Cc the submitter and the contacts, and the curation request (2): it is a single message with every curator in the To line and named in the body, so each curator knows who else was asked and that someone else may take it. No email is blind-copied. The added-items email (3) is one message per item to that item's contacts and Cc's the acting admin so they hold a copy.
 - Addresses are de-duplicated case-insensitively across roles: a person who is the submitter, a
   curator and an author receives one email per event. The acting user is not a recipient of an email
   about their own action unless it is addressed to them by role (the submitter receives email 1; the
-  admin who adds items receives no digest; a submitter who is also a curator receives email 1 only).
+  admin who adds items receives no email about it; a submitter who is also a curator receives email 1 only).
 - Curators are emailed only while active and with an email address (ADR 0042 §3).
 - Every message is sent through `fail_safe` and never blocks or rolls back the action. A view sends
   after the transaction has committed, from the final saved rows: in the admin bulk add, after the

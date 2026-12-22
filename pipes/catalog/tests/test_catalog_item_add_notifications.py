@@ -18,11 +18,12 @@ class AddNotificationTests(AddRemoveBase):
         self.client.force_login(self.admin)
         resp = self.client.post(self.add_url(), {'entity_ids': [one.pk, two.pk], 'group_id': group.pk})
         self.assertEqual(resp.status_code, 302)
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ['a@example.org'])
-        self.assertIn('group: Transmission', mail.outbox[0].body)
-        self.assertIn('n1', mail.outbox[0].body)
-        self.assertIn('n2', mail.outbox[0].body)
+        self.assertEqual(len(mail.outbox), 2)  # one email per item, never one across items
+        self.assertEqual([m.to for m in mail.outbox], [['a@example.org'], ['a@example.org']])
+        self.assertTrue(all('group: Transmission' in m.body for m in mail.outbox))
+        by_name = {('n1' if 'n1' in m.subject else 'n2'): m for m in mail.outbox}
+        self.assertNotIn('n2', by_name['n1'].body)
+        self.assertNotIn('n1', by_name['n2'].body)
 
     def test_failed_bulk_add_sends_nothing(self):
         fresh = make_master('n3', owner=self.admin, metadata=authored('n3', 'a@example.org'))
@@ -35,7 +36,9 @@ class AddNotificationTests(AddRemoveBase):
         one = make_master('n4', owner=self.admin, metadata=authored('n4', 'a@example.org', 'b@example.org'))
         self.client.force_login(self.admin)
         self.client.post(self.add_url(), {'entity_ids': [one.pk], 'notify': '0', 'recipients': ['a@example.org']})
-        self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['a@example.org', 'b@example.org'])
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(sorted(mail.outbox[0].to), ['a@example.org', 'b@example.org'])
+        self.assertEqual(mail.outbox[0].cc, ['admin@example.com'])
 
     @override_settings(PIPES_ENVIRONMENT='dev')
     def test_true_mode_nothing_ticked_adds_and_sends_nothing(self):
@@ -60,10 +63,22 @@ class AddNotificationTests(AddRemoveBase):
         self.admin.save()
         one = make_master('n6', owner=self.admin, metadata=authored('n6', 'a@example.org', 'b@example.org'))
         self.client.force_login(self.admin)
-        self.client.post(self.add_url(), {'entity_ids': [one.pk], 'recipients': ['a@example.org', 'evil@example.org']})
+        self.client.post(self.add_url(), {'entity_ids': [one.pk], 'recipients': [
+            f'e{one.pk}|a@example.org', 'a@example.org', 'evil@example.org']})
         self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ['a@example.org'])
+        self.assertEqual(mail.outbox[0].to, ['a@example.org'])  # only the item-scoped tick counts
         self.assertEqual(mail.outbox[0].cc, ['admin@example.com'])
+
+    @override_settings(PIPES_ENVIRONMENT='dev')
+    def test_a_contact_ticked_for_one_item_is_not_emailed_for_the_other(self):
+        self.admin.is_superuser = True
+        self.admin.save()
+        one = make_master('n11', owner=self.admin, metadata=authored('n11', 'a@example.org'))
+        two = make_master('n12', owner=self.admin, metadata=authored('n12', 'a@example.org'))
+        self.client.force_login(self.admin)
+        self.client.post(self.add_url(), {'entity_ids': [one.pk, two.pk], 'recipients': [f'e{two.pk}|a@example.org']})
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('n12', mail.outbox[0].subject)
 
     def test_add_items_panel_is_one_step_with_a_note(self):
         self.client.force_login(self.admin)
@@ -93,7 +108,7 @@ class AddNotificationTests(AddRemoveBase):
         self.assertIn('data-choose="1"', html)
         self.assertIn('Notification controls (Superuser only)', html)
         self.assertIn('Nothing is ticked by default', html)
-        self.assertIn('so their boxes under each item change together', html)
+        self.assertIn('Contacts of different items never share an email', html)
 
     @override_settings(PIPES_ENVIRONMENT='prod')
     def test_superuser_panel_in_prod_says_everyone_is_emailed(self):

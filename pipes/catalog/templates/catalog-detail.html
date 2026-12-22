@@ -489,7 +489,7 @@
         </button>
         <div class="superuser-zone-body" id="picker-notify-body" x-show="open" style="display:none;">
           <div class="nc-intro">
-            <p class="mb-1"><strong>What this is for.</strong> Adding items sends each contact one email listing the items they are a contact for, with you copied. As a superuser you can decide which contacts receive it, for example to test without notifying real people.</p>
+            <p class="mb-1"><strong>What this is for.</strong> Adding items sends one email per item to that item's contacts, with you copied. As a superuser you can decide which contacts receive it, for example to test without notifying real people.</p>
             {% if choose_recipients %}
             <p class="mb-0"><strong>How to use it.</strong> Nothing is ticked by default in this environment. Tick the contacts who should be emailed; an unticked contact gets nothing. If you tick no one, no email is sent.</p>
             {% else %}
@@ -501,7 +501,7 @@
               <span class="nc-step">1</span>
               <div>
                 <div class="nc-title">Notification to item contacts</div>
-                <div class="nc-desc">Tells each contact which of the selected items were added to this catalog. A contact of several items gets one email listing all of them, so their boxes under each item change together.</div>
+                <div class="nc-desc">Each selected item sends its own email to its ticked contacts, with you copied. Contacts of different items never share an email, and a person who is a contact of two items gets two emails.</div>
               </div>
             </header>
             <div class="nc-row">
@@ -743,7 +743,7 @@
       const box = row.querySelector('input[name="entity_ids"]');
       if (!box || !box.checked) return;
       const contacts = (row.dataset.contacts || '').split(' ').filter(function (a) { return a && a !== admin; });
-      groups.push({ name: row.dataset.itemName || 'Item', contacts: contacts });
+      groups.push({ id: box.value, name: row.dataset.itemName || 'Item', contacts: contacts });
     });
     pickerNotifyTo.textContent = '';
     if (!groups.length) {
@@ -766,8 +766,8 @@
         wrap.className = 'form-check';
         const input = document.createElement('input');
         input.type = 'checkbox'; input.className = 'form-check-input'; input.name = 'recipients';
-        input.value = address; input.id = 'pn-' + (n += 1);
-        if (!choose) { input.checked = true; input.disabled = true; } else { input.checked = !!ticked[address]; }
+        input.value = 'e' + group.id + '|' + address; input.id = 'pn-' + (n += 1);
+        if (!choose) { input.checked = true; input.disabled = true; } else { input.checked = !!ticked[input.value]; }
         const label = document.createElement('label');
         label.className = 'form-check-label'; label.htmlFor = input.id;
         label.textContent = address;
@@ -784,15 +784,6 @@
     el.textContent = text;
     return el;
   }
-
-  // The same address under several items is one email, so its boxes change together.
-  if (pickerNotifyTo) pickerNotifyTo.addEventListener('change', function (e) {
-    const box = e.target;
-    if (!box.matches || !box.matches('input[name="recipients"]')) return;
-    pickerNotifyTo.querySelectorAll('input[name="recipients"]').forEach(function (other) {
-      if (other !== box && other.value === box.value) other.checked = box.checked;
-    });
-  });
 
   function filterPicker(query) {
     let shown = 0;

@@ -1,11 +1,11 @@
 {% autoescape off %}Hi,
 
-{{ admin_name }}{% if cc_address %} ({{ cc_address }}, CCed on this email){% endif %} added {{ items|length }} item{{ items|length|pluralize }} that you are a contact for to the catalog "{{ catalog.name }}".
+{{ admin_name }}{% if cc_address %} ({{ cc_address }}, CCed on this email){% endif %} added "{{ item_name }}", which you are a contact for, to the catalog "{{ catalog.name }}".
 
-{% for entry in items %}- {{ entry.name }} ({{ entry.kind_label }}, group: {{ entry.group_name|default:"Ungrouped" }})
-  {{ entry.url }}
-{% endfor %}
-A catalog curator will review the item{{ items|length|pluralize }} before publication. A PIPES login is required to open the links.
+- {{ item_name }} ({{ kind_label }}, group: {{ group_name|default:"Ungrouped" }})
+  {{ item_url }}
+
+A catalog curator will review the item before publication. A PIPES login is required to open the link.
 
 Thanks,
 The PIPES Team{% endautoescape %}

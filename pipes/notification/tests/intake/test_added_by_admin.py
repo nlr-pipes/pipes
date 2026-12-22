@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from django.core import mail
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
 
 from pipes.catalog.tests.factories import make_catalog, make_catalog_item, make_group, make_master, make_roles, make_user
 from pipes.notification.helpers.intake.added_by_admin import build_added_by_admin_plans
@@ -30,27 +30,32 @@ class AddedByAdminEmailTests(TestCase):
         send_plans(plans, set(), None)
         return len(mail.outbox) - before
 
-    def test_one_digest_per_contact_listing_their_items(self):
-        one = self._item('One', 'a@example.org')
-        two = self._item('Two', 'a@example.org', 'b@example.org', kind='catalog_dataset')
+    def test_one_email_per_item_to_all_of_its_contacts_with_the_admin_cced(self):
+        one = self._item('One', 'a@example.org', 'b@example.org')
+        two = self._item('Two', 'a@example.org', 'c@example.org', kind='catalog_dataset')
         self.assertEqual(self._send([one, two]), 2)
-        by_to = {m.to[0]: m for m in mail.outbox}
-        self.assertEqual(list(by_to), ['a@example.org', 'b@example.org'])
-        self.assertIn('One', by_to['a@example.org'].body)
-        self.assertIn('Two', by_to['a@example.org'].body)
-        self.assertNotIn('One', by_to['b@example.org'].body)
-        self.assertIn(f'/catalog/datasets/{two.pk}/', by_to['b@example.org'].body)
-        self.assertEqual(by_to['a@example.org'].bcc, [])
-        # the acting admin is CCed on every digest and the body says so
+        by_subject = {m.subject: m for m in mail.outbox}
+        first = next(m for m in mail.outbox if 'One' in m.subject)
+        second = next(m for m in mail.outbox if 'Two' in m.subject)
+        self.assertEqual(sorted(first.to), ['a@example.org', 'b@example.org'])
+        self.assertEqual(sorted(second.to), ['a@example.org', 'c@example.org'])
+        # contacts of different items never share an email, and each email names only its item
+        self.assertNotIn('Two', first.body)
+        self.assertNotIn('One', second.body)
+        self.assertNotIn('c@example.org', first.to + first.cc)
+        self.assertIn(f'/catalog/datasets/{two.pk}/', second.body)
+        self.assertEqual(len(by_subject), 2)
         for message in mail.outbox:
+            self.assertEqual(message.bcc, [])
             self.assertEqual(message.cc, ['adm@example.com'])
             self.assertIn('CCed', message.body)
             self.assertIn('adm@example.com', message.body)
 
-    def test_two_items_same_owner_one_email(self):
+    def test_a_contact_of_two_items_gets_two_separate_emails(self):
         items = [self._item('One', 'a@example.org'), self._item('Two', 'A@example.org')]
-        self.assertEqual(self._send(items), 1)
-        self.assertIn('2 items', mail.outbox[0].subject)
+        self.assertEqual(self._send(items), 2)
+        self.assertEqual([m.to for m in mail.outbox], [['a@example.org'], ['a@example.org']])
+        self.assertNotIn('Two', mail.outbox[0].body)
 
     def test_item_with_no_contacts_sends_nothing(self):
         self.assertEqual(self._send([self._item('One')]), 0)
@@ -102,15 +107,28 @@ class AddedByAdminPlanTests(AddedByAdminEmailTests):
         request.user = self.admin
         return build_added_by_admin_plans(request, self.catalog, items)
 
-    def test_one_plan_per_contact_with_item_count_and_admin_fixed_in_cc(self):
-        items = [self._item('One', 'a@example.org', 'b@example.org'), self._item('Two', 'a@example.org')]
-        plans = self._plans(items)
-        self.assertEqual([p.to[0].addresses for p in plans], [['a@example.org'], ['b@example.org']])
-        self.assertTrue(all(not p.to[0].fixed and not p.to[0].default_ticked for p in plans))
-        self.assertIn('2 items', plans[0].to[0].label)
-        self.assertIn('1 item', plans[1].to[0].label)
+    def test_one_plan_per_item_with_its_contacts_scoped_and_the_admin_fixed_in_cc(self):
+        one = self._item('One', 'a@example.org', 'b@example.org')
+        two = self._item('Two', 'a@example.org')
+        plans = self._plans([one, two])
+        self.assertEqual([[g.addresses[0] for g in p.to] for p in plans], [['a@example.org', 'b@example.org'], ['a@example.org']])
+        self.assertTrue(all(not g.fixed and not g.default_ticked for p in plans for g in p.to))
+        # the same address is a different choice under each item
+        self.assertEqual(plans[0].to[0].token('a@example.org'), f'e{one.entity_id}|a@example.org')
+        self.assertEqual(plans[1].to[0].token('a@example.org'), f'e{two.entity_id}|a@example.org')
         for plan in plans:
             self.assertEqual([(g.fixed, g.addresses) for g in plan.cc], [(True, ['adm@example.com'])])
+
+    @override_settings(PIPES_ENVIRONMENT='dev')
+    def test_ticking_a_contact_under_one_item_does_not_email_it_for_another(self):
+        from pipes.notification.helpers.plan import resolve
+        one = self._item('One', 'a@example.org')
+        two = self._item('Two', 'a@example.org')
+        p1, p2 = self._plans([one, two])
+        selection = {f'e{one.entity_id}|a@example.org'}
+        su = type(self.admin)(username='su', email='su@x.org', is_superuser=True, is_active=True)
+        self.assertEqual(resolve(p1, selection, su)[0], ['a@example.org'])
+        self.assertEqual(resolve(p2, selection, su)[0], [])
 
     def test_admin_without_email_has_no_cc_group(self):
         self.admin.email = ''
