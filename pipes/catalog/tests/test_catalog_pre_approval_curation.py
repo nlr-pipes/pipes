@@ -71,6 +71,15 @@ class PreApprovalCurationActionTests(TestCase):
         self.assertIn('curator_pa@example.com', mail.outbox[0].cc)  # the approver (the acting curator), Cc'd
         self.assertIn('a@example.com', mail.outbox[0].to)  # the item's author contact
 
+    def test_publish_curated_version_uses_the_approval_recipients(self):
+        """Same rule as Approve for Public Release: To the contacts, Cc you, the admins and curators."""
+        from django.core import mail
+        bind(make_user('boss_pa'), self.catalog, 'Admin')
+        self.post()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['a@example.com'])
+        self.assertEqual(sorted(mail.outbox[0].cc), ['boss_pa@example.com', 'curator_pa@example.com'])
+
     def test_curate_changed_item_with_both_boxes_publishes(self):
         item = CatalogItem.objects.get(pk=self.item.pk)
         item.pending_metadata = {**item.pending_metadata, 'description': 'edited'}
