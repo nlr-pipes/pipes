@@ -211,6 +211,19 @@
            preApprove: '0',
            agreed: false,
            verified: false,
+           picked: [],
+           groupId: '',
+           notificationControlled: {{ notification_controlled|yesno:'true,false' }},
+           get curatorList() {
+             if (!this.cat || !this.cat.curators) { return []; }
+             const seen = {}; const out = [];
+             const g = this.cat.groups.find(x => String(x.pk) === String(this.groupId));
+             const scoped = g ? g.curators : this.cat.ungrouped_curators;
+             for (const c of this.cat.curators.concat(scoped || [])) {
+               if (!seen[c.email]) { seen[c.email] = 1; out.push(c); }
+             }
+             return out;
+           },
            get canSubmit() { return !!this.cat && !(this.cat.is_public && this.preApprove === '1' && !(this.agreed && this.verified)); },
            get cat() { return this.catalogs.find(c => String(c.pk) === String(this.selected)) || null; }
          }">
@@ -234,7 +247,7 @@
               <span x-text="cat ? (cat.is_public ? 'Public catalog' : 'Private catalog') : 'Public catalog'"></span>
             </span>
           </div>
-          <select class="form-select mb-4" aria-label="Catalog" x-model="selected" @change="preApprove = '0'; agreed = false; verified = false">
+          <select class="form-select mb-4" aria-label="Catalog" x-model="selected" @change="preApprove = '0'; agreed = false; verified = false; picked = []; groupId = ''">
             <option value="">Choose a catalog…</option>
             <template x-for="c in catalogs" :key="c.pk">
               <option :value="String(c.pk)" x-text="c.name + (c.is_public ? '  ·  Public' : '  ·  Private')"></option>
@@ -242,7 +255,7 @@
           </select>
 
           <div class="publish-step-title"><span class="publish-step-num">2</span>Group <span class="text-muted fw-normal ms-1">(optional)</span></div>
-          <select name="group_id" class="form-select mb-4" aria-label="Group" :disabled="!cat"
+          <select name="group_id" class="form-select mb-4" aria-label="Group" :disabled="!cat" x-model="groupId"
                   x-effect="cat; $nextTick(() => { $el.value = '' })">
             <option value="" x-text="cat ? 'No group (ungrouped)' : 'Choose a catalog first…'"></option>
             <template x-for="g in (cat ? cat.groups : [])" :key="g.pk">
@@ -294,6 +307,34 @@
               </div>
             </template>
           </div>
+
+          {% if request.user.is_superuser %}
+          <div class="manage-access mt-4" x-data="{ open: false }" x-show="cat" x-cloak id="publish-curators">
+            <button type="button" class="manage-access-toggle" @click="open = !open"
+                    :aria-expanded="open ? 'true' : 'false'" aria-expanded="false" aria-controls="publish-curators-body">
+              <i class="fa-solid fa-users fa-sm" style="color:#0079C2;" aria-hidden="true"></i>
+              <span class="manage-access-title">Curators to notify</span>
+              <span class="badge text-bg-warning">Superuser only</span>
+              <span class="manage-access-summary" x-text="curatorList.length ? (notificationControlled ? curatorList.filter(c => picked.includes(c.email)).length + ' of ' + curatorList.length + ' selected' : curatorList.length + ' (always notified)') : 'No curators'"></span>
+              <i class="fa-solid fa-chevron-down fa-sm manage-access-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="manage-access-body" id="publish-curators-body" x-show="open" style="display:none;">
+              <p class="text-muted small mb-2">
+                {% if notification_controlled %}Tick the curators who should receive the curation request email. Unticked curators are not emailed.
+                {% else %}Notifications are not controlled in this environment: every curator below is emailed.{% endif %}
+              </p>
+              <template x-if="!curatorList.length"><p class="text-muted small mb-0">No curator is bound to this catalog or section.</p></template>
+              <template x-for="c in curatorList" :key="c.email">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="recipients" :value="c.email"
+                         :id="'pc-' + c.email" x-model="picked"
+                         {% if not notification_controlled %}checked disabled{% endif %}>
+                  <label class="form-check-label" :for="'pc-' + c.email"><span x-text="c.name"></span> <span class="text-muted" x-text="'<' + c.email + '>'"></span></label>
+                </div>
+              </template>
+            </div>
+          </div>
+          {% endif %}
 
           <p class="publish-intro mt-4 mb-0">
             <i class="fa-solid fa-circle-info"></i>

@@ -99,6 +99,8 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
 
     @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
     def test_true_mode_ticked_contact_and_one_curator(self):
+        self.owner.is_superuser = True
+        self.owner.save()
         self.client.post(self.url, {'catalog_id': self.catalog.pk,
                                     'recipients': ['a@example.com', 'submit_curator@example.com']})
         by_to = {tuple(m.to): m for m in mail.outbox}
@@ -108,6 +110,8 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
 
     @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
     def test_true_mode_address_not_in_plan_is_never_emailed(self):
+        self.owner.is_superuser = True
+        self.owner.save()
         self.client.post(self.url, {'catalog_id': self.catalog.pk, 'recipients': ['evil@example.com']})
         sent_to = [a for m in mail.outbox for a in m.to + m.cc]
         self.assertNotIn('evil@example.com', sent_to)
@@ -125,3 +129,37 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
         resp = self.client.post(self.url, {'catalog_id': self.catalog.pk}, follow=True)
         self.assertEqual(mail.outbox, [])
         self.assertIn('No email was sent', ' '.join(str(m) for m in resp.context['messages']))
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    def test_non_superuser_posted_curator_is_ignored(self):
+        self.client.post(self.url, {'catalog_id': self.catalog.pk,
+                                    'recipients': ['submit_curator@example.com', 'a@example.com']})
+        sent_to = [a for m in mail.outbox for a in m.to + m.cc]
+        self.assertEqual(sent_to, ['submit_owner@example.com'])
+
+    def _modal(self):
+        html = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk})).content.decode()
+        return html[html.index('id="submit-to-catalog-modal"'):]
+
+    def test_modal_hides_curator_section_from_a_non_superuser(self):
+        modal = self._modal()
+        self.assertNotIn('Curators to notify', modal)
+        self.assertNotIn('submit_curator@example.com', self.client.get(
+            reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk})).content.decode())
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=True)
+    def test_modal_shows_curator_section_to_a_superuser(self):
+        self.owner.is_superuser = True
+        self.owner.save()
+        modal = self._modal()
+        self.assertIn('Curators to notify', modal)
+        self.assertIn('Superuser only', modal)
+        page = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk})).content.decode()
+        self.assertIn('submit_curator@example.com', page)  # in the json_script the modal reads
+        self.assertNotIn('checked disabled', modal)
+
+    @override_settings(PIPES_NOTIFICATION_CONTROLLED=False)
+    def test_modal_curators_are_ticked_and_disabled_when_not_controlled(self):
+        self.owner.is_superuser = True
+        self.owner.save()
+        self.assertIn('checked disabled', self._modal())
