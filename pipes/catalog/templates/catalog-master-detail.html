@@ -317,7 +317,7 @@
 
           {% if request.user.is_superuser %}
           <div class="superuser-zone" x-data="{ open: false }" id="publish-curators">
-            <span class="superuser-zone-label">Superuser visible only</span>
+            <span class="superuser-zone-label">Superuser only</span>
             <button type="button" class="superuser-zone-toggle" @click="open = !open"
                     :aria-expanded="open ? 'true' : 'false'" aria-expanded="false" aria-controls="publish-curators-body">
               <i class="fa-solid fa-user-shield" aria-hidden="true"></i>
