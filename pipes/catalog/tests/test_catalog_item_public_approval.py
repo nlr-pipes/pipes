@@ -158,6 +158,27 @@ class PublicApprovalPreviewAndSelectionTest(PublicApprovalActionTest):
         self.assertEqual(sent.to, ['a@example.com'])  # the item's contact
         self.assertEqual(sorted(sent.cc), ['curator_pub@example.com', 'wide_pub@example.com'])
 
+    @override_settings(PIPES_ENVIRONMENT='prod')
+    def test_prod_emails_the_contacts_in_to_and_you_and_the_admins_in_cc(self):
+        bind(make_user('boss_pub'), self.catalog, 'Admin')
+        self.act('approve_public', **self.AGREE)
+        self.assertEqual(len(mail.outbox), 1)
+        sent = mail.outbox[0]
+        self.assertEqual(sent.to, ['a@example.com'])
+        self.assertEqual(
+            sorted(sent.cc), ['boss_pub@example.com', 'curator_pub@example.com', 'wide_pub@example.com'])
+
+    @override_settings(PIPES_ENVIRONMENT='prod')
+    def test_prod_preview_ticks_and_locks_every_box(self):
+        import re
+        bind(make_user('boss_pub'), self.catalog, 'Admin')
+        text = self.act('approve_public', preview='1', **self.AGREE).content.decode()
+        boxes = re.findall(r'<input[^>]*name="recipients"[^>]*>', text)
+        self.assertGreaterEqual(len(boxes), 4)
+        for box in boxes:
+            self.assertIn('checked', box)
+            self.assertIn('disabled', box)
+
     def test_preview_lists_the_contacts_under_to_and_the_rest_under_cc(self):
         text = self.act('approve_public', preview='1', **self.AGREE).content.decode()
         self.assertIn('data-section="to"', text)
