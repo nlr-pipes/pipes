@@ -71,8 +71,8 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
         self.assertNotIn('data-email-preview', modal)
         self.assertNotIn('Review email', modal)
         self.assertIn('Submit for Publication to Catalog', modal)
-        self.assertIn('submission confirmation email', modal)
-        self.assertIn('curation request email', modal)
+        self.assertIn('a confirmation email is sent to you', modal)
+        self.assertIn('a curation request email is sent to the curators of the catalog', modal)
 
     def test_preview_flag_is_no_longer_a_preview(self):
         resp = self.client.post(self.url, {'catalog_id': self.catalog.pk, 'preview': '1'})
