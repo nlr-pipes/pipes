@@ -65,51 +65,18 @@ class SubmitPreviewAndSelectionTests(SubmitNotificationTests):
     test_failed_submit_sends_nothing = None
     test_email_failure_does_not_block_submission = None
 
-    def _preview(self, **extra):
-        return self.client.post(self.url, {'catalog_id': self.catalog.pk, 'preview': '1', **extra})
+    def test_publish_modal_is_one_step_with_an_email_note(self):
+        html = self.client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk})).content.decode()
+        modal = html[html.index('id="submit-to-catalog-modal"'):]
+        self.assertNotIn('data-email-preview', modal)
+        self.assertNotIn('Review email', modal)
+        self.assertIn('Submit for Publication to Catalog', modal)
+        self.assertIn('submission confirmation email', modal)
+        self.assertIn('curation request email', modal)
 
-    def test_preview_shows_email_and_writes_nothing(self):
-        resp = self._preview()
-        self.assertEqual(resp.status_code, 200)
-        text = resp.content.decode()
-        self.assertIn('submit_owner@example.com', text)
-        self.assertIn('a@example.com', text)
-        self.assertIn('submit_curator@example.com', text)
-        self.assertIn('submit_other@example.com', text)
-        self.assertIn('Notify Cat', text)
-        self.assertFalse(CatalogItem.objects.filter(entity=self.master).exists())
-        self.assertEqual(mail.outbox, [])
-
-    def test_preview_refused_without_edit_permission(self):
-        self.client.force_login(self.curator)
-        resp = self._preview()
-        self.assertEqual(resp.status_code, 403)
-        self.assertFalse(CatalogItem.objects.filter(entity=self.master).exists())
-
-    def test_preview_refuses_what_the_action_refuses(self):
-        self.client.post(self.url, {'catalog_id': self.catalog.pk})  # already in the catalog now
-        resp = self._preview()
-        self.assertEqual(resp.status_code, 400)
-        self.assertIn('already in the catalog', resp.content.decode())
-
-    def test_preview_of_a_pre_approval_without_the_boxes_is_400_not_a_redirect(self):
-        self.catalog.is_public = True
-        self.catalog.save()
-        resp = self._preview(pre_approve_public='1')
-        self.assertEqual(resp.status_code, 400)
-
-    def test_preview_of_unknown_group_is_404(self):
-        self.assertEqual(self._preview(group_id='99999').status_code, 404)
-
-    def test_preview_posts_through_csrf(self):
-        from django.test import Client
-        client = Client(enforce_csrf_checks=True)
-        client.force_login(self.owner)
-        page = client.get(reverse('mycatalog_model_master', kwargs={'entity_pk': self.master.pk}))
-        token = page.cookies['csrftoken'].value
-        resp = client.post(self.url, {'catalog_id': self.catalog.pk, 'preview': '1',
-                                      'csrfmiddlewaretoken': token})
-        self.assertEqual(resp.status_code, 200)
+    def test_preview_flag_is_no_longer_a_preview(self):
+        resp = self.client.post(self.url, {'catalog_id': self.catalog.pk, 'preview': '1'})
+        self.assertEqual(resp.status_code, 302)  # it submits like any other post
 
     @override_settings(PIPES_NOTIFICATION_CONTROLLED=False)
     def test_false_mode_ignores_selection_and_emails_everyone(self):
