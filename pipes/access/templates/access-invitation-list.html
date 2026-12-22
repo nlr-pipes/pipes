@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/email-preview.css' %}">
+{% endblock extra_styles %}
+
 {% block title %}Invitations | PIPES{% endblock %}
 
 {% block sub_nav %}
@@ -117,9 +121,8 @@
               <form method="post" action="{% url 'access_invitation_send' invitation.pk %}">
                 {% csrf_token %}
                 <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap"
-                        data-ep-self="1" data-ep-title="Send the invitation to {{ invitation.email }}"
-                        data-ep-confirm="{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %}"
-                        data-ep-note="Review the email. Unticking the box still creates the invitation; you then get the invite link to pass on yourself. Sending again replaces any earlier link.">
+                        data-ep-self="1" data-ep-title="{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %} invitation"
+                        data-ep-confirm="{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %}">
                   <i class="fa-solid fa-paper-plane fa-sm me-1"></i>{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %}
                 </button>
               </form>

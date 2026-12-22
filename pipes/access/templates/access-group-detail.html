@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/email-preview.css' %}">
+{% endblock extra_styles %}
+
 {% block title %}{{ group.name }} | PIPES{% endblock %}
 
 {% block sub_nav %}

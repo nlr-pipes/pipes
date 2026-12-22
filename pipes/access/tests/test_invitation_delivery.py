@@ -72,6 +72,41 @@ class InvitationPreviewTest(DeliveryBase):
                 self.assertEqual(self.inv.status, InvitationStatus.PENDING)
                 self.assertEqual(mail.outbox, [])
 
+    @override_settings(PIPES_ENVIRONMENT='dev')
+    def test_preview_layout_facts_notice_and_one_to_box(self):
+        self.inv.first_name, self.inv.last_name = 'Nia', 'Park'
+        self.inv.save()
+        text = self.client.post(self.send_urls()[0][1], {'preview': '1'}).content.decode()
+        flat = ' '.join(text.split())
+        self.assertIn('Send the invitation to new@x.org', flat)
+        self.assertIn('Nia Park', flat)
+        self.assertIn('Team as Contributor', flat)  # where they will join, and in which role
+        self.assertIn('14 days from sending', flat)
+        self.assertIn('Tick the invitee to email them', flat)
+        self.assertIn('you get the link to pass on yourself', flat)
+        self.assertEqual(text.count('name="recipients"'), 1)
+        self.assertEqual(text.count('<pre class="rp-body">'), 1)
+
+    @override_settings(PIPES_ENVIRONMENT='prod')
+    def test_prod_preview_says_the_invitee_will_be_emailed_and_locks_the_box(self):
+        text = self.client.post(self.send_urls()[0][1], {'preview': '1'}).content.decode()
+        box = text.split('name="recipients"', 1)[1].split('>', 1)[0]
+        self.assertIn('checked', box)
+        self.assertIn('disabled', box)
+        self.assertIn('The invitee will be emailed', text)
+
+    def test_resend_preview_says_the_earlier_link_stops_working(self):
+        AccessInvitation.objects.filter(pk=self.inv.pk).update(status=InvitationStatus.SENT)
+        text = self.client.post(self.send_urls()[0][1], {'preview': '1'}).content.decode()
+        self.assertIn('Resend the invitation to new@x.org', text)
+        self.assertIn('earlier invitation link', text)
+
+    def test_the_send_buttons_carry_a_short_title_and_no_long_note(self):
+        html = self.client.get(reverse('access_invitation_list')).content.decode()
+        self.assertIn('data-ep-title="Send invitation"', html)
+        self.assertNotIn('data-ep-note', html)
+        self.assertIn('css/email-preview.css', html)
+
     def test_preview_is_forbidden_to_a_user_who_may_not_send(self):
         outsider = User.objects.create_user(username='out', email='out@x.com', password='p')
         self.client.force_login(outsider)

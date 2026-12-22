@@ -46,6 +46,9 @@ def create_or_update_invitation(email, *, group=None, role=None, invited_by, fir
     return invitation, None
 
 
+INVITATION_VALID_DAYS = 14
+
+
 def effective_status(invitation):
     """Return the invitation's status, lazily resolving SENT -> EXPIRED past expiry."""
     if invitation.status == InvitationStatus.SENT and invitation.expires_at and invitation.expires_at < timezone.now():
@@ -62,7 +65,7 @@ def mark_invitation_sent(invitation):
         return 'This invitation can no longer be sent.'
     invitation.token = secrets.token_urlsafe(32)
     invitation.sent_at = timezone.now()
-    invitation.expires_at = invitation.sent_at + timedelta(days=14)
+    invitation.expires_at = invitation.sent_at + timedelta(days=INVITATION_VALID_DAYS)
     invitation.status = InvitationStatus.SENT
     invitation.save()
     return None
@@ -121,7 +124,7 @@ def preview_invitation(request, invitation):
     from django.template.loader import render_to_string
 
     from pipes.notification.helpers.invitation.access_invitation import build_invitation_plan
-    from pipes.notification.helpers.plan import recipient_mode, safe_build
+    from pipes.notification.helpers.plan import recipient_mode, safe_build, ticked
 
     if effective_status(invitation) not in (InvitationStatus.PENDING, InvitationStatus.SENT, InvitationStatus.EXPIRED):
         return None
@@ -129,8 +132,11 @@ def preview_invitation(request, invitation):
                       invite_url='(the invitation link is created when you send)')
     if plan is None:
         return None
-    return render_to_string('notification/preview/_preview.html', {
-        'plans': [plan], 'environment': settings.PIPES_ENVIRONMENT, 'mode': recipient_mode(request.user),
+    mode = recipient_mode(request.user)
+    return render_to_string('notification/invitation/_invitation_preview.html', {
+        'invitation': invitation, 'plan': plan, 'group': plan.to[0], 'mode': mode,
+        'group_ticked': ticked(plan.to[0], mode), 'resend': effective_status(invitation) != InvitationStatus.PENDING,
+        'valid_days': INVITATION_VALID_DAYS, 'environment': settings.PIPES_ENVIRONMENT,
         'form_id': request.POST.get('_ep_form', '')}, request=request)
 
 

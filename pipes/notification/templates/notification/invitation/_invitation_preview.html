@@ -1,0 +1,47 @@
+{% load plan_tags %}
+<div class="ip" x-data="{ on: {% if group_ticked %}true{% else %}false{% endif %} }">
+  <div class="rp-lead">
+    <div class="rp-lead-text">
+      <div class="rp-lead-title">{% if resend %}Resend{% else %}Send{% endif %} the invitation to {{ invitation.email }}</div>
+      <div class="rp-lead-sub">
+        {% if resend %}This replaces the earlier invitation link, which stops working.{% else %}They can join PIPES from the link in this email.{% endif %}
+      </div>
+    </div>
+    <span class="badge text-bg-secondary text-uppercase">{{ environment }}</span>
+  </div>
+
+  <div class="ip-facts">
+    <div class="ip-fact"><span class="ip-fact-label">Invitee</span><span>{% if invitation.first_name or invitation.last_name %}{{ invitation.first_name }} {{ invitation.last_name }} &middot; {% endif %}{{ invitation.email }}</span></div>
+    <div class="ip-fact"><span class="ip-fact-label">Joins</span><span>{% if invitation.group %}{{ invitation.group.name }}{% if invitation.role %} as {{ invitation.role.name }}{% endif %}{% else %}PIPES, with no group yet{% endif %}</span></div>
+    <div class="ip-fact"><span class="ip-fact-label">Link valid</span><span>{{ valid_days }} days from sending</span></div>
+  </div>
+
+  <div class="rp-notice rp-notice-{{ mode }}">
+    <i class="fa-solid {% if mode == 'none' %}fa-ban{% elif mode == 'choose' %}fa-hand-pointer{% else %}fa-circle-check{% endif %}" aria-hidden="true"></i>
+    {% if mode == 'choose' %}
+      Tick the invitee to email them. If you leave it unticked the invitation is still created, and you get the link to pass on yourself.
+    {% elif mode == 'none' %}
+      Notification emails are not sent from this environment. The invitation is still created, and you get the link to pass on yourself.
+    {% else %}
+      The invitee will be emailed.
+    {% endif %}
+  </div>
+
+  <div class="rp-col">
+    <div class="rp-col-title">Email</div>
+    <dl class="rp-meta">
+      <dt>To</dt>
+      <dd>
+        <label class="ip-to">
+          <input class="form-check-input" type="checkbox" name="recipients" value="{% recipient_value group invitation.email %}"{% if form_id %} form="{{ form_id }}"{% endif %}{% if group_ticked %} checked{% endif %}{% if mode != 'choose' %} disabled{% endif %} @change="on = $event.target.checked">
+          <span class="rp-chip">{{ invitation.email }}</span>
+          <span class="ip-state" x-text="on ? 'will be emailed' : 'will not be emailed'"></span>
+        </label>
+      </dd>
+    </dl>
+    <dl class="rp-meta rp-meta-tight">
+      <dt>Subject</dt><dd class="fw-semibold">{{ plan.subject }}</dd>
+    </dl>
+    <pre class="rp-body">{{ plan.body|force_escape }}</pre>
+  </div>
+</div>

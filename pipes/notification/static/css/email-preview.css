@@ -1,0 +1,34 @@
+/* Email previews and confirmations (ADR 0044): the curation reminder and the invitation. */
+.rp-lead { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: .75rem; }
+.rp-lead-title { font-weight: 600; font-size: 1rem; }
+.rp-lead-sub { color: #6c757d; font-size: .8125rem; }
+.rp-notice { display: flex; gap: .5rem; align-items: baseline; padding: .5rem .75rem; margin-bottom: 1rem; font-size: .8125rem; border-left: 3px solid #0079C2; background: #eef6fb; color: #004a75; }
+.rp-notice-none { border-left-color: #adb5bd; background: #f1f3f5; color: #495057; }
+.rp-notice-all { border-left-color: #7DA544; background: #f2f7ea; color: #3f5a1c; }
+.rp-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 1rem; }
+@media (max-width: 767.98px) { .rp-grid { grid-template-columns: 1fr; } }
+.rp-col { border: 1px solid #dee2e6; background: #fff; min-width: 0; }
+.rp-col-title { padding: .5rem .75rem; border-bottom: 1px solid #e9ecef; background: #f8f9fa; color: #495057; font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.rp-row { display: flex; align-items: center; gap: .6rem; padding: .55rem .75rem; border-bottom: 1px solid #f1f3f5; cursor: pointer; }
+.rp-row:last-child { border-bottom: 0; }
+.rp-row:hover { background: #f8f9fa; }
+.rp-row.is-active { background: #eef6fb; box-shadow: inset 3px 0 0 #0079C2; }
+.rp-who { flex: 1; min-width: 0; margin: 0; cursor: pointer; display: flex; flex-direction: column; line-height: 1.25; }
+.rp-name { font-weight: 600; font-size: .875rem; }
+.rp-email { color: #6c757d; font-size: .75rem; word-break: break-all; }
+.rp-chip { display: inline-block; margin: 0 .3rem .3rem 0; padding: .1rem .5rem; background: #e9ecef; color: #343a40; font-size: .78rem; border-radius: 10px; word-break: break-all; }
+.rp-none { color: #6c757d; font-style: italic; }
+.rp-sample { margin: 0 .75rem .5rem; padding: .4rem .6rem; background: #f8f9fa; border-left: 3px solid #adb5bd; color: #495057; font-size: .75rem; }
+.rp-meta-tight { padding-top: 0; }
+.rp-meta { display: grid; grid-template-columns: 4.5rem 1fr; gap: .25rem .5rem; margin: 0; padding: .75rem .75rem .5rem; font-size: .8125rem; }
+.rp-meta dt { color: #6c757d; font-weight: 500; }
+.rp-meta dd { margin: 0; word-break: break-word; }
+.rp-body { margin: 0; padding: .75rem; max-height: 22rem; overflow: auto; border-top: 1px solid #e9ecef; background: #fcfcfd; font-size: .78rem; line-height: 1.5; white-space: pre-wrap; }
+
+/* Invitation preview (notification/invitation/_invitation_preview.html) */
+.ip-facts { display: grid; gap: .35rem; margin-bottom: .75rem; padding: .6rem .75rem; background: #f8f9fa; border: 1px solid #e9ecef; font-size: .8125rem; }
+.ip-fact { display: flex; gap: .75rem; }
+.ip-fact-label { flex: none; width: 5.5rem; color: #6c757d; font-weight: 500; }
+.ip-to { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin: 0; cursor: pointer; }
+.ip-state { color: #6c757d; font-size: .75rem; }
+#email-preview-modal .ep-modal-note:empty { display: none; }
