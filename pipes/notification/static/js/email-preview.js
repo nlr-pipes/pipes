@@ -50,7 +50,9 @@
 
   function submitAs(form, button) {
     // requestSubmit needs a submit button; a plain button posts its action through a hidden input.
-    if (button.type === 'submit') { form.requestSubmit(button); return; }
+    // A disabled submit button is left out of the POST, so its `action` would be lost ("Unknown
+    // action"): the preview request disables it, and it must be enabled again before it submits.
+    if (button.type === 'submit') { button.disabled = false; form.requestSubmit(button); return; }
     let hidden = null;
     if (button.dataset.epAction) {
       hidden = document.createElement('input');

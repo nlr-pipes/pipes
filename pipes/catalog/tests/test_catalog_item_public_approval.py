@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from pipes.catalog.helpers import lifecycle
@@ -248,3 +248,16 @@ class PublicApprovalPageWiringTest(PublicApprovalActionTest):
         self.assertIn('data-ep-action="approve_public"', html)
         self.assertNotIn('id="approve-public-modal"', html)
         self.assertIn('email-preview.js', html)
+
+
+class PreviewScriptKeepsTheActionTest(SimpleTestCase):
+    """The preview request disables the clicked button; a disabled submit button is left out of the
+    POST, so the real submit lost `action` and the server answered "Unknown action" (the curate
+    button's 204 path submits straight away). The script must enable the button before it submits."""
+
+    def test_submit_as_enables_a_submit_button_before_requestSubmit(self):
+        from pathlib import Path
+        script = (Path(__file__).resolve().parents[2] / 'notification' / 'static' / 'js' / 'email-preview.js').read_text()
+        body = script.split('function submitAs(form, button) {', 1)[1].split('\n  }\n', 1)[0]
+        self.assertIn('button.disabled = false', body, 'the clicked button must be enabled before it submits')
+        self.assertLess(body.index('button.disabled = false'), body.index('form.requestSubmit(button)'))
