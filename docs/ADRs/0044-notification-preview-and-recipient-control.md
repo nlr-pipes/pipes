@@ -36,8 +36,7 @@ Tests run as `prod`; tests of the other rules override it.
   the button's own form; its button asks the server for a preview (`preview=1` on the action URL). Step 2 shows
   the environment label, Subject, To and Cc with checkboxes, and the body as the recipient will see it (HTML in an
   `iframe srcdoc`, text in a `<pre>`), with Back and Confirm. Confirm posts the real action with the ticked
-  addresses as `recipients`. `email-preview.js` also supports an in-form variant (`data-email-preview`) that no
-  page uses at present.
+  addresses as `recipients`.
 - **One step with notification controls** (Publish to Catalog, Add selected items): no preview. The form ends with
   a note, and a superuser also sees the collapsible "Notification controls (Superuser only)" block with the
   recipient boxes.
