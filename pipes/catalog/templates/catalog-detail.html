@@ -6,6 +6,7 @@
 {% block title %}{{ catalog.name }} | Catalogs | PIPES{% endblock %}
 
 {% block extra_styles %}
+  <link rel="stylesheet" href="{% static 'css/email-preview.css' %}">
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
   <link rel="stylesheet" href="{% static 'css/comments.css' %}">
   <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
@@ -426,47 +427,108 @@
 </div>
 {% endif %}
 
-{# Item picker modal: posts straight to catalog_item_add (ADR 0029 §7). #}
+{# Item picker: a right-hand panel (like the pipeline attribute drawer) that posts straight to catalog_item_add (ADR 0029 §7). #}
 {% if is_admin %}
-<div class="modal fade" id="item-picker-modal" tabindex="-1" aria-labelledby="picker-modal-title" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
-    <div class="modal-content">
-      <form method="post" action="{% url 'catalog_item_add' catalog.pk %}" id="item-picker-form">
-        {% csrf_token %}
-        <input type="hidden" name="group_id" id="picker-group-id" value="">
-        <div class="modal-header">
-          <h6 class="modal-title fw-semibold" id="picker-modal-title">Add Items</h6>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-        </div>
-        <div class="modal-body">
-          <p class="text-muted small">Lists the masters you have access to that are not in this catalog yet. Each added item starts at Uncurated.</p>
-          {% if add_picker_masters %}
-          <input type="search" id="picker-search" class="form-control form-control-sm mb-3"
-                 placeholder="Search by name..." aria-label="Search by name" />
-          <div id="picker-list" style="max-height:360px;overflow-y:auto;">
-            {% for master in add_picker_masters %}
-            <div class="form-check py-2 border-bottom picker-row" data-name="{{ master.name|lower }}">
-              <input class="form-check-input" type="checkbox" name="entity_ids" value="{{ master.pk }}" id="pick-{{ master.pk }}">
-              <label class="form-check-label small" for="pick-{{ master.pk }}">
-                <span class="badge me-2" style="font-size:0.65rem;background-color:{% if master.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{{ master.kind_label }}</span>{{ master.name }}
-              </label>
-            </div>
-            {% endfor %}
-            <p class="text-muted small text-center py-3 mb-0" id="picker-no-match" hidden>No masters match your search.</p>
-          </div>
-          {% else %}
-          <p class="text-muted small text-center py-3 mb-0">No masters to add. Submit a model or dataset config first, or ask its owner to share it with you.</p>
-          {% endif %}
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-sm" style="background-color:#0079C2;color:#fff;" id="picker-submit" disabled>
-            Add Selected
-          </button>
-        </div>
-      </form>
+<div class="offcanvas offcanvas-end" tabindex="-1" id="item-picker-panel" aria-labelledby="picker-modal-title"
+     style="width:min(960px,94vw);">
+  <form method="post" action="{% url 'catalog_item_add' catalog.pk %}" id="item-picker-form" class="d-flex flex-column h-100">
+    {% csrf_token %}
+    <input type="hidden" name="group_id" id="picker-group-id" value="">
+    <div class="offcanvas-header border-bottom" style="background:#f8f9fa;">
+      <h6 class="offcanvas-title fw-semibold" id="picker-modal-title">Add Items</h6>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
     </div>
-  </div>
+    <div class="offcanvas-body p-0 d-flex flex-column" style="min-height:0;">
+      <div class="px-3 pt-3">
+        <p class="text-muted small mb-2">Lists the masters you have access to that are not in this catalog yet. Each added item starts at Uncurated.</p>
+        {% if add_picker_masters %}
+        <input type="search" id="picker-search" class="form-control form-control-sm mb-3"
+               placeholder="Search by name or contact..." aria-label="Search by name or contact" />
+        {% endif %}
+      </div>
+      {% if add_picker_masters %}
+      <div id="picker-list" class="flex-grow-1 px-3" style="overflow-y:auto;min-height:0;">
+        <table class="table table-sm align-middle mb-0">
+          <thead>
+            <tr class="text-muted small">
+              <th scope="col" style="width:2rem;"></th>
+              <th scope="col" style="width:6rem;">Kind</th>
+              <th scope="col">Name</th>
+              <th scope="col">Contacts</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for master in add_picker_masters %}
+            <tr class="picker-row" data-name="{{ master.name|lower }} {{ master.contacts|join:' '|lower }}" data-contacts="{{ master.contacts|join:' '|lower }}" data-item-name="{{ master.name }}">
+              <td><input class="form-check-input" type="checkbox" name="entity_ids" value="{{ master.pk }}" id="pick-{{ master.pk }}" aria-label="Select {{ master.name }}"></td>
+              <td><span class="badge" style="font-size:0.65rem;background-color:{% if master.kind == 'catalog_model' %}#0079C2{% else %}#7DA544{% endif %};">{{ master.kind_label }}</span></td>
+              <td class="small"><label for="pick-{{ master.pk }}" class="mb-0">{{ master.name }}</label></td>
+              <td class="small text-muted">{% if master.contacts %}{{ master.contacts|join:", " }}{% else %}<span class="fst-italic">No contact email</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <p class="text-muted small text-center py-3 mb-0" id="picker-no-match" hidden>No masters match your search.</p>
+      </div>
+      {% else %}
+      <p class="text-muted small text-center py-3 mb-0">No masters to add. Submit a model or dataset config first, or ask its owner to share it with you.</p>
+      {% endif %}
+    </div>
+    <div class="border-top p-3" style="background:#f8f9fa;">
+      <p class="small text-muted mb-3">
+        <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
+        After you add the items, each item's contacts will be notified that it is now in this catalog.
+      </p>
+      {% if request.user.is_superuser %}
+      <div class="superuser-zone mb-3" x-data="{ open: false }" id="picker-notify" data-admin-email="{{ request.user.email|lower }}" data-choose="{{ choose_recipients|yesno:'1,0' }}">
+        <span class="superuser-zone-label">Notification controls (Superuser only)</span>
+        <button type="button" class="superuser-zone-toggle" @click="open = !open"
+                :aria-expanded="open ? 'true' : 'false'" aria-expanded="false" aria-controls="picker-notify-body">
+          <i class="fa-solid fa-envelope-circle-check" aria-hidden="true"></i>
+          <span>{% if choose_recipients %}Choose who is emailed when these items are added{% else %}Everyone below is emailed when these items are added{% endif %}</span>
+          <i class="fa-solid fa-chevron-down fa-sm ms-auto nc-chevron" :class="{ 'is-open': open }" aria-hidden="true"></i>
+        </button>
+        <div class="superuser-zone-body" id="picker-notify-body" x-show="open" style="display:none;">
+          <div class="nc-intro">
+            <p class="mb-1"><strong>What this is for.</strong> Adding items sends one email per item to that item's contacts, with you copied. As a superuser you can decide which contacts receive it, for example to test without notifying real people.</p>
+            {% if choose_recipients %}
+            <p class="mb-0"><strong>How to use it.</strong> Nothing is ticked by default in this environment. Tick the contacts who should be emailed; an unticked contact gets nothing. If you tick no one, no email is sent.</p>
+            {% else %}
+            <p class="mb-0"><strong>How it works here.</strong> All notifications are enabled in production, so every contact listed is emailed and the boxes cannot be changed.</p>
+            {% endif %}
+          </div>
+          <section class="nc-card">
+            <header class="nc-card-head">
+              <span class="nc-step">1</span>
+              <div>
+                <div class="nc-title">Notification to item contacts</div>
+                <div class="nc-desc">Each selected item sends its own email to its ticked contacts, with you copied. Contacts of different items never share an email, and a person who is a contact of two items gets two emails.</div>
+              </div>
+            </header>
+            <div class="nc-row">
+              <div class="nc-row-label">To</div>
+              <div class="nc-row-body" id="picker-notify-to"><div class="nc-empty">Select items to see their contacts.</div></div>
+            </div>
+            <div class="nc-row">
+              <div class="nc-row-label">Cc</div>
+              <div class="nc-row-body">
+                {% if request.user.email %}<div class="small">{{ request.user.email }} <span class="nc-tag">You (always copied)</span></div>
+                {% else %}<div class="nc-empty">You have no email address.</div>{% endif %}
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+      {% endif %}
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="small text-muted me-auto" id="picker-selected-count" aria-live="polite">0 selected</span>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">Cancel</button>
+        <button type="submit" class="btn picker-submit" style="background-color:#0079C2;color:#fff;" disabled>
+          <i class="fa-solid fa-plus fa-sm me-1" aria-hidden="true"></i>Add selected items
+        </button>
+      </div>
+    </div>
+  </form>
 </div>
 {% endif %}
 
@@ -520,22 +582,27 @@
 </div>
 {% endif %}
 
+{% include "notification/preview/_modal.html" %}
+
 {# Send curation reminder email modal (per-CatalogGroup / Ungrouped Items) #}
 {% if is_admin %}
 <div class="modal fade" id="notifyGroupCuratorsModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
-      <div class="modal-header">
-        <h6 class="modal-title fw-semibold" id="notifyGroupCuratorsModalTitle">Send curation reminder email</h6>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <p id="notifyGroupCuratorsModalSummary" class="mb-0"></p>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-sm" style="background-color:#0079C2;color:#fff;" id="notifyGroupCuratorsConfirmBtn"><i class="fa-solid fa-paper-plane me-1"></i>Send Reminder</button>
-      </div>
+      <form method="post" id="notify-curators-form" class="d-flex flex-column overflow-hidden">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h6 class="modal-title fw-semibold"><i class="fa-solid fa-bell me-2" aria-hidden="true"></i><span id="notifyGroupCuratorsModalTitle">Send curation reminder</span></h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div id="notifyGroupCuratorsModalSummary"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="notifyGroupCuratorsConfirmBtn" disabled><i class="fa-solid fa-paper-plane me-1"></i>Send reminders</button>
+        </div>
+      </form>
     </div>
   </div>
 </div>
@@ -640,11 +707,12 @@
   });
 
   // ---- Add items picker ----
-  const pickerModalEl = document.getElementById('item-picker-modal');
-  const pickerModal = pickerModalEl ? new bootstrap.Modal(pickerModalEl) : null;
+  const pickerPanelEl = document.getElementById('item-picker-panel');
+  const pickerPanel = pickerPanelEl ? new bootstrap.Offcanvas(pickerPanelEl) : null;
+  const pickerCount = document.getElementById('picker-selected-count');
   const pickerGroupInput = document.getElementById('picker-group-id');
   const pickerSearch = document.getElementById('picker-search');
-  const pickerSubmit = document.getElementById('picker-submit');
+  const pickerSubmits = document.querySelectorAll('.picker-submit');
   const pickerNoMatch = document.getElementById('picker-no-match');
 
   function pickerRows() {
@@ -652,9 +720,70 @@
   }
 
   function updatePickerSubmit() {
-    if (pickerSubmit) {
-      pickerSubmit.disabled = !document.querySelector('#picker-list input[name="entity_ids"]:checked');
+    const none = !document.querySelector('#picker-list input[name="entity_ids"]:checked');
+    pickerSubmits.forEach(function (btn) { btn.disabled = none; });
+    if (pickerCount) {
+      const n = document.querySelectorAll('#picker-list input[name="entity_ids"]:checked').length;
+      pickerCount.textContent = n + ' selected';
     }
+    renderPickerContacts();
+  }
+
+  // Superuser notification controls: one box per contact of the selected items (the contacts
+  // are read from the rows; the server rebuilds them and decides who is emailed, ADR 0044).
+  const pickerNotify = document.getElementById('picker-notify');
+  const pickerNotifyTo = document.getElementById('picker-notify-to');
+  function renderPickerContacts() {
+    if (!pickerNotify || !pickerNotifyTo) return;
+    const admin = pickerNotify.dataset.adminEmail || '';
+    const choose = pickerNotify.dataset.choose === '1';
+    const ticked = {};
+    pickerNotifyTo.querySelectorAll('input[name="recipients"]').forEach(function (b) { ticked[b.value] = b.checked; });
+    const groups = [];
+    document.querySelectorAll('#picker-list .picker-row').forEach(function (row) {
+      const box = row.querySelector('input[name="entity_ids"]');
+      if (!box || !box.checked) return;
+      const contacts = (row.dataset.contacts || '').split(' ').filter(function (a) { return a && a !== admin; });
+      groups.push({ id: box.value, name: row.dataset.itemName || 'Item', contacts: contacts });
+    });
+    pickerNotifyTo.textContent = '';
+    if (!groups.length) {
+      pickerNotifyTo.appendChild(emptyNote('Select items to see their contacts.'));
+      return;
+    }
+    let n = 0;
+    groups.forEach(function (group) {
+      const section = document.createElement('div');
+      section.className = 'nc-item';
+      const title = document.createElement('div');
+      title.className = 'nc-item-title';
+      title.textContent = group.name;
+      section.appendChild(title);
+      if (!group.contacts.length) {
+        section.appendChild(emptyNote('No contact email, so nobody is emailed about this item.'));
+      }
+      group.contacts.forEach(function (address) {
+        const wrap = document.createElement('div');
+        wrap.className = 'form-check';
+        const input = document.createElement('input');
+        input.type = 'checkbox'; input.className = 'form-check-input'; input.name = 'recipients';
+        input.value = 'e' + group.id + '|' + address; input.id = 'pn-' + (n += 1);
+        if (!choose) { input.checked = true; input.disabled = true; } else { input.checked = !!ticked[input.value]; }
+        const label = document.createElement('label');
+        label.className = 'form-check-label'; label.htmlFor = input.id;
+        label.textContent = address;
+        wrap.appendChild(input); wrap.appendChild(label);
+        section.appendChild(wrap);
+      });
+      pickerNotifyTo.appendChild(section);
+    });
+  }
+
+  function emptyNote(text) {
+    const el = document.createElement('div');
+    el.className = 'nc-empty';
+    el.textContent = text;
+    return el;
   }
 
   function filterPicker(query) {
@@ -681,7 +810,7 @@
     if (pickerSearch) pickerSearch.value = '';
     filterPicker('');
     updatePickerSubmit();
-    if (pickerModal) pickerModal.show();
+    if (pickerPanel) pickerPanel.show();
   });
 
   if (pickerSearch) pickerSearch.addEventListener('input', function () {
@@ -694,6 +823,7 @@
 {% endif %}
 <script src="{% static 'js/comments.js' %}"></script>
 <script src="{% static 'js/logo-field.js' %}"></script>
+<script src="{% static 'js/email-preview.js' %}"></script>
 {% if is_admin %}
 <script src="{% static 'js/notify-curators.js' %}?v=2"></script>
 {% endif %}

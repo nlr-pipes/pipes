@@ -87,7 +87,7 @@ class LogoViewMixin:
         data = {'name': meta.get('name', 'm1'), 'catalog_schema': 'default_catalog_model',
                 'type': meta.get('type', 'Capacity Expansion'),
                 'description': meta.get('description', 'desc'),
-                'logo_url': meta.get('logo_url') or ''}
+                'logo_url': meta.get('logo_url') or '', 'version_name': 'v1'}
         data.update(overrides)
         return data
 
@@ -127,7 +127,8 @@ class AddAndSubmitTests(LogoViewBase):
         reason = 'The logo address is not a public address.'
         self.assertIn(f'Logo could not be loaded: {reason}', item.note)
         self.assertIn(('warning', f'Logo could not be loaded: {reason}'), self.messages_of(resp))
-        self.assertIn(('success', 'Added 1 item to Cat.'), self.messages_of(resp))
+        self.assertTrue(any(tag == 'success' and text.startswith('Added 1 item to Cat.')
+                            for tag, text in self.messages_of(resp)))
 
     def test_submit_to_catalog_downloads_logo(self):
         self.client.force_login(self.admin)

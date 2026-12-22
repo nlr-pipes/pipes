@@ -1,7 +1,7 @@
 # ADR 0027 — Access Invitation
 
 **Date:** 2026-11-10
-**Updated:** 2026-11-10, 2026-11-24
+**Updated:** 2026-11-10, 2026-11-24, 2026-12-16, 2026-12-21
 **Status:** Accepted
 
 ---
@@ -222,8 +222,8 @@ on everywhere else to prevent duplicate accounts.
 - New model `AccessInvitation` in `pipes/access/models.py` + migration.
 - New `pipes/access/helpers/invitations.py`
   (`create_or_update_invitation`, `effective_status`,
-  `apply_invitations_for_user`) and `pipes/access/helpers/notify.py`
-  (`send_invitation_email`), following the module-naming convention in
+  `mark_invitation_sent`, `apply_invitations_for_user`) and
+  `pipes/notification/helpers/invitation/access_invitation.py` (`build_invitation_plan`, ADR 0042, ADR 0044), following the module-naming convention in
   CLAUDE.md §8.
 - `AccessGroupDetailView` gains invitation create/send/resend/revoke/edit
   actions and a new "Invitations" section in its Collaborators panel
@@ -264,3 +264,16 @@ on everywhere else to prevent duplicate accounts.
 - `RegistrationForm.clean_email` is **not** modified by this ADR.
 - New invitation email templates (subject/body), following the existing
   `activation-email-*` naming convention.
+
+## Sending and previewing an invitation (ADR 0044)
+
+Creating an invitation sends nothing; the Send and Resend buttons do. Every Send button (the access group
+page, the three catalog Collaborators panels, the superuser invitations list) first opens the shared
+`#email-preview-modal` (`notification/preview/_modal.html`, driven by `notification/static/js/email-preview.js`):
+the button's `preview=1` POST goes to the same send URL and the same permission check, and answers with the
+invitation as it would be sent (a heading, a facts panel, and the email with the invitee in a locked, ticked To box; the link is a placeholder because the
+token is only made on send; 204 when the invitation can no longer be sent). Confirm posts the real send.
+`access/helpers/invitations.py:deliver_invitation` marks the invitation sent (new token, 14-day expiry, status
+SENT) and emails the invitee in every environment (local, dev, stage and prod), whoever sends it: the address was
+typed on purpose, so the dev and stage rule of ADR 0044 does not apply. The panels show the notice (`notice` in the collaborators panel
+context, `invite_notice` on the group page) or a flash message on the list page.

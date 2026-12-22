@@ -164,9 +164,9 @@
 ### Task 7: Docs and full verification
 
 **Files:**
-- Modify: `docs/ADRs/0031-pipeline-panel-embedded-update.md` (Status `Accepted`, final facts), `docs/ADRs/0009-pipeline-viewer.md`, `docs/ADRs/0010-project-run-viewer.md`, `docs/ADRs/0015-update-impact-plan.md`, `docs/ADRs/0030-project-update-all.md`, `docs/claude/02-project-modules.md`, `CLAUDE.md`
+- Modify: `docs/ADRs/0031-pipeline-panel-embedded-update.md` (Status `Accepted`, final facts), `docs/ADRs/0009-pipeline-viewer.md`, `docs/ADRs/0010-project-run-viewer.md`, `docs/ADRs/0015-update-impact-plan.md`, `docs/ADRs/0030-project-update-all.md`, `docs/claude/02-project-structures.md`, `CLAUDE.md`
 
-- [ ] **Step 1: Update docs** to current facts: the panel view and drawer (ADR 0009/0010), the legacy editor now only for kinds without an update page and sending no `_` keys (ADR 0015), `?embed=1` mode, `xframe_options_sameorigin`, the done message and the `_`-key rule (ADR 0030), `domain/apis/EntityFieldsAPI.py` and the new templates/JS in CLAUDE.md's tree, module notes in `02-project-modules.md`, `reactflow/tests/` and `npm test`. Update each ADR's `**Updated:**` line; no change-history wording.
+- [ ] **Step 1: Update docs** to current facts: the panel view and drawer (ADR 0009/0010), the legacy editor now only for kinds without an update page and sending no `_` keys (ADR 0015), `?embed=1` mode, `xframe_options_sameorigin`, the done message and the `_`-key rule (ADR 0030), `domain/apis/EntityFieldsAPI.py` and the new templates/JS in CLAUDE.md's tree, module notes in `02-project-structures.md`, `reactflow/tests/` and `npm test`. Update each ADR's `**Updated:**` line; no change-history wording.
 - [ ] **Step 2: Full verification** — `docker compose exec app python manage.py test pipes.domain pipes.project pipes.family pipes.config --settings pipes.settings.local` (only known failures), `docker compose exec app python manage.py check --settings pipes.settings.local`, `docker compose exec webpack npm test`, `docker compose logs webpack --tail 30` (compiled successfully).
 - [ ] **Step 3: Commit** (`docs: ADR 0031 accepted; pipeline panel documented`).
 

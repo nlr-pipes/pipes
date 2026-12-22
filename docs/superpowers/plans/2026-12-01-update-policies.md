@@ -138,7 +138,7 @@ The pipeline panel's inline editor, its impact-plan sub-panel and the node highl
 
 ### Task 11: Docs and final verification
 
-- [ ] ADR 0038 (mark every statement against the code; `**Updated:**`), ADR 0037 (the Complete allowlist is superseded: state the engine rule, remove the allowlist text), ADR 0015, ADR 0030 (confirm step, `confirm_warnings`, severities), ADR 0031 (panel severities), ADR 0033-0036 (one short paragraph per kind pointing to its rules), `docs/claude/02-project-modules.md`, `CLAUDE.md` tree (the `field_rules` package, `docs/policies/update/`), `docs/claude/04-adrs-table.md`. Facts only, no change-history wording. Full suites (`pipes.domain pipes.project pipes.family pipes.config`), `manage.py check`, `npm test`, bundles byte-identical to HEAD source. Commit `docs: update policies documented`.
+- [ ] ADR 0038 (mark every statement against the code; `**Updated:**`), ADR 0037 (the Complete allowlist is superseded: state the engine rule, remove the allowlist text), ADR 0015, ADR 0030 (confirm step, `confirm_warnings`, severities), ADR 0031 (panel severities), ADR 0033-0036 (one short paragraph per kind pointing to its rules), `docs/claude/02-project-structures.md`, `CLAUDE.md` tree (the `field_rules` package, `docs/policies/update/`), `docs/claude/04-adrs-table.md`. Facts only, no change-history wording. Full suites (`pipes.domain pipes.project pipes.family pipes.config`), `manage.py check`, `npm test`, bundles byte-identical to HEAD source. Commit `docs: update policies documented`.
 
 ## Notes for the controller
 

@@ -59,7 +59,7 @@ class ActionBase(TestCase):
         meta = item.pending_metadata or {}
         data = {'name': meta.get('name', 'm1'), 'catalog_schema': 'default_catalog_model',
                 'type': meta.get('type', 'Capacity Expansion'),
-                'description': meta.get('description', 'desc')}
+                'description': meta.get('description', 'desc'), 'version_name': 'v1'}
         data.update(overrides)
         return data
 
@@ -431,39 +431,57 @@ class PublicApprovalTests(ActionBase):
 
     def test_approve_public_sends_email_once(self):
         item = self.curated()
-        resp = self.post(item, 'approve_public', agree_publication_disclaimer='1')
+        resp = self.post(item, 'approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         self.assertEqual(resp.status_code, 302)
         after = self.reload(item)
         self.assertTrue(after.approved_public)
         self.assertEqual(after.published_by, self.curator)
         self.assertIsNotNone(after.published_at)
+        # One message: To the item's contact (default metadata author), the approver in Cc.
         self.assertEqual(len(mail.outbox), 1)
         sent = mail.outbox[0]
+        self.assertEqual(sent.to, ['a@example.com'])
+        self.assertEqual(sent.cc, ['curator@example.com'])
         self.assertEqual(sent.content_subtype, 'html')
-        self.assertEqual(sent.to, ['curator@example.com'])
-        self.assertEqual(sent.bcc, [settings.PIPES_TEAM_EMAIL])
+        self.assertEqual(sent.bcc, [])
         self.assertIn('m1', sent.body)
+
+    def test_approve_public_requires_the_verification_box_too(self):
+        item = self.curated()
+        resp = self.post(item, 'approve_public', agree_publication_disclaimer='1')
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'verification box')
+        self.assertFalse(self.reload(item).approved_public)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_page_shows_the_verification_checkbox_not_a_bare_warning(self):
+        item = self.curated()
+        self.client.force_login(self.curator)
+        page = self.client.get(detail_url(item))
+        self.assertContains(page, 'name="verified_org_license"')
+        self.assertContains(page, 'I have verified that this resource')
 
     def test_approve_public_requires_published(self):
         item = self.item(status=S.IN_CURATION)
-        resp = self.post(item, 'approve_public', agree_publication_disclaimer='1')
+        resp = self.post(item, 'approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         self.assertContains(resp, 'Only a Published item can be approved for public.')
         self.assertFalse(self.reload(item).approved_public)
 
     def test_approving_twice_does_not_restamp_or_resend(self):
         item = self.curated()
-        self.post(item, 'approve_public', agree_publication_disclaimer='1')
+        self.post(item, 'approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         first = self.reload(item)
-        resp = self.post(first, 'approve_public', agree_publication_disclaimer='1')
+        resp = self.post(first, 'approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         self.assertContains(resp, 'already approved for public')
         self.assertEqual(self.reload(item).published_at, first.published_at)
+        # One message with the contact in Cc; the second click sends nothing more.
         self.assertEqual(len(mail.outbox), 1)
 
     def test_email_failure_does_not_block_save(self):
         item = self.curated()
-        with patch('pipes.catalog.helpers.public_approval_email.EmailMessage.send',
+        with patch('pipes.notification.helpers.plan.EmailMessage.send',
                    side_effect=Exception('smtp down')):
-            resp = self.post(item, 'approve_public', agree_publication_disclaimer='1')
+            resp = self.post(item, 'approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         self.assertEqual(resp.status_code, 302)
         self.assertTrue(self.reload(item).approved_public)
 
@@ -502,10 +520,65 @@ class PublicApprovalTests(ActionBase):
 
     def test_curate_public_item_with_agreement_keeps_public_and_emails(self):
         item = self._public_in_curation()
-        self.post(item, 'curate', agree_publication_disclaimer='1', **self.form(item))
+        self.post(item, 'curate', agree_publication_disclaimer='1', verified_org_license='1', **self.form(item))
         after = self.reload(item)
         self.assertTrue(after.approved_public)
+        # Re-curating an already public item emails the approver only, not the contacts.
+        self.assertEqual([m.to for m in mail.outbox], [['curator@example.com']])
+
+    def test_first_approval_notifies_contacts(self):
+        item = self.curated()
+        self.post(item, 'approve_public', agree_publication_disclaimer='1', verified_org_license='1')
         self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['a@example.com'])
+
+    def test_recuration_of_public_item_does_not_notify_contacts_but_still_emails_approver(self):
+        item = self._public_in_curation()
+        self.post(item, 'curate', agree_publication_disclaimer='1', verified_org_license='1', **self.form(item))
+        self.assertEqual([m.to for m in mail.outbox], [['curator@example.com']])
+        self.assertEqual(mail.outbox[0].cc, [])
+
+    def test_curate_requires_a_version_name_when_there_is_none(self):
+        item = self.item(status=S.IN_CURATION)
+        resp = self.post(item, 'curate', **self.form(item, version_name='  '))
+        self.assertContains(resp, 'Enter a version name')
+        after = self.reload(item)
+        self.assertEqual(after.status, S.IN_CURATION)
+        self.assertEqual(after.version_name, '')
+
+    def test_failed_publish_keeps_the_typed_version_name_in_the_box(self):
+        item = self.item(status=S.IN_CURATION)
+        resp = self.post(item, 'curate', **self.form(item, name='', version_name='my-own-name'))
+        self.assertContains(resp, 'value="my-own-name"')
+        self.assertNotContains(resp, 'value="cat-')
+
+    def test_curate_sets_the_given_version_name(self):
+        item = self.item(status=S.IN_CURATION)
+        self.post(item, 'curate', **self.form(item, version_name='  cat   2026-12-21 '))
+        after = self.reload(item)
+        self.assertEqual(after.status, S.PUBLISHED)
+        self.assertEqual(after.version_name, 'cat 2026-12-21')
+        self.assertIn('Version name set to', after.note)
+
+    def test_curate_keeps_an_existing_version_name_and_needs_no_input(self):
+        item = self.item(status=S.IN_CURATION)
+        item.version_name = 'kept'
+        item.save()
+        self.post(item, 'curate', **self.form(item, version_name=''))
+        after = self.reload(item)
+        self.assertEqual(after.status, S.PUBLISHED)
+        self.assertEqual(after.version_name, 'kept')
+
+    def test_publish_step_shows_a_required_prefilled_version_input_only_without_a_name(self):
+        item = self.item(status=S.IN_CURATION)
+        self.client.force_login(self.curator)
+        page = self.client.get(detail_url(item))
+        self.assertContains(page, 'id="id_publish_version_name"')
+        self.assertContains(page, 'required value="cat-')
+        item.version_name = 'named'
+        item.save()
+        page = self.client.get(detail_url(item))
+        self.assertNotContains(page, 'id="id_publish_version_name"')
 
     def test_plain_curate_sends_no_email(self):
         item = self.item(status=S.IN_CURATION)

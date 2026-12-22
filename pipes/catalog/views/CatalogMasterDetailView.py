@@ -10,10 +10,14 @@ from pipes.catalog.helpers.utils import build_catalog_item_record_info, get_subm
 from pipes.catalog.helpers.visibility import (
     archived_items, catalog_chips, user_can_edit_master, user_can_see_master,
 )
-from pipes.catalog.models import Catalog, CatalogItem, CatalogItemStatus
+from pipes.catalog.models import Catalog, CatalogItem, CatalogItemStatus, CatalogUngroupedScope
 from pipes.domain.models import Entity
 from pipes.family.helpers.metadata_display import build_metadata_sections, build_team_contact_sections
 from pipes.family.utils import get_catalog_schema_class, get_kind_label
+from pipes.notification.helpers.addresses import unique_addresses
+from pipes.notification.helpers.curators import curators_for_resource
+from pipes.notification.helpers.item_contacts import item_contacts
+from pipes.notification.helpers.plan import CHOOSE, recipient_mode
 
 URL_NAMES = {
     'catalog_model': ('mycatalog_model_list', 'mycatalog_model_master_edit',
@@ -99,6 +103,8 @@ class CatalogMasterDetailView(LoginRequiredMixin, View):
                  'groups': catalog_groups[str(c.pk)]}
                 for c in eligible_catalogs
             ]
+            if user.is_superuser:
+                _add_curators(publish_catalogs, eligible_catalogs, user)
         else:
             submit_url = None
             eligible_catalogs = Catalog.objects.none()
@@ -123,6 +129,8 @@ class CatalogMasterDetailView(LoginRequiredMixin, View):
             'eligible_catalogs': eligible_catalogs,
             'catalog_groups': catalog_groups,
             'publish_catalogs': publish_catalogs,
+            'choose_recipients': recipient_mode(user) == CHOOSE,
+            'confirmation_recipients': _confirmation_recipients(user, meta) if user.is_superuser else None,
             'logo_post_url': reverse(LOGO_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}),
         }
         if can_see_content:
@@ -151,3 +159,36 @@ class CatalogMasterDetailView(LoginRequiredMixin, View):
 
 def _is_entity_admin(user, entity):
     return user_has_role_on_object(user, entity, min_level=5)
+
+
+def _curator_rows(resource, exclude_email):
+    """The active curators bound to `resource`, as JSON-ready rows (submitter left out)."""
+    return [
+        {'name': u.get_full_name() or u.get_username(), 'email': u.email.strip().lower()}
+        for u in curators_for_resource(resource)
+        if u.email and u.email.strip().lower() != exclude_email
+    ]
+
+
+def _add_curators(publish_catalogs, eligible_catalogs, user):
+    """Superuser only: who the curation request would go to, per catalog, group and the
+    ungrouped scope, for the Publish to Catalog modal's curator section (ADR 0044)."""
+    me = (user.email or '').strip().lower()
+    catalogs = {c.pk: c for c in eligible_catalogs}
+    for row in publish_catalogs:
+        catalog = catalogs[row['pk']]
+        row['curators'] = _curator_rows(catalog, me)
+        scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first()
+        row['ungrouped_curators'] = _curator_rows(scope, me) if scope else []
+        groups = {g.pk: g for g in catalog.groups.all()}
+        for g in row['groups']:
+            g['curators'] = _curator_rows(groups[g['pk']], me)
+
+
+def _confirmation_recipients(user, meta):
+    """Superuser controls: who the submission confirmation goes to (submitter) and is Cc'd to (contacts)."""
+    submitter = unique_addresses([user.email or ''])
+    return {
+        'submitter': submitter,
+        'contacts': unique_addresses(item_contacts(meta), exclude=submitter),
+    }

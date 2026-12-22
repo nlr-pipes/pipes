@@ -27,12 +27,23 @@ if "test" not in sys.argv:
 # SECURITY WARNING: define the correct hosts in production!
 ALLOWED_HOSTS = ["*"]
 
-# Email settings - during development, send emails to the console
-# During tests, use the in-memory backend so mail.outbox is populated
+# Email settings - during development, save each email as an .eml file in
+# `local-emails/` (git-ignored; open it in Outlook) and log one line per email,
+# never the email content. During tests, use the in-memory backend so
+# mail.outbox is populated.
 if "test" in sys.argv:
     EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    # Tests assume everyone is emailed (the prod rule); tests of the other environments
+    # override this (ADR 0044).
+    PIPES_ENVIRONMENT = "prod"
 else:
-    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+    EMAIL_BACKEND = "pipes.notification.backends.LocalFileEmailBackend"
+    EMAIL_FILE_PATH = os.path.join(BASE_DIR, "local-emails")
+    LOGGING["loggers"]["pipes.notification"] = {
+        "handlers": ["console"],
+        "level": "INFO",
+        "propagate": False,
+    }
 
 
 # Base URL to use when referring to full URLs within the Wagtail admin backend -

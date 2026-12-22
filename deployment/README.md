@@ -278,7 +278,6 @@ Work through this list before opening PIPES to users:
 - [ ] The database is reachable only from the app hosts, is password-protected, and is backed up ([database.md](./database.md))
 - [ ] A test upload succeeds ([storage.md](./storage.md))
 - [ ] A test registration or invitation email arrives ([email.md](./email.md))
-- [ ] `PIPES_TEAM_EMAIL` is set to your own team's address ([email.md](./email.md))
 - [ ] The site is HTTPS only (TLS 1.2+), and the HSTS settings have been reviewed for your domain ([network.md](./network.md#https-and-security-headers))
 - [ ] `/health/` returns `{"status": "ok"}` through the load balancer ([network.md](./network.md#health-checks))
 - [ ] `/djangoadmin/` and `/wagtailadmin/` are restricted to trusted networks, if your policy requires it ([network.md](./network.md#nginx-configuration))

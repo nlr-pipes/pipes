@@ -157,7 +157,7 @@ Danger Zone block inside `{% if is_admin %}`.
 - Update ADR 0015's Updated line and its API section to say the endpoints delegate to the shared module (state facts,
   no change-history language).
 - Update CLAUDE.md project tree (`project/helpers/`, `ProjectUpdateView`, new templates) and
-  `docs/claude/02-project-modules.md` `project` entry.
+  `docs/claude/02-project-structures.md` `project` entry.
 
 ### 5. Tests (Django `TestCase`/`APITestCase`, per-view modules under `pipes/project/tests/`)
 

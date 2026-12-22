@@ -1,0 +1,62 @@
+{% load plan_tags %}
+<div class="rp" x-ref="root" x-data="{
+       emails: [],
+       sync() {
+         this.emails = Array.from(this.$refs.root.querySelectorAll('input[name=recipients]:checked')).map(function (b) { return b.dataset.email; });
+         const send = document.getElementById('notifyGroupCuratorsConfirmBtn');
+         if (send) { send.disabled = this.emails.length === 0; }
+       }
+     }" x-init="sync()"{% if mode == 'none' %} data-ep-blocked{% endif %}>
+  <div class="rp-lead">
+    <div class="rp-lead-text">
+      <div class="rp-lead-title">Remind the curators of {{ section_name }}</div>
+      <div class="rp-lead-sub">
+        {{ total_items }} item{{ total_items|pluralize }} {{ total_items|pluralize:"is,are" }} waiting for review, across
+        {{ rows|length }} curator{{ rows|length|pluralize }}. The curators you tick receive one shared email.
+      </div>
+    </div>
+    <span class="badge text-bg-secondary text-uppercase">{{ environment }}</span>
+  </div>
+
+  <div class="rp-notice rp-notice-{{ mode }}">
+    <i class="fa-solid {% if mode == 'none' %}fa-ban{% elif mode == 'choose' %}fa-hand-pointer{% else %}fa-circle-check{% endif %}" aria-hidden="true"></i>
+    {% if mode == 'choose' %}
+      Tick the curators to remind. Curators you leave unticked are not emailed.
+    {% elif mode == 'none' %}
+      Notification emails are not sent from this environment, so no one below will be emailed.
+    {% else %}
+      Every curator below will be emailed.
+    {% endif %}
+  </div>
+
+  <div class="rp-grid">
+    <div class="rp-col rp-list">
+      <div class="rp-col-title">Curators</div>
+      {% for row in rows %}
+      <div class="rp-row">
+        <input class="form-check-input" type="checkbox" name="recipients" id="rp-{{ forloop.counter0 }}"
+               value="{% recipient_value row.group row.email %}" data-email="{{ row.email }}" @change="sync()"{% if form_id %} form="{{ form_id }}"{% endif %}{% if row.group|is_ticked:mode %} checked{% endif %}{% if mode != 'choose' %} disabled{% endif %}>
+        <label class="rp-who" for="rp-{{ forloop.counter0 }}">
+          <span class="rp-name">{{ row.name }}</span>
+          <span class="rp-email">{{ row.email }}</span>
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="rp-col rp-mail">
+      <div class="rp-col-title">Email</div>
+      <dl class="rp-meta">
+        <dt>To</dt>
+        <dd>
+          <template x-if="!emails.length"><span class="rp-none">No one selected. No email will be sent.</span></template>
+          <template x-for="e in emails" :key="e"><span class="rp-chip" x-text="e"></span></template>
+        </dd>
+      </dl>
+      <dl class="rp-meta rp-meta-tight">
+        <dt>Subject</dt><dd class="fw-semibold">{{ plan.subject }}</dd>
+      </dl>
+      <pre class="rp-body">{{ plan.body|force_escape }}</pre>
+    </div>
+  </div>
+</div>

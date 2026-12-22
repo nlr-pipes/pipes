@@ -1687,7 +1687,7 @@ git commit -m "test: add catalog comment add/edit/delete tests"
 **Files:**
 - Modify: `docs/ADRs/0005-config-intake.md`
 - Modify: `docs/ADRs/0012-catalog-design.md`
-- Modify: `docs/claude/02-project-modules.md`
+- Modify: `docs/claude/02-project-structures.md`
 - Modify: `CLAUDE.md`
 
 - [ ] **Step 1: Update ADR 0005**
@@ -1725,7 +1725,7 @@ In `docs/ADRs/0012-catalog-design.md`:
    - `{{ comment.content }}` never `|safe`
 3. Remove or correct the stale line claiming `HX-Trigger: {"commentAdded": true}` is sent — it is not.
 
-- [ ] **Step 3: Update `docs/claude/02-project-modules.md`**
+- [ ] **Step 3: Update `docs/claude/02-project-structures.md`**
 
 Find the `config` module paragraph (line ~14) and `catalog` module paragraph (line ~17). For each, update the comment system description to mention the edit view, the shared `comments/_panel.html`, and the `updated_at` / `· edited` behavior.
 
@@ -1750,7 +1750,7 @@ Also update the `config` module line (removing reference to `partials/_comments_
 - [ ] **Step 5: Commit**
 
 ```bash
-git add docs/ADRs/0005-config-intake.md docs/ADRs/0012-catalog-design.md docs/claude/02-project-modules.md CLAUDE.md
+git add docs/ADRs/0005-config-intake.md docs/ADRs/0012-catalog-design.md docs/claude/02-project-structures.md CLAUDE.md
 git commit -m "docs: update ADR 0005, 0012, module docs, CLAUDE.md for comment edit feature"
 ```
 

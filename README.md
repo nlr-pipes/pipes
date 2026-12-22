@@ -30,8 +30,6 @@ DJANGO_SECRET_KEY="django-sk-abcdefghijklmnopqrstuvwxyz0123456789"
 
 # SES
 DEFAULT_FROM_EMAIL=
-# Blind-copied on curation reminder and public-approval emails (default pipes@nlr.gov)
-PIPES_TEAM_EMAIL=pipes@nlr.gov
 
 AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID
 AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY
@@ -104,6 +102,11 @@ $ python manage.py sync_families
 # Load the user docs (/docs/) from docs/wagtail/
 $ python manage.py load_docs
 ```
+
+### Local Emails
+
+In development, emails are not sent. Each one is saved as an `.eml` file in `local-emails/` (git-ignored)
+that you can open in Outlook, and the terminal shows one log line per email (file, recipients, subject).
 
 ### Wagtail Admin for Docs
 

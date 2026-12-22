@@ -1,7 +1,7 @@
 # ADR 0039 — Catalog Master Self-Submission with Public Pre-Approval
 
 **Date:** 2026-12-01
-**Updated:** 2026-12-01, 2026-12-02, 2026-12-09, 2026-12-10, 2026-12-14
+**Updated:** 2026-12-01, 2026-12-02, 2026-12-09, 2026-12-10, 2026-12-14, 2026-12-21
 **Status:** Accepted
 
 ---
@@ -171,7 +171,7 @@ a large, scrollable modal driven by Alpine.js:
 An intro line with an info icon states that submitting starts a curation review and that the
 config is published to the catalog automatically once curation is complete.
 
-The blue submit button reads "Submit for Publication to Catalog" with a paper-plane icon and stays disabled until a catalog is chosen. The chosen
+The blue submit button reads "Submit for Publication to Catalog" with a paper-plane icon. It stays disabled until a catalog is chosen. The chosen
 `group_id`, when given, is looked up as `catalog.groups.get(pk=group_id)`, scoped to the
 already-resolved catalog, so a group belonging to a different catalog 404s like an invalid
 `catalog_id`. An item published with no group lands ungrouped (`group=None`), as
@@ -236,3 +236,7 @@ catalog or the item gets a live copy.
 - ADR 0024 — Catalog Curator email notification (the only email a waiting submission relies on)
 - ADR 0029 — Per-catalog item versioning and curation workflow (§3's `add_to_catalog`, §4's
   Editor+ master-edit gate, §7's permission table, §8's visibility rules)
+
+## Addendum: verification checkbox and notifications
+
+Choosing Public pre-approval also requires the verification checkbox (`verified_org_license`, ADR 0023 addendum) next to the Publication Disclaimers checkbox; the view refuses a pre-approval posted without both. A successful submission sends the emails of ADR 0043 (submitter and contacts; curators).

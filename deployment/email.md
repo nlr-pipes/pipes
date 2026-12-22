@@ -57,7 +57,6 @@ password-reset messages. PIPES still sends the invitation, curation, and approva
 |----------|---------|-------|
 | `DEFAULT_FROM_EMAIL` | `PIPES <pipes@example.org>` | Must belong to a verified identity |
 | `AWS_SES_REGION_NAME` | `us-east-1` | Defaults to `us-west-2` |
-| `PIPES_TEAM_EMAIL` | `pipes-admins@example.org` | Blind-copied on curation reminder and public-approval emails. **It defaults to the PIPES development team's address. Set it to your own team's address**, or those emails will be copied to the PIPES development team. |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | *(secret)* | Only when there's no IAM role. See [secrets.md](./secrets.md). |
 
 To test, register a test user, or send an invitation from a group page, and confirm the email

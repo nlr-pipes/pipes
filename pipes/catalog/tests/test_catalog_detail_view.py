@@ -468,6 +468,17 @@ class PickerTests(ManageBase):
         self.assertContains(r, 'name="group_id"')
         self.assertNotContains(r, 'ALL_ITEMS')
 
+    def test_picker_lists_each_masters_contacts(self):
+        with_author = make_master('has-contact', owner=self.admin,
+                                  metadata={'name': 'has-contact', 'authors': [{'email': 'a@example.org'}]})
+        without = make_master('no-contact', owner=self.admin, metadata={'name': 'no-contact'})
+        r = self.get(self.admin)
+        contacts = {e.pk: e.contacts for e in r.context['add_picker_masters']}
+        self.assertEqual(contacts[with_author.pk], ['a@example.org'])
+        self.assertEqual(contacts[without.pk], [])
+        self.assertContains(r, 'a@example.org')
+        self.assertContains(r, 'No contact email')
+
     def test_non_admin_gets_no_picker(self):
         make_master('addable-master', owner=self.admin)
         curator = make_user('curator')
@@ -475,7 +486,7 @@ class PickerTests(ManageBase):
         r = self.get(curator)
         self.assertEqual(list(r.context.get('add_picker_masters', [])), [])
         self.assertNotContains(r, reverse('catalog_item_add', args=[self.catalog.pk]))
-        self.assertNotContains(r, 'item-picker-modal')
+        self.assertNotContains(r, 'item-picker-panel')
 
 
 class FormIntegrityTests(ManageBase):

@@ -42,7 +42,7 @@ class PreApprovalCurationActionTests(TestCase):
     def post(self, **extra):
         item = CatalogItem.objects.get(pk=self.item.pk)
         meta = item.pending_metadata or {}
-        data = {'action': 'curate', 'expected_status': item.status,
+        data = {'action': 'curate', 'expected_status': item.status, 'version_name': 'v1',
                 'pending_fingerprint': item.pending_fingerprint,
                 'pending_content_fingerprint': metadata_fingerprint(item.pending_metadata),
                 # Identity fields a real submission always carries (ADR 0029 §9's
@@ -64,11 +64,27 @@ class PreApprovalCurationActionTests(TestCase):
         self.assertTrue(item.approved_public)
         self.assertEqual(item.published_by, self.owner)
 
+    def test_auto_applied_pre_approval_at_curation_notifies_contacts(self):
+        from django.core import mail
+        self.post()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('curator_pa@example.com', mail.outbox[0].cc)  # the approver (the acting curator), Cc'd
+        self.assertIn('a@example.com', mail.outbox[0].to)  # the item's author contact
+
+    def test_publish_curated_version_uses_the_approval_recipients(self):
+        """Same rule as Approve for Public Release: To the contacts, Cc you, the submitter, the admins and curators."""
+        from django.core import mail
+        bind(make_user('boss_pa'), self.catalog, 'Admin')
+        self.post()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['a@example.com'])
+        self.assertEqual(sorted(mail.outbox[0].cc), ['boss_pa@example.com', 'curator_pa@example.com', 'owner_pa@example.com'])
+
     def test_curate_changed_item_with_both_boxes_publishes(self):
         item = CatalogItem.objects.get(pk=self.item.pk)
         item.pending_metadata = {**item.pending_metadata, 'description': 'edited'}
         item.save()
-        self.post(confirm_pending_changes='1', agree_publication_disclaimer='1')
+        self.post(confirm_pending_changes='1', agree_publication_disclaimer='1', verified_org_license='1')
         item.refresh_from_db()
         self.assertTrue(item.approved_public)
         self.assertEqual(item.published_by, self.curator)

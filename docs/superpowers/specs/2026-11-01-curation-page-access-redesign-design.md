@@ -271,7 +271,7 @@ first table; the next sequential migration number after the existing
   reversal, explicit-binding UI rather than name-matched dedicated groups).
 - Update `docs/claude/04-adrs-table.md` with the new row and an addendum note on ADR
   0021's row pointing at 0022 for the ungrouped-scope reversal.
-- Update `docs/claude/02-project-modules.md`'s catalog section describing
+- Update `docs/claude/02-project-structures.md`'s catalog section describing
   `CatalogCurationView`/`catalog-curation.html` and the new views/model.
 - Update `CLAUDE.md`'s project structure tree (new `CatalogUngroupedScope` model, new view
   files) if file listing granularity warrants it (it currently doesn't enumerate every

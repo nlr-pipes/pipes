@@ -51,20 +51,22 @@
     {% if can_act and not item.approved_public %}
       {% if item.status == 'published' %}
       <div class="mt-2">
-        {% include "partials/catalog-item-public-warning.html" %}
-        <div class="form-check mb-2">
+        {% include "partials/catalog-item-public-warning.html" with cb_id="id_verified_public" form_id="curation-live-form" onchange="document.getElementById('id_approve_public_btn').disabled = !(document.getElementById('id_agree_public').checked && document.getElementById('id_verified_public').checked);" only %}
+        <div class="publish-note mb-3"><div class="form-check mb-0">
           <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_public" value="1"
                  form="curation-live-form" autocomplete="off"
-                 onchange="document.getElementById('id_approve_public_btn').disabled = !this.checked;">
+                 onchange="document.getElementById('id_approve_public_btn').disabled = !(document.getElementById('id_agree_public').checked && document.getElementById('id_verified_public').checked);">
           <label class="form-check-label" for="id_agree_public">
-            I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a>.
+            I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a> and want this curated version to be public. Once approved, anyone on the internet can see it when the catalog is public.
           </label>
-        </div>
+        </div></div>
         <button type="button" id="id_approve_public_btn" class="btn btn-public w-100" disabled
-                data-bs-toggle="modal" data-bs-target="#approve-public-modal">
+                data-ep-form="curation-live-form" data-ep-action="approve_public" data-ep-always-confirm="1" data-ep-size="xl"
+                data-ep-title="Approve for Public Release" data-ep-confirm="Approve for Public Release"
+                data-ep-note="This makes {{ display_name }} visible to anyone on the public internet, including anonymous visitors, when the catalog is public.">
           <i class="fa-solid fa-globe me-1"></i>Approve for Public Release
         </button>
-        <div class="text-muted mt-1">You confirm once more before it is published.</div>
+        <div class="text-muted mt-1">You review the email and confirm once more before it is published.</div>
       </div>
       {% else %}
       <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Requires Published"><i class="fa-solid fa-globe me-1"></i>Approve for Public Release</button>

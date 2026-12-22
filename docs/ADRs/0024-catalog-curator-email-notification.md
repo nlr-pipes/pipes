@@ -1,7 +1,7 @@
 # ADR 0024 — Catalog Curator Email Notification
 
 **Date:** 2026-11-02
-**Updated:** 2026-11-02, 2026-11-09, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24, 2026-12-14
+**Updated:** 2026-11-02, 2026-11-09, 2026-11-09, 2026-11-22, 2026-11-23, 2026-11-24, 2026-12-14, 2026-12-16, 2026-12-18, 2026-12-21
 **Status:** Accepted
 
 ---
@@ -25,7 +25,7 @@ email — scoped strictly to that one section, never catalog-wide (§6).
 
 ## Decision
 
-### 1. Resolution logic lives in `pipes/catalog/helpers/notify.py`
+### 1. Resolution logic lives in `pipes/notification/helpers/curation/recipients.py`
 
 `resolve_curator_notifications(catalog, *, scope=None)` is the
 single source of truth for "who gets notified, and about what." With `scope` omitted, it
@@ -67,33 +67,27 @@ since the copy was made (`lifecycle.master_changed`; reason `master_changed`, AD
 Published item with neither does not qualify, whether or not it is Approved Public. There
 is no automatic email.
 
-### 3. Preview before send; recipient emails listed, distinct-item count shown
+### 3. Preview before send: one shared email, a box per curator
 
 Each section's "Send curation reminder email" button first calls that section's own
 preview view (`CatalogGroupNotifyCuratorsPreviewView`/`CatalogUngroupedNotifyCuratorsPreviewView`,
 `POST /catalogs/<pk>/groups/<cgid>/notify-curators/preview/` /
 `POST /catalogs/<pk>/ungrouped/notify-curators/preview/`,
-`catalog_group_notify_curators_preview` / `catalog_ungrouped_notify_curators_preview`) to
-return that section's resolved recipient emails and distinct pending-item count
-(`{'recipients': int, 'bcc_email': str, 'recipient_emails': [str, ...], 'items': int, 'section_items': int}`,
-where `bcc_email` is `settings.PIPES_TEAM_EMAIL`, blind-copied on every reminder, §4)
-without sending anything. The `items` count is the number of **distinct** items across all of that
-section's recipients (`{ni.item.pk for n in notifications for ni in n.items}`), not recipients × items.
-`section_items` (`helpers/notify.py:section_qualifying_count`) is the number of qualifying items
-in the section whether or not anyone would be emailed, so the modal can tell "nothing needs
-curation" apart from "items are waiting but no bound member has the Curator role". The confirmation modal lists every recipient's email
-address as a bullet list, plus the item count in its lead sentence, so an Admin can see
-exactly who is about to be emailed and how much is pending before confirming — an Admin
-recognizing a stale/wrong email on the list can cancel and go fix the underlying
-`GroupMembership` first. Confirming calls the matching send view
+`catalog_group_notify_curators_preview` / `catalog_ungrouped_notify_curators_preview`), which
+returns the reminder preview fragment (`notification/curation/_reminder_preview.html`, ADR 0044) without sending anything: a header naming the section and one total (how many items are waiting, across how many curators), a one-line notice that depends on the rule (tick the curators to remind; every curator will be emailed; no email is sent from this environment), then two columns, **Curators** (one row per curator with a checkbox, name and address; unticked for a superuser outside prod, ticked and disabled in prod) and **Email** (a To line that lists the ticked curators and updates as boxes are ticked and unticked, then the Subject and the full body of the one shared message). Send is enabled only while at least one curator is ticked; `data-ep-blocked` marks the no-email case. When no curator can be emailed the fragment is
+one sentence marked `data-ep-empty` and Send is disabled: "N item(s) in '<name>' need curation, but
+no member of this section's access groups has the Curator role, so there is no one to email"
+(`recipients.py:section_qualifying_count` > 0) or "Nothing in '<name>' needs curation right now". Confirming
+posts the modal's form with the ticked `recipients` to the matching send view
 (`CatalogGroupNotifyCuratorsSendView`/`CatalogUngroupedNotifyCuratorsSendView`,
 `POST /catalogs/<pk>/groups/<cgid>/notify-curators/send/` /
 `POST /catalogs/<pk>/ungrouped/notify-curators/send/`,
 `catalog_group_notify_curators_send` / `catalog_ungrouped_notify_curators_send`), which
-sends that section's resolved notifications and redirects back to the Manage page with a
-`messages`-framework banner naming the section and summarizing how many were actually sent
-(pluralized correctly; "no curators ... had pending items" when there is nothing to send,
-never a success banner claiming "0 curators" were emailed).
+rebuilds the plans, sends the ticked ones through `plan.py:send_plans` (every curator in prod,
+where `PIPES_ENVIRONMENT=prod`) and redirects back to the Manage page with a
+`messages`-framework banner naming the section and who was emailed ("No email was sent" when
+nobody was ticked, "no curators ... had pending items" when there is nothing to send, never a
+success banner claiming "0 curators" were emailed).
 
 All four views are Admin-only (`user_has_role_on_object(user, catalog, min_level=5)` or
 superuser) — only an Admin can trigger a section's notification sweep, even though an
@@ -104,13 +98,10 @@ outside the section they intended to nudge.
 
 ### 4. Email content
 
-`send_notification_email(request, catalog, notification)` renders
-`catalog-curation-notify-email-subject.txt` and `catalog-curation-notify-email-body.txt`
-(plain text, not HTML) and sends one `EmailMessage` per recipient: `to` is the curator's
-email, `bcc` is `settings.PIPES_TEAM_EMAIL` (env `PIPES_TEAM_EMAIL`, default
-`pipes@nlr.gov`, the same address the public-approval email blind-copies; left out when
-empty), and the sender is `DEFAULT_FROM_EMAIL`. The team therefore gets one copy per curator
-emailed. The subject is `[PIPES] Curation reminder: <catalog name>`, collapsed to one line
+`build_reminder_plans(request, catalog, notifications)` (`pipes/notification/helpers/curation/reminder.py`, ADR 0042, ADR 0044) renders
+`notification/curation/reminder-subject.txt` and `notification/curation/reminder-body.txt`
+(plain text, not HTML) into one `EmailPlan` for each distinct set of waiting items (curators of the same section share it, so a section's reminder is one message), which `send_plans` sends as one `EmailMessage`: `to` is every ticked curator's
+email, each curator is named in the body so they know who else was asked and that one of them can take it, there is no Cc or Bcc, and the sender is `DEFAULT_FROM_EMAIL`. The subject is `[PIPES] Curation reminder: <catalog name>`, collapsed to one line
 so a newline in a catalog name can never break the header. Both templates wrap
 their content in `{% autoescape off %}...{% endautoescape %}` — Django's `render_to_string`
 autoescapes by default, which is correct for HTML output but wrong for a plain-text email
@@ -130,49 +121,29 @@ item page (`mycatalog_model_detail` / `mycatalog_dataset_detail`). The body clos
 sent the reminder (the Admin's full name, else email) and why the recipient got it (they
 hold the Curator role on these sections), then "— PIPES".
 
-`send_notification_email`'s try/except wraps the entire function body — context building
-(`get_kind_label`, `reverse`, `build_absolute_uri`), both template renders, and
-the send itself — not just the send call. Any unexpected failure anywhere in this
-function is caught, logged, and returns `False` rather than propagating and corrupting the
-send view's success count; a single recipient's failure must never abort notifying the
-rest of the catalog's curators.
+A failure to build or send is caught and logged (`plan.safe_build`, `plan.send_plans`) rather than
+propagating and corrupting the send view's result; a single recipient's failure must never abort
+notifying the rest of the catalog's curators.
 
-### 5. Frontend: preview-then-confirm, CSRF via the DOM not the cookie
+### 5. Frontend: preview-then-confirm in one modal, CSRF via the DOM not the cookie
 
 `pipes/catalog/static/js/notify-curators.js` drives every "Send curation reminder
 email" button on `catalog-detail.html` (one per `CatalogGroup` plus Ungrouped
-Items) through a single shared modal (`#notifyGroupCuratorsModal`), using event
-delegation on `.notify-group-curators-btn` rather than one listener per button: click a
-section's button → fetch that button's own `data-preview-url` → show the confirmation
-modal (titled "Send curation reminder email — <name>"), body built from `recipient_emails`,
-`items` and `section_items`: with recipients, "This emails a reminder to the curators of
-'<name>' about N item(s) waiting for curation:" followed by a bullet list of addresses, then
-"Each email lists the items and links straight to them.", plus "The PIPES team (<bcc_email>)
-gets a blind copy of each." when `bcc_email` is set; with no recipients but
-`section_items > 0`, a statement that N item(s) need curation but no member of the section's
-access groups has the Curator role (Send Reminder disabled); with neither, "Nothing in '<name>'
-needs curation right now" (Send Reminder disabled). Each value is HTML-escaped via a throwaway
-`<div>.textContent`, not interpolated raw, since an email address or group name is
-attacker-/user-influenced content being written into `innerHTML`) → Confirm builds and
-submits a plain POST `<form>` to that same
-button's `data-send-url` (not another fetch), so the normal page redirect + `messages`
-banner flow applies. The clicked button is remembered (`pendingBtn`) so Confirm always
-targets the section the modal is currently describing, even with many buttons sharing one
-modal.
+Items) through a single shared modal (`#notifyGroupCuratorsModal`) that holds the form
+`#notify-curators-form`, using event delegation on `.notify-group-curators-btn`: click a
+section's button → the form's `action` is set to that button's `data-send-url` and the form
+is posted by `fetch` to its `data-preview-url` → the returned fragment fills the modal (titled
+"Send curation reminder email — <name>") → "Send reminder" submits the form (a plain POST, so the
+normal page redirect + `messages` banner flow applies) with the ticked `recipients`.
 
-The CSRF token is read from a hidden `{% csrf_token %}` input already present on the page
-(`catalog-detail.html`), via `document.querySelector('[name=csrfmiddlewaretoken]').value`
-— not from the `csrftoken` cookie via `document.cookie` regex matching. Production sets
-`CSRF_COOKIE_HTTPONLY = True` (`pipes/settings/production.py`), so the cookie is never
-visible to JavaScript there; the token must come from a form field instead. The same token
-value is used both for the preview fetch's `X-CSRFToken` header and for the
-dynamically-built send `<form>`'s hidden `csrfmiddlewaretoken` input.
+The CSRF token is the `{% csrf_token %}` input inside the modal's own form, never the `csrftoken`
+cookie: production sets `CSRF_COOKIE_HTTPONLY = True` (`pipes/settings/production.py`), so the cookie is
+never visible to JavaScript there. `pipes/catalog/tests/test_catalog_notify_curators_views.py`
+posts the preview through `Client(enforce_csrf_checks=True)` with the token scraped from the form.
 
 The preview fetch checks `response.ok` and, on failure, opens the modal with an inline
-error ("Could not load the reminder preview.") and Send Reminder disabled, rather than
-failing silently or using a browser `alert()`, and the Confirm button disables itself as the first
-action in its click handler to prevent a double-click from submitting the send form twice
-(and sending duplicate emails).
+error ("Could not load the reminder preview.") and Send reminder disabled, rather than
+failing silently or using a browser `alert()`. The Send reminder button disables itself on the first submit, so a double-click cannot email every curator twice.
 
 ### 6. Button placement: inside each section, never catalog-wide
 
@@ -203,7 +174,7 @@ sending invitations keeps the button in the panel without a page reload.
   previously have appeared in every section's sweep plus a combined one) is only reached
   by *directly* notifying them via a `GroupResourceBinding` on the `Catalog` itself; a
   per-`CatalogGroup`/per-Ungrouped-section send with `scope` set never resolves catalog-wide
-  curators, since `_curators_for_resource(scope)` only looks at bindings on `scope` itself.
+  curators, since `curators_for_resource(scope)` only looks at bindings on `scope` itself.
 - This ADR introduces no new permission model and no change to the underlying
   scope-resolution rules (`user_can_curate`/`user_can_curate_group`/
   `user_can_curate_ungrouped`) — it is purely a notification/reporting layer on top of the

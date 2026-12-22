@@ -12,7 +12,7 @@
         <input type="hidden" name="expected_status" value="{{ item.status }}">
         <input type="hidden" name="pending_fingerprint" value="{{ item.pending_fingerprint }}">
         <input type="hidden" name="pending_content_fingerprint" value="{{ pending_content_fingerprint }}">
-        <button type="submit" name="action" value="reload_logo" class="btn btn-sm btn-outline-secondary">
+        <button type="submit" formnovalidate name="action" value="reload_logo" class="btn btn-sm btn-outline-secondary">
           <i class="fa-solid fa-rotate me-1"></i>Reload logo
         </button>
       </form>
@@ -36,12 +36,14 @@
   <div class="card border-0 shadow-sm mb-4" id="curation-form-actions">
     <div class="card-body">
       {% if item.approved_public %}
-      {% include "partials/catalog-item-public-warning.html" %}
-      <div class="form-check mb-3">
-        <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_curate" value="1">
-        <label class="form-check-label small" for="id_agree_curate">
-          I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a>, so this new version stays Approved Public. Leave it unchecked to release the version to logged-in viewers only.
-        </label>
+      {% include "partials/catalog-item-public-warning.html" with cb_id="id_verified_curate" only %}
+      <div class="publish-note mb-3">
+        <div class="form-check mb-0">
+          <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_curate" value="1">
+          <label class="form-check-label" for="id_agree_curate">
+            I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a>, so this new version stays Approved Public and anyone on the internet can see it when the catalog is public. Leave it unchecked to release the version to logged-in viewers only.
+          </label>
+        </div>
       </div>
       {% elif item.pre_approved_public %}
         {% if pre_approval_unchanged %}
@@ -49,14 +51,18 @@
           <i class="fa-solid fa-globe me-1"></i>This record was pre-approved for public by its submitter and hasn't changed. Marking it Published will also become Approved Public automatically.
         </div>
         {% else %}
-        {% include "partials/catalog-item-public-warning.html" %}
-        <div class="form-check mb-2">
-          <input class="form-check-input" type="checkbox" name="confirm_pending_changes" id="id_confirm_pending_changes" value="1">
-          <label class="form-check-label small" for="id_confirm_pending_changes">I confirm the changes made during curation are minor, or that I have permission to publish these updates.</label>
+        {% include "partials/catalog-item-public-warning.html" with cb_id="id_verified_curate_preapproved" only %}
+        <div class="publish-note mb-2">
+          <div class="form-check mb-0">
+            <input class="form-check-input" type="checkbox" name="confirm_pending_changes" id="id_confirm_pending_changes" value="1">
+            <label class="form-check-label" for="id_confirm_pending_changes">I confirm the changes made during curation are minor, or that I have permission to publish these updates.</label>
+          </div>
         </div>
-        <div class="form-check mb-3">
-          <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_curate_preapproved" value="1">
-          <label class="form-check-label small" for="id_agree_curate_preapproved">I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a>, so this version becomes Approved Public. Leave either box unchecked to curate without making it public.</label>
+        <div class="publish-note mb-3">
+          <div class="form-check mb-0">
+            <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_curate_preapproved" value="1">
+            <label class="form-check-label" for="id_agree_curate_preapproved">I agree to the <a href="{% url 'publication_disclaimers' %}" target="_blank" rel="noopener noreferrer">Publication Disclaimers</a>, so this version becomes Approved Public and anyone on the internet can see it when the catalog is public. Leave either box unchecked to curate without making it public.</label>
+          </div>
         </div>
         {% endif %}
       {% endif %}
@@ -66,7 +72,7 @@
       <div class="small text-muted mb-3">Saved with your next status change (Publish Curated Version or Back to Uncurated) and shown in Curation history.</div>
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 border-top pt-3">
         <span class="small text-muted">Save keeps your edits without changing the status.</span>
-        <button type="submit" name="action" value="save" class="btn btn-primary">
+        <button type="submit" formnovalidate name="action" value="save" class="btn btn-primary">
           <i class="fa-solid fa-floppy-disk me-1"></i>Save changes
         </button>
       </div>

@@ -146,7 +146,9 @@
                 hx-swap="outerHTML">
             {% csrf_token %}
             {% if render_mode == "inline" %}<input type="hidden" name="_render" value="inline">{% endif %}
-            <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">
+            <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap"
+                    data-ep-self="1" data-ep-title="{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %} invitation"
+                    data-ep-confirm="{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %}">
               <i class="fa-solid fa-paper-plane fa-sm me-1"></i>{% if invitation.effective_status == 'pending' %}Send{% else %}Resend{% endif %}
             </button>
           </form>

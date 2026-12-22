@@ -24,7 +24,7 @@
 - `pipes/assistant/tools/myspace.py` → `pipes/assistant/tools/project.py`; update its two importers (`pipes/assistant/consumer.py`, `pipes/assistant/tests/test_tools.py`).
 - `INSTALLED_APPS` entry in `pipes/settings/base.py`: `"pipes.myspace"` → `"pipes.project"`.
 - `LOGIN_REDIRECT_URL` in `pipes/settings/base.py`: `/myspace/` → `/myproject/`.
-- CLAUDE.md and `docs/claude/02-project-modules.md` module docs updated per CLAUDE.md §5 (documentation maintenance) — these are checked-in project instructions and describe current system state, so they get the same rename.
+- CLAUDE.md and `docs/claude/02-project-structures.md` module docs updated per CLAUDE.md §5 (documentation maintenance) — these are checked-in project instructions and describe current system state, so they get the same rename.
 - ADRs (`docs/ADRs/0003, 0004, 0005, 0007, 0009, 0010, 0011, 0012, 0015, 0017, 0020, 0026`) updated per CLAUDE.md §4/§5 — ADRs describe the current system, not history, so every `myspace`/`MySpace`/`pipes.myspace` reference in them is updated to the new names (`myproject`/`MyProject`/`pipes.project` as appropriate per context — module-path references become `pipes.project`, URL/section/surface references become `myproject`).
 - Historical plan/spec docs (`docs/superpowers/plans/*.md`, `docs/superpowers/specs/*.md`) also get `myspace`→reflect-new-name updates, per explicit user instruction overriding the general "don't rewrite history" default.
 - No functional/behavioral change: every URL that resolved before must resolve to the same view after, just under the new path/name. No new routes, no removed routes, no changed permissions.
@@ -381,7 +381,7 @@ git commit -m "fix: resolve remaining myspace references found by test suite"
 
 **Files:**
 - Modify: `CLAUDE.md`
-- Modify: `docs/claude/02-project-modules.md`
+- Modify: `docs/claude/02-project-structures.md`
 - Modify: `docs/ADRs/0003-user-authorization.md`
 - Modify: `docs/ADRs/0004-domain-entity.md`
 - Modify: `docs/ADRs/0005-config-intake.md`
@@ -409,7 +409,7 @@ Expected: only `docs/ADRs/*.md`, `docs/claude/*.md`, `CLAUDE.md`, and `docs/supe
 
 In the project-structure tree: `myspace/` directory entry → `project/` with its description updated ("User personal dashboard..." stays, but file paths inside change). In §2's tree comments and anywhere else `myspace` appears, replace per context (module paths → `pipes.project`, URL/surface mentions → `myproject`).
 
-- [ ] **Step 3: Update `docs/claude/02-project-modules.md`**
+- [ ] **Step 3: Update `docs/claude/02-project-structures.md`**
 
 Update the `myspace` bullet under "Key domain apps" — rename section header reference to `project`, update all `pipes/myspace/...` paths to `pipes/project/...`, and all `myspace/...` URL-prefix / `myspace_*` url-name / `'myspace'` section-string mentions to `myproject` equivalents. Update the `assistant` bullet's `tools/myspace.py` references to `tools/project.py`.
 

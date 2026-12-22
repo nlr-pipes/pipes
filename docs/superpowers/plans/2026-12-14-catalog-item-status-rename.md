@@ -64,7 +64,7 @@ Expected: all PASS.
 ### Task 3: Docs, ADRs, history
 
 **Files:**
-- Modify: ADRs `0012, 0016, 0019, 0020, 0023, 0024, 0029, 0039`; `docs/claude/02-project-modules.md`, `docs/claude/04-adrs-table.md`; `CLAUDE.md` if it mentions the values; `docs/wagtail/**` (full-docs 05, 06, 07, 08, 10, 11; side-docs catalog-space files); `docs/superpowers/specs/2026-12-01-catalog-master-self-submission-design.md`; `docs/superpowers/plans/2026-11-22-catalog-item-versioning.md`, `2026-12-01-catalog-master-self-submission.md`; `README.md` / `cli/README.md` if affected.
+- Modify: ADRs `0012, 0016, 0019, 0020, 0023, 0024, 0029, 0039`; `docs/claude/02-project-structures.md`, `docs/claude/04-adrs-table.md`; `CLAUDE.md` if it mentions the values; `docs/wagtail/**` (full-docs 05, 06, 07, 08, 10, 11; side-docs catalog-space files); `docs/superpowers/specs/2026-12-01-catalog-master-self-submission-design.md`; `docs/superpowers/plans/2026-11-22-catalog-item-versioning.md`, `2026-12-01-catalog-master-self-submission.md`; `README.md` / `cli/README.md` if affected.
 
 - [ ] **Step 1: List occurrences** — `git grep -n -i -E "curation_required|version_curated|curation required|version curated" -- docs README.md cli CLAUDE.md`.
 - [ ] **Step 2: Apply the mapping** file by file, reading each hit in context (e.g. "Version Curated" as a stage name becomes "Published", `k-status-*` class names in the 2026-11-22 plan, ADR 0019's status enum/example JSON). Do not rewrite the new `2026-12-14` spec/plan. Where docs now say "Published" status next to "Approved Public", keep the two clearly distinct.

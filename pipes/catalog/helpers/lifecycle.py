@@ -154,6 +154,39 @@ def pre_approval_unchanged(item):
             == item.pre_approved_fingerprint)
 
 
+def _pre_approval_outcome(item, agree_publication_disclaimer, confirm_pending_changes):
+    """What curating applies of a pre-approval: 'unchanged' (the submitter's own agreement),
+    'confirmed' (the curator confirmed the changes and agreed), 'not_applied', or None when
+    the item has no pre-approval. The one rule behind `curate` and `will_be_public`."""
+    if not item.pre_approved_public:
+        return None
+    if pre_approval_unchanged(item):
+        return 'unchanged'
+    if confirm_pending_changes and agree_publication_disclaimer:
+        return 'confirmed'
+    return 'not_applied'
+
+
+def will_be_public(item, *, agree, confirm_changes=False):
+    """True when curating `item` with these form values leaves it Approved Public (ADR 0044).
+
+    Pure: reads the row, writes nothing. Used by the email preview, which only has a step 2 when
+    an approval email would be sent, and kept equal to `curate` by sharing its pre-approval rule."""
+    outcome = _pre_approval_outcome(item, agree, confirm_changes)
+    if outcome is not None:
+        return outcome in ('unchanged', 'confirmed')
+    return bool(item.approved_public and agree)
+
+
+def check_can_add(catalog, entity):
+    """Raise TransitionError when `entity` cannot be added to `catalog`: the refusals `add_to_catalog`
+    makes, for the email preview to apply before it shows anything (ADR 0044)."""
+    if not entity.is_active:
+        raise TransitionError('This item was retired by its owner and cannot be added to a catalog.')
+    if CatalogItem.objects.filter(catalog=catalog, entity=entity).exists():
+        raise TransitionError('This item is already in the catalog.')
+
+
 def add_to_catalog(catalog, entity, user, pre_approve_public=False, group=None,
                    logo: LogoResult | None = None):
     if not entity.is_active:
@@ -209,11 +242,18 @@ def return_to_required(item, user, comment=''):
 
 
 @_locked
-def curate(item, user, comment='', agree_publication_disclaimer=False, confirm_pending_changes=False):
+def curate(item, user, comment='', agree_publication_disclaimer=False, confirm_pending_changes=False,
+           version_name=''):
+    """Publish the pending copy. `version_name` names this catalog's version when the item has
+    none yet; an existing name is kept."""
     if item.status == S.UNCURATED:
         raise TransitionError('Move it to In Curation first.')
     _require_status(item, S.IN_CURATION, 'Only items In Curation can be curated.')
-    unchanged = pre_approval_unchanged(item)
+    outcome = _pre_approval_outcome(item, agree_publication_disclaimer, confirm_pending_changes)
+    given_name = ' '.join((version_name or '').split())[:100]
+    if given_name and not item.version_name:
+        item.version_name = given_name
+        append_history(item, user, f'Version name set to "{given_name}"')
     _move_logo(item, 'pending_logo', 'logo')
     item.live_metadata = item.pending_metadata
     item.live_fingerprint = item.pending_fingerprint
@@ -223,13 +263,13 @@ def curate(item, user, comment='', agree_publication_disclaimer=False, confirm_p
     item.curated_by = user
     item.curated_at = timezone.now()
     pre_approval_not_applied = False
-    if item.pre_approved_public:
-        if unchanged:
+    if outcome is not None:
+        if outcome == 'unchanged':
             item.approved_public = True
             item.published_by = item.pre_approved_by
             item.published_at = timezone.now()
             append_history(item, user, 'Approved Public set (pre-approved at submission)')
-        elif confirm_pending_changes and agree_publication_disclaimer:
+        elif outcome == 'confirmed':
             item.approved_public = True
             item.published_by = user
             item.published_at = timezone.now()
@@ -281,7 +321,7 @@ def set_approved_public(item, user, agree_publication_disclaimer):
     if item.status != S.PUBLISHED:
         raise TransitionError('Only a Published item can be approved for public.')
     if not agree_publication_disclaimer:
-        raise TransitionError('Agree to the Publication Disclaimers to approve this item for public.')
+        raise TransitionError('Agree to the Publication Disclaimers and confirm the verification box to approve this item for public.')
     item.approved_public = True
     item.published_by = user
     item.published_at = timezone.now()

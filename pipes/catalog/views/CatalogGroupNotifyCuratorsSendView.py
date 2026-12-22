@@ -6,7 +6,23 @@ from django.views import View
 
 from pipes.access.utils import user_has_role_on_object
 from pipes.catalog.models import CatalogGroup
-from pipes.catalog.helpers.notify import resolve_curator_notifications, send_notification_email
+from pipes.notification.helpers.curation.recipients import resolve_curator_notifications
+from pipes.notification.helpers.curation.reminder import build_reminder_plans
+from pipes.notification.helpers.plan import parse_selection, safe_build, send_plans
+
+
+def send_reminders(request, catalog, notifications, section_name):
+    """Send the plans for the ticked curators and flash who got the reminder (ADR 0044)."""
+    plans = safe_build(build_reminder_plans, request, catalog, notifications) or []
+    emailed = send_plans(plans, parse_selection(request.POST), request.user)
+    if not notifications:
+        messages.info(request, f'No curators in "{section_name}" had pending items to be notified about.')
+    elif emailed:
+        n = len(emailed)
+        messages.success(
+            request, f'Emails sent to {n} curator{"" if n == 1 else "s"} in "{section_name}": {", ".join(emailed)}.')
+    else:
+        messages.info(request, f'No email was sent for "{section_name}".')
 
 
 class CatalogGroupNotifyCuratorsSendView(LoginRequiredMixin, View):
@@ -25,20 +41,6 @@ class CatalogGroupNotifyCuratorsSendView(LoginRequiredMixin, View):
         catalog = catalog_group.catalog
         notifications = resolve_curator_notifications(catalog, scope=catalog_group)
 
-        sent = 0
-        for notification in notifications:
-            if send_notification_email(request, catalog, notification):
-                sent += 1
-
-        total = len(notifications)
-        if total == 0:
-            messages.info(request, f'No curators in "{catalog_group.name}" had pending items to be notified about.')
-        elif sent == total:
-            messages.success(request, f"Emails sent to {sent} curator{'' if sent == 1 else 's'} in \"{catalog_group.name}\".")
-        else:
-            messages.warning(
-                request,
-                f"Emails sent to {sent} of {total} curator{'' if total == 1 else 's'} in \"{catalog_group.name}\".",
-            )
+        send_reminders(request, catalog, notifications, catalog_group.name)
 
         return redirect('catalog_detail', pk=catalog.pk)

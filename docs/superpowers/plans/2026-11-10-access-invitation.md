@@ -691,7 +691,7 @@ git commit -m "feat: add invite-landing route with resend-activation and prefill
 ## Task 8: ADR table / docs cross-check and full-suite verification
 
 **Files:**
-- Modify (if needed): `docs/claude/02-project-modules.md` — add a short `access`/`accounts` mention of `AccessInvitation` per CLAUDE.md §5.
+- Modify (if needed): `docs/claude/02-project-structures.md` — add a short `access`/`accounts` mention of `AccessInvitation` per CLAUDE.md §5.
 - No new tests — this task runs the full suite and fixes any regressions.
 
 - [ ] **Step 1: Run the full test suite**
@@ -699,7 +699,7 @@ git commit -m "feat: add invite-landing route with resend-activation and prefill
 Run: `docker compose exec app python manage.py test pipes.access pipes.accounts --settings pipes.settings.local`
 Expected: PASS, no regressions in existing `AccessGroupDetailView`/`UserSearchView`/registration/activation tests.
 
-- [ ] **Step 2: Add a short `AccessInvitation` mention to `docs/claude/02-project-modules.md`'s `access`/`accounts` bullet, per CLAUDE.md §5's "update CLAUDE.md in the same PR" rule**
+- [ ] **Step 2: Add a short `AccessInvitation` mention to `docs/claude/02-project-structures.md`'s `access`/`accounts` bullet, per CLAUDE.md §5's "update CLAUDE.md in the same PR" rule**
 
 One or two sentences: what it is, where the two create entry points live, and a pointer to ADR 0027 — matching the terse style already used for other sub-features in that section.
 
@@ -711,7 +711,7 @@ Expected: PASS
 - [ ] **Step 4: Commit**
 
 ```bash
-git add docs/claude/02-project-modules.md
+git add docs/claude/02-project-structures.md
 git commit -m "docs: document AccessInvitation in project modules"
 ```
 

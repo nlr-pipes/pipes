@@ -5,9 +5,9 @@ from django.shortcuts import get_object_or_404
 from django.views import View
 
 from pipes.access.helpers.invitations import (
-    create_or_update_invitation, revoke_invitation, send_invitation, update_invitation,
+    create_or_update_invitation, revoke_invitation, mark_invitation_sent, update_invitation,
+    deliver_invitation, invitation_preview_response,
 )
-from pipes.access.helpers.notify import send_invitation_email
 from pipes.access.models import AccessGroup, AccessInvitation, AccessRole, GroupResourceBinding
 from pipes.access.utils import user_has_role_on_object, user_is_admin_on_every_binding
 from pipes.catalog.models import Catalog, CatalogUngroupedScope
@@ -66,10 +66,10 @@ class CatalogUngroupedCollaboratorInvitationView(LoginRequiredMixin, View):
             return forbidden
 
         invitation = get_object_or_404(AccessInvitation, pk=invitation_pk, group=group)
-        error = send_invitation(invitation)
-        if error is None and not send_invitation_email(request, invitation):
-            error = 'Invitation created, but the email failed to send — try resending'
-        return render_catalog_ungrouped_collaborators(request, catalog, error=error)
+        if request.POST.get('preview') == '1':
+            return invitation_preview_response(request, invitation)
+        error, notice = deliver_invitation(request, invitation)
+        return render_catalog_ungrouped_collaborators(request, catalog, error=error, notice=notice)
 
     def post_revoke(self, request, pk, gid, invitation_pk):
         catalog, scope, group, forbidden = self._get_scope_and_group(request, pk, gid)

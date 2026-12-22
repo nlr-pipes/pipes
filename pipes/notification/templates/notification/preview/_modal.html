@@ -1,0 +1,20 @@
+{# Shared centered modal for the email preview of buttons that sit outside their form (ADR 0044). Filled by email-preview.js. #}
+<div class="modal fade" id="email-preview-modal" tabindex="-1" aria-labelledby="email-preview-modal-title" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-semibold" id="email-preview-modal-title"><span class="ep-modal-title">Review the email</span></h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="ep-error alert alert-danger d-none" role="alert"></div>
+        <p class="ep-modal-note small mb-3"></p>
+        <div class="ep-body"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Back</button>
+        <button type="button" class="btn btn-primary" data-ep-confirm>Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>

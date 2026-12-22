@@ -12,6 +12,8 @@ from pipes.catalog.helpers.logo import prepare_master_logo
 from pipes.catalog.helpers.visibility import is_catalog_admin, user_can_see_master
 from pipes.catalog.models import Catalog
 from pipes.domain.models import Entity
+from pipes.notification.helpers.intake.added_by_admin import build_added_by_admin_plans
+from pipes.notification.helpers.plan import parse_selection, safe_build, send_plans
 
 CATALOG_KINDS = ('catalog_model', 'catalog_dataset')
 
@@ -48,6 +50,7 @@ class CatalogItemAddView(LoginRequiredMixin, View):
 
         # Download every master's logo before the transaction (ADR 0040 §4).
         logos = {pk_: prepare_master_logo(entities[pk_]) for pk_ in ids}
+        added = []
         try:
             with transaction.atomic():
                 for pk_ in ids:
@@ -56,12 +59,17 @@ class CatalogItemAddView(LoginRequiredMixin, View):
                     if group is not None:
                         item.group = group
                         item.save(update_fields=['group'])
+                    added.append(item)
         except TransitionError as exc:
             messages.error(request, exc.message)
         else:
+            # After commit, never blocks the add: a builder or send failure is logged (ADR 0043, 0044).
+            plans = safe_build(build_added_by_admin_plans, request, catalog, added) or []
+            emailed = send_plans(plans, parse_selection(request.POST), request.user)
             count = len(ids)
             messages.success(
-                request, f'Added {count} item{"s" if count != 1 else ""} to {catalog.name}.')
+                request, f'Added {count} item{"s" if count != 1 else ""} to {catalog.name}.'
+                + (f' Emailed: {", ".join(emailed)}.' if emailed else ' No email was sent.'))
             for pk_ in ids:
                 if logos[pk_].error:
                     messages.warning(request, f'Logo could not be loaded: {logos[pk_].error}')

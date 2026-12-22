@@ -66,6 +66,7 @@
           {% if can_edit %}
           <li><a class="dropdown-item py-2 px-3" href="{{ edit_url }}"><i class="fa-solid fa-pen me-2 fa-sm"></i>Edit master version</a></li>
           {% if eligible_catalogs %}
+          <li><hr class="dropdown-divider"></li>
           <li><button type="button" class="dropdown-item py-2 px-3" data-bs-toggle="modal" data-bs-target="#submit-to-catalog-modal"><i class="fa-solid fa-upload me-2 fa-sm"></i>Publish to Catalog</button></li>
           {% endif %}
           {% endif %}
@@ -209,7 +210,21 @@
            selected: '',
            preApprove: '0',
            agreed: false,
-           get canSubmit() { return !!this.cat && !(this.cat.is_public && this.preApprove === '1' && !this.agreed); },
+           verified: false,
+           picked: [],
+           groupId: '',
+           chooseRecipients: {{ choose_recipients|yesno:'true,false' }},
+           get curatorList() {
+             if (!this.cat || !this.cat.curators) { return []; }
+             const seen = {}; const out = [];
+             const g = this.cat.groups.find(x => String(x.pk) === String(this.groupId));
+             const scoped = g ? g.curators : this.cat.ungrouped_curators;
+             for (const c of this.cat.curators.concat(scoped || [])) {
+               if (!seen[c.email]) { seen[c.email] = 1; out.push(c); }
+             }
+             return out;
+           },
+           get canSubmit() { return !!this.cat && !(this.cat.is_public && this.preApprove === '1' && !(this.agreed && this.verified)); },
            get cat() { return this.catalogs.find(c => String(c.pk) === String(this.selected)) || null; }
          }">
       <form method="post" action="{{ submit_url }}" class="d-flex flex-column overflow-hidden">
@@ -232,7 +247,7 @@
               <span x-text="cat ? (cat.is_public ? 'Public catalog' : 'Private catalog') : 'Public catalog'"></span>
             </span>
           </div>
-          <select class="form-select mb-4" aria-label="Catalog" x-model="selected" @change="preApprove = '0'; agreed = false">
+          <select class="form-select mb-4" aria-label="Catalog" x-model="selected" @change="preApprove = '0'; agreed = false; verified = false; picked = []; groupId = ''">
             <option value="">Choose a catalog…</option>
             <template x-for="c in catalogs" :key="c.pk">
               <option :value="String(c.pk)" x-text="c.name + (c.is_public ? '  ·  Public' : '  ·  Private')"></option>
@@ -240,7 +255,7 @@
           </select>
 
           <div class="publish-step-title"><span class="publish-step-num">2</span>Group <span class="text-muted fw-normal ms-1">(optional)</span></div>
-          <select name="group_id" class="form-select mb-4" aria-label="Group" :disabled="!cat"
+          <select name="group_id" class="form-select mb-4" aria-label="Group" :disabled="!cat" x-model="groupId"
                   x-effect="cat; $nextTick(() => { $el.value = '' })">
             <option value="" x-text="cat ? 'No group (ungrouped)' : 'Choose a catalog first…'"></option>
             <template x-for="g in (cat ? cat.groups : [])" :key="g.pk">
@@ -266,7 +281,7 @@
               <div>
                 <div class="d-grid gap-2 mb-3" role="radiogroup" aria-label="Visibility">
                   <label class="publish-choice" :class="{ 'is-selected': preApprove === '0' }">
-                    <input class="form-check-input mt-1" type="radio" name="pre_approve_public" value="0" x-model="preApprove" @change="agreed = false">
+                    <input class="form-check-input mt-1" type="radio" name="pre_approve_public" value="0" x-model="preApprove" @change="agreed = false; verified = false">
                     <span>
                       <span class="fw-semibold d-block"><i class="fa-solid fa-lock me-1"></i>Private</span>
                       <span class="text-muted small">Catalog access required. Only people with access to this catalog can see it. The curator can make it public later based on request.</span>
@@ -281,7 +296,7 @@
                   </label>
                 </div>
                 <div x-show="preApprove === '1'" x-cloak>
-                  {% include "partials/catalog-item-public-warning.html" %}
+                  {% include "partials/catalog-item-public-warning.html" with cb_id="id_verified_publication" model="verified" only %}
                   <div class="publish-note">
                     <div class="form-check mb-0">
                       <input class="form-check-input" type="checkbox" name="agree_publication_disclaimer" id="id_agree_publication_disclaimer" value="1" x-model="agreed">
@@ -292,6 +307,91 @@
               </div>
             </template>
           </div>
+
+
+          {% if request.user.is_superuser %}<hr class="mt-4 mb-0">{% endif %}
+          <p class="publish-intro mt-3 mb-0">
+            <i class="fa-solid fa-circle-info"></i>
+            <span>After you submit, you will receive a confirmation, and the catalog's curators will be notified to review the item and prepare it for publication.</span>
+          </p>
+
+          {% if request.user.is_superuser %}
+          <div class="superuser-zone" x-data="{ open: false }" id="publish-curators">
+            <span class="superuser-zone-label">Notification controls (Superuser only)</span>
+            <button type="button" class="superuser-zone-toggle" @click="open = !open"
+                    :aria-expanded="open ? 'true' : 'false'" aria-expanded="false" aria-controls="publish-curators-body">
+              <i class="fa-solid fa-envelope-circle-check" aria-hidden="true"></i>
+              <span>{% if choose_recipients %}Choose who is emailed when this item is submitted{% else %}Everyone below is emailed when this item is submitted{% endif %}</span>
+              <i class="fa-solid fa-chevron-down fa-sm ms-auto nc-chevron" :class="{ 'is-open': open }" aria-hidden="true"></i>
+            </button>
+            <div class="superuser-zone-body" id="publish-curators-body" x-show="open" style="display:none;">
+              <div class="nc-intro">
+                <p class="mb-1"><strong>What this is for.</strong> Submitting sends two emails. As a superuser you can decide who receives them, for example to test a release without notifying real contacts or curators.</p>
+                {% if choose_recipients %}
+                <p class="mb-0"><strong>How to use it.</strong> Nothing is ticked by default in this environment. Tick the people who should receive each email; an unticked person gets nothing. If you tick no one, no email is sent.</p>
+                {% else %}
+                <p class="mb-0"><strong>How it works here.</strong> All notifications are enabled in production, so everyone listed is emailed and the boxes cannot be changed.</p>
+                {% endif %}
+              </div>
+
+              <section class="nc-card">
+                <header class="nc-card-head">
+                  <span class="nc-step">1</span>
+                  <div>
+                    <div class="nc-title">Confirmation</div>
+                    <div class="nc-desc">Tells the submitter the item was submitted, with the item contacts copied.</div>
+                  </div>
+                </header>
+                <div class="nc-row">
+                  <div class="nc-row-label">To</div>
+                  <div class="nc-row-body">
+                    {% for address in confirmation_recipients.submitter %}
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" name="recipients" value="{{ address }}" id="pc-sub-{{ forloop.counter }}"{% if not choose_recipients %} checked disabled{% endif %}>
+                      <label class="form-check-label" for="pc-sub-{{ forloop.counter }}">{{ address }} <span class="nc-tag">Submitter (you)</span></label>
+                    </div>
+                    {% empty %}<div class="nc-empty">You have no email address.</div>{% endfor %}
+                  </div>
+                </div>
+                <div class="nc-row">
+                  <div class="nc-row-label">Cc</div>
+                  <div class="nc-row-body">
+                    {% for address in confirmation_recipients.contacts %}
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" name="recipients" value="{{ address }}" id="pc-con-{{ forloop.counter }}"{% if not choose_recipients %} checked disabled{% endif %}>
+                      <label class="form-check-label" for="pc-con-{{ forloop.counter }}">{{ address }} <span class="nc-tag">Item contact</span></label>
+                    </div>
+                    {% empty %}<div class="nc-empty">The item has no contacts.</div>{% endfor %}
+                  </div>
+                </div>
+              </section>
+
+              <section class="nc-card">
+                <header class="nc-card-head">
+                  <span class="nc-step">2</span>
+                  <div>
+                    <div class="nc-title">Curation request</div>
+                    <div class="nc-desc">Asks the curators of the chosen catalog and group to review the item. One message goes to everyone ticked.</div>
+                  </div>
+                </header>
+                <div class="nc-row">
+                  <div class="nc-row-label">To</div>
+                  <div class="nc-row-body">
+                    <template x-if="!curatorList.length"><div class="nc-empty" x-text="cat ? 'No curator is bound to this catalog or section.' : 'Choose a catalog above to see its curators.'"></div></template>
+                    <template x-for="c in curatorList" :key="c.email">
+                      <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="recipients" :value="c.email"
+                               :id="'pc-' + c.email" x-model="picked"
+                               {% if not choose_recipients %}checked disabled{% endif %}>
+                        <label class="form-check-label" :for="'pc-' + c.email"><span x-text="c.email"></span> <span class="nc-tag" x-text="c.name"></span></label>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+          {% endif %}
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>

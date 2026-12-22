@@ -8,11 +8,13 @@
 {% block extra_styles %}
   <link rel="stylesheet" href="{% static 'css/catalog.css' %}">
   <link rel="stylesheet" href="{% static 'css/myproject.css' %}">
+  <link rel="stylesheet" href="{% static 'css/email-preview.css' %}">
 {% endblock extra_styles %}
 
 {% block extra_scripts %}
   <script src="{% static 'js/metadata-form.js' %}"></script>
   <script src="{% static 'js/logo-field.js' %}"></script>
+  <script src="{% static 'js/email-preview.js' %}"></script>
 {% endblock extra_scripts %}
 
 {% block sub_nav %}
@@ -254,4 +256,5 @@
   </div>
 </div>
 {% endif %}
+{% if can_act %}{% include "notification/preview/_modal.html" %}{% endif %}
 {% endblock content %}

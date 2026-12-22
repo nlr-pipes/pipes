@@ -1,7 +1,7 @@
 # ADR 0029 — Per-Catalog Item Versioning and a Visible Curation Workflow
 
 **Date:** 2026-11-20
-**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7), 2026-12-01 (×2), 2026-12-02, 2026-12-03, 2026-12-04, 2026-12-09, 2026-12-10, 2026-12-14
+**Updated:** 2026-11-22, 2026-11-23 (×11), 2026-11-24 (×7), 2026-12-01 (×2), 2026-12-02, 2026-12-03, 2026-12-04, 2026-12-09, 2026-12-10, 2026-12-14, 2026-12-21
 **Status:** Accepted. This ADR supersedes the parts of ADRs 0012, 0016, 0019, 0020, 0023, 0024,
 0025, 0026 and 0028 listed in §14. Those ADRs describe the current system or point here.
 
@@ -72,7 +72,7 @@ field. `Entity.is_active=False` marks a retired master (§5).
 | `status` | Char, choices | `uncurated` · `in_curation` · `published` (§2), defined by the module-level `CatalogItemStatus` (`models.TextChoices`). The field takes the `CatalogItemStatus.get_choices` callable, so the migration stores a reference, not the list, and editing a status needs no migration; a database that holds other stored strings is converted with `scripts/sql/catalog_item_status_rename.sql`. |
 | `approved_public` | Bool | Applies to the live copy in this catalog only. |
 | `published_by` / `published_at` | FK User / DateTime, null | Stamped when `approved_public` turns True, cleared when it turns False. |
-| `version_name` | Char(100), blank | A curator-set name for this catalog's version of the item, e.g. "2026.1". Set through `lifecycle.set_version_name`, which records it in the history. |
+| `version_name` | Char(100), blank | A curator-set name for this catalog's version of the item, e.g. "2026.1". Set through `lifecycle.set_version_name`, which records it in the history. Publishing (`curate`) needs one: while the item has none, the Published step shows a required input prefilled with `<catalog-slug>-<YYYY-MM-DD>`, the action refuses a blank name, and `lifecycle.curate(version_name=)` stores the given name (an existing name is kept). |
 | `logo` / `pending_logo` | Image, null | The live and pending copies' stored logo images, kept in the `catalog_logos` storage (ADR 0040). `live_logo` returns `logo` only while a live copy exists. |
 | `archived` | Bool | §5. A flag, independent of `status`. |
 | `archived_by` / `archived_at` | FK User / DateTime, null | |
@@ -257,7 +257,7 @@ shown to every viewer of the item page.
 |---|---|
 | Edit master metadata | `Entity` binding on X, Editor (level 3) or higher |
 | See master content | Any `Entity` binding on X |
-| Add X to a catalog | Catalog Admin (level 5 on the `Catalog`). The picker lists only masters the Admin can see (an `Entity` binding on X). ADR 0039 adds a second route for X's own Editor+ owner, independent of this row. |
+| Add X to a catalog | Catalog Admin (level 5 on the `Catalog`). The picker lists only masters the Admin can see (an `Entity` binding on X). The picker is a right-hand side panel that shows each master's contacts and offers one-step "Add selected items", whose notification of the contacts follows ADR 0043 and ADR 0044 (a superuser can choose who is emailed). ADR 0039 adds a second route for X's own Editor+ owner, independent of this row. |
 | Archive / restore / delete-from-catalog | Catalog Admin |
 | Edit pending copy, change status, set or clear Approved Public, pull in, discard | Curator or Admin at the item's scope: the catalog (every item), the item's `group`, or `CatalogUngroupedScope` when `group` is null. Matched by role name (`utils.CURATION_ROLE_NAMES`), so Editor and below never curate, and never by `Entity` bindings. A `CatalogGroup` Admin curates only that group's items and has no catalog-level Admin rights. |
 | Move an item into a different group, or to ungrouped | Curator or Admin at the item's *current* scope — the same check as the row above (`lifecycle.set_group`, `CatalogItemMoveGroupView`), evaluated against where the item is now, not the destination group. Touches only `CatalogItem.group`; it never changes `status`, `approved_public` or any metadata, so a move never resets curation or publication progress. Refused on an archived item, like every transition but restore. Independent of `CatalogUpdateView`'s own bulk `group_<gid>_items`/`ungrouped_items` reassignment (§9), which stays Admin-only and untouched. |
@@ -384,7 +384,7 @@ and the Approved Public card.
   Curation card, with a purple header. It shows Approved or Not approved and, once approved,
   Approved by and Approved at. A Curator gets the Publication Disclaimers checkbox and a
   full-width purple Approve Public button with a globe icon, which opens a "Publish to the
-  public" confirm modal, once the version is curated. Before that the button is disabled with
+  public" confirm modal, once the version is curated (the modal is the email preview of ADR 0044: it shows the approval email with a box per recipient, and the Approve button inside it posts the action). Before that the button is disabled with
   "Available after the version is curated". Once approved, the card offers Clear Approved
   Public, folded behind a collapsed "Clear Approved Public" line that opens to a one-line
   explanation and a red outline button with an eye-slash icon, which opens a confirm modal

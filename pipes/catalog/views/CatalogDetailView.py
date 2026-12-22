@@ -30,6 +30,8 @@ from pipes.catalog.models import CatalogGroup, CatalogItem, CatalogItemStatus, C
 from pipes.catalog.views.CatalogCommentAddView import _catalog_comments_context
 from pipes.domain.models import EntityVersion
 from pipes.family.utils import get_kind_label
+from pipes.notification.helpers.item_contacts import item_contacts
+from pipes.notification.helpers.plan import CHOOSE, recipient_mode
 
 S = CatalogItemStatus
 
@@ -159,8 +161,13 @@ def _add_picker_masters(user, catalog, lookups):
         if not user.is_superuser:
             bound = bound_entity_ids(user, [e.pk for e in candidates])
             candidates = [e for e in candidates if e.pk in bound]
+        # One query for every candidate's current metadata (the contacts column).
+        metadata = dict(EntityVersion.objects.filter(
+            entity_id__in=[e.pk for e in candidates], is_current=True,
+        ).values_list('entity_id', 'metadata'))
         for entity in candidates:
             entity.kind_label = lookups.kind_label(entity)
+            entity.contacts = item_contacts(metadata.get(entity.pk))
             masters.append(entity)
     return masters
 
@@ -345,6 +352,7 @@ class CatalogDetailView(LoginRequiredMixin, View):
         }
         if is_admin:
             ctx['add_picker_masters'] = _add_picker_masters(user, catalog, lookups)
+            ctx['choose_recipients'] = recipient_mode(user) == CHOOSE
         if is_admin or ungrouped_can_curate:
             ungrouped_scope = CatalogUngroupedScope.objects.filter(catalog=catalog).first()
             ctx['ungrouped_access'] = collaborators_context(

@@ -147,7 +147,7 @@
 
 ### Task 7: Docs and full verification
 
-**Files:** Modify `docs/ADRs/0032-project-team-management.md` (Status `Accepted`, final facts), `docs/ADRs/0030-project-update-all.md` (enabled kinds: project, project_run, team; the extra-validator and normaliser maps), `docs/ADRs/0031-pipeline-panel-embedded-update.md` (served kinds include team), `docs/ADRs/0003-user-authorization.md` (permission table: create/edit team Editor 3, delete team Admin 5), `docs/ADRs/0007-default-family.md` (team list/detail pages), `docs/claude/02-project-modules.md`, `CLAUDE.md` (tree: `EntityCreateBaseView`, `entity_create.py`, `team_rules.py`, `TeamUpdatePolicy`, new views/templates).
+**Files:** Modify `docs/ADRs/0032-project-team-management.md` (Status `Accepted`, final facts), `docs/ADRs/0030-project-update-all.md` (enabled kinds: project, project_run, team; the extra-validator and normaliser maps), `docs/ADRs/0031-pipeline-panel-embedded-update.md` (served kinds include team), `docs/ADRs/0003-user-authorization.md` (permission table: create/edit team Editor 3, delete team Admin 5), `docs/ADRs/0007-default-family.md` (team list/detail pages), `docs/claude/02-project-structures.md`, `CLAUDE.md` (tree: `EntityCreateBaseView`, `entity_create.py`, `team_rules.py`, `TeamUpdatePolicy`, new views/templates).
 
 - [ ] **Step 1: Update the docs** as current-system facts (no change-history words); update each ADR's `**Updated:**` line.
 - [ ] **Step 2: Full verification** (record outputs): `docker compose exec app python manage.py test pipes.domain pipes.project pipes.family --settings pipes.settings.local` (known failure only), `manage.py check`, `docker compose exec webpack npm test`, `git status` clean.

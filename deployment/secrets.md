@@ -58,7 +58,6 @@ format.
 | `AWS_DEFAULT_REGION` | `us-east-1` | [Storage](./storage.md) |
 | `DEFAULT_FROM_EMAIL` | `PIPES <pipes@example.org>` | [Email](./email.md) |
 | `AWS_SES_REGION_NAME` | `us-east-1` | [Email](./email.md). Defaults to `us-west-2`. |
-| `PIPES_TEAM_EMAIL` | `pipes-admins@example.org` | [Email](./email.md). **Defaults to the PIPES development team's address; set your own.** |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | *(secret)* | [Storage](./storage.md), [Email](./email.md). Omit when using an IAM role. |
 
 ## Optional variables
@@ -68,6 +67,7 @@ format.
 | `DJANGO_SETTINGS_MODULE` | Set by the container entrypoint | [Host](./host/server.md). **Set it to `pipes.settings.production` on a Linux server.** Otherwise `pipes/asgi.py` falls back to development settings. |
 | `PIPES_AUTH_BACKEND` | `DJANGO` | [Authentication](./authentication.md): `DJANGO` or `COGNITO` |
 | `AWS_COGNITO_USER_POOL_ID` / `AWS_COGNITO_APP_CLIENT_ID` / `AWS_COGNITO_REGION_NAME` | none | [Authentication](./authentication.md). Required with `COGNITO`. |
+| `PIPES_ENVIRONMENT` | `local` | `local`, `dev`, `stage` or `prod`. Names the deployment and decides who is emailed: `prod` emails every recipient of a notification; in any other environment only a superuser sends notification emails, to the addresses they tick, and everyone else sends none (even with SES enabled). An unknown value counts as not prod. |
 | `PIPES_ASSISTANT_BACKEND` | empty (off) | [AI assistant](./ai-assistant.md): `LITELLM_OPENAI` or `AZURE_OPENAI` |
 | `LITELLM_BASE_URL` / `LITELLM_API_KEY` / `LITELLM_MODEL_NAME` | none | [AI assistant](./ai-assistant.md) |
 | `AZURE_OPENAI_ENDPOINT` / `AZURE_OPENAI_API_KEY` / `AZURE_OPENAI_DEPLOYMENT_NAME` / `AZURE_OPENAI_API_VERSION` | none | [AI assistant](./ai-assistant.md) |
@@ -104,7 +104,6 @@ AWS_DEFAULT_REGION=us-east-1
 AWS_STORAGE_BUCKET_NAME=example-pipes-media
 AWS_SES_REGION_NAME=us-east-1
 DEFAULT_FROM_EMAIL="PIPES <pipes@example.org>"
-PIPES_TEAM_EMAIL=pipes-admins@example.org
 
 # Authentication
 PIPES_AUTH_BACKEND=DJANGO

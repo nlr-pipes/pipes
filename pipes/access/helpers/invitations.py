@@ -46,6 +46,9 @@ def create_or_update_invitation(email, *, group=None, role=None, invited_by, fir
     return invitation, None
 
 
+INVITATION_VALID_DAYS = 14
+
+
 def effective_status(invitation):
     """Return the invitation's status, lazily resolving SENT -> EXPIRED past expiry."""
     if invitation.status == InvitationStatus.SENT and invitation.expires_at and invitation.expires_at < timezone.now():
@@ -53,7 +56,7 @@ def effective_status(invitation):
     return invitation.status
 
 
-def send_invitation(invitation):
+def mark_invitation_sent(invitation):
     """Mark `invitation` as sent: new token, fresh clock, SENT status. Does not send email.
 
     Returns an error string, or None on success.
@@ -62,7 +65,7 @@ def send_invitation(invitation):
         return 'This invitation can no longer be sent.'
     invitation.token = secrets.token_urlsafe(32)
     invitation.sent_at = timezone.now()
-    invitation.expires_at = invitation.sent_at + timedelta(days=14)
+    invitation.expires_at = invitation.sent_at + timedelta(days=INVITATION_VALID_DAYS)
     invitation.status = InvitationStatus.SENT
     invitation.save()
     return None
@@ -109,3 +112,53 @@ def apply_invitations_for_user(user):
         invitation.accepted_at = timezone.now()
         invitation.status = InvitationStatus.ACCEPTED
         invitation.save()
+
+
+def preview_invitation(request, invitation):
+    """Step 2 of the Send/Resend modal (ADR 0044): the invitation email as it would go out.
+
+    Returns the rendered preview fragment, or None when the invitation can no longer be sent
+    (the real action then reports why). Writes nothing: the token is only made on send, so the
+    link is a placeholder."""
+    from django.conf import settings
+    from django.template.loader import render_to_string
+
+    from pipes.notification.helpers.invitation.access_invitation import build_invitation_plan
+    from pipes.notification.helpers.plan import safe_build
+
+    if effective_status(invitation) not in (InvitationStatus.PENDING, InvitationStatus.SENT, InvitationStatus.EXPIRED):
+        return None
+    plan = safe_build(build_invitation_plan, request, invitation,
+                      invite_url='(the invitation link is created when you send)')
+    if plan is None:
+        return None
+    return render_to_string('notification/invitation/_invitation_preview.html', {
+        'invitation': invitation, 'plan': plan, 'group': plan.to[0], 'resend': effective_status(invitation) != InvitationStatus.PENDING,
+        'valid_days': INVITATION_VALID_DAYS, 'environment': settings.PIPES_ENVIRONMENT,
+        'form_id': request.POST.get('_ep_form', '')}, request=request)
+
+
+def deliver_invitation(request, invitation):
+    """Mark `invitation` sent and email the invitee, in every environment (ADR 0044).
+
+    Returns `(error, notice)`: `error` is a string when the invitation could not be sent or its
+    email failed; `notice` is a success sentence naming who was emailed."""
+    from pipes.notification.helpers.invitation.access_invitation import build_invitation_plan
+    from pipes.notification.helpers.plan import parse_selection, safe_build, send_plans
+
+    error = mark_invitation_sent(invitation)
+    if error:
+        return error, None
+    plan = safe_build(build_invitation_plan, request, invitation)
+    emailed = send_plans([plan] if plan else [], parse_selection(request.POST), request.user)
+    if emailed:
+        return None, f'Invitation emailed to {", ".join(emailed)}.'
+    return 'Invitation created, but the email failed to send — try resending', None
+
+
+def invitation_preview_response(request, invitation):
+    """The preview as an HTTP response: 200 with the email, or 204 when there is nothing to review."""
+    from django.http import HttpResponse
+
+    html = preview_invitation(request, invitation)
+    return HttpResponse(html) if html is not None else HttpResponse(status=204)

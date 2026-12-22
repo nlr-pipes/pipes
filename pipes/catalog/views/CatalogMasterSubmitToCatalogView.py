@@ -12,6 +12,9 @@ from pipes.catalog.helpers.logo import prepare_master_logo
 from pipes.catalog.helpers.utils import get_submittable_catalogs
 from pipes.catalog.helpers.visibility import user_can_edit_master
 from pipes.domain.models import Entity
+from pipes.notification.helpers.intake.curation_requested import build_curation_requested_plan
+from pipes.notification.helpers.intake.submitted import build_submitted_plan
+from pipes.notification.helpers.plan import parse_selection, safe_build, send_plans
 
 MASTER_URL_NAMES = {
     'catalog_model': 'mycatalog_model_master',
@@ -36,10 +39,12 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
         catalog = get_object_or_404(get_submittable_catalogs(request.user), pk=catalog_id)
         # Pre-approval only exists for a public catalog; a private one ignores it.
         pre_approve_public = catalog.is_public and request.POST.get('pre_approve_public') == '1'
-        if pre_approve_public and request.POST.get('agree_publication_disclaimer') != '1':
+        if pre_approve_public and not (request.POST.get('agree_publication_disclaimer') == '1'
+                                       and request.POST.get('verified_org_license') == '1'):
+
             # Pre-approval is the submitter's agreement to the Publication Disclaimers (ADR 0023, 0039).
             messages.error(
-                request, 'Tick the Publication Disclaimers agreement to pre-approve for public release.')
+                request, 'Tick the verification box and the Publication Disclaimers agreement to pre-approve for public release.')
             return redirect(reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}))
 
         group = None
@@ -51,17 +56,26 @@ class CatalogMasterSubmitToCatalogView(LoginRequiredMixin, View):
 
         logo = prepare_master_logo(entity)  # downloaded before any transaction (ADR 0040 §4)
         try:
-            lifecycle.add_to_catalog(
+            item = lifecycle.add_to_catalog(
                 catalog, entity, request.user, pre_approve_public=pre_approve_public, group=group,
                 logo=logo)
         except TransitionError as exc:
             messages.error(request, exc.message)
             return redirect(reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}))
 
+        # Never blocks the submission: a builder or send failure is logged (ADR 0043, ADR 0044).
+        # A superuser's notification controls can untick the submitter as well (ADR 0044).
+        plans = [p for p in (safe_build(build_submitted_plan, request, item),
+                             safe_build(build_curation_requested_plan, request, item)) if p]
+        # Who is emailed follows the environment and the user (`recipient_mode`): prod everyone,
+        # elsewhere a superuser's ticks, anyone else nobody (ADR 0044).
+        emailed = send_plans(plans, parse_selection(request.POST), request.user)
+
         messages.success(
             request,
             f'Published to {catalog.name}.'
-            + (' Pre-approved for public once curated.' if pre_approve_public else ''))
+            + (' Pre-approved for public once curated.' if pre_approve_public else '')
+            + (f' Emailed: {", ".join(emailed)}.' if emailed else ' No email was sent.'))
         if logo.error:
             messages.warning(request, f'Logo could not be loaded: {logo.error}')
         return redirect(reverse(MASTER_URL_NAMES[kind], kwargs={'entity_pk': entity.pk}))

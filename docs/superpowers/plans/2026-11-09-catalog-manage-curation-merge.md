@@ -49,7 +49,7 @@
 - **Test — Modify** `pipes/catalog/tests/test_catalog_browse_view.py` — button-label assertions updated for the single "Manage" button.
 - **Test — Modify** `pipes/catalog/tests/test_catalog_item_public_approval.py`, `test_catalog_item_public_approval_email.py`, `test_catalog_notify_curators.py` — `reverse('catalog_curation', ...)` → `reverse('catalog_detail', ...)`.
 - **Test — Modify** `pipes/access/tests/test_views.py` — `test_delete_blocked_lists_bound_ungrouped_scope_linked_to_curation_page` updated to expect `catalog_detail`.
-- **Docs** `docs/ADRs/0020-catalog-curator.md`, `0021-unified-collaborator-management.md`, `0022-catalog-curation-page-inline-access.md`, `0024-catalog-curator-email-notification.md`, `docs/claude/02-project-modules.md`, `docs/claude/04-adrs-table.md` — update references to the retired Curation page/route (final task).
+- **Docs** `docs/ADRs/0020-catalog-curator.md`, `0021-unified-collaborator-management.md`, `0022-catalog-curation-page-inline-access.md`, `0024-catalog-curator-email-notification.md`, `docs/claude/02-project-structures.md`, `docs/claude/04-adrs-table.md` — update references to the retired Curation page/route (final task).
 
 ---
 
@@ -543,7 +543,7 @@ git commit -m "fix: retarget remaining catalog_curation references to catalog_de
 - Modify: `docs/ADRs/0021-unified-collaborator-management.md`
 - Modify: `docs/ADRs/0022-catalog-curation-page-inline-access.md`
 - Modify: `docs/ADRs/0024-catalog-curator-email-notification.md`
-- Modify: `docs/claude/02-project-modules.md`
+- Modify: `docs/claude/02-project-structures.md`
 - Modify: `docs/claude/04-adrs-table.md` (only if any ADR's one-line gist needs updating — check during this task)
 
 **Interfaces:**
@@ -554,7 +554,7 @@ git commit -m "fix: retarget remaining catalog_curation references to catalog_de
 
 Per CLAUDE.md §5, ADRs describe the *current system*, not its history — state facts directly, no "was removed" language. For each of `0020-catalog-curator.md`, `0021-unified-collaborator-management.md`, `0022-catalog-curation-page-inline-access.md`, `0024-catalog-curator-email-notification.md`: replace every reference to "the per-catalog Curation page (`/catalogs/<pk>/curation/`, `CatalogCurationView`/`catalog-curation.html`)" (or similar phrasing) with "the per-catalog Manage page (`/catalogs/<pk>/`, `CatalogDetailView`/`catalog-detail.html`)", and update any section/line describing the page's layout (table-based item lists → card-grid item lists; modal-based catalog-wide Collaborators → inline access panel) to match Task 3's implementation. Update each file's `**Updated:**` date line to today's date. This is prose-editing work directly from Tasks 1–4's implementation — no new behavioral decisions, so no code snippet needed here; match the before/after wording already established by this plan's Architecture/Global Constraints sections.
 
-- [ ] **Step 2: Update `docs/claude/02-project-modules.md`'s Curation paragraph**
+- [ ] **Step 2: Update `docs/claude/02-project-structures.md`'s Curation paragraph**
 
 In the `catalog` app's module description, update the **Curation** paragraph (the one starting "new `Curator` role sits at level 4...") to describe `CatalogDetailView` (not `CatalogCurationView`) as the page rendering per-section curation, at `/catalogs/<pk>/` (not `/catalogs/<pk>/curation/`), with card-grid item rendering and inline access panels, dropping the sentence "Each section's collaborator roster (same helper as `CatalogDetailView` uses) is visible inline, read-only to a non-admin scoped curator" (no longer meaningfully distinct once it's the same view) in favor of one sentence describing the three visibility tiers (admin / scoped curator / plain viewer) this plan implements.
 
@@ -565,7 +565,7 @@ Check whether any of the four ADRs' one-line topic summaries in the table mentio
 - [ ] **Step 4: Commit**
 
 ```bash
-git add docs/ADRs/0020-catalog-curator.md docs/ADRs/0021-unified-collaborator-management.md docs/ADRs/0022-catalog-curation-page-inline-access.md docs/ADRs/0024-catalog-curator-email-notification.md docs/claude/02-project-modules.md docs/claude/04-adrs-table.md
+git add docs/ADRs/0020-catalog-curator.md docs/ADRs/0021-unified-collaborator-management.md docs/ADRs/0022-catalog-curation-page-inline-access.md docs/ADRs/0024-catalog-curator-email-notification.md docs/claude/02-project-structures.md docs/claude/04-adrs-table.md
 git commit -m "docs: update ADRs and project-module docs for the catalog curation/manage merge"
 ```
 

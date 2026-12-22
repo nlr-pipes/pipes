@@ -1336,6 +1336,8 @@ a.catalog-list-panel-top:focus-visible .catalog-list-panel-name {
     margin-bottom: 1.25rem;
 }
 .manage-section:last-child { margin-bottom: 0; }
+/* A heading directly above a section (Ungrouped Items) keeps a small gap. */
+.manage-heading + .manage-section { margin-top: 0.85rem; }
 .manage-section-header {
     display: flex;
     align-items: center;
@@ -1373,7 +1375,7 @@ input.manage-section-name:focus {
 .manage-section-body { padding: 1.25rem; }
 
 /* "New group" placeholder: same shape as a group, dashed until it exists */
-.manage-section-new { border-style: dashed; border-color: #adb5bd; background: transparent; }
+.manage-section-new { border-style: dashed; border-color: #adb5bd; background: #f8fafc; margin-top: 2rem; }
 .manage-section-new .manage-section-header { background: transparent; border-bottom-style: dashed; border-bottom-color: #ced4da; }
 .manage-new-group-input { max-width: 320px; }
 
@@ -1767,6 +1769,8 @@ input.manage-section-name:focus {
 .publish-vis-badge-lg { font-size: 0.85rem; padding: 0.5rem 0.75rem; }
 .publish-selected-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 1rem; background: #F4F6F7; border: 1px solid #D1D5D8; }
 .publish-note { font-size: 0.85rem; padding: 0.75rem 1rem; background: #F4F6F7; border-left: 3px solid #626D72; }
+/* The verification checkbox: a note on the yellow warning background, with a bold yellow edge. */
+.publish-note.publish-note-warning { background: #fff3cd; border-left: 3px solid #FFC423; }
 .publish-empty { padding: 3rem 1rem; text-align: center; border: 1px dashed #D1D5D8; }
 .publish-intro { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.8rem; color: #6c757d; margin: 0; }
 .publish-intro i { color: #0079C2; margin-top: 0.15rem; }
@@ -1797,3 +1801,31 @@ input.manage-section-name:focus {
     max-height: 10rem;
     overflow-y: auto;
 }
+
+/* Superuser-only notification controls in the Publish to Catalog modal */
+.superuser-zone { position: relative; margin-top: 1.5rem; border: 1px solid #adb5bd; background: #f8f9fa; }
+.superuser-zone-label { position: absolute; top: 0; left: .75rem; transform: translateY(-50%); padding: 0 .4rem; background: var(--bs-modal-bg, #fff); color: #6c757d; font-size: .6rem; line-height: 1; letter-spacing: .04em; text-transform: uppercase; }
+.superuser-zone-toggle { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .7rem .85rem; background: none; border: 0; color: #495057; text-align: left; font-size: .8125rem; }
+.superuser-zone-toggle:focus-visible { outline: 2px solid #6c757d; outline-offset: -2px; }
+.nc-chevron { transition: transform .15s; }
+.nc-chevron.is-open { transform: rotate(180deg); }
+.superuser-zone-body { padding: 0 .85rem .85rem; font-size: .8125rem; color: #343a40; }
+.nc-intro { padding: .6rem .75rem; margin-bottom: .75rem; background: #fff; border: 1px solid #dee2e6; color: #495057; font-size: .75rem; line-height: 1.45; }
+.nc-card { background: #fff; border: 1px solid #dee2e6; margin-bottom: .6rem; }
+.nc-card:last-child { margin-bottom: 0; }
+.nc-card-head { display: flex; gap: .65rem; align-items: flex-start; padding: .6rem .75rem; border-bottom: 1px solid #e9ecef; }
+.nc-step { flex: none; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: #626D72; color: #fff; font-size: .7rem; font-weight: 600; line-height: 1.35rem; text-align: center; }
+.nc-title { font-weight: 600; font-size: .8125rem; }
+.nc-desc { color: #6c757d; font-size: .72rem; line-height: 1.35; }
+.nc-row { display: flex; gap: .75rem; padding: .5rem .75rem; }
+.nc-row + .nc-row { border-top: 1px dashed #e9ecef; }
+.nc-row-label { flex: none; width: 1.75rem; padding-top: .1rem; color: #6c757d; font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.nc-row-body { flex: 1; min-width: 0; }
+.nc-row-body .form-check { margin-bottom: .15rem; }
+.nc-row-body .form-check-label { font-size: .8125rem; word-break: break-all; }
+.nc-tag { margin-left: .35rem; padding: 0 .4rem; background: #e9ecef; color: #495057; font-size: .68rem; border-radius: 10px; white-space: nowrap; }
+.nc-empty { color: #6c757d; font-size: .75rem; font-style: italic; }
+#submit-to-catalog-modal .modal-footer { border-top: 0; }
+.nc-item { padding-bottom: .4rem; }
+.nc-item + .nc-item { margin-top: .4rem; padding-top: .4rem; border-top: 1px dashed #e9ecef; }
+.nc-item-title { font-weight: 600; font-size: .8125rem; margin-bottom: .15rem; }
