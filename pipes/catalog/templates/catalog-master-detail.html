@@ -309,22 +309,23 @@
           </div>
 
 
-          <p class="publish-intro mt-4 mb-0">
+          {% if request.user.is_superuser %}<hr class="mt-4 mb-0">{% endif %}
+          <p class="publish-intro mt-3 mb-0">
             <i class="fa-solid fa-circle-info"></i>
             <span>After you submit, you will receive a confirmation, and the catalog's curators will be notified to review the item and prepare it for publication.</span>
           </p>
 
           {% if request.user.is_superuser %}
-          <hr class="mt-4 mb-3">
           <div class="superuser-zone" x-data="{ open: false }" id="publish-curators">
+            <span class="superuser-zone-label">Superuser visible only</span>
             <button type="button" class="superuser-zone-toggle" @click="open = !open"
                     :aria-expanded="open ? 'true' : 'false'" aria-expanded="false" aria-controls="publish-curators-body">
               <i class="fa-solid fa-user-shield" aria-hidden="true"></i>
-              <span class="fw-semibold">Superuser controls</span>
+              <span class="fw-semibold">Curators Controls</span>
               <i class="fa-solid fa-chevron-down fa-sm ms-auto" aria-hidden="true"></i>
             </button>
             <div class="superuser-zone-body" id="publish-curators-body" x-show="open" style="display:none;">
-              <div class="fw-semibold small mb-1">Curation request email</div>
+              <div class="fw-semibold mb-1">Who can receive curation request email</div>
               <p class="text-muted small mb-2">
                 {% if notification_controlled %}Tick the curators who should receive it. Unticked curators are not emailed.
                 {% else %}Notifications are not controlled in this environment: every curator below is emailed.{% endif %}

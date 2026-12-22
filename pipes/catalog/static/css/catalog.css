@@ -1803,8 +1803,10 @@ input.manage-section-name:focus {
 }
 
 /* Superuser-only controls in the Publish to Catalog modal */
-.superuser-zone { border: 1px solid #dc3545; background: #fff5f5; }
+.superuser-zone { position: relative; margin-top: 1.5rem; border: 1px solid #dc3545; background: #fff5f5; }
+.superuser-zone-label { position: absolute; top: -.7rem; left: .75rem; padding: 0 .4rem; background: var(--bs-modal-bg, #fff); color: #dc3545; font-size: .75rem; line-height: 1.2; }
 .superuser-zone-toggle { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .6rem .85rem; background: none; border: 0; color: #842029; text-align: left; }
 .superuser-zone-toggle:focus-visible { outline: 2px solid #dc3545; outline-offset: -2px; }
-.superuser-zone-body { padding: .25rem .85rem .85rem; }
+.superuser-zone-body { padding: .25rem .85rem .85rem; font-size: .8125rem; }
+.superuser-zone-body .small { font-size: .75rem; }
 #submit-to-catalog-modal .modal-footer { border-top: 0; }
