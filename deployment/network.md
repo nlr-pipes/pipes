@@ -148,12 +148,15 @@ database, and `503` with the error otherwise. It needs no authentication. Use it
 load-balancer target health, container readiness and liveness probes, and uptime monitoring.
 Allow about 120 s for start-up, because migrations run first on container hosts.
 
-A probe has to pass two Django guards:
+`/health/` is answered by `HealthCheckMiddleware`, before Django's host check and the HTTPS redirect. A probe
+therefore works whatever `Host` it sends (an AWS ALB sends the target's private IP, a container check sends
+`localhost:8000`) and over plain HTTP, with no `DJANGO_ALLOWED_HOSTS` entry and no `SECURE_REDIRECT_EXEMPT`
+for it. Only `GET` and `HEAD` on exactly `/health/` are served this way; every other path, including `/`,
+still answers `400 Bad Request` for a host that is not in `DJANGO_ALLOWED_HOSTS` and redirects plain HTTP to
+HTTPS, so **point every probe at `/health/`**, not `/`.
 
-| Guard | Failure | Fix |
-|-------|---------|-----|
-| HTTPS redirect | A plain-HTTP probe gets `301` | Set `SECURE_REDIRECT_EXEMPT=^health/$`, or have the probe send `X-Forwarded-Proto: https` |
-| Allowed hosts | A probe whose `Host` header isn't in `DJANGO_ALLOWED_HOSTS` gets `400` | Send the real host name in the probe. Load balancers that send the target IP as `Host` (e.g. AWS ALB) need that address allowed, or the check routed through the sidecar proxy. |
+On AWS ECS: set the target group's health check path to `/health/` (success code `200`), and, if the task
+definition has a container health check, have it request `http://localhost:8000/health/`.
 
 Kubernetes probe example:
 
@@ -163,8 +166,6 @@ readinessProbe:
     path: /health/
     port: 8000
     httpHeaders:
-      - { name: Host, value: pipes.example.org }
-      - { name: X-Forwarded-Proto, value: https }
   initialDelaySeconds: 30
   periodSeconds: 10
   failureThreshold: 12
@@ -182,7 +183,7 @@ These come from [secrets.md](./secrets.md). Review them before go-live:
 | `DJANGO_SECURE_HSTS_SECONDS` | `63072000` (2 years) | Use `3600` until HTTPS is confirmed working, then raise it |
 | `DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS` | `1` | `0` unless **every** subdomain of the PIPES host serves HTTPS |
 | `DJANGO_SECURE_HSTS_PRELOAD` | `1` | `0` unless you intend to submit the domain to browser preload lists |
-| `SECURE_REDIRECT_EXEMPT` | empty | `^health/$` if health checks use plain HTTP |
+| `SECURE_REDIRECT_EXEMPT` | empty | Other paths that must answer plain HTTP; `/health/` needs no entry |
 
 ---
 

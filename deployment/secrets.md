@@ -73,7 +73,7 @@ format.
 | `LITELLM_BASE_URL` / `LITELLM_API_KEY` / `LITELLM_MODEL_NAME` | none | [AI assistant](./ai-assistant.md) |
 | `AZURE_OPENAI_ENDPOINT` / `AZURE_OPENAI_API_KEY` / `AZURE_OPENAI_DEPLOYMENT_NAME` / `AZURE_OPENAI_API_VERSION` | none | [AI assistant](./ai-assistant.md) |
 | `DJANGO_SECURE_SSL_REDIRECT` | `1` | [Network](./network.md#https-and-security-headers) |
-| `SECURE_REDIRECT_EXEMPT` | empty | [Network](./network.md#health-checks). Regexes without the leading slash, e.g. `^health/$`. |
+| `SECURE_REDIRECT_EXEMPT` | empty | [Network](./network.md#health-checks). Regexes without the leading slash for paths that must answer plain HTTP; `/health/` needs none. |
 | `DJANGO_SECURE_HSTS_SECONDS` | `63072000` | [Network](./network.md#https-and-security-headers) |
 | `DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS` | `1` | [Network](./network.md#https-and-security-headers). **Review before go-live.** |
 | `DJANGO_SECURE_HSTS_PRELOAD` | `1` | [Network](./network.md#https-and-security-headers). **Review before go-live.** |

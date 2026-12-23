@@ -69,6 +69,8 @@ pipes/
 │   │   ├── local.py            # Development overrides (DEBUG=True, debug-toolbar)
 │   │   └── production.py       # Production overrides
 │   ├── urls.py                 # Root URL configuration
+│   ├── middleware.py           # DisableOptionsMiddleware (405 for OPTIONS), HealthCheckMiddleware (serves GET/HEAD `/health/` before the ALLOWED_HOSTS check and the HTTPS redirect; first in MIDDLEWARE)
+│   ├── health.py               # `health_check` view (database ping)
 │   ├── swagger.py              # drf-spectacular customisation: allowlist preprocessing hook (catalog endpoints only), APIKeyAuthenticationExtension (HTTP Bearer), remove_cookie_auth postprocessing hook
 │   │
 │   ├── access/                 # RBAC: AccessGroup, GroupMembership, GroupResourceBinding; sync_roles command

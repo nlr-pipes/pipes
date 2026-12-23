@@ -81,6 +81,7 @@ INSTALLED_APPS = [
 
 
 MIDDLEWARE = [
+    "pipes.middleware.HealthCheckMiddleware",
     "pipes.middleware.DisableOptionsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",

@@ -92,8 +92,8 @@ services:
     volumes:
       - static:/static
     healthcheck:
-      # Sends the real host name and the HTTPS marker so the request passes the
-      # ALLOWED_HOSTS check and the HTTPS redirect (see network.md, Health checks).
+      # /health/ is answered before the ALLOWED_HOSTS check and the HTTPS redirect, but the
+      # real host name and HTTPS marker are sent anyway (see network.md, Health checks).
       test:
         - CMD
         - python
@@ -177,8 +177,8 @@ run twice at once ([operations.md](../operations.md#start-up-commands)):
 ### Health checks
 
 Point readiness, liveness, and load-balancer target checks at `/health/`, with about 120 s of
-start-up allowance. The probe must send an allowed `Host` header and either
-`X-Forwarded-Proto: https` or use `SECURE_REDIRECT_EXEMPT`. The details and a Kubernetes probe
+start-up allowance. `/health/` is answered before the host check and the HTTPS redirect, so
+any `Host` and plain HTTP work there (no other path does). The details and a Kubernetes probe
 example are in [network.md](../network.md#health-checks).
 
 ### Platform notes
