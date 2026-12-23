@@ -6,7 +6,8 @@ module renders the same shapes (scalars, lists, dicts, lists of dicts) as
 nested tables with inline styles only, in one font family and one font size.
 """
 from django import template
-from django.utils.html import escape
+from django.conf import settings
+from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe
 
 from pipes.home.templatetags.pipes_tags import pretty_key
@@ -117,3 +118,26 @@ def email_value(value):
 def rows_dict(rows):
     """A metadata section's `(key, value)` rows as a dict, ready for `email_value`."""
     return dict(rows)
+
+
+def _auto_sentence():
+    """The one sentence every email ends with: automatic, do not reply, who to contact."""
+    team = (getattr(settings, 'PIPES_TEAM_EMAIL', '') or '').strip()
+    contact = f'the PIPES Team at {team}' if team else 'the PIPES Team'
+    return (f'This is an automatic email from PIPES. Please do not reply to it. '
+            f'If you have any questions, contact {contact}.')
+
+
+@register.simple_tag
+def auto_note_text():
+    """The automatic-email note of a plain-text email, set off from the sign-off by a rule."""
+    return '-' * 40 + '\n' + _auto_sentence()
+
+
+@register.simple_tag
+def auto_note_html():
+    """The automatic-email note of an HTML email: its own grey band, smaller type, inline styles only."""
+    return format_html(
+        '<div style="background-color:#f8f9fa; border-top:1px solid #dee2e6; padding:10px 24px; '
+        'font-family:Arial,Helvetica,sans-serif; font-size:10px; line-height:1.5; color:#6c757d;">{}</div>',
+        _auto_sentence())

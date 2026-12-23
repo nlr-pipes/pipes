@@ -68,7 +68,8 @@ class SendPublicApprovalEmailRecipientsTest(TestCase):
         body = mail.outbox[0].body
         self.assertNotIn('class=', body)
         self.assertNotIn('rem;', body)
-        self.assertLessEqual(set(re.findall(r'font-size:\s*(\d+)px', body)), {'11', '12', '16'})
+        # 10px is the automatic-email note
+        self.assertLessEqual(set(re.findall(r'font-size:\s*(\d+)px', body)), {'10', '11', '12', '16'})
         self.assertNotRegex(body, r'<(td|p|li|div)(?![^>]*font-family)[^>]*font-size')
 
     def test_has_no_bcc(self):

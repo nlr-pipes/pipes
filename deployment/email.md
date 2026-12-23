@@ -55,7 +55,8 @@ password-reset messages. PIPES still sends the invitation, curation, and approva
 
 | Variable | Example | Notes |
 |----------|---------|-------|
-| `DEFAULT_FROM_EMAIL` | `PIPES <pipes@example.org>` | Must belong to a verified identity |
+| `DEFAULT_FROM_EMAIL` | `PIPES <pipes@example.org>` | Must belong to a verified identity; its display name (`PIPES`) is what recipients see as the sender |
+| `PIPES_TEAM_EMAIL` | `pipes-team@example.org` | Named in the note every email ends with ("automatic email, do not reply, contact the PIPES Team at …"); empty leaves the address out |
 | `AWS_SES_REGION_NAME` | `us-east-1` | Defaults to `us-west-2` |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | *(secret)* | Only when there's no IAM role. See [secrets.md](./secrets.md). |
 

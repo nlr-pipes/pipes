@@ -1,7 +1,7 @@
 import re
 
 from django.template import Context, Template
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
 from pipes.notification.templatetags.email_tags import email_value, rows_dict
 
@@ -73,3 +73,49 @@ class EmailValueTests(SimpleTestCase):
 
     def test_rows_dict_turns_section_rows_into_a_dict(self):
         self.assertEqual(rows_dict([('a', 1), ('b', 2)]), {'a': 1, 'b': 2})
+
+
+class AutomaticEmailNoteTests(SimpleTestCase):
+    """Every email ends with the same sign-off and the automatic-email note."""
+
+    def render(self, tag):
+        from django.template import Context, Template
+        return Template('{% load email_tags %}{% ' + tag + ' %}').render(Context())
+
+    @override_settings(PIPES_TEAM_EMAIL='team@example.org')
+    def test_text_note_names_the_team_email(self):
+        text = self.render('auto_note_text')
+        self.assertIn('automatic email from PIPES', text)
+        self.assertIn('do not reply', text)
+        self.assertIn('the PIPES Team at team@example.org', text)
+
+    @override_settings(PIPES_TEAM_EMAIL='')
+    def test_without_a_team_email_the_note_still_reads_whole(self):
+        text = self.render('auto_note_text')
+        self.assertIn('contact the PIPES Team.', text)
+        self.assertNotIn(' at ', text.split('questions')[1])
+
+    @override_settings(PIPES_TEAM_EMAIL='team@example.org')
+    def test_html_note_is_its_own_band_in_smaller_type_with_inline_styles(self):
+        html = self.render('auto_note_html')
+        self.assertIn('font-size:10px', html)
+        self.assertIn('background-color:#f8f9fa', html)
+        self.assertIn('team@example.org', html)
+        self.assertNotIn('class=', html)
+
+    @override_settings(PIPES_TEAM_EMAIL='<b>x</b>@example.org')
+    def test_the_address_is_escaped(self):
+        self.assertNotIn('<b>', self.render('auto_note_html'))
+
+    def test_every_email_template_has_the_sign_off_and_the_note(self):
+        import pathlib
+        root = pathlib.Path(__file__).resolve().parents[2]
+        bodies = list((root / 'notification/templates/notification').glob('*/*-body.txt'))
+        bodies += list((root / 'accounts/templates').glob('*-email-body.txt'))
+        bodies.append(root / 'notification/templates/notification/approval/public-approval.html')
+        self.assertGreaterEqual(len(bodies), 8)
+        for path in bodies:
+            with self.subTest(path.name):
+                text = path.read_text()
+                self.assertIn('The PIPES Team', text)
+                self.assertRegex(text, r'auto_note_(text|html)')

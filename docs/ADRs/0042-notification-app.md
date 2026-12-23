@@ -1,7 +1,7 @@
 # ADR 0042 — Notification App
 
 **Date:** 2026-12-16
-**Updated:** 2026-12-18, 2026-12-21
+**Updated:** 2026-12-18, 2026-12-21, 2026-12-22
 **Status:** Accepted
 
 ---
@@ -69,10 +69,22 @@ has an email address. The invitation email never carries the role.
 Email HTML carries its styling inline: an email client loads no stylesheet and does not inherit fonts
 into tables. `templatetags/email_tags.py:email_value` renders nested metadata (scalars, lists, dicts,
 lists of dicts) as nested tables with bold, formatted keys; every cell sets the same font family and
-size (12px; the header band uses 11px and 16px). The web pages keep `pipes_tags.nested_value`, which
+size (12px; the header band uses 11px and 16px, the automatic-email note 10px). The web pages keep `pipes_tags.nested_value`, which
 depends on Bootstrap.
 
-### 5. Local development
+### 5. Sender, sign-off and the automatic-email note
+
+Every email, in `notification` and the two account emails (activation, password reset), is sent from
+`DEFAULT_FROM_EMAIL` (display name `PIPES`), is signed "Thanks, The PIPES Team" (an email is an
+automatic message from the system, not from a person, so it names the team and not a user), and ends
+with one note set off from the sign-off: "This is an automatic email from PIPES. Please do not reply
+to it. If you have any questions, contact the PIPES Team at `<PIPES_TEAM_EMAIL>`." With
+`PIPES_TEAM_EMAIL` empty the address is left out. The note comes from `templatetags/email_tags.py`
+(`auto_note_text`: a dashed rule and the sentence; `auto_note_html`: its own grey band under the card in
+10px type, inline styles only), so the wording lives in one place. The curation reminder keeps its
+"sent by <admin>" line, because a person asked for it, and is signed like the others.
+
+### 6. Local development
 
 With `pipes.settings.local`, `EMAIL_BACKEND` is `backends.py:LocalFileEmailBackend`: each
 message is written to its own `.eml` file (`<timestamp>-<subject slug>-<id>.eml`) in
@@ -80,14 +92,14 @@ message is written to its own `.eml` file (`<timestamp>-<subject slug>-<id>.eml`
 directly. Nothing is printed to the terminal; one INFO log line per message names the file, the
 recipients and the subject, never the body. Tests use the in-memory backend.
 
-### 6. Dependency direction
+### 7. Dependency direction
 
 `notification` imports models and helpers from `access`, `catalog` and `family`. Those apps import
 `notification.helpers` only inside views and other call sites, never from their models, so no
 module-level cycle exists. `accounts` keeps calling `access.helpers.invitations` for invitation
 acceptance.
 
-### 7. Naming
+### 8. Naming
 
 `access.helpers.invitations.mark_invitation_sent` only marks an invitation as sent (new token, fresh
 expiry) and sends no email; the email is built by `notification.helpers.invitation.access_invitation.build_invitation_plan` and sent through `plan.send_plans` by `access.helpers.invitations.deliver_invitation` (ADR 0044).

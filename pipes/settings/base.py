@@ -344,6 +344,8 @@ EMAIL_BACKEND = "django_ses.SESBackend"
 AWS_SES_REGION_NAME = os.environ.get("AWS_SES_REGION_NAME", "us-west-2")
 AWS_SES_REGION_ENDPOINT = f"email.{AWS_SES_REGION_NAME}.amazonaws.com"
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL")
+# Contact address named in the "automatic email, do not reply" note of every email (empty: no address).
+PIPES_TEAM_EMAIL = os.environ.get("PIPES_TEAM_EMAIL", "")
 
 
 # Deployment name (local/dev/stage/prod). Only `prod` emails everyone in a notification; in any

@@ -57,6 +57,7 @@ format.
 | `AWS_STORAGE_BUCKET_NAME` | `example-pipes-media` | [Storage](./storage.md). Catalog logos use the same bucket under `catalog-logos/`, kept private and served by the app (no extra variable). |
 | `AWS_DEFAULT_REGION` | `us-east-1` | [Storage](./storage.md) |
 | `DEFAULT_FROM_EMAIL` | `PIPES <pipes@example.org>` | [Email](./email.md) |
+| `PIPES_TEAM_EMAIL` | `pipes-team@example.org` | [Email](./email.md) |
 | `AWS_SES_REGION_NAME` | `us-east-1` | [Email](./email.md). Defaults to `us-west-2`. |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | *(secret)* | [Storage](./storage.md), [Email](./email.md). Omit when using an IAM role. |
 

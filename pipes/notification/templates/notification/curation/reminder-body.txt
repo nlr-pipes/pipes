@@ -1,4 +1,4 @@
-{% autoescape off %}Hello,
+{% load email_tags %}{% autoescape off %}Hello,
 
 The following items in the "{{ catalog.name }}" catalog need your attention as a curator.
 {% for section in sections %}
@@ -11,5 +11,8 @@ The following items in the "{{ catalog.name }}" catalog need your attention as a
 {% endfor %}{% endfor %}
 This reminder was sent by {{ sender_name }} to the curators of these sections: {{ curators|join:", " }}. You receive it because you hold the Curator role there, so one of you can take it.
 
-— PIPES
+Thanks,
+The PIPES Team
+
+{% auto_note_text %}
 {% endautoescape %}

@@ -1,4 +1,4 @@
-Hello,
+{% load email_tags %}Hello,
 
 Thank you for registering with PIPES. Please click the link below to activate your account:
 
@@ -8,4 +8,7 @@ This link will expire in {{ expiry_days }} days.
 
 If you did not register for PIPES, you can safely ignore this email.
 
-— The PIPES Team
+Thanks,
+The PIPES Team
+
+{% auto_note_text %}
