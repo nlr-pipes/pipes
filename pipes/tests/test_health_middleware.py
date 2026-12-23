@@ -28,3 +28,18 @@ class HealthCheckMiddlewareTests(TestCase):
 
     def test_a_post_to_health_is_not_served_by_the_bypass(self):
         self.assertEqual(self.client.post('/health/', HTTP_HOST='192.168.2.9').status_code, 400)
+
+
+@override_settings(ALLOWED_HOSTS=['pipes.example.org'])
+class RejectedHostLogTests(TestCase):
+    def test_a_rejected_host_is_logged_with_its_method_path_and_host(self):
+        with self.assertLogs('pipes.middleware', level='WARNING') as logs:
+            self.client.get('/some/path/', HTTP_HOST='localhost')
+        line = logs.output[0]
+        self.assertIn('GET /some/path/', line)
+        self.assertIn("Host='localhost'", line)
+
+    def test_an_allowed_host_logs_nothing(self):
+        with self.assertNoLogs('pipes.middleware', level='WARNING'):
+            self.client.get('/health/', HTTP_HOST='localhost')
+            self.client.get('/', HTTP_HOST='pipes.example.org')

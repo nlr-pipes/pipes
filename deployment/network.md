@@ -194,6 +194,7 @@ These come from [secrets.md](./secrets.md). Review them before go-live:
 | Pages render without styling | `/static/` isn't served, or the proxy can't see the `/static` directory |
 | Endless redirect loop | `X-Forwarded-Proto` isn't sent |
 | `400 Bad Request` everywhere | The host name is missing from `DJANGO_ALLOWED_HOSTS`, or the proxy doesn't pass `Host` |
+| `400 Bad Request` in the log for a probe | The log line `Host not allowed: GET <path> Host=... from <ip>` names the path and `Host` of the request. Point the probe at `/health/` (served for any `Host`); do not add the probe's host to `DJANGO_ALLOWED_HOSTS` |
 | `403 CSRF verification failed` on forms | `CSRF_TRUSTED_ORIGINS` is missing `https://<host>` |
 | The AI assistant never answers | `/ws/` isn't proxied with upgrade headers, or the idle timeout is too short |
 | `413 Request Entity Too Large` | Raise `client_max_body_size` or the load balancer's body limit |
