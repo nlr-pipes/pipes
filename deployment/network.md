@@ -151,7 +151,7 @@ Allow about 120 s for start-up, because migrations run first on container hosts.
 `/health/` is answered by `HealthCheckMiddleware`, before Django's host check and the HTTPS redirect. A probe
 therefore works whatever `Host` it sends (an AWS ALB sends the target's private IP, a container check sends
 `localhost:8000`) and over plain HTTP, with no `DJANGO_ALLOWED_HOSTS` entry and no `SECURE_REDIRECT_EXEMPT`
-for it. Only `GET` and `HEAD` on exactly `/health/` are served this way; every other path, including `/`,
+for it. Only `GET` and `HEAD` on exactly `/health/` (or `/health`) are served this way; every other path, including `/`,
 still answers `400 Bad Request` for a host that is not in `DJANGO_ALLOWED_HOSTS` and redirects plain HTTP to
 HTTPS, so **point every probe at `/health/`**, not `/`.
 

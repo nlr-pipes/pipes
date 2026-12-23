@@ -16,6 +16,9 @@ class HealthCheckMiddlewareTests(TestCase):
     def test_a_container_probe_with_localhost_gets_200_and_no_https_redirect(self):
         self.assertEqual(self.get('/health/', 'localhost:8000').status_code, 200)
 
+    def test_the_path_without_a_trailing_slash_is_answered_too(self):
+        self.assertEqual(self.get('/health', 'localhost').status_code, 200)
+
     def test_head_is_answered_too(self):
         self.assertEqual(self.client.head('/health/', HTTP_HOST='10.0.0.5').status_code, 200)
 
